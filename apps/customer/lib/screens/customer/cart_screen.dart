@@ -20,7 +20,10 @@ class CartScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: scheme.surface,
-      appBar: AppBar(
+      // Frosted app bar + checkout bar; content scrolls under both.
+      extendBody: true,
+      extendBodyBehindAppBar: true,
+      appBar: GlassAppBar(
         leading: const BackButton(),
         title: const Text('Your bag'),
         actions: [
@@ -45,9 +48,10 @@ class CartScreen extends StatelessWidget {
             return _EmptyState();
           }
           return ListView.separated(
-            padding: const EdgeInsets.fromLTRB(
+            // Clear the frosted app bar (status bar + toolbar) at the top.
+            padding: EdgeInsets.fromLTRB(
               TastySpacing.marginPage,
-              TastySpacing.stackMd,
+              MediaQuery.of(context).padding.top + kToolbarHeight + TastySpacing.stackMd,
               TastySpacing.marginPage,
               140,
             ),
@@ -57,15 +61,16 @@ class CartScreen extends StatelessWidget {
           );
         },
       ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: ListenableBuilder(
-          listenable: cart,
-          builder: (_, __) {
-            if (cart.items.isEmpty) return const SizedBox.shrink();
-            return Padding(
-              padding: const EdgeInsets.all(TastySpacing.marginPage),
-              child: FilledButton(
+      bottomNavigationBar: ListenableBuilder(
+        listenable: cart,
+        builder: (_, __) {
+          if (cart.items.isEmpty) return const SizedBox.shrink();
+          return GlassBar(
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.all(TastySpacing.marginPage),
+                child: FilledButton(
                 onPressed: () {
                   HapticFeedback.mediumImpact();
                   Navigator.of(context).push(
@@ -93,11 +98,12 @@ class CartScreen extends StatelessWidget {
                           style: text.titleSmall?.copyWith(color: TastyColors.brandInk)),
                     ),
                   ],
+                  ),
                 ),
               ),
-            );
-          },
-        ),
+            ),
+          );
+        },
       ),
     );
   }

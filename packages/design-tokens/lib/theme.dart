@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -109,6 +110,16 @@ class TastyTheme {
       canvasColor: scheme.surface,
       splashFactory: InkSparkle.splashFactory,
       visualDensity: VisualDensity.standard,
+
+      // Feel native per platform: iOS/macOS get the interactive Cupertino
+      // slide + edge-swipe-back gesture; Android keeps the M3 zoom.
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.android: ZoomPageTransitionsBuilder(),
+        },
+      ),
       fontFamily: TastyTypography.uiFontFamily,
       textTheme: textTheme,
       primaryTextTheme: textTheme,

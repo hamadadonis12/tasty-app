@@ -5,6 +5,7 @@
 library;
 
 export 'colors.dart';
+export 'glass.dart';
 export 'motion.dart';
 export 'radii.dart';
 export 'shadows.dart';

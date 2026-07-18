@@ -37,61 +37,71 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // Let tab content scroll behind the translucent nav so the frosted
+      // glass has live content to blur (iOS "Liquid Glass" behaviour).
+      extendBody: true,
       body: IndexedStack(index: _index, children: _tabs),
-      bottomNavigationBar: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ListenableBuilder(
-            listenable: CartController.instance,
-            builder: (context, _) {
-              final order = CartController.instance.activeOrder;
-              if (order == null) return const SizedBox.shrink();
-              return _ActiveOrderBar(
-                onTap: () {
-                  HapticFeedback.mediumImpact();
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const LiveOrderTrackingScreen(),
-                    ),
-                  );
-                },
-              );
-            },
-          ),
-          NavigationBar(
-            selectedIndex: _index,
-            onDestinationSelected: (i) {
-              HapticFeedback.selectionClick();
-              setState(() => _index = i);
-            },
-            destinations: const [
-              NavigationDestination(
-                icon: Icon(Icons.explore_outlined),
-                selectedIcon: Icon(Icons.explore),
-                label: 'Explore',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.search),
-                label: 'Search',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.receipt_long_outlined),
-                selectedIcon: Icon(Icons.receipt_long),
-                label: 'Orders',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.account_balance_wallet_outlined),
-                selectedIcon: Icon(Icons.account_balance_wallet),
-                label: 'Wallet',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.person_outline),
-                selectedIcon: Icon(Icons.person),
-                label: 'Account',
-              ),
-            ],
-          ),
-        ],
+      bottomNavigationBar: GlassBar(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListenableBuilder(
+              listenable: CartController.instance,
+              builder: (context, _) {
+                final order = CartController.instance.activeOrder;
+                if (order == null) return const SizedBox.shrink();
+                return _ActiveOrderBar(
+                  onTap: () {
+                    HapticFeedback.mediumImpact();
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const LiveOrderTrackingScreen(),
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+            NavigationBar(
+              // Transparent so the GlassBar frost behind it shows through.
+              backgroundColor: Colors.transparent,
+              surfaceTintColor: Colors.transparent,
+              shadowColor: Colors.transparent,
+              elevation: 0,
+              selectedIndex: _index,
+              onDestinationSelected: (i) {
+                HapticFeedback.selectionClick();
+                setState(() => _index = i);
+              },
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.explore_outlined),
+                  selectedIcon: Icon(Icons.explore),
+                  label: 'Explore',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.search),
+                  label: 'Search',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.receipt_long_outlined),
+                  selectedIcon: Icon(Icons.receipt_long),
+                  label: 'Orders',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.account_balance_wallet_outlined),
+                  selectedIcon: Icon(Icons.account_balance_wallet),
+                  label: 'Wallet',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.person_outline),
+                  selectedIcon: Icon(Icons.person),
+                  label: 'Account',
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
