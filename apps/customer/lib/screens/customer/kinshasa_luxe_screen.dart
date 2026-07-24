@@ -1,5 +1,7 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
+    show GlassIconButton;
 
 /// `kinshasa_luxe_delivery` — premium tier showcase / value prop screen.
 ///
@@ -45,9 +47,10 @@ class KinshasaLuxeScreen extends StatelessWidget {
                       alignment: Alignment.topLeft,
                       child: Padding(
                         padding: const EdgeInsets.all(8),
-                        child: CircleAvatar(
-                          backgroundColor: Colors.white.withValues(alpha: 0.9),
-                          child: BackButton(color: scheme.onSurface),
+                        child: GlassIconButton(
+                          icon: const Icon(Icons.arrow_back, size: 20),
+                          onPressed: () => Navigator.of(context).maybePop(),
+                          size: 40,
                         ),
                       ),
                     ),

@@ -1,6 +1,8 @@
-import 'package:design_tokens/design_tokens.dart';
+import 'package:design_tokens/design_tokens.dart' hide GlassAppBar;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
+    show GlassAppBar;
 
 import '../../state/app_state.dart';
 import 'appearance_settings_screen.dart';
@@ -35,13 +37,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final text = Theme.of(context).textTheme;
     return Scaffold(
       backgroundColor: scheme.surface,
-      appBar: AppBar(leading: const BackButton(), title: const Text('Settings')),
+      // Content scrolls behind the glass bar so it has live pixels to blur.
+      extendBodyBehindAppBar: true,
+      appBar: const GlassAppBar(
+        leading: BackButton(),
+        title: Text('Settings'),
+      ),
       body: ListenableBuilder(
         listenable: AppState.instance,
         builder: (context, _) {
           final s = AppState.instance;
           return ListView(
-            padding: const EdgeInsets.all(TastySpacing.marginPage),
+            padding: EdgeInsets.fromLTRB(
+              TastySpacing.marginPage,
+              MediaQuery.of(context).padding.top + 52,
+              TastySpacing.marginPage,
+              TastySpacing.marginPage,
+            ),
             children: [
               _SectionLabel('ACCOUNT'),
               _Card([

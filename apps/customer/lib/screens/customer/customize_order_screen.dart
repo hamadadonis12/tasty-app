@@ -1,6 +1,8 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
+    show GlassIconButton;
 
 import '../../models/menu_item.dart';
 import '../../models/restaurant.dart';
@@ -153,18 +155,11 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
   Widget _circleButton(IconData icon, VoidCallback onPressed) {
     return Padding(
       padding: const EdgeInsets.all(8),
-      child: Material(
-        color: Colors.white.withValues(alpha: 0.95),
-        shape: const CircleBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onPressed,
-          child: SizedBox(
-            width: 40,
-            height: 40,
-            child: Icon(icon, size: 20, color: Colors.black87),
-          ),
-        ),
+      // Real iOS 26 Liquid Glass floating control over the hero image.
+      child: GlassIconButton(
+        icon: Icon(icon, size: 20),
+        onPressed: onPressed,
+        size: 40,
       ),
     );
   }

@@ -1,5 +1,7 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
+    show LiquidGlassWidgets;
 
 import 'state/app_state.dart';
 import 'screens/customer/delivery_address_setup_screen.dart';
@@ -15,8 +17,14 @@ import 'screens/customer/splash_screen_2.dart';
 /// Boots through a five-step onboarding flow (splash → language →
 /// permissions → login → address) then lands on the immersive home.
 /// The standalone gallery lives at `lib/gallery_app.dart`.
-void main() {
-  runApp(const CustomerApp());
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Pre-warm the Liquid Glass shaders so the first glass surface renders
+  // without a white flash.
+  await LiquidGlassWidgets.initialize();
+  // wrap() installs accessibility bridging (Reduce Motion / Transparency) and
+  // global glass theming around the whole app.
+  runApp(LiquidGlassWidgets.wrap(child: const CustomerApp()));
 }
 
 class CustomerApp extends StatelessWidget {

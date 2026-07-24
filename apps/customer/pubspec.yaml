@@ -37,6 +37,7 @@ dependencies:
   printing: ^5.14.3
   speech_to_text: ^7.4.0
   image_picker: ^1.2.2
+  liquid_glass_widgets: ^0.23.0
 
 dev_dependencies:
   flutter_test:

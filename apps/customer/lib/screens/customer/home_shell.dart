@@ -1,6 +1,6 @@
-import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../state/cart_controller.dart';
 import 'account_profile_screen.dart';
@@ -41,67 +41,60 @@ class _HomeShellState extends State<HomeShell> {
       // glass has live content to blur (iOS "Liquid Glass" behaviour).
       extendBody: true,
       body: IndexedStack(index: _index, children: _tabs),
-      bottomNavigationBar: GlassBar(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListenableBuilder(
-              listenable: CartController.instance,
-              builder: (context, _) {
-                final order = CartController.instance.activeOrder;
-                if (order == null) return const SizedBox.shrink();
-                return _ActiveOrderBar(
-                  onTap: () {
-                    HapticFeedback.mediumImpact();
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const LiveOrderTrackingScreen(),
-                      ),
-                    );
-                  },
-                );
-              },
-            ),
-            NavigationBar(
-              // Transparent so the GlassBar frost behind it shows through.
-              backgroundColor: Colors.transparent,
-              surfaceTintColor: Colors.transparent,
-              shadowColor: Colors.transparent,
-              elevation: 0,
-              selectedIndex: _index,
-              onDestinationSelected: (i) {
-                HapticFeedback.selectionClick();
-                setState(() => _index = i);
-              },
-              destinations: const [
-                NavigationDestination(
-                  icon: Icon(Icons.explore_outlined),
-                  selectedIcon: Icon(Icons.explore),
-                  label: 'Explore',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.search),
-                  label: 'Search',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.receipt_long_outlined),
-                  selectedIcon: Icon(Icons.receipt_long),
-                  label: 'Orders',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.account_balance_wallet_outlined),
-                  selectedIcon: Icon(Icons.account_balance_wallet),
-                  label: 'Wallet',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.person_outline),
-                  selectedIcon: Icon(Icons.person),
-                  label: 'Account',
-                ),
-              ],
-            ),
-          ],
-        ),
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Slim active-order bar floats just above the glass tab bar.
+          ListenableBuilder(
+            listenable: CartController.instance,
+            builder: (context, _) {
+              final order = CartController.instance.activeOrder;
+              if (order == null) return const SizedBox.shrink();
+              return _ActiveOrderBar(
+                onTap: () {
+                  HapticFeedback.mediumImpact();
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const LiveOrderTrackingScreen(),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+          // iOS 26 Liquid Glass bottom navigation — real shader-based glass
+          // that blurs and refracts the content scrolling behind it.
+          GlassTabBar.bottom(
+            selectedIndex: _index,
+            onTabSelected: (i) {
+              HapticFeedback.selectionClick();
+              setState(() => _index = i);
+            },
+            tabs: const [
+              GlassTab(
+                icon: Icon(Icons.explore_outlined),
+                activeIcon: Icon(Icons.explore),
+                label: 'Explore',
+              ),
+              GlassTab(icon: Icon(Icons.search), label: 'Search'),
+              GlassTab(
+                icon: Icon(Icons.receipt_long_outlined),
+                activeIcon: Icon(Icons.receipt_long),
+                label: 'Orders',
+              ),
+              GlassTab(
+                icon: Icon(Icons.account_balance_wallet_outlined),
+                activeIcon: Icon(Icons.account_balance_wallet),
+                label: 'Wallet',
+              ),
+              GlassTab(
+                icon: Icon(Icons.person_outline),
+                activeIcon: Icon(Icons.person),
+                label: 'Account',
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
