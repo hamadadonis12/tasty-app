@@ -38,6 +38,9 @@ dependencies:
   speech_to_text: ^7.4.0
   image_picker: ^1.2.2
   liquid_glass_widgets: ^0.23.0
+  # Lock-screen / notification-shade live order tracking (see
+  # lib/services/live_order_notification.dart).
+  flutter_local_notifications: ^19.4.2
 
 dev_dependencies:
   flutter_test:

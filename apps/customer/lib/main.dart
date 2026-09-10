@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
     show LiquidGlassWidgets;
 
+import 'services/live_order_notification.dart';
 import 'state/app_state.dart';
 import 'screens/customer/delivery_address_setup_screen.dart';
 import 'screens/customer/home_shell.dart';
+import 'screens/customer/live_order_tracking_screen.dart';
 import 'screens/customer/login_verification_screen.dart';
 import 'screens/customer/permissions_onboarding_screen.dart';
 import 'screens/customer/select_language_screen.dart';
@@ -22,10 +24,24 @@ void main() async {
   // Pre-warm the Liquid Glass shaders so the first glass surface renders
   // without a white flash.
   await LiquidGlassWidgets.initialize();
+  // Lock-screen live order card. Tapping it (or its "Track order" action)
+  // opens the tracker. Permission is requested later, at order placement.
+  await LiveOrderNotification.instance.init(
+    onTap: (payload) {
+      if (payload != LiveOrderNotification.trackPayload) return;
+      rootNavigatorKey.currentState?.push(
+        MaterialPageRoute(builder: (_) => const LiveOrderTrackingScreen()),
+      );
+    },
+  );
   // wrap() installs accessibility bridging (Reduce Motion / Transparency) and
   // global glass theming around the whole app.
   runApp(LiquidGlassWidgets.wrap(child: const CustomerApp()));
 }
+
+/// Lets the lock-screen notification tap handler push a route without a
+/// BuildContext of its own.
+final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
 class CustomerApp extends StatelessWidget {
   const CustomerApp({super.key});
@@ -38,6 +54,7 @@ class CustomerApp extends StatelessWidget {
       listenable: AppState.instance,
       builder: (context, _) => MaterialApp(
         title: 'TastyLife',
+        navigatorKey: rootNavigatorKey,
         debugShowCheckedModeBanner: false,
         theme: TastyTheme.lightTheme,
         darkTheme: TastyTheme.darkTheme,

@@ -22,7 +22,7 @@ class KitchenOsLiveOrdersScreen extends StatelessWidget {
         children: const [
           Expanded(child: _Column(
             title: 'New Orders',
-            accent: Color(0xFFFF9F1C),
+            accent: Color(0xFFFF9930),
             count: 5,
             orders: [
               _Order(id: '#4092', meta: 'Dine-in · Table 12', when: '2 min ago',
@@ -50,7 +50,7 @@ class KitchenOsLiveOrdersScreen extends StatelessWidget {
           SizedBox(width: 16),
           Expanded(child: _Column(
             title: 'Ready',
-            accent: Color(0xFF1F8F4D),
+            accent: Color(0xFF994E00),
             count: 2,
             orders: [
               _Order(id: '#4085', meta: 'Delivery · Driver Arrived',

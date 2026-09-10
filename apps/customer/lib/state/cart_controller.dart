@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../services/live_order_notification.dart';
 import 'api_service.dart';
 
 /// 1 USD ≈ 2 700 CDF (Congolese Franc). Used for the dual-currency display
@@ -258,6 +259,17 @@ class CartController extends ChangeNotifier {
   final List<OrderHistoryItem> _pastOrders = [];
   List<OrderHistoryItem> get pastOrders => List.unmodifiable(_pastOrders);
 
+  /// Orders the customer or the restaurant cancelled, and orders saved but
+  /// never checked out. Both back the Cancelled / Drafts tabs on the order
+  /// history screen. Nothing writes to them yet — cancellation and draft
+  /// carts arrive with the backend — so the tabs render their empty state.
+  final List<OrderHistoryItem> _cancelledOrders = [];
+  List<OrderHistoryItem> get cancelledOrders =>
+      List.unmodifiable(_cancelledOrders);
+
+  final List<OrderHistoryItem> _draftOrders = [];
+  List<OrderHistoryItem> get draftOrders => List.unmodifiable(_draftOrders);
+
   void _initPastOrders() {
     _pastOrders.addAll([
       const OrderHistoryItem(
@@ -423,11 +435,60 @@ class CartController extends ChangeNotifier {
     _loyaltyPoints += earned;
   }
 
+  // ─── Lock-screen live order card ────────────────────────────────────
+  // Mirrors the tracking simulation onto the OS notification so the customer
+  // can follow the driver without unlocking the phone. Purely presentational:
+  // every failure path is swallowed inside the service so a denied permission
+  // can never break checkout or tracking.
+
+  /// Wall-clock delivery window, e.g. "02:29 AM - 02:44 AM". Derived from the
+  /// order's ETA and how far the simulation has already run, so the window
+  /// stays honest as the delivery progresses.
+  String _etaWindow(ActiveOrder order) {
+    final remaining = (order.etaMinute * (1.0 - _simProgress)).round();
+    final from = DateTime.now().add(Duration(minutes: remaining));
+    final to = from.add(const Duration(minutes: 15));
+    return '${_clock(from)} - ${_clock(to)}';
+  }
+
+  static String _clock(DateTime t) {
+    final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
+    final m = t.minute.toString().padLeft(2, '0');
+    return '${h.toString().padLeft(2, '0')}:$m ${t.hour < 12 ? 'AM' : 'PM'}';
+  }
+
+  /// Headline shown on the lock screen for each stage.
+  static String _stageHeadline(String stage, String driverName) => switch (stage) {
+        'preparing' => 'Your order is being prepared',
+        'outForDelivery' => 'Your order is on the way',
+        'arrived' => '$driverName has arrived',
+        _ => 'Order confirmed',
+      };
+
+  /// Refresh the lock-screen card from the current simulation state.
+  /// [alert] is true only on a stage change so progress ticks stay silent.
+  void _syncLiveNotification({bool alert = false}) {
+    final order = _activeOrder;
+    if (order == null) return;
+    LiveOrderNotification.instance.update(
+      restaurantName: order.restaurantName,
+      headline: _stageHeadline(_simStage, order.driverName),
+      etaWindow: _etaWindow(order),
+      driverName: order.driverName,
+      driverVehicle: _activeOrderHistory?.driverVehicle ?? 'Motorbike',
+      progress: _simProgress,
+      onTime: true,
+      alert: alert,
+    );
+  }
+
   // ─── Order tracking simulation ──────────────────────────────────────
   // Lives in the controller (not the screen) so the simulation continues
   // when the customer backs out of the tracking screen and resumes
   // wherever they left off.
   Timer? _simTimer;
+  /// Epoch ms of the last lock-screen refresh; throttles the 100 ms sim tick.
+  int _lastNotifSync = 0;
   double _simProgress = 0.0;
   String _simStage = 'placed';
   double _simSpeed = 1.0;
@@ -452,6 +513,7 @@ class CartController extends ChangeNotifier {
     _simProgress = 0.0;
     _simStage = 'placed';
     _simPlaying = true;
+    _lastNotifSync = 0;
     _simTimer = Timer.periodic(const Duration(milliseconds: 100), (_) {
       if (!_simPlaying) return;
       final step = 0.00167 * _simSpeed;
@@ -460,6 +522,13 @@ class CartController extends ChangeNotifier {
       if (_simProgress >= 1.0) {
         _simPlaying = false;
         _simTimer?.cancel();
+      }
+      // Nudge the lock-screen progress bar at most every 5s. Stage changes
+      // push their own update immediately via [_advanceStageIfNeeded].
+      final now = DateTime.now().millisecondsSinceEpoch;
+      if (now - _lastNotifSync > 5000) {
+        _lastNotifSync = now;
+        _syncLiveNotification();
       }
       notifyListeners();
     });
@@ -480,6 +549,7 @@ class CartController extends ChangeNotifier {
     if (next != prev) {
       _simStage = next;
       _pushStageNotification(next);
+      _syncLiveNotification(alert: true);
     }
   }
 
@@ -655,6 +725,14 @@ class CartController extends ChangeNotifier {
     );
     _startOrderSimulation();
 
+    // Ask for notification permission at the one moment it makes sense — the
+    // customer just placed an order and wants to follow it. Fire-and-forget:
+    // if it is denied the card simply never appears and tracking still works
+    // in-app.
+    LiveOrderNotification.instance.requestPermission().then((granted) {
+      if (granted) _syncLiveNotification(alert: true);
+    });
+
     // Snapshot a history record but hold it aside as *pending*. It is only
     // committed to [pastOrders] when the customer confirms receipt (see
     // [markActiveOrderReceived]) — until then the order lives in live tracking.
@@ -711,6 +789,8 @@ class CartController extends ChangeNotifier {
     _simProgress = 0.0;
     _simStage = 'placed';
     _simPlaying = false;
+    // Delivery is done — take the card off the lock screen.
+    LiveOrderNotification.instance.clear();
     notifyListeners();
   }
 

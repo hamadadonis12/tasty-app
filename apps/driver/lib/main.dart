@@ -208,9 +208,9 @@ class _DriverMainRouterState extends State<DriverMainRouter> {
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: Colors.green[50],
+                      color: TastyColors.successContainer,
                       borderRadius: TastyRadii.cardRadius,
-                      border: Border.all(color: Colors.green[100]!),
+                      border: Border.all(color: TastyColors.success.withValues(alpha: 0.35)),
                     ),
                     child: Row(
                       children: [
@@ -220,8 +220,8 @@ class _DriverMainRouterState extends State<DriverMainRouter> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Dossier Approved !', style: TastyTypography.title.copyWith(color: Colors.green[800])),
-                              Text('Votre compte livreur est prêt. Vous pouvez commencer à rouler.', style: TastyTypography.caption.copyWith(color: Colors.green[700])),
+                              Text('Dossier Approved !', style: TastyTypography.title.copyWith(color: TastyColors.onSuccessContainer)),
+                              Text('Votre compte livreur est prêt. Vous pouvez commencer à rouler.', style: TastyTypography.caption.copyWith(color: TastyColors.onSuccessContainer)),
                             ],
                           ),
                         ),

@@ -41,7 +41,7 @@ class DesignSystemScreen extends StatelessWidget {
               _Swatch(name: 'Primary Container', hex: '#FF9F1C', color: TastyColors.primaryContainer),
               _Swatch(name: 'Background', hex: '#FCF9F8', color: TastyColors.background, light: true),
               _Swatch(name: 'On Surface', hex: '#1C1B1B', color: TastyColors.onSurface),
-              _Swatch(name: 'Success', hex: '#1F8F4D', color: TastyColors.success),
+              _Swatch(name: 'Success', hex: '#994E00', color: TastyColors.success),
               _Swatch(name: 'Warning', hex: '#B36B00', color: TastyColors.warning),
               _Swatch(name: 'Error', hex: '#BA1A1A', color: TastyColors.error),
               _Swatch(name: 'Outline', hex: '#877462', color: TastyColors.outline),

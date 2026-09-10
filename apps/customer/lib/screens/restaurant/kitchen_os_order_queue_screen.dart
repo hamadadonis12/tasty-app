@@ -27,7 +27,7 @@ class KitchenOsOrderQueueScreen extends StatelessWidget {
           Expanded(
             child: _Lane(
               title: 'New Orders',
-              accent: Color(0xFFFF9F1C),
+              accent: Color(0xFFFF9930),
               count: 4,
               cards: [
                 _Card(id: '#4092', meta: '2 min ago',
@@ -61,7 +61,7 @@ class KitchenOsOrderQueueScreen extends StatelessWidget {
           Expanded(
             child: _Lane(
               title: 'Ready for Pickup',
-              accent: Color(0xFF1F8F4D),
+              accent: Color(0xFF994E00),
               count: 1,
               cards: [
                 _Card(id: '#4085', meta: 'Waiting for Driver: David M.',

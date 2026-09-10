@@ -10,10 +10,14 @@ class TastyColors {
   TastyColors._();
 
   // ---------- Light scheme ----------
-  static const Color primary = Color(0xFF895100);
-  static const Color onPrimary = Color(0xFFFFFFFF);
-  static const Color primaryContainer = Color(0xFFFF9F1C);
-  static const Color onPrimaryContainer = Color(0xFF683C00);
+  // `primary` and `primaryContainer` are both the logo orange (#FF9930) and
+  // both pair with black ink, mirroring the logo itself. They used to be a
+  // dark brown (#895100) that read nothing like the brand on buttons and
+  // app-bar titles.
+  static const Color primary = Color(0xFFFF9930);
+  static const Color onPrimary = Color(0xFF0A0A0A);
+  static const Color primaryContainer = Color(0xFFFF9930);
+  static const Color onPrimaryContainer = Color(0xFF0A0A0A);
   static const Color primaryFixed = Color(0xFFFFDCBC);
   static const Color primaryFixedDim = Color(0xFFFFB86B);
   static const Color onPrimaryFixed = Color(0xFF2C1700);
@@ -50,7 +54,7 @@ class TastyColors {
   static const Color surfaceDim = Color(0xFFDCD9D9);
   static const Color surfaceVariant = Color(0xFFE5E2E1);
   static const Color onSurfaceVariant = Color(0xFF544434);
-  static const Color surfaceTint = Color(0xFF895100);
+  static const Color surfaceTint = Color(0xFFFF9930);
   static const Color inverseSurface = Color(0xFF313030);
   static const Color inverseOnSurface = Color(0xFFF3F0EF);
   static const Color inversePrimary = Color(0xFFFFB86B);
@@ -67,8 +71,8 @@ class TastyColors {
   static const Color shadow = Color(0xFF000000);
 
   // ---------- Dark scheme (LogisAFRICA / immersive_home_dark) ----------
-  static const Color primaryDark = Color(0xFFFFB86B);
-  static const Color onPrimaryDark = Color(0xFF492900);
+  static const Color primaryDark = Color(0xFFFF9930);
+  static const Color onPrimaryDark = Color(0xFF0A0A0A);
   static const Color primaryContainerDark = Color(0xFF683D00);
   static const Color onPrimaryContainerDark = Color(0xFFFFDCBC);
 
@@ -95,7 +99,7 @@ class TastyColors {
   static const Color surfaceDimDark = Color(0xFF141313);
   static const Color surfaceVariantDark = Color(0xFF544434);
   static const Color onSurfaceVariantDark = Color(0xFFDAC2AE);
-  static const Color surfaceTintDark = Color(0xFFFFB86B);
+  static const Color surfaceTintDark = Color(0xFFFF9930);
   static const Color inverseSurfaceDark = Color(0xFFE5E2E1);
   static const Color inverseOnSurfaceDark = Color(0xFF313030);
   static const Color inversePrimaryDark = Color(0xFF895100);
@@ -110,10 +114,19 @@ class TastyColors {
   static const Color outlineVariantDark = Color(0xFF544434);
 
   // ---------- Semantic / utility ----------
-  static const Color success = Color(0xFF1F8F4D);
+  // Brand direction: Tasty Life is a black-and-orange system with no green, so
+  // the "success" family is an orange ramp rather than the usual green. The
+  // shades mirror the proven primary pairing (vivid fill / deep ink-orange
+  // text) so status surfaces stay legible:
+  //   success           deep logo-hue orange, 6.1:1 on white — accent + text
+  //   successContainer  pale orange fill, distinct from the vivid
+  //                     primaryContainer so "delivered" still reads apart
+  //                     from "in progress"
+  //   onSuccessContainer deep brown-orange, 8.0:1 on successContainer
+  static const Color success = Color(0xFF994E00);
   static const Color onSuccess = Color(0xFFFFFFFF);
-  static const Color successContainer = Color(0xFFBDF0CE);
-  static const Color onSuccessContainer = Color(0xFF003919);
+  static const Color successContainer = Color(0xFFFFE9CF);
+  static const Color onSuccessContainer = Color(0xFF683C00);
 
   static const Color warning = Color(0xFFB36B00);
   static const Color onWarning = Color(0xFFFFFFFF);
@@ -126,11 +139,13 @@ class TastyColors {
   static const Color onInfoContainer = Color(0xFF001A41);
 
   // ---------- Tasty Life · 2026 brand refresh (Claude Design export) ----------
-  // Brighter orange + black ink for premium black-and-orange contrast. Used by
-  // screens ported from the customer-app-v2 design canvas (chat, schedule,
-  // coupons, …). Existing screens keep using the M3 primary container which
-  // is now mapped to this brighter orange for consistency.
-  static const Color brandOrange = Color(0xFFFF9A31);
+  // The canonical Tasty Life orange: #FF9930, sampled straight from the orange
+  // semicircle in the logo mark (assets/icon/app_icon_foreground.png). Note
+  // this is NOT #F5A623 — that is only the flat background plate the logo sits
+  // on in the launcher icon. Paired with black ink for the premium
+  // black-and-orange contrast. The M3 primary container maps to the identical
+  // value so every orange in the app is the logo orange.
+  static const Color brandOrange = Color(0xFFFF9930);
   static const Color brandOrangeDeep = Color(0xFFF27A0E);
   static const Color brandOrangeSoft = Color(0xFFFFE9CF);
   static const Color brandOrangeTint = Color(0xFFFFF5EA);

@@ -5,6 +5,10 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Voice search (speech_to_text) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- Lock-screen live order tracking (flutter_local_notifications).
+         POST_NOTIFICATIONS is runtime-requested on Android 13+ when the
+         customer places their first order. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
         android:label="TastyLife"
         android:name="${applicationName}"

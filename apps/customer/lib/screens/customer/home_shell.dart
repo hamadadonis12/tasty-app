@@ -8,9 +8,8 @@ import 'immersive_home_screen.dart';
 import 'live_order_tracking_screen.dart';
 import 'order_history_screen.dart';
 import 'smart_search_screen.dart';
-import 'wallet_payments_screen.dart';
 
-/// Five-tab production shell that owns the bottom nav.
+/// Four-tab production shell that owns the bottom nav.
 ///
 /// Wraps the existing tab-content screens in an [IndexedStack] so each tab
 /// preserves its scroll position and state when the user switches away
@@ -18,19 +17,23 @@ import 'wallet_payments_screen.dart';
 /// above the bottom nav so customers can jump back to the tracker from
 /// any tab (PRD FR-C-011).
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key});
+  const HomeShell({super.key, this.initialIndex = 0});
+
+  /// Which tab to open on. Lets a deep link (e.g. the lock-screen order
+  /// notification) land the customer straight on Orders.
+  final int initialIndex;
+
   @override
   State<HomeShell> createState() => _HomeShellState();
 }
 
 class _HomeShellState extends State<HomeShell> {
-  int _index = 0;
+  late int _index = widget.initialIndex.clamp(0, _tabs.length - 1);
 
   static const _tabs = <Widget>[
     ImmersiveHomeScreen(hideBottomNav: true),
     SmartSearchScreen(),
     OrderHistoryScreen(),
-    WalletPaymentsScreen(),
     AccountProfileScreen(),
   ];
 
@@ -72,25 +75,24 @@ class _HomeShellState extends State<HomeShell> {
             },
             tabs: const [
               GlassTab(
+                icon: Icon(Icons.home_outlined),
+                activeIcon: Icon(Icons.home),
+                label: 'Home',
+              ),
+              GlassTab(
                 icon: Icon(Icons.explore_outlined),
                 activeIcon: Icon(Icons.explore),
-                label: 'Explore',
+                label: 'Discover',
               ),
-              GlassTab(icon: Icon(Icons.search), label: 'Search'),
               GlassTab(
                 icon: Icon(Icons.receipt_long_outlined),
                 activeIcon: Icon(Icons.receipt_long),
                 label: 'Orders',
               ),
               GlassTab(
-                icon: Icon(Icons.account_balance_wallet_outlined),
-                activeIcon: Icon(Icons.account_balance_wallet),
-                label: 'Wallet',
-              ),
-              GlassTab(
                 icon: Icon(Icons.person_outline),
                 activeIcon: Icon(Icons.person),
-                label: 'Account',
+                label: 'Profile',
               ),
             ],
           ),

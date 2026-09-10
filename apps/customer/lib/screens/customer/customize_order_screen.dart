@@ -317,10 +317,6 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
                             modifier: _selectedSummary().isEmpty ? null : _selectedSummary(),
                             quantity: _quantity,
                           ));
-                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                            content: Text('Added $_quantity × ${_item.name} to your bag'),
-                            duration: const Duration(seconds: 2),
-                          ));
                           Navigator.of(context).maybePop();
                         },
                         style: FilledButton.styleFrom(

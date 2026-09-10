@@ -56,11 +56,11 @@ class _KitchenOsHome extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: const [
-                    Expanded(child: _Column(title: 'New Orders', accent: Color(0xFFFF9F1C))),
+                    Expanded(child: _Column(title: 'New Orders', accent: Color(0xFFFF9930))),
                     SizedBox(width: TastySpacing.gutterCard),
                     Expanded(child: _Column(title: 'Preparing', accent: Color(0xFF895100))),
                     SizedBox(width: TastySpacing.gutterCard),
-                    Expanded(child: _Column(title: 'Ready', accent: Color(0xFF1F8F4D))),
+                    Expanded(child: _Column(title: 'Ready', accent: Color(0xFF994E00))),
                   ],
                 ),
               ),

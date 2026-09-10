@@ -255,7 +255,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                           _SummaryRow(
                             label: 'Loyalty Discount',
                             value: '-\$${CartController.instance.discount.toStringAsFixed(2)}',
-                            color: Colors.green,
+                            color: TastyColors.success,
                           ),
                         const Divider(height: 16),
                         Row(
