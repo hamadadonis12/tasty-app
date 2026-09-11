@@ -8,6 +8,7 @@ export 'colors.dart';
 export 'glass.dart';
 export 'motion.dart';
 export 'radii.dart';
+export 'responsive.dart';
 export 'shadows.dart';
 export 'spacing.dart';
 export 'tasty_life_logo.dart';

@@ -149,6 +149,19 @@ class TastyTheme {
       ),
 
       // ---------- Buttons ----------
+      // Height is themed; WIDTH IS NOT. These used to say
+      // `minimumSize: Size.fromHeight(52)`, and `Size.fromHeight` sets the
+      // width to double.infinity — so every button in the product carried a
+      // minimum width of infinity. In a width-bounded parent that harmlessly
+      // reads as "stretch to the container", but a Row hands its non-flex
+      // children *unbounded* width, so a button dropped into one threw
+      // "BoxConstraints forces an infinite width" and took its whole subtree
+      // down. That single line blanked the admin command centre and caused 27
+      // of the QA harness's failed render combinations.
+      //
+      // Full width is a layout decision, not a style one: buttons now size to
+      // their content, and a screen opts a CTA into stretching with
+      // [TastyButtonStyles.fullWidth] or a stretching parent.
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: scheme.primaryContainer,
@@ -157,7 +170,7 @@ class TastyTheme {
           disabledForegroundColor: scheme.onSurfaceVariant,
           elevation: 0,
           shadowColor: TastyColors.primaryContainer.withValues(alpha: 0.2),
-          minimumSize: const Size.fromHeight(52),
+          minimumSize: const Size(0, 52),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           textStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
           shape: const RoundedRectangleBorder(borderRadius: TastyRadii.fullRadius),
@@ -167,7 +180,7 @@ class TastyTheme {
         style: FilledButton.styleFrom(
           backgroundColor: scheme.primary,
           foregroundColor: scheme.onPrimary,
-          minimumSize: const Size.fromHeight(52),
+          minimumSize: const Size(0, 52),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           textStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
           shape: const RoundedRectangleBorder(borderRadius: TastyRadii.fullRadius),
@@ -176,7 +189,7 @@ class TastyTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: scheme.primary,
-          minimumSize: const Size.fromHeight(52),
+          minimumSize: const Size(0, 52),
           side: BorderSide(color: scheme.outlineVariant),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           textStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
