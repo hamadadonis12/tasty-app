@@ -48,126 +48,164 @@ class _ScheduleOrderScreenState extends State<ScheduleOrderScreen> {
         child: Column(
           children: [
             const Spacer(),
-            Container(
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerLowest,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(TastyRadii.xxl),
-                ),
+            // The sheet's content is taller than a small phone, and a bottom
+            // sheet cannot grow past the screen — cap it and let the body
+            // scroll instead of overflowing by 127px.
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * 0.92,
               ),
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-              child: SafeArea(
-                top: false,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 40, height: 4,
-                        decoration: BoxDecoration(
-                          color: scheme.outlineVariant,
-                          borderRadius: TastyRadii.fullRadius,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
+              child: Container(
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerLowest,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(TastyRadii.xxl),
+                  ),
+                ),
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+                child: SafeArea(
+                  top: false,
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          child: Text('When do you want it?', style: text.titleLarge),
+                        Center(
+                          child: Container(
+                            width: 40,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: scheme.outlineVariant,
+                              borderRadius: TastyRadii.fullRadius,
+                            ),
+                          ),
                         ),
-                        IconButton(
-                          icon: const Icon(Icons.close),
-                          onPressed: () => Navigator.maybePop(context),
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'When do you want it?',
+                                style: text.titleLarge,
+                              ),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.close),
+                              onPressed: () => Navigator.maybePop(context),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _modeCard(
+                                title: 'ASAP',
+                                sub: '25–40 min',
+                                icon: Icons.bolt,
+                                selected: _asap,
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  setState(() => _asap = true);
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _modeCard(
+                                title: 'Schedule',
+                                sub: 'Pick date & time',
+                                icon: Icons.schedule,
+                                selected: !_asap,
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  setState(() => _asap = false);
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (!_asap) ...[
+                          const SizedBox(height: 16),
+                          Text(
+                            'SELECT DAY',
+                            style: text.labelSmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                              letterSpacing: 1.0,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          SizedBox(
+                            // A horizontal list needs a bounded height, but a
+                            // hard-coded one clips the day/date stack as soon as
+                            // the customer raises their text size. Let the text
+                            // scale dictate it.
+                            height: MediaQuery.textScalerOf(context).scale(78),
+                            child: ListView.separated(
+                              scrollDirection: Axis.horizontal,
+                              itemCount: _days.length,
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(width: 6),
+                              itemBuilder: (_, i) => _dayPill(i),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Text(
+                            'TIME SLOT · ${_days[_day].$1.toUpperCase()} ${_days[_day].$2}',
+                            style: text.labelSmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                              letterSpacing: 1.0,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          GridView.builder(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            // A fixed aspect ratio cannot grow with the text, so
+                            // the slot labels overflowed their tiles. Pin the row
+                            // height to the text scale instead.
+                            gridDelegate:
+                                SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount:
+                                      MediaQuery.sizeOf(context).width < 360
+                                      ? 2
+                                      : 3,
+                                  mainAxisSpacing: 6,
+                                  crossAxisSpacing: 6,
+                                  mainAxisExtent: MediaQuery.textScalerOf(
+                                    context,
+                                  ).scale(70),
+                                ),
+                            itemCount: _slots.length,
+                            itemBuilder: (_, i) => _slotTile(i),
+                          ),
+                        ],
+                        const SizedBox(height: 16),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton(
+                            onPressed: () {
+                              HapticFeedback.mediumImpact();
+                              Navigator.maybePop(context);
+                            },
+                            style: FilledButton.styleFrom(
+                              backgroundColor: TastyColors.brandOrange,
+                              foregroundColor: TastyColors.brandInk,
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                            ),
+                            child: Text(
+                              _asap
+                                  ? 'Order ASAP'
+                                  : 'Schedule for ${_days[_day].$1} · ${_slots[_slot].$1.split(' – ').first}',
+                            ),
+                          ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(child: _modeCard(
-                          title: 'ASAP',
-                          sub: '25–40 min',
-                          icon: Icons.bolt,
-                          selected: _asap,
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            setState(() => _asap = true);
-                          },
-                        )),
-                        const SizedBox(width: 8),
-                        Expanded(child: _modeCard(
-                          title: 'Schedule',
-                          sub: 'Pick date & time',
-                          icon: Icons.schedule,
-                          selected: !_asap,
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            setState(() => _asap = false);
-                          },
-                        )),
-                      ],
-                    ),
-                    if (!_asap) ...[
-                      const SizedBox(height: 16),
-                      Text('SELECT DAY',
-                          style: text.labelSmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                            letterSpacing: 1.0,
-                            fontWeight: FontWeight.w700,
-                          )),
-                      const SizedBox(height: 8),
-                      SizedBox(
-                        height: 64,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: _days.length,
-                          separatorBuilder: (_, __) => const SizedBox(width: 6),
-                          itemBuilder: (_, i) => _dayPill(i),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      Text('TIME SLOT · ${_days[_day].$1.toUpperCase()} ${_days[_day].$2}',
-                          style: text.labelSmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                            letterSpacing: 1.0,
-                            fontWeight: FontWeight.w700,
-                          )),
-                      const SizedBox(height: 8),
-                      GridView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 3,
-                          mainAxisSpacing: 6,
-                          crossAxisSpacing: 6,
-                          childAspectRatio: 2.2,
-                        ),
-                        itemCount: _slots.length,
-                        itemBuilder: (_, i) => _slotTile(i),
-                      ),
-                    ],
-                    const SizedBox(height: 16),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton(
-                        onPressed: () {
-                          HapticFeedback.mediumImpact();
-                          Navigator.maybePop(context);
-                        },
-                        style: FilledButton.styleFrom(
-                          backgroundColor: TastyColors.brandOrange,
-                          foregroundColor: TastyColors.brandInk,
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                        ),
-                        child: Text(_asap
-                            ? 'Order ASAP'
-                            : 'Schedule for ${_days[_day].$1} · ${_slots[_slot].$1.split(' – ').first}'),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -178,13 +216,18 @@ class _ScheduleOrderScreenState extends State<ScheduleOrderScreen> {
   }
 
   Widget _modeCard({
-    required String title, required String sub, required IconData icon,
-    required bool selected, required VoidCallback onTap,
+    required String title,
+    required String sub,
+    required IconData icon,
+    required bool selected,
+    required VoidCallback onTap,
   }) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     return Material(
-      color: selected ? TastyColors.brandOrangeTint : scheme.surfaceContainerLowest,
+      color: selected
+          ? TastyColors.brandOrangeTint
+          : scheme.surfaceContainerLowest,
       borderRadius: TastyRadii.lgRadius,
       child: InkWell(
         borderRadius: TastyRadii.lgRadius,
@@ -194,7 +237,9 @@ class _ScheduleOrderScreenState extends State<ScheduleOrderScreen> {
           decoration: BoxDecoration(
             borderRadius: TastyRadii.lgRadius,
             border: Border.all(
-              color: selected ? TastyColors.brandOrange : scheme.outlineVariant.withValues(alpha: 0.5),
+              color: selected
+                  ? TastyColors.brandOrange
+                  : scheme.outlineVariant.withValues(alpha: 0.5),
               width: selected ? 1.5 : 1,
             ),
           ),
@@ -202,18 +247,28 @@ class _ScheduleOrderScreenState extends State<ScheduleOrderScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                width: 32, height: 32,
+                width: 32,
+                height: 32,
                 decoration: BoxDecoration(
                   color: selected ? Colors.white : scheme.surfaceContainerLow,
                   borderRadius: TastyRadii.smRadius,
                 ),
-                child: Icon(icon,
-                    color: selected ? TastyColors.brandOrangeDeep : scheme.onSurface, size: 18),
+                child: Icon(
+                  icon,
+                  color: selected
+                      ? TastyColors.brandOrangeDeep
+                      : scheme.onSurface,
+                  size: 18,
+                ),
               ),
               const SizedBox(height: 8),
               Text(title, style: text.titleSmall),
-              Text(sub,
-                  style: text.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+              Text(
+                sub,
+                style: text.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
             ],
           ),
         ),
@@ -235,25 +290,37 @@ class _ScheduleOrderScreenState extends State<ScheduleOrderScreen> {
         width: 56,
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: selected ? TastyColors.brandInk : scheme.surfaceContainerLowest,
+          color: selected
+              ? TastyColors.brandInk
+              : scheme.surfaceContainerLowest,
           borderRadius: TastyRadii.mdRadius,
           border: Border.all(
-            color: selected ? TastyColors.brandInk : scheme.outlineVariant.withValues(alpha: 0.6),
+            color: selected
+                ? TastyColors.brandInk
+                : scheme.outlineVariant.withValues(alpha: 0.6),
             width: 1.5,
           ),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(d.$1.toUpperCase(),
-                style: text.labelSmall?.copyWith(
-                  color: selected ? Colors.white.withValues(alpha: 0.7) : scheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w700,
-                )),
-            Text(d.$2,
-                style: text.titleSmall?.copyWith(
-                  color: selected ? Colors.white : scheme.onSurface,
-                )),
+            Text(
+              d.$1.toUpperCase(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: text.labelSmall?.copyWith(
+                color: selected
+                    ? Colors.white.withValues(alpha: 0.7)
+                    : scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            Text(
+              d.$2,
+              style: text.titleSmall?.copyWith(
+                color: selected ? Colors.white : scheme.onSurface,
+              ),
+            ),
           ],
         ),
       ),
@@ -295,28 +362,44 @@ class _ScheduleOrderScreenState extends State<ScheduleOrderScreen> {
             border: Border.all(color: borderColor, width: 1.5),
             borderRadius: TastyRadii.smRadius,
           ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(s.$1,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  s.$1,
                   style: text.labelSmall?.copyWith(
-                    color: labelColor, fontWeight: FontWeight.w700,
-                  )),
-              if (state == _SlotState.peak)
-                Text('⚡ peak',
+                    color: labelColor,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (state == _SlotState.peak)
+                  Text(
+                    '⚡ peak',
                     style: text.labelSmall?.copyWith(
                       color: TastyColors.brandOrangeDeep,
                       fontWeight: FontWeight.w700,
-                    ))
-              else if (state == _SlotState.full)
-                Text('full',
-                    style: text.labelSmall?.copyWith(color: scheme.onSurfaceVariant))
-              else if (isSelected)
-                Text('Selected',
+                    ),
+                  )
+                else if (state == _SlotState.full)
+                  Text(
+                    'full',
                     style: text.labelSmall?.copyWith(
-                      color: TastyColors.brandInk, fontWeight: FontWeight.w800,
-                    )),
-            ],
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  )
+                else if (isSelected)
+                  Text(
+                    'Selected',
+                    style: text.labelSmall?.copyWith(
+                      color: TastyColors.brandInk,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
