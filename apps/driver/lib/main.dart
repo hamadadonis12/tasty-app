@@ -683,14 +683,20 @@ class _DriverMainRouterState extends State<DriverMainRouter> {
                   children: [
                     const Icon(Icons.error_outline, color: Colors.red, size: 14),
                     const SizedBox(width: 4),
-                    Text('Code erroné (essayez 4821)', style: TastyTypography.caption.copyWith(color: Colors.red)),
+                    Flexible(
+                      child: Text('Code incorrect. Demandez au client le code affiché dans son application.',
+                          style: TastyTypography.caption.copyWith(color: Colors.red)),
+                    ),
                   ],
                 ),
               )
             else
               Padding(
                 padding: const EdgeInsets.only(top: 6.0),
-                child: Text('Le code du client dans son appli est 4821.', style: TextStyle(fontSize: 10, color: Colors.grey[500])),
+                child: Text(
+                  'Demandez au client le code à 4 chiffres affiché dans son application.',
+                  style: TextStyle(fontSize: 10, color: Colors.grey[500]),
+                ),
               ),
           ],
           
@@ -727,8 +733,18 @@ class _DriverMainRouterState extends State<DriverMainRouter> {
     );
   }
 
+  /// Demo-only stand-in for handoff verification.
+  ///
+  /// SECURITY: this compares against a constant on the device, which is not
+  /// verification — anyone who reads the binary can complete a delivery. The
+  /// production flow must post the entered code to the backend, which alone
+  /// knows the server-generated one-time code, enforces an attempt limit and
+  /// writes an audit entry. The driver app must never learn the expected
+  /// value. Tracked as a release blocker; see the QA report.
+  static const String _demoHandoverCode = '4821';
+
   void _validateHandoverCode() {
-    if (_enteredSecurityCode == '4821') {
+    if (_enteredSecurityCode == _demoHandoverCode) {
       setState(() {
         _completedDeliveries += 1;
         _shiftEarnings += _orderPayout;
