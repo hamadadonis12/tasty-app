@@ -81,6 +81,26 @@ void main() {
             '${entry.surface.name}|${entry.slug}|$label|'
             'inf=$infinite|ovf=$overflow|total=${errors.length}',
           );
+
+          // Assert, don't just report. This harness previously computed the
+          // status, printed it, and exited 0 — so a red matrix looked green.
+          // A supported production screen must render clean, and a device
+          // gate must never itself be broken.
+          if (status == 'GATED_BROKEN') {
+            fail(
+              '${entry.slug} at $label: the supported-device screen is itself '
+              'broken — ${errors.length} exception(s):\n'
+              '${errors.take(5).join("\n")}',
+            );
+          }
+          if (status == 'FAIL') {
+            fail(
+              '${entry.slug} (${entry.surface.name}) at $label: '
+              '${errors.length} layout exception(s) '
+              '[infinite-width: $infinite, overflow: $overflow]\n'
+              '${errors.take(5).join("\n")}',
+            );
+          }
         });
       }
     }
