@@ -28,29 +28,26 @@ class AdminShell extends StatelessWidget {
         builder: (ctx) {
           final scheme = Theme.of(ctx).colorScheme;
           final text = Theme.of(ctx).textTheme;
-          // Below this width a fixed 240px rail would leave almost nothing for
-          // the content (at 320px it left 80px, which nothing can lay out in),
-          // so the nav moves into a drawer and the content takes the full width.
-          const railBreakpoint = 900.0;
-          return LayoutBuilder(
-            builder: (_, constraints) {
-              final wide = constraints.maxWidth >= railBreakpoint;
-              final sidebar = _buildSidebar(ctx, scheme, text);
-              return Scaffold(
-                backgroundColor: scheme.surface,
-                drawer: wide ? null : Drawer(child: sidebar),
-                body: SafeArea(
-                  child: Row(
-                    children: [
-                      if (wide) sidebar,
-                      Expanded(
-                        child: _buildMain(ctx, scheme, text, showMenu: !wide),
-                      ),
-                    ],
-                  ),
+          // v1 product decision: the Tasty Admin portal is a laptop, desktop
+          // or tablet-landscape tool. Below kMinOperationalWidth it shows the
+          // supported-device screen rather than trying to fold a dense
+          // operational dashboard onto a phone; the interface behind the gate
+          // is not built, mounted or laid out.
+          return SupportedViewportGate(
+            surfaceName: 'Tasty Admin',
+            builder: (_) => Scaffold(
+              backgroundColor: scheme.surface,
+              body: SafeArea(
+                child: Row(
+                  children: [
+                    _buildSidebar(ctx, scheme, text),
+                    Expanded(
+                      child: _buildMain(ctx, scheme, text, showMenu: false),
+                    ),
+                  ],
                 ),
-              );
-            },
+              ),
+            ),
           );
         },
       ),

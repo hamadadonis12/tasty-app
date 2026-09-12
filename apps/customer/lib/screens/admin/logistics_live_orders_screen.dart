@@ -154,8 +154,13 @@ class _StatusBadge extends StatelessWidget {
           children: [
             Container(width: 6, height: 6, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
             const SizedBox(width: 6),
-            Text(label.toUpperCase(),
-                style: text.labelSmall?.copyWith(color: color, fontWeight: FontWeight.w700)),
+            Flexible(
+              child: Text(label.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.labelSmall?.copyWith(
+                      color: color, fontWeight: FontWeight.w700)),
+            ),
           ],
         ),
       ),

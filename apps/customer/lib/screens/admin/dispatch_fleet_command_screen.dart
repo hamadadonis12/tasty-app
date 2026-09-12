@@ -163,7 +163,12 @@ class _Incident extends StatelessWidget {
                   children: [
                     Icon(Icons.arrow_right_alt, color: scheme.onSurfaceVariant, size: 16),
                     const SizedBox(width: 6),
-                    Text(c, style: text.bodySmall),
+                    Flexible(
+                      child: Text(c,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.bodySmall),
+                    ),
                   ],
                 ),
               ),

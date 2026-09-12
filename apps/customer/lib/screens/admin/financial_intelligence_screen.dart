@@ -188,7 +188,12 @@ class _RiskMonitor extends StatelessWidget {
             children: [
               Icon(Icons.warning, color: scheme.error, size: 18),
               const SizedBox(width: 6),
-              Text('AI Risk Monitor', style: text.titleMedium),
+              Flexible(
+                child: Text('AI Risk Monitor',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.titleMedium),
+              ),
               const Spacer(),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),

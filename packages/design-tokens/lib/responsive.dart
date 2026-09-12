@@ -124,3 +124,124 @@ class TastyButtonStyles {
     minimumSize: WidgetStatePropertyAll<Size>(Size(double.infinity, 52)),
   );
 }
+
+/// Minimum viewport width for the operational surfaces (Tasty Admin portal and
+/// Kitchen OS). Below this they show [SupportedViewportGate] instead of trying
+/// to lay out a dense dashboard on a phone.
+///
+/// This is a deliberate v1 product decision, not a defect: those surfaces are
+/// built for laptop, desktop or tablet-landscape use. It does **not** apply to
+/// the customer app, the driver app, or the restaurant-owner management
+/// screens (menu availability, orders, promotions, branches), which must stay
+/// usable on a phone.
+const double kMinOperationalWidth = 900.0;
+
+/// Shown by an operational surface when the viewport is narrower than
+/// [kMinOperationalWidth].
+///
+/// The gated content is passed as a [builder] and is never called below the
+/// breakpoint, so the dashboard behind this screen is not built, mounted or
+/// laid out — a narrow viewport costs nothing and reports no layout errors.
+///
+/// Tests can find this screen by [gateKey].
+class SupportedViewportGate extends StatelessWidget {
+  const SupportedViewportGate({
+    super.key,
+    required this.builder,
+    required this.surfaceName,
+    this.minWidth = kMinOperationalWidth,
+    this.onSignOut,
+  });
+
+  /// Builds the real interface. Only called at or above [minWidth].
+  final WidgetBuilder builder;
+
+  /// Named in the message, e.g. "Tasty Admin" or "Kitchen OS".
+  final String surfaceName;
+
+  final double minWidth;
+
+  /// Sign-out action. The button is shown **only** when this is non-null —
+  /// a control that cannot actually sign the user out is worse than no
+  /// control, so it stays hidden until authentication ships.
+  final VoidCallback? onSignOut;
+
+  static const Key gateKey = Key('supported-viewport-gate');
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= minWidth) return builder(context);
+        return _SupportedDeviceScreen(
+          surfaceName: surfaceName,
+          onSignOut: onSignOut,
+        );
+      },
+    );
+  }
+}
+
+class _SupportedDeviceScreen extends StatelessWidget {
+  const _SupportedDeviceScreen({
+    required this.surfaceName,
+    required this.onSignOut,
+  });
+
+  final String surfaceName;
+  final VoidCallback? onSignOut;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+
+    return Scaffold(
+      key: SupportedViewportGate.gateKey,
+      backgroundColor: scheme.surface,
+      body: SafeArea(
+        child: ScrollSafeColumn(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Center(
+              child: Container(
+                width: 72,
+                height: 72,
+                decoration: BoxDecoration(
+                  color: scheme.primary.withValues(alpha: 0.15),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.screen_rotation_outlined,
+                    color: scheme.primary, size: 32),
+              ),
+            ),
+            const SizedBox(height: TastySpacing.stackMd),
+            Text(
+              '$surfaceName needs a bigger screen',
+              textAlign: TextAlign.center,
+              style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: TastySpacing.stackSm),
+            Text(
+              'Rotate your tablet or use a laptop to open $surfaceName. '
+              'It shows live orders, fleet and finance side by side, which '
+              'needs a wider screen than a phone.',
+              textAlign: TextAlign.center,
+              style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+            if (onSignOut != null) ...[
+              const SizedBox(height: TastySpacing.stackMd),
+              Center(
+                child: TextButton.icon(
+                  icon: const Icon(Icons.logout, size: 18),
+                  label: const Text('Sign out'),
+                  onPressed: onSignOut,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

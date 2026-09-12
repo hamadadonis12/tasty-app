@@ -16,6 +16,7 @@ class KitchenShell extends StatelessWidget {
     this.loadLevel = 'Ready',
     this.loadCount = 0,
     this.driversReady = 4,
+    this.requiresLargeViewport = false,
   });
 
   final String activeKey;
@@ -27,14 +28,22 @@ class KitchenShell extends StatelessWidget {
   final int loadCount;
   final int driversReady;
 
+  /// True for the Kitchen OS operational screens (live orders, order queue),
+  /// which are a fixed kitchen-station tool and require
+  /// [kMinOperationalWidth]. Left false for the restaurant-owner management
+  /// screens — menu availability, inventory, analytics — which owners must be
+  /// able to run from a phone.
+  final bool requiresLargeViewport;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    // Below this width the fixed rail starves the content area, so the nav
-    // moves into a drawer (see AdminShell for the same pattern).
-    const railBreakpoint = 900.0;
-    return LayoutBuilder(
+    // For the owner-facing screens the rail becomes a drawer below this width
+    // so the content gets the full page (same pattern as AdminShell).
+    const railBreakpoint = kMinOperationalWidth;
+
+    Widget shell(BuildContext context) => LayoutBuilder(
       builder: (_, constraints) {
         final wide = constraints.maxWidth >= railBreakpoint;
         final rail = _buildRail(context, scheme, text);
@@ -54,6 +63,11 @@ class KitchenShell extends StatelessWidget {
         );
       },
     );
+
+    if (!requiresLargeViewport) return shell(context);
+
+    // Kitchen OS only: a live kitchen station screen, not a phone surface.
+    return SupportedViewportGate(surfaceName: 'Kitchen OS', builder: shell);
   }
 
   Widget _buildRail(BuildContext context, ColorScheme scheme, TextTheme text) {

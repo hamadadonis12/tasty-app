@@ -83,11 +83,15 @@ class _Kpi extends StatelessWidget {
               Icon(good ? Icons.trending_up : Icons.trending_down,
                   color: good ? TastyColors.success : scheme.error, size: 14),
               const SizedBox(width: 4),
-              Text(delta,
-                  style: text.labelSmall?.copyWith(
-                    color: good ? TastyColors.success : scheme.error,
-                    fontWeight: FontWeight.w700,
-                  )),
+              Flexible(
+                child: Text(delta,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.labelSmall?.copyWith(
+                      color: good ? TastyColors.success : scheme.error,
+                      fontWeight: FontWeight.w700,
+                    )),
+              ),
             ],
           ),
         ],

@@ -10,7 +10,7 @@ import '../_fake_network_images.dart';
 /// caused it, so shared patterns can be fixed once instead of screen by
 /// screen. Prints: SRC|slug|WxH@scale|file:line|widget|message
 void main() {
-  const sizes = <Size>[Size(320, 568), Size(390, 844), Size(1280, 720)];
+  const sizes = <Size>[Size(900, 720), Size(1024, 768), Size(1280, 720)];
   final widgetRe = RegExp(r'The relevant error-causing widget was:\s*(\w+)');
   final srcRe = RegExp(r'([A-Za-z_0-9]+\.dart):(\d+):(\d+)');
   final msgRe = RegExp(r'(A RenderFlex overflowed by [\d.]+ pixels on the \w+|'

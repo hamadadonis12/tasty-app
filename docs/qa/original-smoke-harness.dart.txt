@@ -1,0 +1,55 @@
+import 'package:customer/gallery/screen_catalog.dart';
+import 'package:design_tokens/design_tokens.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../apps/customer/test/_fake_network_images.dart';
+
+void main() {
+  const sizes = <Size>[
+    Size(320, 568),
+    Size(390, 844),
+    Size(1280, 720),
+  ];
+
+  for (final entry in screenCatalog) {
+    final builder = entry.builder;
+    if (builder == null) continue;
+
+    for (final size in sizes) {
+      testWidgets('${entry.slug} at ${size.width.toInt()}x${size.height.toInt()}',
+          (tester) async {
+        await tester.binding.setSurfaceSize(size);
+
+        final issues = <String>[];
+        await withFakeNetworkImages(() async {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: TastyTheme.lightTheme,
+              darkTheme: TastyTheme.darkTheme,
+              home: Builder(builder: builder),
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 700));
+
+          Object? issue;
+          while ((issue = tester.takeException()) != null) {
+            final message = issue.toString().replaceAll(RegExp(r'\s+'), ' ');
+            issues.add(message.substring(0, message.length.clamp(0, 240)));
+          }
+
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+        });
+
+        final status = issues.isEmpty ? 'PASS' : 'FAIL';
+        // Machine-readable output retained in the QA report directory.
+        // ignore: avoid_print
+        print(
+          'SCREEN_QA|$status|${entry.surface.name}|${entry.slug}|'
+          '${size.width.toInt()}x${size.height.toInt()}|${issues.join(' ;; ')}',
+        );
+      });
+    }
+  }
+}

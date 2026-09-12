@@ -23,7 +23,10 @@ class MenuManagerScreen extends StatelessWidget {
               decoration: InputDecoration(
                 hintText: 'Search menu items…',
                 prefixIcon: const Icon(Icons.search, size: 18),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 0,
+                ),
               ),
             ),
           ),
@@ -85,7 +88,13 @@ class _MenuGrid extends StatelessWidget {
 }
 
 class _Item extends StatefulWidget {
-  const _Item({required this.name, required this.desc, required this.price, required this.image, required this.inStock});
+  const _Item({
+    required this.name,
+    required this.desc,
+    required this.price,
+    required this.image,
+    required this.inStock,
+  });
   final String name;
   final String desc;
   final String price;
@@ -108,11 +117,18 @@ class _ItemState extends State<_Item> {
           Stack(
             children: [
               ClipRRect(
-                borderRadius: const BorderRadius.horizontal(left: Radius.circular(TastyRadii.xl)),
+                borderRadius: const BorderRadius.horizontal(
+                  left: Radius.circular(TastyRadii.xl),
+                ),
                 child: SizedBox(
-                  width: 70, height: 90,
-                  child: Image.network(widget.image, fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Container(color: scheme.surfaceContainer)),
+                  width: 70,
+                  height: MediaQuery.textScalerOf(context).scale(90),
+                  child: Image.network(
+                    widget.image,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) =>
+                        Container(color: scheme.surfaceContainer),
+                  ),
                 ),
               ),
               if (!_inStock)
@@ -120,8 +136,13 @@ class _ItemState extends State<_Item> {
                   child: Container(
                     color: Colors.white.withValues(alpha: 0.7),
                     alignment: Alignment.center,
-                    child: Text('Sold Out',
-                        style: text.labelSmall?.copyWith(color: scheme.error, fontWeight: FontWeight.w700)),
+                    child: Text(
+                      'Sold Out',
+                      style: text.labelSmall?.copyWith(
+                        color: scheme.error,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 ),
             ],
@@ -136,23 +157,45 @@ class _ItemState extends State<_Item> {
                   Row(
                     children: [
                       Expanded(
-                        child: Text(widget.name, style: text.titleSmall, overflow: TextOverflow.ellipsis),
+                        child: Text(
+                          widget.name,
+                          style: text.titleSmall,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                      Text(widget.price,
-                          style: text.titleSmall?.copyWith(color: scheme.primary)),
+                      Text(
+                        widget.price,
+                        style: text.titleSmall?.copyWith(color: scheme.primary),
+                      ),
                     ],
                   ),
-                  Text(widget.desc,
-                      style: text.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
-                      maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(
+                    widget.desc,
+                    style: text.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   const Spacer(),
                   Row(
                     children: [
-                      Text('STATUS',
-                          style: text.labelSmall?.copyWith(letterSpacing: 1.2, color: scheme.onSurfaceVariant)),
+                      Text(
+                        'STATUS',
+                        style: text.labelSmall?.copyWith(
+                          letterSpacing: 1.2,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
                       const SizedBox(width: 8),
-                      Switch(value: _inStock, onChanged: (v) => setState(() => _inStock = v)),
-                      Text(_inStock ? 'In Stock' : 'Sold Out', style: text.labelMedium),
+                      Switch(
+                        value: _inStock,
+                        onChanged: (v) => setState(() => _inStock = v),
+                      ),
+                      Text(
+                        _inStock ? 'In Stock' : 'Sold Out',
+                        style: text.labelMedium,
+                      ),
                     ],
                   ),
                 ],
@@ -167,28 +210,58 @@ class _ItemState extends State<_Item> {
 }
 
 final _active = <_Item>[
-  _Item(name: 'Kinshasa Chicken', desc: 'Grilled chicken, signature sauce',
-      price: '\$18.50', inStock: true,
-      image: 'https://images.unsplash.com/photo-1604908177453-7462950a6a3b?w=400&q=80'),
-  _Item(name: 'Liboke de Poisson', desc: 'Steamed fish, traditional pondu',
-      price: '\$22.00', inStock: true,
-      image: 'https://images.unsplash.com/photo-1467003909585-2f8a72700288?w=400&q=80'),
-  _Item(name: 'Grilled Capitaine', desc: 'Fresh river fish, lemon butter',
-      price: '\$26.00', inStock: false,
-      image: 'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=400&q=80'),
-  _Item(name: 'Pondu Spécial', desc: 'Cassava leaves, smoked fish',
-      price: '\$14.50', inStock: true,
-      image: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=400&q=80'),
+  _Item(
+    name: 'Kinshasa Chicken',
+    desc: 'Grilled chicken, signature sauce',
+    price: '\$18.50',
+    inStock: true,
+    image:
+        'https://images.unsplash.com/photo-1604908177453-7462950a6a3b?w=400&q=80',
+  ),
+  _Item(
+    name: 'Liboke de Poisson',
+    desc: 'Steamed fish, traditional pondu',
+    price: '\$22.00',
+    inStock: true,
+    image:
+        'https://images.unsplash.com/photo-1467003909585-2f8a72700288?w=400&q=80',
+  ),
+  _Item(
+    name: 'Grilled Capitaine',
+    desc: 'Fresh river fish, lemon butter',
+    price: '\$26.00',
+    inStock: false,
+    image:
+        'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=400&q=80',
+  ),
+  _Item(
+    name: 'Pondu Spécial',
+    desc: 'Cassava leaves, smoked fish',
+    price: '\$14.50',
+    inStock: true,
+    image:
+        'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=400&q=80',
+  ),
 ];
 
 final _specials = <_Item>[
-  _Item(name: 'Weekend Feast', desc: 'Family-style platter, 4 mains',
-      price: '\$45.00', inStock: true,
-      image: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&q=80'),
+  _Item(
+    name: 'Weekend Feast',
+    desc: 'Family-style platter, 4 mains',
+    price: '\$45.00',
+    inStock: true,
+    image:
+        'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&q=80',
+  ),
 ];
 
 final _archived = <_Item>[
-  _Item(name: 'Old Burger Combo', desc: 'Discontinued 2025-01-20',
-      price: '\$12.00', inStock: false,
-      image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=400&q=80'),
+  _Item(
+    name: 'Old Burger Combo',
+    desc: 'Discontinued 2025-01-20',
+    price: '\$12.00',
+    inStock: false,
+    image:
+        'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=400&q=80',
+  ),
 ];
