@@ -47,17 +47,31 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         actions: [
           ListenableBuilder(
             listenable: CartController.instance,
-            builder: (ctx, _) => TextButton(
-              onPressed: () => _markAllRead(
+            builder: (ctx, _) {
+              void markAll() => _markAllRead(
                 CartController.instance.notifications.map((e) => e.id).toList(),
-              ),
-              child: Text(
-                'Mark all read',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: text.labelMedium,
-              ),
-            ),
+              );
+              // At large text scales the back button, title and a text action
+              // cannot share a 320px bar. Collapse the action to its icon —
+              // still reachable, still labelled for screen readers.
+              final compact = MediaQuery.textScalerOf(context).scale(14) > 21;
+              if (compact) {
+                return IconButton(
+                  onPressed: markAll,
+                  icon: const Icon(Icons.done_all),
+                  tooltip: 'Mark all read',
+                );
+              }
+              return TextButton(
+                onPressed: markAll,
+                child: Text(
+                  'Mark all read',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.labelMedium,
+                ),
+              );
+            },
           ),
         ],
       ),
