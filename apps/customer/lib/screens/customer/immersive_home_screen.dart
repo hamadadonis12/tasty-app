@@ -567,12 +567,23 @@ class _LoyaltyProgressCard extends StatelessWidget {
                           size: 20,
                         ),
                         const SizedBox(width: 8),
-                        Text('Gold member', style: text.titleSmall),
+                        Flexible(
+                          child: Text(
+                            'Gold member',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.titleSmall,
+                          ),
+                        ),
                         const Spacer(),
-                        Text(
-                          '$pts pts',
-                          style: text.titleSmall?.copyWith(
-                            color: scheme.primary,
+                        Flexible(
+                          child: Text(
+                            '$pts pts',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.titleSmall?.copyWith(
+                              color: scheme.primary,
+                            ),
                           ),
                         ),
                       ],

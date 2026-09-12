@@ -114,11 +114,12 @@ class KinshasaLuxeScreen extends StatelessWidget {
               horizontal: TastySpacing.marginPage,
             ),
             sliver: SliverGrid(
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
                 mainAxisSpacing: 12,
                 crossAxisSpacing: 12,
-                childAspectRatio: 0.95,
+                // A fixed ratio cannot grow with the text scale.
+                mainAxisExtent: MediaQuery.textScalerOf(context).scale(190),
               ),
               delegate: SliverChildListDelegate.fixed(const [
                 _Perk(
@@ -240,9 +241,19 @@ class _Perk extends StatelessWidget {
             child: Icon(icon, color: scheme.primary, size: 20),
           ),
           const Spacer(),
-          Text(title, style: text.titleSmall),
+          Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: text.titleSmall,
+          ),
           const SizedBox(height: 4),
-          Text(sub, style: text.bodySmall),
+          Text(
+            sub,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: text.bodySmall,
+          ),
         ],
       ),
     );

@@ -169,7 +169,14 @@ class _FeatureStory extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Text('by Paul-Henri', style: text.labelMedium),
+                      Flexible(
+                        child: Text(
+                          'by Paul-Henri',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.labelMedium,
+                        ),
+                      ),
                       const Spacer(),
                       Icon(
                         Icons.access_time,
@@ -177,7 +184,14 @@ class _FeatureStory extends StatelessWidget {
                         color: scheme.onSurfaceVariant,
                       ),
                       const SizedBox(width: 4),
-                      Text('6 min read', style: text.labelMedium),
+                      Flexible(
+                        child: Text(
+                          '6 min read',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.labelMedium,
+                        ),
+                      ),
                     ],
                   ),
                 ],

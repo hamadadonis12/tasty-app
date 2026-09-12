@@ -312,7 +312,14 @@ class _IdleState extends StatelessWidget {
                           children: [
                             Text(m.$1, style: const TextStyle(fontSize: 22)),
                             const SizedBox(width: 8),
-                            Text(m.$2, style: text.titleSmall),
+                            Flexible(
+                              child: Text(
+                                m.$2,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.titleSmall,
+                              ),
+                            ),
                           ],
                         ),
                       ),

@@ -143,8 +143,15 @@ class _LoginVerificationScreenState extends State<LoginVerificationScreen> {
                       ),
                       child: const Row(
                         mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text('Send Code'),
+                          Flexible(
+                            child: Text(
+                              'Send Code',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
                           SizedBox(width: 8),
                           Icon(Icons.arrow_forward),
                         ],
@@ -181,33 +188,38 @@ class _LoginVerificationScreenState extends State<LoginVerificationScreen> {
             Stack(
               children: [
                 // Visual cells (decorative).
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: List.generate(6, (i) {
-                    final filled = i < entered.length;
-                    final isActive = i == activeIndex;
-                    return Container(
-                      width: 48,
-                      height: 56,
-                      decoration: BoxDecoration(
-                        color: scheme.surfaceContainerLowest,
-                        borderRadius: TastyRadii.lgRadius,
-                        border: Border.all(
-                          color: isActive
-                              ? scheme.primary
-                              : scheme.outlineVariant,
-                          width: isActive ? 2 : 1,
+                // Six 48px cells exceed a 320px page; scale the group down
+                // rather than clip the OTP entry.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: List.generate(6, (i) {
+                      final filled = i < entered.length;
+                      final isActive = i == activeIndex;
+                      return Container(
+                        width: 48,
+                        height: 56,
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainerLowest,
+                          borderRadius: TastyRadii.lgRadius,
+                          border: Border.all(
+                            color: isActive
+                                ? scheme.primary
+                                : scheme.outlineVariant,
+                            width: isActive ? 2 : 1,
+                          ),
                         ),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        filled ? entered[i] : '',
-                        style: text.headlineSmall?.copyWith(
-                          color: scheme.primary,
+                        alignment: Alignment.center,
+                        child: Text(
+                          filled ? entered[i] : '',
+                          style: text.headlineSmall?.copyWith(
+                            color: scheme.primary,
+                          ),
                         ),
-                      ),
-                    );
-                  }),
+                      );
+                    }),
+                  ),
                 ),
                 // Invisible TextField that owns the keyboard and the text.
                 Positioned.fill(

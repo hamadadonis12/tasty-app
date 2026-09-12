@@ -230,11 +230,15 @@ class _LoyaltyRewardsScreenState extends State<LoyaltyRewardsScreen> {
                   children: [
                     Row(
                       children: [
-                        Text(
-                          'CURRENT TIER',
-                          style: text.labelSmall?.copyWith(
-                            color: Colors.white.withValues(alpha: 0.85),
-                            letterSpacing: 1.4,
+                        Flexible(
+                          child: Text(
+                            'CURRENT TIER',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.labelSmall?.copyWith(
+                              color: Colors.white.withValues(alpha: 0.85),
+                              letterSpacing: 1.4,
+                            ),
                           ),
                         ),
                         const Spacer(),
@@ -262,27 +266,40 @@ class _LoyaltyRewardsScreenState extends State<LoyaltyRewardsScreen> {
                       crossAxisAlignment: CrossAxisAlignment.baseline,
                       textBaseline: TextBaseline.alphabetic,
                       children: [
-                        Text(
-                          _formatPoints(points),
-                          style: text.displaySmall?.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w800,
+                        Flexible(
+                          child: Text(
+                            _formatPoints(points),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.displaySmall?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 6),
-                        Text(
-                          'pts',
-                          style: text.titleMedium?.copyWith(
-                            color: Colors.white.withValues(alpha: 0.9),
+                        Flexible(
+                          child: Text(
+                            'pts',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.titleMedium?.copyWith(
+                              color: Colors.white.withValues(alpha: 0.9),
+                            ),
                           ),
                         ),
                         const Spacer(),
-                        Text(
-                          toNext == 0
-                              ? 'Max tier reached!'
-                              : '${_formatPoints(toNext)} pts to Platinum',
-                          style: text.bodySmall?.copyWith(
-                            color: Colors.white.withValues(alpha: 0.85),
+                        Flexible(
+                          child: Text(
+                            toNext == 0
+                                ? 'Max tier reached!'
+                                : '${_formatPoints(toNext)} pts to Platinum',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.end,
+                            style: text.bodySmall?.copyWith(
+                              color: Colors.white.withValues(alpha: 0.85),
+                            ),
                           ),
                         ),
                       ],
@@ -308,7 +325,9 @@ class _LoyaltyRewardsScreenState extends State<LoyaltyRewardsScreen> {
                 crossAxisCount: 2,
                 mainAxisSpacing: 12,
                 crossAxisSpacing: 12,
-                childAspectRatio: 1.5,
+                // A fixed ratio cannot grow with the text scale, which
+                // clipped the quick-action card labels.
+                mainAxisExtent: MediaQuery.textScalerOf(context).scale(112),
                 physics: const NeverScrollableScrollPhysics(),
                 children: [
                   for (final p in _perks)
@@ -318,7 +337,14 @@ class _LoyaltyRewardsScreenState extends State<LoyaltyRewardsScreen> {
               const SizedBox(height: TastySpacing.sectionGap),
               Row(
                 children: [
-                  Text('Available Rewards', style: text.titleMedium),
+                  Flexible(
+                    child: Text(
+                      'Available Rewards',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.titleMedium,
+                    ),
+                  ),
                   const Spacer(),
                   TextButton(
                     onPressed: () {
@@ -455,6 +481,7 @@ class _Perk extends StatelessWidget {
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
               CircleAvatar(
                 radius: 16,
@@ -462,8 +489,18 @@ class _Perk extends StatelessWidget {
                 child: Icon(data.icon, color: scheme.primary, size: 16),
               ),
               const Spacer(),
-              Text(data.title, style: text.titleSmall),
-              Text(data.sub, style: text.labelSmall),
+              Text(
+                data.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: text.titleSmall,
+              ),
+              Text(
+                data.sub,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: text.labelSmall,
+              ),
             ],
           ),
         ),

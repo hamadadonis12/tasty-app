@@ -74,7 +74,12 @@ class _DriverHeader extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Jean · your rider', style: text.titleSmall),
+                Text(
+                  'Jean · your rider',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.titleSmall,
+                ),
                 Row(
                   children: [
                     Container(
@@ -86,11 +91,15 @@ class _DriverHeader extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    Text(
-                      '4 min away',
-                      style: text.labelSmall?.copyWith(
-                        color: TastyColors.success,
-                        fontWeight: FontWeight.w700,
+                    Flexible(
+                      child: Text(
+                        '4 min away',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.labelSmall?.copyWith(
+                          color: TastyColors.success,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ],

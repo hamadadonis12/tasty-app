@@ -421,7 +421,14 @@ class _OrderCard extends StatelessWidget {
                           color: scheme.onSurfaceVariant,
                         ),
                         const SizedBox(width: 4),
-                        Text('Download Receipt', style: text.labelMedium),
+                        Flexible(
+                          child: Text(
+                            'Download Receipt',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.labelMedium,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -431,17 +438,22 @@ class _OrderCard extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Total', style: text.labelMedium),
-                        Text(
-                          '\$${order.total.toStringAsFixed(2)}',
-                          style: text.titleLarge,
-                        ),
-                      ],
+                    Flexible(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Total', style: text.labelMedium),
+                          Text(
+                            '\$${order.total.toStringAsFixed(2)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.titleLarge,
+                          ),
+                        ],
+                      ),
                     ),
+                    const SizedBox(width: TastySpacing.stackSm),
                     FilledButton(
                       onPressed: () {
                         HapticFeedback.mediumImpact();

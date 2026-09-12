@@ -26,8 +26,9 @@ class TastyLocationHeader extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     // Warm cream tint in light mode; an elevated dark surface in dark mode so
     // the (light) text and icons stay readable instead of washing out.
-    final headerBg =
-        isDark ? scheme.surfaceContainerHigh : TastyColors.brandOrangeTint;
+    final headerBg = isDark
+        ? scheme.surfaceContainerHigh
+        : TastyColors.brandOrangeTint;
 
     return Container(
       color: headerBg,
@@ -65,26 +66,34 @@ class TastyLocationHeader extends StatelessWidget {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.location_on,
-                              color: TastyColors.success, size: 22),
+                          const Icon(
+                            Icons.location_on,
+                            color: TastyColors.success,
+                            size: 22,
+                          ),
                           const SizedBox(width: 4),
                           Flexible(
                             child: Text(
                               s.addressLabel,
-                              style: text.titleMedium
-                                  ?.copyWith(fontWeight: FontWeight.w800),
+                              style: text.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w800,
+                              ),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          Icon(Icons.keyboard_arrow_down,
-                              color: scheme.onSurface, size: 22),
+                          Icon(
+                            Icons.keyboard_arrow_down,
+                            color: scheme.onSurface,
+                            size: 22,
+                          ),
                         ],
                       ),
                       const SizedBox(height: 2),
                       Text(
                         s.addressLine,
-                        style: text.bodyMedium
-                            ?.copyWith(color: scheme.onSurfaceVariant),
+                        style: text.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -94,25 +103,41 @@ class TastyLocationHeader extends StatelessWidget {
               },
             ),
           ),
-          const SizedBox(width: TastySpacing.stackMd),
+          const SizedBox(width: TastySpacing.stackSm),
           // ── Carts ──
-          _CartsButton(
-            onTap: () {
-              HapticFeedback.selectionClick();
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const CartScreen()),
-              );
-            },
-          ),
-          const SizedBox(width: TastySpacing.stackMd),
-          // ── Wallet balance pill ──
-          _WalletPill(
-            onTap: () {
-              HapticFeedback.selectionClick();
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const WalletPaymentsScreen()),
-              );
-            },
+          // The trailing actions are fixed-size; at a large text scale they
+          // outgrew a 320px header. Let them shrink together rather than
+          // overflow — the location selector keeps its Expanded share.
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _CartsButton(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const CartScreen()),
+                      );
+                    },
+                  ),
+                  const SizedBox(width: TastySpacing.stackMd),
+                  // ── Wallet balance pill ──
+                  _WalletPill(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const WalletPaymentsScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
           ),
         ],
       ),
@@ -129,8 +154,9 @@ class _CartsButton extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final badgeRing =
-        isDark ? scheme.surfaceContainerHigh : TastyColors.brandOrangeTint;
+    final badgeRing = isDark
+        ? scheme.surfaceContainerHigh
+        : TastyColors.brandOrangeTint;
     return InkWell(
       borderRadius: TastyRadii.mdRadius,
       onTap: onTap,
@@ -146,29 +172,38 @@ class _CartsButton extends StatelessWidget {
                 return Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    Icon(Icons.shopping_basket_outlined,
-                        color: scheme.onSurface, size: 26),
+                    Icon(
+                      Icons.shopping_basket_outlined,
+                      color: scheme.onSurface,
+                      size: 26,
+                    ),
                     if (count > 0)
                       Positioned(
                         top: -6,
                         right: -8,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 5, vertical: 1),
+                            horizontal: 5,
+                            vertical: 1,
+                          ),
                           decoration: BoxDecoration(
                             color: TastyColors.brandOrange,
                             borderRadius: TastyRadii.fullRadius,
                             border: Border.all(color: badgeRing, width: 1.5),
                           ),
-                          constraints:
-                              const BoxConstraints(minWidth: 16, minHeight: 16),
-                          child: Text('$count',
-                              textAlign: TextAlign.center,
-                              style: text.labelSmall?.copyWith(
-                                color: TastyColors.brandInk,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 9.5,
-                              )),
+                          constraints: const BoxConstraints(
+                            minWidth: 16,
+                            minHeight: 16,
+                          ),
+                          child: Text(
+                            '$count',
+                            textAlign: TextAlign.center,
+                            style: text.labelSmall?.copyWith(
+                              color: TastyColors.brandInk,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 9.5,
+                            ),
+                          ),
                         ),
                       ),
                   ],
@@ -176,8 +211,10 @@ class _CartsButton extends StatelessWidget {
               },
             ),
             const SizedBox(height: 2),
-            Text('Carts',
-                style: text.labelMedium?.copyWith(fontWeight: FontWeight.w700)),
+            Text(
+              'Carts',
+              style: text.labelMedium?.copyWith(fontWeight: FontWeight.w700),
+            ),
           ],
         ),
       ),
@@ -209,11 +246,16 @@ class _WalletPill extends StatelessWidget {
                 children: [
                   Text(
                     _compactFc(AppState.instance.balanceFc),
-                    style: text.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+                    style: text.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                   const SizedBox(width: 6),
-                  Icon(Icons.account_balance_wallet_outlined,
-                      color: scheme.onSurface, size: 20),
+                  Icon(
+                    Icons.account_balance_wallet_outlined,
+                    color: scheme.onSurface,
+                    size: 20,
+                  ),
                 ],
               );
             },

@@ -21,83 +21,90 @@ class _SelectLanguageScreenState extends State<SelectLanguageScreen> {
     final text = Theme.of(context).textTheme;
     return Scaffold(
       backgroundColor: scheme.surface,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(TastySpacing.marginPage),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+      // Was a fixed Column with a Spacer, so the four language tiles plus the
+      // CTA did not fit a short screen (301px bottom overflow at 320x568).
+      body: ScrollSafeColumn(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        footer: FilledButton.icon(
+          onPressed: () {
+            HapticFeedback.mediumImpact();
+            widget.onContinue?.call();
+          },
+          icon: const SizedBox.shrink(),
+          label: const Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              // Detected city pill
-              Center(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerLowest,
-                    borderRadius: TastyRadii.fullRadius,
-                    boxShadow: TastyShadows.ambient,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.location_on, color: scheme.primary, size: 16),
-                      const SizedBox(width: 6),
-                      Text('Detected: Kinshasa, DRC', style: text.labelLarge),
-                    ],
-                  ),
+              Flexible(
+                child: Text(
+                  'Continue',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-              const SizedBox(height: TastySpacing.sectionGap),
-              Text(
-                'Choose Your\nLanguage',
-                textAlign: TextAlign.center,
-                style: text.displaySmall?.copyWith(height: 1.1),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Select the language you prefer for your TastyLife experience.',
-                textAlign: TextAlign.center,
-                style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
-              ),
-              const SizedBox(height: TastySpacing.sectionGap),
-              for (final (i, l) in _languages.indexed)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: _LanguageTile(
-                    item: l,
-                    selected: _selected == i,
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      setState(() => _selected = i);
-                    },
-                  ),
-                ),
-              const Spacer(),
-              FilledButton.icon(
-                onPressed: () {
-                  HapticFeedback.mediumImpact();
-                  widget.onContinue?.call();
-                },
-                icon: const SizedBox.shrink(),
-                label: const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text('Continue'),
-                    SizedBox(width: 8),
-                    Icon(Icons.arrow_forward),
-                  ],
-                ),
-                style: FilledButton.styleFrom(
-                  backgroundColor: scheme.primary,
-                  foregroundColor: scheme.onPrimary,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                ),
-              ),
+              SizedBox(width: 8),
+              Icon(Icons.arrow_forward),
             ],
           ),
+          style: FilledButton.styleFrom(
+            backgroundColor: scheme.primary,
+            foregroundColor: scheme.onPrimary,
+            padding: const EdgeInsets.symmetric(vertical: 16),
+          ),
         ),
+        children: [
+          // Detected city pill
+          Center(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerLowest,
+                borderRadius: TastyRadii.fullRadius,
+                boxShadow: TastyShadows.ambient,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.location_on, color: scheme.primary, size: 16),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      'Detected: Kinshasa, DRC',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.labelLarge,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: TastySpacing.sectionGap),
+          Text(
+            'Choose Your\nLanguage',
+            textAlign: TextAlign.center,
+            style: text.displaySmall?.copyWith(height: 1.1),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Select the language you prefer for your TastyLife experience.',
+            textAlign: TextAlign.center,
+            style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: TastySpacing.sectionGap),
+          for (final (i, l) in _languages.indexed)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _LanguageTile(
+                item: l,
+                selected: _selected == i,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() => _selected = i);
+                },
+              ),
+            ),
+        ],
       ),
     );
   }

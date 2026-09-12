@@ -135,26 +135,31 @@ class _CouponWalletScreenState extends State<CouponWalletScreen> {
                 ),
                 child: Row(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: TastyColors.brandOrangeTint,
-                        borderRadius: TastyRadii.smRadius,
-                      ),
-                      child: Text(
-                        'CODE',
-                        style: text.labelSmall?.copyWith(
-                          fontFamily: 'JetBrains Mono',
-                          color: TastyColors.brandOrangeDeep,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1.4,
+                    // Decorative at best, and at large text scales the chip
+                    // plus the Apply button leave the field no room. Drop it
+                    // rather than overflow the row.
+                    if (MediaQuery.textScalerOf(context).scale(14) <= 21)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: TastyColors.brandOrangeTint,
+                          borderRadius: TastyRadii.smRadius,
+                        ),
+                        child: Text(
+                          'CODE',
+                          style: text.labelSmall?.copyWith(
+                            fontFamily: 'JetBrains Mono',
+                            color: TastyColors.brandOrangeDeep,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.4,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 10),
+                    if (MediaQuery.textScalerOf(context).scale(14) <= 21)
+                      const SizedBox(width: 10),
                     Expanded(
                       child: TextField(
                         controller: _codeCtrl,
@@ -180,7 +185,11 @@ class _CouponWalletScreenState extends State<CouponWalletScreen> {
                         minimumSize: Size.zero,
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
-                      child: const Text('Apply'),
+                      child: const Text(
+                        'Apply',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ],
                 ),
@@ -210,11 +219,15 @@ class _CouponWalletScreenState extends State<CouponWalletScreen> {
                           size: 20,
                         ),
                         const SizedBox(width: 6),
-                        Text(
-                          'Loyalty Balance: 12,450 pts',
-                          style: text.titleMedium?.copyWith(
-                            color: TastyColors.brandInk,
-                            fontWeight: FontWeight.bold,
+                        Flexible(
+                          child: Text(
+                            'Loyalty Balance: 12,450 pts',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.titleMedium?.copyWith(
+                              color: TastyColors.brandInk,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
                       ],
@@ -318,14 +331,19 @@ class _CouponWalletScreenState extends State<CouponWalletScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            label,
-            style: const TextStyle(
-              fontWeight: FontWeight.bold,
-              color: Colors.black,
-              fontSize: 13,
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                color: Colors.black,
+                fontSize: 13,
+              ),
             ),
           ),
+          const SizedBox(width: TastySpacing.stackSm),
           FilledButton(
             onPressed: () {
               HapticFeedback.mediumImpact();

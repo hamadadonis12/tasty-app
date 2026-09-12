@@ -150,14 +150,25 @@ class AccountProfileScreen extends StatelessWidget {
                     return Row(
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
                       children: [
-                        _Stat(
-                          value: '${cart.pastOrders.length}',
-                          label: 'Orders',
+                        // Three fixed-width stats do not fit a 320px card at
+                        // a large text scale; let each take a third.
+                        Expanded(
+                          child: _Stat(
+                            value: '${cart.pastOrders.length}',
+                            label: 'Orders',
+                          ),
                         ),
-                        _Stat(value: fmt(cart.loyaltyPoints), label: 'Points'),
-                        _Stat(
-                          value: '${cart.favoriteCount}',
-                          label: 'Favorites',
+                        Expanded(
+                          child: _Stat(
+                            value: fmt(cart.loyaltyPoints),
+                            label: 'Points',
+                          ),
+                        ),
+                        Expanded(
+                          child: _Stat(
+                            value: '${cart.favoriteCount}',
+                            label: 'Favorites',
+                          ),
                         ),
                       ],
                     );
@@ -336,7 +347,15 @@ class _Tile extends StatelessWidget {
             Expanded(
               child: Text(title, style: text.bodyLarge?.copyWith(color: fg)),
             ),
-            if (value != null) Text(value!, style: text.labelMedium),
+            if (value != null)
+              Flexible(
+                child: Text(
+                  value!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.labelMedium,
+                ),
+              ),
             const SizedBox(width: 6),
             Icon(Icons.chevron_right, color: scheme.onSurfaceVariant, size: 20),
           ],
@@ -355,9 +374,20 @@ class _Stat extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Text(value, style: text.titleLarge?.copyWith(color: scheme.primary)),
-        Text(label, style: text.labelSmall),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: text.titleLarge?.copyWith(color: scheme.primary),
+        ),
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: text.labelSmall,
+        ),
       ],
     );
   }

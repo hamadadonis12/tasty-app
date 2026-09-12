@@ -155,74 +155,78 @@ class _DeliveryAddressSetupScreenState
               padding: const EdgeInsets.all(TastySpacing.gutterCard),
               child: SafeArea(
                 top: false,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: scheme.outlineVariant,
-                          borderRadius: TastyRadii.fullRadius,
+                // The sheet is taller than a short phone at large text sizes;
+                // let it scroll rather than overflow.
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 40,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: scheme.outlineVariant,
+                            borderRadius: TastyRadii.fullRadius,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: TastySpacing.stackMd),
-                    Text(
-                      'Set Delivery Address',
-                      textAlign: TextAlign.center,
-                      style: text.titleLarge,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Move the map or search for a specific landmark.',
-                      textAlign: TextAlign.center,
-                      style: text.bodyMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
+                      const SizedBox(height: TastySpacing.stackMd),
+                      Text(
+                        'Set Delivery Address',
+                        textAlign: TextAlign.center,
+                        style: text.titleLarge,
                       ),
-                    ),
-                    const SizedBox(height: TastySpacing.stackMd),
-                    TextField(
-                      controller: _search,
-                      textInputAction: TextInputAction.done,
-                      onSubmitted: (_) => _confirm(),
-                      decoration: InputDecoration(
-                        prefixIcon: Icon(Icons.search, color: scheme.primary),
-                        hintText: 'Search for your street or landmark',
+                      const SizedBox(height: 4),
+                      Text(
+                        'Move the map or search for a specific landmark.',
+                        textAlign: TextAlign.center,
+                        style: text.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: TastySpacing.stackMd),
-                    _AddressOption(
-                      icon: Icons.my_location,
-                      title: 'Current Location',
-                      sub: 'Using GPS coordinates',
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        // No geocoding yet; fill the field with the detected
-                        // city so Confirm still saves something real.
-                        setState(() => _search.text = 'Gombe, Kinshasa');
-                      },
-                    ),
-                    const SizedBox(height: 8),
-                    _AddressOption(
-                      icon: Icons.bookmark,
-                      title: 'Saved Places',
-                      sub: 'Home, Work, and favorites',
-                      onTap: () => HapticFeedback.selectionClick(),
-                    ),
-                    const SizedBox(height: TastySpacing.stackMd),
-                    FilledButton(
-                      onPressed: _confirm,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: scheme.primary,
-                        foregroundColor: scheme.onPrimary,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
+                      const SizedBox(height: TastySpacing.stackMd),
+                      TextField(
+                        controller: _search,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: (_) => _confirm(),
+                        decoration: InputDecoration(
+                          prefixIcon: Icon(Icons.search, color: scheme.primary),
+                          hintText: 'Search for your street or landmark',
+                        ),
                       ),
-                      child: const Text('Confirm Location'),
-                    ),
-                  ],
+                      const SizedBox(height: TastySpacing.stackMd),
+                      _AddressOption(
+                        icon: Icons.my_location,
+                        title: 'Current Location',
+                        sub: 'Using GPS coordinates',
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          // No geocoding yet; fill the field with the detected
+                          // city so Confirm still saves something real.
+                          setState(() => _search.text = 'Gombe, Kinshasa');
+                        },
+                      ),
+                      const SizedBox(height: 8),
+                      _AddressOption(
+                        icon: Icons.bookmark,
+                        title: 'Saved Places',
+                        sub: 'Home, Work, and favorites',
+                        onTap: () => HapticFeedback.selectionClick(),
+                      ),
+                      const SizedBox(height: TastySpacing.stackMd),
+                      FilledButton(
+                        onPressed: _confirm,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: scheme.primary,
+                          foregroundColor: scheme.onPrimary,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                        ),
+                        child: const Text('Confirm Location'),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

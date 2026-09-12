@@ -39,7 +39,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       backgroundColor: scheme.surface,
       appBar: AppBar(
         leading: const BackButton(),
-        title: const Text('Notifications'),
+        title: const Text(
+          'Notifications',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
         actions: [
           ListenableBuilder(
             listenable: CartController.instance,
@@ -47,7 +51,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               onPressed: () => _markAllRead(
                 CartController.instance.notifications.map((e) => e.id).toList(),
               ),
-              child: Text('Mark all read', style: text.labelMedium),
+              child: Text(
+                'Mark all read',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: text.labelMedium,
+              ),
             ),
           ),
         ],

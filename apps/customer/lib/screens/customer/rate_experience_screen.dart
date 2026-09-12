@@ -172,34 +172,41 @@ class _RateExperienceScreenState extends State<RateExperienceScreen> {
                   ],
                 ),
                 const SizedBox(height: 10),
-                Row(
-                  children: List.generate(_tips.length, (i) {
-                    final sel = _tipIdx == i;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: GestureDetector(
-                        onTap: () => setState(() => _tipIdx = i),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 10,
-                          ),
-                          decoration: BoxDecoration(
-                            color: sel
-                                ? scheme.primary
-                                : scheme.surfaceContainerLow,
-                            borderRadius: TastyRadii.lgRadius,
-                          ),
-                          child: Text(
-                            _tips[i],
-                            style: text.titleSmall?.copyWith(
-                              color: sel ? scheme.onPrimary : scheme.onSurface,
+                // Tip chips are fixed-width; let them scroll on narrow
+                // phones instead of overflowing.
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: List.generate(_tips.length, (i) {
+                      final sel = _tipIdx == i;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: GestureDetector(
+                          onTap: () => setState(() => _tipIdx = i),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: sel
+                                  ? scheme.primary
+                                  : scheme.surfaceContainerLow,
+                              borderRadius: TastyRadii.lgRadius,
+                            ),
+                            child: Text(
+                              _tips[i],
+                              style: text.titleSmall?.copyWith(
+                                color: sel
+                                    ? scheme.onPrimary
+                                    : scheme.onSurface,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    );
-                  }),
+                      );
+                    }),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Text(
