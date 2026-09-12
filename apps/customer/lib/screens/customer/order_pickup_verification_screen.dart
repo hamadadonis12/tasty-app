@@ -25,39 +25,65 @@ class OrderPickupVerificationScreen extends StatelessWidget {
         title: const Text('Pickup Verification'),
         centerTitle: true,
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(TastySpacing.marginPage),
-        child: Column(
+      // Was a fixed Column with a Spacer, so on a short screen the CTAs went
+      // off-screen. One scroll owner plus a sticky footer keeps the handoff
+      // actions reachable at every size and text scale.
+      body: ScrollSafeColumn(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        footer: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SizedBox(height: TastySpacing.sectionGap),
-            Container(
-              width: 72,
-              height: 72,
-              decoration: BoxDecoration(
-                color: scheme.primaryContainer,
-                shape: BoxShape.circle,
-                boxShadow: TastyShadows.glow,
-              ),
-              child: Icon(
-                Icons.lock_outline,
-                color: scheme.onPrimaryContainer,
-                size: 32,
-              ),
+            FilledButton(
+              onPressed: () {
+                HapticFeedback.mediumImpact();
+                Navigator.of(context).pushReplacement(
+                  MaterialPageRoute(
+                    builder: (_) => const ProofOfDeliveryScreen(),
+                  ),
+                );
+              },
+              child: const Text("I've handed off the order"),
             ),
-            const SizedBox(height: TastySpacing.stackLg),
-            Text(
-              'Show this PIN to the restaurant',
-              textAlign: TextAlign.center,
-              style: text.headlineSmall,
+            const SizedBox(height: TastySpacing.stackSm),
+            TextButton(
+              onPressed: () {},
+              child: const Text('Something went wrong'),
             ),
-            const SizedBox(height: 8),
-            Text(
-              'They\'ll enter it on their tablet to release the order.',
-              textAlign: TextAlign.center,
-              style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+          ],
+        ),
+        children: [
+          const SizedBox(height: TastySpacing.sectionGap),
+          Container(
+            width: 72,
+            height: 72,
+            decoration: BoxDecoration(
+              color: scheme.primaryContainer,
+              shape: BoxShape.circle,
+              boxShadow: TastyShadows.glow,
             ),
-            const SizedBox(height: TastySpacing.sectionGap),
-            Row(
+            child: Icon(
+              Icons.lock_outline,
+              color: scheme.onPrimaryContainer,
+              size: 32,
+            ),
+          ),
+          const SizedBox(height: TastySpacing.stackLg),
+          Text(
+            'Show this PIN to the restaurant',
+            textAlign: TextAlign.center,
+            style: text.headlineSmall,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'They\'ll enter it on their tablet to release the order.',
+            textAlign: TextAlign.center,
+            style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: TastySpacing.sectionGap),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 for (final d in pin)
@@ -79,45 +105,28 @@ class OrderPickupVerificationScreen extends StatelessWidget {
                   ),
               ],
             ),
-            const SizedBox(height: TastySpacing.sectionGap),
-            Container(
-              padding: const EdgeInsets.all(TastySpacing.stackMd),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerLow,
-                borderRadius: TastyRadii.lgRadius,
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.info_outline, color: scheme.onSurfaceVariant),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'This PIN refreshes every 5 minutes.',
-                      style: text.bodySmall,
-                    ),
+          ),
+          const SizedBox(height: TastySpacing.sectionGap),
+          Container(
+            padding: const EdgeInsets.all(TastySpacing.stackMd),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerLow,
+              borderRadius: TastyRadii.lgRadius,
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.info_outline, color: scheme.onSurfaceVariant),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'This PIN refreshes every 5 minutes.',
+                    style: text.bodySmall,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-            const Spacer(),
-            FilledButton(
-              onPressed: () {
-                HapticFeedback.mediumImpact();
-                Navigator.of(context).pushReplacement(
-                  MaterialPageRoute(
-                    builder: (_) => const ProofOfDeliveryScreen(),
-                  ),
-                );
-              },
-              child: const Text("I've handed off the order"),
-            ),
-            const SizedBox(height: TastySpacing.stackSm),
-            TextButton(
-              onPressed: () {},
-              child: const Text('Something went wrong'),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

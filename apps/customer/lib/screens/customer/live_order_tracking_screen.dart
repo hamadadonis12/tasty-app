@@ -503,180 +503,126 @@ class _LiveOrderTrackingScreenState extends State<LiveOrderTrackingScreen> {
                   ),
 
                   // ---------- Status / Driver Card / Customer Action Container ----------
-                  Container(
-                    decoration: BoxDecoration(
-                      color: scheme.surfaceContainerLowest,
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(TastyRadii.xxl),
-                      ),
-                      boxShadow: TastyShadows.sheet,
-                    ),
-                    padding: const EdgeInsets.all(TastySpacing.gutterCard),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // ETA Details
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.end,
+                  // The panel is content-sized, so on a short screen or at a
+                  // large text scale it grew past what the map left it and
+                  // the page overflowed. Let it shrink and scroll instead —
+                  // status, ETA and the handoff PIN must stay reachable.
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainerLowest,
+                          borderRadius: const BorderRadius.vertical(
+                            top: Radius.circular(TastyRadii.xxl),
+                          ),
+                          boxShadow: TastyShadows.sheet,
+                        ),
+                        padding: const EdgeInsets.all(TastySpacing.gutterCard),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    _stage.label,
-                                    style: text.labelMedium?.copyWith(
-                                      color: _stage == DeliveryStage.arrived
-                                          ? TastyColors.success
-                                          : scheme.primary,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  AnimatedSwitcher(
-                                    duration: TastyMotion.durationMd,
-                                    transitionBuilder: (child, anim) =>
-                                        SlideTransition(
-                                          position: Tween<Offset>(
-                                            begin: const Offset(0, 0.35),
-                                            end: Offset.zero,
-                                          ).animate(anim),
-                                          child: FadeTransition(
-                                            opacity: anim,
-                                            child: child,
+                            // ETA Details
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        _stage.label,
+                                        style: text.labelMedium?.copyWith(
+                                          color: _stage == DeliveryStage.arrived
+                                              ? TastyColors.success
+                                              : scheme.primary,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      AnimatedSwitcher(
+                                        duration: TastyMotion.durationMd,
+                                        transitionBuilder: (child, anim) =>
+                                            SlideTransition(
+                                              position: Tween<Offset>(
+                                                begin: const Offset(0, 0.35),
+                                                end: Offset.zero,
+                                              ).animate(anim),
+                                              child: FadeTransition(
+                                                opacity: anim,
+                                                child: child,
+                                              ),
+                                            ),
+                                        child: Text(
+                                          _stage == DeliveryStage.arrived
+                                              ? 'Here Now!'
+                                              : '$_minutesRemaining min',
+                                          key: ValueKey(
+                                            _minutesRemaining + _stage.index,
+                                          ),
+                                          style: text.displayLarge?.copyWith(
+                                            fontSize: 40,
+                                            color: scheme.primary,
+                                            fontWeight: FontWeight.w800,
                                           ),
                                         ),
-                                    child: Text(
-                                      _stage == DeliveryStage.arrived
-                                          ? 'Here Now!'
-                                          : '$_minutesRemaining min',
-                                      key: ValueKey(
-                                        _minutesRemaining + _stage.index,
-                                      ),
-                                      style: text.displayLarge?.copyWith(
-                                        fontSize: 40,
-                                        color: scheme.primary,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: _stage == DeliveryStage.arrived
-                                    ? TastyColors.successContainer
-                                    : TastyColors.successContainer,
-                                borderRadius: TastyRadii.fullRadius,
-                              ),
-                              child: Text(
-                                _stage == DeliveryStage.arrived
-                                    ? 'Arrived'
-                                    : 'On time',
-                                style: text.labelMedium?.copyWith(
-                                  color: TastyColors.onSuccessContainer,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-
-                        // Progress Bar
-                        ClipRRect(
-                          borderRadius: TastyRadii.fullRadius,
-                          child: LinearProgressIndicator(
-                            value: _stage == DeliveryStage.placed
-                                ? 0.15
-                                : _stage == DeliveryStage.preparing
-                                ? 0.4
-                                : _stage == DeliveryStage.outForDelivery
-                                ? 0.4 + 0.5 * ((_simProgress - 0.35) / 0.55)
-                                : 1.0,
-                            minHeight: 6,
-                            backgroundColor: scheme.surfaceContainer,
-                            valueColor: AlwaysStoppedAnimation(
-                              scheme.primaryContainer,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: TastySpacing.stackLg),
-
-                        // Driver Info Card
-                        Row(
-                          children: [
-                            const CircleAvatar(
-                              radius: 24,
-                              backgroundImage: NetworkImage(
-                                'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200&q=80',
-                              ),
-                            ),
-                            const SizedBox(width: TastySpacing.stackMd),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    _order?.driverName ?? 'Jean Kabila',
-                                    style: text.titleSmall,
-                                  ),
-                                  Row(
-                                    children: [
-                                      Icon(
-                                        Icons.star_rounded,
-                                        size: 14,
-                                        color: scheme.primary,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      const Text(
-                                        '4.9 · Honda PCX',
-                                        style: TextStyle(fontSize: 12),
                                       ),
                                     ],
                                   ),
-                                ],
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: _stage == DeliveryStage.arrived
+                                        ? TastyColors.successContainer
+                                        : TastyColors.successContainer,
+                                    borderRadius: TastyRadii.fullRadius,
+                                  ),
+                                  child: Text(
+                                    _stage == DeliveryStage.arrived
+                                        ? 'Arrived'
+                                        : 'On time',
+                                    style: text.labelMedium?.copyWith(
+                                      color: TastyColors.onSuccessContainer,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+
+                            // Progress Bar
+                            ClipRRect(
+                              borderRadius: TastyRadii.fullRadius,
+                              child: LinearProgressIndicator(
+                                value: _stage == DeliveryStage.placed
+                                    ? 0.15
+                                    : _stage == DeliveryStage.preparing
+                                    ? 0.4
+                                    : _stage == DeliveryStage.outForDelivery
+                                    ? 0.4 + 0.5 * ((_simProgress - 0.35) / 0.55)
+                                    : 1.0,
+                                minHeight: 6,
+                                backgroundColor: scheme.surfaceContainer,
+                                valueColor: AlwaysStoppedAnimation(
+                                  scheme.primaryContainer,
+                                ),
                               ),
                             ),
-                            _CircleButton(icon: Icons.call, onTap: _startCall),
-                            const SizedBox(width: 8),
-                            _CircleButton(
-                              icon: Icons.chat_bubble,
-                              onTap: () {
-                                HapticFeedback.lightImpact();
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) =>
-                                        const ChatWithDriverScreen(),
-                                  ),
-                                );
-                              },
-                              filled: true,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: TastySpacing.stackMd),
-                        const Divider(height: 1),
-                        const SizedBox(height: TastySpacing.stackMd),
+                            const SizedBox(height: TastySpacing.stackLg),
 
-                        // Order Totals Summary
-                        Builder(
-                          builder: (_) {
-                            final order = _order;
-                            final restaurant =
-                                order?.restaurantName ?? 'TastyLife';
-                            final itemCount = order?.itemCount ?? 0;
-                            final total = order?.total ?? 17.50;
-                            return Row(
+                            // Driver Info Card
+                            Row(
                               children: [
-                                Icon(
-                                  Icons.restaurant_menu,
-                                  color: scheme.primary,
+                                const CircleAvatar(
+                                  radius: 24,
+                                  backgroundImage: NetworkImage(
+                                    'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200&q=80',
+                                  ),
                                 ),
                                 const SizedBox(width: TastySpacing.stackMd),
                                 Expanded(
@@ -684,139 +630,234 @@ class _LiveOrderTrackingScreenState extends State<LiveOrderTrackingScreen> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      Text(restaurant, style: text.titleSmall),
                                       Text(
-                                        '$itemCount item${itemCount == 1 ? '' : 's'} · Paid',
-                                        style: text.bodySmall?.copyWith(
-                                          color: scheme.onSurfaceVariant,
-                                        ),
+                                        _order?.driverName ?? 'Jean Kabila',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: text.titleSmall,
+                                      ),
+                                      Row(
+                                        children: [
+                                          Icon(
+                                            Icons.star_rounded,
+                                            size: 14,
+                                            color: scheme.primary,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          const Flexible(
+                                            child: Text(
+                                              '4.9 · Honda PCX',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(fontSize: 12),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ],
                                   ),
                                 ),
-                                Text(
-                                  '\$${total.toStringAsFixed(2)}',
-                                  style: text.titleSmall,
+                                _CircleButton(
+                                  icon: Icons.call,
+                                  onTap: _startCall,
+                                ),
+                                const SizedBox(width: 8),
+                                _CircleButton(
+                                  icon: Icons.chat_bubble,
+                                  onTap: () {
+                                    HapticFeedback.lightImpact();
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) =>
+                                            const ChatWithDriverScreen(),
+                                      ),
+                                    );
+                                  },
+                                  filled: true,
                                 ),
                               ],
-                            );
-                          },
-                        ),
-                        const SizedBox(height: TastySpacing.stackMd),
-
-                        // Handoff Verification PIN Card
-                        Container(
-                          margin: const EdgeInsets.only(
-                            bottom: TastySpacing.stackMd,
-                          ),
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: scheme.surfaceContainerHigh,
-                            borderRadius: TastyRadii.xlRadius,
-                            border: Border.all(
-                              color: scheme.primary.withValues(alpha: 0.2),
                             ),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Row(
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.all(8),
-                                    decoration: BoxDecoration(
-                                      color: scheme.primary.withValues(
-                                        alpha: 0.1,
-                                      ),
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: Icon(
-                                      Icons.key,
+                            const SizedBox(height: TastySpacing.stackMd),
+                            const Divider(height: 1),
+                            const SizedBox(height: TastySpacing.stackMd),
+
+                            // Order Totals Summary
+                            Builder(
+                              builder: (_) {
+                                final order = _order;
+                                final restaurant =
+                                    order?.restaurantName ?? 'TastyLife';
+                                final itemCount = order?.itemCount ?? 0;
+                                final total = order?.total ?? 17.50;
+                                return Row(
+                                  children: [
+                                    Icon(
+                                      Icons.restaurant_menu,
                                       color: scheme.primary,
-                                      size: 18,
+                                    ),
+                                    const SizedBox(width: TastySpacing.stackMd),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            restaurant,
+                                            style: text.titleSmall,
+                                          ),
+                                          Text(
+                                            '$itemCount item${itemCount == 1 ? '' : 's'} · Paid',
+                                            style: text.bodySmall?.copyWith(
+                                              color: scheme.onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    Text(
+                                      '\$${total.toStringAsFixed(2)}',
+                                      style: text.titleSmall,
+                                    ),
+                                  ],
+                                );
+                              },
+                            ),
+                            const SizedBox(height: TastySpacing.stackMd),
+
+                            // Handoff Verification PIN Card
+                            Container(
+                              margin: const EdgeInsets.only(
+                                bottom: TastySpacing.stackMd,
+                              ),
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: scheme.surfaceContainerHigh,
+                                borderRadius: TastyRadii.xlRadius,
+                                border: Border.all(
+                                  color: scheme.primary.withValues(alpha: 0.2),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  // Must yield to the PIN: this row was unbounded
+                                  // and pushed the code off the card (QA evidence:
+                                  // live-tracking-mobile-overflow.png).
+                                  Expanded(
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.all(8),
+                                          decoration: BoxDecoration(
+                                            color: scheme.primary.withValues(
+                                              alpha: 0.1,
+                                            ),
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: Icon(
+                                            Icons.key,
+                                            color: scheme.primary,
+                                            size: 18,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                'Handoff Code',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: text.titleSmall
+                                                    ?.copyWith(
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                    ),
+                                              ),
+                                              Text(
+                                                'Show this PIN to the rider',
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: text.bodySmall?.copyWith(
+                                                  color:
+                                                      scheme.onSurfaceVariant,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                  const SizedBox(width: 10),
-                                  Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'Handoff Code',
-                                        style: text.titleSmall?.copyWith(
-                                          fontWeight: FontWeight.bold,
-                                        ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 6,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: scheme.primary,
+                                      borderRadius: TastyRadii.lgRadius,
+                                      boxShadow: TastyShadows.glow,
+                                    ),
+                                    child: Text(
+                                      _order?.verificationPin ?? '8427',
+                                      style: text.titleMedium?.copyWith(
+                                        color: scheme.onPrimary,
+                                        fontWeight: FontWeight.bold,
+                                        letterSpacing: 2,
                                       ),
-                                      Text(
-                                        'Show this PIN to the rider',
-                                        style: text.bodySmall?.copyWith(
-                                          color: scheme.onSurfaceVariant,
-                                        ),
-                                      ),
-                                    ],
+                                    ),
                                   ),
                                 ],
                               ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 6,
+                            ),
+
+                            // Complete Delivery Button (Enabled only when driver has arrived)
+                            SizedBox(
+                              width: double.infinity,
+                              child: FilledButton.icon(
+                                onPressed: _stage == DeliveryStage.arrived
+                                    ? () {
+                                        HapticFeedback.mediumImpact();
+                                        // Order received → move it out of live
+                                        // tracking and into order history.
+                                        CartController.instance
+                                            .markActiveOrderReceived();
+                                        Navigator.of(context).pushReplacement(
+                                          MaterialPageRoute(
+                                            builder: (_) =>
+                                                const RateExperienceScreen(),
+                                          ),
+                                        );
+                                      }
+                                    : null,
+                                icon: const Icon(Icons.check_circle_outline),
+                                label: Text(
+                                  _stage == DeliveryStage.arrived
+                                      ? "I've received my order"
+                                      : "Waiting for delivery...",
                                 ),
-                                decoration: BoxDecoration(
-                                  color: scheme.primary,
-                                  borderRadius: TastyRadii.lgRadius,
-                                  boxShadow: TastyShadows.glow,
-                                ),
-                                child: Text(
-                                  _order?.verificationPin ?? '8427',
-                                  style: text.titleMedium?.copyWith(
-                                    color: scheme.onPrimary,
-                                    fontWeight: FontWeight.bold,
-                                    letterSpacing: 2,
+                                style: FilledButton.styleFrom(
+                                  backgroundColor:
+                                      _stage == DeliveryStage.arrived
+                                      ? scheme.primaryContainer
+                                      : scheme.surfaceContainerLow,
+                                  foregroundColor:
+                                      _stage == DeliveryStage.arrived
+                                      ? scheme.onPrimaryContainer
+                                      : scheme.onSurfaceVariant,
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 14,
                                   ),
                                 ),
                               ),
-                            ],
-                          ),
-                        ),
-
-                        // Complete Delivery Button (Enabled only when driver has arrived)
-                        SizedBox(
-                          width: double.infinity,
-                          child: FilledButton.icon(
-                            onPressed: _stage == DeliveryStage.arrived
-                                ? () {
-                                    HapticFeedback.mediumImpact();
-                                    // Order received → move it out of live
-                                    // tracking and into order history.
-                                    CartController.instance
-                                        .markActiveOrderReceived();
-                                    Navigator.of(context).pushReplacement(
-                                      MaterialPageRoute(
-                                        builder: (_) =>
-                                            const RateExperienceScreen(),
-                                      ),
-                                    );
-                                  }
-                                : null,
-                            icon: const Icon(Icons.check_circle_outline),
-                            label: Text(
-                              _stage == DeliveryStage.arrived
-                                  ? "I've received my order"
-                                  : "Waiting for delivery...",
                             ),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: _stage == DeliveryStage.arrived
-                                  ? scheme.primaryContainer
-                                  : scheme.surfaceContainerLow,
-                              foregroundColor: _stage == DeliveryStage.arrived
-                                  ? scheme.onPrimaryContainer
-                                  : scheme.onSurfaceVariant,
-                              padding: const EdgeInsets.symmetric(vertical: 14),
-                            ),
-                          ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ],

@@ -227,10 +227,17 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
                         Expanded(
                           child: Text(_item.name, style: text.headlineSmall),
                         ),
-                        Text(
-                          '\$${_item.price.toStringAsFixed(2)}',
-                          style: text.headlineSmall?.copyWith(
-                            color: scheme.primary,
+                        const SizedBox(width: 8),
+                        // At large text scales the price alone can exceed the
+                        // row, so it flexes too rather than pushing off-screen.
+                        Flexible(
+                          child: Text(
+                            '\$${_item.price.toStringAsFixed(2)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.headlineSmall?.copyWith(
+                              color: scheme.primary,
+                            ),
                           ),
                         ),
                       ],
@@ -366,11 +373,15 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Text(
-                              'Add to Cart  ·  \$${total.toStringAsFixed(2)}',
-                              style: text.titleSmall?.copyWith(
-                                color: scheme.onPrimaryContainer,
-                                fontWeight: FontWeight.bold,
+                            Flexible(
+                              child: Text(
+                                'Add to Cart  ·  \$${total.toStringAsFixed(2)}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.titleSmall?.copyWith(
+                                  color: scheme.onPrimaryContainer,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
                           ],

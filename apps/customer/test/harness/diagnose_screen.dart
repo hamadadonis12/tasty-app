@@ -10,6 +10,7 @@ import '../_fake_network_images.dart';
 const _slug = String.fromEnvironment('slug', defaultValue: '');
 const _w = int.fromEnvironment('w', defaultValue: 320);
 const _h = int.fromEnvironment('h', defaultValue: 568);
+const _scale = String.fromEnvironment('scale', defaultValue: '1.0');
 
 void main() {
   testWidgets('diagnose $_slug', (tester) async {
@@ -21,13 +22,15 @@ void main() {
     FlutterError.onError = (d) => out.add(d.toString());
 
     await withFakeNetworkImages(() async {
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: TastyTheme.lightTheme,
-          darkTheme: TastyTheme.darkTheme,
-          home: Builder(builder: entry.builder!),
+      await tester.pumpWidget(MaterialApp(
+        theme: TastyTheme.lightTheme,
+        darkTheme: TastyTheme.darkTheme,
+        home: MediaQuery(
+          data: MediaQueryData(
+              textScaler: TextScaler.linear(double.parse(_scale))),
+          child: Builder(builder: entry.builder!),
         ),
-      );
+      ));
       await tester.pump(const Duration(milliseconds: 700));
     });
     FlutterError.onError = prev;

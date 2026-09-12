@@ -258,13 +258,19 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                             ),
                           ),
                           const SizedBox(width: TastySpacing.stackMd),
-                          Text(
-                            empty ? 'Your bag is empty' : 'View bag',
-                            style: text.titleSmall?.copyWith(
-                              color: empty ? scheme.onSurface : Colors.white,
+                          // The label yields before the price does — the total
+                          // must always stay readable in the cart bar.
+                          Expanded(
+                            child: Text(
+                              empty ? 'Your bag is empty' : 'View bag',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.titleSmall?.copyWith(
+                                color: empty ? scheme.onSurface : Colors.white,
+                              ),
                             ),
                           ),
-                          const Spacer(),
+                          const SizedBox(width: TastySpacing.stackSm),
                           AnimatedSwitcher(
                             duration: TastyMotion.durationSm,
                             transitionBuilder: (c, a) =>
@@ -477,7 +483,14 @@ class _MenuListState extends State<_MenuList> {
                   padding: const EdgeInsets.only(bottom: TastySpacing.stackMd),
                   child: Row(
                     children: [
-                      Text(_order[s], style: text.titleMedium),
+                      Flexible(
+                        child: Text(
+                          _order[s],
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.titleMedium,
+                        ),
+                      ),
                       const SizedBox(width: 8),
                       Text(
                         '${_byCategory[_order[s]]!.length}',
@@ -884,16 +897,27 @@ class _StatPill extends StatelessWidget {
         children: [
           Icon(icon, color: fg, size: 16),
           const SizedBox(width: 6),
-          Text(
-            label,
-            style: text.labelMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-              color: labelColor,
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: text.labelMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: labelColor,
+              ),
             ),
           ),
           if (sub.isNotEmpty) ...[
             const SizedBox(width: 4),
-            Text(sub, style: text.labelSmall),
+            Flexible(
+              child: Text(
+                sub,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: text.labelSmall,
+              ),
+            ),
           ],
         ],
       ),
