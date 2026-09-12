@@ -16,7 +16,7 @@ void main() {
   final msgRe = RegExp(r'(A RenderFlex overflowed by [\d.]+ pixels on the \w+|'
       r'BoxConstraints forces an infinite \w+|[^\n]{0,60})');
 
-  for (final entry in screenCatalog) {
+  for (final entry in productionScreens) {
     final builder = entry.builder;
     if (builder == null) continue;
 

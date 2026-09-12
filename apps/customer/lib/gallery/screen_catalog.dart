@@ -66,13 +66,25 @@ class ScreenEntry {
     required this.surface,
     required this.status,
     this.builder,
+    this.developerOnly = false,
   });
   final String slug;
   final String title;
   final AppSurface surface;
   final ScreenStatus status;
   final WidgetBuilder? builder;
+
+  /// Internal showcase surfaces — the design-system kit and the project
+  /// overview deck. They are not part of the shipped customer app and are
+  /// excluded from the production layout matrix; they stay in the gallery for
+  /// developers and designers.
+  final bool developerOnly;
 }
+
+/// The catalog minus internal showcase screens — what the production QA
+/// matrix covers.
+Iterable<ScreenEntry> get productionScreens =>
+    screenCatalog.where((e) => !e.developerOnly);
 
 /// 50-screen Stitch catalog with builders wired for every implemented
 /// screen. Anything still `wip` lives in the legacy `main.dart` prototype.
@@ -236,10 +248,10 @@ final List<ScreenEntry> screenCatalog = [
       builder: (_) => const CouponWalletScreen()),
 
   // ---------- Reference ----------
-  ScreenEntry(slug: 'tastylife_design_system_ui_kit', title: 'Design System UI Kit',
+  ScreenEntry(developerOnly: true, slug: 'tastylife_design_system_ui_kit', title: 'Design System UI Kit',
       surface: AppSurface.customer, status: ScreenStatus.live,
       builder: (_) => const DesignSystemScreen()),
-  ScreenEntry(slug: 'project_overview_showcase', title: 'Project Overview Showcase',
+  ScreenEntry(developerOnly: true, slug: 'project_overview_showcase', title: 'Project Overview Showcase',
       surface: AppSurface.customer, status: ScreenStatus.live,
       builder: (_) => const ProjectOverviewScreen()),
 ];

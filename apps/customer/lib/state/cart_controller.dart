@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'app_state.dart';
 import '../services/live_order_notification.dart';
 import 'api_service.dart';
 
@@ -750,7 +751,11 @@ class CartController extends ChangeNotifier {
       driverName: order.driverName,
       driverInitials: order.driverInitials,
       driverVehicle: 'Motorbike',
-      deliveryAddress: '14 Avenue du Commerce, Gombe',
+      // One address source of truth — whatever the customer confirmed during
+      // setup, so checkout, the receipt, the driver's drop-off and order
+      // history all agree. Seeded past orders keep their own historical
+      // addresses on purpose.
+      deliveryAddress: AppState.instance.addressLine,
       paymentLabel: order.paymentLabel,
       deliveryFee: order.deliveryFee,
       serviceFee: order.serviceFee,

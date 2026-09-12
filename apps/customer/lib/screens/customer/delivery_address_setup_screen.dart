@@ -2,11 +2,39 @@ import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../state/app_state.dart';
+
 /// `delivery_address_setup` — map background + bottom sheet with search,
 /// Current Location, Saved Places, Confirm CTA.
-class DeliveryAddressSetupScreen extends StatelessWidget {
+class DeliveryAddressSetupScreen extends StatefulWidget {
   const DeliveryAddressSetupScreen({super.key, this.onConfirm});
   final VoidCallback? onConfirm;
+
+  @override
+  State<DeliveryAddressSetupScreen> createState() =>
+      _DeliveryAddressSetupScreenState();
+}
+
+class _DeliveryAddressSetupScreenState
+    extends State<DeliveryAddressSetupScreen> {
+  /// The field had no controller, so whatever the customer typed was thrown
+  /// away on Confirm and the app carried on showing a seeded address.
+  late final TextEditingController _search =
+      TextEditingController(text: AppState.instance.addressLine);
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _confirm() {
+    HapticFeedback.mediumImpact();
+    // One address source of truth: AppState. The home header, checkout, the
+    // order snapshot, the receipt and order history all read it from here.
+    AppState.instance.setAddress(line: _search.text);
+    widget.onConfirm?.call();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -84,7 +112,8 @@ class DeliveryAddressSetupScreen extends StatelessWidget {
                       borderRadius: TastyRadii.fullRadius,
                       onTap: () {
                         HapticFeedback.selectionClick();
-                        onConfirm?.call();
+                        // Skip keeps whatever address is already saved.
+                        widget.onConfirm?.call();
                       },
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -132,6 +161,9 @@ class DeliveryAddressSetupScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: TastySpacing.stackMd),
                     TextField(
+                      controller: _search,
+                      textInputAction: TextInputAction.done,
+                      onSubmitted: (_) => _confirm(),
                       decoration: InputDecoration(
                         prefixIcon: Icon(Icons.search, color: scheme.primary),
                         hintText: 'Search for your street or landmark',
@@ -142,7 +174,12 @@ class DeliveryAddressSetupScreen extends StatelessWidget {
                       icon: Icons.my_location,
                       title: 'Current Location',
                       sub: 'Using GPS coordinates',
-                      onTap: () => HapticFeedback.selectionClick(),
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        // No geocoding yet; fill the field with the detected
+                        // city so Confirm still saves something real.
+                        setState(() => _search.text = 'Gombe, Kinshasa');
+                      },
                     ),
                     const SizedBox(height: 8),
                     _AddressOption(
@@ -153,10 +190,7 @@ class DeliveryAddressSetupScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: TastySpacing.stackMd),
                     FilledButton(
-                      onPressed: () {
-                        HapticFeedback.mediumImpact();
-                        onConfirm?.call();
-                      },
+                      onPressed: _confirm,
                       style: FilledButton.styleFrom(
                         backgroundColor: scheme.primary,
                         foregroundColor: scheme.onPrimary,

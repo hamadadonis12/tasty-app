@@ -33,7 +33,7 @@ void main() {
     return null;
   }
 
-  for (final entry in screenCatalog) {
+  for (final entry in productionScreens) {
     final builder = entry.builder;
     if (builder == null) continue;
 

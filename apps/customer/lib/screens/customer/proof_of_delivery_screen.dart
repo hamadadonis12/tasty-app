@@ -1,5 +1,6 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
+import '../../state/app_state.dart';
 import 'package:flutter/services.dart';
 
 import '../../state/cart_controller.dart';
@@ -48,7 +49,7 @@ class _ProofOfDeliveryScreenState extends State<ProofOfDeliveryScreen> {
                       children: [
                         Text('ORDER #KE-8924',
                             style: text.labelSmall?.copyWith(letterSpacing: 1.2)),
-                        Text('124 Avenue de la Justice, Apt 4B, Gombe',
+                        Text(AppState.instance.addressLine,
                             style: text.titleSmall),
                       ],
                     ),

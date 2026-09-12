@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
+import '../../state/app_state.dart';
 import 'package:flutter/services.dart';
 
 import '../../state/cart_controller.dart';
@@ -29,6 +30,11 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
   int _payment = 0;
   double _tip = 0.0;
   bool _contactless = false;
+
+  /// Placement state. [_placing] is the duplicate-tap guard: placing an order
+  /// is asynchronous, and without it a double tap placed two orders.
+  bool _placing = false;
+  String? _placeError;
   final _instructionsCtrl = TextEditingController();
 
   static const _delivery = 2.00;
@@ -42,8 +48,13 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
   ];
 
   double get _subtotal => CartController.instance.subtotal;
-  double get _total => (_subtotal + _delivery + _service + _tip - CartController.instance.discount)
-      .clamp(0.0, double.infinity);
+  double get _total =>
+      (_subtotal +
+              _delivery +
+              _service +
+              _tip -
+              CartController.instance.discount)
+          .clamp(0.0, double.infinity);
 
   @override
   void initState() {
@@ -54,8 +65,18 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
   }
 
   static const _methods = <_Method>[
-    _Method('Orange Money', '+243 89 *** **45', Icons.smartphone, Color(0xFFFF8800)),
-    _Method('Airtel Money', '+243 99 *** **12', Icons.smartphone, Color(0xFFE0282E)),
+    _Method(
+      'Orange Money',
+      '+243 89 *** **45',
+      Icons.smartphone,
+      Color(0xFFFF8800),
+    ),
+    _Method(
+      'Airtel Money',
+      '+243 99 *** **12',
+      Icons.smartphone,
+      Color(0xFFE0282E),
+    ),
     _Method('Card', 'Visa ending in 4242', Icons.credit_card, null),
     _Method('Cash on Delivery', null, Icons.payments, null),
   ];
@@ -64,6 +85,53 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
   void dispose() {
     _instructionsCtrl.dispose();
     super.dispose();
+  }
+
+  /// Places the order.
+  ///
+  /// Guarded by [_placing] so a double tap cannot place two orders, and it
+  /// surfaces a retryable error instead of navigating to a success screen
+  /// that may not reflect reality. Today the failure path is reachable only
+  /// if the controller throws; once checkout talks to a real API this is
+  /// where a non-2xx or a timeout lands. Order creation must also become
+  /// idempotent server-side — see docs/qa/backend-blockers.md.
+  Future<void> _confirmOrder() async {
+    if (_placing) return;
+    HapticFeedback.mediumImpact();
+    setState(() {
+      _placing = true;
+      _placeError = null;
+    });
+
+    try {
+      // Snapshot the cart into an ActiveOrder so success + tracking show the
+      // customer's real items and total. placeOrder() also clears the cart.
+      CartController.instance.placeOrder(
+        deliveryFee: _delivery,
+        serviceFee: _service,
+        paymentLabel: _methods[_payment].label,
+        tip: _tip,
+        contactless: _contactless,
+      );
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        PageRouteBuilder(
+          transitionDuration: TastyMotion.durationMd,
+          pageBuilder: (_, __, ___) => const OrderSuccessCelebrationScreen(),
+          transitionsBuilder: (_, anim, __, child) =>
+              FadeTransition(opacity: anim, child: child),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(
+        () => _placeError =
+            'We could not place your order. Check your connection and tap '
+            'Confirm Order to try again.',
+      );
+    } finally {
+      if (mounted) setState(() => _placing = false);
+    }
   }
 
   @override
@@ -120,7 +188,8 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                       PageRouteBuilder(
                         opaque: false,
                         barrierColor: Colors.black.withValues(alpha: 0.55),
-                        pageBuilder: (_, __, ___) => const ScheduleOrderScreen(),
+                        pageBuilder: (_, __, ___) =>
+                            const ScheduleOrderScreen(),
                       ),
                     );
                   },
@@ -131,7 +200,10 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
           const SizedBox(height: TastySpacing.sectionGap),
 
           // Tip the driver
-          _SectionHeader(icon: Icons.volunteer_activism, label: 'Tip Your Driver'),
+          _SectionHeader(
+            icon: Icons.volunteer_activism,
+            label: 'Tip Your Driver',
+          ),
           const SizedBox(height: TastySpacing.stackSm),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -154,23 +226,40 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
           const SizedBox(height: TastySpacing.sectionGap),
 
           // Contactless delivery
+          // A ListTile paints its background and ink through its nearest
+          // Material. Inside a plain DecoratedBox it has none, which Flutter
+          // reports on every build and which leaves the tile's ripple
+          // invisible. Keep the shadow on the outer box, move the fill onto a
+          // Material.
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceContainerLowest,
+            decoration: const BoxDecoration(
               borderRadius: TastyRadii.xlRadius,
               boxShadow: TastyShadows.ambient,
             ),
-            child: SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: _contactless,
-              onChanged: (v) {
-                HapticFeedback.selectionClick();
-                setState(() => _contactless = v);
-              },
-              secondary: Icon(Icons.no_meeting_room, color: Theme.of(context).colorScheme.primary),
-              title: const Text('Contactless delivery'),
-              subtitle: const Text('Driver leaves your order at the door'),
+            child: Material(
+              color: Theme.of(context).colorScheme.surfaceContainerLowest,
+              borderRadius: TastyRadii.xlRadius,
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 4,
+                ),
+                child: SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _contactless,
+                  onChanged: (v) {
+                    HapticFeedback.selectionClick();
+                    setState(() => _contactless = v);
+                  },
+                  secondary: Icon(
+                    Icons.no_meeting_room,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  title: const Text('Contactless delivery'),
+                  subtitle: const Text('Driver leaves your order at the door'),
+                ),
+              ),
             ),
           ),
           const SizedBox(height: TastySpacing.sectionGap),
@@ -254,24 +343,35 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                         if (CartController.instance.discount > 0)
                           _SummaryRow(
                             label: 'Loyalty Discount',
-                            value: '-\$${CartController.instance.discount.toStringAsFixed(2)}',
+                            value:
+                                '-\$${CartController.instance.discount.toStringAsFixed(2)}',
                             color: TastyColors.success,
                           ),
                         const Divider(height: 16),
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
-                            Expanded(child: Text('Total', style: text.titleLarge)),
+                            Expanded(
+                              child: Text('Total', style: text.titleLarge),
+                            ),
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
-                                Text('\$${_total.toStringAsFixed(2)}',
-                                    style: text.headlineSmall?.copyWith(color: scheme.primary)),
-                                Text(formatCdf(_total),
-                                    style: text.labelSmall?.copyWith(
-                                      color: scheme.onSurfaceVariant,
-                                      fontFeatures: const [FontFeature.tabularFigures()],
-                                    )),
+                                Text(
+                                  '\$${_total.toStringAsFixed(2)}',
+                                  style: text.headlineSmall?.copyWith(
+                                    color: scheme.primary,
+                                  ),
+                                ),
+                                Text(
+                                  formatCdf(_total),
+                                  style: text.labelSmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
                               ],
                             ),
                           ],
@@ -287,20 +387,34 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                   onTap: () {
                     HapticFeedback.lightImpact();
                     Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const CouponWalletScreen()),
+                      MaterialPageRoute(
+                        builder: (_) => const CouponWalletScreen(),
+                      ),
                     );
                   },
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
                     child: Row(
                       children: [
-                        Icon(Icons.local_offer_outlined, color: scheme.primary, size: 18),
+                        Icon(
+                          Icons.local_offer_outlined,
+                          color: scheme.primary,
+                          size: 18,
+                        ),
                         const SizedBox(width: 8),
                         Expanded(
-                          child: Text('Apply promo code',
-                              style: text.bodyMedium?.copyWith(color: scheme.primary)),
+                          child: Text(
+                            'Apply promo code',
+                            style: text.bodyMedium?.copyWith(
+                              color: scheme.primary,
+                            ),
+                          ),
                         ),
-                        Icon(Icons.chevron_right, color: scheme.onSurfaceVariant, size: 18),
+                        Icon(
+                          Icons.chevron_right,
+                          color: scheme.onSurfaceVariant,
+                          size: 18,
+                        ),
                       ],
                     ),
                   ),
@@ -314,46 +428,65 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
         top: false,
         child: Padding(
           padding: const EdgeInsets.all(TastySpacing.marginPage),
-          child: FilledButton(
-            onPressed: () {
-              HapticFeedback.mediumImpact();
-              // Snapshot the cart into an ActiveOrder so success + tracking
-              // can show the customer's REAL items + total instead of a
-              // hard-coded $17.50 placeholder. placeOrder() also clears
-              // the cart so the badge resets.
-              CartController.instance.placeOrder(
-                deliveryFee: _delivery,
-                serviceFee: _service,
-                paymentLabel: _methods[_payment].label,
-                tip: _tip,
-                contactless: _contactless,
-              );
-              Navigator.of(context).push(
-                PageRouteBuilder(
-                  transitionDuration: TastyMotion.durationMd,
-                  pageBuilder: (_, __, ___) => const OrderSuccessCelebrationScreen(),
-                  transitionsBuilder: (_, anim, __, child) =>
-                      FadeTransition(opacity: anim, child: child),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_placeError != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: TastySpacing.stackSm),
+                  child: Row(
+                    children: [
+                      Icon(Icons.error_outline, size: 18, color: scheme.error),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _placeError!,
+                          style: text.bodySmall?.copyWith(color: scheme.error),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              );
-            },
-            style: FilledButton.styleFrom(
-              backgroundColor: scheme.primaryContainer,
-              foregroundColor: scheme.onPrimaryContainer,
-              padding: const EdgeInsets.symmetric(vertical: 16),
-            ),
-            child: ListenableBuilder(
-              listenable: CartController.instance,
-              builder: (_, __) => Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.lock_outline, color: scheme.onPrimaryContainer, size: 18),
-                  const SizedBox(width: 8),
-                  Text('Confirm Order  ·  \$${_total.toStringAsFixed(2)}',
-                      style: text.titleSmall?.copyWith(color: scheme.onPrimaryContainer)),
-                ],
+              FilledButton(
+                onPressed: _placing ? null : _confirmOrder,
+                style: FilledButton.styleFrom(
+                  backgroundColor: scheme.primaryContainer,
+                  foregroundColor: scheme.onPrimaryContainer,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                ),
+                child: _placing
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : ListenableBuilder(
+                        listenable: CartController.instance,
+                        builder: (_, __) => Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.lock_outline,
+                              color: scheme.onPrimaryContainer,
+                              size: 18,
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                'Confirm Order  ·  \$${_total.toStringAsFixed(2)}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.titleSmall?.copyWith(
+                                  color: scheme.onPrimaryContainer,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
               ),
-            ),
+            ],
           ),
         ),
       ),
@@ -381,7 +514,7 @@ class _SectionHeader extends StatelessWidget {
       children: [
         Icon(icon, color: scheme.primary, size: 18),
         const SizedBox(width: 8),
-        Text(label, style: text.titleMedium),
+        Expanded(child: Text(label, style: text.titleMedium)),
       ],
     );
   }
@@ -406,7 +539,9 @@ class _AddressCard extends StatelessWidget {
             children: [
               // Map strip
               ClipRRect(
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(TastyRadii.xxl)),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(TastyRadii.xxl),
+                ),
                 child: SizedBox(
                   height: 100,
                   width: double.infinity,
@@ -428,11 +563,16 @@ class _AddressCard extends StatelessWidget {
               ),
               Positioned.fill(
                 child: Center(
-                  child: Icon(Icons.location_on, color: scheme.primary, size: 32),
+                  child: Icon(
+                    Icons.location_on,
+                    color: scheme.primary,
+                    size: 32,
+                  ),
                 ),
               ),
               Positioned(
-                top: 10, right: 10,
+                top: 10,
+                right: 10,
                 child: Material(
                   color: Colors.white,
                   borderRadius: TastyRadii.fullRadius,
@@ -447,7 +587,10 @@ class _AddressCard extends StatelessWidget {
                       );
                     },
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
                       child: Text('Edit', style: text.labelMedium),
                     ),
                   ),
@@ -463,7 +606,10 @@ class _AddressCard extends StatelessWidget {
                 Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: scheme.primary.withValues(alpha: 0.12),
                         borderRadius: TastyRadii.fullRadius,
@@ -473,23 +619,28 @@ class _AddressCard extends StatelessWidget {
                         children: [
                           Icon(Icons.home, color: scheme.primary, size: 12),
                           const SizedBox(width: 4),
-                          Text('Home',
-                              style: text.labelSmall?.copyWith(
-                                color: scheme.primary,
-                                fontWeight: FontWeight.w700,
-                              )),
+                          Text(
+                            'Home',
+                            style: text.labelSmall?.copyWith(
+                              color: scheme.primary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ],
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 8),
-                Text('Avenue de la Justice, 45',
-                    style: text.titleSmall),
+                Text(AppState.instance.addressLine, style: text.titleSmall),
                 Text('Gombe, Kinshasa', style: text.bodyMedium),
                 const SizedBox(height: TastySpacing.stackMd),
-                Text('Delivery Instructions (Optional)',
-                    style: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                Text(
+                  'Delivery Instructions (Optional)',
+                  style: text.labelMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
                 const SizedBox(height: 6),
                 TextField(
                   controller: controller,
@@ -509,8 +660,11 @@ class _AddressCard extends StatelessWidget {
 
 class _TimeChoice extends StatelessWidget {
   const _TimeChoice({
-    required this.icon, required this.title, required this.sub,
-    required this.selected, required this.onTap,
+    required this.icon,
+    required this.title,
+    required this.sub,
+    required this.selected,
+    required this.onTap,
   });
   final IconData icon;
   final String title;
@@ -536,19 +690,28 @@ class _TimeChoice extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon,
-                  color: selected ? scheme.onPrimaryContainer : scheme.primary, size: 20),
+              Icon(
+                icon,
+                color: selected ? scheme.onPrimaryContainer : scheme.primary,
+                size: 20,
+              ),
               const SizedBox(height: 8),
-              Text(title,
-                  style: text.titleSmall?.copyWith(
-                    color: selected ? scheme.onPrimaryContainer : scheme.onSurface,
-                  )),
-              Text(sub,
-                  style: text.labelMedium?.copyWith(
-                    color: selected
-                        ? scheme.onPrimaryContainer.withValues(alpha: 0.8)
-                        : scheme.onSurfaceVariant,
-                  )),
+              Text(
+                title,
+                style: text.titleSmall?.copyWith(
+                  color: selected
+                      ? scheme.onPrimaryContainer
+                      : scheme.onSurface,
+                ),
+              ),
+              Text(
+                sub,
+                style: text.labelMedium?.copyWith(
+                  color: selected
+                      ? scheme.onPrimaryContainer.withValues(alpha: 0.8)
+                      : scheme.onSurfaceVariant,
+                ),
+              ),
             ],
           ),
         ),
@@ -558,7 +721,11 @@ class _TimeChoice extends StatelessWidget {
 }
 
 class _PaymentTile extends StatelessWidget {
-  const _PaymentTile({required this.method, required this.selected, required this.onTap});
+  const _PaymentTile({
+    required this.method,
+    required this.selected,
+    required this.onTap,
+  });
   final _Method method;
   final bool selected;
   final VoidCallback onTap;
@@ -586,11 +753,9 @@ class _PaymentTile extends StatelessWidget {
           child: Row(
             children: [
               Container(
-                width: 36, height: 36,
-                decoration: BoxDecoration(
-                  color: brand,
-                  shape: BoxShape.circle,
-                ),
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(color: brand, shape: BoxShape.circle),
                 child: Icon(method.icon, color: Colors.white, size: 18),
               ),
               const SizedBox(width: 12),
@@ -599,12 +764,14 @@ class _PaymentTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(method.label, style: text.titleSmall),
-                    if (method.sub != null) Text(method.sub!, style: text.labelMedium),
+                    if (method.sub != null)
+                      Text(method.sub!, style: text.labelMedium),
                   ],
                 ),
               ),
               Container(
-                width: 22, height: 22,
+                width: 22,
+                height: 22,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(
@@ -615,8 +782,12 @@ class _PaymentTile extends StatelessWidget {
                 alignment: Alignment.center,
                 child: selected
                     ? Container(
-                        width: 12, height: 12,
-                        decoration: BoxDecoration(color: scheme.primary, shape: BoxShape.circle),
+                        width: 12,
+                        height: 12,
+                        decoration: BoxDecoration(
+                          color: scheme.primary,
+                          shape: BoxShape.circle,
+                        ),
                       )
                     : null,
               ),
@@ -647,8 +818,10 @@ class _LineItem extends StatelessWidget {
               color: scheme.surfaceContainer,
               borderRadius: TastyRadii.smRadius,
             ),
-            child: Text(qty,
-                style: text.labelSmall?.copyWith(fontWeight: FontWeight.w700)),
+            child: Text(
+              qty,
+              style: text.labelSmall?.copyWith(fontWeight: FontWeight.w700),
+            ),
           ),
           const SizedBox(width: 10),
           Expanded(child: Text(name, style: text.bodyMedium)),
@@ -660,17 +833,25 @@ class _LineItem extends StatelessWidget {
 }
 
 class _SummaryRow extends StatelessWidget {
-  const _SummaryRow({required this.label, required this.value, this.color, this.sub});
+  const _SummaryRow({
+    required this.label,
+    required this.value,
+    this.color,
+    this.sub,
+  });
   final String label;
   final String value;
   final Color? color;
+
   /// Optional secondary text (e.g. the CDF rendering of a USD amount).
   final String? sub;
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final style = color != null ? text.bodyMedium?.copyWith(color: color, fontWeight: FontWeight.bold) : text.bodyMedium;
+    final style = color != null
+        ? text.bodyMedium?.copyWith(color: color, fontWeight: FontWeight.bold)
+        : text.bodyMedium;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
@@ -698,7 +879,11 @@ class _SummaryRow extends StatelessWidget {
 }
 
 class _TipChip extends StatelessWidget {
-  const _TipChip({required this.label, required this.selected, required this.onTap});
+  const _TipChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
   final String label;
   final bool selected;
   final VoidCallback onTap;

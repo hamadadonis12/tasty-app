@@ -21,9 +21,9 @@ void main() {
     Size(1024, 768),
     Size(1280, 720),
   ];
-  const scales = <double>[1.0, 1.3];
+  const scales = <double>[1.0, 1.3, 2.0];
 
-  for (final entry in screenCatalog) {
+  for (final entry in productionScreens) {
     final builder = entry.builder;
     if (builder == null) continue;
 
