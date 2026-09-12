@@ -144,7 +144,9 @@ class _ActiveOrderBar extends StatelessWidget {
                     Text(
                       'ACTIVE ORDER · ${order.orderId}',
                       style: text.labelSmall?.copyWith(
-                        color: scheme.onPrimaryContainer.withValues(alpha: 0.75),
+                        color: scheme.onPrimaryContainer.withValues(
+                          alpha: 0.75,
+                        ),
                         letterSpacing: 1.1,
                         fontWeight: FontWeight.w700,
                       ),

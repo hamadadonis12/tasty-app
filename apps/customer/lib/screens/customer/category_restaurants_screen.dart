@@ -28,8 +28,7 @@ class CategoryRestaurantsScreen extends StatelessWidget {
     return RestaurantCatalog.all.where((r) {
       final hay = '${r.cuisine} ${r.tags.join(' ')} ${r.name}'.toLowerCase();
       return lowered.any(hay.contains);
-    }).toList()
-      ..sort((a, b) => b.rating.compareTo(a.rating));
+    }).toList()..sort((a, b) => b.rating.compareTo(a.rating));
   }
 
   @override
@@ -58,16 +57,26 @@ class CategoryRestaurantsScreen extends StatelessWidget {
                         color: scheme.surfaceContainer,
                         shape: BoxShape.circle,
                       ),
-                      child: Icon(Icons.restaurant_outlined,
-                          size: 40, color: scheme.onSurfaceVariant),
+                      child: Icon(
+                        Icons.restaurant_outlined,
+                        size: 40,
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                     const SizedBox(height: TastySpacing.stackMd),
-                    Text('No restaurants matched "$categoryLabel"',
-                        textAlign: TextAlign.center, style: text.titleMedium),
+                    Text(
+                      'No restaurants matched "$categoryLabel"',
+                      textAlign: TextAlign.center,
+                      style: text.titleMedium,
+                    ),
                     const SizedBox(height: 6),
-                    Text('Try a different category from the home screen.',
-                        textAlign: TextAlign.center,
-                        style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                    Text(
+                      'Try a different category from the home screen.',
+                      textAlign: TextAlign.center,
+                      style: text.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -75,14 +84,19 @@ class CategoryRestaurantsScreen extends StatelessWidget {
           : ListView.separated(
               padding: const EdgeInsets.all(TastySpacing.marginPage),
               itemCount: matches.length + 1,
-              separatorBuilder: (_, __) => const SizedBox(height: TastySpacing.stackMd),
+              separatorBuilder: (_, __) =>
+                  const SizedBox(height: TastySpacing.stackMd),
               itemBuilder: (_, i) {
                 if (i == 0) {
                   return Padding(
-                    padding: const EdgeInsets.only(bottom: TastySpacing.stackSm),
+                    padding: const EdgeInsets.only(
+                      bottom: TastySpacing.stackSm,
+                    ),
                     child: Text(
                       '${matches.length} restaurants serve $categoryLabel near you',
-                      style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                      style: text.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   );
                 }
@@ -130,15 +144,21 @@ class _RestaurantTile extends StatelessWidget {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      Image.network(restaurant.heroImage, fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Container(color: scheme.surfaceContainer)),
+                      Image.network(
+                        restaurant.heroImage,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) =>
+                            Container(color: scheme.surfaceContainer),
+                      ),
                       Positioned(
                         top: 4,
                         right: 4,
                         child: ListenableBuilder(
                           listenable: CartController.instance,
                           builder: (ctx, _) {
-                            final fav = CartController.instance.isFavorite(restaurant.name);
+                            final fav = CartController.instance.isFavorite(
+                              restaurant.name,
+                            );
                             return Material(
                               color: Colors.black.withValues(alpha: 0.45),
                               shape: const CircleBorder(),
@@ -146,13 +166,19 @@ class _RestaurantTile extends StatelessWidget {
                                 customBorder: const CircleBorder(),
                                 onTap: () {
                                   HapticFeedback.lightImpact();
-                                  CartController.instance.toggleFavorite(restaurant.name);
+                                  CartController.instance.toggleFavorite(
+                                    restaurant.name,
+                                  );
                                 },
                                 child: Padding(
                                   padding: const EdgeInsets.all(5),
                                   child: Icon(
-                                    fav ? Icons.favorite : Icons.favorite_border,
-                                    color: fav ? TastyColors.brandOrange : Colors.white,
+                                    fav
+                                        ? Icons.favorite
+                                        : Icons.favorite_border,
+                                    color: fav
+                                        ? TastyColors.brandOrange
+                                        : Colors.white,
                                     size: 14,
                                   ),
                                 ),
@@ -172,27 +198,41 @@ class _RestaurantTile extends StatelessWidget {
                   children: [
                     Text(restaurant.name, style: text.titleSmall),
                     const SizedBox(height: 2),
-                    Text('${restaurant.cuisine} · ${restaurant.district}',
-                        style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                    Text(
+                      '${restaurant.cuisine} · ${restaurant.district}',
+                      style: text.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
                     const SizedBox(height: 6),
                     Row(
                       children: [
-                        Icon(Icons.star_rounded, size: 16, color: scheme.primary),
+                        Icon(
+                          Icons.star_rounded,
+                          size: 16,
+                          color: scheme.primary,
+                        ),
                         const SizedBox(width: 4),
                         Text('${restaurant.rating}', style: text.labelMedium),
                         const SizedBox(width: 10),
                         Container(
                           width: 3,
                           height: 3,
-                          decoration:
-                              BoxDecoration(color: scheme.outline, shape: BoxShape.circle),
+                          decoration: BoxDecoration(
+                            color: scheme.outline,
+                            shape: BoxShape.circle,
+                          ),
                         ),
                         const SizedBox(width: 10),
                         Text(restaurant.etaRange, style: text.labelMedium),
                         const SizedBox(width: 10),
-                        Text(restaurant.priceLevel,
-                            style: text.labelMedium?.copyWith(
-                                color: scheme.primary, fontWeight: FontWeight.w700)),
+                        Text(
+                          restaurant.priceLevel,
+                          style: text.labelMedium?.copyWith(
+                            color: scheme.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ],
                     ),
                   ],

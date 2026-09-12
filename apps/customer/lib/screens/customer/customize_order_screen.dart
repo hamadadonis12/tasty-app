@@ -32,10 +32,11 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
   void initState() {
     super.initState();
     // Gallery default: a representative customizable item.
-    _item = widget.item ??
-        RestaurantCatalog.byId('le-grill-premium').menu.firstWhere(
-              (m) => m.id == 'lgp-truffle-burger',
-            );
+    _item =
+        widget.item ??
+        RestaurantCatalog.byId(
+          'le-grill-premium',
+        ).menu.firstWhere((m) => m.id == 'lgp-truffle-burger');
     // Single-select groups default to the first option (a radio always has one
     // chosen); multi-select groups start empty.
     _selections = [
@@ -59,8 +60,9 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
     for (var g = 0; g < _item.modifiers.length; g++) {
       final sel = _selections[g];
       if (sel.isEmpty) continue;
-      final names =
-          sel.map((i) => _item.modifiers[g].options[i].name).join(', ');
+      final names = sel
+          .map((i) => _item.modifiers[g].options[i].name)
+          .join(', ');
       parts.add('${_item.modifiers[g].name}: $names');
     }
     return parts.join(' · ');
@@ -90,7 +92,9 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
-              color: isRequired ? scheme.primary : scheme.surfaceContainerHighest,
+              color: isRequired
+                  ? scheme.primary
+                  : scheme.surfaceContainerHighest,
               borderRadius: TastyRadii.fullRadius,
             ),
             child: Text(
@@ -102,8 +106,10 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
           ),
         ],
       ),
-      Text(_groupHint(grp),
-          style: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant)),
+      Text(
+        _groupHint(grp),
+        style: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
+      ),
       const SizedBox(height: 6),
       if (grp.multiSelect)
         for (var i = 0; i < grp.options.length; i++)
@@ -136,9 +142,11 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
             groupValue: sel.isEmpty ? -1 : sel.first,
             onChanged: (v) {
               HapticFeedback.selectionClick();
-              setState(() => sel
-                ..clear()
-                ..add(v ?? 0));
+              setState(
+                () => sel
+                  ..clear()
+                  ..add(v ?? 0),
+              );
             },
             title: Text(grp.options[i].name),
             secondary: Text(_deltaLabel(grp.options[i].priceDelta)),
@@ -187,14 +195,18 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
                   Navigator.of(context).maybePop();
                 }),
                 actions: [
-                  _circleButton(Icons.favorite_border, HapticFeedback.lightImpact),
+                  _circleButton(
+                    Icons.favorite_border,
+                    HapticFeedback.lightImpact,
+                  ),
                   const SizedBox(width: TastySpacing.stackMd),
                 ],
                 flexibleSpace: FlexibleSpaceBar(
                   background: Image.network(
                     _item.image,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(color: scheme.surfaceContainer),
+                    errorBuilder: (_, __, ___) =>
+                        Container(color: scheme.surfaceContainer),
                   ),
                 ),
               ),
@@ -212,20 +224,32 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(child: Text(_item.name, style: text.headlineSmall)),
-                        Text('\$${_item.price.toStringAsFixed(2)}',
-                            style: text.headlineSmall?.copyWith(color: scheme.primary)),
+                        Expanded(
+                          child: Text(_item.name, style: text.headlineSmall),
+                        ),
+                        Text(
+                          '\$${_item.price.toStringAsFixed(2)}',
+                          style: text.headlineSmall?.copyWith(
+                            color: scheme.primary,
+                          ),
+                        ),
                       ],
                     ),
                     if (widget.restaurantName != null) ...[
                       const SizedBox(height: 4),
-                      Text('from ${widget.restaurantName}',
-                          style: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                      Text(
+                        'from ${widget.restaurantName}',
+                        style: text.labelMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
                     ],
                     const SizedBox(height: 8),
                     Text(
                       _item.description,
-                      style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                      style: text.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                     if (_item.modifiers.isEmpty) ...[
                       const SizedBox(height: TastySpacing.sectionGap),
@@ -237,11 +261,16 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
                         ),
                         child: Row(
                           children: [
-                            Icon(Icons.info_outline, color: scheme.onSurfaceVariant),
+                            Icon(
+                              Icons.info_outline,
+                              color: scheme.onSurfaceVariant,
+                            ),
                             const SizedBox(width: 10),
                             Expanded(
-                              child: Text('No options to customize for this dish.',
-                                  style: text.bodySmall),
+                              child: Text(
+                                'No options to customize for this dish.',
+                                style: text.bodySmall,
+                              ),
                             ),
                           ],
                         ),
@@ -256,7 +285,9 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
           ),
           // Sticky add-to-cart bar
           Positioned(
-            left: 0, right: 0, bottom: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
             child: Container(
               padding: const EdgeInsets.fromLTRB(
                 TastySpacing.marginPage,
@@ -290,9 +321,13 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
                           ),
                           AnimatedSwitcher(
                             duration: TastyMotion.durationSm,
-                            transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
-                            child: Text('$_quantity',
-                                key: ValueKey(_quantity), style: text.titleMedium),
+                            transitionBuilder: (c, a) =>
+                                ScaleTransition(scale: a, child: c),
+                            child: Text(
+                              '$_quantity',
+                              key: ValueKey(_quantity),
+                              style: text.titleMedium,
+                            ),
                           ),
                           IconButton(
                             icon: const Icon(Icons.add),
@@ -309,14 +344,18 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
                       child: FilledButton(
                         onPressed: () {
                           HapticFeedback.mediumImpact();
-                          CartController.instance.add(CartItem(
-                            id: _item.id,
-                            name: _item.name,
-                            price: _unitPrice,
-                            image: _item.image,
-                            modifier: _selectedSummary().isEmpty ? null : _selectedSummary(),
-                            quantity: _quantity,
-                          ));
+                          CartController.instance.add(
+                            CartItem(
+                              id: _item.id,
+                              name: _item.name,
+                              price: _unitPrice,
+                              image: _item.image,
+                              modifier: _selectedSummary().isEmpty
+                                  ? null
+                                  : _selectedSummary(),
+                              quantity: _quantity,
+                            ),
+                          );
                           Navigator.of(context).maybePop();
                         },
                         style: FilledButton.styleFrom(

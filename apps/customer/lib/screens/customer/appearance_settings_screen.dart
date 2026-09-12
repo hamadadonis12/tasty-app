@@ -16,7 +16,10 @@ class AppearanceSettingsScreen extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return Scaffold(
       backgroundColor: scheme.surface,
-      appBar: AppBar(leading: const BackButton(), title: const Text('Appearance')),
+      appBar: AppBar(
+        leading: const BackButton(),
+        title: const Text('Appearance'),
+      ),
       body: ListenableBuilder(
         listenable: AppState.instance,
         builder: (context, _) {
@@ -44,16 +47,28 @@ class AppearanceSettingsScreen extends StatelessWidget {
 }
 
 class _ThemeOption extends StatelessWidget {
-  const _ThemeOption({required this.mode, required this.selected, required this.onTap});
+  const _ThemeOption({
+    required this.mode,
+    required this.selected,
+    required this.onTap,
+  });
   final ThemeMode mode;
   final bool selected;
   final VoidCallback onTap;
 
   (IconData, String, String) get _meta => switch (mode) {
-        ThemeMode.system => (Icons.brightness_auto, 'System default', 'Follow your device setting'),
-        ThemeMode.light => (Icons.light_mode, 'Light', 'Always use the light theme'),
-        ThemeMode.dark => (Icons.dark_mode, 'Dark', 'Always use the dark theme'),
-      };
+    ThemeMode.system => (
+      Icons.brightness_auto,
+      'System default',
+      'Follow your device setting',
+    ),
+    ThemeMode.light => (
+      Icons.light_mode,
+      'Light',
+      'Always use the light theme',
+    ),
+    ThemeMode.dark => (Icons.dark_mode, 'Dark', 'Always use the dark theme'),
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -72,7 +87,9 @@ class _ThemeOption extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: TastyRadii.lgRadius,
             border: Border.all(
-              color: selected ? scheme.primary : scheme.outlineVariant.withValues(alpha: 0.4),
+              color: selected
+                  ? scheme.primary
+                  : scheme.outlineVariant.withValues(alpha: 0.4),
               width: selected ? 2 : 1,
             ),
           ),

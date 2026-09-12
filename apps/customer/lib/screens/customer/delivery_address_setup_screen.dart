@@ -19,8 +19,9 @@ class _DeliveryAddressSetupScreenState
     extends State<DeliveryAddressSetupScreen> {
   /// The field had no controller, so whatever the customer typed was thrown
   /// away on Confirm and the app carried on showing a seeded address.
-  late final TextEditingController _search =
-      TextEditingController(text: AppState.instance.addressLine);
+  late final TextEditingController _search = TextEditingController(
+    text: AppState.instance.addressLine,
+  );
 
   @override
   void dispose() {
@@ -71,20 +72,32 @@ class _DeliveryAddressSetupScreenState
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Container(
-                    width: 44, height: 44,
+                    width: 44,
+                    height: 44,
                     decoration: BoxDecoration(
                       color: scheme.primary,
                       shape: BoxShape.circle,
                       boxShadow: TastyShadows.glow,
                     ),
-                    child: Icon(Icons.location_on, color: scheme.onPrimary, size: 22),
+                    child: Icon(
+                      Icons.location_on,
+                      color: scheme.onPrimary,
+                      size: 22,
+                    ),
                   ),
                   Container(width: 2, height: 14, color: scheme.primary),
                   Container(
-                    width: 12, height: 12,
+                    width: 12,
+                    height: 12,
                     decoration: BoxDecoration(
-                      color: scheme.primary, shape: BoxShape.circle,
-                      boxShadow: [BoxShadow(color: scheme.primary.withValues(alpha: 0.4), blurRadius: 12)],
+                      color: scheme.primary,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: scheme.primary.withValues(alpha: 0.4),
+                          blurRadius: 12,
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -116,7 +129,10 @@ class _DeliveryAddressSetupScreenState
                         widget.onConfirm?.call();
                       },
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
                         child: Text('Skip', style: text.labelLarge),
                       ),
                     ),
@@ -131,7 +147,9 @@ class _DeliveryAddressSetupScreenState
             child: Container(
               decoration: BoxDecoration(
                 color: scheme.surfaceContainerLowest,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(TastyRadii.xxl)),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(TastyRadii.xxl),
+                ),
                 boxShadow: TastyShadows.sheet,
               ),
               padding: const EdgeInsets.all(TastySpacing.gutterCard),
@@ -143,7 +161,8 @@ class _DeliveryAddressSetupScreenState
                   children: [
                     Center(
                       child: Container(
-                        width: 40, height: 4,
+                        width: 40,
+                        height: 4,
                         decoration: BoxDecoration(
                           color: scheme.outlineVariant,
                           borderRadius: TastyRadii.fullRadius,
@@ -151,13 +170,18 @@ class _DeliveryAddressSetupScreenState
                       ),
                     ),
                     const SizedBox(height: TastySpacing.stackMd),
-                    Text('Set Delivery Address',
-                        textAlign: TextAlign.center, style: text.titleLarge),
+                    Text(
+                      'Set Delivery Address',
+                      textAlign: TextAlign.center,
+                      style: text.titleLarge,
+                    ),
                     const SizedBox(height: 4),
                     Text(
                       'Move the map or search for a specific landmark.',
                       textAlign: TextAlign.center,
-                      style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                      style: text.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                     const SizedBox(height: TastySpacing.stackMd),
                     TextField(
@@ -210,7 +234,12 @@ class _DeliveryAddressSetupScreenState
 }
 
 class _AddressOption extends StatelessWidget {
-  const _AddressOption({required this.icon, required this.title, required this.sub, required this.onTap});
+  const _AddressOption({
+    required this.icon,
+    required this.title,
+    required this.sub,
+    required this.onTap,
+  });
   final IconData icon;
   final String title;
   final String sub;
@@ -230,7 +259,8 @@ class _AddressOption extends StatelessWidget {
           child: Row(
             children: [
               Container(
-                width: 36, height: 36,
+                width: 36,
+                height: 36,
                 decoration: BoxDecoration(
                   color: scheme.primary.withValues(alpha: 0.12),
                   shape: BoxShape.circle,
@@ -241,7 +271,10 @@ class _AddressOption extends StatelessWidget {
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [Text(title, style: text.titleSmall), Text(sub, style: text.labelMedium)],
+                  children: [
+                    Text(title, style: text.titleSmall),
+                    Text(sub, style: text.labelMedium),
+                  ],
                 ),
               ),
               Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),

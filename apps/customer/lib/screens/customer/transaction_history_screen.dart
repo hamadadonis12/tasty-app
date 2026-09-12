@@ -14,15 +14,20 @@ class TransactionHistoryScreen extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return Scaffold(
       backgroundColor: scheme.surface,
-      appBar: AppBar(leading: const BackButton(), title: const Text('Transaction history')),
+      appBar: AppBar(
+        leading: const BackButton(),
+        title: const Text('Transaction history'),
+      ),
       body: ListenableBuilder(
         listenable: AppState.instance,
         builder: (context, _) {
           final txs = AppState.instance.transactions;
           if (txs.isEmpty) {
             return Center(
-              child: Text('No transactions yet',
-                  style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant)),
+              child: Text(
+                'No transactions yet',
+                style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
+              ),
             );
           }
           return ListView.separated(
@@ -36,11 +41,14 @@ class TransactionHistoryScreen extends StatelessWidget {
                 child: Row(
                   children: [
                     CircleAvatar(
-                      backgroundColor:
-                          t.positive ? TastyColors.successContainer : scheme.surfaceContainer,
+                      backgroundColor: t.positive
+                          ? TastyColors.successContainer
+                          : scheme.surfaceContainer,
                       child: Icon(
                         t.icon,
-                        color: t.positive ? TastyColors.onSuccessContainer : scheme.onSurfaceVariant,
+                        color: t.positive
+                            ? TastyColors.onSuccessContainer
+                            : scheme.onSurfaceVariant,
                         size: 18,
                       ),
                     ),
@@ -57,7 +65,9 @@ class TransactionHistoryScreen extends StatelessWidget {
                     Text(
                       formatFc(t.amountFc, signed: true),
                       style: text.titleSmall?.copyWith(
-                        color: t.positive ? TastyColors.success : scheme.onSurface,
+                        color: t.positive
+                            ? TastyColors.success
+                            : scheme.onSurface,
                         fontWeight: FontWeight.w700,
                       ),
                     ),

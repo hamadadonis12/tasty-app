@@ -18,7 +18,10 @@ class OrderPickupVerificationScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: scheme.surface,
       appBar: AppBar(
-        leading: IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.maybePop(context)),
+        leading: IconButton(
+          icon: const Icon(Icons.close),
+          onPressed: () => Navigator.maybePop(context),
+        ),
         title: const Text('Pickup Verification'),
         centerTitle: true,
       ),
@@ -28,17 +31,25 @@ class OrderPickupVerificationScreen extends StatelessWidget {
           children: [
             const SizedBox(height: TastySpacing.sectionGap),
             Container(
-              width: 72, height: 72,
+              width: 72,
+              height: 72,
               decoration: BoxDecoration(
                 color: scheme.primaryContainer,
                 shape: BoxShape.circle,
                 boxShadow: TastyShadows.glow,
               ),
-              child: Icon(Icons.lock_outline, color: scheme.onPrimaryContainer, size: 32),
+              child: Icon(
+                Icons.lock_outline,
+                color: scheme.onPrimaryContainer,
+                size: 32,
+              ),
             ),
             const SizedBox(height: TastySpacing.stackLg),
-            Text('Show this PIN to the restaurant',
-                textAlign: TextAlign.center, style: text.headlineSmall),
+            Text(
+              'Show this PIN to the restaurant',
+              textAlign: TextAlign.center,
+              style: text.headlineSmall,
+            ),
             const SizedBox(height: 8),
             Text(
               'They\'ll enter it on their tablet to release the order.',
@@ -52,7 +63,8 @@ class OrderPickupVerificationScreen extends StatelessWidget {
                 for (final d in pin)
                   Container(
                     margin: const EdgeInsets.symmetric(horizontal: 6),
-                    width: 64, height: 80,
+                    width: 64,
+                    height: 80,
                     decoration: BoxDecoration(
                       color: scheme.surfaceContainerLowest,
                       borderRadius: TastyRadii.xlRadius,
@@ -60,7 +72,10 @@ class OrderPickupVerificationScreen extends StatelessWidget {
                       border: Border.all(color: scheme.primary, width: 2),
                     ),
                     alignment: Alignment.center,
-                    child: Text(d, style: text.displaySmall?.copyWith(color: scheme.primary)),
+                    child: Text(
+                      d,
+                      style: text.displaySmall?.copyWith(color: scheme.primary),
+                    ),
                   ),
               ],
             ),
@@ -76,8 +91,10 @@ class OrderPickupVerificationScreen extends StatelessWidget {
                   Icon(Icons.info_outline, color: scheme.onSurfaceVariant),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text('This PIN refreshes every 5 minutes.',
-                        style: text.bodySmall),
+                    child: Text(
+                      'This PIN refreshes every 5 minutes.',
+                      style: text.bodySmall,
+                    ),
                   ),
                 ],
               ),
@@ -87,13 +104,18 @@ class OrderPickupVerificationScreen extends StatelessWidget {
               onPressed: () {
                 HapticFeedback.mediumImpact();
                 Navigator.of(context).pushReplacement(
-                  MaterialPageRoute(builder: (_) => const ProofOfDeliveryScreen()),
+                  MaterialPageRoute(
+                    builder: (_) => const ProofOfDeliveryScreen(),
+                  ),
                 );
               },
               child: const Text("I've handed off the order"),
             ),
             const SizedBox(height: TastySpacing.stackSm),
-            TextButton(onPressed: () {}, child: const Text('Something went wrong')),
+            TextButton(
+              onPressed: () {},
+              child: const Text('Something went wrong'),
+            ),
           ],
         ),
       ),

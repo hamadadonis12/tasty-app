@@ -24,7 +24,8 @@ class RestaurantDetailScreen extends StatefulWidget {
 
 class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
     with SingleTickerProviderStateMixin {
-  late final Restaurant _r = widget.restaurant ?? RestaurantCatalog.byId('maison-kinshasa');
+  late final Restaurant _r =
+      widget.restaurant ?? RestaurantCatalog.byId('maison-kinshasa');
   late final TabController _tabs = TabController(length: 3, vsync: this);
 
   @override
@@ -80,7 +81,10 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                   Navigator.of(context).maybePop();
                 }),
                 actions: [
-                  _circleButton(Icons.favorite_border, HapticFeedback.lightImpact),
+                  _circleButton(
+                    Icons.favorite_border,
+                    HapticFeedback.lightImpact,
+                  ),
                   const SizedBox(width: TastySpacing.stackMd),
                 ],
                 flexibleSpace: FlexibleSpaceBar(
@@ -88,8 +92,10 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                     fit: StackFit.expand,
                     children: [
                       Image.network(
-                        _r.heroImage, fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Container(color: scheme.surfaceContainer),
+                        _r.heroImage,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) =>
+                            Container(color: scheme.surfaceContainer),
                       ),
                       const DecoratedBox(
                         decoration: BoxDecoration(
@@ -121,8 +127,12 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                     children: [
                       Text(_r.name, style: text.titleLarge),
                       const SizedBox(height: 4),
-                      Text('${_r.cuisine} · ${_r.district} · ${_r.priceLevel}',
-                          style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                      Text(
+                        '${_r.cuisine} · ${_r.district} · ${_r.priceLevel}',
+                        style: text.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
                       const SizedBox(height: TastySpacing.stackMd),
                       // Wrap (not Row) so the pills flow to a second line on
                       // narrow screens instead of overflowing on the right.
@@ -208,9 +218,14 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                       );
                     },
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 14,
+                      ),
                       decoration: BoxDecoration(
-                        color: empty ? scheme.surfaceContainerHigh : scheme.primary,
+                        color: empty
+                            ? scheme.surfaceContainerHigh
+                            : scheme.primary,
                         borderRadius: TastyRadii.fullRadius,
                         boxShadow: empty ? null : TastyShadows.glow,
                       ),
@@ -218,31 +233,42 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                         children: [
                           AnimatedSwitcher(
                             duration: TastyMotion.durationSm,
-                            transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+                            transitionBuilder: (c, a) =>
+                                ScaleTransition(scale: a, child: c),
                             child: Container(
                               key: ValueKey(cart.itemCount),
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
                               decoration: BoxDecoration(
                                 color: empty
                                     ? scheme.surfaceContainerLow
                                     : Colors.white.withValues(alpha: 0.25),
                                 borderRadius: TastyRadii.fullRadius,
                               ),
-                              child: Text('${cart.itemCount}',
-                                  style: text.labelLarge?.copyWith(
-                                    color: empty ? scheme.onSurface : Colors.white,
-                                  )),
+                              child: Text(
+                                '${cart.itemCount}',
+                                style: text.labelLarge?.copyWith(
+                                  color: empty
+                                      ? scheme.onSurface
+                                      : Colors.white,
+                                ),
+                              ),
                             ),
                           ),
                           const SizedBox(width: TastySpacing.stackMd),
-                          Text(empty ? 'Your bag is empty' : 'View bag',
-                              style: text.titleSmall?.copyWith(
-                                color: empty ? scheme.onSurface : Colors.white,
-                              )),
+                          Text(
+                            empty ? 'Your bag is empty' : 'View bag',
+                            style: text.titleSmall?.copyWith(
+                              color: empty ? scheme.onSurface : Colors.white,
+                            ),
+                          ),
                           const Spacer(),
                           AnimatedSwitcher(
                             duration: TastyMotion.durationSm,
-                            transitionBuilder: (c, a) => FadeTransition(opacity: a, child: c),
+                            transitionBuilder: (c, a) =>
+                                FadeTransition(opacity: a, child: c),
                             child: Text(
                               '\$${cart.subtotal.toStringAsFixed(2)}',
                               key: ValueKey(cart.subtotal),
@@ -352,7 +378,9 @@ class _MenuListState extends State<_MenuList> {
       context: context,
       backgroundColor: scheme.surfaceContainerLowest,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(TastyRadii.xxl)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(TastyRadii.xxl),
+        ),
       ),
       builder: (sheetCtx) => SafeArea(
         child: Padding(
@@ -387,15 +415,21 @@ class _MenuListState extends State<_MenuList> {
                     final selected = i == _active;
                     return ListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: Text(_order[i],
-                          style: text.bodyLarge?.copyWith(
-                            color: selected ? scheme.primary : scheme.onSurface,
-                            fontWeight:
-                                selected ? FontWeight.w700 : FontWeight.w500,
-                          )),
-                      trailing: Text('${_byCategory[_order[i]]!.length}',
-                          style: text.labelMedium
-                              ?.copyWith(color: scheme.onSurfaceVariant)),
+                      title: Text(
+                        _order[i],
+                        style: text.bodyLarge?.copyWith(
+                          color: selected ? scheme.primary : scheme.onSurface,
+                          fontWeight: selected
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                        ),
+                      ),
+                      trailing: Text(
+                        '${_byCategory[_order[i]]!.length}',
+                        style: text.labelMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
                       onTap: () {
                         Navigator.of(sheetCtx).pop();
                         _jumpTo(i);
@@ -445,9 +479,12 @@ class _MenuListState extends State<_MenuList> {
                     children: [
                       Text(_order[s], style: text.titleMedium),
                       const SizedBox(width: 8),
-                      Text('${_byCategory[_order[s]]!.length}',
-                          style: text.labelMedium
-                              ?.copyWith(color: scheme.onSurfaceVariant)),
+                      Text(
+                        '${_byCategory[_order[s]]!.length}',
+                        style: text.labelMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -485,15 +522,16 @@ class _CategoryBar extends StatefulWidget {
 
 class _CategoryBarState extends State<_CategoryBar> {
   final ScrollController _hScroll = ScrollController();
-  late List<GlobalKey> _chipKeys =
-      List.generate(widget.categories.length, (_) => GlobalKey());
+  late List<GlobalKey> _chipKeys = List.generate(
+    widget.categories.length,
+    (_) => GlobalKey(),
+  );
 
   @override
   void didUpdateWidget(_CategoryBar old) {
     super.didUpdateWidget(old);
     if (old.categories.length != widget.categories.length) {
-      _chipKeys =
-          List.generate(widget.categories.length, (_) => GlobalKey());
+      _chipKeys = List.generate(widget.categories.length, (_) => GlobalKey());
     }
     if (old.activeIndex != widget.activeIndex) {
       // Keep the active chip on-screen as the menu scrolls.
@@ -540,7 +578,9 @@ class _CategoryBarState extends State<_CategoryBar> {
                   child: ListView.separated(
                     controller: _hScroll,
                     scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.only(right: TastySpacing.marginPage),
+                    padding: const EdgeInsets.only(
+                      right: TastySpacing.marginPage,
+                    ),
                     itemCount: widget.categories.length,
                     separatorBuilder: (_, __) => const SizedBox(width: 8),
                     itemBuilder: (context, i) {
@@ -552,7 +592,9 @@ class _CategoryBarState extends State<_CategoryBar> {
                           child: AnimatedContainer(
                             duration: TastyMotion.durationSm,
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 8),
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
                             decoration: BoxDecoration(
                               color: selected
                                   ? scheme.primary
@@ -584,7 +626,11 @@ class _CategoryBarState extends State<_CategoryBar> {
               ],
             ),
           ),
-          Divider(height: 1, thickness: 1, color: scheme.outlineVariant.withValues(alpha: 0.4)),
+          Divider(
+            height: 1,
+            thickness: 1,
+            color: scheme.outlineVariant.withValues(alpha: 0.4),
+          ),
         ],
       ),
     );
@@ -599,15 +645,30 @@ class _ReviewsList extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final reviews = const [
-      ('Merveille K.', 5, 'Le poulet moambe est exceptionnel — livré chaud en 18 min!'),
-      ('Paul-Henri', 4, 'Solid portions. Sauce was rich. Could use more spice.'),
-      ('Aïcha M.', 5, 'My go-to for Friday family dinners. Liboke is always perfect.'),
+      (
+        'Merveille K.',
+        5,
+        'Le poulet moambe est exceptionnel — livré chaud en 18 min!',
+      ),
+      (
+        'Paul-Henri',
+        4,
+        'Solid portions. Sauce was rich. Could use more spice.',
+      ),
+      (
+        'Aïcha M.',
+        5,
+        'My go-to for Friday family dinners. Liboke is always perfect.',
+      ),
       ('David R.', 5, 'Driver was professional and food arrived bien chaud.'),
       ('Sandrine T.', 4, 'Great food. Wish bissap came in a bigger bottle.'),
     ];
     return ListView(
       padding: const EdgeInsets.fromLTRB(
-        TastySpacing.marginPage, TastySpacing.stackLg, TastySpacing.marginPage, 140,
+        TastySpacing.marginPage,
+        TastySpacing.stackLg,
+        TastySpacing.marginPage,
+        140,
       ),
       children: [
         Container(
@@ -619,8 +680,10 @@ class _ReviewsList extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Text('${restaurant.rating}',
-                  style: text.displaySmall?.copyWith(color: scheme.primary)),
+              Text(
+                '${restaurant.rating}',
+                style: text.displaySmall?.copyWith(color: scheme.primary),
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -630,14 +693,19 @@ class _ReviewsList extends StatelessWidget {
                       children: List.generate(5, (i) {
                         final filled = i < restaurant.rating.round();
                         return Icon(
-                          filled ? Icons.star_rounded : Icons.star_border_rounded,
-                          color: scheme.primary, size: 18,
+                          filled
+                              ? Icons.star_rounded
+                              : Icons.star_border_rounded,
+                          color: scheme.primary,
+                          size: 18,
                         );
                       }),
                     ),
                     const SizedBox(height: 2),
-                    Text('${restaurant.reviewCount} reviews · last 30 days',
-                        style: text.labelMedium),
+                    Text(
+                      '${restaurant.reviewCount} reviews · last 30 days',
+                      style: text.labelMedium,
+                    ),
                   ],
                 ),
               ),
@@ -666,8 +734,11 @@ class _ReviewsList extends StatelessWidget {
                         children: List.generate(5, (i) {
                           final filled = i < r.$2;
                           return Icon(
-                            filled ? Icons.star_rounded : Icons.star_border_rounded,
-                            color: scheme.primary, size: 14,
+                            filled
+                                ? Icons.star_rounded
+                                : Icons.star_border_rounded,
+                            color: scheme.primary,
+                            size: 14,
                           );
                         }),
                       ),
@@ -691,7 +762,10 @@ class _InfoPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListView(
       padding: const EdgeInsets.fromLTRB(
-        TastySpacing.marginPage, TastySpacing.stackLg, TastySpacing.marginPage, 140,
+        TastySpacing.marginPage,
+        TastySpacing.stackLg,
+        TastySpacing.marginPage,
+        140,
       ),
       children: [
         _InfoTile(
@@ -725,7 +799,11 @@ class _InfoPanel extends StatelessWidget {
 }
 
 class _InfoTile extends StatelessWidget {
-  const _InfoTile({required this.icon, required this.title, required this.body});
+  const _InfoTile({
+    required this.icon,
+    required this.title,
+    required this.body,
+  });
   final IconData icon;
   final String title;
   final String body;
@@ -746,7 +824,8 @@ class _InfoTile extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              width: 40, height: 40,
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
                 color: scheme.primary.withValues(alpha: 0.12),
                 shape: BoxShape.circle,
@@ -794,26 +873,28 @@ class _StatPill extends StatelessWidget {
         ? TastyColors.successContainer
         : scheme.surfaceContainerLow;
     final fg = highlight ? TastyColors.onSuccessContainer : scheme.primary;
-    final labelColor =
-        highlight ? TastyColors.onSuccessContainer : scheme.onSurface;
+    final labelColor = highlight
+        ? TastyColors.onSuccessContainer
+        : scheme.onSurface;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: TastyRadii.fullRadius,
-      ),
+      decoration: BoxDecoration(color: bg, borderRadius: TastyRadii.fullRadius),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, color: fg, size: 16),
           const SizedBox(width: 6),
-          Text(label,
-              style: text.labelMedium
-                  ?.copyWith(fontWeight: FontWeight.w700, color: labelColor)),
+          Text(
+            label,
+            style: text.labelMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: labelColor,
+            ),
+          ),
           if (sub.isNotEmpty) ...[
             const SizedBox(width: 4),
             Text(sub, style: text.labelSmall),
-          ]
+          ],
         ],
       ),
     );
@@ -828,12 +909,17 @@ class _TabBarDelegate extends SliverPersistentHeaderDelegate {
   @override
   double get maxExtent => 48;
   @override
-  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
     return child;
   }
 
   @override
-  bool shouldRebuild(covariant SliverPersistentHeaderDelegate oldDelegate) => false;
+  bool shouldRebuild(covariant SliverPersistentHeaderDelegate oldDelegate) =>
+      false;
 }
 
 class _MenuItemTile extends StatelessWidget {
@@ -880,32 +966,44 @@ class _MenuItemTile extends StatelessWidget {
                       children: [
                         if (item.badge != null)
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
                             decoration: BoxDecoration(
                               color: item.featured
                                   ? scheme.primaryContainer
                                   : scheme.surfaceContainerHigh,
                               borderRadius: TastyRadii.fullRadius,
                             ),
-                            child: Text(item.badge!,
-                                style: text.labelSmall?.copyWith(
-                                  color: item.featured
-                                      ? scheme.onPrimaryContainer
-                                      : scheme.onSurface,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 0.6,
-                                )),
+                            child: Text(
+                              item.badge!,
+                              style: text.labelSmall?.copyWith(
+                                color: item.featured
+                                    ? scheme.onPrimaryContainer
+                                    : scheme.onSurface,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.6,
+                              ),
+                            ),
                           ),
                         if (item.badge != null) const SizedBox(height: 8),
                         Text(item.name, style: text.titleSmall),
                         const SizedBox(height: 4),
-                        Text(item.description,
-                            style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                        Text(
+                          item.description,
+                          style: text.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
                         const SizedBox(height: TastySpacing.stackMd),
-                        Text('\$${item.price.toStringAsFixed(2)}',
-                            style: text.titleSmall?.copyWith(
-                              color: scheme.primary, fontWeight: FontWeight.w700,
-                            )),
+                        Text(
+                          '\$${item.price.toStringAsFixed(2)}',
+                          style: text.titleSmall?.copyWith(
+                            color: scheme.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -914,26 +1012,35 @@ class _MenuItemTile extends StatelessWidget {
                   children: [
                     ClipRRect(
                       borderRadius: const BorderRadius.horizontal(
-                          right: Radius.circular(TastyRadii.xl)),
+                        right: Radius.circular(TastyRadii.xl),
+                      ),
                       child: SizedBox(
                         width: 120,
                         height: 130,
                         child: Image.network(
-                          item.image, fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Container(color: scheme.surfaceContainer),
+                          item.image,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) =>
+                              Container(color: scheme.surfaceContainer),
                         ),
                       ),
                     ),
                     Positioned(
-                      right: 8, bottom: 8,
+                      right: 8,
+                      bottom: 8,
                       child: Container(
-                        width: 36, height: 36,
+                        width: 36,
+                        height: 36,
                         decoration: BoxDecoration(
                           color: scheme.primaryContainer,
                           shape: BoxShape.circle,
                           boxShadow: TastyShadows.glow,
                         ),
-                        child: Icon(Icons.add, color: scheme.onPrimaryContainer, size: 22),
+                        child: Icon(
+                          Icons.add,
+                          color: scheme.onPrimaryContainer,
+                          size: 22,
+                        ),
                       ),
                     ),
                   ],

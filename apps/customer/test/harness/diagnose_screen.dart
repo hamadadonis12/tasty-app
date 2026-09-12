@@ -21,11 +21,13 @@ void main() {
     FlutterError.onError = (d) => out.add(d.toString());
 
     await withFakeNetworkImages(() async {
-      await tester.pumpWidget(MaterialApp(
-        theme: TastyTheme.lightTheme,
-        darkTheme: TastyTheme.darkTheme,
-        home: Builder(builder: entry.builder!),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: TastyTheme.lightTheme,
+          darkTheme: TastyTheme.darkTheme,
+          home: Builder(builder: entry.builder!),
+        ),
+      );
       await tester.pump(const Duration(milliseconds: 700));
     });
     FlutterError.onError = prev;

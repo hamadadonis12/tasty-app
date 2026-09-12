@@ -39,10 +39,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       backgroundColor: scheme.surface,
       // Content scrolls behind the glass bar so it has live pixels to blur.
       extendBodyBehindAppBar: true,
-      appBar: const GlassAppBar(
-        leading: BackButton(),
-        title: Text('Settings'),
-      ),
+      appBar: const GlassAppBar(leading: BackButton(), title: Text('Settings')),
       body: ListenableBuilder(
         listenable: AppState.instance,
         builder: (context, _) {
@@ -123,8 +120,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ]),
               const SizedBox(height: TastySpacing.stackLg),
               Center(
-                child: Text('TastyLife · Made in Kinshasa',
-                    style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                child: Text(
+                  'TastyLife · Made in Kinshasa',
+                  style: text.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
               ),
             ],
           );
@@ -142,13 +143,19 @@ class _SectionLabel extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8, left: 4, top: TastySpacing.stackMd),
-      child: Text(label,
-          style: text.labelSmall?.copyWith(
-            color: scheme.onSurfaceVariant,
-            letterSpacing: 1.4,
-            fontWeight: FontWeight.w700,
-          )),
+      padding: const EdgeInsets.only(
+        bottom: 8,
+        left: 4,
+        top: TastySpacing.stackMd,
+      ),
+      child: Text(
+        label,
+        style: text.labelSmall?.copyWith(
+          color: scheme.onSurfaceVariant,
+          letterSpacing: 1.4,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
     );
   }
 }
@@ -171,7 +178,12 @@ class _Card extends StatelessWidget {
 }
 
 class _NavTile extends StatelessWidget {
-  const _NavTile({required this.icon, required this.title, this.value, this.onTap});
+  const _NavTile({
+    required this.icon,
+    required this.title,
+    this.value,
+    this.onTap,
+  });
   final IconData icon;
   final String title;
   final String? value;
@@ -191,13 +203,22 @@ class _NavTile extends StatelessWidget {
             Expanded(child: Text(title, style: text.bodyLarge)),
             if (value != null)
               Flexible(
-                child: Text(value!,
-                    style: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
-                    overflow: TextOverflow.ellipsis, textAlign: TextAlign.end),
+                child: Text(
+                  value!,
+                  style: text.labelMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                ),
               ),
             if (onTap != null) ...[
               const SizedBox(width: 6),
-              Icon(Icons.chevron_right, color: scheme.onSurfaceVariant, size: 20),
+              Icon(
+                Icons.chevron_right,
+                color: scheme.onSurfaceVariant,
+                size: 20,
+              ),
             ],
           ],
         ),
@@ -234,7 +255,12 @@ class _SwitchTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(title, style: text.bodyLarge),
-                Text(subtitle, style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                Text(
+                  subtitle,
+                  style: text.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
               ],
             ),
           ),

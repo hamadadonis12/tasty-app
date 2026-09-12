@@ -28,7 +28,10 @@ class _RateExperienceScreenState extends State<RateExperienceScreen> {
     return Scaffold(
       backgroundColor: scheme.surface,
       appBar: AppBar(
-        leading: IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.maybePop(context)),
+        leading: IconButton(
+          icon: const Icon(Icons.close),
+          onPressed: () => Navigator.maybePop(context),
+        ),
         title: const Text('Feedback'),
         centerTitle: true,
       ),
@@ -41,11 +44,13 @@ class _RateExperienceScreenState extends State<RateExperienceScreen> {
                 ClipRRect(
                   borderRadius: TastyRadii.mdRadius,
                   child: SizedBox(
-                    width: 48, height: 48,
+                    width: 48,
+                    height: 48,
                     child: Image.network(
                       'https://images.unsplash.com/photo-1490645935967-10de6ba17061?w=200&q=80',
                       fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Container(color: scheme.surfaceContainer),
+                      errorBuilder: (_, __, ___) =>
+                          Container(color: scheme.surfaceContainer),
                     ),
                   ),
                 ),
@@ -55,8 +60,10 @@ class _RateExperienceScreenState extends State<RateExperienceScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('Le Bistrot Moderne', style: text.titleSmall),
-                      Text('Order #KE-8924 · Delivered 15 min ago',
-                          style: text.bodySmall),
+                      Text(
+                        'Order #KE-8924 · Delivered 15 min ago',
+                        style: text.bodySmall,
+                      ),
                     ],
                   ),
                 ),
@@ -68,15 +75,27 @@ class _RateExperienceScreenState extends State<RateExperienceScreen> {
             child: Column(
               children: [
                 Text('How was the food?', style: text.titleMedium),
-                Text('Rate your culinary experience',
-                    style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                Text(
+                  'Rate your culinary experience',
+                  style: text.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
                 const SizedBox(height: 12),
-                Text(_foodEmojis[_food - 1], style: const TextStyle(fontSize: 40)),
+                Text(
+                  _foodEmojis[_food - 1],
+                  style: const TextStyle(fontSize: 40),
+                ),
                 const SizedBox(height: 6),
-                _Stars(value: _food, onChange: (v) => setState(() => _food = v)),
+                _Stars(
+                  value: _food,
+                  onChange: (v) => setState(() => _food = v),
+                ),
                 const SizedBox(height: 8),
-                Text(_foodLabels[_food - 1],
-                    style: text.titleSmall?.copyWith(color: scheme.primary)),
+                Text(
+                  _foodLabels[_food - 1],
+                  style: text.titleSmall?.copyWith(color: scheme.primary),
+                ),
               ],
             ),
           ),
@@ -98,14 +117,23 @@ class _RateExperienceScreenState extends State<RateExperienceScreen> {
                       children: [
                         Text('Jean Kabila', style: text.titleSmall),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
-                            color: scheme.primaryContainer.withValues(alpha: 0.2),
+                            color: scheme.primaryContainer.withValues(
+                              alpha: 0.2,
+                            ),
                             borderRadius: TastyRadii.fullRadius,
                           ),
-                          child: Text('Gold Partner',
-                              style: text.labelSmall?.copyWith(color: scheme.primary)),
-                        )
+                          child: Text(
+                            'Gold Partner',
+                            style: text.labelSmall?.copyWith(
+                              color: scheme.primary,
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                   ],
@@ -113,9 +141,15 @@ class _RateExperienceScreenState extends State<RateExperienceScreen> {
                 const SizedBox(height: 12),
                 Text('Rate your delivery experience', style: text.bodyMedium),
                 const SizedBox(height: 10),
-                Text(_driverEmojis[_driver - 1], style: const TextStyle(fontSize: 36)),
+                Text(
+                  _driverEmojis[_driver - 1],
+                  style: const TextStyle(fontSize: 36),
+                ),
                 const SizedBox(height: 6),
-                _Stars(value: _driver, onChange: (v) => setState(() => _driver = v)),
+                _Stars(
+                  value: _driver,
+                  onChange: (v) => setState(() => _driver = v),
+                ),
                 const SizedBox(height: 6),
                 Text(_driverLabels[_driver - 1], style: text.labelMedium),
               ],
@@ -130,7 +164,11 @@ class _RateExperienceScreenState extends State<RateExperienceScreen> {
                   children: [
                     Text('Add a tip for Jean', style: text.titleSmall),
                     const Spacer(),
-                    Icon(Icons.volunteer_activism, color: scheme.primary, size: 20),
+                    Icon(
+                      Icons.volunteer_activism,
+                      color: scheme.primary,
+                      size: 20,
+                    ),
                   ],
                 ),
                 const SizedBox(height: 10),
@@ -142,23 +180,34 @@ class _RateExperienceScreenState extends State<RateExperienceScreen> {
                       child: GestureDetector(
                         onTap: () => setState(() => _tipIdx = i),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
                           decoration: BoxDecoration(
-                            color: sel ? scheme.primary : scheme.surfaceContainerLow,
+                            color: sel
+                                ? scheme.primary
+                                : scheme.surfaceContainerLow,
                             borderRadius: TastyRadii.lgRadius,
                           ),
-                          child: Text(_tips[i],
-                              style: text.titleSmall?.copyWith(
-                                color: sel ? scheme.onPrimary : scheme.onSurface,
-                              )),
+                          child: Text(
+                            _tips[i],
+                            style: text.titleSmall?.copyWith(
+                              color: sel ? scheme.onPrimary : scheme.onSurface,
+                            ),
+                          ),
                         ),
                       ),
                     );
                   }),
                 ),
                 const SizedBox(height: 8),
-                Text('100% of your tip goes to the driver.',
-                    style: text.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+                Text(
+                  '100% of your tip goes to the driver.',
+                  style: text.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
               ],
             ),
           ),
@@ -216,8 +265,11 @@ class _Stars extends StatelessWidget {
         final filled = i < value;
         return IconButton(
           onPressed: () => onChange(i + 1),
-          icon: Icon(filled ? Icons.star_rounded : Icons.star_border_rounded,
-              color: scheme.primary, size: 30),
+          icon: Icon(
+            filled ? Icons.star_rounded : Icons.star_border_rounded,
+            color: scheme.primary,
+            size: 30,
+          ),
         );
       }),
     );

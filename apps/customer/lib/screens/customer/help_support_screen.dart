@@ -25,7 +25,9 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
   @override
   void initState() {
     super.initState();
-    _searchCtrl.addListener(() => setState(() => _query = _searchCtrl.text.trim().toLowerCase()));
+    _searchCtrl.addListener(
+      () => setState(() => _query = _searchCtrl.text.trim().toLowerCase()),
+    );
   }
 
   @override
@@ -37,19 +39,27 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
   List<(String, String)> get _filteredFaqs {
     if (_query.isEmpty) return _faqs;
     return _faqs.where((f) {
-      return f.$1.toLowerCase().contains(_query) || f.$2.toLowerCase().contains(_query);
+      return f.$1.toLowerCase().contains(_query) ||
+          f.$2.toLowerCase().contains(_query);
     }).toList();
   }
 
   void _toast(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg),
-      behavior: SnackBarBehavior.floating,
-      duration: const Duration(seconds: 2),
-    ));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(msg),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
+      ),
+    );
   }
 
-  void _openChannel(String label, String value, IconData icon, {bool copyable = true}) {
+  void _openChannel(
+    String label,
+    String value,
+    IconData icon, {
+    bool copyable = true,
+  }) {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -83,12 +93,14 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text(value,
-                          style: text.titleSmall?.copyWith(
-                            fontFamily: 'JetBrains Mono',
-                            color: scheme.primary,
-                            letterSpacing: 0.5,
-                          )),
+                      child: Text(
+                        value,
+                        style: text.titleSmall?.copyWith(
+                          fontFamily: 'JetBrains Mono',
+                          color: scheme.primary,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
                     ),
                     if (copyable)
                       IconButton(
@@ -144,7 +156,9 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                 const SizedBox(height: 4),
                 Text(
                   'Pick a reason. Eligible refunds are processed in under 1 hour.',
-                  style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                  style: text.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 for (final issue in issues)
@@ -158,7 +172,9 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () {
                       Navigator.pop(ctx);
-                      _toast('Reported "${issue.$1}" — support will follow up in <1h');
+                      _toast(
+                        'Reported "${issue.$1}" — support will follow up in <1h',
+                      );
                     },
                   ),
               ],
@@ -178,7 +194,10 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
         : null;
     return Scaffold(
       backgroundColor: scheme.surface,
-      appBar: AppBar(leading: const BackButton(), title: const Text('Help & Support')),
+      appBar: AppBar(
+        leading: const BackButton(),
+        title: const Text('Help & Support'),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(TastySpacing.marginPage),
         children: [
@@ -202,11 +221,15 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text("We're here, day & night.", style: text.titleSmall),
-                      Text('Average reply time: 90 seconds',
-                          style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                      Text(
+                        'Average reply time: 90 seconds',
+                        style: text.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
                     ],
                   ),
-                )
+                ),
               ],
             ),
           ),
@@ -247,11 +270,8 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                   icon: Icons.call,
                   label: 'Call us',
                   sub: '+243 …',
-                  onTap: () => _openChannel(
-                    'Call us',
-                    '+243 89 700 5500',
-                    Icons.call,
-                  ),
+                  onTap: () =>
+                      _openChannel('Call us', '+243 89 700 5500', Icons.call),
                 ),
               ),
               const SizedBox(width: 10),
@@ -287,13 +307,15 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(lastOrder?.restaurantName ?? 'No recent orders',
-                          style: text.titleSmall),
+                      Text(
+                        lastOrder?.restaurantName ?? 'No recent orders',
+                        style: text.titleSmall,
+                      ),
                       Text(
                         lastOrder == null
                             ? 'Place an order first to report issues.'
                             : '${lastOrder.itemsDescription.split(',').length} items · '
-                                '\$${lastOrder.total.toStringAsFixed(2)} · Delivered',
+                                  '\$${lastOrder.total.toStringAsFixed(2)} · Delivered',
                         style: text.bodySmall,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -322,7 +344,9 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
               child: Center(
                 child: Text(
                   'No FAQ matched. Try contacting support above.',
-                  style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                  style: text.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             )
@@ -330,7 +354,9 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
             for (final q in _filteredFaqs)
               ExpansionTile(
                 shape: const RoundedRectangleBorder(side: BorderSide.none),
-                collapsedShape: const RoundedRectangleBorder(side: BorderSide.none),
+                collapsedShape: const RoundedRectangleBorder(
+                  side: BorderSide.none,
+                ),
                 title: Text(q.$1, style: text.titleSmall),
                 children: [
                   Padding(
@@ -342,18 +368,30 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                         const SizedBox(height: 12),
                         Row(
                           children: [
-                            Text('Was this helpful?',
-                                style: text.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+                            Text(
+                              'Was this helpful?',
+                              style: text.labelSmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
                             const SizedBox(width: 8),
                             IconButton(
-                              icon: const Icon(Icons.thumb_up_alt_outlined, size: 16),
+                              icon: const Icon(
+                                Icons.thumb_up_alt_outlined,
+                                size: 16,
+                              ),
                               tooltip: 'Helpful',
-                              onPressed: () => _toast('Thanks for the feedback!'),
+                              onPressed: () =>
+                                  _toast('Thanks for the feedback!'),
                             ),
                             IconButton(
-                              icon: const Icon(Icons.thumb_down_alt_outlined, size: 16),
+                              icon: const Icon(
+                                Icons.thumb_down_alt_outlined,
+                                size: 16,
+                              ),
                               tooltip: 'Not helpful',
-                              onPressed: () => _toast("We'll improve this answer."),
+                              onPressed: () =>
+                                  _toast("We'll improve this answer."),
                             ),
                           ],
                         ),
@@ -369,13 +407,34 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
 }
 
 const _faqs = <(String, String)>[
-  ('How do I track my order?', 'Open Orders → Live Order Tracking. You\'ll see the driver pin and ETA in real time.'),
-  ('What if my order is late?', 'Tap "Get help" on the order. We\'ll credit you on the spot if it\'s more than 15 min past ETA.'),
-  ('Can I pay cash?', 'Yes, choose "Cash on delivery" at checkout. Drivers carry change up to 50 000 FC.'),
-  ('How do I become a Gold member?', 'Order 10 times in a month or refer 3 friends.'),
-  ('Which mobile-money services work?', 'Airtel Money, Orange Money, and M-Pesa DRC are all supported at checkout.'),
-  ('Can I schedule an order for later?', 'Yes — pick "Schedule" instead of ASAP on the checkout screen. Slots are 30-min windows up to 7 days ahead.'),
-  ('How do refunds work?', 'Eligible refunds are credited within 1 hour. They appear in your wallet and can be applied to your next order or withdrawn to mobile money.'),
+  (
+    'How do I track my order?',
+    'Open Orders → Live Order Tracking. You\'ll see the driver pin and ETA in real time.',
+  ),
+  (
+    'What if my order is late?',
+    'Tap "Get help" on the order. We\'ll credit you on the spot if it\'s more than 15 min past ETA.',
+  ),
+  (
+    'Can I pay cash?',
+    'Yes, choose "Cash on delivery" at checkout. Drivers carry change up to 50 000 FC.',
+  ),
+  (
+    'How do I become a Gold member?',
+    'Order 10 times in a month or refer 3 friends.',
+  ),
+  (
+    'Which mobile-money services work?',
+    'Airtel Money, Orange Money, and M-Pesa DRC are all supported at checkout.',
+  ),
+  (
+    'Can I schedule an order for later?',
+    'Yes — pick "Schedule" instead of ASAP on the checkout screen. Slots are 30-min windows up to 7 days ahead.',
+  ),
+  (
+    'How do refunds work?',
+    'Eligible refunds are credited within 1 hour. They appear in your wallet and can be applied to your next order or withdrawn to mobile money.',
+  ),
 ];
 
 class _Channel extends StatelessWidget {

@@ -25,7 +25,10 @@ class ExploreTastyLifeScreen extends StatelessWidget {
             leading: const BackButton(),
             title: const Text('TastyLife'),
             actions: [
-              IconButton(onPressed: () {}, icon: const Icon(Icons.bookmark_border)),
+              IconButton(
+                onPressed: () {},
+                icon: const Icon(Icons.bookmark_border),
+              ),
               const SizedBox(width: 4),
             ],
           ),
@@ -40,43 +43,60 @@ class ExploreTastyLifeScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('THE ISSUE · MAY 22',
-                      style: text.labelMedium?.copyWith(
-                        color: scheme.primary,
-                        letterSpacing: 1.6,
-                        fontWeight: FontWeight.w700,
-                      )),
+                  Text(
+                    'THE ISSUE · MAY 22',
+                    style: text.labelMedium?.copyWith(
+                      color: scheme.primary,
+                      letterSpacing: 1.6,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                   const SizedBox(height: 8),
-                  Text('Eat Like a Local',
-                      style: text.displaySmall?.copyWith(height: 1.05)),
+                  Text(
+                    'Eat Like a Local',
+                    style: text.displaySmall?.copyWith(height: 1.05),
+                  ),
                   const SizedBox(height: 6),
                   Text(
                     'A weekly editorial guide to Kinshasa\'s living kitchens — '
                     'the people, dishes, and corners worth your hunger.',
-                    style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
+                    style: text.bodyLarge?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),
             ),
           ),
           SliverToBoxAdapter(child: _FeatureStory()),
-          const SliverToBoxAdapter(child: SizedBox(height: TastySpacing.sectionGap)),
+          const SliverToBoxAdapter(
+            child: SizedBox(height: TastySpacing.sectionGap),
+          ),
           SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: TastySpacing.marginPage),
+            padding: const EdgeInsets.symmetric(
+              horizontal: TastySpacing.marginPage,
+            ),
             sliver: SliverToBoxAdapter(
               child: Text('Chef stories this week', style: text.titleMedium),
             ),
           ),
-          const SliverToBoxAdapter(child: SizedBox(height: TastySpacing.stackMd)),
+          const SliverToBoxAdapter(
+            child: SizedBox(height: TastySpacing.stackMd),
+          ),
           SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: TastySpacing.marginPage),
+            padding: const EdgeInsets.symmetric(
+              horizontal: TastySpacing.marginPage,
+            ),
             sliver: SliverList.separated(
               itemBuilder: (_, i) => _EditorialCard(item: _stories[i]),
-              separatorBuilder: (_, __) => const SizedBox(height: TastySpacing.gutterCard),
+              separatorBuilder: (_, __) =>
+                  const SizedBox(height: TastySpacing.gutterCard),
               itemCount: _stories.length,
             ),
           ),
-          const SliverToBoxAdapter(child: SizedBox(height: TastySpacing.sectionGap)),
+          const SliverToBoxAdapter(
+            child: SizedBox(height: TastySpacing.sectionGap),
+          ),
         ],
       ),
     );
@@ -100,7 +120,9 @@ class _FeatureStory extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             ClipRRect(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(TastyRadii.xxl)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(TastyRadii.xxl),
+              ),
               child: AspectRatio(
                 aspectRatio: 4 / 3,
                 child: Image.network(
@@ -115,21 +137,27 @@ class _FeatureStory extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('THE FEATURE',
-                      style: text.labelSmall?.copyWith(
-                        color: scheme.primary,
-                        letterSpacing: 1.4,
-                        fontWeight: FontWeight.w700,
-                      )),
+                  Text(
+                    'THE FEATURE',
+                    style: text.labelSmall?.copyWith(
+                      color: scheme.primary,
+                      letterSpacing: 1.4,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                   const SizedBox(height: 6),
-                  Text('How Mama Lina re-invented Poulet Moambe',
-                      style: text.headlineSmall),
+                  Text(
+                    'How Mama Lina re-invented Poulet Moambe',
+                    style: text.headlineSmall,
+                  ),
                   const SizedBox(height: 8),
                   Text(
                     'Twenty-three years behind a clay pot in Lingwala. We spent '
                     'an evening following her recipe — and the diaspora who fly '
                     'home for it.',
-                    style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                    style: text.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                   const SizedBox(height: TastySpacing.stackMd),
                   Row(
@@ -143,7 +171,11 @@ class _FeatureStory extends StatelessWidget {
                       const SizedBox(width: 8),
                       Text('by Paul-Henri', style: text.labelMedium),
                       const Spacer(),
-                      Icon(Icons.access_time, size: 14, color: scheme.onSurfaceVariant),
+                      Icon(
+                        Icons.access_time,
+                        size: 14,
+                        color: scheme.onSurfaceVariant,
+                      ),
                       const SizedBox(width: 4),
                       Text('6 min read', style: text.labelMedium),
                     ],
@@ -200,11 +232,17 @@ class _EditorialCard extends StatelessWidget {
       child: Row(
         children: [
           ClipRRect(
-            borderRadius: const BorderRadius.horizontal(left: Radius.circular(TastyRadii.xl)),
+            borderRadius: const BorderRadius.horizontal(
+              left: Radius.circular(TastyRadii.xl),
+            ),
             child: SizedBox(
               width: 120,
               height: 120,
-              child: Image.network(item.image, fit: BoxFit.cover, errorBuilder: _imageFallback),
+              child: Image.network(
+                item.image,
+                fit: BoxFit.cover,
+                errorBuilder: _imageFallback,
+              ),
             ),
           ),
           Expanded(
@@ -213,18 +251,29 @@ class _EditorialCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(item.kicker,
-                      style: text.labelSmall?.copyWith(
-                        color: scheme.primary,
-                        letterSpacing: 1.2,
-                        fontWeight: FontWeight.w700,
-                      )),
+                  Text(
+                    item.kicker,
+                    style: text.labelSmall?.copyWith(
+                      color: scheme.primary,
+                      letterSpacing: 1.2,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                   const SizedBox(height: 6),
-                  Text(item.title, style: text.titleSmall, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  Text(
+                    item.title,
+                    style: text.titleSmall,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   const SizedBox(height: 6),
                   Row(
                     children: [
-                      Icon(Icons.access_time, size: 12, color: scheme.onSurfaceVariant),
+                      Icon(
+                        Icons.access_time,
+                        size: 12,
+                        color: scheme.onSurfaceVariant,
+                      ),
                       const SizedBox(width: 4),
                       Text('4 min read', style: text.labelSmall),
                     ],
@@ -240,6 +289,6 @@ class _EditorialCard extends StatelessWidget {
 }
 
 Widget _imageFallback(BuildContext _, Object __, StackTrace? ___) => Container(
-      color: const Color(0xFFE5E2E1),
-      child: const Icon(Icons.broken_image_outlined, color: Color(0xFF877462)),
-    );
+  color: const Color(0xFFE5E2E1),
+  child: const Icon(Icons.broken_image_outlined, color: Color(0xFF877462)),
+);

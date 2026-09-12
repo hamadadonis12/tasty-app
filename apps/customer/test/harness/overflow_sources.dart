@@ -13,8 +13,10 @@ void main() {
   const sizes = <Size>[Size(900, 720), Size(1024, 768), Size(1280, 720)];
   final widgetRe = RegExp(r'The relevant error-causing widget was:\s*(\w+)');
   final srcRe = RegExp(r'([A-Za-z_0-9]+\.dart):(\d+):(\d+)');
-  final msgRe = RegExp(r'(A RenderFlex overflowed by [\d.]+ pixels on the \w+|'
-      r'BoxConstraints forces an infinite \w+|[^\n]{0,60})');
+  final msgRe = RegExp(
+    r'(A RenderFlex overflowed by [\d.]+ pixels on the \w+|'
+    r'BoxConstraints forces an infinite \w+|[^\n]{0,60})',
+  );
 
   for (final entry in productionScreens) {
     final builder = entry.builder;
@@ -28,11 +30,13 @@ void main() {
         FlutterError.onError = (d) => details.add(d.toString());
 
         await withFakeNetworkImages(() async {
-          await tester.pumpWidget(MaterialApp(
-            theme: TastyTheme.lightTheme,
-            darkTheme: TastyTheme.darkTheme,
-            home: Builder(builder: builder),
-          ));
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: TastyTheme.lightTheme,
+              darkTheme: TastyTheme.darkTheme,
+              home: Builder(builder: builder),
+            ),
+          );
           await tester.pump(const Duration(milliseconds: 700));
           await tester.pumpWidget(const SizedBox.shrink());
           await tester.pump();
@@ -44,9 +48,15 @@ void main() {
           final w = widgetRe.firstMatch(d)?.group(1) ?? '?';
           final src = srcRe.firstMatch(d);
           final loc = src == null ? '?' : '${src.group(1)}:${src.group(2)}';
-          final msg = msgRe.firstMatch(d.split('\n').firstWhere(
-                  (l) => l.contains('overflowed') || l.contains('infinite'),
-                  orElse: () => d.split('\n').first))
+          final msg = msgRe
+              .firstMatch(
+                d
+                    .split('\n')
+                    .firstWhere(
+                      (l) => l.contains('overflowed') || l.contains('infinite'),
+                      orElse: () => d.split('\n').first,
+                    ),
+              )
               ?.group(1)
               ?.trim();
           // ignore: avoid_print

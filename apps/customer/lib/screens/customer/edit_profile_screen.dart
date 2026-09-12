@@ -49,10 +49,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     );
     HapticFeedback.mediumImpact();
     Navigator.of(context).pop();
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-      content: Text('Profile updated'),
-      behavior: SnackBarBehavior.floating,
-    ));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Profile updated'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   @override
@@ -74,7 +76,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               label: 'Full name',
               icon: Icons.person_outline,
               textCapitalization: TextCapitalization.words,
-              validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter your name' : null,
+              validator: (v) =>
+                  (v == null || v.trim().isEmpty) ? 'Enter your name' : null,
             ),
             _Field(
               controller: _email,
@@ -83,7 +86,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               keyboardType: TextInputType.emailAddress,
               validator: (v) {
                 if (v == null || v.trim().isEmpty) return 'Enter your email';
-                final ok = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v.trim());
+                final ok = RegExp(
+                  r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+                ).hasMatch(v.trim());
                 return ok ? null : 'Enter a valid email';
               },
             ),
@@ -92,8 +97,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               label: 'Phone number',
               icon: Icons.phone_outlined,
               keyboardType: TextInputType.phone,
-              validator: (v) =>
-                  (v == null || v.trim().length < 8) ? 'Enter a valid phone number' : null,
+              validator: (v) => (v == null || v.trim().length < 8)
+                  ? 'Enter a valid phone number'
+                  : null,
             ),
             const SizedBox(height: TastySpacing.sectionGap),
             SizedBox(
@@ -141,10 +147,7 @@ class _Field extends StatelessWidget {
         keyboardType: keyboardType,
         textCapitalization: textCapitalization,
         validator: validator,
-        decoration: InputDecoration(
-          labelText: label,
-          prefixIcon: Icon(icon),
-        ),
+        decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon)),
       ),
     );
   }

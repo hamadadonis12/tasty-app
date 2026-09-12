@@ -21,11 +21,15 @@ class DesignSystemScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(TastySpacing.marginPage),
         children: [
-          Text('TastyLife UI Kit',
-              style: text.displaySmall?.copyWith(color: scheme.primary)),
+          Text(
+            'TastyLife UI Kit',
+            style: text.displaySmall?.copyWith(color: scheme.primary),
+          ),
           const SizedBox(height: 4),
-          Text('Luxe-Functional · Material 3 · sourced from the Stitch tokens.',
-              style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant)),
+          Text(
+            'Luxe-Functional · Material 3 · sourced from the Stitch tokens.',
+            style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
+          ),
           const SizedBox(height: TastySpacing.sectionGap),
 
           _Section(label: 'Color palette'),
@@ -37,24 +41,68 @@ class DesignSystemScreen extends StatelessWidget {
             crossAxisSpacing: 12,
             childAspectRatio: 1.6,
             children: [
-              _Swatch(name: 'Primary', hex: '#895100', color: TastyColors.primary),
-              _Swatch(name: 'Primary Container', hex: '#FF9F1C', color: TastyColors.primaryContainer),
-              _Swatch(name: 'Background', hex: '#FCF9F8', color: TastyColors.background, light: true),
-              _Swatch(name: 'On Surface', hex: '#1C1B1B', color: TastyColors.onSurface),
-              _Swatch(name: 'Success', hex: '#994E00', color: TastyColors.success),
-              _Swatch(name: 'Warning', hex: '#B36B00', color: TastyColors.warning),
+              _Swatch(
+                name: 'Primary',
+                hex: '#895100',
+                color: TastyColors.primary,
+              ),
+              _Swatch(
+                name: 'Primary Container',
+                hex: '#FF9F1C',
+                color: TastyColors.primaryContainer,
+              ),
+              _Swatch(
+                name: 'Background',
+                hex: '#FCF9F8',
+                color: TastyColors.background,
+                light: true,
+              ),
+              _Swatch(
+                name: 'On Surface',
+                hex: '#1C1B1B',
+                color: TastyColors.onSurface,
+              ),
+              _Swatch(
+                name: 'Success',
+                hex: '#994E00',
+                color: TastyColors.success,
+              ),
+              _Swatch(
+                name: 'Warning',
+                hex: '#B36B00',
+                color: TastyColors.warning,
+              ),
               _Swatch(name: 'Error', hex: '#BA1A1A', color: TastyColors.error),
-              _Swatch(name: 'Outline', hex: '#877462', color: TastyColors.outline),
+              _Swatch(
+                name: 'Outline',
+                hex: '#877462',
+                color: TastyColors.outline,
+              ),
             ],
           ),
           const SizedBox(height: TastySpacing.sectionGap),
 
           _Section(label: 'Typography'),
-          _TypeSample(label: 'Display Large · Inter 56/700', style: text.displayLarge),
-          _TypeSample(label: 'Headline Small · Inter 24/700', style: text.headlineSmall),
-          _TypeSample(label: 'Title Medium · Inter 18/600', style: text.titleMedium),
-          _TypeSample(label: 'Body Large · Plus Jakarta Sans 16/400', style: text.bodyLarge),
-          _TypeSample(label: 'Label Medium · Plus Jakarta Sans 12/500', style: text.labelMedium),
+          _TypeSample(
+            label: 'Display Large · Inter 56/700',
+            style: text.displayLarge,
+          ),
+          _TypeSample(
+            label: 'Headline Small · Inter 24/700',
+            style: text.headlineSmall,
+          ),
+          _TypeSample(
+            label: 'Title Medium · Inter 18/600',
+            style: text.titleMedium,
+          ),
+          _TypeSample(
+            label: 'Body Large · Plus Jakarta Sans 16/400',
+            style: text.bodyLarge,
+          ),
+          _TypeSample(
+            label: 'Label Medium · Plus Jakarta Sans 12/500',
+            style: text.labelMedium,
+          ),
           const SizedBox(height: TastySpacing.sectionGap),
 
           _Section(label: 'Spacing scale (8pt)'),
@@ -72,7 +120,8 @@ class DesignSystemScreen extends StatelessWidget {
 
           _Section(label: 'Radii'),
           Wrap(
-            spacing: 12, runSpacing: 12,
+            spacing: 12,
+            runSpacing: 12,
             children: [
               _RadiusChip(label: 'xs · 4', radius: TastyRadii.xs),
               _RadiusChip(label: 'sm · 8', radius: TastyRadii.sm),
@@ -88,18 +137,28 @@ class DesignSystemScreen extends StatelessWidget {
           _Section(label: 'Shadows'),
           Row(
             children: [
-              Expanded(child: _ShadowCard(label: 'ambient', shadows: TastyShadows.ambient)),
+              Expanded(
+                child: _ShadowCard(
+                  label: 'ambient',
+                  shadows: TastyShadows.ambient,
+                ),
+              ),
               const SizedBox(width: 12),
-              Expanded(child: _ShadowCard(label: 'glow', shadows: TastyShadows.glow)),
+              Expanded(
+                child: _ShadowCard(label: 'glow', shadows: TastyShadows.glow),
+              ),
               const SizedBox(width: 12),
-              Expanded(child: _ShadowCard(label: 'sheet', shadows: TastyShadows.sheet)),
+              Expanded(
+                child: _ShadowCard(label: 'sheet', shadows: TastyShadows.sheet),
+              ),
             ],
           ),
           const SizedBox(height: TastySpacing.sectionGap),
 
           _Section(label: 'Buttons'),
           Wrap(
-            spacing: 10, runSpacing: 10,
+            spacing: 10,
+            runSpacing: 10,
             children: [
               FilledButton(onPressed: () {}, child: const Text('Filled')),
               FilledButton.tonal(onPressed: () {}, child: const Text('Tonal')),
@@ -112,22 +171,32 @@ class DesignSystemScreen extends StatelessWidget {
 
           _Section(label: 'Chips'),
           Wrap(
-            spacing: 8, runSpacing: 8,
+            spacing: 8,
+            runSpacing: 8,
             children: [
               Chip(label: const Text('Default')),
               ActionChip(label: const Text('Action'), onPressed: () {}),
-              FilterChip(label: const Text('Filter'), selected: true, onSelected: (_) {}),
+              FilterChip(
+                label: const Text('Filter'),
+                selected: true,
+                onSelected: (_) {},
+              ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: TastyColors.successContainer,
                   borderRadius: TastyRadii.fullRadius,
                 ),
-                child: Text('Custom status',
-                    style: text.labelMedium?.copyWith(
-                      color: TastyColors.onSuccessContainer,
-                      fontWeight: FontWeight.w700,
-                    )),
+                child: Text(
+                  'Custom status',
+                  style: text.labelMedium?.copyWith(
+                    color: TastyColors.onSuccessContainer,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
             ],
           ),
@@ -147,18 +216,25 @@ class _Section extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: TastySpacing.stackMd),
-      child: Text(label.toUpperCase(),
-          style: text.labelSmall?.copyWith(
-            color: scheme.primary,
-            letterSpacing: 1.6,
-            fontWeight: FontWeight.w700,
-          )),
+      child: Text(
+        label.toUpperCase(),
+        style: text.labelSmall?.copyWith(
+          color: scheme.primary,
+          letterSpacing: 1.6,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
     );
   }
 }
 
 class _Swatch extends StatelessWidget {
-  const _Swatch({required this.name, required this.hex, required this.color, this.light = false});
+  const _Swatch({
+    required this.name,
+    required this.hex,
+    required this.color,
+    this.light = false,
+  });
   final String name;
   final String hex;
   final Color color;
@@ -217,7 +293,11 @@ class _TypeSample extends StatelessWidget {
 }
 
 class _SpacingRow extends StatelessWidget {
-  const _SpacingRow({required this.label, required this.value, required this.scheme});
+  const _SpacingRow({
+    required this.label,
+    required this.value,
+    required this.scheme,
+  });
   final String label;
   final double value;
   final ColorScheme scheme;
@@ -232,7 +312,10 @@ class _SpacingRow extends StatelessWidget {
           Expanded(
             child: Container(
               height: 12,
-              decoration: BoxDecoration(color: scheme.surfaceContainer, borderRadius: TastyRadii.smRadius),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainer,
+                borderRadius: TastyRadii.smRadius,
+              ),
               child: FractionallySizedBox(
                 widthFactor: (value / 48).clamp(0, 1),
                 alignment: Alignment.centerLeft,
@@ -260,7 +343,8 @@ class _RadiusChip extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     return Container(
-      width: 80, height: 80,
+      width: 80,
+      height: 80,
       decoration: BoxDecoration(
         color: scheme.primary.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(radius),

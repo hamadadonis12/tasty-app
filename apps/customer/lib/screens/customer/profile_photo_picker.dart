@@ -48,17 +48,23 @@ Future<void> _pickPhoto(BuildContext sheetCtx, ImageSource source) async {
     if (file == null) return; // user cancelled
     AppState.instance.setAvatarFile(file.path);
     if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
-    messenger.showSnackBar(const SnackBar(
-      content: Text('Profile photo updated'),
-      behavior: SnackBarBehavior.floating,
-    ));
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text('Profile photo updated'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   } catch (_) {
-    messenger.showSnackBar(SnackBar(
-      content: Text(source == ImageSource.camera
-          ? "Couldn't open the camera. Check app permissions."
-          : "Couldn't open your photos. Check app permissions."),
-      behavior: SnackBarBehavior.floating,
-    ));
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          source == ImageSource.camera
+              ? "Couldn't open the camera. Check app permissions."
+              : "Couldn't open your photos. Check app permissions.",
+        ),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 }
 
@@ -123,9 +129,12 @@ Future<void> showProfilePhotoPicker(BuildContext context) async {
               ),
 
               const SizedBox(height: TastySpacing.sectionGap),
-              Text('Or pick an avatar',
-                  style: text.labelLarge
-                      ?.copyWith(color: scheme.onSurfaceVariant)),
+              Text(
+                'Or pick an avatar',
+                style: text.labelLarge?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
               const SizedBox(height: TastySpacing.stackMd),
               Wrap(
                 spacing: 14,
@@ -142,7 +151,8 @@ Future<void> showProfilePhotoPicker(BuildContext context) async {
                       child: ListenableBuilder(
                         listenable: AppState.instance,
                         builder: (context, _) {
-                          final selected = AppState.instance.avatarUrl == url &&
+                          final selected =
+                              AppState.instance.avatarUrl == url &&
                               AppState.instance.avatarFilePath == null;
                           return Container(
                             padding: const EdgeInsets.all(2),
@@ -156,7 +166,9 @@ Future<void> showProfilePhotoPicker(BuildContext context) async {
                               ),
                             ),
                             child: CircleAvatar(
-                                radius: 30, backgroundImage: NetworkImage(url)),
+                              radius: 30,
+                              backgroundImage: NetworkImage(url),
+                            ),
                           );
                         },
                       ),
@@ -176,13 +188,16 @@ Future<void> showProfilePhotoPicker(BuildContext context) async {
                     child: TextButton.icon(
                       onPressed: () {
                         HapticFeedback.selectionClick();
-                        AppState.instance
-                            .setAvatarUrl(AppState.avatarChoices.first);
+                        AppState.instance.setAvatarUrl(
+                          AppState.avatarChoices.first,
+                        );
                         Navigator.of(sheetCtx).pop();
                       },
                       icon: Icon(Icons.delete_outline, color: scheme.error),
-                      label: Text('Remove photo',
-                          style: TextStyle(color: scheme.error)),
+                      label: Text(
+                        'Remove photo',
+                        style: TextStyle(color: scheme.error),
+                      ),
                     ),
                   );
                 },
@@ -221,9 +236,11 @@ class _PhotoSourceButton extends StatelessWidget {
             children: [
               Icon(icon, color: scheme.primary, size: 26),
               const SizedBox(height: 8),
-              Text(label,
-                  textAlign: TextAlign.center,
-                  style: text.labelLarge?.copyWith(fontWeight: FontWeight.w600)),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                style: text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+              ),
             ],
           ),
         ),

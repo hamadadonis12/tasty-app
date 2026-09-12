@@ -18,8 +18,10 @@ class LegalScreen extends StatelessWidget {
         children: [
           Text('TastyLife · Kinshasa', style: text.titleMedium),
           const SizedBox(height: 4),
-          Text('Effective 1 June 2026 · Version 2.4.0',
-              style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+          Text(
+            'Effective 1 June 2026 · Version 2.4.0',
+            style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          ),
           const SizedBox(height: TastySpacing.sectionGap),
           ..._sections.map((s) => _LegalSection(title: s.$1, body: s.$2)),
           const SizedBox(height: TastySpacing.stackLg),

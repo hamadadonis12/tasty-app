@@ -36,102 +36,138 @@ class ImmersiveHomeScreen extends StatelessWidget {
       body: CustomScrollView(
         slivers: [
           const SliverToBoxAdapter(child: TastyLocationHeader()),
-          const SliverToBoxAdapter(child: SizedBox(height: TastySpacing.stackMd)),
-            SliverToBoxAdapter(
-              child: _CinematicHero(
-                onEtaTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const LiveOrderTrackingScreen()),
-                ),
-                onSearchTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const SmartSearchScreen()),
-                ),
-              ),
-            ),
-            const SliverToBoxAdapter(child: SizedBox(height: TastySpacing.stackMd)),
-            const SliverToBoxAdapter(child: _HomeFilterChips()),
-            const SliverToBoxAdapter(child: SizedBox(height: TastySpacing.sectionGap)),
-            SliverToBoxAdapter(
-              child: _LoyaltyProgressCard(
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const LoyaltyRewardsScreen()),
+          const SliverToBoxAdapter(
+            child: SizedBox(height: TastySpacing.stackMd),
+          ),
+          SliverToBoxAdapter(
+            child: _CinematicHero(
+              onEtaTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const LiveOrderTrackingScreen(),
                 ),
               ),
-            ),
-            const SliverToBoxAdapter(child: SizedBox(height: TastySpacing.sectionGap)),
-            SliverToBoxAdapter(
-              child: _FindMyCravingCard(
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const FindMyCravingScreen()),
-                ),
+              onSearchTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const SmartSearchScreen()),
               ),
             ),
-            const SliverToBoxAdapter(child: SizedBox(height: TastySpacing.sectionGap)),
-            SliverToBoxAdapter(
-              child: _PromoStories(
-                onCategoryTap: (label, tags) => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => CategoryRestaurantsScreen(
-                      categoryLabel: label,
-                      tags: tags,
-                    ),
+          ),
+          const SliverToBoxAdapter(
+            child: SizedBox(height: TastySpacing.stackMd),
+          ),
+          const SliverToBoxAdapter(child: _HomeFilterChips()),
+          const SliverToBoxAdapter(
+            child: SizedBox(height: TastySpacing.sectionGap),
+          ),
+          SliverToBoxAdapter(
+            child: _LoyaltyProgressCard(
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const LoyaltyRewardsScreen()),
+              ),
+            ),
+          ),
+          const SliverToBoxAdapter(
+            child: SizedBox(height: TastySpacing.sectionGap),
+          ),
+          SliverToBoxAdapter(
+            child: _FindMyCravingCard(
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const FindMyCravingScreen()),
+              ),
+            ),
+          ),
+          const SliverToBoxAdapter(
+            child: SizedBox(height: TastySpacing.sectionGap),
+          ),
+          SliverToBoxAdapter(
+            child: _PromoStories(
+              onCategoryTap: (label, tags) => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => CategoryRestaurantsScreen(
+                    categoryLabel: label,
+                    tags: tags,
                   ),
                 ),
               ),
             ),
-            const SliverToBoxAdapter(child: SizedBox(height: TastySpacing.sectionGap)),
-            SliverToBoxAdapter(
-              child: _SectionHeader(
-                title: 'Trending in Kinshasa',
-                onSeeAll: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const ExploreCategoriesScreen()),
+          ),
+          const SliverToBoxAdapter(
+            child: SizedBox(height: TastySpacing.sectionGap),
+          ),
+          SliverToBoxAdapter(
+            child: _SectionHeader(
+              title: 'Trending in Kinshasa',
+              onSeeAll: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const ExploreCategoriesScreen(),
                 ),
               ),
             ),
-            const SliverToBoxAdapter(child: SizedBox(height: TastySpacing.stackMd)),
-            const SliverToBoxAdapter(child: _TrendingRail()),
-            const SliverToBoxAdapter(child: SizedBox(height: TastySpacing.sectionGap)),
-            // Editorial entry — TastyLife magazine
-            SliverToBoxAdapter(
-              child: _EditorialBanner(
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const ExploreTastyLifeScreen()),
+          ),
+          const SliverToBoxAdapter(
+            child: SizedBox(height: TastySpacing.stackMd),
+          ),
+          const SliverToBoxAdapter(child: _TrendingRail()),
+          const SliverToBoxAdapter(
+            child: SizedBox(height: TastySpacing.sectionGap),
+          ),
+          // Editorial entry — TastyLife magazine
+          SliverToBoxAdapter(
+            child: _EditorialBanner(
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const ExploreTastyLifeScreen(),
                 ),
               ),
             ),
-            const SliverToBoxAdapter(child: SizedBox(height: TastySpacing.sectionGap)),
-            SliverToBoxAdapter(
-              child: _SectionHeader(
-                title: 'Order Again',
-                onSeeAll: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const ExploreCategoriesScreen()),
+          ),
+          const SliverToBoxAdapter(
+            child: SizedBox(height: TastySpacing.sectionGap),
+          ),
+          SliverToBoxAdapter(
+            child: _SectionHeader(
+              title: 'Order Again',
+              onSeeAll: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const ExploreCategoriesScreen(),
                 ),
               ),
             ),
-            const SliverToBoxAdapter(child: SizedBox(height: TastySpacing.stackMd)),
-            const SliverToBoxAdapter(child: _OrderAgainRow()),
-            const SliverToBoxAdapter(child: SizedBox(height: TastySpacing.sectionGap)),
-            SliverToBoxAdapter(
-              child: _SectionHeader(
-                title: 'All Restaurants',
-                onSeeAll: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const ExploreCategoriesScreen()),
+          ),
+          const SliverToBoxAdapter(
+            child: SizedBox(height: TastySpacing.stackMd),
+          ),
+          const SliverToBoxAdapter(child: _OrderAgainRow()),
+          const SliverToBoxAdapter(
+            child: SizedBox(height: TastySpacing.sectionGap),
+          ),
+          SliverToBoxAdapter(
+            child: _SectionHeader(
+              title: 'All Restaurants',
+              onSeeAll: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const ExploreCategoriesScreen(),
                 ),
               ),
             ),
-            const SliverToBoxAdapter(child: SizedBox(height: TastySpacing.stackMd)),
-            const SliverToBoxAdapter(child: _AllRestaurantsList()),
-            const SliverToBoxAdapter(child: SizedBox(height: TastySpacing.sectionGap)),
-            // Luxe upsell banner
-            SliverToBoxAdapter(
-              child: _LuxeBanner(
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const KinshasaLuxeScreen()),
-                ),
+          ),
+          const SliverToBoxAdapter(
+            child: SizedBox(height: TastySpacing.stackMd),
+          ),
+          const SliverToBoxAdapter(child: _AllRestaurantsList()),
+          const SliverToBoxAdapter(
+            child: SizedBox(height: TastySpacing.sectionGap),
+          ),
+          // Luxe upsell banner
+          SliverToBoxAdapter(
+            child: _LuxeBanner(
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const KinshasaLuxeScreen()),
               ),
             ),
-            const SliverToBoxAdapter(child: SizedBox(height: 32)),
-          ],
-        ),
+          ),
+          const SliverToBoxAdapter(child: SizedBox(height: 32)),
+        ],
+      ),
       bottomNavigationBar: hideBottomNav ? null : const _HomeBottomNav(),
     );
   }
@@ -157,13 +193,21 @@ class _CinematicHero extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              Image.network(_bg, fit: BoxFit.cover, errorBuilder: _imageFallback),
+              Image.network(
+                _bg,
+                fit: BoxFit.cover,
+                errorBuilder: _imageFallback,
+              ),
               const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [Colors.transparent, Color(0x33000000), Color(0xB3000000)],
+                    colors: [
+                      Colors.transparent,
+                      Color(0x33000000),
+                      Color(0xB3000000),
+                    ],
                   ),
                 ),
               ),
@@ -174,18 +218,30 @@ class _CinematicHero extends StatelessWidget {
                 child: GestureDetector(
                   onTap: onEtaTap,
                   child: _GlassPanel(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
                     borderRadius: TastyRadii.fullRadius,
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.pedal_bike, color: scheme.primaryContainer, size: 18),
+                        Icon(
+                          Icons.pedal_bike,
+                          color: scheme.primaryContainer,
+                          size: 18,
+                        ),
                         const SizedBox(width: 6),
-                        Text('15 min',
-                            style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                        Text(
+                          '15 min',
+                          style: text.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                         const SizedBox(width: 6),
                         Container(
-                          width: 8, height: 8,
+                          width: 8,
+                          height: 8,
                           decoration: BoxDecoration(
                             color: scheme.primaryContainer,
                             shape: BoxShape.circle,
@@ -205,12 +261,16 @@ class _CinematicHero extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('Good Evening, Merveille',
-                        style: text.titleLarge?.copyWith(color: Colors.white)),
+                    Text(
+                      'Good Evening, Merveille',
+                      style: text.titleLarge?.copyWith(color: Colors.white),
+                    ),
                     const SizedBox(height: 6),
                     Text(
                       'Discover the finest culinary experiences in Kinshasa tonight.',
-                      style: text.bodyMedium?.copyWith(color: Colors.white.withValues(alpha: 0.9)),
+                      style: text.bodyMedium?.copyWith(
+                        color: Colors.white.withValues(alpha: 0.9),
+                      ),
                     ),
                     const SizedBox(height: TastySpacing.stackMd),
                     GestureDetector(
@@ -221,13 +281,19 @@ class _CinematicHero extends StatelessWidget {
                         child: Row(
                           children: [
                             const SizedBox(width: 10),
-                            Icon(Icons.search, color: scheme.onSurfaceVariant, size: 22),
+                            Icon(
+                              Icons.search,
+                              color: scheme.onSurfaceVariant,
+                              size: 22,
+                            ),
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
                                 'Search for sushi, burgers, …',
                                 style: text.bodyMedium?.copyWith(
-                                  color: scheme.onSurface.withValues(alpha: 0.65),
+                                  color: scheme.onSurface.withValues(
+                                    alpha: 0.65,
+                                  ),
                                 ),
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -240,7 +306,11 @@ class _CinematicHero extends StatelessWidget {
                                 shape: BoxShape.circle,
                                 boxShadow: TastyShadows.glow,
                               ),
-                              child: Icon(Icons.tune, color: scheme.onPrimaryContainer, size: 18),
+                              child: Icon(
+                                Icons.tune,
+                                color: scheme.onPrimaryContainer,
+                                size: 18,
+                              ),
                             ),
                           ],
                         ),
@@ -267,11 +337,36 @@ class _PromoStories extends StatelessWidget {
   /// CategoryRestaurantsScreen filters against. "50% Off" routes the user
   /// to budget restaurants by matching the `cheap`/`comfort` tags.
   static const _items = <_PromoItem>[
-    _PromoItem('50% Off', 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=200&q=80', true, tags: ['cheap', 'comfort']),
-    _PromoItem('New Sushi', 'https://images.unsplash.com/photo-1579871494447-9811cf80d66c?w=200&q=80', false, tags: ['sushi', 'asian']),
-    _PromoItem('Healthy', 'https://images.unsplash.com/photo-1490645935967-10de6ba17061?w=200&q=80', true, tags: ['healthy']),
-    _PromoItem('Desserts', 'https://images.unsplash.com/photo-1551024601-bec78aea704b?w=200&q=80', false, tags: ['dessert', 'cafe']),
-    _PromoItem('Late Night', 'https://images.unsplash.com/photo-1551183053-bf91a1d81141?w=200&q=80', true, tags: ['comfort', 'burger', 'pizza']),
+    _PromoItem(
+      '50% Off',
+      'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=200&q=80',
+      true,
+      tags: ['cheap', 'comfort'],
+    ),
+    _PromoItem(
+      'New Sushi',
+      'https://images.unsplash.com/photo-1579871494447-9811cf80d66c?w=200&q=80',
+      false,
+      tags: ['sushi', 'asian'],
+    ),
+    _PromoItem(
+      'Healthy',
+      'https://images.unsplash.com/photo-1490645935967-10de6ba17061?w=200&q=80',
+      true,
+      tags: ['healthy'],
+    ),
+    _PromoItem(
+      'Desserts',
+      'https://images.unsplash.com/photo-1551024601-bec78aea704b?w=200&q=80',
+      false,
+      tags: ['dessert', 'cafe'],
+    ),
+    _PromoItem(
+      'Late Night',
+      'https://images.unsplash.com/photo-1551183053-bf91a1d81141?w=200&q=80',
+      true,
+      tags: ['comfort', 'burger', 'pizza'],
+    ),
   ];
 
   @override
@@ -282,7 +377,9 @@ class _PromoStories extends StatelessWidget {
       height: 110,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: TastySpacing.marginPage),
+        padding: const EdgeInsets.symmetric(
+          horizontal: TastySpacing.marginPage,
+        ),
         itemBuilder: (_, i) {
           final p = _items[i];
           return GestureDetector(
@@ -307,11 +404,19 @@ class _PromoStories extends StatelessWidget {
                   ),
                   child: Container(
                     padding: const EdgeInsets.all(2),
-                    decoration: BoxDecoration(color: scheme.surfaceContainerLowest, shape: BoxShape.circle),
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerLowest,
+                      shape: BoxShape.circle,
+                    ),
                     child: ClipOval(
                       child: SizedBox(
-                        width: 72, height: 72,
-                        child: Image.network(p.image, fit: BoxFit.cover, errorBuilder: _imageFallback),
+                        width: 72,
+                        height: 72,
+                        child: Image.network(
+                          p.image,
+                          fit: BoxFit.cover,
+                          errorBuilder: _imageFallback,
+                        ),
                       ),
                     ),
                   ),
@@ -322,7 +427,8 @@ class _PromoStories extends StatelessWidget {
             ),
           );
         },
-        separatorBuilder: (_, __) => const SizedBox(width: TastySpacing.gutterCard),
+        separatorBuilder: (_, __) =>
+            const SizedBox(width: TastySpacing.gutterCard),
         itemCount: _items.length,
       ),
     );
@@ -353,10 +459,15 @@ class _SectionHeader extends StatelessWidget {
           Expanded(child: Text(title, style: text.titleMedium)),
           GestureDetector(
             onTap: onSeeAll,
-            child: Row(children: [
-              Text('See All', style: text.labelMedium?.copyWith(color: scheme.primary)),
-              Icon(Icons.chevron_right, color: scheme.primary, size: 18),
-            ]),
+            child: Row(
+              children: [
+                Text(
+                  'See All',
+                  style: text.labelMedium?.copyWith(color: scheme.primary),
+                ),
+                Icon(Icons.chevron_right, color: scheme.primary, size: 18),
+              ],
+            ),
           ),
         ],
       ),
@@ -379,7 +490,9 @@ class _HomeFilterChips extends StatelessWidget {
       height: 40,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: TastySpacing.marginPage),
+        padding: const EdgeInsets.symmetric(
+          horizontal: TastySpacing.marginPage,
+        ),
         itemCount: _filters.length,
         separatorBuilder: (_, __) => const SizedBox(width: 8),
         itemBuilder: (context, i) => ActionChip(
@@ -391,7 +504,9 @@ class _HomeFilterChips extends StatelessWidget {
           onPressed: () {
             HapticFeedback.selectionClick();
             Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const ExploreCategoriesScreen()),
+              MaterialPageRoute(
+                builder: (_) => const ExploreCategoriesScreen(),
+              ),
             );
           },
         ),
@@ -414,10 +529,14 @@ class _LoyaltyProgressCard extends StatelessWidget {
       builder: (context, _) {
         final cart = CartController.instance;
         final pts = cart.loyaltyPoints;
-        final progress =
-            (pts / CartController.loyaltyTierTarget).clamp(0.0, 1.0);
+        final progress = (pts / CartController.loyaltyTierTarget).clamp(
+          0.0,
+          1.0,
+        );
         return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: TastySpacing.marginPage),
+          padding: const EdgeInsets.symmetric(
+            horizontal: TastySpacing.marginPage,
+          ),
           child: Material(
             color: Colors.transparent,
             borderRadius: TastyRadii.xlRadius,
@@ -434,21 +553,28 @@ class _LoyaltyProgressCard extends StatelessWidget {
                   borderRadius: TastyRadii.xlRadius,
                   boxShadow: TastyShadows.ambient,
                   border: Border.all(
-                      color: scheme.primary.withValues(alpha: 0.25)),
+                    color: scheme.primary.withValues(alpha: 0.25),
+                  ),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.workspace_premium,
-                            color: scheme.primary, size: 20),
+                        Icon(
+                          Icons.workspace_premium,
+                          color: scheme.primary,
+                          size: 20,
+                        ),
                         const SizedBox(width: 8),
                         Text('Gold member', style: text.titleSmall),
                         const Spacer(),
-                        Text('$pts pts',
-                            style: text.titleSmall
-                                ?.copyWith(color: scheme.primary)),
+                        Text(
+                          '$pts pts',
+                          style: text.titleSmall?.copyWith(
+                            color: scheme.primary,
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 10),
@@ -462,9 +588,12 @@ class _LoyaltyProgressCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Text('${cart.pointsToNextTier} points to Platinum',
-                        style: text.labelMedium
-                            ?.copyWith(color: scheme.onSurfaceVariant)),
+                    Text(
+                      '${cart.pointsToNextTier} points to Platinum',
+                      style: text.labelMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -532,8 +661,11 @@ class _RestaurantRow extends StatelessWidget {
                 child: SizedBox(
                   width: 84,
                   height: 84,
-                  child: Image.network(restaurant.heroImage,
-                      fit: BoxFit.cover, errorBuilder: _imageFallback),
+                  child: Image.network(
+                    restaurant.heroImage,
+                    fit: BoxFit.cover,
+                    errorBuilder: _imageFallback,
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
@@ -543,24 +675,37 @@ class _RestaurantRow extends StatelessWidget {
                   children: [
                     Text(restaurant.name, style: text.titleSmall),
                     const SizedBox(height: 2),
-                    Text('${restaurant.cuisine} · ${restaurant.district}',
-                        style: text.bodySmall
-                            ?.copyWith(color: scheme.onSurfaceVariant)),
+                    Text(
+                      '${restaurant.cuisine} · ${restaurant.district}',
+                      style: text.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
                     const SizedBox(height: 6),
                     Row(
                       children: [
-                        Icon(Icons.star_rounded, size: 14, color: scheme.primary),
+                        Icon(
+                          Icons.star_rounded,
+                          size: 14,
+                          color: scheme.primary,
+                        ),
                         const SizedBox(width: 2),
                         Text('${restaurant.rating}', style: text.labelMedium),
                         const SizedBox(width: 10),
-                        Icon(Icons.pedal_bike,
-                            size: 14, color: scheme.onSurfaceVariant),
+                        Icon(
+                          Icons.pedal_bike,
+                          size: 14,
+                          color: scheme.onSurfaceVariant,
+                        ),
                         const SizedBox(width: 2),
                         Text(restaurant.etaRange, style: text.labelMedium),
                         const SizedBox(width: 10),
-                        Text(restaurant.priceLevel,
-                            style: text.labelMedium
-                                ?.copyWith(color: scheme.onSurfaceVariant)),
+                        Text(
+                          restaurant.priceLevel,
+                          style: text.labelMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
                       ],
                     ),
                   ],
@@ -613,7 +758,9 @@ class _TrendingRail extends StatelessWidget {
       height: 276,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: TastySpacing.marginPage),
+        padding: const EdgeInsets.symmetric(
+          horizontal: TastySpacing.marginPage,
+        ),
         itemBuilder: (_, i) => SizedBox(
           width: 260,
           child: GestureDetector(
@@ -623,7 +770,8 @@ class _TrendingRail extends StatelessWidget {
             child: _items[i],
           ),
         ),
-        separatorBuilder: (_, __) => const SizedBox(width: TastySpacing.gutterCard),
+        separatorBuilder: (_, __) =>
+            const SizedBox(width: TastySpacing.gutterCard),
         itemCount: _items.length,
       ),
     );
@@ -656,10 +804,7 @@ class _FindMyCravingCard extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                colors: [
-                  scheme.primary,
-                  scheme.primaryContainer,
-                ],
+                colors: [scheme.primary, scheme.primaryContainer],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -740,13 +885,19 @@ class _RestaurantCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ClipRRect(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(TastyRadii.xl)),
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(TastyRadii.xl),
+            ),
             child: AspectRatio(
               aspectRatio: 16 / 10,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Image.network(image, fit: BoxFit.cover, errorBuilder: _imageFallback),
+                  Image.network(
+                    image,
+                    fit: BoxFit.cover,
+                    errorBuilder: _imageFallback,
+                  ),
                   Positioned(
                     top: 8,
                     right: 8,
@@ -762,19 +913,25 @@ class _RestaurantCard extends StatelessWidget {
                             onTap: () {
                               HapticFeedback.lightImpact();
                               CartController.instance.toggleFavorite(name);
-                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                                content: Text(fav
-                                    ? 'Removed $name from favourites'
-                                    : 'Added $name to favourites'),
-                                behavior: SnackBarBehavior.floating,
-                                duration: const Duration(seconds: 2),
-                              ));
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    fav
+                                        ? 'Removed $name from favourites'
+                                        : 'Added $name to favourites',
+                                  ),
+                                  behavior: SnackBarBehavior.floating,
+                                  duration: const Duration(seconds: 2),
+                                ),
+                              );
                             },
                             child: Padding(
                               padding: const EdgeInsets.all(8),
                               child: Icon(
                                 fav ? Icons.favorite : Icons.favorite_border,
-                                color: fav ? TastyColors.brandOrange : Colors.white,
+                                color: fav
+                                    ? TastyColors.brandOrange
+                                    : Colors.white,
                                 size: 18,
                               ),
                             ),
@@ -792,7 +949,12 @@ class _RestaurantCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(name, style: text.titleSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text(
+                  name,
+                  style: text.titleSmall,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
                 const SizedBox(height: 4),
                 Text(cuisine, style: text.bodySmall),
                 const SizedBox(height: TastySpacing.stackSm),
@@ -802,11 +964,24 @@ class _RestaurantCard extends StatelessWidget {
                     const SizedBox(width: 4),
                     Text('$rating', style: text.labelMedium),
                     const SizedBox(width: TastySpacing.stackSm),
-                    Container(width: 3, height: 3, decoration: BoxDecoration(color: scheme.outline, shape: BoxShape.circle)),
+                    Container(
+                      width: 3,
+                      height: 3,
+                      decoration: BoxDecoration(
+                        color: scheme.outline,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
                     const SizedBox(width: TastySpacing.stackSm),
                     Text(eta, style: text.labelMedium),
                     const Spacer(),
-                    Text(price, style: text.labelMedium?.copyWith(color: scheme.primary, fontWeight: FontWeight.w700)),
+                    Text(
+                      price,
+                      style: text.labelMedium?.copyWith(
+                        color: scheme.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ],
                 ),
               ],
@@ -861,7 +1036,9 @@ class _OrderAgainRow extends StatelessWidget {
               onPressed: () {
                 HapticFeedback.mediumImpact();
                 Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const RestaurantDetailScreen()),
+                  MaterialPageRoute(
+                    builder: (_) => const RestaurantDetailScreen(),
+                  ),
                 );
               },
               style: FilledButton.styleFrom(
@@ -887,17 +1064,37 @@ class _HomeBottomNav extends StatelessWidget {
       selectedIndex: 0,
       onDestinationSelected: (_) {},
       destinations: const [
-        NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
-        NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: 'Discover'),
-        NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: 'Orders'),
-        NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profile'),
+        NavigationDestination(
+          icon: Icon(Icons.home_outlined),
+          selectedIcon: Icon(Icons.home),
+          label: 'Home',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.explore_outlined),
+          selectedIcon: Icon(Icons.explore),
+          label: 'Discover',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.receipt_long_outlined),
+          selectedIcon: Icon(Icons.receipt_long),
+          label: 'Orders',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.person_outline),
+          selectedIcon: Icon(Icons.person),
+          label: 'Profile',
+        ),
       ],
     );
   }
 }
 
 class _GlassPanel extends StatelessWidget {
-  const _GlassPanel({required this.child, this.padding = EdgeInsets.zero, this.borderRadius = TastyRadii.fullRadius});
+  const _GlassPanel({
+    required this.child,
+    this.padding = EdgeInsets.zero,
+    this.borderRadius = TastyRadii.fullRadius,
+  });
   final Widget child;
   final EdgeInsetsGeometry padding;
   final BorderRadius borderRadius;
@@ -922,9 +1119,9 @@ class _GlassPanel extends StatelessWidget {
 }
 
 Widget _imageFallback(BuildContext _, Object __, StackTrace? ___) => Container(
-      color: const Color(0xFFE5E2E1),
-      child: const Icon(Icons.broken_image_outlined, color: Color(0xFF877462)),
-    );
+  color: const Color(0xFFE5E2E1),
+  child: const Icon(Icons.broken_image_outlined, color: Color(0xFF877462)),
+);
 
 class _EditorialBanner extends StatelessWidget {
   const _EditorialBanner({required this.onTap});
@@ -949,9 +1146,12 @@ class _EditorialBanner extends StatelessWidget {
             child: Row(
               children: [
                 ClipRRect(
-                  borderRadius: const BorderRadius.horizontal(left: Radius.circular(TastyRadii.xl)),
+                  borderRadius: const BorderRadius.horizontal(
+                    left: Radius.circular(TastyRadii.xl),
+                  ),
                   child: SizedBox(
-                    width: 110, height: 110,
+                    width: 110,
+                    height: 110,
                     child: Image.network(
                       'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=400&q=80',
                       fit: BoxFit.cover,
@@ -965,26 +1165,40 @@ class _EditorialBanner extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('TASTYLIFE · THE ISSUE',
-                            style: text.labelSmall?.copyWith(
-                              color: scheme.primary,
-                              letterSpacing: 1.4,
-                              fontWeight: FontWeight.w700,
-                            )),
+                        Text(
+                          'TASTYLIFE · THE ISSUE',
+                          style: text.labelSmall?.copyWith(
+                            color: scheme.primary,
+                            letterSpacing: 1.4,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                         const SizedBox(height: 4),
-                        Text('Eat Like a Local',
-                            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                        Text(
+                          'Eat Like a Local',
+                          style: text.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
                         const SizedBox(height: 4),
-                        Text('Weekly editorial guide to Kinshasa\'s living kitchens.',
-                            style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-                            maxLines: 2, overflow: TextOverflow.ellipsis),
+                        Text(
+                          'Weekly editorial guide to Kinshasa\'s living kitchens.',
+                          style: text.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ],
                     ),
                   ),
                 ),
                 Padding(
                   padding: const EdgeInsets.only(right: 12),
-                  child: Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
+                  child: Icon(
+                    Icons.chevron_right,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
@@ -1018,7 +1232,8 @@ class _LuxeBanner extends StatelessWidget {
             child: Row(
               children: [
                 Container(
-                  width: 44, height: 44,
+                  width: 44,
+                  height: 44,
                   decoration: BoxDecoration(
                     color: TastyColors.brandOrange,
                     shape: BoxShape.circle,
@@ -1031,23 +1246,32 @@ class _LuxeBanner extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('TASTYLIFE LUXE',
-                          style: text.labelSmall?.copyWith(
-                            color: TastyColors.brandOrange,
-                            letterSpacing: 2,
-                            fontWeight: FontWeight.w800,
-                          )),
+                      Text(
+                        'TASTYLIFE LUXE',
+                        style: text.labelSmall?.copyWith(
+                          color: TastyColors.brandOrange,
+                          letterSpacing: 2,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                       const SizedBox(height: 2),
-                      Text('Try 30 days free →',
-                          style: text.titleMedium?.copyWith(color: Colors.white)),
-                      Text('Priority queue, chef\'s tables, 24/7 concierge.',
-                          style: text.bodySmall?.copyWith(
-                            color: Colors.white.withValues(alpha: 0.65),
-                          )),
+                      Text(
+                        'Try 30 days free →',
+                        style: text.titleMedium?.copyWith(color: Colors.white),
+                      ),
+                      Text(
+                        'Priority queue, chef\'s tables, 24/7 concierge.',
+                        style: text.bodySmall?.copyWith(
+                          color: Colors.white.withValues(alpha: 0.65),
+                        ),
+                      ),
                     ],
                   ),
                 ),
-                Icon(Icons.chevron_right, color: Colors.white.withValues(alpha: 0.75)),
+                Icon(
+                  Icons.chevron_right,
+                  color: Colors.white.withValues(alpha: 0.75),
+                ),
               ],
             ),
           ),

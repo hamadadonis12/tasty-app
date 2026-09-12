@@ -62,12 +62,15 @@ class OrderDetailsScreen extends StatelessWidget {
   }
 
   Widget _section(String label, ColorScheme scheme, TextTheme text) => Text(
-        label.toUpperCase(),
-        style: text.labelMedium
-            ?.copyWith(color: scheme.onSurfaceVariant, letterSpacing: 1.0),
-      );
+    label.toUpperCase(),
+    style: text.labelMedium?.copyWith(
+      color: scheme.onSurfaceVariant,
+      letterSpacing: 1.0,
+    ),
+  );
 
-  Widget _card({required Widget child, required ColorScheme scheme}) => Container(
+  Widget _card({required Widget child, required ColorScheme scheme}) =>
+      Container(
         padding: const EdgeInsets.all(TastySpacing.gutterCard),
         decoration: BoxDecoration(
           color: scheme.surfaceContainerLowest,
@@ -78,60 +81,71 @@ class OrderDetailsScreen extends StatelessWidget {
       );
 
   Widget _restaurantHeader(ColorScheme scheme, TextTheme text) => _card(
-        scheme: scheme,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    scheme: scheme,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
           children: [
-            Row(
-              children: [
-                ClipRRect(
-                  borderRadius: TastyRadii.fullRadius,
-                  child: SizedBox(
-                    width: 44,
-                    height: 44,
-                    child: Image.network(order.image, fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) =>
-                            Container(color: scheme.surfaceContainer)),
-                  ),
+            ClipRRect(
+              borderRadius: TastyRadii.fullRadius,
+              child: SizedBox(
+                width: 44,
+                height: 44,
+                child: Image.network(
+                  order.image,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) =>
+                      Container(color: scheme.surfaceContainer),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(order.restaurantName, style: text.titleSmall),
-                      Text('${order.date}  ·  #${order.orderId}',
-                          style: text.labelMedium
-                              ?.copyWith(color: scheme.onSurfaceVariant)),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: TastyColors.successContainer.withValues(alpha: 0.6),
-                borderRadius: TastyRadii.fullRadius,
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.check_circle,
-                      size: 14, color: TastyColors.onSuccessContainer),
-                  const SizedBox(width: 4),
-                  Text('Delivered',
-                      style: text.labelSmall?.copyWith(
-                        color: TastyColors.onSuccessContainer,
-                        fontWeight: FontWeight.w700,
-                      )),
+                  Text(order.restaurantName, style: text.titleSmall),
+                  Text(
+                    '${order.date}  ·  #${order.orderId}',
+                    style: text.labelMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
                 ],
               ),
             ),
           ],
         ),
-      );
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: TastyColors.successContainer.withValues(alpha: 0.6),
+            borderRadius: TastyRadii.fullRadius,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.check_circle,
+                size: 14,
+                color: TastyColors.onSuccessContainer,
+              ),
+              const SizedBox(width: 4),
+              Text(
+                'Delivered',
+                style: text.labelSmall?.copyWith(
+                  color: TastyColors.onSuccessContainer,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
 
   Widget _orderItems(ColorScheme scheme, TextTheme text) {
     // Rich rows when the order carries CartItems; otherwise fall back to
@@ -139,34 +153,44 @@ class OrderDetailsScreen extends StatelessWidget {
     final rows = <Widget>[];
     if (order.items.isNotEmpty) {
       for (final it in order.items) {
-        rows.add(Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: 22,
-                child: Text('${it.quantity}×',
-                    style: text.bodyMedium
-                        ?.copyWith(color: scheme.onSurfaceVariant)),
-              ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(it.name, style: text.bodyMedium),
-                    if (it.modifier != null)
-                      Text(it.modifier!,
-                          style: text.labelMedium
-                              ?.copyWith(color: scheme.onSurfaceVariant)),
-                  ],
+        rows.add(
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 22,
+                  child: Text(
+                    '${it.quantity}×',
+                    style: text.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
                 ),
-              ),
-              Text('\$${it.lineTotal.toStringAsFixed(2)}',
-                  style: text.bodyMedium),
-            ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(it.name, style: text.bodyMedium),
+                      if (it.modifier != null)
+                        Text(
+                          it.modifier!,
+                          style: text.labelMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                Text(
+                  '\$${it.lineTotal.toStringAsFixed(2)}',
+                  style: text.bodyMedium,
+                ),
+              ],
+            ),
           ),
-        ));
+        );
       }
     } else {
       final lines = order.itemsDescription
@@ -174,21 +198,26 @@ class OrderDetailsScreen extends StatelessWidget {
           .map((s) => s.trim())
           .where((s) => s.isNotEmpty);
       for (final l in lines) {
-        rows.add(Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Row(
-            children: [
-              Icon(Icons.circle, size: 6, color: scheme.primary),
-              const SizedBox(width: 10),
-              Expanded(child: Text(l, style: text.bodyMedium)),
-            ],
+        rows.add(
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(
+              children: [
+                Icon(Icons.circle, size: 6, color: scheme.primary),
+                const SizedBox(width: 10),
+                Expanded(child: Text(l, style: text.bodyMedium)),
+              ],
+            ),
           ),
-        ));
+        );
       }
     }
     return _card(
       scheme: scheme,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: rows),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: rows,
+      ),
     );
   }
 
@@ -205,9 +234,12 @@ class OrderDetailsScreen extends StatelessWidget {
                 CircleAvatar(
                   radius: 20,
                   backgroundColor: scheme.primaryContainer,
-                  child: Text(order.driverInitials,
-                      style: text.titleSmall
-                          ?.copyWith(color: scheme.onPrimaryContainer)),
+                  child: Text(
+                    order.driverInitials,
+                    style: text.titleSmall?.copyWith(
+                      color: scheme.onPrimaryContainer,
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -219,8 +251,9 @@ class OrderDetailsScreen extends StatelessWidget {
                         order.driverVehicle.isEmpty
                             ? 'Your rider'
                             : order.driverVehicle,
-                        style: text.labelMedium
-                            ?.copyWith(color: scheme.onSurfaceVariant),
+                        style: text.labelMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
                     ],
                   ),
@@ -231,84 +264,112 @@ class OrderDetailsScreen extends StatelessWidget {
             const Divider(height: 24),
           ],
           if (order.deliveryAddress.isNotEmpty)
-            _infoRow(Icons.location_on_outlined, 'Delivered to',
-                order.deliveryAddress, scheme, text),
-          _infoRow(Icons.verified_outlined, 'Confirmation PIN',
-              order.verificationPin, scheme, text),
+            _infoRow(
+              Icons.location_on_outlined,
+              'Delivered to',
+              order.deliveryAddress,
+              scheme,
+              text,
+            ),
+          _infoRow(
+            Icons.verified_outlined,
+            'Confirmation PIN',
+            order.verificationPin,
+            scheme,
+            text,
+          ),
         ],
       ),
     );
   }
 
-  Widget _infoRow(IconData icon, String label, String value, ColorScheme scheme,
-          TextTheme text) =>
-      Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, size: 18, color: scheme.onSurfaceVariant),
-            const SizedBox(width: 10),
-            SizedBox(
-              width: 110,
-              child: Text(label,
-                  style: text.labelMedium
-                      ?.copyWith(color: scheme.onSurfaceVariant)),
-            ),
-            Expanded(child: Text(value, style: text.bodyMedium)),
-          ],
+  Widget _infoRow(
+    IconData icon,
+    String label,
+    String value,
+    ColorScheme scheme,
+    TextTheme text,
+  ) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 6),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 18, color: scheme.onSurfaceVariant),
+        const SizedBox(width: 10),
+        SizedBox(
+          width: 110,
+          child: Text(
+            label,
+            style: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
+          ),
         ),
-      );
+        Expanded(child: Text(value, style: text.bodyMedium)),
+      ],
+    ),
+  );
 
   Widget _costBreakdown(ColorScheme scheme, TextTheme text) => _card(
-        scheme: scheme,
-        child: Column(
+    scheme: scheme,
+    child: Column(
+      children: [
+        _infoRow(
+          Icons.credit_card,
+          'Paid with',
+          order.paymentLabel,
+          scheme,
+          text,
+        ),
+        const Divider(height: 24),
+        _amountRow('Subtotal', order.subtotal, scheme, text),
+        if (order.deliveryFee > 0)
+          _amountRow('Delivery fee', order.deliveryFee, scheme, text),
+        if (order.serviceFee > 0)
+          _amountRow('Service fee', order.serviceFee, scheme, text),
+        const SizedBox(height: 8),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            _infoRow(Icons.credit_card, 'Paid with', order.paymentLabel,
-                scheme, text),
-            const Divider(height: 24),
-            _amountRow('Subtotal', order.subtotal, scheme, text),
-            if (order.deliveryFee > 0)
-              _amountRow('Delivery fee', order.deliveryFee, scheme, text),
-            if (order.serviceFee > 0)
-              _amountRow('Service fee', order.serviceFee, scheme, text),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Text('Total', style: text.titleMedium),
+            Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text('Total', style: text.titleMedium),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text('\$${order.total.toStringAsFixed(2)}',
-                        style: text.titleLarge
-                            ?.copyWith(color: scheme.primary)),
-                    Text(_fc(order.total),
-                        style: text.labelMedium
-                            ?.copyWith(color: scheme.onSurfaceVariant)),
-                  ],
+                Text(
+                  '\$${order.total.toStringAsFixed(2)}',
+                  style: text.titleLarge?.copyWith(color: scheme.primary),
+                ),
+                Text(
+                  _fc(order.total),
+                  style: text.labelMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
           ],
         ),
-      );
+      ],
+    ),
+  );
 
   Widget _amountRow(
-          String label, double amount, ColorScheme scheme, TextTheme text) =>
-      Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(label,
-                style: text.bodyMedium
-                    ?.copyWith(color: scheme.onSurfaceVariant)),
-            Text('\$${amount.toStringAsFixed(2)}', style: text.bodyMedium),
-          ],
+    String label,
+    double amount,
+    ColorScheme scheme,
+    TextTheme text,
+  ) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 3),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
         ),
-      );
+        Text('\$${amount.toStringAsFixed(2)}', style: text.bodyMedium),
+      ],
+    ),
+  );
 
   Widget _bottomBar(BuildContext context, ColorScheme scheme, TextTheme text) =>
       SafeArea(
@@ -325,10 +386,12 @@ class OrderDetailsScreen extends StatelessWidget {
                     try {
                       await shareReceiptPdf(order);
                     } catch (e) {
-                      messenger.showSnackBar(SnackBar(
-                        content: Text('Could not generate receipt: $e'),
-                        behavior: SnackBarBehavior.floating,
-                      ));
+                      messenger.showSnackBar(
+                        SnackBar(
+                          content: Text('Could not generate receipt: $e'),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
                     }
                   },
                   icon: const Icon(Icons.download, size: 18),
@@ -348,18 +411,22 @@ class OrderDetailsScreen extends StatelessWidget {
                     final cart = CartController.instance;
                     cart.clear();
                     cart.setRestaurant(
-                        id: order.restaurantName, name: order.restaurantName);
+                      id: order.restaurantName,
+                      name: order.restaurantName,
+                    );
                     if (order.items.isNotEmpty) {
                       for (final item in order.items) {
                         cart.add(item);
                       }
                     } else {
-                      cart.add(CartItem(
-                        id: '${order.restaurantName}-bundle',
-                        name: order.itemsDescription,
-                        price: order.total,
-                        image: order.image,
-                      ));
+                      cart.add(
+                        CartItem(
+                          id: '${order.restaurantName}-bundle',
+                          name: order.itemsDescription,
+                          price: order.total,
+                          image: order.image,
+                        ),
+                      );
                     }
                     Navigator.of(context).push(
                       MaterialPageRoute(builder: (_) => const CartScreen()),

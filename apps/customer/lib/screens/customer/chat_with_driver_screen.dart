@@ -24,7 +24,9 @@ class ChatWithDriverScreen extends StatelessWidget {
           children: [
             _DriverHeader(scheme: scheme, text: text),
             _OrderStrip(scheme: scheme, text: text),
-            Expanded(child: _MessageList(scheme: scheme, text: text)),
+            Expanded(
+              child: _MessageList(scheme: scheme, text: text),
+            ),
             _Composer(scheme: scheme, text: text),
           ],
         ),
@@ -43,16 +45,29 @@ class _DriverHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(10, 10, 16, 12),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLowest,
-        border: Border(bottom: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5))),
+        border: Border(
+          bottom: BorderSide(
+            color: scheme.outlineVariant.withValues(alpha: 0.5),
+          ),
+        ),
       ),
       child: Row(
         children: [
-          IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.maybePop(context)),
+          IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => Navigator.maybePop(context),
+          ),
           const CircleAvatar(
             radius: 19,
             backgroundColor: TastyColors.brandInk,
-            child: Text('JK',
-                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
+            child: Text(
+              'JK',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w800,
+                fontSize: 12,
+              ),
+            ),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -63,14 +78,21 @@ class _DriverHeader extends StatelessWidget {
                 Row(
                   children: [
                     Container(
-                      width: 6, height: 6,
-                      decoration: BoxDecoration(color: TastyColors.success, shape: BoxShape.circle),
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: TastyColors.success,
+                        shape: BoxShape.circle,
+                      ),
                     ),
                     const SizedBox(width: 6),
-                    Text('4 min away',
-                        style: text.labelSmall?.copyWith(
-                          color: TastyColors.success, fontWeight: FontWeight.w700,
-                        )),
+                    Text(
+                      '4 min away',
+                      style: text.labelSmall?.copyWith(
+                        color: TastyColors.success,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ],
                 ),
               ],
@@ -102,20 +124,32 @@ class _OrderStrip extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 30, height: 30,
-            decoration: BoxDecoration(color: Colors.white, borderRadius: TastyRadii.smRadius),
-            child: Icon(Icons.shopping_bag, color: TastyColors.brandOrangeDeep, size: 16),
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: TastyRadii.smRadius,
+            ),
+            child: Icon(
+              Icons.shopping_bag,
+              color: TastyColors.brandOrangeDeep,
+              size: 16,
+            ),
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Text('Order #TL-47821 · Maison Kinshasa · 18 500 FC',
-                style: text.labelMedium?.copyWith(color: TastyColors.brandInk)),
+            child: Text(
+              'Order #TL-47821 · Maison Kinshasa · 18 500 FC',
+              style: text.labelMedium?.copyWith(color: TastyColors.brandInk),
+            ),
           ),
-          Text('View →',
-              style: text.labelMedium?.copyWith(
-                color: TastyColors.brandOrangeDeep,
-                fontWeight: FontWeight.w700,
-              )),
+          Text(
+            'View →',
+            style: text.labelMedium?.copyWith(
+              color: TastyColors.brandOrangeDeep,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
         ],
       ),
     );
@@ -138,13 +172,15 @@ class _MessageList extends StatelessWidget {
               color: Colors.black.withValues(alpha: 0.06),
               borderRadius: TastyRadii.fullRadius,
             ),
-            child: Text('TODAY · 14:22',
-                style: text.labelSmall?.copyWith(
-                  fontFamily: 'JetBrains Mono',
-                  color: scheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.2,
-                )),
+            child: Text(
+              'TODAY · 14:22',
+              style: text.labelSmall?.copyWith(
+                fontFamily: 'JetBrains Mono',
+                color: scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.2,
+              ),
+            ),
           ),
         ),
         const SizedBox(height: 12),
@@ -152,7 +188,8 @@ class _MessageList extends StatelessWidget {
         _QuickReplies(scheme: scheme, text: text),
         const SizedBox(height: 10),
         _DriverBubble(
-          message: 'Hi — I\'m 4 min away. Should I buzz the intercom or leave at door?',
+          message:
+              'Hi — I\'m 4 min away. Should I buzz the intercom or leave at door?',
           time: 'Jean · 14:22',
         ),
         const SizedBox(height: 8),
@@ -192,27 +229,37 @@ class _QuickReplies extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('QUICK REPLIES',
-                style: text.labelSmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.6,
-                )),
+            Text(
+              'QUICK REPLIES',
+              style: text.labelSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.6,
+              ),
+            ),
             const SizedBox(height: 6),
             Wrap(
-              spacing: 6, runSpacing: 6,
+              spacing: 6,
+              runSpacing: 6,
               children: [
                 for (final r in _replies)
                   GestureDetector(
                     onTap: HapticFeedback.lightImpact,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 11,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
                         color: scheme.surfaceContainerLowest,
                         borderRadius: TastyRadii.fullRadius,
                       ),
-                      child: Text(r,
-                          style: text.labelMedium?.copyWith(fontWeight: FontWeight.w700)),
+                      child: Text(
+                        r,
+                        style: text.labelMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
                   ),
               ],
@@ -242,7 +289,9 @@ class _DriverBubble extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
             color: scheme.surfaceContainerLowest,
-            border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.5)),
+            border: Border.all(
+              color: scheme.outlineVariant.withValues(alpha: 0.5),
+            ),
             borderRadius: const BorderRadius.only(
               topLeft: Radius.circular(TastyRadii.lg),
               topRight: Radius.circular(TastyRadii.lg),
@@ -255,7 +304,12 @@ class _DriverBubble extends StatelessWidget {
             children: [
               Text(message, style: text.bodyMedium),
               const SizedBox(height: 4),
-              Text(time, style: text.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+              Text(
+                time,
+                style: text.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
             ],
           ),
         ),
@@ -291,12 +345,17 @@ class _CustomerBubble extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(message, style: text.bodyMedium?.copyWith(color: TastyColors.brandInk)),
+              Text(
+                message,
+                style: text.bodyMedium?.copyWith(color: TastyColors.brandInk),
+              ),
               const SizedBox(height: 4),
-              Text(time,
-                  style: text.labelSmall?.copyWith(
-                    color: TastyColors.brandInk.withValues(alpha: 0.65),
-                  )),
+              Text(
+                time,
+                style: text.labelSmall?.copyWith(
+                  color: TastyColors.brandInk.withValues(alpha: 0.65),
+                ),
+              ),
             ],
           ),
         ),
@@ -318,7 +377,9 @@ class _LiveLocationCard extends StatelessWidget {
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(
           color: scheme.surfaceContainerLowest,
-          border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.5)),
+          border: Border.all(
+            color: scheme.outlineVariant.withValues(alpha: 0.5),
+          ),
           borderRadius: TastyRadii.lgRadius,
         ),
         child: ClipRRect(
@@ -331,25 +392,29 @@ class _LiveLocationCard extends StatelessWidget {
                   child: ColoredBox(color: scheme.surfaceContainerLow),
                 ),
                 // Soft "streets" lines
-                Positioned.fill(
-                  child: CustomPaint(painter: _StreetsPainter()),
-                ),
+                Positioned.fill(child: CustomPaint(painter: _StreetsPainter())),
                 // Driver pin
-                const Center(
-                  child: _DriverPin(),
-                ),
+                const Center(child: _DriverPin()),
                 Positioned(
-                  left: 6, bottom: 6,
+                  left: 6,
+                  bottom: 6,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: TastyColors.brandInk,
                       borderRadius: TastyRadii.smRadius,
                     ),
-                    child: Text('LIVE · 3 min',
-                        style: text.labelSmall?.copyWith(
-                          color: Colors.white, fontWeight: FontWeight.w700, letterSpacing: 1.0,
-                        )),
+                    child: Text(
+                      'LIVE · 3 min',
+                      style: text.labelSmall?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.0,
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -366,7 +431,8 @@ class _DriverPin extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 22, height: 22,
+      width: 22,
+      height: 22,
       decoration: BoxDecoration(
         color: TastyColors.brandOrange,
         shape: BoxShape.circle,
@@ -410,12 +476,17 @@ class _Composer extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 14),
         decoration: BoxDecoration(
           color: scheme.surfaceContainerLowest,
-          border: Border(top: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5))),
+          border: Border(
+            top: BorderSide(
+              color: scheme.outlineVariant.withValues(alpha: 0.5),
+            ),
+          ),
         ),
         child: Row(
           children: [
             Container(
-              width: 40, height: 40,
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
                 color: scheme.surfaceContainerLow,
                 borderRadius: TastyRadii.mdRadius,
@@ -430,16 +501,23 @@ class _Composer extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 decoration: BoxDecoration(
                   color: scheme.surfaceContainerLowest,
-                  border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.5)),
+                  border: Border.all(
+                    color: scheme.outlineVariant.withValues(alpha: 0.5),
+                  ),
                   borderRadius: TastyRadii.mdRadius,
                 ),
-                child: Text('Type a message…',
-                    style: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                child: Text(
+                  'Type a message…',
+                  style: text.labelMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
               ),
             ),
             const SizedBox(width: 8),
             Container(
-              width: 40, height: 40,
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
                 color: TastyColors.brandOrange,
                 borderRadius: TastyRadii.mdRadius,

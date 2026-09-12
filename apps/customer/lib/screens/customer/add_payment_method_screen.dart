@@ -18,18 +18,18 @@ enum _MethodKind { orangeMoney, airtelMoney, card, cash }
 
 extension on _MethodKind {
   String get label => switch (this) {
-        _MethodKind.orangeMoney => 'Orange Money',
-        _MethodKind.airtelMoney => 'Airtel Money',
-        _MethodKind.card => 'Card',
-        _MethodKind.cash => 'Cash on delivery',
-      };
+    _MethodKind.orangeMoney => 'Orange Money',
+    _MethodKind.airtelMoney => 'Airtel Money',
+    _MethodKind.card => 'Card',
+    _MethodKind.cash => 'Cash on delivery',
+  };
 
   IconData get icon => switch (this) {
-        _MethodKind.orangeMoney => Icons.smartphone,
-        _MethodKind.airtelMoney => Icons.smartphone,
-        _MethodKind.card => Icons.credit_card,
-        _MethodKind.cash => Icons.payments,
-      };
+    _MethodKind.orangeMoney => Icons.smartphone,
+    _MethodKind.airtelMoney => Icons.smartphone,
+    _MethodKind.card => Icons.credit_card,
+    _MethodKind.cash => Icons.payments,
+  };
 
   bool get needsNumber => this != _MethodKind.cash;
   bool get isCard => this == _MethodKind.card;
@@ -60,17 +60,21 @@ class _AddPaymentMethodScreenState extends State<AddPaymentMethodScreen> {
       sub = '•••• $last4';
     } else {
       // Mask the middle of the mobile-money number.
-      sub = raw.length >= 4 ? '${raw.substring(0, raw.length - 4)} *** **${raw.substring(raw.length - 2)}' : raw;
+      sub = raw.length >= 4
+          ? '${raw.substring(0, raw.length - 4)} *** **${raw.substring(raw.length - 2)}'
+          : raw;
     }
     AppState.instance.addPaymentMethod(
       PaymentMethod(icon: _kind.icon, label: _kind.label, sub: sub),
     );
     HapticFeedback.mediumImpact();
     Navigator.of(context).pop();
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text('${_kind.label} added'),
-      behavior: SnackBarBehavior.floating,
-    ));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('${_kind.label} added'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   @override
@@ -79,7 +83,10 @@ class _AddPaymentMethodScreenState extends State<AddPaymentMethodScreen> {
     final text = Theme.of(context).textTheme;
     return Scaffold(
       backgroundColor: scheme.surface,
-      appBar: AppBar(leading: const BackButton(), title: const Text('Add payment method')),
+      appBar: AppBar(
+        leading: const BackButton(),
+        title: const Text('Add payment method'),
+      ),
       body: Form(
         key: _formKey,
         child: ListView(
@@ -106,7 +113,9 @@ class _AddPaymentMethodScreenState extends State<AddPaymentMethodScreen> {
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 decoration: InputDecoration(
-                  labelText: _kind.isCard ? 'Card number' : 'Mobile money number',
+                  labelText: _kind.isCard
+                      ? 'Card number'
+                      : 'Mobile money number',
                   prefixIcon: Icon(_kind.icon),
                 ),
                 validator: (v) {

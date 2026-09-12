@@ -30,7 +30,10 @@ class _SelectLanguageScreenState extends State<SelectLanguageScreen> {
               // Detected city pill
               Center(
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: scheme.surfaceContainerLowest,
                     borderRadius: TastyRadii.fullRadius,
@@ -47,9 +50,11 @@ class _SelectLanguageScreenState extends State<SelectLanguageScreen> {
                 ),
               ),
               const SizedBox(height: TastySpacing.sectionGap),
-              Text('Choose Your\nLanguage',
-                  textAlign: TextAlign.center,
-                  style: text.displaySmall?.copyWith(height: 1.1)),
+              Text(
+                'Choose Your\nLanguage',
+                textAlign: TextAlign.center,
+                style: text.displaySmall?.copyWith(height: 1.1),
+              ),
               const SizedBox(height: 8),
               Text(
                 'Select the language you prefer for your TastyLife experience.',
@@ -78,7 +83,11 @@ class _SelectLanguageScreenState extends State<SelectLanguageScreen> {
                 icon: const SizedBox.shrink(),
                 label: const Row(
                   mainAxisAlignment: MainAxisAlignment.center,
-                  children: [Text('Continue'), SizedBox(width: 8), Icon(Icons.arrow_forward)],
+                  children: [
+                    Text('Continue'),
+                    SizedBox(width: 8),
+                    Icon(Icons.arrow_forward),
+                  ],
                 ),
                 style: FilledButton.styleFrom(
                   backgroundColor: scheme.primary,
@@ -109,7 +118,11 @@ const _languages = <_Lang>[
 ];
 
 class _LanguageTile extends StatelessWidget {
-  const _LanguageTile({required this.item, required this.selected, required this.onTap});
+  const _LanguageTile({
+    required this.item,
+    required this.selected,
+    required this.onTap,
+  });
   final _Lang item;
   final bool selected;
   final VoidCallback onTap;
@@ -140,8 +153,10 @@ class _LanguageTile extends StatelessWidget {
                 backgroundColor: scheme.primary.withValues(alpha: 0.14),
                 child: item.flag != null
                     ? Text(item.flag!, style: const TextStyle(fontSize: 22))
-                    : Text(item.name.substring(0, 2),
-                        style: text.titleSmall?.copyWith(color: scheme.primary)),
+                    : Text(
+                        item.name.substring(0, 2),
+                        style: text.titleSmall?.copyWith(color: scheme.primary),
+                      ),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -154,7 +169,8 @@ class _LanguageTile extends StatelessWidget {
                 ),
               ),
               Container(
-                width: 24, height: 24,
+                width: 24,
+                height: 24,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(
@@ -165,9 +181,11 @@ class _LanguageTile extends StatelessWidget {
                 alignment: Alignment.center,
                 child: selected
                     ? Container(
-                        width: 12, height: 12,
+                        width: 12,
+                        height: 12,
                         decoration: BoxDecoration(
-                          color: scheme.primary, shape: BoxShape.circle,
+                          color: scheme.primary,
+                          shape: BoxShape.circle,
                         ),
                       )
                     : null,

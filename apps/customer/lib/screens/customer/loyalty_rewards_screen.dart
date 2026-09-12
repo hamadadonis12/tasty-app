@@ -30,7 +30,8 @@ class _LoyaltyRewardsScreenState extends State<LoyaltyRewardsScreen> {
       sub: 'Includes fries and a drink.',
       cost: 2000,
       creditUsd: 8.00,
-      image: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=400&q=80',
+      image:
+          'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=400&q=80',
     ),
     _RewardData(
       id: 'pizza-credit',
@@ -38,7 +39,8 @@ class _LoyaltyRewardsScreenState extends State<LoyaltyRewardsScreen> {
       sub: 'Valid for dinner orders only.',
       cost: 3500,
       creditUsd: 15.00,
-      image: 'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=400&q=80',
+      image:
+          'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=400&q=80',
     ),
     _RewardData(
       id: 'sushi-platter',
@@ -46,7 +48,8 @@ class _LoyaltyRewardsScreenState extends State<LoyaltyRewardsScreen> {
       sub: 'From Sushi Lounge · 20 pieces',
       cost: 4500,
       creditUsd: 22.00,
-      image: 'https://images.unsplash.com/photo-1579871494447-9811cf80d66c?w=400&q=80',
+      image:
+          'https://images.unsplash.com/photo-1579871494447-9811cf80d66c?w=400&q=80',
     ),
     _RewardData(
       id: 'free-delivery-month',
@@ -54,7 +57,8 @@ class _LoyaltyRewardsScreenState extends State<LoyaltyRewardsScreen> {
       sub: 'Unlimited free delivery in May',
       cost: 6000,
       creditUsd: 30.00,
-      image: 'https://images.unsplash.com/photo-1574871786514-46e2eb6f4a9b?w=400&q=80',
+      image:
+          'https://images.unsplash.com/photo-1574871786514-46e2eb6f4a9b?w=400&q=80',
     ),
     _RewardData(
       id: 'birthday-cake',
@@ -62,7 +66,8 @@ class _LoyaltyRewardsScreenState extends State<LoyaltyRewardsScreen> {
       sub: 'Whole cake · serves 8',
       cost: 7500,
       creditUsd: 35.00,
-      image: 'https://images.unsplash.com/photo-1535141192574-5d4897c12636?w=400&q=80',
+      image:
+          'https://images.unsplash.com/photo-1535141192574-5d4897c12636?w=400&q=80',
     ),
   ];
 
@@ -71,34 +76,40 @@ class _LoyaltyRewardsScreenState extends State<LoyaltyRewardsScreen> {
       icon: Icons.delivery_dining,
       title: 'Free Delivery',
       sub: 'On all orders over \$30',
-      info: 'Every order over \$30 has its delivery fee waived automatically — no code, no minimum frequency. Stacks with promo codes.',
+      info:
+          'Every order over \$30 has its delivery fee waived automatically — no code, no minimum frequency. Stacks with promo codes.',
     ),
     _PerkData(
       icon: Icons.headset_mic,
       title: 'Priority Support',
       sub: '24/7 dedicated line',
-      info: 'Gold members get a dedicated support phone number (+243 89 *** **45). Average reply time: under 90 seconds.',
+      info:
+          'Gold members get a dedicated support phone number (+243 89 *** **45). Average reply time: under 90 seconds.',
     ),
     _PerkData(
       icon: Icons.cake,
       title: 'Birthday Treat',
       sub: 'Complimentary dessert',
-      info: 'On your birthday week, every order over \$15 gets a complimentary dessert chosen by the restaurant — at no charge.',
+      info:
+          'On your birthday week, every order over \$15 gets a complimentary dessert chosen by the restaurant — at no charge.',
     ),
     _PerkData(
       icon: Icons.star_rounded,
       title: 'Early Access',
       sub: 'To new menus & pop-ups',
-      info: 'Gold members see new restaurants and pop-up events 48 hours before the general public, and can pre-book limited seats.',
+      info:
+          'Gold members see new restaurants and pop-up events 48 hours before the general public, and can pre-book limited seats.',
     ),
   ];
 
   void _toast(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg),
-      behavior: SnackBarBehavior.floating,
-      duration: const Duration(seconds: 2),
-    ));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(msg),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
+      ),
+    );
   }
 
   void _onRedeem(_RewardData r) {
@@ -109,11 +120,15 @@ class _LoyaltyRewardsScreenState extends State<LoyaltyRewardsScreen> {
       return;
     }
     if (cart.loyaltyPoints < r.cost) {
-      _toast('You need ${r.cost - cart.loyaltyPoints} more points to redeem this.');
+      _toast(
+        'You need ${r.cost - cart.loyaltyPoints} more points to redeem this.',
+      );
       return;
     }
     cart.redeemReward(id: r.id, cost: r.cost, creditUsd: r.creditUsd);
-    _toast('Redeemed ${r.name} · \$${r.creditUsd.toStringAsFixed(0)} credit applied at checkout');
+    _toast(
+      'Redeemed ${r.name} · \$${r.creditUsd.toStringAsFixed(0)} credit applied at checkout',
+    );
   }
 
   void _showPerkInfo(_PerkData p) {
@@ -129,11 +144,18 @@ class _LoyaltyRewardsScreenState extends State<LoyaltyRewardsScreen> {
             Row(
               children: [
                 CircleAvatar(
-                  backgroundColor: Theme.of(ctx).colorScheme.primary.withValues(alpha: 0.12),
+                  backgroundColor: Theme.of(
+                    ctx,
+                  ).colorScheme.primary.withValues(alpha: 0.12),
                   child: Icon(p.icon, color: Theme.of(ctx).colorScheme.primary),
                 ),
                 const SizedBox(width: 12),
-                Expanded(child: Text(p.title, style: Theme.of(ctx).textTheme.titleLarge)),
+                Expanded(
+                  child: Text(
+                    p.title,
+                    style: Theme.of(ctx).textTheme.titleLarge,
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 12),
@@ -158,7 +180,10 @@ class _LoyaltyRewardsScreenState extends State<LoyaltyRewardsScreen> {
       backgroundColor: scheme.surface,
       appBar: AppBar(
         leading: const BackButton(),
-        title: Text('TastyLife', style: text.titleLarge?.copyWith(color: scheme.primary)),
+        title: Text(
+          'TastyLife',
+          style: text.titleLarge?.copyWith(color: scheme.primary),
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.notifications_none),
@@ -174,14 +199,19 @@ class _LoyaltyRewardsScreenState extends State<LoyaltyRewardsScreen> {
         builder: (context, _) {
           final points = CartController.instance.loyaltyPoints;
           final toNext = CartController.instance.pointsToNextTier;
-          final tierProgress = (points / CartController.loyaltyTierTarget).clamp(0.0, 1.0);
+          final tierProgress = (points / CartController.loyaltyTierTarget)
+              .clamp(0.0, 1.0);
           return ListView(
             padding: const EdgeInsets.all(TastySpacing.marginPage),
             children: [
               Text('Loyalty & Rewards', style: text.headlineSmall),
               const SizedBox(height: 4),
-              Text('Your journey to exquisite experiences.',
-                  style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+              Text(
+                'Your journey to exquisite experiences.',
+                style: text.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
               const SizedBox(height: TastySpacing.stackLg),
               // Tier card — live points + progress
               Container(
@@ -200,38 +230,60 @@ class _LoyaltyRewardsScreenState extends State<LoyaltyRewardsScreen> {
                   children: [
                     Row(
                       children: [
-                        Text('CURRENT TIER',
-                            style: text.labelSmall?.copyWith(
-                              color: Colors.white.withValues(alpha: 0.85),
-                              letterSpacing: 1.4,
-                            )),
+                        Text(
+                          'CURRENT TIER',
+                          style: text.labelSmall?.copyWith(
+                            color: Colors.white.withValues(alpha: 0.85),
+                            letterSpacing: 1.4,
+                          ),
+                        ),
                         const Spacer(),
                         Container(
-                          width: 28, height: 28,
+                          width: 28,
+                          height: 28,
                           decoration: BoxDecoration(
                             color: Colors.white.withValues(alpha: 0.18),
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.emoji_events, color: Colors.white, size: 16),
+                          child: const Icon(
+                            Icons.emoji_events,
+                            color: Colors.white,
+                            size: 16,
+                          ),
                         ),
                       ],
                     ),
-                    Text('Gold Member', style: text.headlineSmall?.copyWith(color: Colors.white)),
+                    Text(
+                      'Gold Member',
+                      style: text.headlineSmall?.copyWith(color: Colors.white),
+                    ),
                     const SizedBox(height: 10),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.baseline,
                       textBaseline: TextBaseline.alphabetic,
                       children: [
-                        Text(_formatPoints(points),
-                            style: text.displaySmall?.copyWith(
-                                color: Colors.white, fontWeight: FontWeight.w800)),
+                        Text(
+                          _formatPoints(points),
+                          style: text.displaySmall?.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
                         const SizedBox(width: 6),
-                        Text('pts',
-                            style: text.titleMedium?.copyWith(color: Colors.white.withValues(alpha: 0.9))),
+                        Text(
+                          'pts',
+                          style: text.titleMedium?.copyWith(
+                            color: Colors.white.withValues(alpha: 0.9),
+                          ),
+                        ),
                         const Spacer(),
                         Text(
-                          toNext == 0 ? 'Max tier reached!' : '${_formatPoints(toNext)} pts to Platinum',
-                          style: text.bodySmall?.copyWith(color: Colors.white.withValues(alpha: 0.85)),
+                          toNext == 0
+                              ? 'Max tier reached!'
+                              : '${_formatPoints(toNext)} pts to Platinum',
+                          style: text.bodySmall?.copyWith(
+                            color: Colors.white.withValues(alpha: 0.85),
+                          ),
                         ),
                       ],
                     ),
@@ -311,7 +363,10 @@ class _LoyaltyRewardsScreenState extends State<LoyaltyRewardsScreen> {
                     ),
                     const SizedBox(height: 10),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
                         color: scheme.surfaceContainerLowest,
                         borderRadius: TastyRadii.mdRadius,
@@ -465,11 +520,13 @@ class _Reward extends StatelessWidget {
           ClipRRect(
             borderRadius: TastyRadii.lgRadius,
             child: SizedBox(
-              width: 64, height: 64,
+              width: 64,
+              height: 64,
               child: Image.network(
                 data.image,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(color: scheme.surfaceContainer),
+                errorBuilder: (_, __, ___) =>
+                    Container(color: scheme.surfaceContainer),
               ),
             ),
           ),
@@ -480,7 +537,12 @@ class _Reward extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(data.name, style: text.titleSmall),
-                Text(data.sub, style: text.labelMedium, maxLines: 2, overflow: TextOverflow.ellipsis),
+                Text(
+                  data.sub,
+                  style: text.labelMedium,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ],
             ),
           ),
@@ -488,26 +550,30 @@ class _Reward extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text('${data.cost} pts',
-                  style: text.titleSmall?.copyWith(color: scheme.primary)),
+              Text(
+                '${data.cost} pts',
+                style: text.titleSmall?.copyWith(color: scheme.primary),
+              ),
               const SizedBox(height: 4),
               FilledButton(
                 onPressed: redeemed ? null : (canAfford ? onRedeem : onRedeem),
                 style: FilledButton.styleFrom(
                   backgroundColor: redeemed
                       ? TastyColors.success
-                      : (canAfford ? scheme.primary : scheme.surfaceContainerHigh),
+                      : (canAfford
+                            ? scheme.primary
+                            : scheme.surfaceContainerHigh),
                   foregroundColor: redeemed
                       ? Colors.white
-                      : (canAfford ? scheme.onPrimary : scheme.onSurfaceVariant),
+                      : (canAfford
+                            ? scheme.onPrimary
+                            : scheme.onSurfaceVariant),
                   minimumSize: const Size(96, 32),
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 child: Text(
-                  redeemed
-                      ? 'Redeemed'
-                      : (canAfford ? 'Redeem' : 'Need more'),
+                  redeemed ? 'Redeemed' : (canAfford ? 'Redeem' : 'Need more'),
                 ),
               ),
             ],

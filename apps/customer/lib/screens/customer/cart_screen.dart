@@ -51,7 +51,9 @@ class CartScreen extends StatelessWidget {
             // Clear the frosted app bar (status bar + toolbar) at the top.
             padding: EdgeInsets.fromLTRB(
               TastySpacing.marginPage,
-              MediaQuery.of(context).padding.top + kToolbarHeight + TastySpacing.stackMd,
+              MediaQuery.of(context).padding.top +
+                  kToolbarHeight +
+                  TastySpacing.stackMd,
               TastySpacing.marginPage,
               140,
             ),
@@ -71,33 +73,44 @@ class CartScreen extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.all(TastySpacing.marginPage),
                 child: FilledButton(
-                onPressed: () {
-                  HapticFeedback.mediumImpact();
-                  Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const CheckoutPaymentScreen()),
-                  );
-                },
-                style: FilledButton.styleFrom(
-                  backgroundColor: TastyColors.brandInk,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text('Checkout',
-                        style: text.titleSmall?.copyWith(color: Colors.white)),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: TastyColors.brandOrange,
-                        borderRadius: TastyRadii.fullRadius,
+                  onPressed: () {
+                    HapticFeedback.mediumImpact();
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const CheckoutPaymentScreen(),
                       ),
-                      child: Text('\$${cart.subtotal.toStringAsFixed(2)}',
-                          style: text.titleSmall?.copyWith(color: TastyColors.brandInk)),
-                    ),
-                  ],
+                    );
+                  },
+                  style: FilledButton.styleFrom(
+                    backgroundColor: TastyColors.brandInk,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        'Checkout',
+                        style: text.titleSmall?.copyWith(color: Colors.white),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: TastyColors.brandOrange,
+                          borderRadius: TastyRadii.fullRadius,
+                        ),
+                        child: Text(
+                          '\$${cart.subtotal.toStringAsFixed(2)}',
+                          style: text.titleSmall?.copyWith(
+                            color: TastyColors.brandInk,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -130,10 +143,13 @@ class _LineRow extends StatelessWidget {
           ClipRRect(
             borderRadius: TastyRadii.mdRadius,
             child: SizedBox(
-              width: 56, height: 56,
+              width: 56,
+              height: 56,
               child: Image.network(
-                item.image, fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(color: scheme.surfaceContainer),
+                item.image,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) =>
+                    Container(color: scheme.surfaceContainer),
               ),
             ),
           ),
@@ -144,11 +160,17 @@ class _LineRow extends StatelessWidget {
               children: [
                 Text(item.name, style: text.titleSmall),
                 if (item.modifier != null)
-                  Text(item.modifier!,
-                      style: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                  Text(
+                    item.modifier!,
+                    style: text.labelMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
                 const SizedBox(height: 4),
-                Text('\$${item.lineTotal.toStringAsFixed(2)}',
-                    style: text.titleSmall?.copyWith(color: scheme.primary)),
+                Text(
+                  '\$${item.lineTotal.toStringAsFixed(2)}',
+                  style: text.titleSmall?.copyWith(color: scheme.primary),
+                ),
               ],
             ),
           ),
@@ -163,7 +185,9 @@ class _LineRow extends StatelessWidget {
                 IconButton(
                   iconSize: 18,
                   visualDensity: VisualDensity.compact,
-                  icon: Icon(item.quantity == 1 ? Icons.delete_outline : Icons.remove),
+                  icon: Icon(
+                    item.quantity == 1 ? Icons.delete_outline : Icons.remove,
+                  ),
                   onPressed: () {
                     HapticFeedback.selectionClick();
                     cart.dec(index);
@@ -200,15 +224,24 @@ class _EmptyState extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 96, height: 96,
+              width: 96,
+              height: 96,
               decoration: BoxDecoration(
-                color: TastyColors.brandOrangeTint, shape: BoxShape.circle,
+                color: TastyColors.brandOrangeTint,
+                shape: BoxShape.circle,
               ),
-              child: Icon(Icons.shopping_bag_outlined, size: 44, color: TastyColors.brandOrangeDeep),
+              child: Icon(
+                Icons.shopping_bag_outlined,
+                size: 44,
+                color: TastyColors.brandOrangeDeep,
+              ),
             ),
             const SizedBox(height: TastySpacing.stackLg),
-            Text('Your bag is empty',
-                style: text.headlineSmall, textAlign: TextAlign.center),
+            Text(
+              'Your bag is empty',
+              style: text.headlineSmall,
+              textAlign: TextAlign.center,
+            ),
             const SizedBox(height: 8),
             Text(
               'Browse restaurants and tap a dish to add it here.',

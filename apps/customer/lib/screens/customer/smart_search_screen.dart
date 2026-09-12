@@ -62,20 +62,24 @@ class _SmartSearchScreenState extends State<SmartSearchScreen> {
         onError: (e) {
           if (!mounted) return;
           setState(() => _listening = false);
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text('Voice search unavailable: ${e.errorMsg}'),
-            behavior: SnackBarBehavior.floating,
-          ));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Voice search unavailable: ${e.errorMsg}'),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
         },
       );
     }
 
     if (!_speechAvailable) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Microphone or speech recognition is not available'),
-        behavior: SnackBarBehavior.floating,
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Microphone or speech recognition is not available'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
       return;
     }
 
@@ -92,7 +96,10 @@ class _SmartSearchScreenState extends State<SmartSearchScreen> {
           setState(() => _listening = false);
         }
       },
-      listenOptions: SpeechListenOptions(cancelOnError: true, partialResults: true),
+      listenOptions: SpeechListenOptions(
+        cancelOnError: true,
+        partialResults: true,
+      ),
     );
   }
 
@@ -107,7 +114,8 @@ class _SmartSearchScreenState extends State<SmartSearchScreen> {
     final q = _query.toLowerCase();
     final out = <_SearchHit>[];
     for (final r in RestaurantCatalog.all) {
-      final hay = '${r.name} ${r.cuisine} ${r.district} ${r.tags.join(' ')}'.toLowerCase();
+      final hay = '${r.name} ${r.cuisine} ${r.district} ${r.tags.join(' ')}'
+          .toLowerCase();
       if (hay.contains(q)) {
         out.add(_SearchHit.restaurant(r));
       }
@@ -153,8 +161,10 @@ class _SmartSearchScreenState extends State<SmartSearchScreen> {
             )
           else
             IconButton(
-              icon: Icon(_listening ? Icons.mic : Icons.mic_none,
-                  color: _listening ? scheme.primary : null),
+              icon: Icon(
+                _listening ? Icons.mic : Icons.mic_none,
+                color: _listening ? scheme.primary : null,
+              ),
               tooltip: _listening ? 'Listening…' : 'Voice search',
               onPressed: _toggleVoiceSearch,
             ),
@@ -162,11 +172,13 @@ class _SmartSearchScreenState extends State<SmartSearchScreen> {
         ],
       ),
       body: _query.isEmpty
-          ? _IdleState(onChipTap: (q) {
-              _ctrl.text = q;
-              _ctrl.selection = TextSelection.collapsed(offset: q.length);
-              _commitSearch(q);
-            })
+          ? _IdleState(
+              onChipTap: (q) {
+                _ctrl.text = q;
+                _ctrl.selection = TextSelection.collapsed(offset: q.length);
+                _commitSearch(q);
+              },
+            )
           : _ResultsList(hits: _hits),
     );
   }
@@ -175,7 +187,13 @@ class _SmartSearchScreenState extends State<SmartSearchScreen> {
 class _IdleState extends StatelessWidget {
   const _IdleState({required this.onChipTap});
   final ValueChanged<String> onChipTap;
-  static const _seededRecents = ['Poulet Moambe', 'Sushi', 'Pizza', 'Burger', 'Bissap'];
+  static const _seededRecents = [
+    'Poulet Moambe',
+    'Sushi',
+    'Pizza',
+    'Burger',
+    'Bissap',
+  ];
   static const _dietary = <(String, String)>[
     ('Vegetarian', '🥬'),
     ('Halal', '🌙'),
@@ -209,7 +227,8 @@ class _IdleState extends StatelessWidget {
             Text('Dietary preferences', style: text.titleSmall),
             const SizedBox(height: TastySpacing.stackSm),
             Wrap(
-              spacing: 8, runSpacing: 8,
+              spacing: 8,
+              runSpacing: 8,
               children: [
                 for (final d in _dietary)
                   FilterChip(
@@ -236,11 +255,15 @@ class _IdleState extends StatelessWidget {
                       // but tapping each chip pushes it forward, so the list
                       // self-curates over time. This button is a visible
                       // affordance even if it just shows a confirmation.
-                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                        content: Text('Recent searches refresh as you search'),
-                        behavior: SnackBarBehavior.floating,
-                        duration: Duration(seconds: 2),
-                      ));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Recent searches refresh as you search',
+                          ),
+                          behavior: SnackBarBehavior.floating,
+                          duration: Duration(seconds: 2),
+                        ),
+                      );
                     },
                     child: Text('Manage', style: text.labelMedium),
                   ),
@@ -248,7 +271,8 @@ class _IdleState extends StatelessWidget {
             ),
             const SizedBox(height: TastySpacing.stackSm),
             Wrap(
-              spacing: 8, runSpacing: 8,
+              spacing: 8,
+              runSpacing: 8,
               children: [
                 for (final r in recents)
                   ActionChip(
@@ -342,7 +366,8 @@ class _ResultTile extends StatelessWidget {
             // user can add the dish from the menu.
             Navigator.of(context).push(
               MaterialPageRoute(
-                builder: (_) => RestaurantDetailScreen(restaurant: hit.restaurant),
+                builder: (_) =>
+                    RestaurantDetailScreen(restaurant: hit.restaurant),
               ),
             );
           },
@@ -355,7 +380,9 @@ class _ResultTile extends StatelessWidget {
             child: Row(
               children: [
                 CircleAvatar(
-                  backgroundColor: scheme.primaryContainer.withValues(alpha: 0.18),
+                  backgroundColor: scheme.primaryContainer.withValues(
+                    alpha: 0.18,
+                  ),
                   child: Icon(
                     isRestaurant ? Icons.storefront : Icons.local_dining,
                     color: scheme.primary,
@@ -367,8 +394,12 @@ class _ResultTile extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(hit.title, style: text.titleSmall),
-                      Text(hit.subtitle,
-                          style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                      Text(
+                        hit.subtitle,
+                        style: text.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -377,13 +408,17 @@ class _ResultTile extends StatelessWidget {
                     children: [
                       Icon(Icons.star_rounded, size: 16, color: scheme.primary),
                       const SizedBox(width: 4),
-                      Text('${hit.restaurant.rating}',
-                          style: text.titleSmall?.copyWith(color: scheme.primary)),
+                      Text(
+                        '${hit.restaurant.rating}',
+                        style: text.titleSmall?.copyWith(color: scheme.primary),
+                      ),
                     ],
                   )
                 else
-                  Text('\$${hit.dish!.price.toStringAsFixed(2)}',
-                      style: text.titleSmall?.copyWith(color: scheme.primary)),
+                  Text(
+                    '\$${hit.dish!.price.toStringAsFixed(2)}',
+                    style: text.titleSmall?.copyWith(color: scheme.primary),
+                  ),
               ],
             ),
           ),
@@ -406,12 +441,17 @@ class _NoResults extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 88, height: 88,
+              width: 88,
+              height: 88,
               decoration: BoxDecoration(
                 color: scheme.surfaceContainer,
                 shape: BoxShape.circle,
               ),
-              child: Icon(Icons.search_off, size: 40, color: scheme.onSurfaceVariant),
+              child: Icon(
+                Icons.search_off,
+                size: 40,
+                color: scheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: TastySpacing.stackLg),
             Text('No matches', style: text.headlineSmall),

@@ -10,10 +10,12 @@ class PermissionsOnboardingScreen extends StatefulWidget {
   final VoidCallback? onContinue;
   final VoidCallback? onSkip;
   @override
-  State<PermissionsOnboardingScreen> createState() => _PermissionsOnboardingScreenState();
+  State<PermissionsOnboardingScreen> createState() =>
+      _PermissionsOnboardingScreenState();
 }
 
-class _PermissionsOnboardingScreenState extends State<PermissionsOnboardingScreen> {
+class _PermissionsOnboardingScreenState
+    extends State<PermissionsOnboardingScreen> {
   bool _location = true;
   bool _notifications = false;
 
@@ -35,61 +37,69 @@ class _PermissionsOnboardingScreenState extends State<PermissionsOnboardingScree
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-              const SizedBox(height: TastySpacing.stackLg),
-              // Circular hero "sticker"
-              Center(
-                child: Container(
-                  width: 220, height: 220,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFB7CFCB), // soft teal background
-                    shape: BoxShape.circle,
-                    boxShadow: TastyShadows.ambient,
-                  ),
-                  child: ClipOval(
-                    child: Image.network(
-                      'https://images.unsplash.com/photo-1568772585407-9361f9bf3a87?w=600&q=80',
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Icon(
-                        Icons.delivery_dining,
-                        color: scheme.primary, size: 96,
+                      const SizedBox(height: TastySpacing.stackLg),
+                      // Circular hero "sticker"
+                      Center(
+                        child: Container(
+                          width: 220,
+                          height: 220,
+                          decoration: BoxDecoration(
+                            color: const Color(
+                              0xFFB7CFCB,
+                            ), // soft teal background
+                            shape: BoxShape.circle,
+                            boxShadow: TastyShadows.ambient,
+                          ),
+                          child: ClipOval(
+                            child: Image.network(
+                              'https://images.unsplash.com/photo-1568772585407-9361f9bf3a87?w=600&q=80',
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Icon(
+                                Icons.delivery_dining,
+                                color: scheme.primary,
+                                size: 96,
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: TastySpacing.sectionGap),
-              Text('Precision Delivery',
-                  textAlign: TextAlign.center,
-                  style: text.headlineSmall),
-              const SizedBox(height: 8),
-              Text(
-                'To provide you with surgical ETA accuracy and real-time '
-                'culinary updates, we need a few permissions.',
-                textAlign: TextAlign.center,
-                style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
-              ),
-              const SizedBox(height: TastySpacing.sectionGap),
-              _PermissionTile(
-                icon: Icons.location_on,
-                title: 'Enable Location',
-                sub: 'For precise courier tracking',
-                value: _location,
-                onChanged: (v) {
-                  HapticFeedback.selectionClick();
-                  setState(() => _location = v);
-                },
-              ),
-              const SizedBox(height: 10),
-              _PermissionTile(
-                icon: Icons.notifications,
-                title: 'Stay Updated',
-                sub: 'Real-time order status',
-                value: _notifications,
-                onChanged: (v) {
-                  HapticFeedback.selectionClick();
-                  setState(() => _notifications = v);
-                },
-              ),
+                      const SizedBox(height: TastySpacing.sectionGap),
+                      Text(
+                        'Precision Delivery',
+                        textAlign: TextAlign.center,
+                        style: text.headlineSmall,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'To provide you with surgical ETA accuracy and real-time '
+                        'culinary updates, we need a few permissions.',
+                        textAlign: TextAlign.center,
+                        style: text.bodyLarge?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: TastySpacing.sectionGap),
+                      _PermissionTile(
+                        icon: Icons.location_on,
+                        title: 'Enable Location',
+                        sub: 'For precise courier tracking',
+                        value: _location,
+                        onChanged: (v) {
+                          HapticFeedback.selectionClick();
+                          setState(() => _location = v);
+                        },
+                      ),
+                      const SizedBox(height: 10),
+                      _PermissionTile(
+                        icon: Icons.notifications,
+                        title: 'Stay Updated',
+                        sub: 'Real-time order status',
+                        value: _notifications,
+                        onChanged: (v) {
+                          HapticFeedback.selectionClick();
+                          setState(() => _notifications = v);
+                        },
+                      ),
                       const SizedBox(height: TastySpacing.sectionGap),
                     ],
                   ),
@@ -107,7 +117,11 @@ class _PermissionsOnboardingScreenState extends State<PermissionsOnboardingScree
                 ),
                 child: const Row(
                   mainAxisAlignment: MainAxisAlignment.center,
-                  children: [Text('Continue'), SizedBox(width: 8), Icon(Icons.arrow_forward)],
+                  children: [
+                    Text('Continue'),
+                    SizedBox(width: 8),
+                    Icon(Icons.arrow_forward),
+                  ],
                 ),
               ),
               const SizedBox(height: 8),
@@ -125,8 +139,11 @@ class _PermissionsOnboardingScreenState extends State<PermissionsOnboardingScree
 
 class _PermissionTile extends StatelessWidget {
   const _PermissionTile({
-    required this.icon, required this.title, required this.sub,
-    required this.value, required this.onChanged,
+    required this.icon,
+    required this.title,
+    required this.sub,
+    required this.value,
+    required this.onChanged,
   });
   final IconData icon;
   final String title;
@@ -147,7 +164,8 @@ class _PermissionTile extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 40, height: 40,
+            width: 40,
+            height: 40,
             decoration: BoxDecoration(
               color: scheme.primary.withValues(alpha: 0.12),
               shape: BoxShape.circle,

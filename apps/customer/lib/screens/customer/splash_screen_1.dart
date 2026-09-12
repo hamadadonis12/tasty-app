@@ -68,8 +68,12 @@ class _SplashScreen1State extends State<SplashScreen1> {
               children: [
                 const TastyLifeLogo(size: 140),
                 const SizedBox(height: TastySpacing.stackLg),
-                Text('Kinshasa · Brazzaville',
-                    style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                Text(
+                  'Kinshasa · Brazzaville',
+                  style: text.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
               ],
             ),
           ),

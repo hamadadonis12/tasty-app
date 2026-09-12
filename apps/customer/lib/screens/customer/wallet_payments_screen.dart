@@ -30,9 +30,9 @@ class _WalletPaymentsScreenState extends State<WalletPaymentsScreen> {
     HapticFeedback.lightImpact();
     final methods = AppState.instance.paymentMethods;
     final method = methods[_selectedMethod.clamp(0, methods.length - 1)].label;
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => AddMoneyScreen(method: method)),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => AddMoneyScreen(method: method)));
   }
 
   @override
@@ -76,16 +76,24 @@ class _WalletPaymentsScreenState extends State<WalletPaymentsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('TASTY CREDIT',
-                        style: text.labelMedium?.copyWith(
-                          color: Colors.white.withValues(alpha: 0.85),
-                          letterSpacing: 1.6,
-                        )),
+                    Text(
+                      'TASTY CREDIT',
+                      style: text.labelMedium?.copyWith(
+                        color: Colors.white.withValues(alpha: 0.85),
+                        letterSpacing: 1.6,
+                      ),
+                    ),
                     const SizedBox(height: 8),
-                    Text(formatFc(s.balanceFc),
-                        style: text.displaySmall?.copyWith(color: Colors.white)),
-                    Text('≈ \$${s.balanceUsd.toStringAsFixed(2)}',
-                        style: text.bodyMedium?.copyWith(color: Colors.white.withValues(alpha: 0.8))),
+                    Text(
+                      formatFc(s.balanceFc),
+                      style: text.displaySmall?.copyWith(color: Colors.white),
+                    ),
+                    Text(
+                      '≈ \$${s.balanceUsd.toStringAsFixed(2)}',
+                      style: text.bodyMedium?.copyWith(
+                        color: Colors.white.withValues(alpha: 0.8),
+                      ),
+                    ),
                     const SizedBox(height: TastySpacing.stackMd),
                     Row(
                       children: [
@@ -104,15 +112,20 @@ class _WalletPaymentsScreenState extends State<WalletPaymentsScreen> {
                         Expanded(
                           child: OutlinedButton.icon(
                             icon: const Icon(Icons.send, color: Colors.white),
-                            label: const Text('Send', style: TextStyle(color: Colors.white)),
+                            label: const Text(
+                              'Send',
+                              style: TextStyle(color: Colors.white),
+                            ),
                             style: OutlinedButton.styleFrom(
-                              side: BorderSide(color: Colors.white.withValues(alpha: 0.6)),
+                              side: BorderSide(
+                                color: Colors.white.withValues(alpha: 0.6),
+                              ),
                             ),
                             onPressed: () => _push(const SendCreditScreen()),
                           ),
                         ),
                       ],
-                    )
+                    ),
                   ],
                 ),
               ),
@@ -164,8 +177,11 @@ class _WalletPaymentsScreenState extends State<WalletPaymentsScreen> {
 
 class _Method extends StatelessWidget {
   const _Method({
-    required this.icon, required this.label, required this.sub,
-    required this.selected, required this.onTap,
+    required this.icon,
+    required this.label,
+    required this.sub,
+    required this.selected,
+    required this.onTap,
   });
   final IconData icon;
   final String label;
@@ -188,7 +204,9 @@ class _Method extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: TastyRadii.lgRadius,
             border: Border.all(
-              color: selected ? scheme.primary : scheme.outlineVariant.withValues(alpha: 0.4),
+              color: selected
+                  ? scheme.primary
+                  : scheme.outlineVariant.withValues(alpha: 0.4),
               width: selected ? 2 : 1,
             ),
           ),
@@ -211,7 +229,8 @@ class _Method extends StatelessWidget {
               // Visible selection indicator that matches the surrounding
               // outline; replaces the deprecated `Radio.groupValue` API.
               Container(
-                width: 22, height: 22,
+                width: 22,
+                height: 22,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(
@@ -222,9 +241,11 @@ class _Method extends StatelessWidget {
                 alignment: Alignment.center,
                 child: selected
                     ? Container(
-                        width: 11, height: 11,
+                        width: 11,
+                        height: 11,
                         decoration: BoxDecoration(
-                          color: scheme.primary, shape: BoxShape.circle,
+                          color: scheme.primary,
+                          shape: BoxShape.circle,
                         ),
                       )
                     : null,
@@ -238,7 +259,12 @@ class _Method extends StatelessWidget {
 }
 
 class _Tx extends StatelessWidget {
-  const _Tx({required this.label, required this.amount, required this.sub, required this.positive});
+  const _Tx({
+    required this.label,
+    required this.amount,
+    required this.sub,
+    required this.positive,
+  });
   final String label;
   final String amount;
   final String sub;
@@ -257,7 +283,9 @@ class _Tx extends StatelessWidget {
                 : scheme.surfaceContainer,
             child: Icon(
               positive ? Icons.arrow_downward : Icons.arrow_upward,
-              color: positive ? TastyColors.onSuccessContainer : scheme.onSurfaceVariant,
+              color: positive
+                  ? TastyColors.onSuccessContainer
+                  : scheme.onSurfaceVariant,
               size: 18,
             ),
           ),
@@ -265,17 +293,21 @@ class _Tx extends StatelessWidget {
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [Text(label, style: text.titleSmall), Text(sub, style: text.bodySmall)],
+              children: [
+                Text(label, style: text.titleSmall),
+                Text(sub, style: text.bodySmall),
+              ],
             ),
           ),
-          Text(amount,
-              style: text.titleSmall?.copyWith(
-                color: positive ? TastyColors.success : scheme.onSurface,
-                fontWeight: FontWeight.w700,
-              )),
+          Text(
+            amount,
+            style: text.titleSmall?.copyWith(
+              color: positive ? TastyColors.success : scheme.onSurface,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
         ],
       ),
     );
   }
 }
-

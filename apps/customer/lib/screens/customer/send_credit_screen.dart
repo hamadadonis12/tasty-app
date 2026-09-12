@@ -32,21 +32,28 @@ class _SendCreditScreenState extends State<SendCreditScreen> {
       return;
     }
     final fc = int.parse(_amount.text.trim());
-    final ok = AppState.instance.sendCredit(fc: fc, recipient: _recipient.text.trim());
+    final ok = AppState.instance.sendCredit(
+      fc: fc,
+      recipient: _recipient.text.trim(),
+    );
     if (!ok) {
       HapticFeedback.heavyImpact();
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Not enough balance for this transfer'),
-        behavior: SnackBarBehavior.floating,
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Not enough balance for this transfer'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
       return;
     }
     HapticFeedback.mediumImpact();
     Navigator.of(context).pop();
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text('Sent ${formatFc(fc)} to ${_recipient.text.trim()}'),
-      behavior: SnackBarBehavior.floating,
-    ));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Sent ${formatFc(fc)} to ${_recipient.text.trim()}'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   @override
@@ -55,7 +62,10 @@ class _SendCreditScreenState extends State<SendCreditScreen> {
     final text = Theme.of(context).textTheme;
     return Scaffold(
       backgroundColor: scheme.surface,
-      appBar: AppBar(leading: const BackButton(), title: const Text('Send credit')),
+      appBar: AppBar(
+        leading: const BackButton(),
+        title: const Text('Send credit'),
+      ),
       body: ListenableBuilder(
         listenable: AppState.instance,
         builder: (context, _) {
@@ -77,8 +87,12 @@ class _SendCreditScreenState extends State<SendCreditScreen> {
                       const SizedBox(width: 12),
                       Text('Available balance', style: text.bodyMedium),
                       const Spacer(),
-                      Text(formatFc(balance),
-                          style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
+                      Text(
+                        formatFc(balance),
+                        style: text.titleSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -91,8 +105,9 @@ class _SendCreditScreenState extends State<SendCreditScreen> {
                     prefixIcon: Icon(Icons.person_outline),
                     hintText: '+243 …',
                   ),
-                  validator: (v) =>
-                      (v == null || v.trim().length < 8) ? 'Enter a valid phone number' : null,
+                  validator: (v) => (v == null || v.trim().length < 8)
+                      ? 'Enter a valid phone number'
+                      : null,
                 ),
                 const SizedBox(height: TastySpacing.stackMd),
                 TextFormField(

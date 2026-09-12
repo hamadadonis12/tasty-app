@@ -47,10 +47,14 @@ class _ProofOfDeliveryScreenState extends State<ProofOfDeliveryScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('ORDER #KE-8924',
-                            style: text.labelSmall?.copyWith(letterSpacing: 1.2)),
-                        Text(AppState.instance.addressLine,
-                            style: text.titleSmall),
+                        Text(
+                          'ORDER #KE-8924',
+                          style: text.labelSmall?.copyWith(letterSpacing: 1.2),
+                        ),
+                        Text(
+                          AppState.instance.addressLine,
+                          style: text.titleSmall,
+                        ),
                       ],
                     ),
                   ),
@@ -75,13 +79,17 @@ class _ProofOfDeliveryScreenState extends State<ProofOfDeliveryScreen> {
                       Image.network(
                         'https://images.unsplash.com/photo-1607853202273-797f1c22a38e?w=900&q=80',
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Container(color: Colors.grey.shade900),
+                        errorBuilder: (_, __, ___) =>
+                            Container(color: Colors.grey.shade900),
                       ),
                       Positioned(
                         top: 12,
                         left: 12,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
                             color: scheme.primaryContainer,
                             borderRadius: TastyRadii.fullRadius,
@@ -90,15 +98,21 @@ class _ProofOfDeliveryScreenState extends State<ProofOfDeliveryScreen> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Container(
-                                width: 6, height: 6,
-                                decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                                width: 6,
+                                height: 6,
+                                decoration: const BoxDecoration(
+                                  color: Colors.white,
+                                  shape: BoxShape.circle,
+                                ),
                               ),
                               const SizedBox(width: 6),
-                              Text('Photo Mode Active',
-                                  style: text.labelSmall?.copyWith(
-                                    color: scheme.onPrimaryContainer,
-                                    fontWeight: FontWeight.w700,
-                                  )),
+                              Text(
+                                'Photo Mode Active',
+                                style: text.labelSmall?.copyWith(
+                                  color: scheme.onPrimaryContainer,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -114,7 +128,10 @@ class _ProofOfDeliveryScreenState extends State<ProofOfDeliveryScreen> {
                             decoration: BoxDecoration(
                               color: Colors.white,
                               shape: BoxShape.circle,
-                              border: Border.all(color: Colors.white.withValues(alpha: 0.6), width: 4),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.6),
+                                width: 4,
+                              ),
                               boxShadow: TastyShadows.glow,
                             ),
                           ),
@@ -128,9 +145,23 @@ class _ProofOfDeliveryScreenState extends State<ProofOfDeliveryScreen> {
             const SizedBox(height: TastySpacing.gutterCard),
             Row(
               children: [
-                Expanded(child: _ModeCard(icon: Icons.draw, label: 'Customer Signature', selected: _mode == 1, onTap: () => setState(() => _mode = 1))),
+                Expanded(
+                  child: _ModeCard(
+                    icon: Icons.draw,
+                    label: 'Customer Signature',
+                    selected: _mode == 1,
+                    onTap: () => setState(() => _mode = 1),
+                  ),
+                ),
                 const SizedBox(width: 10),
-                Expanded(child: _ModeCard(icon: Icons.security, label: 'Left with Security', selected: _mode == 2, onTap: () => setState(() => _mode = 2))),
+                Expanded(
+                  child: _ModeCard(
+                    icon: Icons.security,
+                    label: 'Left with Security',
+                    selected: _mode == 2,
+                    onTap: () => setState(() => _mode = 2),
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: TastySpacing.gutterCard),
@@ -153,7 +184,9 @@ class _ProofOfDeliveryScreenState extends State<ProofOfDeliveryScreen> {
                 // Delivery completed → graduate the order to history.
                 CartController.instance.markActiveOrderReceived();
                 Navigator.of(context).pushReplacement(
-                  MaterialPageRoute(builder: (_) => const RateExperienceScreen()),
+                  MaterialPageRoute(
+                    builder: (_) => const RateExperienceScreen(),
+                  ),
                 );
               },
             ),
@@ -165,7 +198,12 @@ class _ProofOfDeliveryScreenState extends State<ProofOfDeliveryScreen> {
 }
 
 class _ModeCard extends StatelessWidget {
-  const _ModeCard({required this.icon, required this.label, required this.selected, required this.onTap});
+  const _ModeCard({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
   final IconData icon;
   final String label;
   final bool selected;
@@ -176,7 +214,9 @@ class _ModeCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     return Material(
-      color: selected ? scheme.primaryContainer.withValues(alpha: 0.15) : scheme.surfaceContainerLowest,
+      color: selected
+          ? scheme.primaryContainer.withValues(alpha: 0.15)
+          : scheme.surfaceContainerLowest,
       borderRadius: TastyRadii.xlRadius,
       child: InkWell(
         borderRadius: TastyRadii.xlRadius,
@@ -186,13 +226,18 @@ class _ModeCard extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: TastyRadii.xlRadius,
             border: Border.all(
-              color: selected ? scheme.primary : scheme.outlineVariant.withValues(alpha: 0.4),
+              color: selected
+                  ? scheme.primary
+                  : scheme.outlineVariant.withValues(alpha: 0.4),
               width: selected ? 2 : 1,
             ),
           ),
           child: Column(
             children: [
-              Icon(icon, color: selected ? scheme.primary : scheme.onSurfaceVariant),
+              Icon(
+                icon,
+                color: selected ? scheme.primary : scheme.onSurfaceVariant,
+              ),
               const SizedBox(height: 6),
               Text(label, textAlign: TextAlign.center, style: text.labelMedium),
             ],

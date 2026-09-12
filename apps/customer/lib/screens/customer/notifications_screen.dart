@@ -84,7 +84,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           earlierItems.sort(byNewest);
 
           return ListView(
-            padding: const EdgeInsets.symmetric(horizontal: TastySpacing.marginPage),
+            padding: const EdgeInsets.symmetric(
+              horizontal: TastySpacing.marginPage,
+            ),
             children: [
               _SectionLabel('TODAY'),
               if (todayItems.isEmpty)
@@ -142,13 +144,20 @@ class _SectionLabel extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(0, TastySpacing.stackMd, 0, TastySpacing.stackSm),
-      child: Text(label,
-          style: text.labelSmall?.copyWith(
-            color: scheme.onSurfaceVariant,
-            letterSpacing: 1.4,
-            fontWeight: FontWeight.w700,
-          )),
+      padding: const EdgeInsets.fromLTRB(
+        0,
+        TastySpacing.stackMd,
+        0,
+        TastySpacing.stackSm,
+      ),
+      child: Text(
+        label,
+        style: text.labelSmall?.copyWith(
+          color: scheme.onSurfaceVariant,
+          letterSpacing: 1.4,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
     );
   }
 }
@@ -185,11 +194,7 @@ class _EmptyNote extends StatelessWidget {
 }
 
 class _Item extends StatelessWidget {
-  const _Item({
-    required this.event,
-    required this.unread,
-    required this.onTap,
-  });
+  const _Item({required this.event, required this.unread, required this.onTap});
   final NotificationEvent event;
   final bool unread;
   final VoidCallback onTap;
@@ -198,7 +203,10 @@ class _Item extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final icon = IconData(event.iconCodePoint, fontFamily: event.iconFontFamily);
+    final icon = IconData(
+      event.iconCodePoint,
+      fontFamily: event.iconFontFamily,
+    );
     final isOrder = event.isOrderEvent;
     return Container(
       decoration: BoxDecoration(
@@ -238,7 +246,9 @@ class _Item extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         _formatRelativeTime(event.timestamp),
-                        style: text.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+                        style: text.labelSmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
                     ],
                   ),
@@ -247,7 +257,10 @@ class _Item extends StatelessWidget {
                   Container(
                     width: 8,
                     height: 8,
-                    decoration: BoxDecoration(color: scheme.primary, shape: BoxShape.circle),
+                    decoration: BoxDecoration(
+                      color: scheme.primary,
+                      shape: BoxShape.circle,
+                    ),
                   ),
               ],
             ),

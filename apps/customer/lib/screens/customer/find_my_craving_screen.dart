@@ -42,15 +42,18 @@ class _FindMyCravingScreenState extends State<FindMyCravingScreen> {
     final selectedLower = _selected.map((s) => s.toLowerCase()).toList();
     final out = <_Recommendation>[];
     for (final r in RestaurantCatalog.all) {
-      final hay = '${r.cuisine} ${r.tags.join(' ')} ${r.district}'.toLowerCase();
+      final hay = '${r.cuisine} ${r.tags.join(' ')} ${r.district}'
+          .toLowerCase();
       final matches = selectedLower.where(hay.contains).toList();
       if (matches.isNotEmpty || _selected.isEmpty) {
-        out.add(_Recommendation(
-          restaurant: r,
-          reason: _selected.isEmpty
-              ? 'Top rated in ${r.district} · ${r.etaRange}'
-              : 'Matches your ${matches.join(", ")} mood · ${r.etaRange}',
-        ));
+        out.add(
+          _Recommendation(
+            restaurant: r,
+            reason: _selected.isEmpty
+                ? 'Top rated in ${r.district} · ${r.etaRange}'
+                : 'Matches your ${matches.join(", ")} mood · ${r.etaRange}',
+          ),
+        );
       }
     }
     out.sort((a, b) => b.restaurant.rating.compareTo(a.restaurant.rating));
@@ -95,15 +98,19 @@ class _FindMyCravingScreenState extends State<FindMyCravingScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Not sure what to eat?',
-                          style: text.titleMedium?.copyWith(
-                            color: scheme.onPrimaryContainer,
-                            fontWeight: FontWeight.bold,
-                          )),
+                      Text(
+                        'Not sure what to eat?',
+                        style: text.titleMedium?.copyWith(
+                          color: scheme.onPrimaryContainer,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                       const SizedBox(height: 4),
                       Text(
                         'Pick a few moods and our AI will surface what fits you tonight.',
-                        style: text.bodySmall?.copyWith(color: scheme.onPrimaryContainer),
+                        style: text.bodySmall?.copyWith(
+                          color: scheme.onPrimaryContainer,
+                        ),
                       ),
                     ],
                   ),
@@ -160,7 +167,9 @@ class _FindMyCravingScreenState extends State<FindMyCravingScreen> {
                 child: Center(
                   child: Text(
                     'Try selecting different moods.',
-                    style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                    style: text.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
               )
@@ -197,9 +206,12 @@ class _RecCard extends StatelessWidget {
         borderRadius: TastyRadii.xlRadius,
         onTap: () {
           HapticFeedback.selectionClick();
-          Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => RestaurantDetailScreen(restaurant: rec.restaurant),
-          ));
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) =>
+                  RestaurantDetailScreen(restaurant: rec.restaurant),
+            ),
+          );
         },
         child: Padding(
           padding: const EdgeInsets.all(12),
@@ -213,7 +225,8 @@ class _RecCard extends StatelessWidget {
                   child: Image.network(
                     rec.restaurant.heroImage,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(color: scheme.surfaceContainer),
+                    errorBuilder: (_, __, ___) =>
+                        Container(color: scheme.surfaceContainer),
                   ),
                 ),
               ),
@@ -225,21 +238,40 @@ class _RecCard extends StatelessWidget {
                     Row(
                       children: [
                         Expanded(
-                          child: Text(rec.restaurant.name,
-                              style: text.titleSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          child: Text(
+                            rec.restaurant.name,
+                            style: text.titleSmall,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                        Icon(Icons.star_rounded, size: 16, color: scheme.primary),
+                        Icon(
+                          Icons.star_rounded,
+                          size: 16,
+                          color: scheme.primary,
+                        ),
                         const SizedBox(width: 2),
-                        Text('${rec.restaurant.rating}',
-                            style: text.labelMedium?.copyWith(color: scheme.primary)),
+                        Text(
+                          '${rec.restaurant.rating}',
+                          style: text.labelMedium?.copyWith(
+                            color: scheme.primary,
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 2),
-                    Text(rec.restaurant.cuisine,
-                        style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                    Text(
+                      rec.restaurant.cuisine,
+                      style: text.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
                     const SizedBox(height: 6),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
                         color: scheme.primaryContainer.withValues(alpha: 0.6),
                         borderRadius: TastyRadii.fullRadius,

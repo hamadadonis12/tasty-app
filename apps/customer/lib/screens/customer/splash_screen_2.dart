@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 class SplashScreen2 extends StatelessWidget {
   const SplashScreen2({super.key, this.onContinue, this.onSignIn});
   final VoidCallback? onContinue;
+
   /// "I already have an account" tap — used by the production OnboardingFlow
   /// to skip the full sign-up chain and drop returning users on Home directly.
   final VoidCallback? onSignIn;
@@ -23,14 +24,19 @@ class SplashScreen2 extends StatelessWidget {
           Image.network(
             'https://images.unsplash.com/photo-1467003909585-2f8a72700288?w=1400&q=85',
             fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => Container(color: scheme.surfaceContainer),
+            errorBuilder: (_, __, ___) =>
+                Container(color: scheme.surfaceContainer),
           ),
           const DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [Color(0x66000000), Color(0x00000000), Color(0xEE000000)],
+                colors: [
+                  Color(0x66000000),
+                  Color(0x00000000),
+                  Color(0xEE000000),
+                ],
                 stops: [0, 0.4, 1],
               ),
             ),
@@ -50,21 +56,34 @@ class SplashScreen2 extends StatelessWidget {
                           color: scheme.primary,
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(Icons.restaurant_menu, color: scheme.onPrimary, size: 18),
+                        child: Icon(
+                          Icons.restaurant_menu,
+                          color: scheme.onPrimary,
+                          size: 18,
+                        ),
                       ),
                       const SizedBox(width: 10),
-                      Text('TastyLife',
-                          style: text.titleLarge?.copyWith(color: Colors.white)),
+                      Text(
+                        'TastyLife',
+                        style: text.titleLarge?.copyWith(color: Colors.white),
+                      ),
                     ],
                   ),
                   const Spacer(),
-                  Text('The taste of Kinshasa,\ndelivered.',
-                      style: text.displayMedium?.copyWith(color: Colors.white, height: 1.05)),
+                  Text(
+                    'The taste of Kinshasa,\ndelivered.',
+                    style: text.displayMedium?.copyWith(
+                      color: Colors.white,
+                      height: 1.05,
+                    ),
+                  ),
                   const SizedBox(height: TastySpacing.stackMd),
                   Text(
                     'Premium local kitchens, brutally honest ETAs, drivers '
                     'you know by name.',
-                    style: text.bodyLarge?.copyWith(color: Colors.white.withValues(alpha: 0.85)),
+                    style: text.bodyLarge?.copyWith(
+                      color: Colors.white.withValues(alpha: 0.85),
+                    ),
                   ),
                   const SizedBox(height: TastySpacing.stackLg),
                   FilledButton(
@@ -78,8 +97,10 @@ class SplashScreen2 extends StatelessWidget {
                   const SizedBox(height: TastySpacing.stackSm),
                   TextButton(
                     onPressed: () => (onSignIn ?? onContinue)?.call(),
-                    child: Text('I already have an account',
-                        style: text.labelLarge?.copyWith(color: Colors.white)),
+                    child: Text(
+                      'I already have an account',
+                      style: text.labelLarge?.copyWith(color: Colors.white),
+                    ),
                   ),
                 ],
               ),

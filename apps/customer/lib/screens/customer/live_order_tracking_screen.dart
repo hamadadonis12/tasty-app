@@ -48,7 +48,8 @@ enum DeliveryStage {
 class LiveOrderTrackingScreen extends StatefulWidget {
   const LiveOrderTrackingScreen({super.key});
   @override
-  State<LiveOrderTrackingScreen> createState() => _LiveOrderTrackingScreenState();
+  State<LiveOrderTrackingScreen> createState() =>
+      _LiveOrderTrackingScreenState();
 }
 
 class _LiveOrderTrackingScreenState extends State<LiveOrderTrackingScreen> {
@@ -98,11 +99,11 @@ class _LiveOrderTrackingScreenState extends State<LiveOrderTrackingScreen> {
 
   // --- Street Path Vertices (Alignment Space) ---
   final List<Alignment> _routePoints = const [
-    Alignment(0.0, -0.55),   // Restaurant (top center)
-    Alignment(-0.45, -0.3),  // Street turn 1
-    Alignment(0.35, -0.05),  // Street turn 2
-    Alignment(-0.25, 0.25),  // Street turn 3
-    Alignment(0.0, 0.55),    // Customer Home (bottom center)
+    Alignment(0.0, -0.55), // Restaurant (top center)
+    Alignment(-0.45, -0.3), // Street turn 1
+    Alignment(0.35, -0.05), // Street turn 2
+    Alignment(-0.25, 0.25), // Street turn 3
+    Alignment(0.0, 0.55), // Customer Home (bottom center)
   ];
 
   @override
@@ -126,17 +127,32 @@ class _LiveOrderTrackingScreenState extends State<LiveOrderTrackingScreen> {
     final d = order?.driverName ?? 'your driver';
     switch (stage) {
       case 'placed':
-        _triggerNotification('Order Placed!', '$r is confirming your order.', Icons.receipt_long);
+        _triggerNotification(
+          'Order Placed!',
+          '$r is confirming your order.',
+          Icons.receipt_long,
+        );
         break;
       case 'preparing':
-        _triggerNotification('Preparing Order!', 'Chef is starting on your hot meal.', Icons.restaurant_menu);
+        _triggerNotification(
+          'Preparing Order!',
+          'Chef is starting on your hot meal.',
+          Icons.restaurant_menu,
+        );
         break;
       case 'outForDelivery':
-        _triggerNotification('Rider on the Way!', '$d is bringing your food.', Icons.pedal_bike);
+        _triggerNotification(
+          'Rider on the Way!',
+          '$d is bringing your food.',
+          Icons.pedal_bike,
+        );
         break;
       case 'arrived':
-        _triggerNotification('Driver Arrived!',
-            '$d is outside with your order! PIN: ${order?.verificationPin ?? "8427"}', Icons.pin_drop);
+        _triggerNotification(
+          'Driver Arrived!',
+          '$d is outside with your order! PIN: ${order?.verificationPin ?? "8427"}',
+          Icons.pin_drop,
+        );
         break;
     }
   }
@@ -159,7 +175,7 @@ class _LiveOrderTrackingScreenState extends State<LiveOrderTrackingScreen> {
       _showNotification = true;
     });
     HapticFeedback.heavyImpact();
-    
+
     // Auto-dismiss after 4 seconds
     Timer(const Duration(seconds: 4), () {
       if (mounted) {
@@ -238,7 +254,11 @@ class _LiveOrderTrackingScreenState extends State<LiveOrderTrackingScreen> {
     final int index = scaledProgress.floor();
     final double segmentProgress = scaledProgress - index;
 
-    return Alignment.lerp(_routePoints[index], _routePoints[index + 1], segmentProgress)!;
+    return Alignment.lerp(
+      _routePoints[index],
+      _routePoints[index + 1],
+      segmentProgress,
+    )!;
   }
 
   // --- ETA Minute calculation ---
@@ -260,444 +280,562 @@ class _LiveOrderTrackingScreenState extends State<LiveOrderTrackingScreen> {
     return ListenableBuilder(
       listenable: CartController.instance,
       builder: (context, _) => Scaffold(
-      backgroundColor: scheme.surface,
-      body: SafeArea(
-        child: Stack(
-          children: [
-            Column(
-              children: [
-                // ---------- Top bar ----------
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: TastySpacing.marginPage, vertical: 8),
-                  child: Row(
-                    children: [
-                      IconButton(
-                        onPressed: () => Navigator.maybePop(context),
-                        icon: const Icon(Icons.arrow_back),
-                      ),
-                      Expanded(
-                        child: Column(
-                          children: [
-                            Text(
-                              'ORDER #${_order?.orderId ?? "TL-DEMO"}',
-                              style: text.labelSmall?.copyWith(letterSpacing: 1.4),
-                            ),
-                            Text(
-                              _stage == DeliveryStage.arrived ? 'Rider Arrived!' : 'Arriving Soon',
-                              style: text.titleMedium?.copyWith(
-                                color: _stage == DeliveryStage.arrived ? TastyColors.success : scheme.primary,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
+        backgroundColor: scheme.surface,
+        body: SafeArea(
+          child: Stack(
+            children: [
+              Column(
+                children: [
+                  // ---------- Top bar ----------
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: TastySpacing.marginPage,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      children: [
+                        IconButton(
+                          onPressed: () => Navigator.maybePop(context),
+                          icon: const Icon(Icons.arrow_back),
                         ),
-                      ),
-                      IconButton(
-                        onPressed: () {
-                          HapticFeedback.lightImpact();
-                          _triggerNotification(
-                            'Need Help?',
-                            'TastyLife Customer Care hotline is active.',
-                            Icons.contact_support,
-                          );
-                        },
-                        icon: const Icon(Icons.help_outline),
-                      ),
-                    ],
+                        Expanded(
+                          child: Column(
+                            children: [
+                              Text(
+                                'ORDER #${_order?.orderId ?? "TL-DEMO"}',
+                                style: text.labelSmall?.copyWith(
+                                  letterSpacing: 1.4,
+                                ),
+                              ),
+                              Text(
+                                _stage == DeliveryStage.arrived
+                                    ? 'Rider Arrived!'
+                                    : 'Arriving Soon',
+                                style: text.titleMedium?.copyWith(
+                                  color: _stage == DeliveryStage.arrived
+                                      ? TastyColors.success
+                                      : scheme.primary,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () {
+                            HapticFeedback.lightImpact();
+                            _triggerNotification(
+                              'Need Help?',
+                              'TastyLife Customer Care hotline is active.',
+                              Icons.contact_support,
+                            );
+                          },
+                          icon: const Icon(Icons.help_outline),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                
-                // ---------- Map / Path Simulation Viewport ----------
-                Expanded(
-                  child: Stack(
-                    children: [
-                      // Grid & Street Vector Paint background
-                      Positioned.fill(
-                        child: CustomPaint(
-                          painter: StreetGridPainter(
-                            scheme: scheme,
-                            progress: _simProgress,
-                            stage: _stage,
+
+                  // ---------- Map / Path Simulation Viewport ----------
+                  Expanded(
+                    child: Stack(
+                      children: [
+                        // Grid & Street Vector Paint background
+                        Positioned.fill(
+                          child: CustomPaint(
+                            painter: StreetGridPainter(
+                              scheme: scheme,
+                              progress: _simProgress,
+                              stage: _stage,
+                            ),
                           ),
                         ),
-                      ),
-                      
-                      // Pulse effect on Restaurant
-                      _buildPulsingAura(_routePoints.first, scheme.primaryContainer, 40),
 
-                      // Restaurant static marker pin
-                      Align(
-                        alignment: _routePoints.first,
-                        child: Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: scheme.surfaceContainerLowest,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: scheme.primary, width: 2),
-                            boxShadow: TastyShadows.ambient,
-                          ),
-                          child: Icon(Icons.restaurant, color: scheme.primary, size: 20),
+                        // Pulse effect on Restaurant
+                        _buildPulsingAura(
+                          _routePoints.first,
+                          scheme.primaryContainer,
+                          40,
                         ),
-                      ),
 
-                      // Pulse effect on Customer Home
-                      _buildPulsingAura(_routePoints.last, Colors.orangeAccent, 40),
-
-                      // Customer Home static marker pin
-                      Align(
-                        alignment: _routePoints.last,
-                        child: Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: scheme.surfaceContainerLowest,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.orangeAccent, width: 2),
-                            boxShadow: TastyShadows.ambient,
-                          ),
-                          child: const Icon(Icons.home, color: Colors.orangeAccent, size: 22),
-                        ),
-                      ),
-
-                      // Driver Approaching overlay pill badge
-                      if (_stage == DeliveryStage.outForDelivery)
-                        Positioned(
-                          top: 16,
-                          left: 0,
-                          right: 0,
-                          child: Center(
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                              decoration: BoxDecoration(
-                                color: scheme.primaryContainer,
-                                borderRadius: TastyRadii.fullRadius,
-                                boxShadow: TastyShadows.glow,
+                        // Restaurant static marker pin
+                        Align(
+                          alignment: _routePoints.first,
+                          child: Container(
+                            width: 48,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              color: scheme.surfaceContainerLowest,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: scheme.primary,
+                                width: 2,
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.pedal_bike, color: scheme.onPrimaryContainer, size: 18),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    'Driver is approaching',
-                                    style: text.labelLarge?.copyWith(
+                              boxShadow: TastyShadows.ambient,
+                            ),
+                            child: Icon(
+                              Icons.restaurant,
+                              color: scheme.primary,
+                              size: 20,
+                            ),
+                          ),
+                        ),
+
+                        // Pulse effect on Customer Home
+                        _buildPulsingAura(
+                          _routePoints.last,
+                          Colors.orangeAccent,
+                          40,
+                        ),
+
+                        // Customer Home static marker pin
+                        Align(
+                          alignment: _routePoints.last,
+                          child: Container(
+                            width: 48,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              color: scheme.surfaceContainerLowest,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Colors.orangeAccent,
+                                width: 2,
+                              ),
+                              boxShadow: TastyShadows.ambient,
+                            ),
+                            child: const Icon(
+                              Icons.home,
+                              color: Colors.orangeAccent,
+                              size: 22,
+                            ),
+                          ),
+                        ),
+
+                        // Driver Approaching overlay pill badge
+                        if (_stage == DeliveryStage.outForDelivery)
+                          Positioned(
+                            top: 16,
+                            left: 0,
+                            right: 0,
+                            child: Center(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: scheme.primaryContainer,
+                                  borderRadius: TastyRadii.fullRadius,
+                                  boxShadow: TastyShadows.glow,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.pedal_bike,
                                       color: scheme.onPrimaryContainer,
-                                      fontWeight: FontWeight.w700,
+                                      size: 18,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      'Driver is approaching',
+                                      style: text.labelLarge?.copyWith(
+                                        color: scheme.onPrimaryContainer,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+
+                        // Driver Bike animated pin with distance bubble
+                        Align(
+                          alignment: _interpolateDriverPosition(),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 52,
+                                height: 52,
+                                decoration: BoxDecoration(
+                                  color: scheme.primary,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: Colors.white,
+                                    width: 2,
+                                  ),
+                                  boxShadow: TastyShadows.glow,
+                                ),
+                                child: Icon(
+                                  Icons.pedal_bike,
+                                  color: scheme.onPrimary,
+                                  size: 24,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: scheme.surfaceContainerLowest,
+                                  borderRadius: TastyRadii.fullRadius,
+                                  boxShadow: TastyShadows.ambient,
+                                ),
+                                child: Text(
+                                  _stage == DeliveryStage.arrived
+                                      ? 'Arrived'
+                                      : '$_minutesRemaining min',
+                                  style: text.labelMedium?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    color: scheme.primary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  // ---------- Status / Driver Card / Customer Action Container ----------
+                  Container(
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerLowest,
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(TastyRadii.xxl),
+                      ),
+                      boxShadow: TastyShadows.sheet,
+                    ),
+                    padding: const EdgeInsets.all(TastySpacing.gutterCard),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // ETA Details
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    _stage.label,
+                                    style: text.labelMedium?.copyWith(
+                                      color: _stage == DeliveryStage.arrived
+                                          ? TastyColors.success
+                                          : scheme.primary,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  AnimatedSwitcher(
+                                    duration: TastyMotion.durationMd,
+                                    transitionBuilder: (child, anim) =>
+                                        SlideTransition(
+                                          position: Tween<Offset>(
+                                            begin: const Offset(0, 0.35),
+                                            end: Offset.zero,
+                                          ).animate(anim),
+                                          child: FadeTransition(
+                                            opacity: anim,
+                                            child: child,
+                                          ),
+                                        ),
+                                    child: Text(
+                                      _stage == DeliveryStage.arrived
+                                          ? 'Here Now!'
+                                          : '$_minutesRemaining min',
+                                      key: ValueKey(
+                                        _minutesRemaining + _stage.index,
+                                      ),
+                                      style: text.displayLarge?.copyWith(
+                                        fontSize: 40,
+                                        color: scheme.primary,
+                                        fontWeight: FontWeight.w800,
+                                      ),
                                     ),
                                   ),
                                 ],
                               ),
                             ),
-                          ),
-                        ),
-
-                      // Driver Bike animated pin with distance bubble
-                      Align(
-                        alignment: _interpolateDriverPosition(),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
                             Container(
-                              width: 52,
-                              height: 52,
-                              decoration: BoxDecoration(
-                                color: scheme.primary,
-                                shape: BoxShape.circle,
-                                border: Border.all(color: Colors.white, width: 2),
-                                boxShadow: TastyShadows.glow,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
                               ),
-                              child: Icon(Icons.pedal_bike, color: scheme.onPrimary, size: 24),
-                            ),
-                            const SizedBox(height: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                               decoration: BoxDecoration(
-                                color: scheme.surfaceContainerLowest,
+                                color: _stage == DeliveryStage.arrived
+                                    ? TastyColors.successContainer
+                                    : TastyColors.successContainer,
                                 borderRadius: TastyRadii.fullRadius,
-                                boxShadow: TastyShadows.ambient,
                               ),
                               child: Text(
                                 _stage == DeliveryStage.arrived
                                     ? 'Arrived'
-                                    : '$_minutesRemaining min',
+                                    : 'On time',
                                 style: text.labelMedium?.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                  color: scheme.primary,
+                                  color: TastyColors.onSuccessContainer,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ),
                           ],
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-                
-                // ---------- Status / Driver Card / Customer Action Container ----------
-                Container(
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerLowest,
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(TastyRadii.xxl)),
-                    boxShadow: TastyShadows.sheet,
-                  ),
-                  padding: const EdgeInsets.all(TastySpacing.gutterCard),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // ETA Details
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  _stage.label,
-                                  style: text.labelMedium?.copyWith(
-                                    color: _stage == DeliveryStage.arrived ? TastyColors.success : scheme.primary,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                AnimatedSwitcher(
-                                  duration: TastyMotion.durationMd,
-                                  transitionBuilder: (child, anim) => SlideTransition(
-                                    position: Tween<Offset>(
-                                      begin: const Offset(0, 0.35),
-                                      end: Offset.zero,
-                                    ).animate(anim),
-                                    child: FadeTransition(opacity: anim, child: child),
-                                  ),
-                                  child: Text(
-                                    _stage == DeliveryStage.arrived
-                                        ? 'Here Now!'
-                                        : '$_minutesRemaining min',
-                                    key: ValueKey(_minutesRemaining + _stage.index),
-                                    style: text.displayLarge?.copyWith(
-                                      fontSize: 40,
-                                      color: scheme.primary,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                ),
-                              ],
+                        const SizedBox(height: 8),
+
+                        // Progress Bar
+                        ClipRRect(
+                          borderRadius: TastyRadii.fullRadius,
+                          child: LinearProgressIndicator(
+                            value: _stage == DeliveryStage.placed
+                                ? 0.15
+                                : _stage == DeliveryStage.preparing
+                                ? 0.4
+                                : _stage == DeliveryStage.outForDelivery
+                                ? 0.4 + 0.5 * ((_simProgress - 0.35) / 0.55)
+                                : 1.0,
+                            minHeight: 6,
+                            backgroundColor: scheme.surfaceContainer,
+                            valueColor: AlwaysStoppedAnimation(
+                              scheme.primaryContainer,
                             ),
                           ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: _stage == DeliveryStage.arrived
-                                  ? TastyColors.successContainer
-                                  : TastyColors.successContainer,
-                              borderRadius: TastyRadii.fullRadius,
-                            ),
-                            child: Text(
-                              _stage == DeliveryStage.arrived ? 'Arrived' : 'On time',
-                              style: text.labelMedium?.copyWith(
-                                color: TastyColors.onSuccessContainer,
-                                fontWeight: FontWeight.w700,
+                        ),
+                        const SizedBox(height: TastySpacing.stackLg),
+
+                        // Driver Info Card
+                        Row(
+                          children: [
+                            const CircleAvatar(
+                              radius: 24,
+                              backgroundImage: NetworkImage(
+                                'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200&q=80',
                               ),
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      
-                      // Progress Bar
-                      ClipRRect(
-                        borderRadius: TastyRadii.fullRadius,
-                        child: LinearProgressIndicator(
-                          value: _stage == DeliveryStage.placed
-                              ? 0.15
-                              : _stage == DeliveryStage.preparing
-                                  ? 0.4
-                                  : _stage == DeliveryStage.outForDelivery
-                                      ? 0.4 + 0.5 * ((_simProgress - 0.35) / 0.55)
-                                      : 1.0,
-                          minHeight: 6,
-                          backgroundColor: scheme.surfaceContainer,
-                          valueColor: AlwaysStoppedAnimation(scheme.primaryContainer),
-                        ),
-                      ),
-                      const SizedBox(height: TastySpacing.stackLg),
-                      
-                      // Driver Info Card
-                      Row(
-                        children: [
-                          const CircleAvatar(
-                            radius: 24,
-                            backgroundImage: NetworkImage(
-                              'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200&q=80',
-                            ),
-                          ),
-                          const SizedBox(width: TastySpacing.stackMd),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(_order?.driverName ?? 'Jean Kabila', style: text.titleSmall),
-                                Row(
-                                  children: [
-                                    Icon(Icons.star_rounded, size: 14, color: scheme.primary),
-                                    const SizedBox(width: 4),
-                                    const Text('4.9 · Honda PCX', style: TextStyle(fontSize: 12)),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                          _CircleButton(icon: Icons.call, onTap: _startCall),
-                          const SizedBox(width: 8),
-                          _CircleButton(
-                            icon: Icons.chat_bubble,
-                            onTap: () {
-                              HapticFeedback.lightImpact();
-                              Navigator.of(context).push(
-                                MaterialPageRoute(builder: (_) => const ChatWithDriverScreen()),
-                              );
-                            },
-                            filled: true,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: TastySpacing.stackMd),
-                      const Divider(height: 1),
-                      const SizedBox(height: TastySpacing.stackMd),
-                      
-                      // Order Totals Summary
-                      Builder(builder: (_) {
-                        final order = _order;
-                        final restaurant = order?.restaurantName ?? 'TastyLife';
-                        final itemCount = order?.itemCount ?? 0;
-                        final total = order?.total ?? 17.50;
-                        return Row(
-                          children: [
-                            Icon(Icons.restaurant_menu, color: scheme.primary),
                             const SizedBox(width: TastySpacing.stackMd),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(restaurant, style: text.titleSmall),
                                   Text(
-                                    '$itemCount item${itemCount == 1 ? '' : 's'} · Paid',
-                                    style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                                    _order?.driverName ?? 'Jean Kabila',
+                                    style: text.titleSmall,
+                                  ),
+                                  Row(
+                                    children: [
+                                      Icon(
+                                        Icons.star_rounded,
+                                        size: 14,
+                                        color: scheme.primary,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      const Text(
+                                        '4.9 · Honda PCX',
+                                        style: TextStyle(fontSize: 12),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
                             ),
-                            Text('\$${total.toStringAsFixed(2)}', style: text.titleSmall),
-                          ],
-                        );
-                      }),
-                      const SizedBox(height: TastySpacing.stackMd),
-
-                      // Handoff Verification PIN Card
-                      Container(
-                        margin: const EdgeInsets.only(bottom: TastySpacing.stackMd),
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: scheme.surfaceContainerHigh,
-                          borderRadius: TastyRadii.xlRadius,
-                          border: Border.all(color: scheme.primary.withValues(alpha: 0.2)),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Row(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.all(8),
-                                  decoration: BoxDecoration(
-                                    color: scheme.primary.withValues(alpha: 0.1),
-                                    shape: BoxShape.circle,
+                            _CircleButton(icon: Icons.call, onTap: _startCall),
+                            const SizedBox(width: 8),
+                            _CircleButton(
+                              icon: Icons.chat_bubble,
+                              onTap: () {
+                                HapticFeedback.lightImpact();
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        const ChatWithDriverScreen(),
                                   ),
-                                  child: Icon(Icons.key, color: scheme.primary, size: 18),
+                                );
+                              },
+                              filled: true,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: TastySpacing.stackMd),
+                        const Divider(height: 1),
+                        const SizedBox(height: TastySpacing.stackMd),
+
+                        // Order Totals Summary
+                        Builder(
+                          builder: (_) {
+                            final order = _order;
+                            final restaurant =
+                                order?.restaurantName ?? 'TastyLife';
+                            final itemCount = order?.itemCount ?? 0;
+                            final total = order?.total ?? 17.50;
+                            return Row(
+                              children: [
+                                Icon(
+                                  Icons.restaurant_menu,
+                                  color: scheme.primary,
                                 ),
-                                const SizedBox(width: 10),
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text('Handoff Code', style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
-                                    Text('Show this PIN to the rider', style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
-                                  ],
+                                const SizedBox(width: TastySpacing.stackMd),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(restaurant, style: text.titleSmall),
+                                      Text(
+                                        '$itemCount item${itemCount == 1 ? '' : 's'} · Paid',
+                                        style: text.bodySmall?.copyWith(
+                                          color: scheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Text(
+                                  '\$${total.toStringAsFixed(2)}',
+                                  style: text.titleSmall,
                                 ),
                               ],
+                            );
+                          },
+                        ),
+                        const SizedBox(height: TastySpacing.stackMd),
+
+                        // Handoff Verification PIN Card
+                        Container(
+                          margin: const EdgeInsets.only(
+                            bottom: TastySpacing.stackMd,
+                          ),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: scheme.surfaceContainerHigh,
+                            borderRadius: TastyRadii.xlRadius,
+                            border: Border.all(
+                              color: scheme.primary.withValues(alpha: 0.2),
                             ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                              decoration: BoxDecoration(
-                                color: scheme.primary,
-                                borderRadius: TastyRadii.lgRadius,
-                                boxShadow: TastyShadows.glow,
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(8),
+                                    decoration: BoxDecoration(
+                                      color: scheme.primary.withValues(
+                                        alpha: 0.1,
+                                      ),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Icon(
+                                      Icons.key,
+                                      color: scheme.primary,
+                                      size: 18,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Handoff Code',
+                                        style: text.titleSmall?.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      Text(
+                                        'Show this PIN to the rider',
+                                        style: text.bodySmall?.copyWith(
+                                          color: scheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
                               ),
-                              child: Text(
-                                _order?.verificationPin ?? '8427',
-                                style: text.titleMedium?.copyWith(
-                                  color: scheme.onPrimary,
-                                  fontWeight: FontWeight.bold,
-                                  letterSpacing: 2,
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: scheme.primary,
+                                  borderRadius: TastyRadii.lgRadius,
+                                  boxShadow: TastyShadows.glow,
+                                ),
+                                child: Text(
+                                  _order?.verificationPin ?? '8427',
+                                  style: text.titleMedium?.copyWith(
+                                    color: scheme.onPrimary,
+                                    fontWeight: FontWeight.bold,
+                                    letterSpacing: 2,
+                                  ),
                                 ),
                               ),
+                            ],
+                          ),
+                        ),
+
+                        // Complete Delivery Button (Enabled only when driver has arrived)
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            onPressed: _stage == DeliveryStage.arrived
+                                ? () {
+                                    HapticFeedback.mediumImpact();
+                                    // Order received → move it out of live
+                                    // tracking and into order history.
+                                    CartController.instance
+                                        .markActiveOrderReceived();
+                                    Navigator.of(context).pushReplacement(
+                                      MaterialPageRoute(
+                                        builder: (_) =>
+                                            const RateExperienceScreen(),
+                                      ),
+                                    );
+                                  }
+                                : null,
+                            icon: const Icon(Icons.check_circle_outline),
+                            label: Text(
+                              _stage == DeliveryStage.arrived
+                                  ? "I've received my order"
+                                  : "Waiting for delivery...",
                             ),
-                          ],
-                        ),
-                      ),
-                      
-                      // Complete Delivery Button (Enabled only when driver has arrived)
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton.icon(
-                          onPressed: _stage == DeliveryStage.arrived
-                              ? () {
-                                  HapticFeedback.mediumImpact();
-                                  // Order received → move it out of live
-                                  // tracking and into order history.
-                                  CartController.instance.markActiveOrderReceived();
-                                  Navigator.of(context).pushReplacement(
-                                    MaterialPageRoute(builder: (_) => const RateExperienceScreen()),
-                                  );
-                                }
-                              : null,
-                          icon: const Icon(Icons.check_circle_outline),
-                          label: Text(
-                            _stage == DeliveryStage.arrived
-                                ? "I've received my order"
-                                : "Waiting for delivery...",
-                          ),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: _stage == DeliveryStage.arrived
-                                ? scheme.primaryContainer
-                                : scheme.surfaceContainerLow,
-                            foregroundColor: _stage == DeliveryStage.arrived
-                                ? scheme.onPrimaryContainer
-                                : scheme.onSurfaceVariant,
-                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: _stage == DeliveryStage.arrived
+                                  ? scheme.primaryContainer
+                                  : scheme.surfaceContainerLow,
+                              foregroundColor: _stage == DeliveryStage.arrived
+                                  ? scheme.onPrimaryContainer
+                                  : scheme.onSurfaceVariant,
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
 
-            // ---------- Slide-down Notification Banner Overlay ----------
-            _buildNotificationBanner(scheme, text),
+              // ---------- Slide-down Notification Banner Overlay ----------
+              _buildNotificationBanner(scheme, text),
 
-            // ---------- Floating Developer Control Deck Overlay ----------
-            // Hidden in release/profile builds so clients never see the
-            // 1x/10x/50x speed knob or the stage-jump buttons.
-            if (kDebugMode) _buildDevPanel(scheme, text),
+              // ---------- Floating Developer Control Deck Overlay ----------
+              // Hidden in release/profile builds so clients never see the
+              // 1x/10x/50x speed knob or the stage-jump buttons.
+              if (kDebugMode) _buildDevPanel(scheme, text),
 
-            // ---------- Fullscreen Voice Call Simulation Overlay ----------
-            if (_activeCall) _buildCallOverlay(),
-          ],
+              // ---------- Fullscreen Voice Call Simulation Overlay ----------
+              if (_activeCall) _buildCallOverlay(),
+            ],
+          ),
         ),
       ),
-    ),
     );
   }
 
@@ -719,7 +857,10 @@ class _LiveOrderTrackingScreenState extends State<LiveOrderTrackingScreen> {
             decoration: BoxDecoration(
               color: scheme.surfaceContainerLowest,
               borderRadius: TastyRadii.xlRadius,
-              border: Border.all(color: scheme.primary.withValues(alpha: 0.35), width: 1.5),
+              border: Border.all(
+                color: scheme.primary.withValues(alpha: 0.35),
+                width: 1.5,
+              ),
               boxShadow: TastyShadows.glow,
             ),
             child: Row(
@@ -741,18 +882,26 @@ class _LiveOrderTrackingScreenState extends State<LiveOrderTrackingScreen> {
                     children: [
                       Text(
                         _notifTitle,
-                        style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                        style: text.titleSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         _notifMsg,
-                        style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                        style: text.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
                     ],
                   ),
                 ),
                 IconButton(
-                  icon: Icon(Icons.close, size: 16, color: scheme.onSurfaceVariant),
+                  icon: Icon(
+                    Icons.close,
+                    size: 16,
+                    color: scheme.onSurfaceVariant,
+                  ),
                   onPressed: () => setState(() => _showNotification = false),
                 ),
               ],
@@ -776,7 +925,9 @@ class _LiveOrderTrackingScreenState extends State<LiveOrderTrackingScreen> {
               HapticFeedback.selectionClick();
               setState(() => _devPanelOpen = !_devPanelOpen);
             },
-            backgroundColor: _devPanelOpen ? scheme.primary : scheme.surfaceContainerLowest,
+            backgroundColor: _devPanelOpen
+                ? scheme.primary
+                : scheme.surfaceContainerLowest,
             foregroundColor: _devPanelOpen ? scheme.onPrimary : scheme.primary,
             child: const Icon(Icons.tune),
           ),
@@ -801,14 +952,19 @@ class _LiveOrderTrackingScreenState extends State<LiveOrderTrackingScreen> {
                       const SizedBox(width: 6),
                       Text(
                         'Demo Control Deck',
-                        style: text.labelLarge?.copyWith(fontWeight: FontWeight.bold),
+                        style: text.labelLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ],
                   ),
                   const Divider(height: 16),
                   Text(
                     'SIMULATION SPEED',
-                    style: text.labelSmall?.copyWith(color: scheme.onSurfaceVariant, fontWeight: FontWeight.bold),
+                    style: text.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   Row(
@@ -822,7 +978,10 @@ class _LiveOrderTrackingScreenState extends State<LiveOrderTrackingScreen> {
                   const SizedBox(height: 12),
                   Text(
                     'STAGE JUMP',
-                    style: text.labelSmall?.copyWith(color: scheme.onSurfaceVariant, fontWeight: FontWeight.bold),
+                    style: text.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   Wrap(
@@ -854,10 +1013,14 @@ class _LiveOrderTrackingScreenState extends State<LiveOrderTrackingScreen> {
                           CartController.instance.toggleSimPlaying();
                         },
                         icon: Icon(
-                          CartController.instance.simPlaying ? Icons.pause : Icons.play_arrow,
+                          CartController.instance.simPlaying
+                              ? Icons.pause
+                              : Icons.play_arrow,
                           size: 16,
                         ),
-                        label: Text(CartController.instance.simPlaying ? 'Pause' : 'Play'),
+                        label: Text(
+                          CartController.instance.simPlaying ? 'Pause' : 'Play',
+                        ),
                         style: TextButton.styleFrom(
                           padding: EdgeInsets.zero,
                           visualDensity: VisualDensity.compact,
@@ -868,7 +1031,7 @@ class _LiveOrderTrackingScreenState extends State<LiveOrderTrackingScreen> {
                 ],
               ),
             ),
-          ]
+          ],
         ],
       ),
     );
@@ -915,10 +1078,7 @@ class _LiveOrderTrackingScreenState extends State<LiveOrderTrackingScreen> {
           borderRadius: TastyRadii.mdRadius,
           border: Border.all(color: scheme.outlineVariant),
         ),
-        child: Text(
-          label,
-          style: text.labelSmall?.copyWith(fontSize: 10),
-        ),
+        child: Text(label, style: text.labelSmall?.copyWith(fontSize: 10)),
       ),
     );
   }
@@ -928,7 +1088,8 @@ class _LiveOrderTrackingScreenState extends State<LiveOrderTrackingScreen> {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final dName = _order?.driverName ?? 'Jean Kabila';
-    final durationStr = '${(_callDuration ~/ 60).toString()}:${(_callDuration % 60).toString().padLeft(2, '0')}';
+    final durationStr =
+        '${(_callDuration ~/ 60).toString()}:${(_callDuration % 60).toString().padLeft(2, '0')}';
 
     return Positioned.fill(
       child: Container(
@@ -942,21 +1103,30 @@ class _LiveOrderTrackingScreenState extends State<LiveOrderTrackingScreen> {
                 const SizedBox(height: 40),
                 Text(
                   'TASTYLIFE VOICE CALL',
-                  style: text.labelSmall?.copyWith(color: Colors.white60, letterSpacing: 1.8),
+                  style: text.labelSmall?.copyWith(
+                    color: Colors.white60,
+                    letterSpacing: 1.8,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 Text(
                   dName,
-                  style: text.headlineMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.bold),
+                  style: text.headlineMedium?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 Text(
                   _callDuration > 0 ? durationStr : 'Connecting...',
-                  style: text.bodyLarge?.copyWith(color: scheme.primary, fontWeight: FontWeight.w600),
+                  style: text.bodyLarge?.copyWith(
+                    color: scheme.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ],
             ),
-            
+
             // Avatar with pulse rings
             Center(
               child: Stack(
@@ -981,7 +1151,7 @@ class _LiveOrderTrackingScreenState extends State<LiveOrderTrackingScreen> {
                 ],
               ),
             ),
-            
+
             // Call Controls
             Column(
               children: [
@@ -1062,11 +1232,18 @@ class _LiveOrderTrackingScreenState extends State<LiveOrderTrackingScreen> {
               shape: BoxShape.circle,
               color: active ? scheme.primary : Colors.white12,
             ),
-            child: Icon(icon, color: active ? scheme.onPrimary : Colors.white, size: 24),
+            child: Icon(
+              icon,
+              color: active ? scheme.onPrimary : Colors.white,
+              size: 24,
+            ),
           ),
         ),
         const SizedBox(height: 8),
-        Text(label, style: const TextStyle(color: Colors.white60, fontSize: 12)),
+        Text(
+          label,
+          style: const TextStyle(color: Colors.white60, fontSize: 12),
+        ),
       ],
     );
   }
@@ -1089,7 +1266,11 @@ class _LiveOrderTrackingScreenState extends State<LiveOrderTrackingScreen> {
 
 // --- Circle Button for driver options ---
 class _CircleButton extends StatelessWidget {
-  const _CircleButton({required this.icon, required this.onTap, this.filled = false});
+  const _CircleButton({
+    required this.icon,
+    required this.onTap,
+    this.filled = false,
+  });
   final IconData icon;
   final VoidCallback onTap;
   final bool filled;
@@ -1117,7 +1298,11 @@ class _CircleButton extends StatelessWidget {
 
 // --- Custom Street Map & Dotted Routing Path Painter ---
 class StreetGridPainter extends CustomPainter {
-  StreetGridPainter({required this.scheme, required this.progress, required this.stage});
+  StreetGridPainter({
+    required this.scheme,
+    required this.progress,
+    required this.stage,
+  });
   final ColorScheme scheme;
   final double progress;
   final DeliveryStage stage;
@@ -1207,7 +1392,10 @@ class StreetGridPainter extends CustomPainter {
       double distance = 0.0;
       while (distance < metric.length) {
         dashedPath.addPath(
-          metric.extractPath(distance, (distance + dashWidth).clamp(0.0, metric.length)),
+          metric.extractPath(
+            distance,
+            (distance + dashWidth).clamp(0.0, metric.length),
+          ),
           Offset.zero,
         );
         distance += dashWidth + dashSpace;

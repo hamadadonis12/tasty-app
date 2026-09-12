@@ -17,7 +17,10 @@ class LanguageSettingsScreen extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return Scaffold(
       backgroundColor: scheme.surface,
-      appBar: AppBar(leading: const BackButton(), title: const Text('Language')),
+      appBar: AppBar(
+        leading: const BackButton(),
+        title: const Text('Language'),
+      ),
       body: ListenableBuilder(
         listenable: AppState.instance,
         builder: (context, _) {
@@ -34,11 +37,13 @@ class LanguageSettingsScreen extends StatelessWidget {
                   onTap: () {
                     HapticFeedback.selectionClick();
                     AppState.instance.setLanguage(lang);
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                      content: Text('Language set to ${lang.label}'),
-                      behavior: SnackBarBehavior.floating,
-                      duration: const Duration(seconds: 2),
-                    ));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Language set to ${lang.label}'),
+                        behavior: SnackBarBehavior.floating,
+                        duration: const Duration(seconds: 2),
+                      ),
+                    );
                   },
                 ),
             ],
@@ -50,7 +55,11 @@ class LanguageSettingsScreen extends StatelessWidget {
 }
 
 class _LanguageOption extends StatelessWidget {
-  const _LanguageOption({required this.lang, required this.selected, required this.onTap});
+  const _LanguageOption({
+    required this.lang,
+    required this.selected,
+    required this.onTap,
+  });
   final AppLanguage lang;
   final bool selected;
   final VoidCallback onTap;
@@ -71,7 +80,9 @@ class _LanguageOption extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: TastyRadii.lgRadius,
             border: Border.all(
-              color: selected ? scheme.primary : scheme.outlineVariant.withValues(alpha: 0.4),
+              color: selected
+                  ? scheme.primary
+                  : scheme.outlineVariant.withValues(alpha: 0.4),
               width: selected ? 2 : 1,
             ),
           ),

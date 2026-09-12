@@ -42,8 +42,9 @@ class _AddMoneyScreenState extends State<AddMoneyScreen> {
   void _selectPreset(int value) {
     HapticFeedback.selectionClick();
     _controller.text = value.toString();
-    _controller.selection =
-        TextSelection.collapsed(offset: _controller.text.length);
+    _controller.selection = TextSelection.collapsed(
+      offset: _controller.text.length,
+    );
     setState(() => _amount = value);
   }
 
@@ -55,10 +56,14 @@ class _AddMoneyScreenState extends State<AddMoneyScreen> {
     final remaining = AppState.instance.monthlyTopUpRemainingFc;
     if (amount > remaining) {
       HapticFeedback.heavyImpact();
-      messenger.showSnackBar(SnackBar(
-        content: Text('Exceeds your monthly limit (${formatFc(remaining)} left)'),
-        behavior: SnackBarBehavior.floating,
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'Exceeds your monthly limit (${formatFc(remaining)} left)',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
       return;
     }
 
@@ -66,10 +71,12 @@ class _AddMoneyScreenState extends State<AddMoneyScreen> {
     if (!ok) return;
     HapticFeedback.mediumImpact();
     Navigator.of(context).pop();
-    messenger.showSnackBar(SnackBar(
-      content: Text('Added ${formatFc(amount)} via ${widget.method}'),
-      behavior: SnackBarBehavior.floating,
-    ));
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text('Added ${formatFc(amount)} via ${widget.method}'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   @override
@@ -83,12 +90,18 @@ class _AddMoneyScreenState extends State<AddMoneyScreen> {
       appBar: AppBar(leading: const BackButton()),
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: TastySpacing.marginPage),
+          padding: const EdgeInsets.symmetric(
+            horizontal: TastySpacing.marginPage,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Add money',
-                  style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
+              Text(
+                'Add money',
+                style: text.headlineMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
               const SizedBox(height: TastySpacing.sectionGap),
 
               // ── Amount field ──
@@ -102,17 +115,24 @@ class _AddMoneyScreenState extends State<AddMoneyScreen> {
                   hintText: 'Enter Amount',
                   filled: true,
                   fillColor: scheme.surface,
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 18,
+                  ),
                   suffixIcon: Padding(
                     padding: const EdgeInsets.only(right: 18),
-                    child: Text('FC',
-                        textAlign: TextAlign.right,
-                        style: text.titleMedium
-                            ?.copyWith(color: scheme.onSurfaceVariant)),
+                    child: Text(
+                      'FC',
+                      textAlign: TextAlign.right,
+                      style: text.titleMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
                   ),
-                  suffixIconConstraints:
-                      const BoxConstraints(minWidth: 0, minHeight: 0),
+                  suffixIconConstraints: const BoxConstraints(
+                    minWidth: 0,
+                    minHeight: 0,
+                  ),
                   border: _fieldBorder(scheme.outlineVariant),
                   enabledBorder: _fieldBorder(scheme.outlineVariant),
                   focusedBorder: _fieldBorder(scheme.primary, width: 2),
@@ -145,13 +165,19 @@ class _AddMoneyScreenState extends State<AddMoneyScreen> {
                 listenable: AppState.instance,
                 builder: (context, _) => Row(
                   children: [
-                    Text('Monthly Remaining Limit',
-                        style: text.bodyLarge
-                            ?.copyWith(color: scheme.onSurfaceVariant)),
+                    Text(
+                      'Monthly Remaining Limit',
+                      style: text.bodyLarge?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
                     const Spacer(),
-                    Text(formatFc(AppState.instance.monthlyTopUpRemainingFc),
-                        style: text.titleMedium
-                            ?.copyWith(color: scheme.onSurfaceVariant)),
+                    Text(
+                      formatFc(AppState.instance.monthlyTopUpRemainingFc),
+                      style: text.titleMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -165,17 +191,20 @@ class _AddMoneyScreenState extends State<AddMoneyScreen> {
                   style: FilledButton.styleFrom(
                     backgroundColor: TastyColors.brandOrange,
                     foregroundColor: Colors.white,
-                    disabledBackgroundColor:
-                        TastyColors.brandOrange.withValues(alpha: 0.42),
+                    disabledBackgroundColor: TastyColors.brandOrange.withValues(
+                      alpha: 0.42,
+                    ),
                     disabledForegroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 18),
                   ),
-                  child: Text('ADD MONEY',
-                      style: text.titleMedium?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.6,
-                      )),
+                  child: Text(
+                    'ADD MONEY',
+                    style: text.titleMedium?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.6,
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(height: TastySpacing.stackMd),
@@ -224,11 +253,13 @@ class _PresetTile extends StatelessWidget {
               width: selected ? 2 : 1.4,
             ),
           ),
-          child: Text(label,
-              style: text.titleLarge?.copyWith(
-                color: selected ? scheme.primary : scheme.onSurfaceVariant,
-                fontWeight: FontWeight.w500,
-              )),
+          child: Text(
+            label,
+            style: text.titleLarge?.copyWith(
+              color: selected ? scheme.primary : scheme.onSurfaceVariant,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
         ),
       ),
     );

@@ -26,7 +26,10 @@ void _confirmLogout(BuildContext context) async {
       title: const Text('Log out?'),
       content: const Text('You will need to sign in again to place orders.'),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text('Cancel'),
+        ),
         FilledButton(
           onPressed: () => Navigator.pop(ctx, true),
           child: const Text('Log out'),
@@ -36,10 +39,12 @@ void _confirmLogout(BuildContext context) async {
   );
   if (ok == true && context.mounted) {
     Navigator.of(context).popUntil((route) => route.isFirst);
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-      content: Text('Logged out (demo) — onboarding flow would restart here'),
-      behavior: SnackBarBehavior.floating,
-    ));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Logged out (demo) — onboarding flow would restart here'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 }
 
@@ -89,30 +94,43 @@ class AccountProfileScreen extends StatelessWidget {
                         bottom: 0,
                         child: Container(
                           padding: const EdgeInsets.all(4),
-                          decoration: BoxDecoration(color: scheme.primary, shape: BoxShape.circle),
-                          child: Icon(Icons.edit, color: scheme.onPrimary, size: 12),
+                          decoration: BoxDecoration(
+                            color: scheme.primary,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.edit,
+                            color: scheme.onPrimary,
+                            size: 12,
+                          ),
                         ),
-                      )
+                      ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 10),
                 ListenableBuilder(
                   listenable: AppState.instance,
-                  builder: (ctx, _) => Text(AppState.instance.name, style: text.titleLarge),
+                  builder: (ctx, _) =>
+                      Text(AppState.instance.name, style: text.titleLarge),
                 ),
                 const SizedBox(height: 4),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: TastyColors.warningContainer,
                     borderRadius: TastyRadii.fullRadius,
                   ),
-                  child: Text(AppState.instance.memberTier,
-                      style: text.labelSmall?.copyWith(
-                        color: TastyColors.onWarningContainer,
-                        fontWeight: FontWeight.w700,
-                      )),
+                  child: Text(
+                    AppState.instance.memberTier,
+                    style: text.labelSmall?.copyWith(
+                      color: TastyColors.onWarningContainer,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
                 const SizedBox(height: TastySpacing.stackMd),
                 ListenableBuilder(
@@ -128,12 +146,19 @@ class AccountProfileScreen extends StatelessWidget {
                       }
                       return buf.toString();
                     }
+
                     return Row(
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
                       children: [
-                        _Stat(value: '${cart.pastOrders.length}', label: 'Orders'),
+                        _Stat(
+                          value: '${cart.pastOrders.length}',
+                          label: 'Orders',
+                        ),
                         _Stat(value: fmt(cart.loyaltyPoints), label: 'Points'),
-                        _Stat(value: '${cart.favoriteCount}', label: 'Favorites'),
+                        _Stat(
+                          value: '${cart.favoriteCount}',
+                          label: 'Favorites',
+                        ),
                       ],
                     );
                   },
@@ -255,12 +280,14 @@ class _Group extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.only(bottom: 8, left: 4),
-            child: Text(label,
-                style: text.labelSmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  letterSpacing: 1.4,
-                  fontWeight: FontWeight.w700,
-                )),
+            child: Text(
+              label,
+              style: text.labelSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+                letterSpacing: 1.4,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
           Container(
             decoration: BoxDecoration(
@@ -282,7 +309,11 @@ void _push(BuildContext context, Widget destination) {
 
 class _Tile extends StatelessWidget {
   const _Tile({
-    required this.icon, required this.title, this.value, this.danger = false, this.onTap,
+    required this.icon,
+    required this.title,
+    this.value,
+    this.danger = false,
+    this.onTap,
   });
   final IconData icon;
   final String title;
@@ -302,7 +333,9 @@ class _Tile extends StatelessWidget {
           children: [
             Icon(icon, color: fg, size: 22),
             const SizedBox(width: 14),
-            Expanded(child: Text(title, style: text.bodyLarge?.copyWith(color: fg))),
+            Expanded(
+              child: Text(title, style: text.bodyLarge?.copyWith(color: fg)),
+            ),
             if (value != null) Text(value!, style: text.labelMedium),
             const SizedBox(width: 6),
             Icon(Icons.chevron_right, color: scheme.onSurfaceVariant, size: 20),

@@ -98,11 +98,13 @@ class _CouponWalletScreenState extends State<CouponWalletScreen> {
   }
 
   void _toast(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg),
-      behavior: SnackBarBehavior.floating,
-      duration: const Duration(seconds: 2),
-    ));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(msg),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
+      ),
+    );
   }
 
   @override
@@ -126,24 +128,31 @@ class _CouponWalletScreenState extends State<CouponWalletScreen> {
                 padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
                 decoration: BoxDecoration(
                   color: scheme.surfaceContainerLowest,
-                  border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.5)),
+                  border: Border.all(
+                    color: scheme.outlineVariant.withValues(alpha: 0.5),
+                  ),
                   borderRadius: TastyRadii.lgRadius,
                 ),
                 child: Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
                       decoration: BoxDecoration(
                         color: TastyColors.brandOrangeTint,
                         borderRadius: TastyRadii.smRadius,
                       ),
-                      child: Text('CODE',
-                          style: text.labelSmall?.copyWith(
-                            fontFamily: 'JetBrains Mono',
-                            color: TastyColors.brandOrangeDeep,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1.4,
-                          )),
+                      child: Text(
+                        'CODE',
+                        style: text.labelSmall?.copyWith(
+                          fontFamily: 'JetBrains Mono',
+                          color: TastyColors.brandOrangeDeep,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.4,
+                        ),
+                      ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -164,7 +173,10 @@ class _CouponWalletScreenState extends State<CouponWalletScreen> {
                       style: FilledButton.styleFrom(
                         backgroundColor: TastyColors.brandInk,
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
+                        ),
                         minimumSize: Size.zero,
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
@@ -174,7 +186,7 @@ class _CouponWalletScreenState extends State<CouponWalletScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              
+
               // Loyalty Points Card (Deducts discounts on checkout!)
               Container(
                 padding: const EdgeInsets.all(16),
@@ -192,7 +204,11 @@ class _CouponWalletScreenState extends State<CouponWalletScreen> {
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.star, color: TastyColors.brandInk, size: 20),
+                        const Icon(
+                          Icons.star,
+                          color: TastyColors.brandInk,
+                          size: 20,
+                        ),
                         const SizedBox(width: 6),
                         Text(
                           'Loyalty Balance: 12,450 pts',
@@ -206,14 +222,28 @@ class _CouponWalletScreenState extends State<CouponWalletScreen> {
                     const SizedBox(height: 6),
                     Text(
                       'Redeem points for instant discounts on your checkout:',
-                      style: text.bodySmall?.copyWith(color: TastyColors.brandInk.withValues(alpha: 0.8)),
+                      style: text.bodySmall?.copyWith(
+                        color: TastyColors.brandInk.withValues(alpha: 0.8),
+                      ),
                     ),
                     const SizedBox(height: 12),
-                    _buildPointsOption(context, '1,000 pts for \$5.00 Off', 5.0),
+                    _buildPointsOption(
+                      context,
+                      '1,000 pts for \$5.00 Off',
+                      5.0,
+                    ),
                     const SizedBox(height: 8),
-                    _buildPointsOption(context, '2,000 pts for \$10.00 Off', 10.0),
+                    _buildPointsOption(
+                      context,
+                      '2,000 pts for \$10.00 Off',
+                      10.0,
+                    ),
                     const SizedBox(height: 8),
-                    _buildPointsOption(context, '3,000 pts for \$15.00 Off', 15.0),
+                    _buildPointsOption(
+                      context,
+                      '3,000 pts for \$15.00 Off',
+                      15.0,
+                    ),
                   ],
                 ),
               ),
@@ -224,7 +254,12 @@ class _CouponWalletScreenState extends State<CouponWalletScreen> {
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    for (final f in const ['For you', 'All', 'New customer', 'Expiring'])
+                    for (final f in const [
+                      'For you',
+                      'All',
+                      'New customer',
+                      'Expiring',
+                    ])
                       Padding(
                         padding: const EdgeInsets.only(right: 6),
                         child: _Chip(
@@ -259,7 +294,9 @@ class _CouponWalletScreenState extends State<CouponWalletScreen> {
                   child: Center(
                     child: Text(
                       'No "$_activeFilter" offers right now.',
-                      style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                      style: text.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 ),
@@ -283,21 +320,29 @@ class _CouponWalletScreenState extends State<CouponWalletScreen> {
         children: [
           Text(
             label,
-            style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.black, fontSize: 13),
+            style: const TextStyle(
+              fontWeight: FontWeight.bold,
+              color: Colors.black,
+              fontSize: 13,
+            ),
           ),
           FilledButton(
             onPressed: () {
               HapticFeedback.mediumImpact();
               if (isApplied) {
                 CartController.instance.applyDiscount(0.0);
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                  content: Text('Points discount removed.'),
-                ));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Points discount removed.')),
+                );
               } else {
                 CartController.instance.applyDiscount(amount);
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                  content: Text('Loyalty discount of \$${amount.toStringAsFixed(2)} applied successfully!'),
-                ));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      'Loyalty discount of \$${amount.toStringAsFixed(2)} applied successfully!',
+                    ),
+                  ),
+                );
               }
             },
             style: FilledButton.styleFrom(
@@ -331,11 +376,13 @@ class _Chip extends StatelessWidget {
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          child: Text(label,
-              style: text.labelMedium?.copyWith(
-                color: active ? Colors.white : scheme.onSurface,
-                fontWeight: FontWeight.w700,
-              )),
+          child: Text(
+            label,
+            style: text.labelMedium?.copyWith(
+              color: active ? Colors.white : scheme.onSurface,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
         ),
       ),
     );
@@ -361,36 +408,48 @@ class _HeroCoupon extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                decoration: BoxDecoration(
-                  color: TastyColors.brandOrange, borderRadius: TastyRadii.fullRadius,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 11,
+                  vertical: 6,
                 ),
-                child: Text('🔥 Hand-picked for you',
-                    style: text.labelSmall?.copyWith(
-                      color: TastyColors.brandInk,
-                      fontWeight: FontWeight.w800,
-                    )),
+                decoration: BoxDecoration(
+                  color: TastyColors.brandOrange,
+                  borderRadius: TastyRadii.fullRadius,
+                ),
+                child: Text(
+                  '🔥 Hand-picked for you',
+                  style: text.labelSmall?.copyWith(
+                    color: TastyColors.brandInk,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
               ),
               const SizedBox(height: 10),
               Text.rich(
                 TextSpan(
                   text: '30% off ',
                   style: text.displaySmall?.copyWith(
-                    color: Colors.white, fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
                   ),
                   children: [
                     TextSpan(
                       text: 'weekend',
                       style: text.displaySmall?.copyWith(
-                        color: TastyColors.brandOrange, fontWeight: FontWeight.w800,
+                        color: TastyColors.brandOrange,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: 6),
-              Text('Up to 8 000 FC · on any order above 20 000 FC',
-                  style: text.labelMedium?.copyWith(color: Colors.white.withValues(alpha: 0.65))),
+              Text(
+                'Up to 8 000 FC · on any order above 20 000 FC',
+                style: text.labelMedium?.copyWith(
+                  color: Colors.white.withValues(alpha: 0.65),
+                ),
+              ),
               const SizedBox(height: 14),
               const DashedDivider(),
               const SizedBox(height: 14),
@@ -403,24 +462,28 @@ class _HeroCoupon extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('EXPIRES · SUN 31 MAY',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: text.labelSmall?.copyWith(
-                              fontFamily: 'JetBrains Mono',
-                              color: Colors.white.withValues(alpha: 0.55),
-                              letterSpacing: 1.0,
-                            )),
+                        Text(
+                          'EXPIRES · SUN 31 MAY',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.labelSmall?.copyWith(
+                            fontFamily: 'JetBrains Mono',
+                            color: Colors.white.withValues(alpha: 0.55),
+                            letterSpacing: 1.0,
+                          ),
+                        ),
                         const SizedBox(height: 3),
-                        Text('WKND30',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: text.titleMedium?.copyWith(
-                              fontFamily: 'JetBrains Mono',
-                              color: TastyColors.brandOrange,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 2,
-                            )),
+                        Text(
+                          'WKND30',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.titleMedium?.copyWith(
+                            fontFamily: 'JetBrains Mono',
+                            color: TastyColors.brandOrange,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 2,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -430,7 +493,10 @@ class _HeroCoupon extends StatelessWidget {
                     style: FilledButton.styleFrom(
                       backgroundColor: TastyColors.brandOrange,
                       foregroundColor: TastyColors.brandInk,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
                       minimumSize: const Size(110, 40),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
@@ -443,11 +509,15 @@ class _HeroCoupon extends StatelessWidget {
         ),
         // Ticket notches (left + right circles cut into the card)
         Positioned(
-          left: -8, top: 0, bottom: 0,
+          left: -8,
+          top: 0,
+          bottom: 0,
           child: Center(child: _Notch(color: scheme.surface)),
         ),
         Positioned(
-          right: -8, top: 0, bottom: 0,
+          right: -8,
+          top: 0,
+          bottom: 0,
           child: Center(child: _Notch(color: scheme.surface)),
         ),
       ],
@@ -460,9 +530,10 @@ class _Notch extends StatelessWidget {
   final Color color;
   @override
   Widget build(BuildContext context) => Container(
-        width: 16, height: 16,
-        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-      );
+    width: 16,
+    height: 16,
+    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+  );
 }
 
 /// Dashed horizontal divider for ticket-style cards.
@@ -472,29 +543,36 @@ class DashedDivider extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       height: 1,
-      child: LayoutBuilder(builder: (_, c) {
-        const dash = 6.0;
-        const gap = 4.0;
-        final n = (c.maxWidth / (dash + gap)).floor();
-        return Row(
-          children: List.generate(
-            n,
-            (_) => Container(
-              width: dash, height: 1,
-              margin: const EdgeInsets.only(right: gap),
-              color: Colors.white.withValues(alpha: 0.2),
+      child: LayoutBuilder(
+        builder: (_, c) {
+          const dash = 6.0;
+          const gap = 4.0;
+          final n = (c.maxWidth / (dash + gap)).floor();
+          return Row(
+            children: List.generate(
+              n,
+              (_) => Container(
+                width: dash,
+                height: 1,
+                margin: const EdgeInsets.only(right: gap),
+                color: Colors.white.withValues(alpha: 0.2),
+              ),
             ),
-          ),
-        );
-      }),
+          );
+        },
+      ),
     );
   }
 }
 
 class _OfferData {
   const _OfferData({
-    required this.emoji, required this.title, required this.sub,
-    required this.code, required this.expires, required this.bg,
+    required this.emoji,
+    required this.title,
+    required this.sub,
+    required this.code,
+    required this.expires,
+    required this.bg,
     this.tags = const [],
   });
   final String emoji;
@@ -503,6 +581,7 @@ class _OfferData {
   final String code;
   final String expires;
   final Color bg;
+
   /// Which pill-filters this offer should surface under.
   final List<String> tags;
 }
@@ -525,10 +604,12 @@ class _OfferRow extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 52, height: 52,
+            width: 52,
+            height: 52,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: data.bg, borderRadius: TastyRadii.mdRadius,
+              color: data.bg,
+              borderRadius: TastyRadii.mdRadius,
             ),
             child: Text(data.emoji, style: const TextStyle(fontSize: 22)),
           ),
@@ -539,28 +620,34 @@ class _OfferRow extends StatelessWidget {
               children: [
                 Text(data.title, style: text.titleSmall),
                 const SizedBox(height: 2),
-                Text.rich(TextSpan(
-                  children: [
-                    TextSpan(
-                      text: '${data.sub} · ',
-                      style: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
-                    ),
-                    TextSpan(
-                      text: data.expires,
-                      style: text.labelMedium?.copyWith(
-                        color: TastyColors.brandOrangeDeep,
-                        fontWeight: FontWeight.w700,
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: '${data.sub} · ',
+                        style: text.labelMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
-                    ),
-                  ],
-                )),
+                      TextSpan(
+                        text: data.expires,
+                        style: text.labelMedium?.copyWith(
+                          color: TastyColors.brandOrangeDeep,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
                 const SizedBox(height: 4),
-                Text(data.code,
-                    style: text.labelSmall?.copyWith(
-                      fontFamily: 'JetBrains Mono',
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1.4,
-                    )),
+                Text(
+                  data.code,
+                  style: text.labelSmall?.copyWith(
+                    fontFamily: 'JetBrains Mono',
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.4,
+                  ),
+                ),
               ],
             ),
           ),
@@ -583,4 +670,3 @@ class _OfferRow extends StatelessWidget {
     );
   }
 }
-

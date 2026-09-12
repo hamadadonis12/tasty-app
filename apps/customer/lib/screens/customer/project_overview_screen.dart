@@ -21,8 +21,10 @@ class ProjectOverviewScreen extends StatelessWidget {
             backgroundColor: scheme.surface,
             surfaceTintColor: Colors.transparent,
             leading: const BackButton(),
-            title: Text('TastyLife',
-                style: text.titleLarge?.copyWith(color: scheme.primary)),
+            title: Text(
+              'TastyLife',
+              style: text.titleLarge?.copyWith(color: scheme.primary),
+            ),
           ),
           SliverToBoxAdapter(
             child: Padding(
@@ -40,7 +42,8 @@ class ProjectOverviewScreen extends StatelessWidget {
                           child: Image.network(
                             'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=1400&q=85',
                             fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => Container(color: scheme.surfaceContainer),
+                            errorBuilder: (_, __, ___) =>
+                                Container(color: scheme.surfaceContainer),
                           ),
                         ),
                         Positioned.fill(
@@ -56,34 +59,63 @@ class ProjectOverviewScreen extends StatelessWidget {
                           ),
                         ),
                         Positioned(
-                          left: 24, right: 24, bottom: 24,
+                          left: 24,
+                          right: 24,
+                          bottom: 24,
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
+                                ),
                                 decoration: BoxDecoration(
-                                  color: scheme.primaryContainer.withValues(alpha: 0.25),
+                                  color: scheme.primaryContainer.withValues(
+                                    alpha: 0.25,
+                                  ),
                                   borderRadius: TastyRadii.fullRadius,
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(Icons.rocket_launch, size: 14, color: scheme.onPrimaryContainer),
+                                    Icon(
+                                      Icons.rocket_launch,
+                                      size: 14,
+                                      color: scheme.onPrimaryContainer,
+                                    ),
                                     const SizedBox(width: 6),
-                                    Text('Executive Overview',
-                                        style: text.labelSmall?.copyWith(
-                                            color: scheme.onPrimaryContainer)),
+                                    Text(
+                                      'Executive Overview',
+                                      style: text.labelSmall?.copyWith(
+                                        color: scheme.onPrimaryContainer,
+                                      ),
+                                    ),
                                   ],
                                 ),
                               ),
                               const SizedBox(height: 14),
-                              Text('TastyLife:',
-                                  style: text.displayMedium?.copyWith(color: scheme.onSurface, height: 1.0)),
-                              Text('Next-Gen African',
-                                  style: text.displayMedium?.copyWith(color: scheme.onSurface, height: 1.0)),
-                              Text('Delivery Ecosystem',
-                                  style: text.displayMedium?.copyWith(color: scheme.primary, height: 1.0)),
+                              Text(
+                                'TastyLife:',
+                                style: text.displayMedium?.copyWith(
+                                  color: scheme.onSurface,
+                                  height: 1.0,
+                                ),
+                              ),
+                              Text(
+                                'Next-Gen African',
+                                style: text.displayMedium?.copyWith(
+                                  color: scheme.onSurface,
+                                  height: 1.0,
+                                ),
+                              ),
+                              Text(
+                                'Delivery Ecosystem',
+                                style: text.displayMedium?.copyWith(
+                                  color: scheme.primary,
+                                  height: 1.0,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -96,18 +128,23 @@ class ProjectOverviewScreen extends StatelessWidget {
                     'vibrant hospitality of modern African urban centers. A unified '
                     'platform connecting diners, drivers, and restaurants through a '
                     'frictionless, Luxe-Functional experience.',
-                    style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant, height: 1.5),
+                    style: text.bodyLarge?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      height: 1.5,
+                    ),
                   ),
                   const SizedBox(height: TastySpacing.sectionGap),
                   Row(
                     children: [
                       Text('The Core Platforms', style: text.titleLarge),
                       const Spacer(),
-                      Text('ECOSYSTEM ARCHITECTURE',
-                          style: text.labelSmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                            letterSpacing: 1.6,
-                          )),
+                      Text(
+                        'ECOSYSTEM ARCHITECTURE',
+                        style: text.labelSmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          letterSpacing: 1.6,
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: TastySpacing.stackMd),
@@ -119,14 +156,30 @@ class ProjectOverviewScreen extends StatelessWidget {
                     crossAxisSpacing: 12,
                     childAspectRatio: 1.05,
                     children: const [
-                      _Platform(icon: Icons.restaurant_menu, title: 'Customer App',
-                          sub: 'Immersive discovery, frictionless ordering, real-time tracking, personalized recommendations.'),
-                      _Platform(icon: Icons.pedal_bike, title: 'Driver App',
-                          sub: 'High-utility interface for surgical efficiency. Optimized routing, clear earnings, one-tap states.'),
-                      _Platform(icon: Icons.storefront, title: 'Merchant Portal',
-                          sub: 'Streamlined kitchen ops. Live order queues, menu management, financials on a tablet-first layout.'),
-                      _Platform(icon: Icons.dashboard, title: 'Admin Dashboard',
-                          sub: 'The command center. Fleet tracking, revenue analytics, system-wide controls in elegant data viz.'),
+                      _Platform(
+                        icon: Icons.restaurant_menu,
+                        title: 'Customer App',
+                        sub:
+                            'Immersive discovery, frictionless ordering, real-time tracking, personalized recommendations.',
+                      ),
+                      _Platform(
+                        icon: Icons.pedal_bike,
+                        title: 'Driver App',
+                        sub:
+                            'High-utility interface for surgical efficiency. Optimized routing, clear earnings, one-tap states.',
+                      ),
+                      _Platform(
+                        icon: Icons.storefront,
+                        title: 'Merchant Portal',
+                        sub:
+                            'Streamlined kitchen ops. Live order queues, menu management, financials on a tablet-first layout.',
+                      ),
+                      _Platform(
+                        icon: Icons.dashboard,
+                        title: 'Admin Dashboard',
+                        sub:
+                            'The command center. Fleet tracking, revenue analytics, system-wide controls in elegant data viz.',
+                      ),
                     ],
                   ),
                   const SizedBox(height: TastySpacing.sectionGap),
@@ -138,7 +191,10 @@ class ProjectOverviewScreen extends StatelessWidget {
                       style: FilledButton.styleFrom(
                         backgroundColor: scheme.primary,
                         foregroundColor: scheme.onPrimary,
-                        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 28,
+                          vertical: 14,
+                        ),
                       ),
                     ),
                   ),
@@ -172,7 +228,8 @@ class _Platform extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 44, height: 44,
+            width: 44,
+            height: 44,
             decoration: BoxDecoration(
               color: scheme.primary.withValues(alpha: 0.12),
               shape: BoxShape.circle,
@@ -182,7 +239,10 @@ class _Platform extends StatelessWidget {
           const Spacer(),
           Text(title, style: text.titleMedium),
           const SizedBox(height: 6),
-          Text(sub, style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+          Text(
+            sub,
+            style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          ),
         ],
       ),
     );

@@ -12,7 +12,8 @@ class LoginVerificationScreen extends StatefulWidget {
   const LoginVerificationScreen({super.key, this.onContinue});
   final VoidCallback? onContinue;
   @override
-  State<LoginVerificationScreen> createState() => _LoginVerificationScreenState();
+  State<LoginVerificationScreen> createState() =>
+      _LoginVerificationScreenState();
 }
 
 class _LoginVerificationScreenState extends State<LoginVerificationScreen> {
@@ -84,16 +85,21 @@ class _LoginVerificationScreenState extends State<LoginVerificationScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('PHONE NUMBER',
-                      style: text.labelSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                        letterSpacing: 1.4,
-                      )),
+                  Text(
+                    'PHONE NUMBER',
+                    style: text.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      letterSpacing: 1.4,
+                    ),
+                  ),
                   const SizedBox(height: 8),
                   Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 12,
+                        ),
                         decoration: BoxDecoration(
                           color: scheme.surfaceContainerLow,
                           borderRadius: TastyRadii.lgRadius,
@@ -102,7 +108,11 @@ class _LoginVerificationScreenState extends State<LoginVerificationScreen> {
                           children: [
                             Text('+243', style: text.titleSmall),
                             const SizedBox(width: 4),
-                            Icon(Icons.expand_more, color: scheme.onSurfaceVariant, size: 18),
+                            Icon(
+                              Icons.expand_more,
+                              color: scheme.onSurfaceVariant,
+                              size: 18,
+                            ),
                           ],
                         ),
                       ),
@@ -133,7 +143,11 @@ class _LoginVerificationScreenState extends State<LoginVerificationScreen> {
                       ),
                       child: const Row(
                         mainAxisAlignment: MainAxisAlignment.center,
-                        children: [Text('Send Code'), SizedBox(width: 8), Icon(Icons.arrow_forward)],
+                        children: [
+                          Text('Send Code'),
+                          SizedBox(width: 8),
+                          Icon(Icons.arrow_forward),
+                        ],
                       ),
                     ),
                   ),
@@ -144,11 +158,13 @@ class _LoginVerificationScreenState extends State<LoginVerificationScreen> {
             Row(
               children: [
                 Expanded(
-                  child: Text('AUTHORIZATION CODE',
-                      style: text.labelSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                        letterSpacing: 1.4,
-                      )),
+                  child: Text(
+                    'AUTHORIZATION CODE',
+                    style: text.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      letterSpacing: 1.4,
+                    ),
+                  ),
                 ),
                 TextButton(
                   onPressed: () {
@@ -171,19 +187,24 @@ class _LoginVerificationScreenState extends State<LoginVerificationScreen> {
                     final filled = i < entered.length;
                     final isActive = i == activeIndex;
                     return Container(
-                      width: 48, height: 56,
+                      width: 48,
+                      height: 56,
                       decoration: BoxDecoration(
                         color: scheme.surfaceContainerLowest,
                         borderRadius: TastyRadii.lgRadius,
                         border: Border.all(
-                          color: isActive ? scheme.primary : scheme.outlineVariant,
+                          color: isActive
+                              ? scheme.primary
+                              : scheme.outlineVariant,
                           width: isActive ? 2 : 1,
                         ),
                       ),
                       alignment: Alignment.center,
                       child: Text(
                         filled ? entered[i] : '',
-                        style: text.headlineSmall?.copyWith(color: scheme.primary),
+                        style: text.headlineSmall?.copyWith(
+                          color: scheme.primary,
+                        ),
                       ),
                     );
                   }),
@@ -229,7 +250,8 @@ class _LoginVerificationScreenState extends State<LoginVerificationScreen> {
                 child: Row(
                   children: [
                     Container(
-                      width: 40, height: 40,
+                      width: 40,
+                      height: 40,
                       decoration: BoxDecoration(
                         color: scheme.primary.withValues(alpha: 0.12),
                         shape: BoxShape.circle,
@@ -242,7 +264,10 @@ class _LoginVerificationScreenState extends State<LoginVerificationScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text('WhatsApp Fallback', style: text.titleSmall),
-                          Text('Receive code via chat', style: text.labelMedium),
+                          Text(
+                            'Receive code via chat',
+                            style: text.labelMedium,
+                          ),
                         ],
                       ),
                     ),

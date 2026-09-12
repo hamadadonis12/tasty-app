@@ -28,7 +28,8 @@ class KinshasaLuxeScreen extends StatelessWidget {
                   Image.network(
                     'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=1400&q=85',
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(color: scheme.surfaceContainer),
+                    errorBuilder: (_, __, ___) =>
+                        Container(color: scheme.surfaceContainer),
                   ),
                   DecoratedBox(
                     decoration: BoxDecoration(
@@ -63,31 +64,42 @@ class KinshasaLuxeScreen extends StatelessWidget {
             child: Transform.translate(
               offset: const Offset(0, -28),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: TastySpacing.marginPage),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: TastySpacing.marginPage,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
                         color: scheme.primary,
                         borderRadius: TastyRadii.fullRadius,
                       ),
-                      child: Text('TASTYLIFE LUXE',
-                          style: text.labelSmall?.copyWith(
-                            color: scheme.onPrimary,
-                            letterSpacing: 2,
-                            fontWeight: FontWeight.w700,
-                          )),
+                      child: Text(
+                        'TASTYLIFE LUXE',
+                        style: text.labelSmall?.copyWith(
+                          color: scheme.onPrimary,
+                          letterSpacing: 2,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 12),
-                    Text('Dining like a regular,\neverywhere in Kinshasa.',
-                        style: text.displaySmall?.copyWith(height: 1.05)),
+                    Text(
+                      'Dining like a regular,\neverywhere in Kinshasa.',
+                      style: text.displaySmall?.copyWith(height: 1.05),
+                    ),
                     const SizedBox(height: 10),
                     Text(
                       'Skip queues, unlock private chef tables, and ride with our '
                       'top drivers — for the price of two dinners a month.',
-                      style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
+                      style: text.bodyLarge?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                     const SizedBox(height: TastySpacing.sectionGap),
                     Text('Perks', style: text.titleMedium),
@@ -98,7 +110,9 @@ class KinshasaLuxeScreen extends StatelessWidget {
             ),
           ),
           SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: TastySpacing.marginPage),
+            padding: const EdgeInsets.symmetric(
+              horizontal: TastySpacing.marginPage,
+            ),
             sliver: SliverGrid(
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
@@ -107,12 +121,36 @@ class KinshasaLuxeScreen extends StatelessWidget {
                 childAspectRatio: 0.95,
               ),
               delegate: SliverChildListDelegate.fixed(const [
-                _Perk(icon: Icons.bolt, title: 'Priority queue', sub: 'You\'re always first in line'),
-                _Perk(icon: Icons.diamond, title: 'Chef\'s table', sub: 'Private menus and tastings'),
-                _Perk(icon: Icons.delivery_dining, title: 'Top-rated drivers', sub: '4.9+ rated only'),
-                _Perk(icon: Icons.local_offer, title: '−15% every order', sub: 'On every restaurant'),
-                _Perk(icon: Icons.event_available, title: 'Pop-up events', sub: 'Invite-only nights'),
-                _Perk(icon: Icons.headset_mic, title: '24/7 concierge', sub: 'Direct line to ops'),
+                _Perk(
+                  icon: Icons.bolt,
+                  title: 'Priority queue',
+                  sub: 'You\'re always first in line',
+                ),
+                _Perk(
+                  icon: Icons.diamond,
+                  title: 'Chef\'s table',
+                  sub: 'Private menus and tastings',
+                ),
+                _Perk(
+                  icon: Icons.delivery_dining,
+                  title: 'Top-rated drivers',
+                  sub: '4.9+ rated only',
+                ),
+                _Perk(
+                  icon: Icons.local_offer,
+                  title: '−15% every order',
+                  sub: 'On every restaurant',
+                ),
+                _Perk(
+                  icon: Icons.event_available,
+                  title: 'Pop-up events',
+                  sub: 'Invite-only nights',
+                ),
+                _Perk(
+                  icon: Icons.headset_mic,
+                  title: '24/7 concierge',
+                  sub: 'Direct line to ops',
+                ),
               ]),
             ),
           ),
@@ -133,12 +171,19 @@ class KinshasaLuxeScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Try 30 days free',
-                            style: text.titleMedium?.copyWith(color: Colors.white)),
+                        Text(
+                          'Try 30 days free',
+                          style: text.titleMedium?.copyWith(
+                            color: Colors.white,
+                          ),
+                        ),
                         const SizedBox(height: 4),
-                        Text('Then 32 000 FC / month · cancel anytime',
-                            style: text.bodySmall?.copyWith(
-                                color: Colors.white.withValues(alpha: 0.85))),
+                        Text(
+                          'Then 32 000 FC / month · cancel anytime',
+                          style: text.bodySmall?.copyWith(
+                            color: Colors.white.withValues(alpha: 0.85),
+                          ),
+                        ),
                         const SizedBox(height: TastySpacing.stackMd),
                         SizedBox(
                           width: double.infinity,
@@ -156,7 +201,10 @@ class KinshasaLuxeScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  TextButton(onPressed: () {}, child: const Text('See full plan details')),
+                  TextButton(
+                    onPressed: () {},
+                    child: const Text('See full plan details'),
+                  ),
                 ],
               ),
             ),
