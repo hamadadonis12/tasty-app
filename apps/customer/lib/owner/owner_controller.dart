@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'owner_branch_store.dart';
 import 'owner_models.dart';
 import 'owner_repository.dart';
 
@@ -22,11 +23,25 @@ const String kAllBranches = '__all__';
 /// Writes are never queued offline (v1 decision); [canWrite] gates every write
 /// control instead.
 class OwnerController extends ChangeNotifier {
-  OwnerController({required OwnerRepository repository, String? persistedBranchId})
-      : _repo = repository,
+  OwnerController({
+    required OwnerRepository repository,
+    this.accountId = 'demo-owner',
+    OwnerBranchSelectionStore? branchStore,
+    String? persistedBranchId,
+  })  : _repo = repository,
+        _store = branchStore,
         _persistedBranchId = persistedBranchId;
 
   final OwnerRepository _repo;
+
+  /// Scopes the stored branch so switching accounts on a shared device never
+  /// restores someone else's branch.
+  final String accountId;
+
+  /// Optional: without a store the selection simply lives for the session.
+  final OwnerBranchSelectionStore? _store;
+
+  /// Test/eager override, used when the caller already knows the value.
   final String? _persistedBranchId;
 
   List<Branch> _branches = const [];
@@ -86,8 +101,9 @@ class OwnerController extends ChangeNotifier {
     _branches = await _repo.branches();
 
     // Validate the persisted branch: the owner may have lost access, or the
-    // branch may no longer exist.
-    final persisted = _persistedBranchId;
+    // branch may no longer exist. A storage failure must not block the portal,
+    // so [OwnerBranchSelectionStore.read] yields null rather than throwing.
+    final persisted = _persistedBranchId ?? await _readStoredBranch();
     if (persisted == kAllBranches) {
       _branchId = kAllBranches;
     } else if (persisted != null &&
@@ -99,6 +115,10 @@ class OwnerController extends ChangeNotifier {
             'That branch is no longer available. Showing ${_branches.isEmpty ? "no branches" : _branches.first.name}.';
       }
       _branchId = _branches.isEmpty ? null : _branches.first.id;
+      // Replace the invalid stored value so the fallback sticks.
+      if (persisted != null && _branchId != null) {
+        await _persist(_branchId!);
+      }
     }
 
     await _loadBranchData();
@@ -124,8 +144,41 @@ class OwnerController extends ChangeNotifier {
         openBranches: _branches.where((b) => b.isOpen).length,
       );
 
+  /// Reads the stored branch, tolerating a broken store. The interface says
+  /// implementations should return null rather than throw, but the portal must
+  /// not depend on every implementation honouring that.
+  Future<String?> _readStoredBranch() async {
+    try {
+      return await _store?.read(accountId);
+    } catch (e) {
+      debugPrint('Branch preference unreadable, continuing without it: $e');
+      return null;
+    }
+  }
+
+  /// Writes the selection through the store, swallowing failures: a
+  /// preference must never block the portal.
+  Future<void> _persist(String branchId) async {
+    try {
+      await _store?.write(accountId, branchId);
+    } catch (_) {
+      // Selection still applies for this session.
+    }
+  }
+
+  /// Forgets the stored branch. Call on logout or account switch so the next
+  /// owner on this device does not inherit it.
+  Future<void> forgetStoredBranch() async {
+    try {
+      await _store?.clear(accountId);
+    } catch (_) {
+      // Nothing to do — the value is per-account and will be revalidated.
+    }
+  }
+
   /// Caller is responsible for resolving unsaved edits first — [isDirty] is
-  /// the gate, enforced by the UI prompt.
+  /// the gate, enforced by the UI prompt. The selection is only persisted once
+  /// that guard has been passed, so a cancelled navigation stores nothing.
   Future<void> selectBranch(String id) async {
     if (id == _branchId) return;
     _branchId = id;
@@ -136,6 +189,7 @@ class OwnerController extends ChangeNotifier {
     _writeErrors.clear();
     _drafts.clear();
     notifyListeners();
+    await _persist(id);
     await _loadBranchData();
     notifyListeners();
   }

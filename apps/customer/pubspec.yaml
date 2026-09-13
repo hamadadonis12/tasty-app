@@ -41,6 +41,9 @@ dependencies:
   # Lock-screen / notification-shade live order tracking (see
   # lib/services/live_order_notification.dart).
   flutter_local_notifications: ^19.4.2
+  # Stores only the owner's selected branch id, behind
+  # OwnerBranchSelectionStore (lib/owner/owner_branch_store.dart).
+  shared_preferences: ^2.5.3
 
 dev_dependencies:
   flutter_test:
