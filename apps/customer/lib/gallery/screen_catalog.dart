@@ -41,11 +41,9 @@ import '../screens/customer/splash_screen_1.dart';
 import '../screens/customer/splash_screen_2.dart';
 import '../screens/customer/wallet_payments_screen.dart';
 // Restaurant
-import '../screens/restaurant/inventory_manager_screen.dart';
 import '../screens/restaurant/kitchen_os_live_orders_screen.dart';
 import '../screens/restaurant/kitchen_os_order_queue_screen.dart';
-import '../screens/restaurant/menu_manager_screen.dart';
-import '../screens/restaurant/staff_productivity_screen.dart';
+import '../owner/owner_screens.dart';
 // Driver
 import '../screens/driver/driver_command_center_screen.dart';
 import '../screens/driver/driver_dashboard_screen.dart';
@@ -203,15 +201,17 @@ final List<ScreenEntry> screenCatalog = [
   ScreenEntry(slug: 'kitchen_os_order_queue', title: 'Kitchen OS Order Queue',
       surface: AppSurface.restaurant, status: ScreenStatus.live,
       builder: (_) => const KitchenOsOrderQueueScreen()),
-  ScreenEntry(slug: 'inventory_menu_manager', title: 'Inventory & Menu Manager',
+  // Restaurant-owner portal: mobile-first, never gated. See
+  // docs/design/restaurant-owner-mobile.md.
+  ScreenEntry(slug: 'inventory_menu_manager', title: 'Menu Management',
       surface: AppSurface.restaurant, status: ScreenStatus.live,
-      builder: (_) => const MenuManagerScreen()),
-  ScreenEntry(slug: 'menu_inventory_manager', title: 'Menu Inventory Manager',
+      builder: (_) => const OwnerMenuScreen()),
+  ScreenEntry(slug: 'menu_inventory_manager', title: 'Inventory Levels',
       surface: AppSurface.restaurant, status: ScreenStatus.live,
-      builder: (_) => const InventoryManagerScreen()),
-  ScreenEntry(slug: 'staff_productivity_center', title: 'Staff Productivity Center',
+      builder: (_) => const OwnerInventoryScreen()),
+  ScreenEntry(slug: 'staff_productivity_center', title: 'Staff & Kitchen',
       surface: AppSurface.restaurant, status: ScreenStatus.live,
-      builder: (_) => const StaffProductivityScreen()),
+      builder: (_) => const OwnerStaffScreen()),
 
   // ---------- Admin (LogisAFRICA) ----------
   ScreenEntry(slug: 'command_center_overview', title: 'Command Center Overview',
