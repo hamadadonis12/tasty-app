@@ -1,16 +1,39 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
+import 'owner_branch_store.dart';
 import 'owner_bulk_bar.dart';
 import 'owner_controller.dart';
 import 'owner_menu_view.dart';
 import 'owner_repository.dart';
 import 'owner_scaffold.dart';
 
-/// Builds a controller for the gallery/demo. Production wiring supplies a real
-/// [OwnerRepository] and the owner's persisted branch.
+/// Account id used by the gallery and demo builds only.
+///
+/// Production must pass the authenticated backend owner id instead, so the
+/// stored branch is scoped to the real account. It is a visible constant
+/// rather than a default parameter precisely so this is not forgotten.
+const String kDemoOwnerAccountId = 'demo-owner';
+
+/// Composition root for the owner portal.
+///
+/// Wires the real preference store so a branch choice survives a restart.
+/// Production supplies a live [OwnerRepository] and the authenticated
+/// [accountId]; everything else is unchanged.
+OwnerController buildOwnerController({
+  required String accountId,
+  OwnerRepository? repository,
+  OwnerBranchSelectionStore? branchStore,
+}) =>
+    OwnerController(
+      repository: repository ?? MockOwnerRepository(),
+      accountId: accountId,
+      branchStore: branchStore ?? SharedPrefsOwnerBranchStore(),
+    )..load();
+
+/// Gallery/demo controller: real persistence, explicit demo account.
 OwnerController buildDemoOwnerController() =>
-    OwnerController(repository: MockOwnerRepository())..load();
+    buildOwnerController(accountId: kDemoOwnerAccountId);
 
 /// Common host: loads once, then renders [builder] inside [OwnerScaffold].
 class _OwnerHost extends StatefulWidget {

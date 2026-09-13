@@ -37,19 +37,21 @@ void main() {
 
   setUp(() {
     repo = MockOwnerRepository(latency: Duration.zero);
-    controller = OwnerController(repository: repo);
+    controller = OwnerController(repository: repo, accountId: 'test-owner');
   });
 
   group('branch selection', () {
     test('persisted branch is restored when still accessible', () async {
-      final c = OwnerController(repository: repo, persistedBranchId: 'limete');
+      final c = OwnerController(
+          repository: repo, accountId: 'test-owner', persistedBranchId: 'limete');
       await c.load();
       expect(c.branchId, 'limete');
       expect(c.branchRestoreNotice, isNull);
     });
 
     test('unknown persisted branch falls back and explains why', () async {
-      final c = OwnerController(repository: repo, persistedBranchId: 'sold-off');
+      final c = OwnerController(
+          repository: repo, accountId: 'test-owner', persistedBranchId: 'sold-off');
       await c.load();
       expect(c.branchId, 'gombe', reason: 'falls back to first accessible');
       expect(c.branchRestoreNotice, contains('no longer available'));

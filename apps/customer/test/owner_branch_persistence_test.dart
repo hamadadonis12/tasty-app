@@ -9,6 +9,13 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '_fake_network_images.dart';
 
+/// An owner with no accessible branches at all.
+class _NoBranchesRepository extends MockOwnerRepository {
+  _NoBranchesRepository() : super(latency: Duration.zero);
+  @override
+  Future<List<Branch>> branches() async => const [];
+}
+
 /// Branch persistence. Only the selected branch id is stored, scoped per
 /// account, validated on load, and never allowed to block the portal.
 void main() {
@@ -149,6 +156,91 @@ void main() {
     expect(c.isDirty, isTrue, reason: 'edits were kept');
     expect(await store.read('owner-a'), isNull,
         reason: 'nothing may be persisted when the guard is cancelled');
+  });
+
+  test('survives a restart — a second controller restores the branch',
+      () async {
+    // The real regression: persistence existed but was not wired into the
+    // composition root, so selections were session-only.
+    final store = InMemoryOwnerBranchStore();
+
+    final first = build(store);
+    await first.load();
+    await first.selectBranch('limete');
+
+    // Simulate a relaunch: brand-new controller, same account and store.
+    final second = build(store);
+    await second.load();
+
+    expect(second.branchId, 'limete');
+    expect(second.branchRestoreNotice, isNull);
+    expect(second.items.every((i) => i.branchId == 'limete'), isTrue);
+  });
+
+  test('All branches survives a restart too', () async {
+    final store = InMemoryOwnerBranchStore();
+    final first = build(store);
+    await first.load();
+    await first.selectBranch(kAllBranches);
+
+    final second = build(store);
+    await second.load();
+
+    expect(second.isAllBranches, isTrue);
+    expect(second.canWrite, isFalse);
+  });
+
+  test('a stale value is dropped when the owner has no accessible branches',
+      () async {
+    final store = InMemoryOwnerBranchStore({'owner-a': 'gone'});
+    final empty = _NoBranchesRepository();
+    final c = OwnerController(
+      repository: empty,
+      accountId: 'owner-a',
+      branchStore: store,
+    );
+
+    await c.load();
+
+    expect(c.branchId, isNull);
+    expect(await store.read('owner-a'), isNull,
+        reason: 'a branch this owner can never reach must not be kept forever');
+  });
+
+  test('the composition root passes a store through, not nothing', () async {
+    // The defect this commit fixes: the root built a controller with no store,
+    // so selections were session-only however good the store was. Inject an
+    // in-memory store (the real one needs a platform binding) and prove the
+    // root actually wires it.
+    final store = InMemoryOwnerBranchStore();
+    final c = buildOwnerController(
+      accountId: 'owner-a',
+      repository: repo,
+      branchStore: store,
+    );
+    await Future<void>.delayed(Duration.zero); // let load() settle
+    await c.selectBranch('limete');
+
+    expect(await store.read('owner-a'), 'limete',
+        reason: 'the root must hand the store to the controller');
+  });
+
+  test('the real store never throws from its constructor', () async {
+    // SharedPreferencesAsync() throws when no platform implementation is
+    // registered. Building the store must stay safe, and its methods must
+    // degrade to null/no-op rather than taking the portal down — this is
+    // exactly what broke all 45 owner combinations once.
+    late SharedPrefsOwnerBranchStore store;
+    expect(() => store = SharedPrefsOwnerBranchStore(), returnsNormally);
+    expect(await store.read('owner-a'), isNull);
+    expect(() async => store.write('owner-a', 'gombe'), returnsNormally);
+    expect(() async => store.clear('owner-a'), returnsNormally);
+  });
+
+  test('the gallery uses an explicit demo account, not a silent default', () {
+    expect(kDemoOwnerAccountId, 'demo-owner');
+    // OwnerController now requires accountId, so a persisted controller
+    // cannot be created without one.
   });
 
   test('the preference key is scoped by account', () {

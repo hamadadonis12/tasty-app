@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'cart_controller.dart';
 
@@ -20,10 +19,16 @@ class ApiService {
   ///
   /// Maps the local [ActiveOrder] structure to a clean JSON payload matching
   /// the Laravel database migration schema.
-  Future<bool> saveOrderToDatabase(ActiveOrder order) async {
-    final url = Uri.parse('$_baseUrl/orders');
-
-    final payload = {
+  /// Maps an [ActiveOrder] onto the JSON body the API expects.
+  ///
+  /// Extracted so it can be unit-tested, and so the mapping does not sit
+  /// unreferenced while the HTTP call is still commented out.
+  ///
+  /// SECURITY: the body intentionally carries `verification_pin` — the server
+  /// needs it to validate handover. It must never be logged. See
+  /// no_sensitive_logging_test.dart.
+  Map<String, dynamic> buildOrderPayload(ActiveOrder order) {
+    return {
       'order_id': order.orderId,
       'restaurant_name': order.restaurantName,
       'subtotal': order.subtotal,
@@ -45,7 +50,9 @@ class ApiService {
         'modifier': item.modifier,
       }).toList(),
     };
+  }
 
+  Future<bool> saveOrderToDatabase(ActiveOrder order) async {
     try {
       // SECURITY: never log the payload. It carries `verification_pin`, the
       // customer's handoff code — anyone with device logs (a shared machine, a
@@ -60,7 +67,7 @@ class ApiService {
       // final response = await http.post(
       //   url,
       //   headers: {'Content-Type': 'application/json'},
-      //   body: jsonEncode(payload),
+      //   body: jsonEncode(buildOrderPayload(order)),
       // );
       //
       // if (response.statusCode == 201) {

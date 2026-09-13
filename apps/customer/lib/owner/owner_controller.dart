@@ -25,12 +25,19 @@ const String kAllBranches = '__all__';
 class OwnerController extends ChangeNotifier {
   OwnerController({
     required OwnerRepository repository,
-    this.accountId = 'demo-owner',
+    required this.accountId,
     OwnerBranchSelectionStore? branchStore,
     String? persistedBranchId,
   })  : _repo = repository,
         _store = branchStore,
-        _persistedBranchId = persistedBranchId;
+        _persistedBranchId = persistedBranchId,
+        // A silent default would let two different owners share one
+        // preference key on a shared device.
+        assert(
+          accountId.length > 0,
+          'accountId must be explicit — a persisted controller cannot be '
+          'created without one.',
+        );
 
   final OwnerRepository _repo;
 
@@ -115,9 +122,15 @@ class OwnerController extends ChangeNotifier {
             'That branch is no longer available. Showing ${_branches.isEmpty ? "no branches" : _branches.first.name}.';
       }
       _branchId = _branches.isEmpty ? null : _branches.first.id;
-      // Replace the invalid stored value so the fallback sticks.
-      if (persisted != null && _branchId != null) {
-        await _persist(_branchId!);
+      if (persisted != null) {
+        if (_branchId != null) {
+          // Replace the invalid stored value so the fallback sticks.
+          await _persist(_branchId!);
+        } else {
+          // No accessible branches at all — drop the stale value rather than
+          // keep pointing at something this owner can never reach again.
+          await forgetStoredBranch();
+        }
       }
     }
 

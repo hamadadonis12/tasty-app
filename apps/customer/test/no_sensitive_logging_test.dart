@@ -70,6 +70,14 @@ void main() {
     }
   });
 
+  test('the payload still carries the PIN — the server needs it', () {
+    // The point is not that the PIN is unused, but that it never reaches a
+    // log. It must still be sent to the backend for handover validation.
+    final payload = ApiService.instance.buildOrderPayload(order);
+    expect(payload['verification_pin'], pin);
+    expect(payload['order_id'], 'TL-0001');
+  });
+
   test('the order id is still logged, so the call stays traceable', () async {
     final lines = await captureLogs(
       () => ApiService.instance.saveOrderToDatabase(order),

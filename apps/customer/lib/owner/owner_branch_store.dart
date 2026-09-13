@@ -29,10 +29,17 @@ abstract class OwnerBranchSelectionStore {
 /// Keys are scoped per account so switching accounts on a shared device never
 /// restores someone else's branch.
 class SharedPrefsOwnerBranchStore implements OwnerBranchSelectionStore {
-  SharedPrefsOwnerBranchStore({SharedPreferencesAsync? prefs})
-      : _prefs = prefs ?? SharedPreferencesAsync();
+  SharedPrefsOwnerBranchStore({SharedPreferencesAsync? prefs}) : _injected = prefs;
 
-  final SharedPreferencesAsync _prefs;
+  final SharedPreferencesAsync? _injected;
+
+  /// Built lazily and inside the try blocks below.
+  ///
+  /// `SharedPreferencesAsync()` throws from its *constructor* when no platform
+  /// implementation is registered — in a widget test, or on a platform without
+  /// the plugin. Constructing it eagerly therefore took the whole portal down
+  /// at build time. A preference must never do that.
+  SharedPreferencesAsync get _prefs => _injected ?? SharedPreferencesAsync();
 
   static String keyFor(String accountId) => 'owner.selected_branch.$accountId';
 
