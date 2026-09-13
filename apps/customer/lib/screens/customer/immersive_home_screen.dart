@@ -2,6 +2,8 @@ import 'dart:ui';
 
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
+
+import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
 
 import '../../models/restaurant.dart';
@@ -193,7 +195,7 @@ class _CinematicHero extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              Image.network(
+              TastyFoodImage(path: 
                 _bg,
                 fit: BoxFit.cover,
                 errorBuilder: _imageFallback,
@@ -339,31 +341,31 @@ class _PromoStories extends StatelessWidget {
   static const _items = <_PromoItem>[
     _PromoItem(
       '50% Off',
-      'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=200&q=80',
+      'assets/restaurants/cheese-burger.jpg',
       true,
       tags: ['cheap', 'comfort'],
     ),
     _PromoItem(
       'New Sushi',
-      'https://images.unsplash.com/photo-1579871494447-9811cf80d66c?w=200&q=80',
+      'assets/restaurants/plateau-mix-shawarma.jpg',
       false,
       tags: ['sushi', 'asian'],
     ),
     _PromoItem(
       'Healthy',
-      'https://images.unsplash.com/photo-1490645935967-10de6ba17061?w=200&q=80',
+      'assets/restaurants/buffalo-chicken-salad.jpg',
       true,
       tags: ['healthy'],
     ),
     _PromoItem(
       'Desserts',
-      'https://images.unsplash.com/photo-1551024601-bec78aea704b?w=200&q=80',
+      'assets/restaurants/tacos-glaces.jpg',
       false,
       tags: ['dessert', 'cafe'],
     ),
     _PromoItem(
       'Late Night',
-      'https://images.unsplash.com/photo-1551183053-bf91a1d81141?w=200&q=80',
+      'assets/restaurants/crepe-au-chocolat.jpg',
       true,
       tags: ['comfort', 'burger', 'pizza'],
     ),
@@ -412,7 +414,7 @@ class _PromoStories extends StatelessWidget {
                       child: SizedBox(
                         width: 72,
                         height: 72,
-                        child: Image.network(
+                        child: TastyFoodImage(path: 
                           p.image,
                           fit: BoxFit.cover,
                           errorBuilder: _imageFallback,
@@ -672,7 +674,7 @@ class _RestaurantRow extends StatelessWidget {
                 child: SizedBox(
                   width: 84,
                   height: 84,
-                  child: Image.network(
+                  child: TastyFoodImage(path: 
                     restaurant.heroImage,
                     fit: BoxFit.cover,
                     errorBuilder: _imageFallback,
@@ -733,35 +735,12 @@ class _RestaurantRow extends StatelessWidget {
 
 class _TrendingRail extends StatelessWidget {
   const _TrendingRail();
-  static const _items = <_RestaurantCard>[
-    _RestaurantCard(
-      name: 'Le Grill Premium',
-      cuisine: 'Steakhouse · Gombe',
-      eta: '20–30 min',
-      price: '\$\$\$',
-      rating: 4.8,
-      image:
-          'https://images.unsplash.com/photo-1544025162-d76694265947?w=900&q=80',
-    ),
-    _RestaurantCard(
-      name: 'Maison Kinshasa',
-      cuisine: 'Congolese · Lingwala',
-      eta: '15–25 min',
-      price: '\$\$',
-      rating: 4.6,
-      image:
-          'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=900&q=80',
-    ),
-    _RestaurantCard(
-      name: 'Sushi Lounge',
-      cuisine: 'Japanese · Limete',
-      eta: '25–35 min',
-      price: '\$\$\$',
-      rating: 4.7,
-      image:
-          'https://images.unsplash.com/photo-1579871494447-9811cf80d66c?w=900&q=80',
-    ),
-  ];
+
+  /// Built from the catalogue, not hard-coded: the card the customer taps must
+  /// open that restaurant. These used to be three literal cards that all
+  /// pushed the detail screen with no argument, so every one opened the
+  /// catalogue default.
+  List<Restaurant> get _restaurants => RestaurantCatalog.all;
 
   @override
   Widget build(BuildContext context) {
@@ -772,18 +751,27 @@ class _TrendingRail extends StatelessWidget {
         padding: const EdgeInsets.symmetric(
           horizontal: TastySpacing.marginPage,
         ),
-        itemBuilder: (_, i) => SizedBox(
-          width: 260,
-          child: GestureDetector(
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const RestaurantDetailScreen()),
+        itemBuilder: (_, i) {
+          final restaurant = _restaurants[i];
+          return SizedBox(
+            width: 260,
+            child: GestureDetector(
+              onTap: () {
+                HapticFeedback.selectionClick();
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        RestaurantDetailScreen(restaurant: restaurant),
+                  ),
+                );
+              },
+              child: _RestaurantCard(restaurant: restaurant),
             ),
-            child: _items[i],
-          ),
-        ),
-        separatorBuilder: (_, __) =>
+          );
+        },
+        separatorBuilder: (_, _) =>
             const SizedBox(width: TastySpacing.gutterCard),
-        itemCount: _items.length,
+        itemCount: _restaurants.length,
       ),
     );
   }
@@ -867,20 +855,16 @@ class _FindMyCravingCard extends StatelessWidget {
 }
 
 class _RestaurantCard extends StatelessWidget {
-  const _RestaurantCard({
-    required this.name,
-    required this.cuisine,
-    required this.eta,
-    required this.price,
-    required this.rating,
-    required this.image,
-  });
-  final String name;
-  final String cuisine;
-  final String eta;
-  final String price;
-  final double rating;
-  final String image;
+  const _RestaurantCard({required this.restaurant});
+
+  final Restaurant restaurant;
+
+  String get name => restaurant.name;
+  String get cuisine => '${restaurant.cuisine} · ${restaurant.district}';
+  String get eta => restaurant.etaRange;
+  String get price => restaurant.priceLevel;
+  double get rating => restaurant.rating;
+  String get image => restaurant.heroImage;
 
   @override
   Widget build(BuildContext context) {
@@ -904,7 +888,7 @@ class _RestaurantCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Image.network(
+                  TastyFoodImage(path: 
                     image,
                     fit: BoxFit.cover,
                     errorBuilder: _imageFallback,
@@ -1026,8 +1010,8 @@ class _OrderAgainRow extends StatelessWidget {
               child: SizedBox(
                 width: 56,
                 height: 56,
-                child: Image.network(
-                  'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=200&q=80',
+                child: TastyFoodImage(path: 
+                  'assets/restaurants/crispy-chicken-burger.jpg',
                   fit: BoxFit.cover,
                   errorBuilder: _imageFallback,
                 ),
@@ -1038,8 +1022,8 @@ class _OrderAgainRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Poulet Moambe', style: text.titleSmall),
-                  Text('From Maison Kinshasa', style: text.bodySmall),
+                  Text('Plateau mix shawarma', style: text.titleSmall),
+                  Text('From Shawarmaman', style: text.bodySmall),
                 ],
               ),
             ),
@@ -1048,7 +1032,9 @@ class _OrderAgainRow extends StatelessWidget {
                 HapticFeedback.mediumImpact();
                 Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) => const RestaurantDetailScreen(),
+                    builder: (_) => RestaurantDetailScreen(
+                      restaurant: RestaurantCatalog.byId('shawarmaman'),
+                    ),
                   ),
                 );
               },
@@ -1163,8 +1149,8 @@ class _EditorialBanner extends StatelessWidget {
                   child: SizedBox(
                     width: 110,
                     height: 110,
-                    child: Image.network(
-                      'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=400&q=80',
+                    child: TastyFoodImage(path: 
+                      'assets/restaurants/cheese-burger-ek.jpg',
                       fit: BoxFit.cover,
                       errorBuilder: _imageFallback,
                     ),

@@ -1,5 +1,7 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
+
+import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
 
 import '../../models/restaurant.dart';
@@ -144,7 +146,7 @@ class _RestaurantTile extends StatelessWidget {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      Image.network(
+                      TastyFoodImage(path: 
                         restaurant.heroImage,
                         fit: BoxFit.cover,
                         errorBuilder: (_, __, ___) =>

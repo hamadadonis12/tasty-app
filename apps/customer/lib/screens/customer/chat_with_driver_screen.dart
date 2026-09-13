@@ -8,7 +8,7 @@ import 'package:flutter/services.dart';
 /// bubbles (driver left, customer right in primary orange) → quick replies
 /// → live-location share card → composer input.
 ///
-/// Content is DRC-localized: Jean Kabila driver, +243, Maison Kinshasa, FC.
+/// Content is DRC-localized: Jean Kabila driver, +243, Shawarmaman, FC.
 class ChatWithDriverScreen extends StatelessWidget {
   const ChatWithDriverScreen({super.key});
 
@@ -148,7 +148,7 @@ class _OrderStrip extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Order #TL-47821 · Maison Kinshasa · 18 500 FC',
+              'Order #TL-47821 · Shawarmaman · 18 500 FC',
               style: text.labelMedium?.copyWith(color: TastyColors.brandInk),
             ),
           ),

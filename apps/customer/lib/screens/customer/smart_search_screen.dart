@@ -13,7 +13,7 @@ import 'restaurant_detail_screen.dart';
 /// Results derive from the real [RestaurantCatalog]. Tapping a restaurant
 /// row opens that restaurant's detail. Tapping a dish row opens the dish's
 /// restaurant detail (where the dish lives). Both pass the actual model
-/// so no more "everything goes to Maison Kinshasa".
+/// so no more "everything goes to Shawarmaman".
 class SmartSearchScreen extends StatefulWidget {
   const SmartSearchScreen({super.key});
   @override
@@ -145,7 +145,7 @@ class _SmartSearchScreenState extends State<SmartSearchScreen> {
           textInputAction: TextInputAction.search,
           onSubmitted: _commitSearch,
           decoration: const InputDecoration(
-            hintText: 'Sushi, burgers, Maison Kinshasa…',
+            hintText: 'Sushi, burgers, Shawarmaman…',
             border: InputBorder.none,
           ),
         ),
@@ -188,11 +188,11 @@ class _IdleState extends StatelessWidget {
   const _IdleState({required this.onChipTap});
   final ValueChanged<String> onChipTap;
   static const _seededRecents = [
-    'Poulet Moambe',
+    'Plateau mix shawarma',
     'Sushi',
     'Pizza',
     'Burger',
-    'Bissap',
+    'Tacos glacés',
   ];
   static const _dietary = <(String, String)>[
     ('Vegetarian', '🥬'),

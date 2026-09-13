@@ -1,5 +1,7 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
+
+import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
 
 import '../../models/restaurant.dart';
@@ -222,7 +224,7 @@ class _RecCard extends StatelessWidget {
                 child: SizedBox(
                   width: 72,
                   height: 72,
-                  child: Image.network(
+                  child: TastyFoodImage(path: 
                     rec.restaurant.heroImage,
                     fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) =>

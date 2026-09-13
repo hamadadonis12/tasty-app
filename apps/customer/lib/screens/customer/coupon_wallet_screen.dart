@@ -43,7 +43,7 @@ class _CouponWalletScreenState extends State<CouponWalletScreen> {
     _OfferData(
       emoji: '🚀',
       title: 'Free delivery · 7 days',
-      sub: 'Maison Kinshasa or Mama Lina',
+      sub: 'Shawarmaman or Chocolate Sarayi',
       code: 'LIVRAISON',
       expires: 'Until 31 May',
       bg: TastyColors.brandInk,
@@ -51,8 +51,8 @@ class _CouponWalletScreenState extends State<CouponWalletScreen> {
     ),
     _OfferData(
       emoji: '☕',
-      title: 'Buy 1 get 1 Bissap',
-      sub: 'Mama Lina only',
+      title: 'Buy 1 get 1 Tacos glacés',
+      sub: 'Chocolate Sarayi only',
       code: 'BISSAP2',
       expires: '2 days left',
       bg: Color(0xFFD93B3B),

@@ -1,5 +1,7 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
+
+import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
 
 import '../../services/receipt_pdf.dart';
@@ -92,7 +94,7 @@ class OrderDetailsScreen extends StatelessWidget {
               child: SizedBox(
                 width: 44,
                 height: 44,
-                child: Image.network(
+                child: TastyFoodImage(path: 
                   order.image,
                   fit: BoxFit.cover,
                   errorBuilder: (_, __, ___) =>

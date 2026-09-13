@@ -130,7 +130,7 @@ class ApiService {
       date: json['created_at_formatted'] ?? 'Just now',
       itemsDescription: cartItems.map((it) => '${it.quantity}× ${it.name}').join(', '),
       total: (json['total'] as num).toDouble(),
-      image: json['image_url'] ?? 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=200&q=80',
+      image: json['image_url'] ?? 'assets/restaurants/cheese-burger-ek.jpg',
       items: cartItems,
       verificationPin: json['verification_pin'] ?? '0000',
     );

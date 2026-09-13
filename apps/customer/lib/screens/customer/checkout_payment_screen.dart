@@ -2,6 +2,8 @@ import 'dart:ui';
 
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
+
+import '../../widgets/tasty_food_image.dart';
 import '../../state/app_state.dart';
 import 'package:flutter/services.dart';
 
@@ -545,8 +547,8 @@ class _AddressCard extends StatelessWidget {
                 child: SizedBox(
                   height: 100,
                   width: double.infinity,
-                  child: Image.network(
-                    'https://images.unsplash.com/photo-1524661135-423995f22d0b?w=1200&q=80',
+                  child: TastyFoodImage(path: 
+                    'assets/restaurants/sandwich-au-chimichurri.jpg',
                     fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) => DecoratedBox(
                       decoration: BoxDecoration(

@@ -147,7 +147,7 @@ class _FeatureStory extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'How Mama Lina re-invented Poulet Moambe',
+                    'How Chocolate Sarayi re-invented Plateau mix shawarma',
                     style: text.headlineSmall,
                   ),
                   const SizedBox(height: 8),

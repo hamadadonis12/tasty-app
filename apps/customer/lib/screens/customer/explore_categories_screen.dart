@@ -1,5 +1,7 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
+
+import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
 
 import '../../models/restaurant.dart';
@@ -21,51 +23,51 @@ class ExploreCategoriesScreen extends StatelessWidget {
     _CategoryItem(
       'Burgers',
       '142 places',
-      'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=600&q=80',
+      'assets/restaurants/cheese-burger.jpg',
       tag: 'burger',
       trending: true,
     ),
     _CategoryItem(
       'Sushi',
       '38 places',
-      'https://images.unsplash.com/photo-1579871494447-9811cf80d66c?w=600&q=80',
+      'assets/restaurants/plateau-mix-shawarma.jpg',
       tag: 'sushi',
     ),
     _CategoryItem(
       'Congolese',
       '96 places',
-      'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&q=80',
+      'assets/restaurants/shawarma-de-boeuf-sur-son-lit-de-riz.jpg',
       tag: 'congolese',
       trending: true,
     ),
     _CategoryItem(
       'Pizza',
       '210 places',
-      'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=600&q=80',
+      'assets/restaurants/crispy-chicken-burger.jpg',
       tag: 'pizza',
     ),
     _CategoryItem(
       'Healthy',
       '64 places',
-      'https://images.unsplash.com/photo-1490645935967-10de6ba17061?w=600&q=80',
+      'assets/restaurants/buffalo-chicken-salad.jpg',
       tag: 'healthy',
     ),
     _CategoryItem(
       'Desserts',
       '88 places',
-      'https://images.unsplash.com/photo-1551024601-bec78aea704b?w=600&q=80',
+      'assets/restaurants/tacos-glaces.jpg',
       tag: 'dessert',
     ),
     _CategoryItem(
       'Cafés',
       '120 places',
-      'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=600&q=80',
+      'assets/restaurants/pain-au-chocolat.jpg',
       tag: 'cafe',
     ),
     _CategoryItem(
       'Late Night',
       '54 places',
-      'https://images.unsplash.com/photo-1551183053-bf91a1d81141?w=600&q=80',
+      'assets/restaurants/crepe-au-chocolat.jpg',
       tag: 'comfort',
       trending: true,
     ),
@@ -163,7 +165,7 @@ class _CategoryItem extends StatelessWidget {
         onTap: () {
           HapticFeedback.selectionClick();
           // Filter the catalog by tag; if there's no match, fall back to
-          // the first restaurant rather than always Maison Kinshasa.
+          // the first restaurant rather than always Shawarmaman.
           final matches = RestaurantCatalog.forTag(tag);
           final target = matches.isEmpty
               ? RestaurantCatalog.all.first
@@ -179,7 +181,7 @@ class _CategoryItem extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              Image.network(
+              TastyFoodImage(path: 
                 image,
                 fit: BoxFit.cover,
                 errorBuilder: _imageFallback,

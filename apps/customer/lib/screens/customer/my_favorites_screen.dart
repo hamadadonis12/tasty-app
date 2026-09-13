@@ -1,6 +1,8 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
+import '../../widgets/tasty_food_image.dart';
+
 /// `my_favorites` — saved restaurants + saved dishes tabs.
 class MyFavoritesScreen extends StatelessWidget {
   const MyFavoritesScreen({super.key});
@@ -29,24 +31,24 @@ class MyFavoritesScreen extends StatelessWidget {
 class _RestaurantsTab extends StatelessWidget {
   static const _items = <_FavRestaurant>[
     _FavRestaurant(
-      'Maison Kinshasa',
+      'Shawarmaman',
       'Congolese · 4.8 · 15 min',
-      'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&q=80',
+      'assets/restaurants/shawarma-de-boeuf-sur-son-lit-de-riz.jpg',
     ),
     _FavRestaurant(
-      'Le Grill Premium',
+      'Burger Lab',
       'Steakhouse · 4.7 · 25 min',
-      'https://images.unsplash.com/photo-1544025162-d76694265947?w=600&q=80',
+      'assets/restaurants/swiss-mushroom-burger.jpg',
     ),
     _FavRestaurant(
-      'Sushi Lounge',
+      'Nice Cream',
       'Japanese · 4.6 · 30 min',
-      'https://images.unsplash.com/photo-1579871494447-9811cf80d66c?w=600&q=80',
+      'assets/restaurants/plateau-mix-shawarma.jpg',
     ),
     _FavRestaurant(
-      'Mama Lina',
+      'Chocolate Sarayi',
       'Home-style · 4.9 · 20 min',
-      'https://images.unsplash.com/photo-1604908177453-7462950a6a3b?w=600&q=80',
+      'assets/restaurants/poulet-grille-avec-des-riz.jpg',
     ),
   ];
 
@@ -86,7 +88,7 @@ class _FavRestaurant extends StatelessWidget {
             child: SizedBox(
               width: 90,
               height: 90,
-              child: Image.network(
+              child: TastyFoodImage(path: 
                 image,
                 fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) =>
@@ -121,19 +123,19 @@ class _FavRestaurant extends StatelessWidget {
 class _DishesTab extends StatelessWidget {
   static const _items = <(String, String, String)>[
     (
-      'Poulet Moambe',
-      'Maison Kinshasa · \$12.50',
-      'https://images.unsplash.com/photo-1604908177453-7462950a6a3b?w=600&q=80',
+      'Plateau mix shawarma',
+      'Shawarmaman · \$12.50',
+      'assets/restaurants/poulet-grille-avec-des-riz.jpg',
     ),
     (
       'Truffle Burger',
-      'Le Grill Premium · \$18.00',
-      'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=600&q=80',
+      'Burger Lab · \$18.00',
+      'assets/restaurants/cheese-burger.jpg',
     ),
     (
       'Salmon Nigiri',
-      'Sushi Lounge · \$22.00',
-      'https://images.unsplash.com/photo-1579871494447-9811cf80d66c?w=600&q=80',
+      'Nice Cream · \$22.00',
+      'assets/restaurants/plateau-mix-shawarma.jpg',
     ),
   ];
 
@@ -167,7 +169,7 @@ class _DishesTab extends StatelessWidget {
                 ),
                 child: AspectRatio(
                   aspectRatio: 1.2,
-                  child: Image.network(
+                  child: TastyFoodImage(path: 
                     d.$3,
                     fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) =>

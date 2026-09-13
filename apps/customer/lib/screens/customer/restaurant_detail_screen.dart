@@ -1,5 +1,8 @@
+import 'dart:math' as math;
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
+
+import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
     show GlassIconButton;
@@ -91,8 +94,8 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                   background: Stack(
                     fit: StackFit.expand,
                     children: [
-                      Image.network(
-                        _r.heroImage,
+                      TastyFoodImage(
+                        path: _r.heroImage,
                         fit: BoxFit.cover,
                         errorBuilder: (_, __, ___) =>
                             Container(color: scheme.surfaceContainer),
@@ -456,60 +459,74 @@ class _MenuListState extends State<_MenuList> {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
 
-    return Column(
-      children: [
-        if (_order.length > 1)
-          _CategoryBar(
-            categories: _order,
-            activeIndex: _active,
-            onSelect: _jumpTo,
-            onMenuTap: _openCategorySheet,
-          ),
-        Expanded(
-          child: ListView(
-            controller: _scroll,
-            // Clear the lifted bag pill (which now sits above the nav inset).
-            padding: EdgeInsets.fromLTRB(
-              TastySpacing.marginPage,
-              TastySpacing.stackLg,
-              TastySpacing.marginPage,
-              150 + MediaQuery.viewPaddingOf(context).bottom,
-            ),
-            children: [
-              for (var s = 0; s < _order.length; s++) ...[
-                if (s > 0) const SizedBox(height: TastySpacing.sectionGap),
-                Padding(
-                  key: _sectionKeys[s],
-                  padding: const EdgeInsets.only(bottom: TastySpacing.stackMd),
-                  child: Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          _order[s],
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.titleMedium,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        '${_byCategory[_order[s]]!.length}',
-                        style: text.labelMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
+    // A Column hands its children unbounded height, so the bar cannot measure
+    // its own room. Only this level sees what the NestedScrollView's
+    // TabBarView offered — on a short viewport at 2.0x text that is less than
+    // the bar's natural 52px, which overflowed the page.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final barHeight = constraints.hasBoundedHeight
+            ? math.min(52.0, math.max(0.0, constraints.maxHeight - 40))
+            : 52.0;
+        return Column(
+          children: [
+            if (_order.length > 1 && barHeight > 0)
+              _CategoryBar(
+                categories: _order,
+                activeIndex: _active,
+                onSelect: _jumpTo,
+                onMenuTap: _openCategorySheet,
+                height: barHeight,
+              ),
+            Expanded(
+              child: ListView(
+                controller: _scroll,
+                // Clear the lifted bag pill (which now sits above the nav inset).
+                padding: EdgeInsets.fromLTRB(
+                  TastySpacing.marginPage,
+                  TastySpacing.stackLg,
+                  TastySpacing.marginPage,
+                  150 + MediaQuery.viewPaddingOf(context).bottom,
                 ),
-                for (final item in _byCategory[_order[s]]!) ...[
-                  _MenuItemTile(item: item, restaurant: widget.restaurant),
-                  const SizedBox(height: TastySpacing.gutterCard),
+                children: [
+                  for (var s = 0; s < _order.length; s++) ...[
+                    if (s > 0) const SizedBox(height: TastySpacing.sectionGap),
+                    Padding(
+                      key: _sectionKeys[s],
+                      padding: const EdgeInsets.only(
+                        bottom: TastySpacing.stackMd,
+                      ),
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              _order[s],
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.titleMedium,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            '${_byCategory[_order[s]]!.length}',
+                            style: text.labelMedium?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    for (final item in _byCategory[_order[s]]!) ...[
+                      _MenuItemTile(item: item, restaurant: widget.restaurant),
+                      const SizedBox(height: TastySpacing.gutterCard),
+                    ],
+                  ],
                 ],
-              ],
-            ],
-          ),
-        ),
-      ],
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -523,11 +540,16 @@ class _CategoryBar extends StatefulWidget {
     required this.activeIndex,
     required this.onSelect,
     required this.onMenuTap,
+    required this.height,
   });
   final List<String> categories;
   final int activeIndex;
   final ValueChanged<int> onSelect;
   final VoidCallback onMenuTap;
+
+  /// Supplied by the parent, the only level that knows how much vertical space
+  /// the TabBarView actually offered.
+  final double height;
 
   @override
   State<_CategoryBar> createState() => _CategoryBarState();
@@ -578,7 +600,7 @@ class _CategoryBarState extends State<_CategoryBar> {
         mainAxisSize: MainAxisSize.min,
         children: [
           SizedBox(
-            height: 52,
+            height: widget.height,
             child: Row(
               children: [
                 IconButton(
@@ -671,7 +693,7 @@ class _ReviewsList extends StatelessWidget {
       (
         'Aïcha M.',
         5,
-        'My go-to for Friday family dinners. Liboke is always perfect.',
+        'My go-to for Friday family dinners. Shawarma is always perfect.',
       ),
       ('David R.', 5, 'Driver was professional and food arrived bien chaud.'),
       ('Sandrine T.', 4, 'Great food. Wish bissap came in a bigger bottle.'),
@@ -1041,8 +1063,8 @@ class _MenuItemTile extends StatelessWidget {
                       child: SizedBox(
                         width: 120,
                         height: 130,
-                        child: Image.network(
-                          item.image,
+                        child: TastyFoodImage(
+                          path: item.image,
                           fit: BoxFit.cover,
                           errorBuilder: (_, __, ___) =>
                               Container(color: scheme.surfaceContainer),

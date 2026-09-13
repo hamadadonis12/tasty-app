@@ -1,5 +1,7 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
+
+import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
     show GlassIconButton;
@@ -10,8 +12,8 @@ import '../../state/cart_controller.dart';
 
 /// `customize_your_order` — bottom-sheet-style product detail.
 ///
-/// Now driven by a passed-in [MenuItem] so tapping "Poulet Moambe" actually
-/// shows Poulet Moambe (not the Truffle Mushroom Burger). Falls back to
+/// Now driven by a passed-in [MenuItem] so tapping "Plateau mix shawarma" actually
+/// shows Plateau mix shawarma (not the Swiss Mushroom Burger). Falls back to
 /// the demo burger when constructed without arguments (gallery mode).
 class CustomizeOrderScreen extends StatefulWidget {
   const CustomizeOrderScreen({super.key, this.item, this.restaurantName});
@@ -32,11 +34,9 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
   void initState() {
     super.initState();
     // Gallery default: a representative customizable item.
-    _item =
-        widget.item ??
-        RestaurantCatalog.byId(
-          'le-grill-premium',
-        ).menu.firstWhere((m) => m.id == 'lgp-truffle-burger');
+    // Gallery default: the signature item of the first catalogue restaurant,
+    // so this cannot break when the catalogue changes.
+    _item = widget.item ?? RestaurantCatalog.all.first.menu.first;
     // Single-select groups default to the first option (a radio always has one
     // chosen); multi-select groups start empty.
     _selections = [
@@ -202,7 +202,7 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
                   const SizedBox(width: TastySpacing.stackMd),
                 ],
                 flexibleSpace: FlexibleSpaceBar(
-                  background: Image.network(
+                  background: TastyFoodImage(path: 
                     _item.image,
                     fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) =>

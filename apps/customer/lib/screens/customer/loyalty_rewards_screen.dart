@@ -1,5 +1,7 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
+
+import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
 
 import '../../state/cart_controller.dart';
@@ -31,7 +33,7 @@ class _LoyaltyRewardsScreenState extends State<LoyaltyRewardsScreen> {
       cost: 2000,
       creditUsd: 8.00,
       image:
-          'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=400&q=80',
+          'assets/restaurants/cheese-burger.jpg',
     ),
     _RewardData(
       id: 'pizza-credit',
@@ -40,16 +42,16 @@ class _LoyaltyRewardsScreenState extends State<LoyaltyRewardsScreen> {
       cost: 3500,
       creditUsd: 15.00,
       image:
-          'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=400&q=80',
+          'assets/restaurants/crispy-chicken-burger.jpg',
     ),
     _RewardData(
       id: 'sushi-platter',
       name: 'Sushi Platter for Two',
-      sub: 'From Sushi Lounge · 20 pieces',
+      sub: 'From Nice Cream · 20 pieces',
       cost: 4500,
       creditUsd: 22.00,
       image:
-          'https://images.unsplash.com/photo-1579871494447-9811cf80d66c?w=400&q=80',
+          'assets/restaurants/plateau-mix-shawarma.jpg',
     ),
     _RewardData(
       id: 'free-delivery-month',
@@ -58,16 +60,16 @@ class _LoyaltyRewardsScreenState extends State<LoyaltyRewardsScreen> {
       cost: 6000,
       creditUsd: 30.00,
       image:
-          'https://images.unsplash.com/photo-1574871786514-46e2eb6f4a9b?w=400&q=80',
+          'assets/restaurants/boneless-wings.jpg',
     ),
     _RewardData(
       id: 'birthday-cake',
-      name: 'Maison Kinshasa Birthday Cake',
+      name: 'Shawarmaman Birthday Cake',
       sub: 'Whole cake · serves 8',
       cost: 7500,
       creditUsd: 35.00,
       image:
-          'https://images.unsplash.com/photo-1535141192574-5d4897c12636?w=400&q=80',
+          'assets/restaurants/gaufre-speciale.jpg',
     ),
   ];
 
@@ -559,7 +561,7 @@ class _Reward extends StatelessWidget {
             child: SizedBox(
               width: 64,
               height: 64,
-              child: Image.network(
+              child: TastyFoodImage(path: 
                 data.image,
                 fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) =>
