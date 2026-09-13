@@ -47,8 +47,14 @@ class ApiService {
     };
 
     try {
-      debugPrint('🔌 DB Connection: Sending Order #${order.orderId} to Laravel Backend...');
-      debugPrint('Payload: ${jsonEncode(payload)}');
+      // SECURITY: never log the payload. It carries `verification_pin`, the
+      // customer's handoff code — anyone with device logs (a shared machine, a
+      // crash reporter, `adb logcat`, a screen share) could complete someone
+      // else's delivery. Log only non-sensitive identifiers.
+      debugPrint(
+        '🔌 DB Connection: Sending Order #${order.orderId} '
+        '(${order.items.length} items) to Laravel Backend...',
+      );
 
       // --- Actual HTTP Request (Uncomment when http package is added to pubspec.yaml) ---
       // final response = await http.post(
