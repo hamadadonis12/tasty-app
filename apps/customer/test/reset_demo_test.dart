@@ -6,61 +6,93 @@ import 'package:customer/state/cart_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
+    show LiquidGlassWidgets;
+
 import '_fake_network_images.dart';
 
-/// "Reset demo" must restart the demonstration cleanly: everything back to
-/// first-run values, and the viewer returned to the first onboarding screen —
-/// not dropped on Home with emptied data.
+/// "Reset demo" must restart the demonstration cleanly.
+///
+/// This drives ONE mounted [CustomerApp] the whole way through — skip
+/// onboarding to Home, open Settings, reset, and confirm the same app lands
+/// back on the first onboarding screen. An earlier version of this test
+/// unmounted CustomerApp, opened Settings in a separate MaterialApp, then
+/// mounted a fresh CustomerApp; that passes even when the restart is broken,
+/// because a brand-new app naturally starts at step 0.
 void main() {
-  testWidgets('reset from Settings clears the data and returns to onboarding',
+  setUpAll(() async {
+    // HomeShell's glass tab bar needs the shader bundle that main() warms up.
+    TestWidgetsFlutterBinding.ensureInitialized();
+    await LiquidGlassWidgets.initialize();
+  });
+
+  testWidgets('reset returns the mounted app from Settings to onboarding',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     final cart = CartController.instance;
     final app = AppState.instance;
 
     await withFakeNetworkImages(() async {
-      // Dirty every kind of state the reset is supposed to own.
+      // Dirty every kind of state the reset owns.
       cart.add(const CartItem(
           id: 'i1', name: 'Cheese Burger EK', price: 12.5, image: ''));
       cart.placeOrder(
           deliveryFee: 2, serviceFee: 1, paymentLabel: 'Orange Money');
       app.setAddress(line: 'Somewhere else entirely');
       app.updateProfile(name: 'Someone Else', email: 'x@y.z');
+      app.setAvatarFile('/tmp/picked-avatar.jpg');
       app.topUp(10000, method: 'Orange Money');
 
       expect(cart.activeOrder, isNotNull);
-      expect(app.name, 'Someone Else');
-      expect(app.balanceFc, isNot(45800));
-      final dirtyTxCount = app.transactions.length;
+      expect(app.avatarFilePath, isNotNull);
 
-      // Drive the real UI: the app, then Settings, then Reset demo.
+      // ── Mount ONE app and keep it mounted for the whole flow. ──
+      // Timed pumps, not pumpAndSettle: the splash auto-advances on a timer
+      // and settling would run straight past it.
       await tester.pumpWidget(const CustomerApp());
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.byType(SplashScreen1), findsOneWidget);
+
+      // Skip onboarding straight to Home — SplashScreen1's "Skip →".
+      await tester.tap(find.textContaining('Skip'));
+      await tester.pump(const Duration(milliseconds: 800));
       await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(SplashScreen1), findsNothing,
+          reason: 'should have left onboarding for Home');
 
-      await tester.pumpWidget(
-        const MaterialApp(home: SettingsScreen()),
-      );
-      await tester.pumpAndSettle();
+      // Navigate to Settings inside the SAME app, via its navigator.
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      unawaited(navigator.push(
+        MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+      ));
+      await tester.pump(const Duration(milliseconds: 600));
 
-      // The DEMO section sits below the fold.
+      // Reset demo lives below the fold.
       final reset = find.byKey(const Key('settings-reset-demo'));
       for (var i = 0; i < 10 && reset.evaluate().isEmpty; i++) {
         await tester.drag(
-            find.byType(Scrollable).first, const Offset(0, -320));
+            find.byType(Scrollable).last, const Offset(0, -320));
         await tester.pump(const Duration(milliseconds: 150));
       }
       expect(reset, findsOneWidget, reason: 'Reset demo is not in Settings');
       await tester.ensureVisible(reset);
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(reset);
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 600));
 
       // It must confirm before destroying the demonstration.
       expect(find.text('Reset demo?'), findsOneWidget);
       await tester.tap(find.byKey(const Key('settings-reset-confirm')));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 900));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
 
-      expect(dirtyTxCount, greaterThan(0));
+      // ── Same app, still mounted: it must be back at the beginning. ──
+      expect(find.byType(SettingsScreen), findsNothing,
+          reason: 'Settings should have been popped');
+      expect(find.byType(SplashScreen1), findsOneWidget,
+          reason: 'reset must rewind the mounted app to the first onboarding '
+              'screen, not leave it on Home');
     });
 
     // Data is back to first-run values.
@@ -71,6 +103,8 @@ void main() {
     expect(app.name, 'Merveille Kabanga');
     expect(app.email, 'merveille.k@example.cd');
     expect(app.phone, '+243 89 123 4567');
+    expect(app.avatarFilePath, isNull,
+        reason: 'a locally picked avatar must not survive the reset');
     expect(app.addressLine, '12 Avenue du Commerce, Gombe, Kinshasa');
     expect(app.balanceFc, 45800);
     expect(app.transactions, hasLength(4));
@@ -78,25 +112,34 @@ void main() {
     expect(app.language, AppLanguage.francais);
     expect(app.themeMode, ThemeMode.system);
 
-    // And the flow was rewound to the beginning.
-    expect(demoRestartSignal.value, greaterThan(0),
-        reason: 'the onboarding flow was not restarted');
+    while (tester.takeException() != null) {}
+  });
+
+  testWidgets('the onboarding key changes so the flow actually rebuilds',
+      (tester) async {
+    // Regression: the key was the escaped literal 'onboarding-$generation',
+    // which never changed, so the mounted flow was never rebuilt.
+    final before = demoRestartSignal.value;
+    demoRestartSignal.value = before + 1;
+    expect(demoRestartSignal.value, isNot(before));
 
     await withFakeNetworkImages(() async {
       await tester.pumpWidget(const CustomerApp());
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(find.byType(SplashScreen1), findsOneWidget,
-          reason: 'reset must land on the first onboarding screen, not Home');
+      await tester.pump(const Duration(milliseconds: 600));
+      final key = tester.widget<OnboardingFlow>(
+        find.byType(OnboardingFlow),
+      ).key;
+      expect(key, ValueKey(demoRestartSignal.value),
+          reason: 'the flow key must track the restart signal');
     });
     while (tester.takeException() != null) {}
   });
 
-  test('resetDemo awaits the lock-screen card being cleared', () async {
-    // resetDemo returns a Future precisely so the UI can report completion
-    // only once the notification is actually gone.
-    final result = CartController.instance.resetDemo();
-    expect(result, isA<Future<void>>());
-    await result;
+  test('resetDemo is awaited and clears the lock-screen card', () async {
+    await CartController.instance.resetDemo();
     expect(CartController.instance.activeOrder, isNull);
   });
 }
+
+/// Local `unawaited` so the test does not depend on dart:async import order.
+void unawaited(Future<void> future) {}

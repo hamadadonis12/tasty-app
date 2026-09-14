@@ -157,6 +157,8 @@ class AppState extends ChangeNotifier {
     _memberTier = 'Gold Member';
     _avatarUrl =
         'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&q=80';
+    // A locally picked photo must not survive the reset.
+    _avatarFilePath = null;
     _addressLabel = 'Home';
     _addressLine = '12 Avenue du Commerce, Gombe, Kinshasa';
     _language = AppLanguage.francais;

@@ -16,8 +16,9 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUp(() {
-    CartController.instance.resetDemo();
+  setUp(() async {
+    // resetDemo is async — it awaits the lock-screen card being cleared.
+    await CartController.instance.resetDemo();
     AppState.instance.resetDemo();
   });
 
@@ -127,7 +128,7 @@ void main() {
     }
   });
 
-  test('reset demo returns everything to first-run state', () {
+  test('reset demo returns everything to first-run state', () async {
     final cart = CartController.instance;
     cart.add(const CartItem(id: 'x', name: 'X', price: 5, image: ''));
     cart.placeOrder(
@@ -135,7 +136,7 @@ void main() {
     AppState.instance.setAddress(line: 'Somewhere else');
     final seeded = 3;
 
-    cart.resetDemo();
+    await cart.resetDemo();
     AppState.instance.resetDemo();
 
     expect(cart.items, isEmpty);

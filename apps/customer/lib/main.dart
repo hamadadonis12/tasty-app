@@ -68,7 +68,7 @@ class CustomerApp extends StatelessWidget {
         home: ValueListenableBuilder<int>(
           valueListenable: demoRestartSignal,
           builder: (context, generation, _) => OnboardingFlow(
-            key: ValueKey('onboarding-\$generation'),
+            key: ValueKey(generation),
           ),
         ),
       ),
