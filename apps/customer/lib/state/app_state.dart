@@ -145,6 +145,21 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Restores every preference this class owns to its first-run value.
+  ///
+  /// Part of "Reset demo" in Settings, so a demonstration can be restarted
+  /// cleanly without reinstalling. See [CartController.resetDemo].
+  void resetDemo() {
+    _memberTier = 'Gold Member';
+    _avatarUrl =
+        'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&q=80';
+    _addressLabel = 'Home';
+    _addressLine = '12 Avenue du Commerce, Gombe, Kinshasa';
+    _language = AppLanguage.francais;
+    _themeMode = ThemeMode.system;
+    notifyListeners();
+  }
+
   // ─── Preferences ────────────────────────────────────────────────────
   AppLanguage _language = AppLanguage.francais;
   ThemeMode _themeMode = ThemeMode.system;

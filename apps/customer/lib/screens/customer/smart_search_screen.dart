@@ -145,7 +145,7 @@ class _SmartSearchScreenState extends State<SmartSearchScreen> {
           textInputAction: TextInputAction.search,
           onSubmitted: _commitSearch,
           decoration: const InputDecoration(
-            hintText: 'Sushi, burgers, Shawarmaman…',
+            hintText: 'Burgers, shawarma, crêpes, Burger Lab…',
             border: InputBorder.none,
           ),
         ),
@@ -189,7 +189,7 @@ class _IdleState extends StatelessWidget {
   final ValueChanged<String> onChipTap;
   static const _seededRecents = [
     'Plateau mix shawarma',
-    'Sushi',
+    'Shawarma',
     'Pizza',
     'Burger',
     'Tacos glacés',

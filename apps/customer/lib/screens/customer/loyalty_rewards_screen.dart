@@ -45,8 +45,8 @@ class _LoyaltyRewardsScreenState extends State<LoyaltyRewardsScreen> {
           'assets/restaurants/crispy-chicken-burger.jpg',
     ),
     _RewardData(
-      id: 'sushi-platter',
-      name: 'Sushi Platter for Two',
+      id: 'wings-platter',
+      name: 'Wings Platter for Two',
       sub: 'From Nice Cream · 20 pieces',
       cost: 4500,
       creditUsd: 22.00,

@@ -1,5 +1,7 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
+
+import '../../widgets/demo_mode.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
     show GlassIconButton;
 
@@ -189,7 +191,8 @@ class KinshasaLuxeScreen extends StatelessWidget {
                         SizedBox(
                           width: double.infinity,
                           child: FilledButton(
-                            onPressed: () {},
+                            onPressed: () =>
+                                DemoMode.explain(context, 'Subscriptions'),
                             style: FilledButton.styleFrom(
                               backgroundColor: Colors.white,
                               foregroundColor: scheme.primary,
@@ -203,7 +206,8 @@ class KinshasaLuxeScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 10),
                   TextButton(
-                    onPressed: () {},
+                    onPressed: () =>
+                        DemoMode.explain(context, 'Plan details'),
                     child: const Text('See full plan details'),
                   ),
                 ],

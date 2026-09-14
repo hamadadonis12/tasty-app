@@ -3,6 +3,8 @@ import 'dart:ui';
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
+import '../../widgets/demo_mode.dart';
+
 import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
 
@@ -291,7 +293,7 @@ class _CinematicHero extends StatelessWidget {
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                'Search for sushi, burgers, …',
+                                'Search burgers, shawarma, crêpes…',
                                 style: text.bodyMedium?.copyWith(
                                   color: scheme.onSurface.withValues(
                                     alpha: 0.65,
@@ -340,22 +342,22 @@ class _PromoStories extends StatelessWidget {
   /// to budget restaurants by matching the `cheap`/`comfort` tags.
   static const _items = <_PromoItem>[
     _PromoItem(
-      '50% Off',
+      'Burgers',
       'assets/restaurants/cheese-burger.jpg',
       true,
-      tags: ['cheap', 'comfort'],
+      tags: ['burgers', 'wings'],
     ),
     _PromoItem(
-      'New Sushi',
+      'Shawarma',
       'assets/restaurants/plateau-mix-shawarma.jpg',
       false,
-      tags: ['sushi', 'asian'],
+      tags: ['shawarma', 'grills'],
     ),
     _PromoItem(
-      'Healthy',
+      'Salads',
       'assets/restaurants/buffalo-chicken-salad.jpg',
       true,
-      tags: ['healthy'],
+      tags: ['salads', 'burgers'],
     ),
     _PromoItem(
       'Desserts',
@@ -364,10 +366,10 @@ class _PromoStories extends StatelessWidget {
       tags: ['dessert', 'cafe'],
     ),
     _PromoItem(
-      'Late Night',
+      'Crêpes',
       'assets/restaurants/crepe-au-chocolat.jpg',
       true,
-      tags: ['comfort', 'burger', 'pizza'],
+      tags: ['crepes', 'waffles'],
     ),
   ];
 
@@ -1059,7 +1061,11 @@ class _HomeBottomNav extends StatelessWidget {
   Widget build(BuildContext context) {
     return NavigationBar(
       selectedIndex: 0,
-      onDestinationSelected: (_) {},
+      // This bar only renders when the screen is shown standalone (the
+      // gallery); inside the app HomeShell owns navigation. Explain rather
+      // than sit dead.
+      onDestinationSelected: (_) =>
+          DemoMode.explain(context, 'Tab navigation from this preview'),
       destinations: const [
         NavigationDestination(
           icon: Icon(Icons.home_outlined),

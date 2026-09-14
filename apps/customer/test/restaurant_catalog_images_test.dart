@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:customer/models/restaurant.dart';
-import 'package:customer/screens/customer/immersive_home_screen.dart';
+import 'package:customer/screens/customer/category_restaurants_screen.dart';
 import 'package:customer/screens/customer/restaurant_detail_screen.dart';
 import 'package:customer/widgets/tasty_food_image.dart';
 import 'package:design_tokens/design_tokens.dart';
@@ -36,6 +36,20 @@ void main() {
         final data = await rootBundle.load(path);
         expect(data.lengthInBytes, greaterThan(1000),
             reason: 'asset did not load or is truncated: $path');
+      }
+    });
+
+    test('every asset is used exactly once as a menu product', () {
+      final used = <String, int>{};
+      for (final r in RestaurantCatalog.all) {
+        for (final m in r.menu) {
+          used[m.image] = (used[m.image] ?? 0) + 1;
+        }
+      }
+      expect(used.length, 26, reason: 'expected 26 distinct product images');
+      for (final path in TastyFoodAssets.all) {
+        expect(used[path], 1,
+            reason: '\$path backs \${used[path] ?? 0} products, expected 1');
       }
     });
 
@@ -151,6 +165,48 @@ void main() {
       expect(offenders, isEmpty,
           reason: 'these push RestaurantDetailScreen with no restaurant, so '
               'they always open the default:\n${offenders.join('\n')}');
+    });
+
+    testWidgets('tapping a restaurant card opens that restaurant',
+        (tester) async {
+      // A real tap-through, on the plain vertical list rather than the home
+      // screen's lazily-built horizontal rail (which could be found but not
+      // hit reliably).
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+
+      for (final restaurant in RestaurantCatalog.all) {
+        await withFakeNetworkImages(() async {
+          await tester.pumpWidget(MaterialApp(
+            key: ValueKey('nav-${restaurant.id}'),
+            theme: TastyTheme.lightTheme,
+            home: const CategoryRestaurantsScreen(
+              categoryLabel: 'All',
+              // Every catalogue restaurant carries at least one of these.
+              tags: ['burgers', 'shawarma', 'dessert'],
+            ),
+          ));
+          await tester.pumpAndSettle();
+
+          final card = find.text(restaurant.name);
+          expect(card, findsWidgets,
+              reason: 'no card for ${restaurant.name}');
+          await tester.ensureVisible(card.first);
+          await tester.pumpAndSettle();
+          await tester.tap(card.first);
+          await tester.pumpAndSettle();
+        });
+
+        final opened = tester.widgetList<RestaurantDetailScreen>(
+          find.byType(RestaurantDetailScreen),
+        );
+        expect(opened, isNotEmpty,
+            reason: 'tapping ${restaurant.name} opened nothing');
+        expect(opened.first.restaurant?.name, restaurant.name,
+            reason: 'tapping ${restaurant.name} opened '
+                '${opened.first.restaurant?.name}');
+
+        while (tester.takeException() != null) {}
+      }
     });
 
     test('byId returns the matching restaurant, not the first', () {

@@ -3,6 +3,8 @@ import 'dart:ui';
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
+import '../../widgets/demo_mode.dart';
+
 import '../../widgets/tasty_food_image.dart';
 import '../../state/app_state.dart';
 import 'package:flutter/services.dart';
@@ -434,6 +436,13 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              DemoMode.banner(
+                context,
+                DemoMode.paymentNotice,
+                icon: Icons.credit_card_off,
+                key: const Key('demo-payment-notice'),
+              ),
+              const SizedBox(height: TastySpacing.stackSm),
               if (_placeError != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: TastySpacing.stackSm),

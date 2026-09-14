@@ -28,10 +28,10 @@ class ExploreCategoriesScreen extends StatelessWidget {
       trending: true,
     ),
     _CategoryItem(
-      'Sushi',
+      'Shawarma',
       '38 places',
       'assets/restaurants/plateau-mix-shawarma.jpg',
-      tag: 'sushi',
+      tag: 'shawarma',
     ),
     _CategoryItem(
       'Congolese',

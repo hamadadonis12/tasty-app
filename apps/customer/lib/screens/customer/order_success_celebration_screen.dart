@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
+
+import '../../widgets/demo_mode.dart';
 import 'package:flutter/services.dart';
 
 import '../../state/cart_controller.dart';
@@ -186,6 +188,15 @@ class _OrderSuccessCelebrationScreenState
                                         ),
                                       ],
                                     ),
+                                  ),
+                                ),
+                                const SizedBox(height: TastySpacing.stackMd),
+                                Builder(
+                                  builder: (ctx) => DemoMode.banner(
+                                    ctx,
+                                    DemoMode.orderPlacedNotice,
+                                    icon: Icons.devices,
+                                    key: const Key('demo-order-notice'),
                                   ),
                                 ),
                                 Builder(

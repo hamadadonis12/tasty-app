@@ -216,7 +216,7 @@ class CartController extends ChangeNotifier {
         timestamp: now.subtract(const Duration(days: 3)),
       ),
       NotificationEvent(
-        id: 'sushi-lounge',
+        id: 'nice-cream',
         title: 'New on TastyLife: Nice Cream',
         subtitle: 'Limete · opens daily 11am–10pm',
         iconCodePoint: Icons.restaurant.codePoint,
@@ -271,15 +271,51 @@ class CartController extends ChangeNotifier {
   final List<OrderHistoryItem> _draftOrders = [];
   List<OrderHistoryItem> get draftOrders => List.unmodifiable(_draftOrders);
 
+  /// Returns the whole demo to its first-run state.
+  ///
+  /// Backs "Reset demo" in Settings so a demonstration can be restarted
+  /// cleanly: cart, active order, tracking simulation, order history,
+  /// notifications, loyalty points and discounts all go back to their seeded
+  /// values. Pair with [AppState.resetDemo] for preferences.
+  void resetDemo() {
+    _simTimer?.cancel();
+    _simTimer = null;
+    _simProgress = 0.0;
+    _simStage = 'placed';
+    _simSpeed = 1.0;
+    _simPlaying = false;
+
+    _items.clear();
+    _restaurantId = null;
+    _restaurantName = null;
+    _discount = 0.0;
+
+    _activeOrder = null;
+    _activeOrderHistory = null;
+
+    _pastOrders.clear();
+    _cancelledOrders.clear();
+    _draftOrders.clear();
+    _initPastOrders();
+
+    _notifications.clear();
+    _seedNotifications();
+
+    _loyaltyPoints = 12450;
+
+    LiveOrderNotification.instance.clear();
+    notifyListeners();
+  }
+
   void _initPastOrders() {
     _pastOrders.addAll([
       const OrderHistoryItem(
         orderId: 'TL-8941',
-        restaurantName: 'Le Relais de la Cité',
+        restaurantName: 'Burger Lab',
         date: 'Oct 24, 2024 · 19:30',
-        itemsDescription: '2× Cheese Burger EK, 1× Bone-in Wings, 2× Coca-Cola',
+        itemsDescription: '2× Cheese Burger EK, 1× Bone-in Wings',
         total: 34.50,
-        image: 'assets/restaurants/poulet-grille-avec-des-riz.jpg',
+        image: 'assets/restaurants/cheese-burger-ek.jpg',
         items: [],
         verificationPin: '8427',
         driverName: 'Patrick Mbuyi',
@@ -296,7 +332,7 @@ class CartController extends ChangeNotifier {
         date: 'Oct 18, 2024 · 20:15',
         itemsDescription: '1× Crêpe au chocolat, 1× Saint honoré',
         total: 22.00,
-        image: 'assets/restaurants/crispy-chicken-burger.jpg',
+        image: 'assets/restaurants/crepe-au-chocolat.jpg',
         items: [],
         verificationPin: '5521',
         driverName: 'Christian Tshibanda',
@@ -311,9 +347,9 @@ class CartController extends ChangeNotifier {
         orderId: 'TL-3420',
         restaurantName: 'Nice Cream',
         date: 'Oct 12, 2024 · 21:00',
-        itemsDescription: '1× Dragon Roll, 1× Salmon Nigiri, 1× Edamame',
-        total: 28.50,
-        image: 'assets/restaurants/plateau-mix-shawarma.jpg',
+        itemsDescription: '2× Tacos glacés, 1× Spéciale aux pistaches',
+        total: 23.50,
+        image: 'assets/restaurants/tacos-glaces.jpg',
         items: [],
         verificationPin: '1945',
         driverName: 'Merveille Ilunga',

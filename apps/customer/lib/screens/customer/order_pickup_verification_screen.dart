@@ -2,6 +2,7 @@ import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'help_support_screen.dart';
 import 'proof_of_delivery_screen.dart';
 
 /// `order_pickup_verification` — driver shows the 4-digit handoff PIN at
@@ -47,7 +48,9 @@ class OrderPickupVerificationScreen extends StatelessWidget {
             ),
             const SizedBox(height: TastySpacing.stackSm),
             TextButton(
-              onPressed: () {},
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const HelpSupportScreen()),
+              ),
               child: const Text('Something went wrong'),
             ),
           ],

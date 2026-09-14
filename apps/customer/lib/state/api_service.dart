@@ -59,8 +59,8 @@ class ApiService {
       // crash reporter, `adb logcat`, a screen share) could complete someone
       // else's delivery. Log only non-sensitive identifiers.
       debugPrint(
-        '🔌 DB Connection: Sending Order #${order.orderId} '
-        '(${order.items.length} items) to Laravel Backend...',
+        '📦 Demo: recording order #${order.orderId} '
+        '(${order.items.length} items) in memory on this device.',
       );
 
       // --- Actual HTTP Request (Uncomment when http package is added to pubspec.yaml) ---
@@ -80,7 +80,7 @@ class ApiService {
 
       // Simulating a fast 400ms network response for client preview:
       await Future.delayed(const Duration(milliseconds: 400));
-      debugPrint('✅ DB Simulation: Connection active. Order successfully stored in database!');
+      debugPrint('✅ Demo: order kept in memory on this device only — no database, no network call.');
       return true;
 
     } catch (e) {
@@ -94,7 +94,7 @@ class ApiService {
     final url = Uri.parse('$_baseUrl/orders');
 
     try {
-      debugPrint('🔌 DB Connection: Fetching order history from Laravel database...');
+      debugPrint('📦 Demo: returning locally seeded order history — no network call.');
       
       // --- Actual HTTP Request (Uncomment when ready) ---
       // final response = await http.get(url);

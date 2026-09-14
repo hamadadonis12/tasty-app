@@ -1,6 +1,8 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
+import '../../widgets/demo_mode.dart';
+
 /// `explore_tastylife` — the editorial feed.
 ///
 /// This is the differentiator UX agent identified: a magazine-style feed
@@ -26,7 +28,9 @@ class ExploreTastyLifeScreen extends StatelessWidget {
             title: const Text('TastyLife'),
             actions: [
               IconButton(
-                onPressed: () {},
+                tooltip: 'Save article',
+                onPressed: () =>
+                    DemoMode.explain(context, 'Saving articles'),
                 icon: const Icon(Icons.bookmark_border),
               ),
               const SizedBox(width: 4),

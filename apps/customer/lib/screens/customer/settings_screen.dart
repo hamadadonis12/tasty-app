@@ -5,6 +5,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
     show GlassAppBar;
 
 import '../../state/app_state.dart';
+import '../../state/cart_controller.dart';
 import 'appearance_settings_screen.dart';
 import 'edit_profile_screen.dart';
 import 'language_settings_screen.dart';
@@ -105,6 +106,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onTap: () => _push(const NotificationsScreen()),
                 ),
               ]),
+              _SectionLabel('DEMO'),
+              _Card([
+                _NavTile(
+                  key: const Key('settings-reset-demo'),
+                  icon: Icons.restart_alt,
+                  title: 'Reset demo',
+                  value: 'Start over',
+                  onTap: () => _confirmReset(context),
+                ),
+              ]),
               _SectionLabel('ABOUT'),
               _Card([
                 _NavTile(
@@ -133,6 +144,46 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
   }
+}
+
+/// Confirms, then returns the whole demo to its first-run state.
+Future<void> _confirmReset(BuildContext context) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final navigator = Navigator.of(context);
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Reset demo?'),
+      content: const Text(
+        'Clears the cart, any order in progress, order history, '
+        'notifications, loyalty points and your saved preferences, then '
+        'returns to the first-run state. Nothing leaves this device.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const Key('settings-reset-confirm'),
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: const Text('Reset'),
+        ),
+      ],
+    ),
+  );
+  if (ok != true) return;
+
+  CartController.instance.resetDemo();
+  AppState.instance.resetDemo();
+
+  navigator.popUntil((r) => r.isFirst);
+  messenger.showSnackBar(
+    const SnackBar(
+      content: Text('Demo reset — back to the first-run state.'),
+      behavior: SnackBarBehavior.floating,
+    ),
+  );
 }
 
 class _SectionLabel extends StatelessWidget {
@@ -179,6 +230,7 @@ class _Card extends StatelessWidget {
 
 class _NavTile extends StatelessWidget {
   const _NavTile({
+    super.key,
     required this.icon,
     required this.title,
     this.value,

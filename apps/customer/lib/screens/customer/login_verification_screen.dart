@@ -1,5 +1,7 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
+
+import '../../widgets/demo_mode.dart';
 import 'package:flutter/services.dart';
 
 /// `login_verification` — phone entry with +243 default + Send Code,
@@ -72,6 +74,13 @@ class _LoginVerificationScreenState extends State<LoginVerificationScreen> {
             Text(
               'Enter your phone number to seamlessly re-enter the Kinshasa Eats ecosystem.',
               style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: TastySpacing.stackMd),
+            DemoMode.banner(
+              context,
+              DemoMode.otpNotice,
+              icon: Icons.lock_open,
+              key: const Key('demo-otp-notice'),
             ),
             const SizedBox(height: TastySpacing.sectionGap),
             // Phone card

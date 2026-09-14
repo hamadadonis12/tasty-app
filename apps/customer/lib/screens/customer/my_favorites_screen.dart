@@ -1,6 +1,8 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
+import '../../widgets/demo_mode.dart';
+
 import '../../widgets/tasty_food_image.dart';
 
 /// `my_favorites` — saved restaurants + saved dishes tabs.
@@ -32,23 +34,23 @@ class _RestaurantsTab extends StatelessWidget {
   static const _items = <_FavRestaurant>[
     _FavRestaurant(
       'Shawarmaman',
-      'Congolese · 4.8 · 15 min',
+      'Shawarma & Grills · 4.8 · 20 min',
       'assets/restaurants/shawarma-de-boeuf-sur-son-lit-de-riz.jpg',
     ),
     _FavRestaurant(
       'Burger Lab',
-      'Steakhouse · 4.7 · 25 min',
+      'Burgers & Wings · 4.7 · 15 min',
       'assets/restaurants/swiss-mushroom-burger.jpg',
     ),
     _FavRestaurant(
       'Nice Cream',
-      'Japanese · 4.6 · 30 min',
-      'assets/restaurants/plateau-mix-shawarma.jpg',
+      'Ice Cream & Desserts · 4.6 · 15 min',
+      'assets/restaurants/tacos-glaces.jpg',
     ),
     _FavRestaurant(
       'Chocolate Sarayi',
-      'Home-style · 4.9 · 20 min',
-      'assets/restaurants/poulet-grille-avec-des-riz.jpg',
+      'Crêpes & Waffles · 4.9 · 20 min',
+      'assets/restaurants/crepe-au-chocolat.jpg',
     ),
   ];
 
@@ -110,8 +112,10 @@ class _FavRestaurant extends StatelessWidget {
             ),
           ),
           IconButton(
+            tooltip: 'Remove from favourites',
             icon: Icon(Icons.favorite, color: scheme.primary),
-            onPressed: () {},
+            onPressed: () =>
+                DemoMode.explain(context, 'Editing favourites'),
           ),
           const SizedBox(width: 8),
         ],
@@ -124,18 +128,18 @@ class _DishesTab extends StatelessWidget {
   static const _items = <(String, String, String)>[
     (
       'Plateau mix shawarma',
-      'Shawarmaman · \$12.50',
-      'assets/restaurants/poulet-grille-avec-des-riz.jpg',
-    ),
-    (
-      'Truffle Burger',
-      'Burger Lab · \$18.00',
-      'assets/restaurants/cheese-burger.jpg',
-    ),
-    (
-      'Salmon Nigiri',
-      'Nice Cream · \$22.00',
+      'Shawarmaman · \$22.00',
       'assets/restaurants/plateau-mix-shawarma.jpg',
+    ),
+    (
+      'Swiss Mushroom Burger',
+      'Burger Lab · \$13.50',
+      'assets/restaurants/swiss-mushroom-burger.jpg',
+    ),
+    (
+      'Tacos glacés',
+      'Nice Cream · \$8.00',
+      'assets/restaurants/tacos-glaces.jpg',
     ),
   ];
 

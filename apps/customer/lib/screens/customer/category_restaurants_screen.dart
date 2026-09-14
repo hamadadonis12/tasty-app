@@ -9,8 +9,8 @@ import '../../state/cart_controller.dart';
 import 'restaurant_detail_screen.dart';
 
 /// Lightweight "all restaurants in category X" screen. Used by the home
-/// category circles so a customer who taps "Sushi" lands on a real list
-/// of sushi spots instead of the coupon wallet.
+/// category circles so a customer who taps "Shawarma" lands on a real list
+/// of shawarma spots instead of the coupon wallet.
 ///
 /// [categoryLabel] is the human-friendly title shown in the app bar
 /// ("Healthy", "Late Night"). [tags] is the list of cuisine / mood tags
