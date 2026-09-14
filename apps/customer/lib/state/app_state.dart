@@ -150,6 +150,10 @@ class AppState extends ChangeNotifier {
   /// Part of "Reset demo" in Settings, so a demonstration can be restarted
   /// cleanly without reinstalling. See [CartController.resetDemo].
   void resetDemo() {
+    // Profile
+    _name = 'Merveille Kabanga';
+    _email = 'merveille.k@example.cd';
+    _phone = '+243 89 123 4567';
     _memberTier = 'Gold Member';
     _avatarUrl =
         'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&q=80';
@@ -157,6 +161,17 @@ class AppState extends ChangeNotifier {
     _addressLine = '12 Avenue du Commerce, Gombe, Kinshasa';
     _language = AppLanguage.francais;
     _themeMode = ThemeMode.system;
+
+    // Wallet, top-ups, payment methods and transactions
+    _balanceFc = 45800;
+    _monthlyToppedUpFc = 291766;
+    _methods
+      ..clear()
+      ..addAll(_seedMethods);
+    _transactions
+      ..clear()
+      ..addAll(_seedTransactions);
+
     notifyListeners();
   }
 
@@ -198,20 +213,22 @@ class AppState extends ChangeNotifier {
   int get monthlyTopUpRemainingFc =>
       (_monthlyTopUpLimitFc - _monthlyToppedUpFc).clamp(0, _monthlyTopUpLimitFc);
 
-  final List<PaymentMethod> _methods = <PaymentMethod>[
-    const PaymentMethod(icon: Icons.smartphone, label: 'Orange Money', sub: '+243 89 *** **45'),
-    const PaymentMethod(icon: Icons.smartphone, label: 'Airtel Money', sub: '+243 99 *** **12'),
-    const PaymentMethod(icon: Icons.credit_card, label: 'Visa', sub: '•••• 4242'),
-    const PaymentMethod(icon: Icons.payments, label: 'Cash on delivery', sub: 'Pay the driver'),
+  static const List<PaymentMethod> _seedMethods = <PaymentMethod>[
+    PaymentMethod(icon: Icons.smartphone, label: 'Orange Money', sub: '+243 89 *** **45'),
+    PaymentMethod(icon: Icons.smartphone, label: 'Airtel Money', sub: '+243 99 *** **12'),
+    PaymentMethod(icon: Icons.credit_card, label: 'Visa', sub: '•••• 4242'),
+    PaymentMethod(icon: Icons.payments, label: 'Cash on delivery', sub: 'Pay the driver'),
   ];
+  final List<PaymentMethod> _methods = <PaymentMethod>[..._seedMethods];
   List<PaymentMethod> get paymentMethods => List.unmodifiable(_methods);
 
-  final List<WalletTx> _transactions = <WalletTx>[
-    const WalletTx(label: 'Shawarmaman', amountFc: -12500, sub: 'Today · 19:42', icon: Icons.restaurant),
-    const WalletTx(label: 'Wallet top-up', amountFc: 25000, sub: 'Yesterday · 09:11', icon: Icons.add),
-    const WalletTx(label: 'Burger Lab', amountFc: -18200, sub: 'May 20 · 20:30', icon: Icons.restaurant),
-    const WalletTx(label: 'Referral bonus', amountFc: 5000, sub: 'May 18 · 14:02', icon: Icons.card_giftcard),
+  static const List<WalletTx> _seedTransactions = <WalletTx>[
+    WalletTx(label: 'Shawarmaman', amountFc: -12500, sub: 'Today · 19:42', icon: Icons.restaurant),
+    WalletTx(label: 'Wallet top-up', amountFc: 25000, sub: 'Yesterday · 09:11', icon: Icons.add),
+    WalletTx(label: 'Burger Lab', amountFc: -18200, sub: 'May 20 · 20:30', icon: Icons.restaurant),
+    WalletTx(label: 'Referral bonus', amountFc: 5000, sub: 'May 18 · 14:02', icon: Icons.card_giftcard),
   ];
+  final List<WalletTx> _transactions = <WalletTx>[..._seedTransactions];
   List<WalletTx> get transactions => List.unmodifiable(_transactions);
 
   /// Add [fc] to the wallet via [method]. Returns false (without mutating)

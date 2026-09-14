@@ -186,7 +186,12 @@ class _LineRow extends StatelessWidget {
               children: [
                 IconButton(
                   iconSize: 18,
-                  visualDensity: VisualDensity.compact,
+                  // Keep a 44px target — compact density shrank these to 40.
+                  constraints: const BoxConstraints(
+                    minWidth: 44,
+                    minHeight: 44,
+                  ),
+                  padding: EdgeInsets.zero,
                   icon: Icon(
                     item.quantity == 1 ? Icons.delete_outline : Icons.remove,
                   ),
@@ -198,7 +203,11 @@ class _LineRow extends StatelessWidget {
                 Text('${item.quantity}', style: text.titleSmall),
                 IconButton(
                   iconSize: 18,
-                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints(
+                    minWidth: 44,
+                    minHeight: 44,
+                  ),
+                  padding: EdgeInsets.zero,
                   icon: const Icon(Icons.add),
                   onPressed: () {
                     HapticFeedback.selectionClick();

@@ -3,10 +3,16 @@ import 'package:customer/state/app_state.dart';
 import 'package:customer/state/cart_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// The full customer demo journey, end to end, with no backend.
+/// STATE INTEGRATION for the customer demo journey — not an end-to-end UI
+/// test. It drives the controllers and models directly and asserts the data
+/// flows correctly across the whole journey; it does **not** tap through the
+/// real interface. UI-level coverage lives in restaurant_catalog_images_test
+/// (card navigation), reset_demo_test (Settings → reset → onboarding) and the
+/// layout harness.
 ///
-/// Onboarding → Home → Search/Category → Restaurant → Customisation → Cart →
-/// Checkout → Order success → Tracking → Delivery → History/Reorder.
+/// Path covered at the state layer: Onboarding → Home → Search/Category →
+/// Restaurant → Customisation → Cart → Checkout → Order success → Tracking →
+/// Delivery → History/Reorder, with no backend.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -15,7 +21,7 @@ void main() {
     AppState.instance.resetDemo();
   });
 
-  test('a customer can complete an order without a backend', () async {
+  test('order data flows correctly across the whole journey', () async {
     final cart = CartController.instance;
 
     // — Onboarding: the address the customer types is what the app keeps.

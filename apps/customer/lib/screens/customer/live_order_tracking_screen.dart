@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
+import '../../widgets/demo_mode.dart';
 import 'package:flutter/services.dart';
 
 import '../../state/cart_controller.dart';
@@ -450,52 +452,57 @@ class _LiveOrderTrackingScreenState extends State<LiveOrderTrackingScreen> {
                             ),
                           ),
 
-                        // Driver Bike animated pin with distance bubble
+                        // Driver Bike animated pin with distance bubble.
+                        // Scales down rather than overflowing when the map is
+                        // short (small screen at a large text scale).
                         Align(
                           alignment: _interpolateDriverPosition(),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 52,
-                                height: 52,
-                                decoration: BoxDecoration(
-                                  color: scheme.primary,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: Colors.white,
-                                    width: 2,
-                                  ),
-                                  boxShadow: TastyShadows.glow,
-                                ),
-                                child: Icon(
-                                  Icons.pedal_bike,
-                                  color: scheme.onPrimary,
-                                  size: 24,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: scheme.surfaceContainerLowest,
-                                  borderRadius: TastyRadii.fullRadius,
-                                  boxShadow: TastyShadows.ambient,
-                                ),
-                                child: Text(
-                                  _stage == DeliveryStage.arrived
-                                      ? 'Arrived'
-                                      : '$_minutesRemaining min',
-                                  style: text.labelMedium?.copyWith(
-                                    fontWeight: FontWeight.w800,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 52,
+                                  height: 52,
+                                  decoration: BoxDecoration(
                                     color: scheme.primary,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: Colors.white,
+                                      width: 2,
+                                    ),
+                                    boxShadow: TastyShadows.glow,
+                                  ),
+                                  child: Icon(
+                                    Icons.pedal_bike,
+                                    color: scheme.onPrimary,
+                                    size: 24,
                                   ),
                                 ),
-                              ),
-                            ],
+                                const SizedBox(height: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: scheme.surfaceContainerLowest,
+                                    borderRadius: TastyRadii.fullRadius,
+                                    boxShadow: TastyShadows.ambient,
+                                  ),
+                                  child: Text(
+                                    _stage == DeliveryStage.arrived
+                                        ? 'Arrived'
+                                        : '$_minutesRemaining min',
+                                    style: text.labelMedium?.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                      color: scheme.primary,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ],
@@ -521,6 +528,16 @@ class _LiveOrderTrackingScreenState extends State<LiveOrderTrackingScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+                            // Inside the scrolling panel, not a fixed child of
+                            // the page: as a fixed child it squeezed the
+                            // layout at 320px / 2.0x text.
+                            DemoMode.banner(
+                              context,
+                              DemoMode.trackingNotice,
+                              icon: Icons.sensors_off,
+                              key: const Key('demo-tracking-notice'),
+                            ),
+                            const SizedBox(height: TastySpacing.stackSm),
                             // ETA Details
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.end,

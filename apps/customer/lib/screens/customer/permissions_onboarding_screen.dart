@@ -51,10 +51,10 @@ class _PermissionsOnboardingScreenState
                             boxShadow: TastyShadows.ambient,
                           ),
                           child: ClipOval(
-                            child: Image.network(
-                              'https://images.unsplash.com/photo-1568772585407-9361f9bf3a87?w=600&q=80',
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => Icon(
+                            // Local, not remote: onboarding must render on a
+                            // cold, offline first launch.
+                            child: Center(
+                              child: Icon(
                                 Icons.delivery_dining,
                                 color: scheme.primary,
                                 size: 96,

@@ -43,6 +43,12 @@ void main() async {
 /// BuildContext of its own.
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
+/// Bumped by "Reset demo" in Settings. [OnboardingFlow] is keyed on it, so a
+/// reset rebuilds the flow from step 0 — the demo restarts at the first
+/// onboarding screen rather than dropping the viewer back on Home with
+/// cleared data.
+final ValueNotifier<int> demoRestartSignal = ValueNotifier<int>(0);
+
 class CustomerApp extends StatelessWidget {
   const CustomerApp({super.key});
 
@@ -59,7 +65,12 @@ class CustomerApp extends StatelessWidget {
         theme: TastyTheme.lightTheme,
         darkTheme: TastyTheme.darkTheme,
         themeMode: AppState.instance.themeMode,
-        home: const OnboardingFlow(),
+        home: ValueListenableBuilder<int>(
+          valueListenable: demoRestartSignal,
+          builder: (context, generation, _) => OnboardingFlow(
+            key: ValueKey('onboarding-\$generation'),
+          ),
+        ),
       ),
     );
   }

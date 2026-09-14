@@ -51,7 +51,7 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen>
       appBar: AppBar(
         automaticallyImplyLeading: false,
         title: Text(
-          'KINSHASA EATS',
+          'TASTYLIFE',
           style: text.titleLarge?.copyWith(
             color: scheme.primary,
             letterSpacing: 1.4,

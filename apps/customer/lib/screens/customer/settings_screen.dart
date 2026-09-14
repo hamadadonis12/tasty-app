@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
     show GlassAppBar;
 
+import '../../main.dart';
 import '../../state/app_state.dart';
 import '../../state/cart_controller.dart';
 import 'appearance_settings_screen.dart';
@@ -174,13 +175,18 @@ Future<void> _confirmReset(BuildContext context) async {
   );
   if (ok != true) return;
 
-  CartController.instance.resetDemo();
+  // Await the cart reset: it clears the lock-screen order card, and the demo
+  // is not "reset" until that is actually gone.
+  await CartController.instance.resetDemo();
   AppState.instance.resetDemo();
 
+  // Back to the very first onboarding screen, not Home.
   navigator.popUntil((r) => r.isFirst);
+  demoRestartSignal.value++;
+
   messenger.showSnackBar(
     const SnackBar(
-      content: Text('Demo reset — back to the first-run state.'),
+      content: Text('Demo reset — starting again from the beginning.'),
       behavior: SnackBarBehavior.floating,
     ),
   );

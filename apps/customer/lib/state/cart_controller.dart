@@ -277,7 +277,7 @@ class CartController extends ChangeNotifier {
   /// cleanly: cart, active order, tracking simulation, order history,
   /// notifications, loyalty points and discounts all go back to their seeded
   /// values. Pair with [AppState.resetDemo] for preferences.
-  void resetDemo() {
+  Future<void> resetDemo() async {
     _simTimer?.cancel();
     _simTimer = null;
     _simProgress = 0.0;
@@ -303,7 +303,9 @@ class CartController extends ChangeNotifier {
 
     _loyaltyPoints = 12450;
 
-    LiveOrderNotification.instance.clear();
+    // Awaited so "Demo reset" is only reported once the lock-screen card is
+    // actually gone, not merely asked to go.
+    await LiveOrderNotification.instance.clear();
     notifyListeners();
   }
 

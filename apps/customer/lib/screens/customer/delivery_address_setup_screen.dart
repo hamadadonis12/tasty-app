@@ -45,21 +45,19 @@ class _DeliveryAddressSetupScreenState
       backgroundColor: scheme.surface,
       body: Stack(
         children: [
-          // Map area (image placeholder)
+          // Map placeholder. Local, not a remote photo: onboarding must render
+          // on a cold, offline first launch. A real map arrives with the
+          // maps SDK.
           Positioned.fill(
-            child: Image.network(
-              'https://images.unsplash.com/photo-1524661135-423995f22d0b?w=1200&q=80',
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      scheme.surfaceContainer,
-                      scheme.primaryContainer.withValues(alpha: 0.2),
-                    ],
-                  ),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    scheme.surfaceContainer,
+                    scheme.primaryContainer.withValues(alpha: 0.25),
+                  ],
                 ),
               ),
             ),

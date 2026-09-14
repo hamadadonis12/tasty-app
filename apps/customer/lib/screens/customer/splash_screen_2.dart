@@ -1,6 +1,8 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
+import '../../widgets/tasty_food_image.dart';
+
 /// `tastylife_splash_screen_2` — value-prop pre-onboarding hero.
 ///
 /// Full-bleed cinematic background, brand wordmark, headline + sub, two
@@ -21,11 +23,23 @@ class SplashScreen2 extends StatelessWidget {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          Image.network(
-            'https://images.unsplash.com/photo-1467003909585-2f8a72700288?w=1400&q=85',
-            fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) =>
-                Container(color: scheme.surfaceContainer),
+          // Bundled, not remote: the welcome screen is the first thing a
+          // viewer sees and was rendering blank while a network image loaded.
+          // The photography is a white-background product shot, so it sits on
+          // the brand ink with its own scrim rather than full-bleed behind
+          // white text.
+          Container(color: TastyColors.brandInk),
+          Align(
+            alignment: const Alignment(0, -0.35),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: TastyFoodImage(
+                path: TastyFoodAssets.plateauMixShawarma,
+                fit: BoxFit.contain,
+                borderRadius: TastyRadii.xxlRadius,
+                semanticLabel: 'A shared shawarma platter',
+              ),
+            ),
           ),
           const DecoratedBox(
             decoration: BoxDecoration(

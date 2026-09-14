@@ -1,5 +1,7 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
+
+import '../../widgets/demo_mode.dart';
 import 'package:flutter/services.dart';
 
 import 'help_support_screen.dart';
@@ -122,7 +124,7 @@ class OrderPickupVerificationScreen extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'This PIN refreshes every 5 minutes.',
+                    DemoMode.handoverNotice,
                     style: text.bodySmall,
                   ),
                 ),

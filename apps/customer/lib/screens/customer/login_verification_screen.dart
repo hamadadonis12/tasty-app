@@ -72,7 +72,7 @@ class _LoginVerificationScreenState extends State<LoginVerificationScreen> {
             Text('Welcome Back', style: text.displaySmall),
             const SizedBox(height: 6),
             Text(
-              'Enter your phone number to seamlessly re-enter the Kinshasa Eats ecosystem.',
+              'Enter your phone number to sign in to TastyLife.',
               style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
             ),
             const SizedBox(height: TastySpacing.stackMd),
