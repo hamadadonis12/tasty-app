@@ -103,7 +103,7 @@ class TastyFoodAssets {
   static const crispyChickenBurger = '$_dir/crispy-chicken-burger.jpg';
   static const swissMushroomBurger = '$_dir/swiss-mushroom-burger.jpg';
 
-  // Shawarmaman
+  // Shawar’Mama
   static const plateauMixShawarma = '$_dir/plateau-mix-shawarma.jpg';
   static const pouletGrilleRiz = '$_dir/poulet-grille-avec-des-riz.jpg';
   static const saladeDeSaumon = '$_dir/salade-de-saumon.jpg';
@@ -114,7 +114,7 @@ class TastyFoodAssets {
   static const tartineHalloumi = '$_dir/tartine-halloumi.jpg';
   static const tacosALaViande = '$_dir/tacos-a-la-viande.jpg';
 
-  // Nice Cream
+  // N’ice Cream
   static const specialeAuxPistaches = '$_dir/speciale-aux-pistaches.jpg';
   static const tacosGlaces = '$_dir/tacos-glaces.jpg';
 

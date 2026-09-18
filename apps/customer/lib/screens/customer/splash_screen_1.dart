@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
+import '../../widgets/tasty_brand_logos.dart';
+
 /// `tastylife_splash_screen_1` — the first boot screen.
 ///
 /// Brand mark on warm-cream background, subtle gradient halo behind it,
@@ -66,7 +68,9 @@ class _SplashScreen1State extends State<SplashScreen1> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const TastyLifeLogo(size: 140),
+                // The official mark, not the redrawn approximation: the boot
+                // screen and the welcome screen must show the same logo.
+                const TastyLifeBrandMark(width: 160),
                 const SizedBox(height: TastySpacing.stackLg),
                 Text(
                   'Kinshasa · Brazzaville',

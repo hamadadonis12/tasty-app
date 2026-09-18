@@ -217,7 +217,7 @@ class CartController extends ChangeNotifier {
       ),
       NotificationEvent(
         id: 'nice-cream',
-        title: 'New on TastyLife: Nice Cream',
+        title: 'New on TastyLife: N’ice Cream',
         subtitle: 'Limete · opens daily 11am–10pm',
         iconCodePoint: Icons.restaurant.codePoint,
         iconFontFamily: Icons.restaurant.fontFamily,
@@ -347,7 +347,7 @@ class CartController extends ChangeNotifier {
       ),
       const OrderHistoryItem(
         orderId: 'TL-3420',
-        restaurantName: 'Nice Cream',
+        restaurantName: 'N’ice Cream',
         date: 'Oct 12, 2024 · 21:00',
         itemsDescription: '2× Tacos glacés, 1× Spéciale aux pistaches',
         total: 23.50,

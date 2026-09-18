@@ -1,6 +1,7 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
+import '../../widgets/tasty_brand_logos.dart';
 import '../../widgets/tasty_food_image.dart';
 
 /// `tastylife_splash_screen_2` — value-prop pre-onboarding hero.
@@ -93,31 +94,17 @@ class SplashScreen2 extends StatelessWidget {
                 ],
               ),
               children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: scheme.primary,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Icons.restaurant_menu,
-                        color: scheme.onPrimary,
-                        size: 18,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Flexible(
-                      child: Text(
-                        'TastyLife',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.titleLarge?.copyWith(color: Colors.white),
-                      ),
-                    ),
-                  ],
+                // The official TastyLife mark, upper-left. It already contains
+                // the name, so the old wordmark beside it is gone — a second
+                // "TastyLife" label would duplicate the logo.
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TastyLifeBrandMark(
+                    // ~100dp of logo, easing down on a narrow screen so the
+                    // mark never crowds the 320px layout.
+                    width: MediaQuery.sizeOf(context).width < 360 ? 90 : 100,
+                    onDarkBackground: true,
+                  ),
                 ),
                 const SizedBox(height: TastySpacing.sectionGap),
                 Column(

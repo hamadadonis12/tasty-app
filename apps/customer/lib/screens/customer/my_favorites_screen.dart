@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../widgets/demo_mode.dart';
 
+import '../../widgets/tasty_brand_logos.dart';
 import '../../widgets/tasty_food_image.dart';
 
 /// `my_favorites` — saved restaurants + saved dishes tabs.
@@ -31,23 +32,29 @@ class MyFavoritesScreen extends StatelessWidget {
 }
 
 class _RestaurantsTab extends StatelessWidget {
+  // Each row carries the storefront's stable id so its official logo is
+  // resolved by identity, never by matching the display name.
   static const _items = <_FavRestaurant>[
     _FavRestaurant(
-      'Shawarmaman',
+      'shawarmaman',
+      'Shawar’Mama',
       'Shawarma & Grills · 4.8 · 20 min',
       'assets/restaurants/shawarma-de-boeuf-sur-son-lit-de-riz.jpg',
     ),
     _FavRestaurant(
+      'burger-lab',
       'Burger Lab',
       'Burgers & Wings · 4.7 · 15 min',
       'assets/restaurants/swiss-mushroom-burger.jpg',
     ),
     _FavRestaurant(
-      'Nice Cream',
+      'nice-cream',
+      'N’ice Cream',
       'Ice Cream & Desserts · 4.6 · 15 min',
       'assets/restaurants/tacos-glaces.jpg',
     ),
     _FavRestaurant(
+      'chocolate-sarayi',
       'Chocolate Sarayi',
       'Crêpes & Waffles · 4.9 · 20 min',
       'assets/restaurants/crepe-au-chocolat.jpg',
@@ -67,7 +74,8 @@ class _RestaurantsTab extends StatelessWidget {
 }
 
 class _FavRestaurant extends StatelessWidget {
-  const _FavRestaurant(this.name, this.meta, this.image);
+  const _FavRestaurant(this.restaurantId, this.name, this.meta, this.image);
+  final String restaurantId;
   final String name;
   final String meta;
   final String image;
@@ -111,6 +119,11 @@ class _FavRestaurant extends StatelessWidget {
               ),
             ),
           ),
+          RestaurantLogoBadge(
+            restaurantId: restaurantId,
+            restaurantName: name,
+          ),
+          const SizedBox(width: 4),
           IconButton(
             tooltip: 'Remove from favourites',
             icon: Icon(Icons.favorite, color: scheme.primary),
@@ -128,7 +141,7 @@ class _DishesTab extends StatelessWidget {
   static const _items = <(String, String, String)>[
     (
       'Plateau mix shawarma',
-      'Shawarmaman · \$22.00',
+      'Shawar’Mama · \$22.00',
       'assets/restaurants/plateau-mix-shawarma.jpg',
     ),
     (
@@ -138,7 +151,7 @@ class _DishesTab extends StatelessWidget {
     ),
     (
       'Tacos glacés',
-      'Nice Cream · \$8.00',
+      'N’ice Cream · \$8.00',
       'assets/restaurants/tacos-glaces.jpg',
     ),
   ];

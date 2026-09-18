@@ -225,7 +225,7 @@ class AppState extends ChangeNotifier {
   List<PaymentMethod> get paymentMethods => List.unmodifiable(_methods);
 
   static const List<WalletTx> _seedTransactions = <WalletTx>[
-    WalletTx(label: 'Shawarmaman', amountFc: -12500, sub: 'Today · 19:42', icon: Icons.restaurant),
+    WalletTx(label: 'Shawar’Mama', amountFc: -12500, sub: 'Today · 19:42', icon: Icons.restaurant),
     WalletTx(label: 'Wallet top-up', amountFc: 25000, sub: 'Yesterday · 09:11', icon: Icons.add),
     WalletTx(label: 'Burger Lab', amountFc: -18200, sub: 'May 20 · 20:30', icon: Icons.restaurant),
     WalletTx(label: 'Referral bonus', amountFc: 5000, sub: 'May 18 · 14:02', icon: Icons.card_giftcard),

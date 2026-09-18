@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
+import '../../widgets/tasty_brand_logos.dart';
 import '../../models/menu_item.dart';
 import '../../models/restaurant.dart';
 import '../../state/cart_controller.dart';
@@ -13,7 +14,7 @@ import 'restaurant_detail_screen.dart';
 /// Results derive from the real [RestaurantCatalog]. Tapping a restaurant
 /// row opens that restaurant's detail. Tapping a dish row opens the dish's
 /// restaurant detail (where the dish lives). Both pass the actual model
-/// so no more "everything goes to Shawarmaman".
+/// so no more "everything goes to Shawar’Mama".
 class SmartSearchScreen extends StatefulWidget {
   const SmartSearchScreen({super.key});
   @override
@@ -410,22 +411,45 @@ class _ResultTile extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (isRestaurant)
-                  Row(
-                    children: [
-                      Icon(Icons.star_rounded, size: 16, color: scheme.primary),
-                      const SizedBox(width: 4),
+                const SizedBox(width: TastySpacing.stackSm),
+                // Trailing identity slot: the storefront's official logo above
+                // its rating (restaurant hit) or the dish price (dish hit), so
+                // a result always says which kitchen it comes from.
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    RestaurantLogoBadge(
+                      restaurantId: hit.restaurant.id,
+                      restaurantName: hit.restaurant.name,
+                      size: 36,
+                    ),
+                    const SizedBox(height: 4),
+                    if (isRestaurant)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.star_rounded,
+                            size: 16,
+                            color: scheme.primary,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            '${hit.restaurant.rating}',
+                            style: text.titleSmall?.copyWith(
+                              color: scheme.primary,
+                            ),
+                          ),
+                        ],
+                      )
+                    else
                       Text(
-                        '${hit.restaurant.rating}',
+                        '\$${hit.dish!.price.toStringAsFixed(2)}',
                         style: text.titleSmall?.copyWith(color: scheme.primary),
                       ),
-                    ],
-                  )
-                else
-                  Text(
-                    '\$${hit.dish!.price.toStringAsFixed(2)}',
-                    style: text.titleSmall?.copyWith(color: scheme.primary),
-                  ),
+                  ],
+                ),
               ],
             ),
           ),

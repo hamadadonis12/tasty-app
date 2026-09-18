@@ -47,7 +47,7 @@ class _LoyaltyRewardsScreenState extends State<LoyaltyRewardsScreen> {
     _RewardData(
       id: 'wings-platter',
       name: 'Wings Platter for Two',
-      sub: 'From Nice Cream · 20 pieces',
+      sub: 'From N’ice Cream · 20 pieces',
       cost: 4500,
       creditUsd: 22.00,
       image:
@@ -64,7 +64,7 @@ class _LoyaltyRewardsScreenState extends State<LoyaltyRewardsScreen> {
     ),
     _RewardData(
       id: 'birthday-cake',
-      name: 'Shawarmaman Birthday Cake',
+      name: 'Shawar’Mama Birthday Cake',
       sub: 'Whole cake · serves 8',
       cost: 7500,
       creditUsd: 35.00,

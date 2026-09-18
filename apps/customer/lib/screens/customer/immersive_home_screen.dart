@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../widgets/demo_mode.dart';
 
+import '../../widgets/tasty_brand_logos.dart';
 import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
 
@@ -713,18 +714,38 @@ class _RestaurantRow extends StatelessWidget {
                           color: scheme.onSurfaceVariant,
                         ),
                         const SizedBox(width: 2),
-                        Text(restaurant.etaRange, style: text.labelMedium),
-                        const SizedBox(width: 10),
-                        Text(
-                          restaurant.priceLevel,
-                          style: text.labelMedium?.copyWith(
-                            color: scheme.onSurfaceVariant,
+                        Flexible(
+                          child: Text(
+                            restaurant.etaRange,
+                            style: text.labelMedium,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       ],
                     ),
                   ],
                 ),
+              ),
+              const SizedBox(width: TastySpacing.stackSm),
+              // Official logo above the price tier — same slot as the trending
+              // card, so a storefront looks the same wherever it is listed.
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  RestaurantLogoBadge(
+                    restaurantId: restaurant.id,
+                    restaurantName: restaurant.name,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    restaurant.priceLevel,
+                    style: text.labelMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ),
               Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
             ],
@@ -901,7 +922,12 @@ class _RestaurantCard extends StatelessWidget {
                     child: ListenableBuilder(
                       listenable: CartController.instance,
                       builder: (context, _) {
-                        final fav = CartController.instance.isFavorite(name);
+                        // Keyed by the stable id, never the display name: the
+                        // official names carry typographic apostrophes and a
+                        // rename must not silently drop a favourite.
+                        final fav = CartController.instance.isFavorite(
+                          restaurant.id,
+                        );
                         return Material(
                           color: Colors.black.withValues(alpha: 0.35),
                           shape: const CircleBorder(),
@@ -909,7 +935,9 @@ class _RestaurantCard extends StatelessWidget {
                             customBorder: const CircleBorder(),
                             onTap: () {
                               HapticFeedback.lightImpact();
-                              CartController.instance.toggleFavorite(name);
+                              CartController.instance.toggleFavorite(
+                                restaurant.id,
+                              );
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text(
@@ -943,35 +971,72 @@ class _RestaurantCard extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.all(TastySpacing.stackMd),
-            child: Column(
+            // Info on the left, brand identity on the right: the official logo
+            // sits directly above the price tier, clear of the favourite
+            // button (which lives on the photo above).
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  name,
-                  style: text.titleSmall,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 4),
-                Text(cuisine, style: text.bodySmall),
-                const SizedBox(height: TastySpacing.stackSm),
-                Row(
-                  children: [
-                    Icon(Icons.star_rounded, size: 16, color: scheme.primary),
-                    const SizedBox(width: 4),
-                    Text('$rating', style: text.labelMedium),
-                    const SizedBox(width: TastySpacing.stackSm),
-                    Container(
-                      width: 3,
-                      height: 3,
-                      decoration: BoxDecoration(
-                        color: scheme.outline,
-                        shape: BoxShape.circle,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
+                        style: text.titleSmall,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
+                      const SizedBox(height: 4),
+                      Text(
+                        cuisine,
+                        style: text.bodySmall,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: TastySpacing.stackSm),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.star_rounded,
+                            size: 16,
+                            color: scheme.primary,
+                          ),
+                          const SizedBox(width: 4),
+                          Text('$rating', style: text.labelMedium),
+                          const SizedBox(width: TastySpacing.stackSm),
+                          Container(
+                            width: 3,
+                            height: 3,
+                            decoration: BoxDecoration(
+                              color: scheme.outline,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: TastySpacing.stackSm),
+                          Flexible(
+                            child: Text(
+                              eta,
+                              style: text.labelMedium,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: TastySpacing.stackSm),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    RestaurantLogoBadge(
+                      restaurantId: restaurant.id,
+                      restaurantName: name,
                     ),
-                    const SizedBox(width: TastySpacing.stackSm),
-                    Text(eta, style: text.labelMedium),
-                    const Spacer(),
+                    const SizedBox(height: 6),
                     Text(
                       price,
                       style: text.labelMedium?.copyWith(
@@ -1025,7 +1090,7 @@ class _OrderAgainRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('Plateau mix shawarma', style: text.titleSmall),
-                  Text('From Shawarmaman', style: text.bodySmall),
+                  Text('From Shawar’Mama', style: text.bodySmall),
                 ],
               ),
             ),

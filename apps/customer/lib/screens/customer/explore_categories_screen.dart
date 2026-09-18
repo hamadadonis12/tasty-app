@@ -165,7 +165,7 @@ class _CategoryItem extends StatelessWidget {
         onTap: () {
           HapticFeedback.selectionClick();
           // Filter the catalog by tag; if there's no match, fall back to
-          // the first restaurant rather than always Shawarmaman.
+          // the first restaurant rather than always Shawar’Mama.
           final matches = RestaurantCatalog.forTag(tag);
           final target = matches.isEmpty
               ? RestaurantCatalog.all.first

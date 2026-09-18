@@ -1,6 +1,7 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
+import '../../widgets/tasty_brand_logos.dart';
 import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
 
@@ -158,8 +159,9 @@ class _RestaurantTile extends StatelessWidget {
                         child: ListenableBuilder(
                           listenable: CartController.instance,
                           builder: (ctx, _) {
+                            // Identity is the stable id, not the display name.
                             final fav = CartController.instance.isFavorite(
-                              restaurant.name,
+                              restaurant.id,
                             );
                             return Material(
                               color: Colors.black.withValues(alpha: 0.45),
@@ -169,7 +171,7 @@ class _RestaurantTile extends StatelessWidget {
                                 onTap: () {
                                   HapticFeedback.lightImpact();
                                   CartController.instance.toggleFavorite(
-                                    restaurant.name,
+                                    restaurant.id,
                                   );
                                 },
                                 child: Padding(
@@ -226,19 +228,37 @@ class _RestaurantTile extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 10),
-                        Text(restaurant.etaRange, style: text.labelMedium),
-                        const SizedBox(width: 10),
-                        Text(
-                          restaurant.priceLevel,
-                          style: text.labelMedium?.copyWith(
-                            color: scheme.primary,
-                            fontWeight: FontWeight.w700,
+                        Flexible(
+                          child: Text(
+                            restaurant.etaRange,
+                            style: text.labelMedium,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       ],
                     ),
                   ],
                 ),
+              ),
+              const SizedBox(width: TastySpacing.stackSm),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  RestaurantLogoBadge(
+                    restaurantId: restaurant.id,
+                    restaurantName: restaurant.name,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    restaurant.priceLevel,
+                    style: text.labelMedium?.copyWith(
+                      color: scheme.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

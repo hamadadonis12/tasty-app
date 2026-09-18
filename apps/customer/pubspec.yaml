@@ -82,6 +82,9 @@ flutter:
     # Restaurant and menu photography. Local assets, not network images, so
     # the core ordering journey renders on a slow or offline connection.
     - assets/restaurants/
+    # Official partner + TastyLife logos, extracted from the brand sheet.
+    # Bundled for the same reason: branding must never wait on a network.
+    - assets/logos/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../widgets/tasty_brand_logos.dart';
 import '../widgets/tasty_food_image.dart';
 import 'menu_item.dart';
 
@@ -22,6 +23,13 @@ class Restaurant {
     this.tags = const [],
     this.freeDeliveryMinimum = 15.0,
   });
+
+  /// The storefront's official logo asset, resolved from [id].
+  ///
+  /// Null for a storefront with no registered artwork, so cards can fall back
+  /// to their pre-logo layout instead of rendering a hole. See
+  /// [TastyLogoAssets.byRestaurantId].
+  String? get logoAsset => TastyLogoAssets.logoForRestaurant(id);
 
   final String id;
   final String name;
@@ -156,7 +164,7 @@ class RestaurantCatalog {
     ),
     Restaurant(
       id: 'shawarmaman',
-      name: 'Shawarmaman',
+      name: 'Shawar’Mama',
       cuisine: 'Shawarma & Grills',
       district: 'Lingwala',
       heroImage: TastyFoodAssets.plateauMixShawarma,
@@ -238,7 +246,7 @@ class RestaurantCatalog {
     ),
     Restaurant(
       id: 'nice-cream',
-      name: 'Nice Cream',
+      name: 'N’ice Cream',
       cuisine: 'Ice Cream & Desserts',
       district: 'Gombe',
       heroImage: TastyFoodAssets.tacosGlaces,

@@ -9,10 +9,10 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
     await tester.pumpWidget(const CustomerApp());
-    // Splash renders the new TastyLife brand mark (TASTY + LIFE wordmarks
-    // in the Bagel Fat One logo) and the city tagline before auto-advance.
-    expect(find.text('TASTY'), findsOneWidget);
-    expect(find.text('LIFE'), findsOneWidget);
+    // Splash renders the official TastyLife logo asset (the wordmark is part
+    // of the artwork, so it is found by its semantic label) and the city
+    // tagline, before the screen auto-advances.
+    expect(find.bySemanticsLabel('TastyLife'), findsOneWidget);
     expect(find.text('Kinshasa · Brazzaville'), findsOneWidget);
   });
 }

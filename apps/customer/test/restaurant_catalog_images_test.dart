@@ -17,8 +17,8 @@ void main() {
 
   const expectedRestaurants = [
     'Burger Lab',
-    'Shawarmaman',
-    'Nice Cream',
+    'Shawar’Mama',
+    'N’ice Cream',
     'Chocolate Sarayi',
   ];
 

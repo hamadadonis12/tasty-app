@@ -43,7 +43,7 @@ class _CouponWalletScreenState extends State<CouponWalletScreen> {
     _OfferData(
       emoji: '🚀',
       title: 'Free delivery · 7 days',
-      sub: 'Shawarmaman or Chocolate Sarayi',
+      sub: 'Shawar’Mama or Chocolate Sarayi',
       code: 'LIVRAISON',
       expires: 'Until 31 May',
       bg: TastyColors.brandInk,

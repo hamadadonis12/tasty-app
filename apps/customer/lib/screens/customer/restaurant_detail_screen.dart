@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
+import '../../widgets/tasty_brand_logos.dart';
 import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
@@ -128,13 +129,34 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(_r.name, style: text.titleLarge),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${_r.cuisine} · ${_r.district} · ${_r.priceLevel}',
-                        style: text.bodyMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
+                      // Storefront identity: official logo beside the name,
+                      // the same mark the customer tapped on the card.
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(_r.name, style: text.titleLarge),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '${_r.cuisine} · ${_r.district} · '
+                                  '${_r.priceLevel}',
+                                  style: text.bodyMedium?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: TastySpacing.stackSm),
+                          RestaurantLogoBadge(
+                            restaurantId: _r.id,
+                            restaurantName: _r.name,
+                            size: 48,
+                          ),
+                        ],
                       ),
                       const SizedBox(height: TastySpacing.stackMd),
                       // Wrap (not Row) so the pills flow to a second line on
