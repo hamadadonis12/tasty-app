@@ -31,6 +31,28 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
   }
 
+  /// Scrolls [scrollable] until [target] has been built, then brings it fully
+  /// into view. `scrollUntilVisible` cannot be used for these: it needs a
+  /// finder matching exactly one widget, and these lists hold one "Rate order"
+  /// per completed order.
+  Future<void> revealAndTap(
+    WidgetTester tester,
+    Finder scrollable,
+    Finder target, {
+    Offset step = const Offset(0, -220),
+    int maxDrags = 40,
+  }) async {
+    for (var i = 0; i < maxDrags && target.evaluate().isEmpty; i++) {
+      await tester.drag(scrollable, step);
+      await tester.pump();
+    }
+    expect(target, findsWidgets, reason: 'never became reachable by scrolling');
+    await tester.ensureVisible(target.first);
+    await tester.pump();
+    await tester.tap(target.first, warnIfMissed: false);
+    await tester.pump();
+  }
+
   /// Placing an order starts the tracking simulation (a periodic timer) and
   /// tracking's banner schedules a 4s auto-dismiss. Both must be finished
   /// before the test ends, or the binding fails on a pending timer.
@@ -223,6 +245,116 @@ void main() {
       await CartController.instance.resetDemo();
       expect(CartController.instance.isRated(orderId), isFalse);
       expect(CartController.instance.ratingFor(orderId), isNull);
+    });
+
+    testWidgets('at 320x568 and 2.0x every control in the sheet can be '
+        'reached and used', (tester) async {
+      final orderId = placeOrder();
+      CartController.instance.markActiveOrderReceived();
+
+      await tester.binding.setSurfaceSize(const Size(320, 568));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: TastyTheme.lightTheme,
+          home: Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: const TextScaler.linear(2.0)),
+              child: const OrderHistoryScreen(),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+
+      final historyList = find.byType(Scrollable).first;
+      await revealAndTap(tester, historyList, find.text('Rate order'));
+      await tester.pumpAndSettle();
+
+      // The sheet scrolls, so everything below the fold is reachable.
+      final sheetScroll = find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.byType(Scrollable),
+      );
+
+      // Both star groups...
+      await revealAndTap(
+        tester,
+        sheetScroll,
+        find.byTooltip('Food: 4 stars'),
+        step: const Offset(0, -120),
+      );
+      await revealAndTap(
+        tester,
+        sheetScroll,
+        find.byTooltip('Delivery: 3 stars'),
+        step: const Offset(0, -120),
+      );
+      // ...the note field...
+      await tester.ensureVisible(find.byType(TextField));
+      await tester.pump();
+      await tester.enterText(find.byType(TextField), 'Lovely, thank you');
+      await tester.pump();
+      // ...and Submit, which is enabled now that both ratings are given.
+      await revealAndTap(
+        tester,
+        sheetScroll,
+        find.text('Submit feedback'),
+        step: const Offset(0, -120),
+      );
+      await tester.pumpAndSettle();
+
+      final rating = CartController.instance.ratingFor(orderId);
+      expect(rating, isNotNull, reason: 'Submit was not reachable at 2.0x');
+      expect(rating!.foodStars, 4);
+      expect(rating.driverStars, 3);
+      expect(rating.note, 'Lovely, thank you');
+      await settleOrderTimers(tester);
+    });
+
+    testWidgets('at 320x568 and 2.0x "Maybe later" is reachable and saves '
+        'nothing', (tester) async {
+      final orderId = placeOrder();
+      CartController.instance.markActiveOrderReceived();
+
+      await tester.binding.setSurfaceSize(const Size(320, 568));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: TastyTheme.lightTheme,
+          home: Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: const TextScaler.linear(2.0)),
+              child: const OrderHistoryScreen(),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+
+      final historyList = find.byType(Scrollable).first;
+      await revealAndTap(tester, historyList, find.text('Rate order'));
+      await tester.pumpAndSettle();
+
+      final sheetScroll = find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.byType(Scrollable),
+      );
+      await revealAndTap(
+        tester,
+        sheetScroll,
+        find.text('Maybe later'),
+        step: const Offset(0, -120),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Submit feedback'), findsNothing);
+      expect(CartController.instance.isRated(orderId), isFalse);
+      await settleOrderTimers(tester);
     });
 
     testWidgets('the sheet says the rating stays on the device', (

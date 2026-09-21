@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../widgets/demo_mode.dart';
 
 import '../../widgets/tasty_brand_logos.dart';
+import '../../widgets/tasty_density.dart';
 import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
 
@@ -189,12 +190,17 @@ class _CinematicHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    // The hero is a fixed-ratio box with its greeting pinned to the bottom.
+    // At a large text scale that block outgrew the box and painted over the
+    // photograph and its own search field, so the box gets taller and the
+    // decorative sub-line steps aside.
+    final compact = isCompactLayout(context, MediaQuery.sizeOf(context).width);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: TastySpacing.marginPage),
       child: ClipRRect(
         borderRadius: TastyRadii.xlRadius,
         child: AspectRatio(
-          aspectRatio: 16 / 11,
+          aspectRatio: compact ? 16 / 20 : 16 / 11,
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -270,13 +276,16 @@ class _CinematicHero extends StatelessWidget {
                       'Good Evening, Merveille',
                       style: text.titleLarge?.copyWith(color: Colors.white),
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Discover the finest culinary experiences in Kinshasa tonight.',
-                      style: text.bodyMedium?.copyWith(
-                        color: Colors.white.withValues(alpha: 0.9),
+                    if (!compact) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        'Discover the finest culinary experiences in Kinshasa '
+                        'tonight.',
+                        style: text.bodyMedium?.copyWith(
+                          color: Colors.white.withValues(alpha: 0.9),
+                        ),
                       ),
-                    ),
+                    ],
                     const SizedBox(height: TastySpacing.stackMd),
                     GestureDetector(
                       onTap: onSearchTap,
@@ -457,24 +466,48 @@ class _SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
+    final seeAll = GestureDetector(
+      onTap: onSeeAll,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'See All',
+            style: text.labelMedium?.copyWith(color: scheme.primary),
+          ),
+          Icon(Icons.chevron_right, color: scheme.primary, size: 18),
+        ],
+      ),
+    );
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: TastySpacing.marginPage),
-      child: Row(
-        children: [
-          Expanded(child: Text(title, style: text.titleMedium)),
-          GestureDetector(
-            onTap: onSeeAll,
-            child: Row(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final compact = isCompactLayout(
+            context,
+            constraints.maxWidth + TastySpacing.marginPage * 2,
+          );
+          // Stacked when the type is large: side by side, the heading was left
+          // with so little width that "All Restaurants" broke mid-word.
+          if (compact) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  'See All',
-                  style: text.labelMedium?.copyWith(color: scheme.primary),
-                ),
-                Icon(Icons.chevron_right, color: scheme.primary, size: 18),
+                Text(title, style: text.titleMedium),
+                const SizedBox(height: 4),
+                seeAll,
               ],
-            ),
-          ),
-        ],
+            );
+          }
+          return Row(
+            children: [
+              Expanded(child: Text(title, style: text.titleMedium)),
+              seeAll,
+            ],
+          );
+        },
       ),
     );
   }
@@ -564,34 +597,53 @@ class _LoyaltyProgressCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.workspace_premium,
-                          color: scheme.primary,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            'Gold member',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: text.titleSmall,
-                          ),
-                        ),
-                        const Spacer(),
-                        Flexible(
-                          child: Text(
-                            '$pts pts',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: text.titleSmall?.copyWith(
+                    // Tier and points move onto separate lines rather than
+                    // being clipped to "Go…" / "12…" at a large text scale.
+                    LayoutBuilder(
+                      builder: (context, tier) {
+                        final compact = isCompactLayout(
+                          context,
+                          tier.maxWidth + TastySpacing.marginPage * 2,
+                        );
+                        final label = Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.workspace_premium,
                               color: scheme.primary,
+                              size: 20,
                             ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                'Gold member',
+                                style: text.titleSmall,
+                              ),
+                            ),
+                          ],
+                        );
+                        final points = Text(
+                          '$pts pts',
+                          style: text.titleSmall?.copyWith(
+                            color: scheme.primary,
                           ),
-                        ),
-                      ],
+                        );
+                        if (compact) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [label, const SizedBox(height: 2), points],
+                          );
+                        }
+                        return Row(
+                          children: [
+                            Flexible(child: label),
+                            const SizedBox(width: 8),
+                            const Spacer(),
+                            points,
+                          ],
+                        );
+                      },
                     ),
                     const SizedBox(height: 10),
                     ClipRRect(
@@ -670,88 +722,143 @@ class _RestaurantRow extends StatelessWidget {
             boxShadow: TastyShadows.ambient,
           ),
           padding: const EdgeInsets.all(10),
-          child: Row(
-            children: [
-              ClipRRect(
-                borderRadius: TastyRadii.lgRadius,
-                child: SizedBox(
-                  width: 84,
-                  height: 84,
-                  child: TastyFoodImage(path: 
-                    restaurant.heroImage,
-                    fit: BoxFit.cover,
-                    errorBuilder: _imageFallback,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(restaurant.name, style: text.titleSmall),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${restaurant.cuisine} · ${restaurant.district}',
-                      style: text.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.star_rounded,
-                          size: 14,
-                          color: scheme.primary,
-                        ),
-                        const SizedBox(width: 2),
-                        Text('${restaurant.rating}', style: text.labelMedium),
-                        const SizedBox(width: 10),
-                        Icon(
-                          Icons.pedal_bike,
-                          size: 14,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: 2),
-                        Flexible(
-                          child: Text(
-                            restaurant.etaRange,
-                            style: text.labelMedium,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: TastySpacing.stackSm),
-              // Official logo above the price tier — same slot as the trending
-              // card, so a storefront looks the same wherever it is listed.
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  RestaurantLogoBadge(
-                    restaurantId: restaurant.id,
-                    restaurantName: restaurant.name,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    restaurant.priceLevel,
-                    style: text.labelMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-              Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
-            ],
+          child: LayoutBuilder(
+            builder: (context, constraints) => isCompactLayout(
+              context,
+              constraints.maxWidth + TastySpacing.marginPage * 2,
+            )
+                ? _stacked(context, scheme, text)
+                : _sideBySide(context, scheme, text),
           ),
         ),
       ),
+    );
+  }
+
+  /// Rating + ETA, as one line.
+  Widget _stats(ColorScheme scheme, TextTheme text) => Row(
+    children: [
+      Icon(Icons.star_rounded, size: 14, color: scheme.primary),
+      const SizedBox(width: 2),
+      Text('${restaurant.rating}', style: text.labelMedium),
+      const SizedBox(width: 10),
+      Icon(Icons.pedal_bike, size: 14, color: scheme.onSurfaceVariant),
+      const SizedBox(width: 2),
+      Flexible(
+        child: Text(
+          restaurant.etaRange,
+          style: text.labelMedium,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+    ],
+  );
+
+  /// The official logo sitting directly above the price tier — the same slot
+  /// in both layouts, so a storefront reads the same wherever it is listed.
+  Widget _logoAndPrice(ColorScheme scheme, TextTheme text) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.end,
+    children: [
+      RestaurantLogoBadge(
+        restaurantId: restaurant.id,
+        restaurantName: restaurant.name,
+      ),
+      const SizedBox(height: 6),
+      Text(
+        restaurant.priceLevel,
+        style: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
+      ),
+    ],
+  );
+
+  /// Photo | details | logo + price. The usual phone layout.
+  Widget _sideBySide(
+    BuildContext context,
+    ColorScheme scheme,
+    TextTheme text,
+  ) {
+    return Row(
+      children: [
+        ClipRRect(
+          borderRadius: TastyRadii.lgRadius,
+          child: SizedBox(
+            width: 84,
+            height: 84,
+            child: TastyFoodImage(
+              path: restaurant.heroImage,
+              fit: BoxFit.cover,
+              errorBuilder: _imageFallback,
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(restaurant.name, style: text.titleSmall),
+              const SizedBox(height: 2),
+              Text(
+                '${restaurant.cuisine} · ${restaurant.district}',
+                style: text.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 6),
+              _stats(scheme, text),
+            ],
+          ),
+        ),
+        const SizedBox(width: TastySpacing.stackSm),
+        _logoAndPrice(scheme, text),
+        Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
+      ],
+    );
+  }
+
+  /// Photo on top, then the details full-width, with the logo and price tier
+  /// on the trailing edge of the last row.
+  ///
+  /// Used on a narrow screen at a large text scale, where the side-by-side
+  /// layout left the name about four characters wide and broke "Burger Lab"
+  /// one letter per line.
+  Widget _stacked(BuildContext context, ColorScheme scheme, TextTheme text) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ClipRRect(
+          borderRadius: TastyRadii.lgRadius,
+          child: SizedBox(
+            width: double.infinity,
+            height: 140,
+            child: TastyFoodImage(
+              path: restaurant.heroImage,
+              fit: BoxFit.cover,
+              errorBuilder: _imageFallback,
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        // Full width, so the name is never broken mid-word.
+        Text(restaurant.name, style: text.titleSmall),
+        const SizedBox(height: 2),
+        Text(
+          '${restaurant.cuisine} · ${restaurant.district}',
+          style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(child: _stats(scheme, text)),
+            const SizedBox(width: TastySpacing.stackSm),
+            _logoAndPrice(scheme, text),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -1070,31 +1177,35 @@ class _OrderAgainRow extends StatelessWidget {
           borderRadius: TastyRadii.xlRadius,
           boxShadow: TastyShadows.ambient,
         ),
-        child: Row(
-          children: [
-            ClipRRect(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // Stacks when the type is large: side by side, the dish and
+            // restaurant names were left a few characters wide and broke one
+            // letter per line.
+            final compact = isCompactLayout(
+              context,
+              constraints.maxWidth + TastySpacing.marginPage * 2,
+            );
+            final thumb = ClipRRect(
               borderRadius: TastyRadii.mdRadius,
               child: SizedBox(
                 width: 56,
                 height: 56,
-                child: TastyFoodImage(path: 
-                  'assets/restaurants/crispy-chicken-burger.jpg',
+                child: TastyFoodImage(
+                  path: 'assets/restaurants/crispy-chicken-burger.jpg',
                   fit: BoxFit.cover,
                   errorBuilder: _imageFallback,
                 ),
               ),
-            ),
-            const SizedBox(width: TastySpacing.stackMd),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Plateau mix shawarma', style: text.titleSmall),
-                  Text('From Shawar’Mama', style: text.bodySmall),
-                ],
-              ),
-            ),
-            FilledButton.tonal(
+            );
+            final dish = Text('Plateau mix shawarma', style: text.titleSmall);
+            final from = Text('From Shawar’Mama', style: text.bodySmall);
+            final details = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [dish, from],
+            );
+            final reorder = FilledButton.tonal(
               onPressed: () {
                 HapticFeedback.mediumImpact();
                 Navigator.of(context).push(
@@ -1112,8 +1223,40 @@ class _OrderAgainRow extends StatelessWidget {
                 foregroundColor: scheme.onPrimaryContainer,
               ),
               child: const Text('Reorder'),
-            ),
-          ],
+            );
+
+            if (compact) {
+              // The restaurant line gets the card's full width: beside the
+              // thumbnail it was narrower than the name itself, so the name
+              // broke mid-word.
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      thumb,
+                      const SizedBox(width: TastySpacing.stackMd),
+                      Expanded(child: dish),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  from,
+                  const SizedBox(height: 10),
+                  reorder,
+                ],
+              );
+            }
+            return Row(
+              children: [
+                thumb,
+                const SizedBox(width: TastySpacing.stackMd),
+                Expanded(child: details),
+                reorder,
+              ],
+            );
+          },
         ),
       ),
     );

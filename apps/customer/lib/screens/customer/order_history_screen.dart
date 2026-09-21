@@ -2,6 +2,7 @@ import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
 import '../../widgets/order_feedback_sheet.dart';
+import '../../widgets/tasty_density.dart';
 import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
 
@@ -385,11 +386,15 @@ class _OrderCard extends StatelessWidget {
                         color: TastyColors.onSuccessContainer,
                       ),
                       const SizedBox(width: 4),
-                      Text(
-                        'Delivered',
-                        style: text.labelSmall?.copyWith(
-                          color: TastyColors.onSuccessContainer,
-                          fontWeight: FontWeight.w700,
+                      // Wraps rather than overflowing the pill at a large text
+                      // scale — the status word stays whole either way.
+                      Flexible(
+                        child: Text(
+                          'Delivered',
+                          style: text.labelSmall?.copyWith(
+                            color: TastyColors.onSuccessContainer,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ],
@@ -448,27 +453,29 @@ class _OrderCard extends StatelessWidget {
                     driverName: order.driverName,
                   ),
                 ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Flexible(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Total', style: text.labelMedium),
-                          Text(
-                            '\$${order.total.toStringAsFixed(2)}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: text.titleLarge,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: TastySpacing.stackSm),
-                    FilledButton(
+                LayoutBuilder(
+                  builder: (context, footer) {
+                    // Total and Reorder stack when the type is large: side by
+                    // side, the button's own label pushed the row past the
+                    // card edge at 320px / 2.0x.
+                    final compact = isCompactLayout(
+                      context,
+                      footer.maxWidth + TastySpacing.marginPage * 2,
+                    );
+                    final total = Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Total', style: text.labelMedium),
+                        Text(
+                          '\$${order.total.toStringAsFixed(2)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.titleLarge,
+                        ),
+                      ],
+                    );
+                    final reorder = FilledButton(
                       onPressed: () {
                         HapticFeedback.mediumImpact();
                         final cart = CartController.instance;
@@ -501,16 +508,43 @@ class _OrderCard extends StatelessWidget {
                         minimumSize: const Size(120, 40),
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                       ),
-                      child: Row(
+                      child: const Row(
                         mainAxisSize: MainAxisSize.min,
-                        children: const [
+                        children: [
                           Icon(Icons.refresh, size: 18),
                           SizedBox(width: 6),
-                          Text('Reorder'),
+                          Flexible(
+                            child: Text(
+                              'Reorder',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
                         ],
                       ),
-                    ),
-                  ],
+                    );
+
+                    if (compact) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Align(alignment: Alignment.centerLeft, child: total),
+                          const SizedBox(height: 10),
+                          reorder,
+                        ],
+                      );
+                    }
+                    return Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Flexible(child: total),
+                        const SizedBox(width: TastySpacing.stackSm),
+                        reorder,
+                      ],
+                    );
+                  },
                 ),
               ],
             ),

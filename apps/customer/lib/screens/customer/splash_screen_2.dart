@@ -2,6 +2,7 @@ import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
 import '../../widgets/tasty_brand_logos.dart';
+import '../../widgets/tasty_density.dart';
 import '../../widgets/tasty_food_image.dart';
 
 /// `tastylife_splash_screen_2` — value-prop pre-onboarding hero.
@@ -18,8 +19,24 @@ class SplashScreen2 extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) => _build(context, constraints),
+    );
+  }
+
+  Widget _build(BuildContext context, BoxConstraints constraints) {
+    final width = constraints.maxWidth;
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final compact = isCompactLayout(context, width);
+
+    // Step the *base* ramp down on a small screen at a large text scale. The
+    // customer's scaling still applies on top — a 2.0x headlineSmall is bigger
+    // than a 1.0x one — but displayMedium at 2.0x pushed the headline and both
+    // CTAs off a 320px screen entirely.
+    final headlineStyle = compact ? text.headlineSmall : text.displayMedium;
+    final bodyStyle = compact ? text.bodyMedium : text.bodyLarge;
+
     return Scaffold(
       body: Stack(
         fit: StackFit.expand,
@@ -34,11 +51,16 @@ class SplashScreen2 extends StatelessWidget {
             alignment: const Alignment(0, -0.35),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: TastyFoodImage(
-                path: TastyFoodAssets.plateauMixShawarma,
-                fit: BoxFit.contain,
-                borderRadius: TastyRadii.xxlRadius,
-                semanticLabel: 'A shared shawarma platter',
+              // Give the photograph less of the screen when the type is large,
+              // so the headline and CTAs are not pushed below the fold.
+              child: SizedBox(
+                height: compact ? constraints.maxHeight * 0.3 : null,
+                child: TastyFoodImage(
+                  path: TastyFoodAssets.plateauMixShawarma,
+                  fit: BoxFit.contain,
+                  borderRadius: TastyRadii.xxlRadius,
+                  semanticLabel: 'A shared shawarma platter',
+                ),
               ),
             ),
           ),
@@ -75,9 +97,13 @@ class SplashScreen2 extends StatelessWidget {
                       backgroundColor: scheme.primaryContainer,
                       foregroundColor: scheme.onPrimaryContainer,
                     ),
-                    child: const Text(
+                    // At a large text scale the labels wrap instead of being
+                    // ellipsized — a half-readable CTA is worse than a taller
+                    // button.
+                    child: Text(
                       'Get Started',
-                      maxLines: 1,
+                      textAlign: TextAlign.center,
+                      maxLines: compact ? 2 : 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -86,7 +112,8 @@ class SplashScreen2 extends StatelessWidget {
                     onPressed: () => (onSignIn ?? onContinue)?.call(),
                     child: Text(
                       'I already have an account',
-                      maxLines: 1,
+                      textAlign: TextAlign.center,
+                      maxLines: compact ? 2 : 1,
                       overflow: TextOverflow.ellipsis,
                       style: text.labelLarge?.copyWith(color: Colors.white),
                     ),
@@ -102,7 +129,7 @@ class SplashScreen2 extends StatelessWidget {
                   child: TastyLifeBrandMark(
                     // ~100dp of logo, easing down on a narrow screen so the
                     // mark never crowds the 320px layout.
-                    width: MediaQuery.sizeOf(context).width < 360 ? 90 : 100,
+                    width: width < 360 ? 90 : 100,
                     onDarkBackground: true,
                   ),
                 ),
@@ -112,8 +139,12 @@ class SplashScreen2 extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'The taste of Kinshasa,\ndelivered.',
-                      style: text.displayMedium?.copyWith(
+                      // Let it wrap on word boundaries when the type is large;
+                      // the hard line break only helps at the roomy size.
+                      compact
+                          ? 'The taste of Kinshasa, delivered.'
+                          : 'The taste of Kinshasa,\ndelivered.',
+                      style: headlineStyle?.copyWith(
                         color: Colors.white,
                         height: 1.05,
                       ),
@@ -122,7 +153,7 @@ class SplashScreen2 extends StatelessWidget {
                     Text(
                       'Premium local kitchens, brutally honest ETAs, drivers '
                       'you know by name.',
-                      style: text.bodyLarge?.copyWith(
+                      style: bodyStyle?.copyWith(
                         color: Colors.white.withValues(alpha: 0.85),
                       ),
                     ),

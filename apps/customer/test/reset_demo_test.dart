@@ -67,11 +67,28 @@ void main() {
       ));
       await tester.pump(const Duration(milliseconds: 600));
 
-      // Reset demo lives below the fold.
+      // Let the route actually render before looking inside it. One 600ms
+      // pump was not enough, and pumpAndSettle cannot be used here — the
+      // order simulation holds a periodic timer, so the tree never settles.
+      for (var i = 0;
+          i < 10 && find.byType(SettingsScreen).evaluate().isEmpty;
+          i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byType(SettingsScreen), findsOneWidget);
+
+      // Reset demo lives below the fold. Scroll the settings list itself:
+      // the previous `find.byType(Scrollable).last` picked a *horizontal*
+      // rail hanging off the bottom of the viewport, so every drag was
+      // reported as missing its target ("derived an Offset that would not hit
+      // test") and the scrolling was really being done by ensureVisible.
       final reset = find.byKey(const Key('settings-reset-demo'));
+      final settingsList = find.descendant(
+        of: find.byType(SettingsScreen),
+        matching: find.byType(Scrollable),
+      );
       for (var i = 0; i < 10 && reset.evaluate().isEmpty; i++) {
-        await tester.drag(
-            find.byType(Scrollable).last, const Offset(0, -320));
+        await tester.drag(settingsList, const Offset(0, -320));
         await tester.pump(const Duration(milliseconds: 150));
       }
       expect(reset, findsOneWidget, reason: 'Reset demo is not in Settings');

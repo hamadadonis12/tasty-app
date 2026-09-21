@@ -7,6 +7,7 @@ import '../screens/customer/delivery_address_setup_screen.dart';
 import '../screens/customer/wallet_payments_screen.dart';
 import '../state/app_state.dart';
 import '../state/cart_controller.dart';
+import 'tasty_density.dart';
 
 /// Toters-style app header: a tinted bar with the active delivery location on
 /// the left and quick access to the cart and wallet on the right.
@@ -15,13 +16,44 @@ import '../state/cart_controller.dart';
 /// the address from [AppState] and the cart count from [CartController], so it
 /// stays live across the app. The bar paints behind the status bar (it adds
 /// the top inset itself), so hosts should NOT wrap it in a top `SafeArea`.
+///
+/// Two layouts:
+/// * **roomy** — one row: location left, cart + labelled wallet balance right.
+/// * **compact** (narrow bar, or a large text scale) — the place name gets a
+///   full-width row of its own so it is never abbreviated, with the address
+///   and icon-only actions beneath it. The balance is not squeezed into a
+///   couple of characters; it is read on the Wallet screen instead.
 class TastyLocationHeader extends StatelessWidget {
   const TastyLocationHeader({super.key});
+
+  void _openAddress(BuildContext context) {
+    HapticFeedback.selectionClick();
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (routeCtx) => DeliveryAddressSetupScreen(
+          onConfirm: () => Navigator.of(routeCtx).pop(),
+        ),
+      ),
+    );
+  }
+
+  void _openCart(BuildContext context) {
+    HapticFeedback.selectionClick();
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const CartScreen()));
+  }
+
+  void _openWallet(BuildContext context) {
+    HapticFeedback.selectionClick();
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const WalletPaymentsScreen()));
+  }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
     final topInset = MediaQuery.paddingOf(context).top;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     // Warm cream tint in light mode; an elevated dark surface in dark mode so
@@ -44,121 +76,168 @@ class TastyLocationHeader extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final barWidth = constraints.maxWidth;
-          return Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          // ── Location selector ──
-          Expanded(
-            child: ListenableBuilder(
-              listenable: AppState.instance,
-              builder: (context, _) {
-                final s = AppState.instance;
-                return InkWell(
-                  borderRadius: TastyRadii.mdRadius,
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (routeCtx) => DeliveryAddressSetupScreen(
-                          onConfirm: () => Navigator.of(routeCtx).pop(),
-                        ),
-                      ),
-                    );
-                  },
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.location_on,
-                            color: TastyColors.success,
-                            size: 22,
-                          ),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                              s.addressLabel,
-                              style: text.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w800,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          Icon(
-                            Icons.keyboard_arrow_down,
-                            color: scheme.onSurface,
-                            size: 22,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        s.addressLine,
-                        style: text.bodyMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ),
-          const SizedBox(width: TastySpacing.stackSm),
-          // ── Actions: cart, then wallet ──
-          // A compact group pinned to the far right and centred against the
-          // location block.
-          //
-          // Two bounds keep it honest at 320px / 2.0x: the caption text scale
-          // is capped (the icons and the 44px targets are not), and the group
-          // may never take more than half the bar. The address ellipsizes to
-          // make room instead. The old FittedBox scaled the whole group down,
-          // which shrank the touch targets below 44px.
-          ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: barWidth * 0.5),
-            child: MediaQuery.withClampedTextScaling(
-              maxScaleFactor: 1.15,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _CartsButton(
-                    // On a narrow bar the caption is dropped; the trolley icon
-                    // and its semantic label still say what it is.
-                    showLabel: barWidth >= 320,
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const CartScreen()),
-                      );
-                    },
-                  ),
-                  const SizedBox(width: TastySpacing.stackSm),
-                  // ── Wallet / points pill ──
-                  Flexible(
-                    child: _WalletPill(
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const WalletPaymentsScreen(),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-          );
+          // The builder sits inside the page margins, so add them back before
+          // comparing against device-width breakpoints.
+          final deviceWidth = barWidth + TastySpacing.marginPage * 2;
+          // A 320px screen never has room for a labelled balance beside the
+          // place name, at any text scale.
+          final compact =
+              deviceWidth < 360 || isCompactLayout(context, deviceWidth);
+          return compact
+              ? _compactLayout(context)
+              : _roomyLayout(context, barWidth);
         },
       ),
+    );
+  }
+
+  Widget _roomyLayout(BuildContext context, double barWidth) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: _LocationBlock(onTap: () => _openAddress(context)),
+        ),
+        const SizedBox(width: TastySpacing.stackSm),
+        // Bounded so the address ellipsizes before the actions can overflow.
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: barWidth * 0.5),
+          child: _Actions(
+            compact: false,
+            onCart: () => _openCart(context),
+            onWallet: () => _openWallet(context),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _compactLayout(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // The place name owns the full width here, so "Home" stays "Home".
+        InkWell(
+          borderRadius: TastyRadii.mdRadius,
+          onTap: () => _openAddress(context),
+          child: const _LocationLabel(),
+        ),
+        const SizedBox(height: 2),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: InkWell(
+                borderRadius: TastyRadii.mdRadius,
+                onTap: () => _openAddress(context),
+                child: const _AddressLine(),
+              ),
+            ),
+            const SizedBox(width: TastySpacing.stackSm),
+            _Actions(
+              compact: true,
+              onCart: () => _openCart(context),
+              onWallet: () => _openWallet(context),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Place name + address, stacked — the roomy layout's left-hand block.
+class _LocationBlock extends StatelessWidget {
+  const _LocationBlock({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: TastyRadii.mdRadius,
+      onTap: onTap,
+      child: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [_LocationLabel(), SizedBox(height: 2), _AddressLine()],
+      ),
+    );
+  }
+}
+
+class _LocationLabel extends StatelessWidget {
+  const _LocationLabel();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return ListenableBuilder(
+      listenable: AppState.instance,
+      builder: (context, _) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.location_on, color: TastyColors.success, size: 22),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              AppState.instance.addressLabel,
+              style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          Icon(Icons.keyboard_arrow_down, color: scheme.onSurface, size: 22),
+        ],
+      ),
+    );
+  }
+}
+
+class _AddressLine extends StatelessWidget {
+  const _AddressLine();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return ListenableBuilder(
+      listenable: AppState.instance,
+      builder: (context, _) => Text(
+        AppState.instance.addressLine,
+        style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+        maxLines: 1,
+        // The street line is the one place an ellipsis is acceptable: it is
+        // secondary, and the full address is on the address screen.
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
+  }
+}
+
+/// Cart then wallet, as a compact group. Both are at least 44x44 and carry
+/// their own semantic labels, so the icon-only form loses nothing for a
+/// screen-reader user.
+class _Actions extends StatelessWidget {
+  const _Actions({
+    required this.compact,
+    required this.onCart,
+    required this.onWallet,
+  });
+
+  final bool compact;
+  final VoidCallback onCart;
+  final VoidCallback onWallet;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _CartsButton(showLabel: !compact, onTap: onCart),
+        const SizedBox(width: TastySpacing.stackSm),
+        Flexible(child: _WalletPill(showBalance: !compact, onTap: onWallet)),
+      ],
     );
   }
 }
@@ -167,7 +246,7 @@ class _CartsButton extends StatelessWidget {
   const _CartsButton({required this.onTap, this.showLabel = true});
   final VoidCallback onTap;
 
-  /// The "Cart" caption under the trolley. Dropped on narrow screens.
+  /// The "Cart" caption under the trolley. Dropped in the compact layout.
   final bool showLabel;
 
   @override
@@ -215,19 +294,22 @@ class _CartsButton extends StatelessWidget {
                             top: -7,
                             right: -10,
                             child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
-                            vertical: 1,
-                          ),
-                          decoration: BoxDecoration(
-                            color: TastyColors.brandOrange,
-                            borderRadius: TastyRadii.fullRadius,
-                            border: Border.all(color: badgeRing, width: 1.5),
-                          ),
-                          constraints: const BoxConstraints(
-                            minWidth: 16,
-                            minHeight: 16,
-                          ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                                vertical: 1,
+                              ),
+                              decoration: BoxDecoration(
+                                color: TastyColors.brandOrange,
+                                borderRadius: TastyRadii.fullRadius,
+                                border: Border.all(
+                                  color: badgeRing,
+                                  width: 1.5,
+                                ),
+                              ),
+                              constraints: const BoxConstraints(
+                                minWidth: 16,
+                                minHeight: 16,
+                              ),
                               child: Text(
                                 '$count',
                                 textAlign: TextAlign.center,
@@ -264,8 +346,14 @@ class _CartsButton extends StatelessWidget {
 }
 
 class _WalletPill extends StatelessWidget {
-  const _WalletPill({required this.onTap});
+  const _WalletPill({required this.onTap, this.showBalance = true});
   final VoidCallback onTap;
+
+  /// Whether the balance is shown beside the icon. In the compact layout it
+  /// is not: there is only room for two or three characters, and a balance
+  /// truncated to "4…" is worse than no balance at all. It is read in full on
+  /// the Wallet screen this opens.
+  final bool showBalance;
 
   @override
   Widget build(BuildContext context) {
@@ -277,7 +365,9 @@ class _WalletPill extends StatelessWidget {
         final balance = AppState.instance.balanceFc;
         return Semantics(
           button: true,
-          label: 'Wallet and points, balance ${formatFc(balance)}',
+          label: showBalance
+              ? 'Wallet and points, balance ${formatFc(balance)}'
+              : 'Wallet and points',
           child: Material(
             color: scheme.surfaceContainerLowest,
             borderRadius: TastyRadii.lgRadius,
@@ -287,26 +377,26 @@ class _WalletPill extends StatelessWidget {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: showBalance ? 12 : 8,
                     vertical: 10,
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      // Last-resort guard: the balance shrinks before the bar
-                      // can overflow. The wallet icon keeps its size.
-                      Flexible(
-                        child: Text(
-                          _compactFc(balance),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w800,
+                      if (showBalance) ...[
+                        Flexible(
+                          child: Text(
+                            _compactFc(balance),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 6),
+                        const SizedBox(width: 6),
+                      ],
                       Icon(
                         Icons.account_balance_wallet_outlined,
                         color: scheme.onSurface,

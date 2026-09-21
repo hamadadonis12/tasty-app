@@ -2,6 +2,7 @@ import 'package:customer/state/cart_controller.dart';
 import 'package:customer/widgets/tasty_location_header.dart';
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 
 import '_fake_network_images.dart';
@@ -74,14 +75,26 @@ void main() {
   ) async {
     await pumpHeader(tester);
 
-    final address = tester.getRect(find.byIcon(Icons.location_on));
+    // Measure the location block's own box — the tappable area holding the
+    // place name and address — not the centre of one icon inside it.
+    final blockCentre = tester
+        .getRect(
+          find
+              .ancestor(
+                of: find.byIcon(Icons.location_on),
+                matching: find.byType(InkWell),
+              )
+              .first,
+        )
+        .center
+        .dy;
+
     final cart = tester.getRect(find.byIcon(Icons.shopping_cart_outlined));
     final wallet = tester.getRect(
       find.byIcon(Icons.account_balance_wallet_outlined),
     );
-    // Same optical band, within a few pixels.
-    expect((cart.center.dy - address.center.dy).abs(), lessThan(16));
-    expect((wallet.center.dy - cart.center.dy).abs(), lessThan(16));
+    expect((cart.center.dy - blockCentre).abs(), lessThan(12));
+    expect((wallet.center.dy - cart.center.dy).abs(), lessThan(12));
   });
 
   testWidgets('every header action meets the 44px minimum touch target', (
@@ -115,6 +128,40 @@ void main() {
           );
         }
       }
+    }
+  });
+
+  testWidgets('at 320px and 2.0x the place name is not abbreviated and no '
+      'truncated balance is shown', (tester) async {
+    await pumpHeader(tester, width: 320, scale: 2.0);
+    expect(tester.takeException(), isNull);
+
+    // "Home" in full — not "Ho…".
+    final label = tester.widget<Text>(find.text('Home'));
+    expect(label.data, 'Home');
+    final painted = tester.renderObject<RenderParagraph>(find.text('Home'));
+    expect(
+      painted.didExceedMaxLines,
+      isFalse,
+      reason: 'the place name must not be clipped at 320px / 2.0x',
+    );
+
+    // The balance is not squeezed into a couple of characters: it is shown
+    // on the Wallet screen instead.
+    expect(find.textContaining('45.8k'), findsNothing);
+    expect(find.textContaining('…'), findsNothing);
+    expect(find.text('Cart'), findsNothing, reason: 'icon-only in compact');
+
+    // Both actions are still present, labelled and reachable.
+    for (final label in ['Cart', 'Wallet']) {
+      final action = find.byWidgetPredicate(
+        (w) =>
+            w is Semantics && (w.properties.label?.startsWith(label) ?? false),
+      );
+      expect(action, findsOneWidget, reason: 'no $label action in compact');
+      final size = tester.getSize(action);
+      expect(size.width, greaterThanOrEqualTo(44.0));
+      expect(size.height, greaterThanOrEqualTo(44.0));
     }
   });
 

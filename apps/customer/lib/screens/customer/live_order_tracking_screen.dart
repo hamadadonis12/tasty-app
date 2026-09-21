@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 
 import '../../state/cart_controller.dart';
 import '../../widgets/order_feedback_sheet.dart';
+import '../../widgets/tasty_density.dart';
 import 'chat_with_driver_screen.dart';
 
 /// The active stages of simulated delivery progression.
@@ -74,6 +75,9 @@ class _LiveOrderTrackingScreenState extends State<LiveOrderTrackingScreen> {
   // --- Notification Banner State ---
   bool _showNotification = false;
   String _notifTitle = '';
+  /// Shorter headline used by the overlay at a large text scale, where the
+  /// full one wraps to three lines and eats the map.
+  String _notifShortTitle = '';
   String _notifMsg = '';
   IconData _notifIcon = Icons.notifications;
 
@@ -130,6 +134,7 @@ class _LiveOrderTrackingScreenState extends State<LiveOrderTrackingScreen> {
           '${_order?.restaurantName ?? 'The restaurant'} is confirming your '
               'order.',
           Icons.check_circle_outline,
+          shortTitle: 'Order placed',
         );
       });
     }
@@ -188,10 +193,16 @@ class _LiveOrderTrackingScreenState extends State<LiveOrderTrackingScreen> {
   }
 
   // --- Notification Dispatch ---
-  void _triggerNotification(String title, String message, IconData icon) {
+  void _triggerNotification(
+    String title,
+    String message,
+    IconData icon, {
+    String? shortTitle,
+  }) {
     if (!mounted) return;
     setState(() {
       _notifTitle = title;
+      _notifShortTitle = shortTitle ?? title;
       _notifMsg = message;
       _notifIcon = icon;
       _showNotification = true;
@@ -556,6 +567,33 @@ class _LiveOrderTrackingScreenState extends State<LiveOrderTrackingScreen> {
                               DemoMode.trackingNotice,
                               icon: Icons.sensors_off,
                               key: const Key('demo-tracking-notice'),
+                            ),
+                            const SizedBox(height: TastySpacing.stackSm),
+                            // Inline status: the detail behind the latest
+                            // update, kept here permanently. The floating
+                            // overlay is temporary and, at a large text scale,
+                            // shows only the headline.
+                            Row(
+                              key: const Key('tracking-inline-status'),
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  _notifIcon,
+                                  size: 16,
+                                  color: scheme.primary,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    _notifMsg.isNotEmpty
+                                        ? _notifMsg
+                                        : _stage.description,
+                                    style: text.bodySmall?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                             const SizedBox(height: TastySpacing.stackSm),
                             // ETA Details
@@ -928,7 +966,13 @@ class _LiveOrderTrackingScreenState extends State<LiveOrderTrackingScreen> {
   }
 
   // --- Notification Banner Constructor ---
+  //
+  // At a large text scale the two-line version grew until it covered most of
+  // the map, so there the overlay carries only the short title; the detail
+  // line lives in the tracking panel below (see the inline status row), which
+  // also keeps it readable after the overlay auto-dismisses.
   Widget _buildNotificationBanner(ColorScheme scheme, TextTheme text) {
+    final compact = isCompactLayout(context, MediaQuery.sizeOf(context).width);
     return Positioned(
       top: 16,
       left: 16,
@@ -951,48 +995,60 @@ class _LiveOrderTrackingScreenState extends State<LiveOrderTrackingScreen> {
               ),
               boxShadow: TastyShadows.glow,
             ),
-            child: Row(
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: scheme.primary.withValues(alpha: 0.12),
-                    shape: BoxShape.circle,
+            // One live region announcing title (and detail, when shown)
+            // together, so a screen reader reads the update as one message.
+            child: Semantics(
+              liveRegion: true,
+              label: compact
+                  ? '$_notifShortTitle. $_notifMsg'
+                  : '$_notifTitle. $_notifMsg',
+              container: true,
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: scheme.primary.withValues(alpha: 0.12),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(_notifIcon, color: scheme.primary, size: 22),
                   ),
-                  child: Icon(_notifIcon, color: scheme.primary, size: 22),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        _notifTitle,
-                        style: text.titleSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          compact ? _notifShortTitle : _notifTitle,
+                          style: text.titleSmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        _notifMsg,
-                        style: text.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
+                        if (!compact) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            _notifMsg,
+                            style: text.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
-                ),
-                IconButton(
-                  icon: Icon(
-                    Icons.close,
-                    size: 16,
-                    color: scheme.onSurfaceVariant,
+                  IconButton(
+                    tooltip: 'Dismiss',
+                    icon: Icon(
+                      Icons.close,
+                      size: 16,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    onPressed: () => setState(() => _showNotification = false),
                   ),
-                  onPressed: () => setState(() => _showNotification = false),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
