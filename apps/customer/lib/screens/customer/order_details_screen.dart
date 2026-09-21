@@ -1,6 +1,7 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
+import '../../widgets/order_feedback_sheet.dart';
 import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
 
@@ -378,7 +379,20 @@ class OrderDetailsScreen extends StatelessWidget {
         top: false,
         child: Padding(
           padding: const EdgeInsets.all(TastySpacing.marginPage),
-          child: Row(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Rating this order is optional and lives beside the receipt and
+              // reorder actions — the same sheet order history opens.
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OrderRatingAction(
+                  orderId: order.orderId,
+                  restaurantName: order.restaurantName,
+                  driverName: order.driverName,
+                ),
+              ),
+              Row(
             children: [
               Expanded(
                 child: OutlinedButton.icon(
@@ -442,6 +456,8 @@ class OrderDetailsScreen extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                 ),
+              ),
+                ],
               ),
             ],
           ),

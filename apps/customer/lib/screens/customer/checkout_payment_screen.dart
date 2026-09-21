@@ -13,7 +13,7 @@ import '../../state/cart_controller.dart';
 import 'cart_screen.dart';
 import 'coupon_wallet_screen.dart';
 import 'delivery_address_setup_screen.dart';
-import 'order_success_celebration_screen.dart';
+import 'live_order_tracking_screen.dart';
 import 'schedule_order_screen.dart';
 
 /// `checkout_payment` — finalise the order.
@@ -118,11 +118,17 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
         contactless: _contactless,
       );
       if (!mounted) return;
-      await Navigator.of(context).push(
+      // Straight to live tracking, *replacing* checkout: there is no separate
+      // "Order Confirmed" page to step through, and Back can no longer return
+      // to a checkout that has already been paid. Tracking shows the order
+      // number, ETA, handover PIN and price summary, and announces the
+      // placement with its own non-blocking banner.
+      await Navigator.of(context).pushReplacement(
         PageRouteBuilder(
           transitionDuration: TastyMotion.durationMd,
-          pageBuilder: (_, __, ___) => const OrderSuccessCelebrationScreen(),
-          transitionsBuilder: (_, anim, __, child) =>
+          pageBuilder: (_, _, _) =>
+              const LiveOrderTrackingScreen(justPlaced: true),
+          transitionsBuilder: (_, anim, _, child) =>
               FadeTransition(opacity: anim, child: child),
         ),
       );

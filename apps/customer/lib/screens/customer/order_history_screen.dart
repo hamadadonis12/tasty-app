@@ -1,6 +1,7 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
+import '../../widgets/order_feedback_sheet.dart';
 import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
 
@@ -436,6 +437,17 @@ class _OrderCard extends StatelessWidget {
                   ),
                 ),
                 const Divider(height: 24),
+                // Optional feedback on its own full-width row: it never
+                // interrupts the customer, and it never competes with Reorder
+                // for horizontal space at a large text scale.
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OrderRatingAction(
+                    orderId: order.orderId,
+                    restaurantName: order.restaurantName,
+                    driverName: order.driverName,
+                  ),
+                ),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: CrossAxisAlignment.center,

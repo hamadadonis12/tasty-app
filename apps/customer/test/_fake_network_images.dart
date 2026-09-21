@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter_test/flutter_test.dart';
+
 /// A 1×1 transparent PNG served for every image request.
 ///
 /// `TestWidgetsFlutterBinding` answers all HTTP with a 400, so any screen
@@ -15,6 +17,22 @@ final List<int> _transparentPng = base64Decode(
 
 Future<T> withFakeNetworkImages<T>(Future<T> Function() body) =>
     HttpOverrides.runZoned(body, createHttpClient: (_) => _FakeHttpClient());
+
+/// Process-wide variant of [withFakeNetworkImages], for tests that interact
+/// with a screen *after* the initial pump — a tap or `pumpAndSettle` that
+/// triggers a later image load runs outside the zone above, where the test
+/// binding answers every request with a 400 and fails the test for unrelated
+/// reasons. Call from `setUp`; it restores itself via [addTearDown].
+void installFakeNetworkImages() {
+  final previous = HttpOverrides.current;
+  HttpOverrides.global = _FakeHttpOverrides();
+  addTearDown(() => HttpOverrides.global = previous);
+}
+
+class _FakeHttpOverrides extends HttpOverrides {
+  @override
+  HttpClient createHttpClient(SecurityContext? context) => _FakeHttpClient();
+}
 
 class _FakeHttpClient implements HttpClient {
   @override

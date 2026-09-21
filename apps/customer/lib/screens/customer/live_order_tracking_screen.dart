@@ -8,8 +8,8 @@ import '../../widgets/demo_mode.dart';
 import 'package:flutter/services.dart';
 
 import '../../state/cart_controller.dart';
+import '../../widgets/order_feedback_sheet.dart';
 import 'chat_with_driver_screen.dart';
-import 'rate_experience_screen.dart';
 
 /// The active stages of simulated delivery progression.
 enum DeliveryStage {
@@ -48,7 +48,13 @@ enum DeliveryStage {
 /// A fully animated, interactive, demo-ready live tracking screen that acts
 /// like a real production delivery experience for clients and stakeholders.
 class LiveOrderTrackingScreen extends StatefulWidget {
-  const LiveOrderTrackingScreen({super.key});
+  const LiveOrderTrackingScreen({super.key, this.justPlaced = false});
+
+  /// True when checkout replaced itself with this screen. Shows the brief
+  /// "Order placed successfully" banner on arrival — the only confirmation
+  /// the customer now gets, in place of the old full-screen success page.
+  final bool justPlaced;
+
   @override
   State<LiveOrderTrackingScreen> createState() =>
       _LiveOrderTrackingScreenState();
@@ -113,6 +119,20 @@ class _LiveOrderTrackingScreenState extends State<LiveOrderTrackingScreen> {
     super.initState();
     _prevStageObserved = CartController.instance.simStage;
     CartController.instance.addListener(_onControllerChange);
+    if (widget.justPlaced) {
+      // The stage does not *change* on arrival from checkout, so the usual
+      // transition banner would never fire. Announce the placement once the
+      // first frame is up, non-blocking and self-dismissing.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _triggerNotification(
+          'Order placed successfully',
+          '${_order?.restaurantName ?? 'The restaurant'} is confirming your '
+              'order.',
+          Icons.check_circle_outline,
+        );
+      });
+    }
   }
 
   void _onControllerChange() {
@@ -832,6 +852,18 @@ class _LiveOrderTrackingScreenState extends State<LiveOrderTrackingScreen> {
                               ),
                             ),
 
+                            // Rate your order — offered once the driver has
+                            // arrived, as a card the customer can ignore. It
+                            // never blocks tracking, and it opens the shared
+                            // feedback sheet rather than a page of its own.
+                            if (_stage == DeliveryStage.arrived &&
+                                _order != null)
+                              _RateOrderCard(
+                                orderId: _order!.orderId,
+                                restaurantName: _order!.restaurantName,
+                                driverName: _order!.driverName,
+                              ),
+
                             // Complete Delivery Button (Enabled only when driver has arrived)
                             SizedBox(
                               width: double.infinity,
@@ -840,15 +872,13 @@ class _LiveOrderTrackingScreenState extends State<LiveOrderTrackingScreen> {
                                     ? () {
                                         HapticFeedback.mediumImpact();
                                         // Order received → move it out of live
-                                        // tracking and into order history.
+                                        // tracking and into order history,
+                                        // where it can still be rated.
                                         CartController.instance
                                             .markActiveOrderReceived();
-                                        Navigator.of(context).pushReplacement(
-                                          MaterialPageRoute(
-                                            builder: (_) =>
-                                                const RateExperienceScreen(),
-                                          ),
-                                        );
+                                        Navigator.of(
+                                          context,
+                                        ).popUntil((route) => route.isFirst);
                                       }
                                     : null,
                                 icon: const Icon(Icons.check_circle_outline),
@@ -1323,6 +1353,72 @@ class _LiveOrderTrackingScreenState extends State<LiveOrderTrackingScreen> {
 }
 
 // --- Circle Button for driver options ---
+/// "Rate your order" prompt shown at the bottom of tracking once the order is
+/// delivered. Optional by construction: it is a card, not a gate, and once
+/// feedback is submitted it collapses to a plain "Rated" line.
+class _RateOrderCard extends StatelessWidget {
+  const _RateOrderCard({
+    required this.orderId,
+    required this.restaurantName,
+    required this.driverName,
+  });
+
+  final String orderId;
+  final String restaurantName;
+  final String driverName;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return ListenableBuilder(
+      listenable: CartController.instance,
+      builder: (context, _) {
+        final rated = CartController.instance.isRated(orderId);
+        return Container(
+          margin: const EdgeInsets.only(bottom: TastySpacing.stackMd),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHigh,
+            borderRadius: TastyRadii.xlRadius,
+          ),
+          child: Row(
+            children: [
+              Icon(
+                rated ? Icons.check_circle : Icons.star_rounded,
+                color: rated ? TastyColors.success : scheme.primary,
+                size: 20,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  rated ? 'Thanks — you rated this order.' : 'Rate your order',
+                  style: text.titleSmall,
+                ),
+              ),
+              if (!rated)
+                TextButton(
+                  onPressed: () => showOrderFeedbackSheet(
+                    context,
+                    orderId: orderId,
+                    restaurantName: restaurantName,
+                    driverName: driverName,
+                  ),
+                  child: const Text('Rate'),
+                )
+              else
+                Text(
+                  'Rated',
+                  style: text.labelLarge?.copyWith(color: TastyColors.success),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _CircleButton extends StatelessWidget {
   const _CircleButton({
     required this.icon,

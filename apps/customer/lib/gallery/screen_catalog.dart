@@ -28,11 +28,9 @@ import '../screens/customer/my_favorites_screen.dart';
 import '../screens/customer/notifications_screen.dart';
 import '../screens/customer/order_history_screen.dart';
 import '../screens/customer/order_pickup_verification_screen.dart';
-import '../screens/customer/order_success_celebration_screen.dart';
 import '../screens/customer/permissions_onboarding_screen.dart';
 import '../screens/customer/project_overview_screen.dart';
 import '../screens/customer/proof_of_delivery_screen.dart';
-import '../screens/customer/rate_experience_screen.dart';
 import '../screens/customer/restaurant_detail_screen.dart';
 import '../screens/customer/schedule_order_screen.dart';
 import '../screens/customer/select_language_screen.dart';
@@ -134,9 +132,6 @@ final List<ScreenEntry> screenCatalog = [
   ScreenEntry(slug: 'checkout_payment', title: 'Checkout & Payment',
       surface: AppSurface.customer, status: ScreenStatus.live,
       builder: (_) => const CheckoutPaymentScreen()),
-  ScreenEntry(slug: 'order_success_celebration', title: 'Order Success',
-      surface: AppSurface.customer, status: ScreenStatus.live,
-      builder: (_) => const OrderSuccessCelebrationScreen()),
   ScreenEntry(slug: 'live_order_tracking', title: 'Live Order Tracking',
       surface: AppSurface.customer, status: ScreenStatus.live,
       builder: (_) => const LiveOrderTrackingScreen()),
@@ -146,9 +141,6 @@ final List<ScreenEntry> screenCatalog = [
   ScreenEntry(slug: 'proof_of_delivery', title: 'Proof of Delivery',
       surface: AppSurface.customer, status: ScreenStatus.live,
       builder: (_) => const ProofOfDeliveryScreen()),
-  ScreenEntry(slug: 'rate_your_experience', title: 'Rate Your Experience',
-      surface: AppSurface.customer, status: ScreenStatus.live,
-      builder: (_) => const RateExperienceScreen()),
   ScreenEntry(slug: 'order_history_reorder', title: 'Order History + Reorder',
       surface: AppSurface.customer, status: ScreenStatus.live,
       builder: (_) => const OrderHistoryScreen()),

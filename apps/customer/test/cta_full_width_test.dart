@@ -21,7 +21,9 @@ void main() {
     'tastylife_splash_screen_2': ['Get Started'],
     'permissions_onboarding': ['Continue'],
     'delivery_address_setup': ['Confirm Location'],
-    'order_success_celebration': ['Track Order', 'Back to Home'],
+    // 'order_success_celebration' used to be listed here. The full-screen
+    // Order Confirmed page is gone: checkout now replaces itself with live
+    // tracking, so there is no Track Order / Back to Home pair to measure.
   };
 
   for (final entry in expectations.entries) {

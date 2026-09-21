@@ -4,7 +4,6 @@ import '../../state/app_state.dart';
 import 'package:flutter/services.dart';
 
 import '../../state/cart_controller.dart';
-import 'rate_experience_screen.dart';
 
 /// `proof_of_delivery` — driver-side capture: photo, signature, or
 /// "left with security" + delivery note + Complete Delivery.
@@ -181,13 +180,10 @@ class _ProofOfDeliveryScreenState extends State<ProofOfDeliveryScreen> {
               ),
               onPressed: () {
                 HapticFeedback.mediumImpact();
-                // Delivery completed → graduate the order to history.
+                // Delivery completed → graduate the order to history, where
+                // it can be rated at leisure. No forced feedback page.
                 CartController.instance.markActiveOrderReceived();
-                Navigator.of(context).pushReplacement(
-                  MaterialPageRoute(
-                    builder: (_) => const RateExperienceScreen(),
-                  ),
-                );
+                Navigator.of(context).popUntil((route) => route.isFirst);
               },
             ),
           ],

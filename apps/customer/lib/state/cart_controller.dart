@@ -141,6 +141,29 @@ class OrderHistoryItem {
 }
 
 
+/// A rating the customer left for one order.
+///
+/// Demo-only: it lives in memory on this device, is never sent anywhere, and
+/// "Reset demo" clears it. Tipping is deliberately absent — real money needs
+/// a payment backend, and offering it here would be misleading.
+@immutable
+class OrderRating {
+  const OrderRating({
+    required this.foodStars,
+    required this.driverStars,
+    this.note = '',
+  });
+
+  /// 1–5.
+  final int foodStars;
+
+  /// 1–5.
+  final int driverStars;
+
+  /// Optional free-text comment.
+  final String note;
+}
+
 /// A single line in the cart.
 @immutable
 class CartItem {
@@ -301,6 +324,9 @@ class CartController extends ChangeNotifier {
     _notifications.clear();
     _seedNotifications();
 
+    // Submitted feedback must not survive a reset either.
+    _ratings.clear();
+
     _loyaltyPoints = 12450;
 
     // Awaited so "Demo reset" is only reported once the lock-screen card is
@@ -408,6 +434,31 @@ class CartController extends ChangeNotifier {
     if (!_favoriteRestaurantIds.add(restaurantId)) {
       _favoriteRestaurantIds.remove(restaurantId);
     }
+    notifyListeners();
+  }
+
+  // ─── Order ratings (demo-local) ──────────────────────────────────────
+  /// Ratings the customer has submitted, keyed by order id.
+  ///
+  /// Feedback is optional and never blocks a screen: an unrated order simply
+  /// offers "Rate order", and a rated one shows "Rated". Nothing leaves the
+  /// device — see [OrderRating].
+  final Map<String, OrderRating> _ratings = <String, OrderRating>{};
+
+  OrderRating? ratingFor(String orderId) => _ratings[orderId];
+  bool isRated(String orderId) => _ratings.containsKey(orderId);
+
+  void submitRating({
+    required String orderId,
+    required int foodStars,
+    required int driverStars,
+    String note = '',
+  }) {
+    _ratings[orderId] = OrderRating(
+      foodStars: foodStars,
+      driverStars: driverStars,
+      note: note.trim(),
+    );
     notifyListeners();
   }
 
