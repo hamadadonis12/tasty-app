@@ -1,24 +1,55 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Providers;
 
+use App\Domain\Providers\H3Index;
+use App\Infrastructure\Dispatch\FfiH3Index;
+use App\Infrastructure\Dispatch\UnavailableH3Index;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
     public function register(): void
     {
-        //
+        $this->app->singleton(H3Index::class, function (): H3Index {
+            $h3 = new FfiH3Index((int) config('dispatch.h3.resolution'));
+
+            // Resolved once at boot. If the library is missing, every dispatch
+            // call fails loudly rather than quietly degrading to a circular
+            // radius that would still be described as H3.
+            return $h3->isConfigured() ? $h3 : new UnavailableH3Index;
+        });
     }
 
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
-        //
+        $this->configureRateLimiting();
+    }
+
+    private function configureRateLimiting(): void
+    {
+        /*
+         * Keyed on the identifier and the IP together. Keying on the
+         * identifier alone would let anyone lock a known driver out of their
+         * own account by submitting bad passwords for their phone number.
+         */
+        RateLimiter::for('login', fn (Request $request) => [
+            Limit::perMinute(5)->by($request->input('identifier').'|'.$request->ip()),
+            Limit::perMinute(20)->by($request->ip()),
+        ]);
+
+        RateLimiter::for('otp', fn (Request $request) => Limit::perMinute(3)
+            ->by($request->input('phone').'|'.$request->ip()));
+
+        RateLimiter::for('location', fn (Request $request) => Limit::perMinute(60)
+            ->by($request->user()?->id ?: $request->ip()));
+
+        RateLimiter::for('api', fn (Request $request) => Limit::perMinute(120)
+            ->by($request->user()?->id ?: $request->ip()));
     }
 }

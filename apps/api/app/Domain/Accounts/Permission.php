@@ -1,0 +1,85 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Accounts;
+
+/**
+ * Explicit permissions.
+ *
+ * Authorization is checked against these on the server for every request. The
+ * portals also use them to decide what to render, but hiding a button is a
+ * courtesy, never a control - each denial has a test that calls the endpoint
+ * directly with the wrong role.
+ */
+enum Permission: string
+{
+    // --- Restaurant-facing -------------------------------------------------
+    case OwnerBranchView = 'owner.branch.view';
+    case OwnerOrderView = 'owner.order.view';
+    case OwnerOrderStage = 'owner.order.stage';
+    case OwnerMenuManage = 'owner.menu.manage';
+    case OwnerInventoryManage = 'owner.inventory.manage';
+    case OwnerHoursManage = 'owner.hours.manage';
+    case OwnerStaffManage = 'owner.staff.manage';
+    case OwnerReportView = 'owner.report.view';
+
+    // --- Driver-facing -----------------------------------------------------
+    case DriverSelfManage = 'driver.self.manage';
+
+    // --- Administrative ----------------------------------------------------
+    case AdminDashboardView = 'admin.dashboard.view';
+    case AdminRestaurantManage = 'admin.restaurant.manage';
+    case AdminRestaurantStatus = 'admin.restaurant.status';
+    case AdminOwnerManage = 'admin.owner.manage';
+    case AdminAdministratorManage = 'admin.administrator.manage';
+    case AdminDriverView = 'admin.driver.view';
+
+    /**
+     * Separate from AdminDriverView on purpose: identity documents are the
+     * most sensitive data in the system, and seeing the driver roster is not a
+     * reason to see someone's papers.
+     */
+    case AdminDriverKycReview = 'admin.driver.kyc.review';
+    case AdminDriverKycDecide = 'admin.driver.kyc.decide';
+
+    case AdminOrderView = 'admin.order.view';
+    case AdminDeliveryView = 'admin.delivery.view';
+    case AdminDispatchView = 'admin.dispatch.view';
+    case AdminDeliveryIntervene = 'admin.delivery.intervene';
+    case AdminPromotionManage = 'admin.promotion.manage';
+    case AdminAuditView = 'admin.audit.view';
+    case AdminReportView = 'admin.report.view';
+    case AdminEarningsView = 'admin.earnings.view';
+
+    public function describe(): string
+    {
+        return match ($this) {
+            self::OwnerBranchView => 'View assigned restaurants and branches',
+            self::OwnerOrderView => 'View orders for an assigned branch',
+            self::OwnerOrderStage => 'Move kitchen-owned order stages',
+            self::OwnerMenuManage => 'Create and edit menu categories and products',
+            self::OwnerInventoryManage => 'Manage availability, stock and thresholds',
+            self::OwnerHoursManage => 'Manage opening hours and temporary closures',
+            self::OwnerStaffManage => 'Manage restaurant staff and their permissions',
+            self::OwnerReportView => 'View branch and aggregate reports',
+            self::DriverSelfManage => 'Manage own availability, delivery and earnings',
+            self::AdminDashboardView => 'View operational dashboards',
+            self::AdminRestaurantManage => 'Create and edit restaurants and branches',
+            self::AdminRestaurantStatus => 'Approve, suspend or close restaurants and branches',
+            self::AdminOwnerManage => 'Manage restaurant owner accounts',
+            self::AdminAdministratorManage => 'Manage administrator accounts and permissions',
+            self::AdminDriverView => 'View the driver roster and status',
+            self::AdminDriverKycReview => 'View driver identity documents',
+            self::AdminDriverKycDecide => 'Approve, reject or suspend drivers',
+            self::AdminOrderView => 'View customers and orders',
+            self::AdminDeliveryView => 'View deliveries and their history',
+            self::AdminDispatchView => 'View dispatch offers and attempts',
+            self::AdminDeliveryIntervene => 'Cancel or reassign a delivery',
+            self::AdminPromotionManage => 'Manage manual Explore promotions',
+            self::AdminAuditView => 'View audit and security logs',
+            self::AdminReportView => 'View operational and financial reporting',
+            self::AdminEarningsView => 'View the driver earnings ledger',
+        };
+    }
+}

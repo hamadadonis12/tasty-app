@@ -1,0 +1,92 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Shared;
+
+/**
+ * The stable error vocabulary.
+ *
+ * Frontends branch on these strings and never on the message. Renaming one is
+ * a breaking API change; adding one is not. Messages here are end-user safe -
+ * exception text, SQL and provider payloads never reach a client.
+ */
+enum ErrorCode: string
+{
+    case Unauthenticated = 'UNAUTHENTICATED';
+    case SessionExpired = 'SESSION_EXPIRED';
+    case AccountSuspended = 'ACCOUNT_SUSPENDED';
+    case Forbidden = 'FORBIDDEN';
+    case KycNotApproved = 'KYC_NOT_APPROVED';
+    case NotFound = 'NOT_FOUND';
+    case ValidationFailed = 'VALIDATION_FAILED';
+    case IdempotencyKeyReused = 'IDEMPOTENCY_KEY_REUSED';
+    case OfferExpired = 'OFFER_EXPIRED';
+    case OfferTakenByAnotherDriver = 'OFFER_TAKEN_BY_ANOTHER_DRIVER';
+    case OfferNoLongerEligible = 'OFFER_NO_LONGER_ELIGIBLE';
+    case InvalidStageTransition = 'INVALID_STAGE_TRANSITION';
+    case DriverHasActiveDelivery = 'DRIVER_HAS_ACTIVE_DELIVERY';
+    case LocationStale = 'LOCATION_STALE';
+    case HandoverCodeInvalid = 'HANDOVER_CODE_INVALID';
+    case HandoverLocked = 'HANDOVER_LOCKED';
+    case BranchNotAccessible = 'BRANCH_NOT_ACCESSIBLE';
+    case RestaurantSuspended = 'RESTAURANT_SUSPENDED';
+    case DispatchH3Unavailable = 'DISPATCH_H3_UNAVAILABLE';
+    case ProviderNotConfigured = 'PROVIDER_NOT_CONFIGURED';
+    case RateLimited = 'RATE_LIMITED';
+    case ServerError = 'SERVER_ERROR';
+
+    public function httpStatus(): int
+    {
+        return match ($this) {
+            self::Unauthenticated, self::SessionExpired, self::AccountSuspended => 401,
+            self::Forbidden, self::KycNotApproved, self::BranchNotAccessible => 403,
+            self::NotFound => 404,
+            self::ValidationFailed, self::HandoverCodeInvalid => 422,
+            self::IdempotencyKeyReused,
+            self::OfferExpired,
+            self::OfferTakenByAnotherDriver,
+            self::OfferNoLongerEligible,
+            self::InvalidStageTransition,
+            self::DriverHasActiveDelivery,
+            self::LocationStale,
+            self::RestaurantSuspended => 409,
+            self::HandoverLocked => 423,
+            self::RateLimited => 429,
+            self::DispatchH3Unavailable, self::ProviderNotConfigured => 503,
+            self::ServerError => 500,
+        };
+    }
+
+    /**
+     * The default user-facing sentence. Written for the person reading it - a
+     * driver in traffic, an owner mid-service - not for a developer.
+     */
+    public function message(): string
+    {
+        return match ($this) {
+            self::Unauthenticated => 'Please sign in to continue.',
+            self::SessionExpired => 'Your session has ended. Please sign in again.',
+            self::AccountSuspended => 'This account has been suspended. Contact TastyLife support.',
+            self::Forbidden => 'You do not have access to this.',
+            self::KycNotApproved => 'Your account is still being verified.',
+            self::NotFound => 'We could not find that.',
+            self::ValidationFailed => 'Please check the highlighted fields.',
+            self::IdempotencyKeyReused => 'This request was already sent with different details.',
+            self::OfferExpired => 'This offer has expired.',
+            self::OfferTakenByAnotherDriver => 'Another driver took this order.',
+            self::OfferNoLongerEligible => 'This order is no longer available to you.',
+            self::InvalidStageTransition => 'That step is not available yet.',
+            self::DriverHasActiveDelivery => 'Finish your current delivery first.',
+            self::LocationStale => 'We cannot see your location. Check your GPS and try again.',
+            self::HandoverCodeInvalid => 'That code is not correct.',
+            self::HandoverLocked => 'Too many incorrect codes. Contact support to continue.',
+            self::BranchNotAccessible => 'You do not have access to this branch.',
+            self::RestaurantSuspended => 'This restaurant is suspended.',
+            self::DispatchH3Unavailable => 'Dispatch is temporarily unavailable.',
+            self::ProviderNotConfigured => 'This service is not available right now.',
+            self::RateLimited => 'Too many attempts. Please wait and try again.',
+            self::ServerError => 'Something went wrong. Please try again.',
+        };
+    }
+}

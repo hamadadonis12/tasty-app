@@ -23,7 +23,9 @@ use PHPUnit\Framework\TestCase;
 final class H3IndexTest extends TestCase
 {
     private const GOMBE = [-4.3167, 15.3000];          // business district
+
     private const LIMETE = [-4.3667, 15.3667];         // industrial, ~8 km away
+
     private const NEAR_GOMBE = [-4.3220, 15.3040];     // ~600 m from Gombe
 
     private const RES = 8;

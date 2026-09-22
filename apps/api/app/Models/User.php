@@ -1,32 +1,100 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Domain\Accounts\Role;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Str;
+use Laravel\Sanctum\HasApiTokens;
+use Spatie\Permission\Traits\HasRoles;
 
-#[Fillable(['name', 'email', 'password'])]
+#[Fillable(['name', 'email', 'phone', 'password'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use HasApiTokens, HasFactory, HasRoles, Notifiable;
 
     /**
-     * Get the attributes that should be cast.
+     * Roles and permissions are registered against the web guard only.
      *
-     * @return array<string, string>
+     * Without this, a driver authenticated by a Sanctum token resolves to the
+     * `sanctum` guard and every permission check throws "permission does not
+     * exist for guard sanctum" - which would surface as a 500 rather than a
+     * clean 403, turning an authorization decision into an outage.
      */
+    protected string $guard_name = 'web';
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $user): void {
+            $user->public_id ??= (string) Str::uuid();
+        });
+    }
+
     protected function casts(): array
     {
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'suspended_at' => 'datetime',
+            'last_login_at' => 'datetime',
         ];
+    }
+
+    public function isSuspended(): bool
+    {
+        return $this->suspended_at !== null;
+    }
+
+    public function primaryRole(): ?Role
+    {
+        $name = $this->getRoleNames()->first();
+
+        return $name === null ? null : Role::tryFrom($name);
+    }
+
+    public function isDriver(): bool
+    {
+        return $this->hasRole(Role::Driver->value);
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->hasRole(Role::TastyLifeAdmin->value);
+    }
+
+    /**
+     * Suspend the account and cut every live session.
+     *
+     * Revoking the tokens here rather than relying on the next login attempt is
+     * the point: a suspended driver holding a valid bearer token must lose
+     * access immediately, not at the end of their shift.
+     */
+    public function suspend(string $reason, ?self $by = null): void
+    {
+        $this->forceFill([
+            'suspended_at' => now(),
+            'suspended_reason' => $reason,
+            'suspended_by' => $by?->id,
+        ])->save();
+
+        $this->tokens()->delete();
+    }
+
+    public function reinstate(): void
+    {
+        $this->forceFill([
+            'suspended_at' => null,
+            'suspended_reason' => null,
+            'suspended_by' => null,
+        ])->save();
     }
 }
