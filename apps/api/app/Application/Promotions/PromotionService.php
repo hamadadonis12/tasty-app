@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Promotions;
 
 use App\Application\Audit\AuditLogger;
+use App\Application\Realtime\EventBus;
 use App\Domain\Promotions\PromotionState;
 use App\Domain\Restaurants\RestaurantStatus;
 use App\Domain\Shared\ErrorCode;
@@ -24,7 +25,10 @@ use Illuminate\Support\Facades\DB;
  */
 final class PromotionService
 {
-    public function __construct(private readonly AuditLogger $audit) {}
+    public function __construct(
+        private readonly AuditLogger $audit,
+        private readonly EventBus $events,
+    ) {}
 
     public function create(array $attributes, User $actor): Promotion
     {
@@ -97,6 +101,8 @@ final class PromotionService
                 before: ['state' => $from->value],
                 after: ['state' => $to->value],
             );
+
+            $this->events->promotionStateChanged($promotion->restaurant_id, $promotion->public_id, $to->value);
 
             return $promotion->fresh();
         });

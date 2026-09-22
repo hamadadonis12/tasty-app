@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Dispatch;
 
+use App\Application\Realtime\EventBus;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Providers\H3Index;
 use App\Domain\Providers\RouteEstimator;
@@ -33,6 +34,7 @@ final class OfferAcceptance
         private readonly RouteEstimator $routes,
         private readonly DriverEligibility $eligibility,
         private readonly DispatchService $dispatch,
+        private readonly EventBus $events,
     ) {}
 
     public function accept(DispatchOffer $offer, Driver $driver): Delivery
@@ -117,10 +119,21 @@ final class OfferAcceptance
 
             // Everyone else's offer on this delivery is now dead. Marked
             // rather than deleted, so the dispatch history stays readable.
-            DispatchOffer::where('delivery_id', $delivery->id)
+            $superseded = DispatchOffer::where('delivery_id', $delivery->id)
                 ->whereKeyNot($offer->id)
                 ->where('status', 'offered')
+                ->get();
+
+            DispatchOffer::whereIn('id', $superseded->pluck('id'))
                 ->update(['status' => 'superseded', 'responded_at' => now(), 'updated_at' => now()]);
+
+            // Tell the drivers who lost, so their phones stop counting down
+            // rather than waiting for a deadline that no longer means anything.
+            foreach ($superseded as $lost) {
+                $this->events->offerTaken($lost->driver, $delivery);
+            }
+
+            $this->events->deliveryAssigned($delivery->fresh()->load('order.branch'));
 
             return $delivery->fresh();
         });

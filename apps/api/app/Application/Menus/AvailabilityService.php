@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Menus;
 
+use App\Application\Realtime\EventBus;
 use App\Application\Restaurants\BranchSchedule;
 use App\Domain\Menus\Availability;
 use App\Models\Branch;
@@ -20,7 +21,10 @@ use Illuminate\Support\Facades\DB;
  */
 final class AvailabilityService
 {
-    public function __construct(private readonly BranchSchedule $schedule) {}
+    public function __construct(
+        private readonly BranchSchedule $schedule,
+        private readonly EventBus $events,
+    ) {}
 
     public function set(
         Branch $branch,
@@ -58,6 +62,8 @@ final class AvailabilityService
                 : null;
 
             $setting->save();
+
+            $this->events->restaurantAvailabilityChanged($branch);
 
             return $setting->fresh();
         });

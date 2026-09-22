@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Orders;
 
+use App\Application\Realtime\EventBus;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
@@ -20,6 +21,8 @@ use Illuminate\Support\Facades\DB;
  */
 final class OrderStateMachine
 {
+    public function __construct(private readonly EventBus $events) {}
+
     public function transition(
         Order $order,
         OrderStatus $to,
@@ -59,6 +62,8 @@ final class OrderStateMachine
                 'reason' => $reason,
                 'occurred_at' => now(),
             ]);
+
+            $this->events->orderChanged($order, $from->value, $to->value);
 
             return $order->fresh();
         });

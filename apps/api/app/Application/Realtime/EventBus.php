@@ -1,0 +1,180 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\Realtime;
+
+use App\Domain\Providers\RealtimeTransport;
+use App\Models\Branch;
+use App\Models\Delivery;
+use App\Models\Driver;
+use App\Models\Order;
+use App\Models\RealtimeEvent;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use Throwable;
+
+/**
+ * Publishes realtime events.
+ *
+ * Two things happen for every event: a durable row per audience, and a push
+ * over whatever transport is configured. The row is what makes the polling
+ * fallback complete - a client that was disconnected, or one whose socket
+ * never worked, sees exactly the same sequence.
+ *
+ * Audiences are decided here rather than by the caller, so a new emission site
+ * cannot accidentally address the wrong people.
+ */
+final class EventBus
+{
+    public const OFFER_CREATED = 'offer.created';
+
+    public const OFFER_EXPIRED = 'offer.expired';
+
+    public const OFFER_TAKEN = 'offer.taken';
+
+    public const DELIVERY_ASSIGNED = 'delivery.assigned';
+
+    public const DELIVERY_STAGE_CHANGED = 'delivery.stage_changed';
+
+    public const ORDER_CHANGED = 'order.changed';
+
+    public const DRIVER_LOCATION_FRESHNESS_CHANGED = 'driver.location_freshness_changed';
+
+    public const PROMOTION_STATE_CHANGED = 'promotion.state_changed';
+
+    public const RESTAURANT_AVAILABILITY_CHANGED = 'restaurant.availability_changed';
+
+    public function __construct(private readonly RealtimeTransport $transport) {}
+
+    /**
+     * @param  array<int, array{0: string, 1: int}>  $audiences  [type, id] pairs
+     */
+    public function publish(string $type, array $payload, array $audiences): void
+    {
+        $eventId = (string) Str::uuid();
+        $now = now();
+
+        foreach ($audiences as [$audienceType, $audienceId]) {
+            RealtimeEvent::create([
+                'event_id' => $eventId,
+                'type' => $type,
+                'audience_type' => $audienceType,
+                'audience_id' => $audienceId,
+                'payload' => $payload,
+                'created_at' => $now,
+            ]);
+
+            /*
+             * The push can fail; the event cannot.
+             *
+             * The durable row above is already written, so a transport outage
+             * costs latency - clients fall back to polling and see the same
+             * event a few seconds later. Letting it propagate would mean an
+             * order failing to move to Ready because a notification could not
+             * be delivered, which is a far worse outcome than a slow update.
+             *
+             * Guarded here rather than in each adapter so the guarantee holds
+             * for every transport, including ones added later.
+             */
+            try {
+                $this->transport->publish("{$audienceType}.{$audienceId}", $type, $payload + ['event_id' => $eventId]);
+            } catch (Throwable $e) {
+                Log::warning('Realtime push failed; the event is still durable and pollable.', [
+                    'type' => $type,
+                    'transport' => $this->transport->name(),
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+    }
+
+    public function offerCreated(Driver $driver, Delivery $delivery): void
+    {
+        // The driver only. A pending offer is not the restaurant's business
+        // until somebody accepts it.
+        $this->publish(self::OFFER_CREATED, [
+            'delivery_id' => $delivery->public_id,
+            'expires_at' => $delivery->offers()->where('driver_id', $driver->id)
+                ->latest('id')->first()?->expires_at?->toIso8601String(),
+        ], [['driver', $driver->id]]);
+    }
+
+    public function offerTaken(Driver $loser, Delivery $delivery): void
+    {
+        $this->publish(self::OFFER_TAKEN, [
+            'delivery_id' => $delivery->public_id,
+        ], [['driver', $loser->id]]);
+    }
+
+    public function deliveryAssigned(Delivery $delivery): void
+    {
+        $this->publish(self::DELIVERY_ASSIGNED, [
+            'delivery_id' => $delivery->public_id,
+            'order_reference' => $delivery->order->reference,
+        ], $this->deliveryAudiences($delivery));
+    }
+
+    public function deliveryStageChanged(Delivery $delivery, string $from, string $to): void
+    {
+        $this->publish(self::DELIVERY_STAGE_CHANGED, [
+            'delivery_id' => $delivery->public_id,
+            'from' => $from,
+            'to' => $to,
+        ], $this->deliveryAudiences($delivery));
+    }
+
+    public function orderChanged(Order $order, string $from, string $to): void
+    {
+        $audiences = [['branch', $order->branch_id], ['restaurant', $order->branch->restaurant_id]];
+
+        if ($order->delivery?->driver_id !== null) {
+            $audiences[] = ['driver', $order->delivery->driver_id];
+        }
+
+        $this->publish(self::ORDER_CHANGED, [
+            'order_id' => $order->public_id,
+            'reference' => $order->reference,
+            'from' => $from,
+            'to' => $to,
+        ], $audiences);
+    }
+
+    public function restaurantAvailabilityChanged(Branch $branch): void
+    {
+        $this->publish(self::RESTAURANT_AVAILABILITY_CHANGED, [
+            'branch_id' => $branch->public_id,
+        ], [['branch', $branch->id], ['restaurant', $branch->restaurant_id]]);
+    }
+
+    public function promotionStateChanged(int $restaurantId, string $promotionPublicId, string $to): void
+    {
+        $this->publish(self::PROMOTION_STATE_CHANGED, [
+            'promotion_id' => $promotionPublicId,
+            'state' => $to,
+        ], [['restaurant', $restaurantId]]);
+    }
+
+    /**
+     * Who is entitled to hear about this delivery.
+     *
+     * The assigned driver, the branch, and the restaurant. Deliberately not
+     * other drivers - a driver learning the progress of deliveries that are
+     * not theirs is a map of everyone else's work.
+     *
+     * @return array<int, array{0: string, 1: int}>
+     */
+    private function deliveryAudiences(Delivery $delivery): array
+    {
+        $audiences = [
+            ['branch', $delivery->order->branch_id],
+            ['restaurant', $delivery->order->branch->restaurant_id],
+        ];
+
+        if ($delivery->driver_id !== null) {
+            $audiences[] = ['driver', $delivery->driver_id];
+        }
+
+        return $audiences;
+    }
+}

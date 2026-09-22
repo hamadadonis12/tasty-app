@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Dispatch;
 
+use App\Application\Realtime\EventBus;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Providers\H3Index;
 use App\Domain\Providers\RouteEstimator;
@@ -31,6 +32,7 @@ final class DispatchService
         private readonly DriverEligibility $eligibility,
         private readonly DispatchRanker $ranker,
         private readonly RouteEstimator $routes,
+        private readonly EventBus $events,
     ) {}
 
     /**
@@ -169,7 +171,7 @@ final class DispatchService
             return null;
         }
 
-        return DB::transaction(fn (): DispatchOffer => DispatchOffer::create([
+        $offer = DB::transaction(fn (): DispatchOffer => DispatchOffer::create([
             'delivery_id' => $delivery->id,
             'driver_id' => $driver->id,
             'status' => 'offered',
@@ -183,6 +185,10 @@ final class DispatchService
             'expires_at' => now()->addSeconds((int) config('dispatch.offer_ttl_seconds')),
             'offered_at' => now(),
         ]));
+
+        $this->events->offerCreated($driver, $delivery);
+
+        return $offer;
     }
 
     /**

@@ -20,6 +20,7 @@ use App\Http\Api\V1\Owner\OrderController as OwnerOrderController;
 use App\Http\Api\V1\Owner\ReportController as OwnerReportController;
 use App\Http\Api\V1\Owner\RestaurantController as OwnerRestaurantController;
 use App\Http\Api\V1\Owner\StaffController as OwnerStaffController;
+use App\Http\Api\V1\Realtime\EventController;
 use App\Http\Api\V1\System\HealthController;
 use Illuminate\Support\Facades\Route;
 
@@ -41,6 +42,16 @@ Route::post('auth/login', [LoginController::class, 'store'])
 Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
     Route::post('auth/logout', [LoginController::class, 'destroy'])->name('auth.logout');
     Route::get('auth/me', [LoginController::class, 'me'])->name('auth.me');
+
+    /*
+     * The realtime polling fallback.
+     *
+     * Every client reads its events from here, whether or not it holds a
+     * socket - a socket is a latency optimisation, not a second source of
+     * truth. The audiences are computed from the authenticated account, so a
+     * client cannot ask for a channel it is not entitled to.
+     */
+    Route::get('events', EventController::class)->name('events');
 
     /*
      * Driver.

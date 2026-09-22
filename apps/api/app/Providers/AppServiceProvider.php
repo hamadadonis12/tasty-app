@@ -6,11 +6,13 @@ namespace App\Providers;
 
 use App\Domain\Providers\H3Index;
 use App\Domain\Providers\PhoneMasker;
+use App\Domain\Providers\RealtimeTransport;
 use App\Domain\Providers\RouteEstimator;
 use App\Infrastructure\Dispatch\FfiH3Index;
 use App\Infrastructure\Dispatch\H3GridRouteEstimator;
 use App\Infrastructure\Dispatch\UnavailableH3Index;
 use App\Infrastructure\Providers\NullPhoneMasker;
+use App\Infrastructure\Realtime\RedisRealtimeTransport;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -48,6 +50,12 @@ class AppServiceProvider extends ServiceProvider
          * driver's personal phone when the proxy is unavailable.
          */
         $this->app->singleton(PhoneMasker::class, fn (): PhoneMasker => new NullPhoneMasker);
+
+        /*
+         * Redis pub/sub for latency; the durable realtime_events rows are
+         * what make the polling fallback complete on its own.
+         */
+        $this->app->singleton(RealtimeTransport::class, fn (): RealtimeTransport => new RedisRealtimeTransport);
     }
 
     public function boot(): void

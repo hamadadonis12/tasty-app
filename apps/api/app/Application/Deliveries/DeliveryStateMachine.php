@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Deliveries;
 
 use App\Application\Audit\AuditLogger;
+use App\Application\Realtime\EventBus;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
@@ -24,7 +25,10 @@ use Illuminate\Support\Facades\DB;
  */
 final class DeliveryStateMachine
 {
-    public function __construct(private readonly AuditLogger $audit) {}
+    public function __construct(
+        private readonly AuditLogger $audit,
+        private readonly EventBus $events,
+    ) {}
 
     /**
      * A driver advancing their own delivery one step.
@@ -61,8 +65,8 @@ final class DeliveryStateMachine
             }
 
             $this->apply($delivery, $to);
-
             $this->record($delivery, $from, $to, 'driver', $driver->id);
+            $this->events->deliveryStageChanged($delivery, $from->value, $to->value);
 
             return $delivery->fresh();
         });
@@ -95,6 +99,7 @@ final class DeliveryStateMachine
 
             $this->apply($delivery, DeliveryStage::Delivered);
             $this->record($delivery, $from, DeliveryStage::Delivered, 'driver', $driver->id);
+            $this->events->deliveryStageChanged($delivery, $from->value, DeliveryStage::Delivered->value);
 
             // Back in the queue for the next order.
             $driver->forceFill(['idle_since' => now()])->save();
@@ -135,6 +140,7 @@ final class DeliveryStateMachine
             ])->save();
 
             $this->record($delivery, $from, DeliveryStage::Cancelled, 'admin', $actor->id, $reason);
+            $this->events->deliveryStageChanged($delivery, $from->value, DeliveryStage::Cancelled->value);
 
             $delivery->driver?->forceFill(['idle_since' => now()])->save();
 
@@ -180,6 +186,7 @@ final class DeliveryStateMachine
             }
 
             $this->record($delivery, $from, DeliveryStage::Reassigned, 'admin', $actor->id, $reason);
+            $this->events->deliveryStageChanged($delivery, $from->value, DeliveryStage::Reassigned->value);
 
             /*
              * The reassigned delivery is closed and a fresh one opened, rather
