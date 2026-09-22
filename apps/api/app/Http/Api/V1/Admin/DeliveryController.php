@@ -1,0 +1,215 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Api\V1\Admin;
+
+use App\Application\Deliveries\DeliveryStateMachine;
+use App\Application\Dispatch\DispatchService;
+use App\Domain\Accounts\Permission;
+use App\Domain\Deliveries\DeliveryStage;
+use App\Domain\Shared\ErrorCode;
+use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Support\ApiResponse;
+use App\Http\Controllers\Controller;
+use App\Models\Delivery;
+use App\Models\DispatchAttempt;
+use App\Models\DispatchOffer;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+
+final class DeliveryController extends Controller
+{
+    public function __construct(
+        private readonly DeliveryStateMachine $stages,
+        private readonly DispatchService $dispatch,
+    ) {}
+
+    public function index(Request $request): JsonResponse
+    {
+        $this->require($request, Permission::AdminDeliveryView);
+
+        $validated = $request->validate([
+            'stage' => ['nullable', Rule::in(array_map(fn ($s) => $s->value, DeliveryStage::cases()))],
+            'stuck' => ['nullable', 'boolean'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        $deliveries = Delivery::query()
+            ->when(isset($validated['stage']), fn ($q) => $q->where('stage', $validated['stage']))
+            /*
+             * "Stuck" is a live delivery that has not moved for fifteen
+             * minutes. It is the queue an operator actually works from - a
+             * plain list of everything in flight buries the three that need a
+             * person among the forty that are fine.
+             */
+            ->when($request->boolean('stuck'), fn ($q) => $q
+                ->whereNotIn('stage', ['delivered', 'cancelled', 'reassigned'])
+                ->where('updated_at', '<', now()->subMinutes(15)))
+            ->with(['order.branch.restaurant', 'driver.user', 'driver.activeVehicle'])
+            ->orderByDesc('id')
+            ->paginate(min((int) ($validated['per_page'] ?? 25), 100));
+
+        $deliveries->setCollection($deliveries->getCollection()->map(fn (Delivery $d): array => $this->summary($d)));
+
+        return ApiResponse::paginated($deliveries);
+    }
+
+    public function show(Request $request, string $delivery): JsonResponse
+    {
+        $this->require($request, Permission::AdminDeliveryView);
+
+        $model = $this->find($delivery);
+
+        return ApiResponse::data($this->summary($model) + [
+            'events' => $model->events->map(fn ($e): array => [
+                'from' => $e->from_stage,
+                'to' => $e->to_stage,
+                'actor_type' => $e->actor_type,
+                'reason' => $e->reason,
+                'occurred_at' => $e->occurred_at->toIso8601String(),
+            ])->values()->all(),
+
+            'offers' => $model->offers->map(fn (DispatchOffer $o): array => [
+                'id' => $o->public_id,
+                'driver' => $o->driver->user->name,
+                'rank' => $o->rank,
+                'score' => $o->score,
+                'status' => $o->status,
+                'offered_at' => $o->offered_at->toIso8601String(),
+                'expires_at' => $o->expires_at->toIso8601String(),
+                'responded_at' => $o->responded_at?->toIso8601String(),
+            ])->values()->all(),
+
+            'dispatch_attempts' => $model->attempts->map(fn (DispatchAttempt $a): array => [
+                'ring_reached' => $a->ring_reached,
+                'candidates_found' => $a->candidates_found,
+                'outcome' => $a->outcome,
+                'occurred_at' => $a->occurred_at->toIso8601String(),
+                // The reason each driver was excluded, so "why did nobody take
+                // this" has an answer rather than a shrug.
+                'rejections' => $a->rejections->map(fn ($r): array => [
+                    'driver' => $r->driver->user->name,
+                    'reason' => $r->reason,
+                ])->values()->all(),
+            ])->values()->all(),
+
+            'handover' => [
+                // Whether it locked and how many tries are left. Never the
+                // code, and never its hash - an administrator has no more
+                // business holding the customer's code than a driver does.
+                'attempts' => $model->handoverAttempts->map(fn ($a): array => [
+                    'result' => $a->result,
+                    'attempted_at' => $a->attempted_at->toIso8601String(),
+                ])->values()->all(),
+                'locked' => (bool) $model->handoverCode?->isLocked(),
+                'attempts_remaining' => $model->handoverCode?->attemptsRemaining(),
+            ],
+        ]);
+    }
+
+    public function cancel(Request $request, string $delivery): JsonResponse
+    {
+        $this->require($request, Permission::AdminDeliveryIntervene);
+
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'min:3', 'max:500'],
+        ]);
+
+        $cancelled = $this->stages->cancel($this->find($delivery), $request->user(), $validated['reason']);
+
+        return ApiResponse::data($this->summary($cancelled->fresh()->load(['order.branch.restaurant', 'driver.user'])));
+    }
+
+    /**
+     * Take the delivery off its driver and return it to dispatch.
+     */
+    public function reassign(Request $request, string $delivery): JsonResponse
+    {
+        $this->require($request, Permission::AdminDeliveryIntervene);
+
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'min:3', 'max:500'],
+        ]);
+
+        $replacement = $this->stages->reassign($this->find($delivery), $request->user(), $validated['reason']);
+
+        // Straight back into dispatch, so an operator does not have to
+        // remember a second step while an order sits cooling.
+        $this->dispatch->redispatch($replacement->fresh());
+
+        return ApiResponse::data(
+            $this->summary($replacement->fresh()->load(['order.branch.restaurant', 'driver.user']))
+        );
+    }
+
+    public function offers(Request $request): JsonResponse
+    {
+        $this->require($request, Permission::AdminDispatchView);
+
+        $request->validate(['per_page' => ['nullable', 'integer', 'min:1', 'max:100']]);
+
+        $offers = DispatchOffer::query()
+            ->with(['driver.user', 'delivery.order'])
+            ->orderByDesc('id')
+            ->paginate(min((int) $request->integer('per_page', 25), 100));
+
+        $offers->setCollection($offers->getCollection()->map(fn (DispatchOffer $o): array => [
+            'id' => $o->public_id,
+            'driver' => $o->driver->user->name,
+            'order_reference' => $o->delivery->order->reference,
+            'status' => $o->status,
+            'rank' => $o->rank,
+            'score' => $o->score,
+            'offered_at' => $o->offered_at->toIso8601String(),
+            'expires_at' => $o->expires_at->toIso8601String(),
+            'responded_at' => $o->responded_at?->toIso8601String(),
+        ]));
+
+        return ApiResponse::paginated($offers);
+    }
+
+    private function find(string $publicId): Delivery
+    {
+        return Delivery::where('public_id', $publicId)
+            ->with([
+                'order.branch.restaurant', 'driver.user', 'driver.activeVehicle',
+                'events', 'offers.driver.user', 'attempts.rejections.driver.user',
+                'handoverAttempts', 'handoverCode',
+            ])
+            ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+    }
+
+    private function summary(Delivery $delivery): array
+    {
+        return [
+            'id' => $delivery->public_id,
+            'stage' => $delivery->stage->value,
+            'stage_label' => $delivery->stage->label(),
+            'order_reference' => $delivery->order->reference,
+            'restaurant' => $delivery->order->branch->restaurant->name,
+            'branch' => $delivery->order->branch->name,
+            'driver' => $delivery->driver === null ? null : [
+                'name' => $delivery->driver->user->name,
+                'vehicle' => $delivery->driver->activeVehicle?->type->value,
+            ],
+            'branch_h3' => $delivery->branch_h3,
+            'customer_h3' => $delivery->customer_h3,
+            'pickup_eta_at' => $delivery->pickup_eta_at?->toIso8601String(),
+            'dropoff_eta_at' => $delivery->dropoff_eta_at?->toIso8601String(),
+            'payout_centimes' => $delivery->payout_centimes,
+            'assigned_at' => $delivery->assigned_at?->toIso8601String(),
+            'delivered_at' => $delivery->delivered_at?->toIso8601String(),
+            'cancellation_reason' => $delivery->cancellation_reason,
+            'updated_at' => $delivery->updated_at->toIso8601String(),
+        ];
+    }
+
+    private function require(Request $request, Permission $permission): void
+    {
+        if (! $request->user()->hasPermissionTo($permission->value)) {
+            throw DomainException::of(ErrorCode::Forbidden);
+        }
+    }
+}

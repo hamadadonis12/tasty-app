@@ -2,6 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Http\Api\V1\Admin\AuditController as AdminAuditController;
+use App\Http\Api\V1\Admin\DashboardController as AdminDashboardController;
+use App\Http\Api\V1\Admin\DeliveryController as AdminDeliveryController;
+use App\Http\Api\V1\Admin\DemoController as AdminDemoController;
+use App\Http\Api\V1\Admin\DriverController as AdminDriverController;
+use App\Http\Api\V1\Admin\PromotionController as AdminPromotionController;
+use App\Http\Api\V1\Admin\RestaurantController as AdminRestaurantController;
 use App\Http\Api\V1\Auth\LoginController;
 use App\Http\Api\V1\Driver\DriverDeliveryController;
 use App\Http\Api\V1\Driver\DriverEarningsController;
@@ -148,5 +155,63 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->whereUuid('restaurant')->whereNumber('member')->name('staff.update');
         Route::delete('restaurants/{restaurant}/staff/{member}', [OwnerStaffController::class, 'destroy'])
             ->whereUuid('restaurant')->whereNumber('member')->name('staff.destroy');
+    });
+
+    /*
+     * Administration.
+     *
+     * Gated on permissions rather than on the administrator role.
+     *
+     * A role gate is all-or-nothing, and the brief asks for administrators
+     * with explicitly defined permissions - a dispatcher who watches the live
+     * board and cannot open a driver's identity documents, for instance. Each
+     * controller checks the specific permission it needs, so such an account
+     * is simply one holding a narrower set; anyone holding none of them is
+     * refused by the first check they reach.
+     */
+    Route::prefix('admin')->name('admin.')->group(function (): void {
+        Route::get('dashboard', AdminDashboardController::class)->name('dashboard');
+
+        Route::get('restaurants', [AdminRestaurantController::class, 'index'])->name('restaurants.index');
+        Route::get('restaurants/{restaurant}', [AdminRestaurantController::class, 'show'])
+            ->whereUuid('restaurant')->name('restaurants.show');
+        Route::post('restaurants/{restaurant}/status', [AdminRestaurantController::class, 'changeStatus'])
+            ->whereUuid('restaurant')->middleware('idempotency')->name('restaurants.status');
+        Route::post('owners', [AdminRestaurantController::class, 'storeOwner'])->name('owners.store');
+
+        Route::get('drivers', [AdminDriverController::class, 'index'])->name('drivers.index');
+        Route::get('drivers/{driver}', [AdminDriverController::class, 'show'])
+            ->whereUuid('driver')->name('drivers.show');
+        Route::post('drivers/{driver}/kyc', [AdminDriverController::class, 'decide'])
+            ->whereUuid('driver')->middleware('idempotency')->name('drivers.kyc');
+
+        Route::get('deliveries', [AdminDeliveryController::class, 'index'])->name('deliveries.index');
+        Route::get('deliveries/{delivery}', [AdminDeliveryController::class, 'show'])
+            ->whereUuid('delivery')->name('deliveries.show');
+        Route::post('deliveries/{delivery}/cancel', [AdminDeliveryController::class, 'cancel'])
+            ->whereUuid('delivery')->middleware('idempotency')->name('deliveries.cancel');
+        Route::post('deliveries/{delivery}/reassign', [AdminDeliveryController::class, 'reassign'])
+            ->whereUuid('delivery')->middleware('idempotency')->name('deliveries.reassign');
+
+        Route::get('dispatch/offers', [AdminDeliveryController::class, 'offers'])->name('dispatch.offers');
+
+        Route::get('promotions', [AdminPromotionController::class, 'index'])->name('promotions.index');
+        Route::post('promotions', [AdminPromotionController::class, 'store'])
+            ->middleware('idempotency')->name('promotions.store');
+        Route::get('promotions/preview', [AdminPromotionController::class, 'preview'])->name('promotions.preview');
+        Route::patch('promotions/{promotion}', [AdminPromotionController::class, 'update'])
+            ->whereUuid('promotion')->name('promotions.update');
+        Route::post('promotions/{promotion}/state', [AdminPromotionController::class, 'changeState'])
+            ->whereUuid('promotion')->middleware('idempotency')->name('promotions.state');
+
+        Route::get('audit-logs', AdminAuditController::class)->name('audit-logs');
+
+        /*
+         * Demo only, and gated on DEMO_ENDPOINTS_ENABLED inside the
+         * controller: with it off the route answers 404 rather than 403, so a
+         * deployment that does not intend to have it cannot be probed for it.
+         */
+        Route::get('demo/handover-code/{delivery}', [AdminDemoController::class, 'handoverCode'])
+            ->whereUuid('delivery')->name('demo.handover-code');
     });
 });

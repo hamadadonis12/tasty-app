@@ -1,0 +1,104 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Api\V1\Resources;
+
+use App\Domain\Accounts\Permission;
+use App\Models\Driver;
+use App\Models\User;
+
+/**
+ * A driver as an administrator sees them.
+ *
+ * Considerably more than a restaurant sees, and still not everything: identity
+ * documents are behind a separate permission from the roster, because needing
+ * to see who is on shift is not a reason to open someone's papers.
+ */
+final class AdminDriverResource
+{
+    public static function make(Driver $driver, User $viewer, bool $detailed = false): array
+    {
+        $location = $driver->currentLocation;
+        $delivery = $driver->activeDelivery();
+
+        $payload = [
+            'id' => $driver->public_id,
+            'name' => $driver->user->name,
+            'phone' => $driver->user->phone,
+            'managed_by' => $driver->managed_by,
+            'kyc_status' => $driver->kyc_status->value,
+            'kyc_reason' => $driver->kyc_reason,
+            'kyc_decided_at' => $driver->kyc_decided_at?->toIso8601String(),
+
+            'availability' => $driver->availability,
+            'is_online' => $driver->isOnline(),
+            'suspended' => $driver->user->isSuspended(),
+
+            'vehicle' => $driver->activeVehicle === null ? null : [
+                'type' => $driver->activeVehicle->type->value,
+                'plate' => $driver->activeVehicle->plate,
+            ],
+
+            /*
+             * Freshness rather than a live map pin.
+             *
+             * Operations needs to know whether a position can be trusted and
+             * roughly where the driver is working; it does not need a
+             * second-by-second trail of someone's movements. The H3 cell gives
+             * the operational area, which is what dispatch decisions are
+             * actually made on.
+             */
+            'location' => $location === null ? null : [
+                'h3_cell' => $location->h3_cell,
+                'recorded_at' => $location->recorded_at->toIso8601String(),
+                'is_fresh' => $location->isFresh(),
+                'seconds_since_fix' => (int) $location->recorded_at->diffInSeconds(now()),
+            ],
+
+            'active_delivery' => $delivery === null ? null : [
+                'id' => $delivery->public_id,
+                'stage' => $delivery->stage->value,
+                'order_reference' => $delivery->order->reference,
+            ],
+        ];
+
+        if (! $detailed) {
+            return $payload;
+        }
+
+        $payload['vehicles'] = $driver->vehicles->map(fn ($v): array => [
+            'id' => $v->public_id,
+            'type' => $v->type->value,
+            'plate' => $v->plate,
+            'active' => $v->active,
+        ])->values()->all();
+
+        $payload['kyc_history'] = $driver->kycEvents->map(fn ($e): array => [
+            'from' => $e->from_status,
+            'to' => $e->to_status,
+            'reason' => $e->reason,
+            'occurred_at' => $e->occurred_at->toIso8601String(),
+        ])->values()->all();
+
+        /*
+         * Documents only for a holder of drivers.kyc.review.
+         *
+         * A dispatcher watching the live board holds admin.driver.view and
+         * should never see identity papers; the two permissions exist
+         * separately for exactly this line.
+         */
+        if ($viewer->hasPermissionTo(Permission::AdminDriverKycReview->value)) {
+            $payload['documents'] = $driver->documents->map(fn ($d): array => [
+                'id' => $d->public_id,
+                'type' => $d->type,
+                'status' => $d->status,
+                'reviewed_at' => $d->reviewed_at?->toIso8601String(),
+                // A reference for the reviewer to open, not the file itself.
+                'reference' => $d->public_id,
+            ])->values()->all();
+        }
+
+        return $payload;
+    }
+}

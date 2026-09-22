@@ -54,6 +54,11 @@ class Driver extends Model
         return $this->hasMany(DriverDocument::class);
     }
 
+    public function kycEvents(): HasMany
+    {
+        return $this->hasMany(DriverKycEvent::class)->orderBy('occurred_at');
+    }
+
     public function locations(): HasMany
     {
         return $this->hasMany(DriverLocation::class);

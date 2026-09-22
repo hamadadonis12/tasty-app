@@ -20,6 +20,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
+use Spatie\Permission\Exceptions\UnauthorizedException;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
@@ -80,7 +81,16 @@ return Application::configure(basePath: dirname(__DIR__))
                     ErrorCode::Unauthenticated
                 ),
 
-                $e instanceof AuthorizationException => ApiResponse::error(
+                /*
+                 * Both authorization shapes, or a denial becomes an outage.
+                 *
+                 * The permission package throws its own exception type, which
+                 * fell through to the catch-all and returned 500 - so every
+                 * refusal on a role-gated route looked like a server fault to
+                 * the client and buried genuine failures in the logs.
+                 */
+                $e instanceof AuthorizationException,
+                $e instanceof UnauthorizedException => ApiResponse::error(
                     ErrorCode::Forbidden
                 ),
 
