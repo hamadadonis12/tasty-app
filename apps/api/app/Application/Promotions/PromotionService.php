@@ -1,0 +1,169 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\Promotions;
+
+use App\Application\Audit\AuditLogger;
+use App\Domain\Promotions\PromotionState;
+use App\Domain\Restaurants\RestaurantStatus;
+use App\Domain\Shared\ErrorCode;
+use App\Domain\Shared\Exceptions\DomainException;
+use App\Models\Promotion;
+use App\Models\PromotionEvent;
+use App\Models\Restaurant;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Creating and steering manual Explore promotions.
+ *
+ * Every change is audited and every state move writes an event, because "who
+ * promoted this restaurant, and when" is a question that gets asked after the
+ * fact and has to have an answer.
+ */
+final class PromotionService
+{
+    public function __construct(private readonly AuditLogger $audit) {}
+
+    public function create(array $attributes, User $actor): Promotion
+    {
+        return DB::transaction(function () use ($attributes, $actor): Promotion {
+            $this->guardRestaurantIsPromotable($attributes['restaurant_id']);
+
+            $promotion = Promotion::create($attributes + [
+                'type' => 'manual',
+                'state' => PromotionState::Scheduled,
+                'created_by' => $actor->id,
+                'updated_by' => $actor->id,
+            ]);
+
+            PromotionEvent::create([
+                'promotion_id' => $promotion->id,
+                'from_state' => null,
+                'to_state' => PromotionState::Scheduled->value,
+                'actor_id' => $actor->id,
+                'occurred_at' => now(),
+            ]);
+
+            $this->audit->record(
+                action: 'promotion.created',
+                subject: $promotion,
+                actor: $actor,
+                after: $promotion->only(['placement', 'priority', 'starts_at', 'ends_at']),
+            );
+
+            return $promotion;
+        });
+    }
+
+    public function changeState(Promotion $promotion, PromotionState $to, User $actor, ?string $reason = null): Promotion
+    {
+        return DB::transaction(function () use ($promotion, $to, $actor, $reason): Promotion {
+            $promotion = Promotion::whereKey($promotion->id)->lockForUpdate()->firstOrFail();
+            $from = $promotion->state;
+
+            if ($from === $to) {
+                return $promotion;
+            }
+
+            if (! $from->canTransitionTo($to)) {
+                throw DomainException::of(ErrorCode::ValidationFailed, [
+                    'state' => ["A {$from->value} promotion cannot become {$to->value}."],
+                    'allowed' => array_map(fn (PromotionState $s): string => $s->value, $from->allowedNext()),
+                ]);
+            }
+
+            if ($to === PromotionState::Active) {
+                $this->guardRestaurantIsPromotable($promotion->restaurant_id);
+            }
+
+            $promotion->forceFill(['state' => $to, 'updated_by' => $actor->id])->save();
+
+            PromotionEvent::create([
+                'promotion_id' => $promotion->id,
+                'from_state' => $from->value,
+                'to_state' => $to->value,
+                'actor_id' => $actor->id,
+                'reason' => $reason,
+                'occurred_at' => now(),
+            ]);
+
+            $this->audit->record(
+                action: 'promotion.state_changed',
+                subject: $promotion,
+                actor: $actor,
+                reason: $reason,
+                before: ['state' => $from->value],
+                after: ['state' => $to->value],
+            );
+
+            return $promotion->fresh();
+        });
+    }
+
+    public function update(Promotion $promotion, array $attributes, User $actor): Promotion
+    {
+        return DB::transaction(function () use ($promotion, $attributes, $actor): Promotion {
+            $before = $promotion->only(['placement', 'priority', 'starts_at', 'ends_at']);
+
+            $promotion->forceFill($attributes + ['updated_by' => $actor->id])->save();
+
+            $this->audit->record(
+                action: 'promotion.updated',
+                subject: $promotion,
+                actor: $actor,
+                before: $before,
+                after: $promotion->only(['placement', 'priority', 'starts_at', 'ends_at']),
+            );
+
+            return $promotion->fresh();
+        });
+    }
+
+    /**
+     * Move promotions across their scheduled boundaries.
+     *
+     * Runs on a schedule rather than being computed on read, so the state an
+     * administrator sees in the portal is the state the ordering uses. The
+     * ordering also re-checks the window, so a delayed run cannot promote an
+     * expired restaurant - this keeps the display honest, it is not the
+     * safety mechanism.
+     *
+     * @return array{activated: int, expired: int}
+     */
+    public function reconcileSchedules(): array
+    {
+        $activated = Promotion::query()
+            ->where('state', PromotionState::Scheduled)
+            ->where('starts_at', '<=', now())
+            ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))
+            ->whereHas('restaurant', fn ($q) => $q->where('status', RestaurantStatus::Active))
+            ->update(['state' => PromotionState::Active, 'updated_at' => now()]);
+
+        $expired = Promotion::query()
+            ->whereIn('state', [PromotionState::Scheduled, PromotionState::Active, PromotionState::Paused])
+            ->whereNotNull('ends_at')
+            ->where('ends_at', '<=', now())
+            ->update(['state' => PromotionState::Expired, 'updated_at' => now()]);
+
+        return ['activated' => $activated, 'expired' => $expired];
+    }
+
+    /**
+     * A suspended, pending or closed restaurant cannot be promoted.
+     *
+     * Checked when a promotion is created and again when one is activated,
+     * because the restaurant's status can change in between.
+     */
+    private function guardRestaurantIsPromotable(int $restaurantId): void
+    {
+        $restaurant = Restaurant::findOrFail($restaurantId);
+
+        if (! $restaurant->status->isOrderable()) {
+            throw DomainException::of(ErrorCode::RestaurantSuspended, [
+                'status' => $restaurant->status->value,
+            ]);
+        }
+    }
+}
