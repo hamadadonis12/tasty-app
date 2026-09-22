@@ -92,3 +92,5 @@ apps/api/node_modules/
 
 # Local agent settings — never commit
 .claude/settings.local.json
+apps/api/.env
+apps/api/.phpunit.cache/
