@@ -755,24 +755,6 @@ class _RestaurantRow extends StatelessWidget {
     ],
   );
 
-  /// The official logo sitting directly above the price tier — the same slot
-  /// in both layouts, so a storefront reads the same wherever it is listed.
-  Widget _logoAndPrice(ColorScheme scheme, TextTheme text) => Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.end,
-    children: [
-      RestaurantLogoBadge(
-        restaurantId: restaurant.id,
-        restaurantName: restaurant.name,
-      ),
-      const SizedBox(height: 6),
-      Text(
-        restaurant.priceLevel,
-        style: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
-      ),
-    ],
-  );
-
   /// Photo | details | logo + price. The usual phone layout.
   Widget _sideBySide(
     BuildContext context,
@@ -781,17 +763,13 @@ class _RestaurantRow extends StatelessWidget {
   ) {
     return Row(
       children: [
-        ClipRRect(
-          borderRadius: TastyRadii.lgRadius,
-          child: SizedBox(
-            width: 84,
-            height: 84,
-            child: TastyFoodImage(
-              path: restaurant.heroImage,
-              fit: BoxFit.cover,
-              errorBuilder: _imageFallback,
-            ),
-          ),
+        // The storefront leads with its own logo rather than a dish photo:
+        // this is a list of restaurants, so the mark is the thing being
+        // recognised.
+        RestaurantLogoBadge(
+          restaurantId: restaurant.id,
+          restaurantName: restaurant.name,
+          size: 64,
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -812,7 +790,10 @@ class _RestaurantRow extends StatelessWidget {
           ),
         ),
         const SizedBox(width: TastySpacing.stackSm),
-        _logoAndPrice(scheme, text),
+        Text(
+          restaurant.priceLevel,
+          style: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
+        ),
         Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
       ],
     );
@@ -829,22 +810,23 @@ class _RestaurantRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        ClipRRect(
-          borderRadius: TastyRadii.lgRadius,
-          child: SizedBox(
-            width: double.infinity,
-            height: 140,
-            child: TastyFoodImage(
-              path: restaurant.heroImage,
-              fit: BoxFit.cover,
-              errorBuilder: _imageFallback,
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            RestaurantLogoBadge(
+              restaurantId: restaurant.id,
+              restaurantName: restaurant.name,
+              size: 64,
             ),
-          ),
+            const SizedBox(width: 12),
+            // Full width beside the mark, so the name is never broken
+            // mid-word at a large text scale.
+            Expanded(
+              child: Text(restaurant.name, style: text.titleSmall),
+            ),
+          ],
         ),
-        const SizedBox(height: 10),
-        // Full width, so the name is never broken mid-word.
-        Text(restaurant.name, style: text.titleSmall),
-        const SizedBox(height: 2),
+        const SizedBox(height: 6),
         Text(
           '${restaurant.cuisine} · ${restaurant.district}',
           style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
@@ -855,7 +837,12 @@ class _RestaurantRow extends StatelessWidget {
           children: [
             Expanded(child: _stats(scheme, text)),
             const SizedBox(width: TastySpacing.stackSm),
-            _logoAndPrice(scheme, text),
+            Text(
+              restaurant.priceLevel,
+              style: text.labelMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
           ],
         ),
       ],
@@ -874,8 +861,11 @@ class _TrendingRail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Grows with the customer's text scaling: the details below the photo
+    // need more room at a larger size, and the rail is a fixed height.
+    final scale = textScaleOf(context).clamp(1.0, 2.0);
     return SizedBox(
-      height: 276,
+      height: 276 + (scale - 1.0) * 120,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(
@@ -1009,12 +999,15 @@ class _RestaurantCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ClipRRect(
-            borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(TastyRadii.xl),
-            ),
-            child: AspectRatio(
-              aspectRatio: 16 / 10,
+          // Expanded, not a fixed AspectRatio: the card lives in a
+          // fixed-height rail, so the photo has to give way when the details
+          // below need another line. With the ratio pinned, a two-line cuisine
+          // pushed the card past the rail and painted the overflow stripes.
+          Expanded(
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(TastyRadii.xl),
+              ),
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -1078,15 +1071,21 @@ class _RestaurantCard extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.all(TastySpacing.stackMd),
-            // Info on the left, brand identity on the right: the official logo
-            // sits directly above the price tier, clear of the favourite
-            // button (which lives on the photo above).
+            // The official logo leads the details, with the price tier closing
+            // the line. The favourite button stays on the photo above, so the
+            // three never meet.
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                RestaurantLogoBadge(
+                  restaurantId: restaurant.id,
+                  restaurantName: name,
+                ),
+                const SizedBox(width: TastySpacing.stackSm),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
                         name,
@@ -1094,14 +1093,13 @@ class _RestaurantCard extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: 4),
                       Text(
                         cuisine,
                         style: text.bodySmall,
-                        maxLines: 2,
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: TastySpacing.stackSm),
+                      const SizedBox(height: 4),
                       Row(
                         children: [
                           Icon(
@@ -1112,15 +1110,6 @@ class _RestaurantCard extends StatelessWidget {
                           const SizedBox(width: 4),
                           Text('$rating', style: text.labelMedium),
                           const SizedBox(width: TastySpacing.stackSm),
-                          Container(
-                            width: 3,
-                            height: 3,
-                            decoration: BoxDecoration(
-                              color: scheme.outline,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: TastySpacing.stackSm),
                           Flexible(
                             child: Text(
                               eta,
@@ -1129,29 +1118,18 @@ class _RestaurantCard extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
+                          const SizedBox(width: TastySpacing.stackSm),
+                          Text(
+                            price,
+                            style: text.labelMedium?.copyWith(
+                              color: scheme.primary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ],
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(width: TastySpacing.stackSm),
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    RestaurantLogoBadge(
-                      restaurantId: restaurant.id,
-                      restaurantName: name,
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      price,
-                      style: text.labelMedium?.copyWith(
-                        color: scheme.primary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
                 ),
               ],
             ),

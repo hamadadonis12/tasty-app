@@ -172,18 +172,40 @@ void main() {
           const MaterialApp(home: ImmersiveHomeScreen(hideBottomNav: true)),
         );
         await tester.pump();
-        await tester.scrollUntilVisible(
-          target,
-          300,
-          scrollable: find.byType(Scrollable).first,
-          maxScrolls: 100,
+        // The scroll position is driven directly rather than by gesture:
+        // Home is full of horizontal rails that swallow synthetic drags, and
+        // scrollUntilVisible cannot be used because a restaurant's mark
+        // appears both in the trending rail and in the All Restaurants list.
+        final outer = tester.state<ScrollableState>(
+          find.byType(Scrollable).first,
         );
+        // maxScrollExtent grows as the sliver list builds, so a single
+        // "no progress" frame does not mean the end of the page.
+        var stalled = 0;
+        for (var i = 0; i < 80 && target.evaluate().isEmpty; i++) {
+          final pos = outer.position;
+          final next = (pos.pixels + 400).clamp(
+            pos.minScrollExtent,
+            pos.maxScrollExtent,
+          );
+          stalled = next == pos.pixels ? stalled + 1 : 0;
+          if (stalled > 3) break;
+          pos.jumpTo(next);
+          await tester.pump();
+        }
       });
     }
 
+    /// Badges are located by the restaurant they belong to, not by their
+    /// semantic label: label lookup needs the semantics tree switched on,
+    /// which is asserted separately below.
+    Finder badgeFor(String restaurantId) => find.byWidgetPredicate(
+      (w) => w is RestaurantLogoBadge && w.restaurantId == restaurantId,
+    );
+
     for (final r in RestaurantCatalog.all) {
       testWidgets('${r.name} renders its own logo on Home', (tester) async {
-        final badge = find.bySemanticsLabel('${r.name} logo');
+        final badge = badgeFor(r.id);
         await pumpHomeAndScrollTo(tester, badge);
         expect(badge, findsWidgets, reason: 'no logo badge for ${r.name}');
 
@@ -198,17 +220,17 @@ void main() {
     testWidgets('logo, favourite button and price tier never overlap', (
       tester,
     ) async {
-      final badge = find.bySemanticsLabel('Burger Lab logo');
+      final badge = badgeFor('burger-lab');
       await pumpHomeAndScrollTo(tester, badge);
 
       final badgeRect = tester.getRect(badge.first);
-      // The price tier sits directly below the badge in the same column.
+      // The logo leads the row; the price tier closes it, further right.
       final priceRect = tester.getRect(find.text('\$\$').first);
       expect(badgeRect.overlaps(priceRect), isFalse);
       expect(
-        priceRect.top,
-        greaterThanOrEqualTo(badgeRect.bottom - 0.5),
-        reason: 'the price tier must sit below the logo, not across it',
+        priceRect.left,
+        greaterThanOrEqualTo(badgeRect.right - 0.5),
+        reason: 'the price tier must sit after the logo, not across it',
       );
 
       // The favourite heart lives on the photo, well clear of the badge.
@@ -224,13 +246,33 @@ void main() {
 
     testWidgets('a card with a logo is still tappable and opens its '
         'restaurant', (tester) async {
-      final card = find.bySemanticsLabel('Chocolate Sarayi logo');
+      final card = badgeFor('chocolate-sarayi');
       await pumpHomeAndScrollTo(tester, card);
       await tester.tap(card.first, warnIfMissed: false);
       await tester.pumpAndSettle();
 
       // Landed on that restaurant, not the catalogue default.
       expect(find.text('Chocolate Sarayi'), findsWidgets);
+    });
+
+    testWidgets('each badge carries its restaurant name as a semantic label', (
+      tester,
+    ) async {
+      for (final id in ['burger-lab', 'chocolate-sarayi']) {
+        final r = RestaurantCatalog.byId(id);
+        await pumpHomeAndScrollTo(tester, badgeFor(id));
+
+        // Read the Semantics widget itself rather than the rendered node: a
+        // card merges its children into one node, so the badge's label is not
+        // addressable on its own there.
+        final semantics = tester.widget<Semantics>(
+          find
+              .descendant(of: badgeFor(id), matching: find.byType(Semantics))
+              .first,
+        );
+        expect(semantics.properties.label, '${r.name} logo');
+        expect(semantics.properties.image, isTrue);
+      }
     });
   });
 }
