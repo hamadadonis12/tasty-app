@@ -60,6 +60,31 @@ final class BranchSchedule
     }
 
     /**
+     * The start of the next service *after* the one running now.
+     *
+     * Distinct from nextOpeningAt, and the distinction matters: when a branch
+     * is currently open, nextOpeningAt correctly answers "now". That is the
+     * wrong answer for a sold-out item, which must come back when the kitchen
+     * next opens - tomorrow morning - not the instant it was marked. Using
+     * nextOpeningAt here would expire every hold immediately during service.
+     *
+     * When the branch is already closed the two agree.
+     */
+    public function openingAfterCurrentService(Branch $branch, ?CarbonImmutable $at = null): ?CarbonImmutable
+    {
+        $at ??= CarbonImmutable::now('UTC');
+
+        foreach ($this->openIntervals($branch, $at) as [$start, $end]) {
+            if ($at->gte($start) && $at->lt($end)) {
+                // Inside a service: look again from the moment it closes.
+                return $this->nextOpeningAt($branch, $end);
+            }
+        }
+
+        return $this->nextOpeningAt($branch, $at);
+    }
+
+    /**
      * Trading windows with closures subtracted, in order.
      *
      * @return array<int, array{0: CarbonImmutable, 1: CarbonImmutable}>
