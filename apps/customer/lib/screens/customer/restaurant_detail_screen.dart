@@ -129,11 +129,17 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Storefront identity: official logo beside the name,
-                      // the same mark the customer tapped on the card.
+                      // Storefront identity leads the header, matching the
+                      // cards the customer tapped to get here.
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          RestaurantLogoBadge(
+                            restaurantId: _r.id,
+                            restaurantName: _r.name,
+                            size: 48,
+                          ),
+                          const SizedBox(width: TastySpacing.stackSm),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -149,12 +155,6 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                                 ),
                               ],
                             ),
-                          ),
-                          const SizedBox(width: TastySpacing.stackSm),
-                          RestaurantLogoBadge(
-                            restaurantId: _r.id,
-                            restaurantName: _r.name,
-                            size: 48,
                           ),
                         ],
                       ),

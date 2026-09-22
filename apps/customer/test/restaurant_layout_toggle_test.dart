@@ -1,4 +1,5 @@
 import 'package:customer/models/restaurant.dart';
+import 'package:customer/screens/customer/explore_categories_screen.dart';
 import 'package:customer/screens/customer/immersive_home_screen.dart';
 import 'package:customer/state/app_state.dart';
 import 'package:customer/widgets/tasty_brand_logos.dart';
@@ -101,6 +102,29 @@ void main() {
     await tester.tap(option('List view'));
     await tester.pump();
     expect(AppState.instance.restaurantLayout, RestaurantListLayout.list);
+  });
+
+  testWidgets('the Explore grid follows the same preference', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    AppState.instance.setRestaurantLayout(RestaurantListLayout.card);
+    await tester.pumpWidget(
+      const MaterialApp(home: ExploreCategoriesScreen()),
+    );
+    await tester.pump();
+    expect(find.byType(SliverGrid), findsOneWidget);
+
+    // Switching to the list view swaps the grid for rows, here too.
+    await tester.tap(
+      find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.label == 'List view',
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(SliverGrid), findsNothing);
+    expect(find.byType(SliverList), findsOneWidget);
+    expect(find.text('Burgers'), findsWidgets);
   });
 
   testWidgets('every restaurant keeps its own logo in both views', (

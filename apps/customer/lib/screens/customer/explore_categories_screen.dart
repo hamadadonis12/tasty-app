@@ -1,6 +1,8 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
+import '../../state/app_state.dart';
+import '../../widgets/browse_layout_toggle.dart';
 import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
 
@@ -105,35 +107,170 @@ class ExploreCategoriesScreen extends StatelessWidget {
               TastySpacing.stackMd,
             ),
             sliver: SliverToBoxAdapter(
-              child: Text(
-                'Browse 41 cuisines from Kinshasa & Brazzaville',
-                style: text.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
+              // The blurb and the view switch share a line, wrapping rather
+              // than colliding once the type is large.
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: TastySpacing.stackSm,
+                runSpacing: TastySpacing.stackSm,
+                children: [
+                  Text(
+                    'Browse 41 cuisines from Kinshasa & Brazzaville',
+                    style: text.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const BrowseLayoutToggle(),
+                ],
               ),
             ),
           ),
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: TastySpacing.marginPage,
-            ),
-            sliver: SliverGrid(
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisSpacing: TastySpacing.gutterCard,
-                crossAxisSpacing: TastySpacing.gutterCard,
-                childAspectRatio: 0.95,
-              ),
-              delegate: SliverChildBuilderDelegate(
-                (_, i) => _items[i],
-                childCount: _items.length,
-              ),
-            ),
+          // The same preference the restaurant listing follows: two tiles a
+          // row when browsing by picture, one compact row each when the
+          // customer would rather scan names.
+          ListenableBuilder(
+            listenable: AppState.instance,
+            builder: (context, _) {
+              final asCards =
+                  AppState.instance.restaurantLayout ==
+                  RestaurantListLayout.card;
+              return SliverPadding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: TastySpacing.marginPage,
+                ),
+                sliver: asCards
+                    ? SliverGrid(
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 2,
+                              mainAxisSpacing: TastySpacing.gutterCard,
+                              crossAxisSpacing: TastySpacing.gutterCard,
+                              childAspectRatio: 0.95,
+                            ),
+                        delegate: SliverChildBuilderDelegate(
+                          (_, i) => _items[i],
+                          childCount: _items.length,
+                        ),
+                      )
+                    : SliverList(
+                        delegate: SliverChildBuilderDelegate(
+                          (_, i) => Padding(
+                            padding: const EdgeInsets.only(
+                              bottom: TastySpacing.stackMd,
+                            ),
+                            child: _CategoryRow(item: _items[i]),
+                          ),
+                          childCount: _items.length,
+                        ),
+                      ),
+              );
+            },
           ),
           const SliverToBoxAdapter(
             child: SizedBox(height: TastySpacing.sectionGap),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// One cuisine per row — the compact counterpart to the picture tile.
+///
+/// Same thumbnail, same destination; the name leads instead of sitting over
+/// the photograph, so a long list can be scanned by reading rather than
+/// looking.
+class _CategoryRow extends StatelessWidget {
+  const _CategoryRow({required this.item});
+  final _CategoryItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return Material(
+      color: scheme.surfaceContainerLowest,
+      borderRadius: TastyRadii.xlRadius,
+      child: InkWell(
+        borderRadius: TastyRadii.xlRadius,
+        onTap: () => item.open(context),
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: TastyRadii.lgRadius,
+                child: SizedBox(
+                  width: 64,
+                  height: 64,
+                  child: TastyFoodImage(
+                    path: item.image,
+                    fit: BoxFit.cover,
+                    errorBuilder: _imageFallback,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            item.name,
+                            style: text.titleSmall,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (item.trending) ...[
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: scheme.primaryContainer.withValues(
+                                  alpha: 0.9,
+                                ),
+                                borderRadius: TastyRadii.fullRadius,
+                              ),
+                              child: Text(
+                                'Trending',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.labelSmall?.copyWith(
+                                  color: scheme.onPrimaryContainer,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      item.subtitle,
+                      style: text.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -153,6 +290,20 @@ class _CategoryItem extends StatelessWidget {
   final String tag;
   final bool trending;
 
+  /// Opens the cuisine. Filters the catalogue by tag; with no match it falls
+  /// back to the first restaurant rather than always Shawar’Mama.
+  void open(BuildContext context) {
+    HapticFeedback.selectionClick();
+    final matches = RestaurantCatalog.forTag(tag);
+    final target =
+        matches.isEmpty ? RestaurantCatalog.all.first : matches.first;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => RestaurantDetailScreen(restaurant: target),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -162,20 +313,7 @@ class _CategoryItem extends StatelessWidget {
       borderRadius: TastyRadii.xlRadius,
       child: InkWell(
         borderRadius: TastyRadii.xlRadius,
-        onTap: () {
-          HapticFeedback.selectionClick();
-          // Filter the catalog by tag; if there's no match, fall back to
-          // the first restaurant rather than always Shawar’Mama.
-          final matches = RestaurantCatalog.forTag(tag);
-          final target = matches.isEmpty
-              ? RestaurantCatalog.all.first
-              : matches.first;
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => RestaurantDetailScreen(restaurant: target),
-            ),
-          );
-        },
+        onTap: () => open(context),
         child: ClipRRect(
           borderRadius: TastyRadii.xlRadius,
           child: Stack(

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../widgets/demo_mode.dart';
 
+import '../../widgets/browse_layout_toggle.dart';
 import '../../widgets/tasty_brand_logos.dart';
 import '../../widgets/tasty_density.dart';
 import '../../widgets/tasty_food_image.dart';
@@ -150,7 +151,7 @@ class ImmersiveHomeScreen extends StatelessWidget {
           SliverToBoxAdapter(
             child: _SectionHeader(
               title: 'All Restaurants',
-              trailing: const _LayoutToggle(),
+              trailing: const BrowseLayoutToggle(),
               onSeeAll: () => Navigator.of(context).push(
                 MaterialPageRoute(
                   builder: (_) => const ExploreCategoriesScreen(),
@@ -457,83 +458,6 @@ class _PromoItem {
   final String image;
   final bool featured;
   final List<String> tags;
-}
-
-/// Card / list switch for the restaurant listing, sat beside its heading.
-///
-/// Two 44px targets in one rounded track, the active one filled — the
-/// customer can see which view they are in without reading a label.
-class _LayoutToggle extends StatelessWidget {
-  const _LayoutToggle();
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return ListenableBuilder(
-      listenable: AppState.instance,
-      builder: (context, _) {
-        final current = AppState.instance.restaurantLayout;
-        Widget option(
-          RestaurantListLayout layout,
-          IconData icon,
-          String label,
-        ) {
-          final selected = current == layout;
-          return Semantics(
-            button: true,
-            selected: selected,
-            label: label,
-            child: InkWell(
-              borderRadius: TastyRadii.mdRadius,
-              onTap: () {
-                HapticFeedback.selectionClick();
-                AppState.instance.setRestaurantLayout(layout);
-              },
-              child: Container(
-                constraints: const BoxConstraints(
-                  minWidth: 44,
-                  minHeight: 44,
-                ),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: selected ? scheme.primary : Colors.transparent,
-                  borderRadius: TastyRadii.mdRadius,
-                ),
-                child: Icon(
-                  icon,
-                  size: 20,
-                  color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-          );
-        }
-
-        return Container(
-          padding: const EdgeInsets.all(3),
-          decoration: BoxDecoration(
-            color: scheme.surfaceContainerHigh,
-            borderRadius: TastyRadii.lgRadius,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              option(
-                RestaurantListLayout.card,
-                Icons.crop_square_rounded,
-                'Card view',
-              ),
-              option(
-                RestaurantListLayout.list,
-                Icons.format_list_bulleted_rounded,
-                'List view',
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
 }
 
 class _SectionHeader extends StatelessWidget {
