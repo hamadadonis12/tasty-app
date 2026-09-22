@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Application\Dispatch;
 
+use App\Application\Orders\OrderStateMachine;
 use App\Application\Realtime\EventBus;
 use App\Domain\Deliveries\DeliveryStage;
+use App\Domain\Orders\OrderStatus;
 use App\Domain\Providers\H3Index;
 use App\Domain\Providers\RouteEstimator;
 use App\Domain\Shared\ErrorCode;
@@ -35,6 +37,7 @@ final class OfferAcceptance
         private readonly DriverEligibility $eligibility,
         private readonly DispatchService $dispatch,
         private readonly EventBus $events,
+        private readonly OrderStateMachine $orders,
     ) {}
 
     public function accept(DispatchOffer $offer, Driver $driver): Delivery
@@ -206,6 +209,16 @@ final class OfferAcceptance
 
         // The driver is now working, so they drop out of the fairness queue.
         $driver->forceFill(['idle_since' => null])->save();
+
+        /*
+         * The order moves with the assignment.
+         *
+         * Without this the restaurant's board would still read Ready while a
+         * driver was already on their way to collect it.
+         */
+        if ($delivery->order->status->canTransitionTo(OrderStatus::Dispatched)) {
+            $this->orders->transition($delivery->order, OrderStatus::Dispatched);
+        }
 
         DeliveryEvent::create([
             'delivery_id' => $delivery->id,

@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Application\Deliveries;
 
 use App\Application\Audit\AuditLogger;
+use App\Application\Orders\OrderStateMachine;
 use App\Application\Realtime\EventBus;
 use App\Domain\Deliveries\DeliveryStage;
+use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Models\Delivery;
@@ -28,6 +30,7 @@ final class DeliveryStateMachine
     public function __construct(
         private readonly AuditLogger $audit,
         private readonly EventBus $events,
+        private readonly OrderStateMachine $orders,
     ) {}
 
     /**
@@ -66,6 +69,7 @@ final class DeliveryStateMachine
 
             $this->apply($delivery, $to);
             $this->record($delivery, $from, $to, 'driver', $driver->id);
+            $this->syncOrder($delivery, $to);
             $this->events->deliveryStageChanged($delivery, $from->value, $to->value);
 
             return $delivery->fresh();
@@ -99,6 +103,7 @@ final class DeliveryStateMachine
 
             $this->apply($delivery, DeliveryStage::Delivered);
             $this->record($delivery, $from, DeliveryStage::Delivered, 'driver', $driver->id);
+            $this->syncOrder($delivery, DeliveryStage::Delivered);
             $this->events->deliveryStageChanged($delivery, $from->value, DeliveryStage::Delivered->value);
 
             // Back in the queue for the next order.
@@ -223,6 +228,41 @@ final class DeliveryStateMachine
 
             return $replacement;
         });
+    }
+
+    /**
+     * Keep the order in step with the delivery.
+     *
+     * The two are separate records - the kitchen owns one, the road owns the
+     * other - but they describe the same job, and letting them drift means the
+     * restaurant's screen still says Ready while the food is in the customer's
+     * hands. That is exactly what happened before this existed: the delivery
+     * reached Delivered and the order never moved off Ready.
+     *
+     * Only forward moves are attempted, and an illegal one is ignored rather
+     * than thrown: the delivery has already happened, and refusing to record
+     * it because the order was in an unexpected state would lose the fact that
+     * matters most.
+     */
+    private function syncOrder(Delivery $delivery, DeliveryStage $stage): void
+    {
+        $target = match ($stage) {
+            DeliveryStage::PickedUp => OrderStatus::PickedUp,
+            DeliveryStage::Delivered => OrderStatus::Delivered,
+            default => null,
+        };
+
+        if ($target === null) {
+            return;
+        }
+
+        $order = $delivery->order;
+
+        if (! $order->status->canTransitionTo($target)) {
+            return;
+        }
+
+        $this->orders->transition($order, $target);
     }
 
     private function apply(Delivery $delivery, DeliveryStage $to): void
