@@ -44,6 +44,47 @@ services:
       timeout: 5s
       retries: 10
 
+  api:
+    build:
+      context: ./apps/api
+    container_name: tastylife-api
+    entrypoint: ["/app/docker-entrypoint.sh"]
+    command: ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000"]
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "true"
+      APP_KEY: ${APP_KEY:-}
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_DATABASE: tastylife
+      DB_USERNAME: tastylife
+      DB_PASSWORD: tastylife_local_dev
+      # The schema stores naive UTC in timestamp columns, so a session on any
+      # other zone makes every now() comparison wrong by the offset.
+      DB_TIMEZONE: UTC
+      REDIS_CLIENT: predis
+      REDIS_HOST: redis
+      # Built into the image at a known path rather than auto-detected.
+      H3_LIBRARY_PATH: /usr/local/lib/libh3.so
+      DEMO_ENDPOINTS_ENABLED: "true"
+      DEMO_SEED_ON_BOOT: "${DEMO_SEED_ON_BOOT:-false}"
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      # Asks the application whether dispatch actually works, rather than
+      # whether a port is open.
+      test: ["CMD", "php", "artisan", "dispatch:check"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
 volumes:
   postgres-data:
   redis-data:

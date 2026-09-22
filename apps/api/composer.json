@@ -7,6 +7,7 @@
     "license": "MIT",
     "require": {
         "php": "^8.3",
+        "dedoc/scramble": "^0.13.45",
         "foysal50x/h3-php": "^1.1",
         "laravel/framework": "^13.8",
         "laravel/sanctum": "^4.3",

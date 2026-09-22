@@ -1,0 +1,169 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    name: API — lint, migrate, test
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: tastylife_test
+          POSTGRES_USER: tastylife
+          POSTGRES_PASSWORD: tastylife_local_dev
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U tastylife"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+
+      redis:
+        image: redis:8-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+
+    defaults:
+      run:
+        working-directory: apps/api
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # H3 is built from source rather than taken from the bundled binary, so
+      # CI exercises the same library the container image ships.
+      - name: Build and install H3
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch v4.2.1 https://github.com/uber/h3.git /tmp/h3
+          cmake -S /tmp/h3 -B /tmp/h3/build \
+            -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
+            -DBUILD_TESTING=OFF -DENABLE_FORMAT=OFF -DENABLE_LINTING=OFF
+          cmake --build /tmp/h3/build -j"$(nproc)"
+          sudo cmake --install /tmp/h3/build
+          sudo ldconfig
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: ffi, pdo_pgsql, pgsql, redis, zip, bcmath
+          # Without this, FFI is permitted under CLI and blocked under every
+          # web SAPI - which lets a green build ship an API that answers 503
+          # to every dispatch request.
+          ini-values: ffi.enable=1
+          coverage: none
+
+      - name: Cache composer
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache
+          key: ${{ runner.os }}-composer-${{ hashFiles('apps/api/composer.lock') }}
+
+      - run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      # Runs before the tests, so a configuration problem is reported as
+      # itself rather than as forty confusing test failures.
+      - name: Dispatch readiness
+        env:
+          DB_HOST: 127.0.0.1
+          DB_DATABASE: tastylife_test
+          H3_LIBRARY_PATH: /usr/local/lib/libh3.so
+        run: php artisan dispatch:check
+
+      - name: Formatting
+        run: ./vendor/bin/pint --test
+
+      - name: Migrations apply cleanly
+        env:
+          DB_HOST: 127.0.0.1
+          DB_DATABASE: tastylife_test
+        run: php artisan migrate --force
+
+      - name: Tests
+        env:
+          H3_LIBRARY_PATH: /usr/local/lib/libh3.so
+        run: php artisan test
+
+      - name: OpenAPI document is current
+        run: |
+          php artisan scramble:export
+          git diff --exit-code api.json || {
+            echo "api.json is stale. Run: php artisan scramble:export"
+            exit 1
+          }
+
+  driver:
+    name: Driver app — analyze and test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/driver
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.7'
+          channel: stable
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+  customer:
+    name: Customer app — the freeze, enforced
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/customer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.7'
+          channel: stable
+      - run: flutter pub get
+      # The Customer app is frozen and demo-ready. This job is what makes that
+      # a guarantee rather than an intention: work on the other products cannot
+      # quietly regress it.
+      - run: flutter analyze
+      - run: flutter test
+
+  web:
+    name: Portals — lint and type-check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Admin portal
+        working-directory: apps/admin
+        run: |
+          npm ci || npm install
+          npx tsc --noEmit
+          npx eslint .
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
