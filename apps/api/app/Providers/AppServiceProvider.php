@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Domain\Providers\H3Index;
+use App\Domain\Providers\PhoneMasker;
 use App\Domain\Providers\RouteEstimator;
 use App\Infrastructure\Dispatch\FfiH3Index;
 use App\Infrastructure\Dispatch\H3GridRouteEstimator;
 use App\Infrastructure\Dispatch\UnavailableH3Index;
+use App\Infrastructure\Providers\NullPhoneMasker;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -39,6 +41,13 @@ class AppServiceProvider extends ServiceProvider
             RouteEstimator::class,
             fn ($app): RouteEstimator => new H3GridRouteEstimator($app->make(H3Index::class)),
         );
+
+        /*
+         * No masking provider for the demo. NullPhoneMasker returns no number
+         * rather than the real one, so a restaurant is never quietly handed a
+         * driver's personal phone when the proxy is unavailable.
+         */
+        $this->app->singleton(PhoneMasker::class, fn (): PhoneMasker => new NullPhoneMasker);
     }
 
     public function boot(): void

@@ -1,0 +1,489 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Api\Owner;
+
+use App\Application\Dispatch\DispatchService;
+use App\Application\Dispatch\OfferAcceptance;
+use App\Domain\Menus\Availability;
+use App\Domain\Orders\OrderStatus;
+use App\Models\Branch;
+use App\Models\BranchHour;
+use App\Models\Driver;
+use App\Models\MenuCategory;
+use App\Models\MenuItem;
+use App\Models\Order;
+use App\Models\Restaurant;
+use App\Models\RestaurantUser;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
+
+final class OwnerEndpointTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $owner;
+
+    private Restaurant $burgerLab;
+
+    private Branch $gombe;
+
+    private Branch $limete;
+
+    private User $rivalOwner;
+
+    private Branch $rivalBranch;
+
+    private MenuItem $burger;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seedRoles();
+        Carbon::setTestNow(Carbon::parse('2026-09-21 09:00:00', 'UTC')); // Monday, open
+
+        $this->burgerLab = Restaurant::factory()->create(['name' => 'Burger Lab']);
+        $this->gombe = $this->branch($this->burgerLab, 'Gombe');
+        $this->limete = $this->branch($this->burgerLab, 'Limete', limete: true);
+
+        $this->owner = User::factory()->owner()->create();
+        RestaurantUser::create([
+            'restaurant_id' => $this->burgerLab->id, 'user_id' => $this->owner->id, 'role' => 'owner',
+        ]);
+
+        $category = MenuCategory::factory()->create(['restaurant_id' => $this->burgerLab->id, 'name' => 'Burgers']);
+        $this->burger = MenuItem::factory()->create([
+            'menu_category_id' => $category->id, 'name' => 'Lab Classic', 'price_centimes' => 850000,
+        ]);
+
+        $rival = Restaurant::factory()->create(['name' => "Shawar'Mama"]);
+        $this->rivalBranch = $this->branch($rival, 'Bandal');
+        $this->rivalOwner = User::factory()->owner()->create();
+        RestaurantUser::create([
+            'restaurant_id' => $rival->id, 'user_id' => $this->rivalOwner->id, 'role' => 'owner',
+        ]);
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    private function branch(Restaurant $restaurant, string $name, bool $limete = false): Branch
+    {
+        $factory = $limete ? Branch::factory()->inLimete() : Branch::factory();
+        $branch = $factory->create(['restaurant_id' => $restaurant->id, 'name' => $name]);
+
+        foreach (range(0, 6) as $weekday) {
+            BranchHour::factory()->on($weekday, '08:00:00', '22:00:00')->create(['branch_id' => $branch->id]);
+        }
+
+        return $branch->fresh();
+    }
+
+    private function asOwner(): self
+    {
+        $this->actingAs($this->owner);
+
+        return $this;
+    }
+
+    // --- Scoping ------------------------------------------------------------
+
+    #[Test]
+    public function an_owner_cannot_read_a_rival_branch_through_any_endpoint(): void
+    {
+        $id = $this->rivalBranch->public_id;
+
+        foreach ([
+            "/api/v1/owner/branches/{$id}",
+            "/api/v1/owner/branches/{$id}/dashboard",
+            "/api/v1/owner/branches/{$id}/orders",
+            "/api/v1/owner/branches/{$id}/menu",
+            "/api/v1/owner/branches/{$id}/hours",
+            "/api/v1/owner/branches/{$id}/reports",
+        ] as $path) {
+            $this->asOwner()->getJson($path)
+                ->assertStatus(404, "Expected {$path} to be invisible to another owner")
+                ->assertJsonPath('error.code', 'NOT_FOUND');
+        }
+    }
+
+    #[Test]
+    public function an_owner_cannot_write_to_a_rival_branch(): void
+    {
+        $id = $this->rivalBranch->public_id;
+
+        $this->asOwner()->postJson("/api/v1/owner/branches/{$id}/menu/categories", ['name' => 'Injected'])
+            ->assertStatus(404);
+
+        $this->asOwner()->postJson("/api/v1/owner/branches/{$id}/closures", ['reason' => 'Injected'])
+            ->assertStatus(404);
+
+        $this->assertSame(0, MenuCategory::where('name', 'Injected')->count());
+    }
+
+    #[Test]
+    public function combined_reporting_is_read_only(): void
+    {
+        // Reads accept "all".
+        $this->asOwner()->getJson('/api/v1/owner/branches/all/dashboard')
+            ->assertOk()->assertJsonPath('data.read_only', true);
+        $this->asOwner()->getJson('/api/v1/owner/branches/all/reports')
+            ->assertOk()->assertJsonPath('data.read_only', true);
+
+        // Writes refuse it, on the server, rather than trusting the portal to
+        // have hidden the controls.
+        $this->asOwner()->postJson('/api/v1/owner/branches/all/menu/categories', ['name' => 'Everywhere'])
+            ->assertStatus(403)
+            ->assertJsonPath('error.code', 'BRANCH_NOT_ACCESSIBLE');
+
+        $this->asOwner()->putJson('/api/v1/owner/branches/all/hours', ['hours' => []])
+            ->assertStatus(403);
+
+        $this->assertSame(0, MenuCategory::where('name', 'Everywhere')->count());
+    }
+
+    #[Test]
+    public function staff_scoped_to_one_branch_cannot_reach_the_other(): void
+    {
+        $staff = User::factory()->staff()->create();
+        $membership = RestaurantUser::create([
+            'restaurant_id' => $this->burgerLab->id, 'user_id' => $staff->id, 'role' => 'staff',
+        ]);
+        $membership->branches()->attach($this->gombe->id);
+
+        $this->actingAs($staff)
+            ->getJson("/api/v1/owner/branches/{$this->gombe->public_id}/menu")->assertOk();
+
+        $this->actingAs($staff)
+            ->getJson("/api/v1/owner/branches/{$this->limete->public_id}/menu")->assertStatus(404);
+    }
+
+    #[Test]
+    public function staff_may_mark_stock_but_not_change_a_price(): void
+    {
+        $staff = User::factory()->staff()->create();
+        RestaurantUser::create([
+            'restaurant_id' => $this->burgerLab->id, 'user_id' => $staff->id, 'role' => 'staff',
+        ]);
+
+        // A kitchen decision during service.
+        $this->actingAs($staff)->patchJson(
+            "/api/v1/owner/branches/{$this->gombe->public_id}/menu/items/{$this->burger->public_id}/availability",
+            ['availability' => Availability::OutOfStockUntilOpen->value],
+        )->assertOk();
+
+        // Not a kitchen decision.
+        $this->actingAs($staff)->patchJson(
+            "/api/v1/owner/branches/{$this->gombe->public_id}/menu/items/{$this->burger->public_id}",
+            ['price_centimes' => 1],
+        )->assertStatus(403)->assertJsonPath('error.code', 'FORBIDDEN');
+
+        $this->assertSame(850000, $this->burger->fresh()->price_centimes);
+    }
+
+    // --- Menu and availability ---------------------------------------------
+
+    #[Test]
+    public function an_owner_edits_a_price_and_the_change_is_saved(): void
+    {
+        $this->asOwner()->patchJson(
+            "/api/v1/owner/branches/{$this->gombe->public_id}/menu/items/{$this->burger->public_id}",
+            ['price_centimes' => 950000],
+        )->assertOk()->assertJsonPath('data.price_centimes', 950000);
+
+        $this->assertSame(950000, $this->burger->fresh()->price_centimes);
+    }
+
+    #[Test]
+    public function marking_an_item_out_of_stock_holds_it_until_the_next_opening(): void
+    {
+        // 20:00 local, mid-service.
+        Carbon::setTestNow(Carbon::parse('2026-09-21 19:00:00', 'UTC'));
+
+        $response = $this->asOwner()->patchJson(
+            "/api/v1/owner/branches/{$this->gombe->public_id}/menu/items/{$this->burger->public_id}/availability",
+            ['availability' => Availability::OutOfStockUntilOpen->value],
+        )->assertOk();
+
+        $response->assertJsonPath('data.is_orderable', false)
+            ->assertJsonPath('data.availability_label', 'Out of stock until next opening')
+            // Reversible, which is what makes the immediate save safe to Undo.
+            ->assertJsonPath('data.reversible', true);
+
+        // Tomorrow at 08:00 local, not the instant it was set.
+        $this->assertSame(
+            '2026-09-22T07:00:00+00:00',
+            $response->json('data.out_of_stock_until')
+        );
+    }
+
+    #[Test]
+    public function availability_is_per_branch(): void
+    {
+        $this->asOwner()->patchJson(
+            "/api/v1/owner/branches/{$this->gombe->public_id}/menu/items/{$this->burger->public_id}/availability",
+            ['availability' => Availability::OutOfStockUntilOpen->value],
+        )->assertOk();
+
+        $gombe = $this->asOwner()->getJson("/api/v1/owner/branches/{$this->gombe->public_id}/menu")
+            ->json('data.categories.0.items.0');
+        $limete = $this->asOwner()->getJson("/api/v1/owner/branches/{$this->limete->public_id}/menu")
+            ->json('data.categories.0.items.0');
+
+        $this->assertFalse($gombe['is_orderable']);
+        $this->assertTrue($limete['is_orderable']);
+    }
+
+    #[Test]
+    public function inventory_and_low_stock_are_reported(): void
+    {
+        $this->asOwner()->patchJson(
+            "/api/v1/owner/branches/{$this->gombe->public_id}/menu/items/{$this->burger->public_id}/inventory",
+            ['stock_count' => 2, 'low_stock_threshold' => 5],
+        )->assertOk()->assertJsonPath('data.is_low_stock', true);
+
+        $this->asOwner()->getJson("/api/v1/owner/branches/{$this->gombe->public_id}/dashboard")
+            ->assertOk()
+            ->assertJsonPath('data.alerts.0.type', 'low_stock');
+    }
+
+    #[Test]
+    public function menu_writes_are_validated(): void
+    {
+        $this->asOwner()->patchJson(
+            "/api/v1/owner/branches/{$this->gombe->public_id}/menu/items/{$this->burger->public_id}",
+            ['price_centimes' => -5],
+        )->assertStatus(422)->assertJsonPath('error.code', 'VALIDATION_FAILED');
+    }
+
+    #[Test]
+    public function a_category_cannot_be_moved_into_another_restaurant(): void
+    {
+        $category = MenuCategory::where('restaurant_id', $this->burgerLab->id)->first();
+        $rivalRestaurantId = $this->rivalBranch->restaurant_id;
+
+        $this->asOwner()->patchJson(
+            "/api/v1/owner/branches/{$this->gombe->public_id}/menu/categories/{$category->public_id}",
+            ['name' => 'Renamed', 'restaurant_id' => $rivalRestaurantId],
+        )->assertOk();
+
+        // The name changed; the ownership did not.
+        $this->assertSame('Renamed', $category->fresh()->name);
+        $this->assertSame($this->burgerLab->id, $category->fresh()->restaurant_id);
+    }
+
+    // --- Orders and the driver panel ---------------------------------------
+
+    #[Test]
+    public function the_kitchen_moves_its_own_stages_only(): void
+    {
+        $order = Order::factory()->create(['branch_id' => $this->gombe->id]);
+
+        foreach (['accepted', 'preparing', 'ready'] as $stage) {
+            $this->asOwner()->postJson("/api/v1/owner/orders/{$order->public_id}/stage", ['to_status' => $stage])
+                ->assertOk()->assertJsonPath('data.status', $stage);
+        }
+
+        // Not offered by validation at all - a branch able to set these could
+        // close out food that never left the counter.
+        foreach (['dispatched', 'picked_up', 'delivered'] as $forbidden) {
+            $this->asOwner()->postJson("/api/v1/owner/orders/{$order->public_id}/stage", ['to_status' => $forbidden])
+                ->assertStatus(422);
+        }
+
+        $this->assertSame(OrderStatus::Ready, $order->fresh()->status);
+    }
+
+    #[Test]
+    public function cancelling_an_order_requires_a_reason(): void
+    {
+        $order = Order::factory()->create(['branch_id' => $this->gombe->id]);
+
+        $this->asOwner()->postJson("/api/v1/owner/orders/{$order->public_id}/stage", ['to_status' => 'cancelled'])
+            ->assertStatus(422)->assertJsonPath('error.code', 'VALIDATION_FAILED');
+
+        $this->asOwner()->postJson("/api/v1/owner/orders/{$order->public_id}/stage", [
+            'to_status' => 'cancelled', 'reason' => 'Kitchen fire',
+        ])->assertOk();
+
+        $this->assertSame('Kitchen fire', $order->fresh()->cancellation_reason);
+    }
+
+    #[Test]
+    public function no_driver_is_shown_before_assignment(): void
+    {
+        $order = Order::factory()->ready()->create(['branch_id' => $this->gombe->id]);
+
+        $this->asOwner()->getJson("/api/v1/owner/orders/{$order->public_id}")
+            ->assertOk()->assertJsonPath('data.driver', null);
+    }
+
+    #[Test]
+    public function the_assigned_driver_is_shown_with_only_the_permitted_facts(): void
+    {
+        $order = Order::factory()->ready()->create(['branch_id' => $this->gombe->id]);
+        $driver = Driver::factory()->readyInGombe()->create();
+        $driver->user->forceFill(['name' => 'Patrick Mulumba', 'phone' => '+243900111222'])->save();
+
+        $delivery = app(DispatchService::class)->dispatch($order);
+        app(OfferAcceptance::class)->accept($delivery->offers()->sole(), $driver);
+
+        $response = $this->asOwner()->getJson("/api/v1/owner/orders/{$order->public_id}")->assertOk();
+        $panel = $response->json('data.driver');
+
+        // Enough to greet the person at the counter.
+        $this->assertSame('Patrick M.', $panel['display_name']);
+        $this->assertSame('moto', $panel['vehicle_type']);
+        $this->assertNotNull($panel['vehicle_plate']);
+        $this->assertNotNull($panel['pickup_eta_at']);
+        $this->assertSame('assigned', $panel['stage']);
+
+        // And nothing more. No phone number, no full surname, no identifier
+        // the restaurant could use to look the driver up elsewhere.
+        $body = $response->getContent();
+        $this->assertStringNotContainsString('+243900111222', $body);
+        $this->assertStringNotContainsString('Mulumba', $body);
+        $this->assertStringNotContainsString($driver->public_id, $body);
+        $this->assertStringNotContainsString($driver->currentLocation->h3_cell, $body);
+
+        // Masking is not configured, so the panel says so rather than falling
+        // back to the real number.
+        $this->assertFalse($panel['contact']['available']);
+        $this->assertSame('masking_not_configured', $panel['contact']['reason']);
+    }
+
+    #[Test]
+    public function there_is_no_endpoint_for_a_restaurant_to_browse_or_assign_drivers(): void
+    {
+        $driver = Driver::factory()->readyInGombe()->create();
+
+        foreach ([
+            '/api/v1/owner/drivers',
+            '/api/v1/owner/branches/'.$this->gombe->public_id.'/drivers',
+        ] as $path) {
+            $this->asOwner()->getJson($path)->assertStatus(404);
+        }
+
+        // And the admin surface is closed to them too.
+        $this->asOwner()->getJson('/api/v1/driver/profile')->assertStatus(403);
+        $this->assertNotNull($driver->id);
+    }
+
+    // --- Hours and closures -------------------------------------------------
+
+    #[Test]
+    public function an_owner_replaces_the_weekly_schedule(): void
+    {
+        $this->asOwner()->putJson("/api/v1/owner/branches/{$this->gombe->public_id}/hours", [
+            'hours' => [
+                ['weekday' => 0, 'opens_at' => '11:00', 'closes_at' => '15:00'],
+                ['weekday' => 0, 'opens_at' => '18:00', 'closes_at' => '23:00'],
+            ],
+        ])->assertOk()->assertJsonCount(2, 'data.hours');
+
+        // Replacement rather than merge: a schedule is read as one thing, and
+        // partial updates leave a branch half on the old hours.
+        $this->assertSame(2, $this->gombe->hours()->count());
+    }
+
+    #[Test]
+    public function a_temporary_closure_shuts_the_branch_and_can_be_ended(): void
+    {
+        $created = $this->asOwner()->postJson("/api/v1/owner/branches/{$this->gombe->public_id}/closures", [
+            'reason' => 'Power cut',
+            'ends_at' => now()->addHours(3)->toIso8601String(),
+        ])->assertStatus(201);
+
+        $this->assertFalse($created->json('data.branch.is_open'));
+
+        $closureId = $created->json('data.id');
+
+        $this->asOwner()->postJson("/api/v1/owner/branches/{$this->gombe->public_id}/closures/{$closureId}/end")
+            ->assertOk()->assertJsonPath('data.is_open', true);
+    }
+
+    // --- Staff ---------------------------------------------------------------
+
+    #[Test]
+    public function an_owner_adds_staff_but_cannot_mint_owners_or_administrators(): void
+    {
+        $this->asOwner()->postJson("/api/v1/owner/restaurants/{$this->burgerLab->public_id}/staff", [
+            'name' => 'Kitchen Lead',
+            'email' => 'lead@burgerlab.test',
+            'role' => 'staff',
+            'branch_ids' => [$this->gombe->public_id],
+        ])->assertStatus(201);
+
+        $this->assertTrue(User::where('email', 'lead@burgerlab.test')->first()->hasRole('restaurant_staff'));
+
+        // An owner creating an owner would let them grant access they were
+        // never given; creating an administrator would be straight escalation.
+        foreach (['owner', 'tastylife_admin'] as $escalation) {
+            $this->asOwner()->postJson("/api/v1/owner/restaurants/{$this->burgerLab->public_id}/staff", [
+                'name' => 'Escalated', 'email' => "{$escalation}@burgerlab.test", 'role' => $escalation,
+            ])->assertStatus(422);
+        }
+
+        $this->assertSame(0, User::where('name', 'Escalated')->count());
+    }
+
+    #[Test]
+    public function staff_cannot_be_scoped_to_another_restaurants_branch(): void
+    {
+        $this->asOwner()->postJson("/api/v1/owner/restaurants/{$this->burgerLab->public_id}/staff", [
+            'name' => 'Sneaky', 'email' => 'sneaky@burgerlab.test', 'role' => 'staff',
+            'branch_ids' => [$this->rivalBranch->public_id],
+        ])->assertStatus(404);
+
+        $this->assertSame(0, User::where('email', 'sneaky@burgerlab.test')->count());
+    }
+
+    #[Test]
+    public function an_owner_cannot_manage_another_restaurants_staff(): void
+    {
+        $rivalRestaurant = Restaurant::where('name', "Shawar'Mama")->first();
+
+        $this->asOwner()->getJson("/api/v1/owner/restaurants/{$rivalRestaurant->public_id}/staff")
+            ->assertStatus(404);
+    }
+
+    // --- Reporting -----------------------------------------------------------
+
+    #[Test]
+    public function reports_cover_a_single_branch_or_all_of_them(): void
+    {
+        Order::factory()->create([
+            'branch_id' => $this->gombe->id, 'status' => OrderStatus::Delivered,
+            'delivered_at' => now(), 'total_centimes' => 1100000,
+        ]);
+        Order::factory()->create([
+            'branch_id' => $this->limete->id, 'status' => OrderStatus::Delivered,
+            'delivered_at' => now(), 'total_centimes' => 900000,
+        ]);
+
+        $single = $this->asOwner()->getJson("/api/v1/owner/branches/{$this->gombe->public_id}/reports")->assertOk();
+        $this->assertSame(1100000, $single->json('data.revenue_centimes'));
+
+        $combined = $this->asOwner()->getJson('/api/v1/owner/branches/all/reports')->assertOk();
+        $this->assertSame(2000000, $combined->json('data.revenue_centimes'));
+        $this->assertCount(2, $combined->json('data.by_branch'));
+    }
+
+    #[Test]
+    public function an_empty_reporting_period_does_not_divide_by_zero(): void
+    {
+        $report = $this->asOwner()->getJson(
+            "/api/v1/owner/branches/{$this->gombe->public_id}/reports?from=2020-01-01&to=2020-01-31"
+        )->assertOk();
+
+        $this->assertSame(0, $report->json('data.orders_delivered'));
+        $this->assertSame(0, $report->json('data.average_order_centimes'));
+    }
+}

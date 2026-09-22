@@ -7,7 +7,12 @@ use App\Http\Api\V1\Driver\DriverDeliveryController;
 use App\Http\Api\V1\Driver\DriverEarningsController;
 use App\Http\Api\V1\Driver\DriverOfferController;
 use App\Http\Api\V1\Driver\DriverProfileController;
+use App\Http\Api\V1\Owner\BranchController as OwnerBranchController;
+use App\Http\Api\V1\Owner\MenuController as OwnerMenuController;
+use App\Http\Api\V1\Owner\OrderController as OwnerOrderController;
+use App\Http\Api\V1\Owner\ReportController as OwnerReportController;
 use App\Http\Api\V1\Owner\RestaurantController as OwnerRestaurantController;
+use App\Http\Api\V1\Owner\StaffController as OwnerStaffController;
 use App\Http\Api\V1\System\HealthController;
 use Illuminate\Support\Facades\Route;
 
@@ -86,5 +91,62 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::get('restaurants', [OwnerRestaurantController::class, 'index'])->name('restaurants.index');
         Route::get('branches/{branch}', [OwnerRestaurantController::class, 'showBranch'])
             ->whereUuid('branch')->name('branches.show');
+
+        /*
+         * {branch} accepts a uuid or the literal "all".
+         *
+         * "all" is combined reporting and is read-only: the read endpoints
+         * honour it, and every write refuses it server-side rather than
+         * trusting the portal to have hidden the controls.
+         */
+        $branchScope = 'branch';
+        $scopePattern = '[0-9a-fA-F-]{36}|all';
+
+        Route::get('branches/{branch}/dashboard', [OwnerBranchController::class, 'dashboard'])
+            ->where($branchScope, $scopePattern)->name('branches.dashboard');
+        Route::get('branches/{branch}/orders', [OwnerOrderController::class, 'index'])
+            ->where($branchScope, $scopePattern)->name('branches.orders');
+        Route::get('branches/{branch}/reports', OwnerReportController::class)
+            ->where($branchScope, $scopePattern)->name('branches.reports');
+
+        Route::get('branches/{branch}/hours', [OwnerBranchController::class, 'hours'])
+            ->whereUuid('branch')->name('branches.hours');
+        Route::put('branches/{branch}/hours', [OwnerBranchController::class, 'updateHours'])
+            ->where($branchScope, $scopePattern)->middleware('idempotency')->name('branches.hours.update');
+        Route::post('branches/{branch}/closures', [OwnerBranchController::class, 'closure'])
+            ->where($branchScope, $scopePattern)->middleware('idempotency')->name('branches.closures.store');
+        Route::post('branches/{branch}/closures/{closure}/end', [OwnerBranchController::class, 'endClosure'])
+            ->where($branchScope, $scopePattern)->whereUuid('closure')->name('branches.closures.end');
+
+        Route::get('orders/{order}', [OwnerOrderController::class, 'show'])
+            ->whereUuid('order')->name('orders.show');
+        Route::post('orders/{order}/stage', [OwnerOrderController::class, 'stage'])
+            ->whereUuid('order')->middleware('idempotency')->name('orders.stage');
+
+        Route::get('branches/{branch}/menu', [OwnerMenuController::class, 'index'])
+            ->whereUuid('branch')->name('menu.index');
+        Route::post('branches/{branch}/menu/categories', [OwnerMenuController::class, 'storeCategory'])
+            ->where($branchScope, $scopePattern)->name('menu.categories.store');
+        Route::patch('branches/{branch}/menu/categories/{category}', [OwnerMenuController::class, 'updateCategory'])
+            ->where($branchScope, $scopePattern)->whereUuid('category')->name('menu.categories.update');
+        Route::post('branches/{branch}/menu/items', [OwnerMenuController::class, 'storeItem'])
+            ->where($branchScope, $scopePattern)->name('menu.items.store');
+        Route::patch('branches/{branch}/menu/items/{item}', [OwnerMenuController::class, 'updateItem'])
+            ->where($branchScope, $scopePattern)->whereUuid('item')->name('menu.items.update');
+        Route::post('branches/{branch}/menu/items/{item}/image', [OwnerMenuController::class, 'uploadImage'])
+            ->where($branchScope, $scopePattern)->whereUuid('item')->name('menu.items.image');
+        Route::patch('branches/{branch}/menu/items/{item}/availability', [OwnerMenuController::class, 'setAvailability'])
+            ->where($branchScope, $scopePattern)->whereUuid('item')->name('menu.items.availability');
+        Route::patch('branches/{branch}/menu/items/{item}/inventory', [OwnerMenuController::class, 'setInventory'])
+            ->where($branchScope, $scopePattern)->whereUuid('item')->name('menu.items.inventory');
+
+        Route::get('restaurants/{restaurant}/staff', [OwnerStaffController::class, 'index'])
+            ->whereUuid('restaurant')->name('staff.index');
+        Route::post('restaurants/{restaurant}/staff', [OwnerStaffController::class, 'store'])
+            ->whereUuid('restaurant')->name('staff.store');
+        Route::patch('restaurants/{restaurant}/staff/{member}', [OwnerStaffController::class, 'update'])
+            ->whereUuid('restaurant')->whereNumber('member')->name('staff.update');
+        Route::delete('restaurants/{restaurant}/staff/{member}', [OwnerStaffController::class, 'destroy'])
+            ->whereUuid('restaurant')->whereNumber('member')->name('staff.destroy');
     });
 });

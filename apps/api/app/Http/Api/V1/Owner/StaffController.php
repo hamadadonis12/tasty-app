@@ -1,0 +1,197 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Api\V1\Owner;
+
+use App\Application\Audit\AuditLogger;
+use App\Application\Restaurants\RestaurantAccess;
+use App\Domain\Accounts\Permission;
+use App\Domain\Accounts\Role;
+use App\Domain\Shared\ErrorCode;
+use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Support\ApiResponse;
+use App\Http\Controllers\Controller;
+use App\Models\Branch;
+use App\Models\RestaurantUser;
+use App\Models\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+
+final class StaffController extends Controller
+{
+    use ResolvesOwnerBranch;
+
+    public function __construct(
+        private readonly RestaurantAccess $access,
+        private readonly AuditLogger $audit,
+    ) {}
+
+    public function index(Request $request, string $restaurant): JsonResponse
+    {
+        $model = $this->restaurantFor($request, $restaurant);
+        $this->authorizeStaff($request);
+
+        $members = RestaurantUser::where('restaurant_id', $model->id)
+            ->with(['user', 'branches'])
+            ->get();
+
+        return ApiResponse::data($members->map(fn (RestaurantUser $m): array => [
+            'id' => $m->id,
+            'name' => $m->user->name,
+            'email' => $m->user->email,
+            'role' => $m->role,
+            'suspended' => $m->user->isSuspended(),
+            'branches' => $m->branches->map(fn (Branch $b): array => [
+                'id' => $b->public_id, 'name' => $b->name,
+            ])->values()->all(),
+            // Empty means the whole restaurant, which is what an owner has.
+            'covers_every_branch' => $m->coversEveryBranch(),
+        ])->values()->all());
+    }
+
+    public function store(Request $request, string $restaurant): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'email' => ['required', 'email', 'max:190', 'unique:users,email'],
+            'role' => ['required', Rule::in(['staff'])],
+            'branch_ids' => ['nullable', 'array', 'max:50'],
+            'branch_ids.*' => ['uuid'],
+        ]);
+
+        $model = $this->restaurantFor($request, $restaurant);
+        $this->authorizeStaff($request);
+
+        /*
+         * Only 'staff' can be created here.
+         *
+         * An owner adding another owner would let them grant themselves access
+         * they were never given, and an owner creating an administrator would
+         * be a straight privilege escalation. Both are administrative acts.
+         */
+        $membership = DB::transaction(function () use ($validated, $model, $request): RestaurantUser {
+            $user = User::create([
+                'name' => $validated['name'],
+                'email' => $validated['email'],
+                // A random secret nobody holds. The account is unusable until
+                // it goes through a reset, so no shared password is minted here.
+                'password' => Str::random(48),
+            ]);
+
+            $user->assignRole(Role::RestaurantStaff->value);
+
+            $membership = RestaurantUser::create([
+                'restaurant_id' => $model->id,
+                'user_id' => $user->id,
+                'role' => 'staff',
+            ]);
+
+            if (! empty($validated['branch_ids'])) {
+                $membership->branches()->sync($this->ownBranchIds($request, $model->id, $validated['branch_ids']));
+            }
+
+            $this->audit->record(
+                action: 'restaurant.staff.created',
+                subject: $membership,
+                actor: $request->user(),
+                after: ['email' => $user->email, 'role' => 'staff'],
+            );
+
+            return $membership;
+        });
+
+        return ApiResponse::data(['id' => $membership->id], status: 201);
+    }
+
+    public function update(Request $request, string $restaurant, int $member): JsonResponse
+    {
+        $validated = $request->validate([
+            'branch_ids' => ['present', 'array', 'max:50'],
+            'branch_ids.*' => ['uuid'],
+        ]);
+
+        $model = $this->restaurantFor($request, $restaurant);
+        $this->authorizeStaff($request);
+
+        $membership = RestaurantUser::where('id', $member)->where('restaurant_id', $model->id)
+            ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+
+        if ($membership->role === 'owner') {
+            throw DomainException::of(ErrorCode::Forbidden, [
+                'hint' => 'Owner access is managed by TastyLife administrators.',
+            ]);
+        }
+
+        $before = $membership->branches->pluck('public_id')->all();
+
+        $membership->branches()->sync($this->ownBranchIds($request, $model->id, $validated['branch_ids']));
+
+        $this->audit->record(
+            action: 'restaurant.staff.scope_changed',
+            subject: $membership,
+            actor: $request->user(),
+            before: ['branch_ids' => $before],
+            after: ['branch_ids' => $validated['branch_ids']],
+        );
+
+        return $this->index($request, $restaurant);
+    }
+
+    public function destroy(Request $request, string $restaurant, int $member): JsonResponse
+    {
+        $model = $this->restaurantFor($request, $restaurant);
+        $this->authorizeStaff($request);
+
+        $membership = RestaurantUser::where('id', $member)->where('restaurant_id', $model->id)
+            ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+
+        if ($membership->role === 'owner') {
+            throw DomainException::of(ErrorCode::Forbidden);
+        }
+
+        $this->audit->record(
+            action: 'restaurant.staff.removed',
+            subject: $membership,
+            actor: $request->user(),
+            before: ['user_id' => $membership->user_id],
+        );
+
+        $membership->delete();
+
+        return ApiResponse::noContent();
+    }
+
+    /**
+     * Translate public branch ids to rows, rejecting any that are not ours.
+     *
+     * Without this an owner could scope their staff to a branch belonging to
+     * another restaurant simply by sending its id.
+     *
+     * @return array<int, int>
+     */
+    private function ownBranchIds(Request $request, int $restaurantId, array $publicIds): array
+    {
+        if ($publicIds === []) {
+            return [];
+        }
+
+        $branches = Branch::whereIn('public_id', $publicIds)->where('restaurant_id', $restaurantId)->get();
+
+        if ($branches->count() !== count(array_unique($publicIds))) {
+            throw DomainException::of(ErrorCode::NotFound, ['branch_ids' => 'One or more branches are not yours.']);
+        }
+
+        return $branches->pluck('id')->all();
+    }
+
+    private function authorizeStaff(Request $request): void
+    {
+        if (! $request->user()->hasPermissionTo(Permission::OwnerStaffManage->value)) {
+            throw DomainException::of(ErrorCode::Forbidden);
+        }
+    }
+}

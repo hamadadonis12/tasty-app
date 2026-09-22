@@ -1,0 +1,92 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Api\V1\Owner;
+
+use App\Application\Restaurants\RestaurantAccess;
+use App\Domain\Accounts\Permission;
+use App\Domain\Orders\OrderStatus;
+use App\Domain\Shared\ErrorCode;
+use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Support\ApiResponse;
+use App\Http\Controllers\Controller;
+use App\Models\Order;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+final class ReportController extends Controller
+{
+    use ResolvesOwnerBranch;
+
+    public function __construct(private readonly RestaurantAccess $access) {}
+
+    /**
+     * Single-branch or combined reporting.
+     *
+     * Combined is explicitly read-only, and is the only place "all" is a valid
+     * scope - every writable endpoint refuses it.
+     */
+    public function __invoke(Request $request, string $branch): JsonResponse
+    {
+        $validated = $request->validate([
+            'from' => ['nullable', 'date'],
+            'to' => ['nullable', 'date', 'after_or_equal:from'],
+        ]);
+
+        if (! $request->user()->hasPermissionTo(Permission::OwnerReportView->value)) {
+            throw DomainException::of(ErrorCode::Forbidden);
+        }
+
+        $branchIds = $branch === 'all'
+            ? $this->access->branchesFor($this->user($request))->pluck('id')
+            : collect([$this->branchFor($request, $branch)->id]);
+
+        $from = isset($validated['from']) ? now()->parse($validated['from'])->startOfDay() : now()->subDays(30)->startOfDay();
+        $to = isset($validated['to']) ? now()->parse($validated['to'])->endOfDay() : now()->endOfDay();
+
+        $base = Order::whereIn('branch_id', $branchIds)->whereBetween('placed_at', [$from, $to]);
+
+        $delivered = (clone $base)->where('status', OrderStatus::Delivered);
+        $deliveredCount = (clone $delivered)->count();
+        $revenue = (int) (clone $delivered)->sum('total_centimes');
+
+        return ApiResponse::data([
+            'scope' => $branch,
+            'read_only' => $branch === 'all',
+            'from' => $from->toIso8601String(),
+            'to' => $to->toIso8601String(),
+
+            'orders_placed' => (clone $base)->count(),
+            'orders_delivered' => $deliveredCount,
+            'orders_cancelled' => (clone $base)->where('status', OrderStatus::Cancelled)->count(),
+            'revenue_centimes' => $revenue,
+
+            // Guarded, because an empty period is a real and common case and
+            // an average over zero orders is not a number.
+            'average_order_centimes' => $deliveredCount > 0 ? (int) round($revenue / $deliveredCount) : 0,
+
+            'by_branch' => (clone $base)
+                ->join('branches', 'orders.branch_id', '=', 'branches.id')
+                ->selectRaw('branches.name, count(*) as orders, coalesce(sum(orders.total_centimes), 0) as revenue')
+                ->groupBy('branches.name')
+                ->orderBy('branches.name')
+                ->get()
+                ->map(fn ($row): array => [
+                    'branch' => $row->name,
+                    'orders' => (int) $row->orders,
+                    'revenue_centimes' => (int) $row->revenue,
+                ])->all(),
+
+            'cancellations' => (clone $base)->where('status', OrderStatus::Cancelled)
+                ->select('cancellation_reason', DB::raw('count(*) as total'))
+                ->groupBy('cancellation_reason')
+                ->get()
+                ->map(fn ($row): array => [
+                    'reason' => $row->cancellation_reason ?? 'Not recorded',
+                    'count' => (int) $row->total,
+                ])->all(),
+        ]);
+    }
+}
