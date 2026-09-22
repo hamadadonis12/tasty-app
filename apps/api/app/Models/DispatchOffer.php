@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Str;
+
+class DispatchOffer extends Model
+{
+    use HasFactory;
+
+    protected $guarded = [];
+
+    protected static function booted(): void
+    {
+        static::creating(fn (self $o) => $o->public_id ??= (string) Str::uuid());
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'expires_at' => 'datetime',
+            'offered_at' => 'datetime',
+            'responded_at' => 'datetime',
+            'rank' => 'integer',
+            'score' => 'float',
+        ];
+    }
+
+    public function delivery(): BelongsTo
+    {
+        return $this->belongsTo(Delivery::class);
+    }
+
+    public function driver(): BelongsTo
+    {
+        return $this->belongsTo(Driver::class);
+    }
+
+    public function isExpired(): bool
+    {
+        return $this->expires_at->isPast();
+    }
+
+    public function isOpen(): bool
+    {
+        return $this->status === 'offered' && ! $this->isExpired();
+    }
+
+    /**
+     * Seconds left, for display only.
+     *
+     * The app receives expires_at as an absolute instant and renders the
+     * remainder from it. Sending a duration instead would let a paused app or
+     * a skewed clock quietly extend the offer.
+     */
+    public function secondsRemaining(): int
+    {
+        return max(0, (int) now()->diffInSeconds($this->expires_at, false));
+    }
+}

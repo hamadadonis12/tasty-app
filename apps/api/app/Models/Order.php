@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Orders\OrderStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -67,8 +68,24 @@ class Order extends Model
         return $this->hasMany(OrderEvent::class)->orderBy('occurred_at');
     }
 
+    /**
+     * The live delivery, if there is one.
+     *
+     * An order can accumulate terminal deliveries - each reassignment closes
+     * one and opens another - so this is explicitly the non-terminal row
+     * rather than "the" delivery.
+     */
     public function delivery(): HasOne
     {
-        return $this->hasOne(Delivery::class);
+        return $this->hasOne(Delivery::class)->whereNotIn('stage', [
+            DeliveryStage::Delivered->value,
+            DeliveryStage::Cancelled->value,
+            DeliveryStage::Reassigned->value,
+        ]);
+    }
+
+    public function deliveries(): HasMany
+    {
+        return $this->hasMany(Delivery::class);
     }
 }

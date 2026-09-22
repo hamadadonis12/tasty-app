@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Domain\Providers\H3Index;
+use App\Domain\Providers\RouteEstimator;
 use App\Infrastructure\Dispatch\FfiH3Index;
+use App\Infrastructure\Dispatch\H3GridRouteEstimator;
 use App\Infrastructure\Dispatch\UnavailableH3Index;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -24,6 +26,16 @@ class AppServiceProvider extends ServiceProvider
             // radius that would still be described as H3.
             return $h3->isConfigured() ? $h3 : new UnavailableH3Index;
         });
+
+        /*
+         * No road-routing provider is configured for the demo, so ETAs come
+         * from H3 grid distance. Every estimate it returns is flagged
+         * simulated, so nothing downstream can present it as real routing.
+         */
+        $this->app->singleton(
+            RouteEstimator::class,
+            fn ($app): RouteEstimator => new H3GridRouteEstimator($app->make(H3Index::class)),
+        );
     }
 
     public function boot(): void

@@ -54,6 +54,19 @@ return [
     'offer_ttl_seconds' => (int) env('DISPATCH_OFFER_TTL_SECONDS', 45),
 
     /*
+     * How many drivers are offered the same delivery at once.
+     *
+     * 1 is sequential best-first offering: the top-ranked driver gets first
+     * refusal and is not made to race. Above 1 the offer broadcasts and the
+     * first acceptance wins, which is what an operator wants at peak when a
+     * sequential walk burns 45 seconds per declining driver.
+     *
+     * Either way exactly one acceptance can succeed - that is enforced by the
+     * partial unique index on dispatch_offers, not by this number.
+     */
+    'broadcast_count' => (int) env('DISPATCH_BROADCAST_COUNT', 1),
+
+    /*
      * Ranking weights, lowest score wins.
      *
      *   pickup   - H3 grid distance from the driver to the branch
@@ -65,8 +78,24 @@ return [
     'weights' => [
         'pickup' => (float) env('DISPATCH_WEIGHT_PICKUP', 1.0),
         'eta' => (float) env('DISPATCH_WEIGHT_ETA', 0.5),
-        'fairness' => (float) env('DISPATCH_WEIGHT_FAIRNESS', 0.25),
+        'fairness' => (float) env('DISPATCH_WEIGHT_FAIRNESS', 0.1),
     ],
+
+    /*
+     * Ceiling on the fairness credit, in minutes.
+     *
+     * Without a cap the term is unbounded, and it quietly stops being a
+     * tie-breaker: at weight 0.1 an uncapped 45-minute wait is worth 4.5
+     * rings, which is further than the entire search radius. A driver who had
+     * been parked all morning would be pulled across the city past someone
+     * standing outside the restaurant - worse for the customer, worse for the
+     * food, and worse for the driver who then eats the travel time.
+     *
+     * Capped at 15 the maximum credit is 1.5 rings, roughly 2 km: enough that
+     * among comparable candidates the longest wait wins, never enough to
+     * overturn a materially closer driver.
+     */
+    'fairness_cap_minutes' => (float) env('DISPATCH_FAIRNESS_CAP_MINUTES', 15),
 
     /*
      * Demo route estimation. H3 grid distance x average edge length x a detour

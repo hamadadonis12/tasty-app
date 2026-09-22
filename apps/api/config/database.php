@@ -97,6 +97,18 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+
+            /*
+             * Pin the session timezone to UTC.
+             *
+             * Without this the connection inherits the server's zone - on a
+             * developer's Mac that is whatever the laptop is set to. The
+             * application writes naive UTC values into `timestamp` columns, so
+             * any SQL comparing one against now() is then wrong by the local
+             * offset. Concretely: with the server on UTC+3, every dispatch
+             * offer read as expired three hours before it was created.
+             */
+            'timezone' => env('DB_TIMEZONE', 'UTC'),
         ],
 
         'sqlsrv' => [

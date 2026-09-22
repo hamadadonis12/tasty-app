@@ -1,0 +1,247 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\Handover;
+
+use App\Application\Audit\AuditLogger;
+use App\Application\Deliveries\DeliveryStateMachine;
+use App\Application\Earnings\EarningsLedger;
+use App\Domain\Deliveries\DeliveryStage;
+use App\Domain\Shared\ErrorCode;
+use App\Domain\Shared\Exceptions\DomainException;
+use App\Models\Delivery;
+use App\Models\Driver;
+use App\Models\HandoverAttempt;
+use App\Models\HandoverCode;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+
+/**
+ * Customer handover verification.
+ *
+ * This replaces the old on-device check, where the Driver app compared the
+ * entered digits against a constant compiled into the binary. The rules now:
+ *
+ *   - the backend generates the code
+ *   - only an Argon2id hash is stored
+ *   - no driver-reachable endpoint ever returns or compares the plaintext
+ *   - the submitted value is never written to a log or an attempt row
+ *   - attempts are limited, and the lock is auditable
+ *
+ * The plaintext is returned exactly once, from issue(), to whoever is putting
+ * it in front of the customer. After that it is unrecoverable.
+ */
+final class HandoverService
+{
+    public function __construct(
+        private readonly DeliveryStateMachine $stages,
+        private readonly EarningsLedger $earnings,
+        private readonly AuditLogger $audit,
+    ) {}
+
+    /**
+     * Generate the code for a delivery and return the plaintext once.
+     *
+     * The return value must be handed to the customer and then dropped. It is
+     * deliberately not stored anywhere in the returned array's lifetime beyond
+     * the caller, and never logged.
+     */
+    public function issue(Delivery $delivery): string
+    {
+        $length = (int) config('handover.code_length');
+        $max = (10 ** $length) - 1;
+
+        // random_int, not rand or mt_rand: this is a credential, and a
+        // predictable one is no better than the constant it replaces.
+        $code = str_pad((string) random_int(0, $max), $length, '0', STR_PAD_LEFT);
+
+        HandoverCode::updateOrCreate(
+            ['delivery_id' => $delivery->id],
+            [
+                'code_hash' => Hash::make($code),
+                'algo' => 'argon2id',
+                'expires_at' => now()->addMinutes((int) config('handover.ttl_minutes')),
+                'failed_attempts' => 0,
+                'locked_at' => null,
+                'verified_at' => null,
+            ],
+        );
+
+        return $code;
+    }
+
+    /**
+     * Check a code the driver typed in, and complete the delivery if it matches.
+     *
+     * Failures are committed before the exception is raised, deliberately.
+     *
+     * The obvious shape - do everything in one transaction and throw on a bad
+     * code - rolls back the attempt row, the failed-attempt counter and the
+     * lock audit along with it. The limit then never accumulates and the
+     * security trail is empty exactly when someone is guessing. So the
+     * evaluation commits what it learned, and only then does the caller hear
+     * about it.
+     */
+    public function verify(Delivery $delivery, Driver $driver, string $submitted): Delivery
+    {
+        $outcome = DB::transaction(fn (): array => $this->evaluate($delivery, $driver, $submitted));
+
+        if ($outcome['result'] !== 'success') {
+            // Written outside the evaluation transaction only for the audit
+            // row; the attempt and counter were already committed above.
+            if ($outcome['locked_now']) {
+                $this->audit->record(
+                    action: 'handover.locked',
+                    subject: $delivery,
+                    actor: $driver->user,
+                    reason: 'Maximum failed handover attempts reached',
+                );
+            }
+
+            throw DomainException::of($outcome['code'], $outcome['details']);
+        }
+
+        if ($outcome['already_delivered']) {
+            return $delivery->fresh();
+        }
+
+        return DB::transaction(function () use ($delivery, $driver): Delivery {
+            $current = $delivery->fresh();
+
+            // Move to Handover first so completion always follows the same
+            // path, whether the driver tapped through Arrived or not.
+            if ($current->stage === DeliveryStage::Arrived) {
+                $this->stages->advance($current, DeliveryStage::Handover, $driver);
+                $current = $current->fresh();
+            }
+
+            $completed = $this->stages->completeAfterHandover($current, $driver);
+
+            // Guarded by a unique index on delivery_id, so a retried
+            // completion cannot pay twice.
+            $this->earnings->recordFor($completed);
+
+            return $completed->fresh();
+        });
+    }
+
+    /**
+     * Decide the outcome and record it. Never throws.
+     *
+     * @return array{result: string, code: ?ErrorCode, details: array, locked_now: bool, already_delivered: bool}
+     */
+    private function evaluate(Delivery $delivery, Driver $driver, string $submitted): array
+    {
+        $delivery = Delivery::whereKey($delivery->id)->lockForUpdate()->firstOrFail();
+
+        if ($delivery->driver_id !== $driver->id) {
+            return $this->failure(ErrorCode::NotFound);
+        }
+
+        // Already done. A retried request returns the same delivery rather
+        // than a second completion or a confusing error.
+        if ($delivery->stage === DeliveryStage::Delivered) {
+            return [
+                'result' => 'success', 'code' => null, 'details' => [],
+                'locked_now' => false, 'already_delivered' => true,
+            ];
+        }
+
+        if (! in_array($delivery->stage, [DeliveryStage::Arrived, DeliveryStage::Handover], true)) {
+            return $this->failure(ErrorCode::InvalidStageTransition, [
+                'from' => $delivery->stage->value,
+                'to' => DeliveryStage::Delivered->value,
+                'allowed' => [],
+            ]);
+        }
+
+        $record = HandoverCode::where('delivery_id', $delivery->id)->lockForUpdate()->first();
+
+        if ($record === null) {
+            return $this->failure(ErrorCode::HandoverCodeInvalid, ['attempts_remaining' => 0]);
+        }
+
+        if ($record->isLocked()) {
+            $this->logAttempt($delivery, $driver, 'locked');
+
+            return $this->failure(ErrorCode::HandoverLocked);
+        }
+
+        if ($record->isExpired()) {
+            $this->logAttempt($delivery, $driver, 'expired');
+
+            return $this->failure(ErrorCode::HandoverCodeInvalid, [
+                'attempts_remaining' => $record->attemptsRemaining(),
+            ]);
+        }
+
+        // Hash::check, never a string comparison, and never against a value
+        // the app was sent. The driver's device has no way to learn the
+        // expected code.
+        if (! Hash::check($submitted, $record->code_hash)) {
+            $record->increment('failed_attempts');
+            $record->refresh();
+
+            $lockedNow = $record->failed_attempts >= (int) config('handover.max_attempts');
+
+            if ($lockedNow) {
+                $record->forceFill(['locked_at' => now()])->save();
+            }
+
+            $this->logAttempt($delivery, $driver, $lockedNow ? 'locked' : 'invalid');
+
+            return $this->failure(
+                $lockedNow ? ErrorCode::HandoverLocked : ErrorCode::HandoverCodeInvalid,
+                ['attempts_remaining' => $record->attemptsRemaining()],
+                $lockedNow,
+            );
+        }
+
+        $record->forceFill(['verified_at' => now()])->save();
+        $this->logAttempt($delivery, $driver, 'success');
+
+        return [
+            'result' => 'success', 'code' => null, 'details' => [],
+            'locked_now' => false, 'already_delivered' => false,
+        ];
+    }
+
+    private function failure(ErrorCode $code, array $details = [], bool $lockedNow = false): array
+    {
+        return [
+            'result' => 'failed',
+            'code' => $code,
+            'details' => $details,
+            'locked_now' => $lockedNow,
+            'already_delivered' => false,
+        ];
+    }
+
+    /**
+     * Lift a lock. Administrative, and audited by the caller.
+     */
+    public function unlock(Delivery $delivery): void
+    {
+        HandoverCode::where('delivery_id', $delivery->id)
+            ->update(['locked_at' => null, 'failed_attempts' => 0]);
+    }
+
+    /**
+     * Records that an attempt happened and how it ended.
+     *
+     * Deliberately does not take the submitted value. Storing the digits
+     * someone typed would recreate the leak the hashing removes, and a
+     * near-miss is still most of a four-digit secret.
+     */
+    private function logAttempt(Delivery $delivery, Driver $driver, string $result): void
+    {
+        HandoverAttempt::create([
+            'delivery_id' => $delivery->id,
+            'driver_id' => $driver->id,
+            'result' => $result,
+            'ip_address' => request()?->ip(),
+            'attempted_at' => now(),
+        ]);
+    }
+}
