@@ -41,6 +41,16 @@ extension AppLanguageX on AppLanguage {
       };
 }
 
+/// How the restaurant list is presented. The customer picks; the choice
+/// sticks for the session.
+enum RestaurantListLayout {
+  /// Big photo per restaurant, details beneath it.
+  card,
+
+  /// One compact row per restaurant — more of them on screen at once.
+  list,
+}
+
 /// One delivery address the customer has saved.
 ///
 /// Identified by [id], never by [label]: two addresses may both be called
@@ -157,6 +167,17 @@ class AppState extends ChangeNotifier {
     'https://images.unsplash.com/photo-1531427186611-ecfd6d936c79?w=200&q=80',
   ];
 
+  // ─── Browsing preferences ────────────────────────────────────────────
+  /// Defaults to the compact list: more restaurants visible per screen.
+  RestaurantListLayout _restaurantLayout = RestaurantListLayout.list;
+  RestaurantListLayout get restaurantLayout => _restaurantLayout;
+
+  void setRestaurantLayout(RestaurantListLayout layout) {
+    if (_restaurantLayout == layout) return;
+    _restaurantLayout = layout;
+    notifyListeners();
+  }
+
   // ─── Delivery addresses ──────────────────────────────────────────────
   // The customer keeps a list and delivers to one of them. The header, the
   // checkout card, the order snapshot and the receipt all read the *selected*
@@ -254,6 +275,7 @@ class AppState extends ChangeNotifier {
         'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&q=80';
     // A locally picked photo must not survive the reset.
     _avatarFilePath = null;
+    _restaurantLayout = RestaurantListLayout.list;
     _addresses
       ..clear()
       ..addAll(_seedAddresses);

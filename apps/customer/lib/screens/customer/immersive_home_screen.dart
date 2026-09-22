@@ -11,6 +11,7 @@ import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
 
 import '../../models/restaurant.dart';
+import '../../state/app_state.dart';
 import '../../state/cart_controller.dart';
 import '../../widgets/tasty_location_header.dart';
 import 'category_restaurants_screen.dart';
@@ -149,6 +150,7 @@ class ImmersiveHomeScreen extends StatelessWidget {
           SliverToBoxAdapter(
             child: _SectionHeader(
               title: 'All Restaurants',
+              trailing: const _LayoutToggle(),
               onSeeAll: () => Navigator.of(context).push(
                 MaterialPageRoute(
                   builder: (_) => const ExploreCategoriesScreen(),
@@ -457,10 +459,94 @@ class _PromoItem {
   final List<String> tags;
 }
 
+/// Card / list switch for the restaurant listing, sat beside its heading.
+///
+/// Two 44px targets in one rounded track, the active one filled — the
+/// customer can see which view they are in without reading a label.
+class _LayoutToggle extends StatelessWidget {
+  const _LayoutToggle();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ListenableBuilder(
+      listenable: AppState.instance,
+      builder: (context, _) {
+        final current = AppState.instance.restaurantLayout;
+        Widget option(
+          RestaurantListLayout layout,
+          IconData icon,
+          String label,
+        ) {
+          final selected = current == layout;
+          return Semantics(
+            button: true,
+            selected: selected,
+            label: label,
+            child: InkWell(
+              borderRadius: TastyRadii.mdRadius,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                AppState.instance.setRestaurantLayout(layout);
+              },
+              child: Container(
+                constraints: const BoxConstraints(
+                  minWidth: 44,
+                  minHeight: 44,
+                ),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: selected ? scheme.primary : Colors.transparent,
+                  borderRadius: TastyRadii.mdRadius,
+                ),
+                child: Icon(
+                  icon,
+                  size: 20,
+                  color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          );
+        }
+
+        return Container(
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHigh,
+            borderRadius: TastyRadii.lgRadius,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              option(
+                RestaurantListLayout.card,
+                Icons.crop_square_rounded,
+                'Card view',
+              ),
+              option(
+                RestaurantListLayout.list,
+                Icons.format_list_bulleted_rounded,
+                'List view',
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.title, required this.onSeeAll});
+  const _SectionHeader({
+    required this.title,
+    required this.onSeeAll,
+    this.trailing,
+  });
   final String title;
   final VoidCallback onSeeAll;
+
+  /// Optional control shown before the "See All" link.
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -497,13 +583,25 @@ class _SectionHeader extends StatelessWidget {
               children: [
                 Text(title, style: text.titleMedium),
                 const SizedBox(height: 4),
-                seeAll,
+                Row(
+                  children: [
+                    if (trailing != null) ...[
+                      trailing!,
+                      const SizedBox(width: TastySpacing.stackSm),
+                    ],
+                    seeAll,
+                  ],
+                ),
               ],
             );
           }
           return Row(
             children: [
               Expanded(child: Text(title, style: text.titleMedium)),
+              if (trailing != null) ...[
+                trailing!,
+                const SizedBox(width: TastySpacing.stackSm),
+              ],
               seeAll,
             ],
           );
@@ -680,15 +778,186 @@ class _AllRestaurantsList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: TastySpacing.marginPage),
-      child: Column(
-        children: [
-          for (final r in RestaurantCatalog.all) ...[
-            _RestaurantRow(restaurant: r),
-            const SizedBox(height: TastySpacing.gutterCard),
-          ],
-        ],
+    return ListenableBuilder(
+      listenable: AppState.instance,
+      builder: (context, _) {
+        final asCards =
+            AppState.instance.restaurantLayout == RestaurantListLayout.card;
+        return Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: TastySpacing.marginPage,
+          ),
+          child: Column(
+            children: [
+              for (final r in RestaurantCatalog.all) ...[
+                if (asCards)
+                  _RestaurantWideCard(restaurant: r)
+                else
+                  _RestaurantRow(restaurant: r),
+                const SizedBox(height: TastySpacing.gutterCard),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Full-width photo card — the roomier of the two restaurant layouts.
+///
+/// The photo carries the favourite control; the details beneath lead with the
+/// official logo, exactly as the compact row does, so a storefront reads the
+/// same in either view.
+class _RestaurantWideCard extends StatelessWidget {
+  const _RestaurantWideCard({required this.restaurant});
+  final Restaurant restaurant;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return Material(
+      color: Colors.transparent,
+      borderRadius: TastyRadii.xlRadius,
+      child: InkWell(
+        borderRadius: TastyRadii.xlRadius,
+        onTap: () {
+          HapticFeedback.lightImpact();
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => RestaurantDetailScreen(restaurant: restaurant),
+            ),
+          );
+        },
+        child: Container(
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerLowest,
+            borderRadius: TastyRadii.xlRadius,
+            boxShadow: TastyShadows.ambient,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AspectRatio(
+                aspectRatio: 16 / 9,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    TastyFoodImage(
+                      path: restaurant.heroImage,
+                      fit: BoxFit.cover,
+                      errorBuilder: _imageFallback,
+                    ),
+                    Positioned(
+                      top: 8,
+                      right: 8,
+                      child: ListenableBuilder(
+                        listenable: CartController.instance,
+                        builder: (context, _) {
+                          final fav = CartController.instance.isFavorite(
+                            restaurant.id,
+                          );
+                          return Material(
+                            color: Colors.black.withValues(alpha: 0.35),
+                            shape: const CircleBorder(),
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: () {
+                                HapticFeedback.lightImpact();
+                                CartController.instance.toggleFavorite(
+                                  restaurant.id,
+                                );
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.all(8),
+                                child: Icon(
+                                  fav ? Icons.favorite : Icons.favorite_border,
+                                  color: fav
+                                      ? TastyColors.brandOrange
+                                      : Colors.white,
+                                  size: 18,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(TastySpacing.stackMd),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    RestaurantLogoBadge(
+                      restaurantId: restaurant.id,
+                      restaurantName: restaurant.name,
+                      size: 48,
+                    ),
+                    const SizedBox(width: TastySpacing.stackSm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            restaurant.name,
+                            style: text.titleSmall,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Text(
+                            '${restaurant.cuisine} · ${restaurant.district}',
+                            style: text.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.star_rounded,
+                                size: 16,
+                                color: scheme.primary,
+                              ),
+                              const SizedBox(width: 4),
+                              Text('${restaurant.rating}',
+                                  style: text.labelMedium),
+                              const SizedBox(width: TastySpacing.stackSm),
+                              Flexible(
+                                child: Text(
+                                  restaurant.etaRange,
+                                  style: text.labelMedium,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const SizedBox(width: TastySpacing.stackSm),
+                              Text(
+                                restaurant.priceLevel,
+                                style: text.labelMedium?.copyWith(
+                                  color: scheme.primary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
