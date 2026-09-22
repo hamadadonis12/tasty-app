@@ -1,0 +1,49 @@
+# Portable alternative to a Homebrew-installed PostgreSQL and Redis.
+#
+# The primary local path on a Mac is `brew install postgresql@17 redis` plus
+# `brew services start`. This file exists so the demo stack can also run on a
+# machine with only a container runtime — Docker Desktop, Colima, OrbStack or
+# Podman.
+#
+#   docker compose up -d
+#   docker compose ps
+#
+# It deliberately holds no application secrets. The credentials below are
+# local-development values for a throwaway database that is never exposed
+# outside the host, and they must match apps/api/.env.
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: tastylife-postgres
+    environment:
+      POSTGRES_DB: tastylife
+      POSTGRES_USER: tastylife
+      POSTGRES_PASSWORD: tastylife_local_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tastylife -d tastylife"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    container_name: tastylife-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres-data:
+  redis-data:
