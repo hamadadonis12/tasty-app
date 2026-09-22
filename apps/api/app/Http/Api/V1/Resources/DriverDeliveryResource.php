@@ -1,0 +1,87 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Api\V1\Resources;
+
+use App\Models\Delivery;
+
+/**
+ * The delivery as its assigned driver sees it.
+ *
+ * Nothing here touches handover_codes. There is no field for the code, no
+ * relation loaded that contains it, and no branch of this method that could
+ * produce it - the driver's device is never given the value it is checking
+ * against, because that was exactly the weakness of the old on-device PIN.
+ */
+final class DriverDeliveryResource
+{
+    public static function make(Delivery $delivery): array
+    {
+        $order = $delivery->order;
+        $branch = $order->branch;
+        $address = $order->address;
+        $stage = $delivery->stage;
+
+        return [
+            'id' => $delivery->public_id,
+            'stage' => $stage->value,
+            'stage_label' => $stage->label(),
+
+            // One action per stage. The app renders this and nothing else as a
+            // filled button, so a rider in traffic is never asked to choose.
+            'primary_action' => $stage->primaryAction(),
+            'next_stage' => $stage->allowedNext()[0]->value ?? null,
+
+            'payout_centimes' => $delivery->payout_centimes,
+            'pickup_eta_at' => $delivery->pickup_eta_at?->toIso8601String(),
+            'dropoff_eta_at' => $delivery->dropoff_eta_at?->toIso8601String(),
+
+            'pickup' => [
+                'restaurant' => $branch->restaurant->name,
+                'branch' => $branch->name,
+                'address' => $branch->address,
+                'lat' => $branch->lat,
+                'lng' => $branch->lng,
+                'phone' => $branch->contact_phone,
+            ],
+
+            /*
+             * Released only once the driver is actually carrying the order.
+             *
+             * Before pickup they need to reach the restaurant, not the
+             * customer, and a driver whose delivery is later reassigned should
+             * not be left holding someone's address and phone number.
+             */
+            'dropoff' => $stage->hasCustomerOrder() ? [
+                'name' => $order->customer->name,
+                'address' => $address->address,
+                'instructions' => $address->instructions,
+                'lat' => $address->lat,
+                'lng' => $address->lng,
+                'phone' => $order->customer->phone,
+            ] : [
+                'area' => $address->label ?? 'Customer address',
+                'grid_distance' => $delivery->dropoff_grid_distance,
+            ],
+
+            'order' => [
+                'reference' => $order->reference,
+                'items' => $order->items->map(fn ($item): array => [
+                    'name' => $item->name,
+                    'quantity' => $item->quantity,
+                    'notes' => $item->notes,
+                ])->values()->all(),
+            ],
+
+            'handover' => [
+                // Whether a code is expected, how many tries are left, and
+                // whether it has locked. Never the code, and never its hash.
+                'required' => true,
+                'attempts_remaining' => $delivery->handoverCode?->attemptsRemaining()
+                    ?? (int) config('handover.max_attempts'),
+                'locked' => (bool) $delivery->handoverCode?->isLocked(),
+            ],
+        ];
+    }
+}

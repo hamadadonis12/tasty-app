@@ -20,6 +20,20 @@ return [
          * at grid distance 1, and Gombe to Limete is 11.
          */
         'resolution' => (int) env('DISPATCH_H3_RESOLUTION', 8),
+
+        /*
+         * Explicit path to the H3 shared library.
+         *
+         * Null lets the bindings find their own bundled build, which works on
+         * a developer machine. Container images should set it, because a
+         * silently missing library is a 503 on every dispatch request and the
+         * default search path differs between base images.
+         *
+         *   Debian/Ubuntu: /usr/local/lib/libh3.so
+         *   Alpine:        /usr/lib/libh3.so
+         *   macOS (brew):  /opt/homebrew/opt/h3/lib/libh3.dylib
+         */
+        'library_path' => env('H3_LIBRARY_PATH'),
     ],
 
     /*

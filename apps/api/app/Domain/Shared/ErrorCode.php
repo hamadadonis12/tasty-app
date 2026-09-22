@@ -19,6 +19,7 @@ enum ErrorCode: string
     case Forbidden = 'FORBIDDEN';
     case KycNotApproved = 'KYC_NOT_APPROVED';
     case NotFound = 'NOT_FOUND';
+    case MethodNotAllowed = 'METHOD_NOT_ALLOWED';
     case ValidationFailed = 'VALIDATION_FAILED';
     case IdempotencyKeyReused = 'IDEMPOTENCY_KEY_REUSED';
     case OfferExpired = 'OFFER_EXPIRED';
@@ -42,6 +43,7 @@ enum ErrorCode: string
             self::Unauthenticated, self::SessionExpired, self::AccountSuspended => 401,
             self::Forbidden, self::KycNotApproved, self::BranchNotAccessible => 403,
             self::NotFound => 404,
+            self::MethodNotAllowed => 405,
             self::ValidationFailed, self::HandoverCodeInvalid => 422,
             self::IdempotencyKeyReused,
             self::OfferExpired,
@@ -71,6 +73,7 @@ enum ErrorCode: string
             self::Forbidden => 'You do not have access to this.',
             self::KycNotApproved => 'Your account is still being verified.',
             self::NotFound => 'We could not find that.',
+            self::MethodNotAllowed => 'That action is not available here.',
             self::ValidationFailed => 'Please check the highlighted fields.',
             self::IdempotencyKeyReused => 'This request was already sent with different details.',
             self::OfferExpired => 'This offer has expired.',

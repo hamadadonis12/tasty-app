@@ -1,0 +1,131 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Api\V1\Driver;
+
+use App\Application\Deliveries\DeliveryStateMachine;
+use App\Application\Handover\HandoverService;
+use App\Domain\Deliveries\DeliveryStage;
+use App\Domain\Shared\ErrorCode;
+use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Resources\DriverDeliveryResource;
+use App\Http\Api\V1\Support\ApiResponse;
+use App\Http\Controllers\Controller;
+use App\Models\Delivery;
+use App\Models\Driver;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+
+final class DriverDeliveryController extends Controller
+{
+    public function __construct(
+        private readonly DeliveryStateMachine $stages,
+        private readonly HandoverService $handover,
+    ) {}
+
+    /**
+     * What the driver is doing right now.
+     *
+     * The authoritative answer, and the thing the app renders after any
+     * reconnection. It returns offline or idle rather than 404 when there is
+     * no delivery, so the app always has a server-supplied state to display
+     * and never has to invent one.
+     */
+    public function current(Request $request): JsonResponse
+    {
+        $driver = $this->driver($request);
+        $delivery = $driver->activeDelivery();
+
+        if ($delivery === null) {
+            return ApiResponse::data([
+                'stage' => $driver->isOnline() ? DeliveryStage::Idle->value : DeliveryStage::Offline->value,
+                'stage_label' => $driver->isOnline()
+                    ? DeliveryStage::Idle->label()
+                    : DeliveryStage::Offline->label(),
+                'delivery' => null,
+            ]);
+        }
+
+        return ApiResponse::data([
+            'stage' => $delivery->stage->value,
+            'stage_label' => $delivery->stage->label(),
+            'delivery' => DriverDeliveryResource::make($this->loaded($delivery)),
+        ]);
+    }
+
+    public function advance(Request $request, string $delivery): JsonResponse
+    {
+        $validated = $request->validate([
+            'to_stage' => ['required', 'string', Rule::in(array_map(
+                fn (DeliveryStage $s): string => $s->value,
+                // Only stages a driver can reach by their own action. Cancelled
+                // and reassigned are administrative, and delivered is reachable
+                // only through a verified handover code.
+                [
+                    DeliveryStage::ToRestaurant, DeliveryStage::AtRestaurant,
+                    DeliveryStage::PickedUp, DeliveryStage::ToCustomer,
+                    DeliveryStage::Arrived, DeliveryStage::Handover,
+                ],
+            ))],
+        ]);
+
+        $updated = $this->stages->advance(
+            $this->findOwn($request, $delivery),
+            DeliveryStage::from($validated['to_stage']),
+            $this->driver($request),
+        );
+
+        return ApiResponse::data(DriverDeliveryResource::make($this->loaded($updated)));
+    }
+
+    /**
+     * Submit the code the customer read out.
+     */
+    public function handover(Request $request, string $delivery): JsonResponse
+    {
+        $validated = $request->validate([
+            'code' => ['required', 'string', 'max:16'],
+        ]);
+
+        $completed = $this->handover->verify(
+            $this->findOwn($request, $delivery),
+            $this->driver($request),
+            $validated['code'],
+        );
+
+        return ApiResponse::data([
+            'delivery' => DriverDeliveryResource::make($this->loaded($completed)),
+            'earning' => $completed->earning === null ? null : [
+                'amount_centimes' => $completed->earning->amount_centimes,
+                'earned_at' => $completed->earning->earned_at->toIso8601String(),
+            ],
+        ]);
+    }
+
+    private function findOwn(Request $request, string $publicId): Delivery
+    {
+        $delivery = Delivery::where('public_id', $publicId)
+            ->where('driver_id', $this->driver($request)->id)
+            ->first();
+
+        if ($delivery === null) {
+            throw DomainException::of(ErrorCode::NotFound);
+        }
+
+        return $delivery;
+    }
+
+    private function loaded(Delivery $delivery): Delivery
+    {
+        return $delivery->load([
+            'order.items', 'order.branch.restaurant', 'order.address', 'order.customer', 'handoverCode',
+        ]);
+    }
+
+    private function driver(Request $request): Driver
+    {
+        return $request->attributes->get('driver');
+    }
+}

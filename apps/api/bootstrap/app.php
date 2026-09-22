@@ -7,7 +7,9 @@ use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Middleware\AssignRequestId;
+use App\Http\Middleware\EnforcesIdempotency;
 use App\Http\Middleware\EnsureAccountIsActive;
+use App\Http\Middleware\ResolvesDriver;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -15,10 +17,12 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
+use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 
@@ -38,6 +42,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'active' => EnsureAccountIsActive::class,
+            'driver' => ResolvesDriver::class,
+            'idempotency' => EnforcesIdempotency::class,
             'permission' => PermissionMiddleware::class,
             'role' => RoleMiddleware::class,
         ]);
@@ -86,12 +92,46 @@ return Application::configure(basePath: dirname(__DIR__))
                     ErrorCode::NotFound
                 ),
 
+                /*
+                 * Keeps its own status rather than becoming a 500.
+                 *
+                 * A wrong verb on a real path is a client mistake and should
+                 * say so - collapsing it into a server error would both
+                 * mislead the caller and bury a genuine 500 among the noise.
+                 */
+                $e instanceof MethodNotAllowedHttpException => ApiResponse::error(
+                    ErrorCode::MethodNotAllowed
+                ),
+
                 $e instanceof TooManyRequestsHttpException => ApiResponse::error(
                     ErrorCode::RateLimited,
                     ['retry_after_seconds' => (int) ($e->getHeaders()['Retry-After'] ?? 60)]
                 ),
 
-                default => null,
+                /*
+                 * Everything else becomes a generic failure.
+                 *
+                 * Falling through to the framework's handler let a
+                 * QueryException reach the client complete with the SQL, the
+                 * bound parameters, the database name and a stack trace of
+                 * absolute paths. That is a map of the system handed to
+                 * whoever provoked it, and with debug on it happens for any
+                 * unanticipated error.
+                 *
+                 * The detail is logged against the same request_id the caller
+                 * is given, so nothing is lost - it is just no longer sent to
+                 * them. This applies regardless of APP_DEBUG, because an API
+                 * client is not a developer looking at a stack trace page.
+                 */
+                default => tap(
+                    ApiResponse::error(ErrorCode::ServerError),
+                    fn ($response) => Log::error('Unhandled API exception', [
+                        'request_id' => $request->attributes->get('request_id'),
+                        'exception' => $e::class,
+                        'message' => $e->getMessage(),
+                        'path' => $request->path(),
+                    ])
+                ),
             };
         });
     })->create();

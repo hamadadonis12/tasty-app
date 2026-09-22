@@ -1,0 +1,88 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Api\V1\Driver;
+
+use App\Application\Earnings\EarningsLedger;
+use App\Http\Api\V1\Support\ApiResponse;
+use App\Http\Controllers\Controller;
+use App\Models\Delivery;
+use App\Models\Driver;
+use App\Models\DriverEarning;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+
+final class DriverEarningsController extends Controller
+{
+    public function __construct(private readonly EarningsLedger $ledger) {}
+
+    public function index(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'period' => ['nullable', Rule::in(['today', 'week', 'month'])],
+        ]);
+
+        $driver = $this->driver($request);
+
+        $since = match ($validated['period'] ?? 'today') {
+            'week' => now()->startOfWeek(),
+            'month' => now()->startOfMonth(),
+            default => now()->startOfDay(),
+        };
+
+        $entries = DriverEarning::where('driver_id', $driver->id)
+            ->where('earned_at', '>=', $since)
+            ->orderByDesc('earned_at')
+            ->get();
+
+        return ApiResponse::data([
+            'period' => $validated['period'] ?? 'today',
+            'since' => $since->toIso8601String(),
+            'total_centimes' => $this->ledger->totalForDriver($driver->id, $since),
+            'delivery_count' => $entries->count(),
+            'entries' => $entries->map(fn (DriverEarning $e): array => [
+                'id' => $e->public_id,
+                'amount_centimes' => $e->amount_centimes,
+                'breakdown' => $e->breakdown,
+                'earned_at' => $e->earned_at->toIso8601String(),
+            ])->all(),
+        ]);
+    }
+
+    /**
+     * Completed and cancelled deliveries, newest first.
+     */
+    public function history(Request $request): JsonResponse
+    {
+        $request->validate([
+            'page' => ['nullable', 'integer', 'min:1'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        $deliveries = Delivery::where('driver_id', $this->driver($request)->id)
+            ->whereIn('stage', ['delivered', 'cancelled', 'reassigned'])
+            ->with(['order.branch.restaurant', 'earning'])
+            ->orderByDesc('id')
+            ->paginate(min((int) $request->integer('per_page', 25), 100));
+
+        $deliveries->setCollection($deliveries->getCollection()->map(fn (Delivery $d): array => [
+            'id' => $d->public_id,
+            'stage' => $d->stage->value,
+            'stage_label' => $d->stage->label(),
+            'restaurant' => $d->order->branch->restaurant->name,
+            'branch' => $d->order->branch->name,
+            'reference' => $d->order->reference,
+            'delivered_at' => $d->delivered_at?->toIso8601String(),
+            'payout_centimes' => $d->earning?->amount_centimes,
+        ]));
+
+        return ApiResponse::paginated($deliveries);
+    }
+
+    private function driver(Request $request): Driver
+    {
+        return $request->attributes->get('driver');
+    }
+}

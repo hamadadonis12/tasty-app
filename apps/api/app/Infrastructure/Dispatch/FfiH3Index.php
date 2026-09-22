@@ -22,7 +22,29 @@ final class FfiH3Index implements H3Index
 
     private bool $attempted = false;
 
-    public function __construct(private readonly int $defaultResolution = 8) {}
+    private ?H3NotConfiguredException $failure = null;
+
+    public function __construct(
+        private readonly int $defaultResolution = 8,
+        private readonly ?string $libraryPath = null,
+    ) {}
+
+    /**
+     * Why H3 is unavailable, or null if it is fine.
+     *
+     * Used by the readiness check and the health endpoint so an operator is
+     * told which of the three causes they have rather than being left to guess.
+     */
+    public function diagnose(): ?H3NotConfiguredException
+    {
+        try {
+            $this->library();
+
+            return null;
+        } catch (H3NotConfiguredException $e) {
+            return $e;
+        }
+    }
 
     public function latLngToCell(float $lat, float $lng, int $resolution): string
     {
@@ -99,20 +121,33 @@ final class FfiH3Index implements H3Index
             return $this->h3;
         }
 
-        if ($this->attempted) {
-            throw H3NotConfiguredException::make();
+        if ($this->attempted && $this->failure !== null) {
+            throw $this->failure;
         }
 
         $this->attempted = true;
 
         if (! extension_loaded('FFI')) {
-            throw H3NotConfiguredException::make();
+            throw $this->failure = H3NotConfiguredException::extensionMissing();
+        }
+
+        /*
+         * ffi.enable="preload" permits FFI on the command line and blocks it
+         * everywhere else, so this is checked before attempting the load -
+         * otherwise the error surfaces as a generic library failure and sends
+         * whoever is debugging it hunting for a missing .dylib that is
+         * actually present.
+         */
+        $enable = strtolower((string) ini_get('ffi.enable'));
+
+        if (! in_array($enable, ['1', 'true', 'on'], true) && PHP_SAPI !== 'cli' && PHP_SAPI !== 'phpdbg') {
+            throw $this->failure = H3NotConfiguredException::ffiRestricted();
         }
 
         try {
-            return $this->h3 = H3::getInstance();
-        } catch (Throwable) {
-            throw H3NotConfiguredException::make();
+            return $this->h3 = H3::getInstance($this->libraryPath);
+        } catch (Throwable $e) {
+            throw $this->failure = H3NotConfiguredException::libraryUnavailable($e->getMessage());
         }
     }
 

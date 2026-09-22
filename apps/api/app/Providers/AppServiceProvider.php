@@ -19,7 +19,10 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(H3Index::class, function (): H3Index {
-            $h3 = new FfiH3Index((int) config('dispatch.h3.resolution'));
+            $h3 = new FfiH3Index(
+                (int) config('dispatch.h3.resolution'),
+                config('dispatch.h3.library_path'),
+            );
 
             // Resolved once at boot. If the library is missing, every dispatch
             // call fails loudly rather than quietly degrading to a circular
@@ -59,6 +62,16 @@ class AppServiceProvider extends ServiceProvider
             ->by($request->input('phone').'|'.$request->ip()));
 
         RateLimiter::for('location', fn (Request $request) => Limit::perMinute(60)
+            ->by($request->user()?->id ?: $request->ip()));
+
+        /*
+         * Handover verification, keyed on the driver.
+         *
+         * A second line of defence behind the per-delivery attempt limit:
+         * that limit stops guessing at one delivery, this stops a device
+         * working through many.
+         */
+        RateLimiter::for('handover', fn (Request $request) => Limit::perMinute(10)
             ->by($request->user()?->id ?: $request->ip()));
 
         RateLimiter::for('api', fn (Request $request) => Limit::perMinute(120)

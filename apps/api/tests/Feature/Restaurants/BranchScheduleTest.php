@@ -10,6 +10,7 @@ use App\Models\BranchClosure;
 use App\Models\BranchHour;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -89,6 +90,56 @@ final class BranchScheduleTest extends TestCase
 
         // Reading this in UTC would call it Monday and report the branch shut.
         $this->assertTrue($this->schedule->isOpen($branch->fresh()));
+    }
+
+    #[Test]
+    public function the_schedule_uses_the_branch_timezone_while_the_database_stays_in_utc(): void
+    {
+        /*
+         * 23:30 UTC on Sunday is already 00:30 Monday in Kinshasa, so the UTC
+         * date and the local date disagree. The two rules the system holds at
+         * once are both exercised here: the database session is UTC, and the
+         * schedule is read in the branch's own zone. Getting either backwards
+         * shifts every opening by the offset - which in practice means a
+         * branch reported shut while its kitchen is serving.
+         */
+        Carbon::setTestNow(Carbon::parse('2026-09-20 23:30:00', 'UTC')); // Sunday in UTC
+
+        $this->assertSame('UTC', DB::selectOne(
+            "select current_setting('TimeZone') as tz"
+        )->tz);
+
+        $branch = Branch::factory()->create(['timezone' => 'Africa/Kinshasa']);
+
+        // Open Monday morning local. In UTC that window begins on Sunday.
+        BranchHour::factory()->on(0, '00:00:00', '06:00:00')->create(['branch_id' => $branch->id]);
+
+        $this->assertSame('Sunday', now()->format('l'));
+        $this->assertSame('Monday', now()->setTimezone('Africa/Kinshasa')->format('l'));
+
+        $this->assertTrue(
+            $this->schedule->isOpen($branch->fresh()),
+            'The branch is inside its Monday-morning local window even though UTC still says Sunday.'
+        );
+    }
+
+    #[Test]
+    public function a_branch_in_a_different_timezone_keeps_its_own_schedule(): void
+    {
+        // 07:00 UTC: 08:00 in Kinshasa, 10:00 in Nairobi.
+        Carbon::setTestNow(Carbon::parse('2026-09-21 07:00:00', 'UTC'));
+
+        $kinshasa = Branch::factory()->create(['timezone' => 'Africa/Kinshasa']);
+        $nairobi = Branch::factory()->create(['timezone' => 'Africa/Nairobi']);
+
+        foreach ([$kinshasa, $nairobi] as $branch) {
+            BranchHour::factory()->on(0, '09:00:00', '17:00:00')->create(['branch_id' => $branch->id]);
+        }
+
+        // Same instant, same written hours, different answers - which is the
+        // whole point of storing the zone per branch rather than assuming one.
+        $this->assertFalse($this->schedule->isOpen($kinshasa->fresh()), 'Kinshasa is at 08:00, before opening.');
+        $this->assertTrue($this->schedule->isOpen($nairobi->fresh()), 'Nairobi is at 10:00, already open.');
     }
 
     #[Test]
