@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../state/app_state.dart';
+import '../../widgets/tasty_density.dart';
 
 /// `delivery_address_setup` — map background + bottom sheet with search,
 /// Current Location, Saved Places, Confirm CTA.
@@ -22,18 +23,95 @@ class _DeliveryAddressSetupScreenState
   late final TextEditingController _search = TextEditingController(
     text: AppState.instance.addressLine,
   );
+  late final TextEditingController _label = TextEditingController(
+    text: AppState.instance.addressLabel,
+  );
+
+  /// The saved address being edited, or null when composing a new one.
+  late String? _editingId = AppState.instance.selectedAddressId;
+
+  static const _quickLabels = ['Home', 'Work', 'Other'];
 
   @override
   void dispose() {
     _search.dispose();
+    _label.dispose();
     super.dispose();
+  }
+
+  /// Load a saved address into the editor.
+  void _edit(SavedAddress a) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _editingId = a.id;
+      _label.text = a.label;
+      _search.text = a.line;
+    });
+  }
+
+  /// Clear the editor so Confirm adds another address instead of changing
+  /// the one currently selected.
+  void _startNew() {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _editingId = null;
+      _label.text = '';
+      _search.text = '';
+    });
+  }
+
+  /// Deliver to [a] straight away, without touching the editor.
+  void _useNow(SavedAddress a) {
+    HapticFeedback.mediumImpact();
+    AppState.instance.selectAddress(a.id);
+    widget.onConfirm?.call();
+  }
+
+  void _delete(SavedAddress a) {
+    HapticFeedback.lightImpact();
+    final removed = AppState.instance.deleteAddress(a.id);
+    if (!removed) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Keep at least one address — an order has to go '
+              'somewhere.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+    setState(() {
+      if (_editingId == a.id) {
+        _editingId = AppState.instance.selectedAddressId;
+        _label.text = AppState.instance.addressLabel;
+        _search.text = AppState.instance.addressLine;
+      }
+    });
   }
 
   void _confirm() {
     HapticFeedback.mediumImpact();
+    final line = _search.text.trim();
+    if (line.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Enter a street or landmark first.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+    final label = _label.text.trim().isEmpty ? 'Other' : _label.text.trim();
     // One address source of truth: AppState. The home header, checkout, the
-    // order snapshot, the receipt and order history all read it from here.
-    AppState.instance.setAddress(line: _search.text);
+    // order snapshot, the receipt and order history all read the selected
+    // address from there.
+    final id = _editingId;
+    if (id == null) {
+      AppState.instance.addAddress(label: label, line: line);
+    } else {
+      AppState.instance.updateAddress(id, label: label, line: line);
+      AppState.instance.selectAddress(id);
+    }
     widget.onConfirm?.call();
   }
 
@@ -194,6 +272,36 @@ class _DeliveryAddressSetupScreenState
                           hintText: 'Search for your street or landmark',
                         ),
                       ),
+                      const SizedBox(height: TastySpacing.stackSm),
+                      // Name it, so several addresses stay tellable apart in
+                      // the header and at checkout.
+                      TextField(
+                        controller: _label,
+                        textInputAction: TextInputAction.done,
+                        decoration: InputDecoration(
+                          prefixIcon: Icon(
+                            Icons.bookmark_outline,
+                            color: scheme.primary,
+                          ),
+                          hintText: 'Name this address',
+                          labelText: 'Label',
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          for (final l in _quickLabels)
+                            ChoiceChip(
+                              label: Text(l),
+                              selected: _label.text.trim() == l,
+                              onSelected: (_) {
+                                HapticFeedback.selectionClick();
+                                setState(() => _label.text = l);
+                              },
+                            ),
+                        ],
+                      ),
                       const SizedBox(height: TastySpacing.stackMd),
                       _AddressOption(
                         icon: Icons.my_location,
@@ -206,13 +314,6 @@ class _DeliveryAddressSetupScreenState
                           setState(() => _search.text = 'Gombe, Kinshasa');
                         },
                       ),
-                      const SizedBox(height: 8),
-                      _AddressOption(
-                        icon: Icons.bookmark,
-                        title: 'Saved Places',
-                        sub: 'Home, Work, and favorites',
-                        onTap: () => HapticFeedback.selectionClick(),
-                      ),
                       const SizedBox(height: TastySpacing.stackMd),
                       FilledButton(
                         onPressed: _confirm,
@@ -221,7 +322,58 @@ class _DeliveryAddressSetupScreenState
                           foregroundColor: scheme.onPrimary,
                           padding: const EdgeInsets.symmetric(vertical: 16),
                         ),
-                        child: const Text('Confirm Location'),
+                        child: Text(
+                          _editingId == null
+                              ? 'Save & deliver here'
+                              : 'Update & deliver here',
+                        ),
+                      ),
+                      const SizedBox(height: TastySpacing.stackMd),
+                      // ── Saved addresses ──
+                      ListenableBuilder(
+                        listenable: AppState.instance,
+                        builder: (context, _) {
+                          final saved = AppState.instance.addresses;
+                          final selected = AppState.instance.selectedAddressId;
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              // Wraps onto two lines rather than overflowing
+                              // once the heading and the action outgrow the
+                              // sheet at a large text scale.
+                              Wrap(
+                                alignment: WrapAlignment.spaceBetween,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 8,
+                                children: [
+                                  Text(
+                                    'Saved addresses (${saved.length})',
+                                    style: text.titleSmall,
+                                  ),
+                                  TextButton.icon(
+                                    onPressed: _startNew,
+                                    icon: const Icon(Icons.add, size: 18),
+                                    label: const Text('Add another'),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              for (final a in saved) ...[
+                                _SavedAddressRow(
+                                  address: a,
+                                  isSelected: a.id == selected,
+                                  isEditing: a.id == _editingId,
+                                  canDelete: saved.length > 1,
+                                  onUse: () => _useNow(a),
+                                  onEdit: () => _edit(a),
+                                  onDelete: () => _delete(a),
+                                ),
+                                const SizedBox(height: 8),
+                              ],
+                            ],
+                          );
+                        },
                       ),
                     ],
                   ),
@@ -230,6 +382,155 @@ class _DeliveryAddressSetupScreenState
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// One saved address: tap the row to deliver there, or use the trailing
+/// actions to edit or remove it.
+class _SavedAddressRow extends StatelessWidget {
+  const _SavedAddressRow({
+    required this.address,
+    required this.isSelected,
+    required this.isEditing,
+    required this.canDelete,
+    required this.onUse,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  final SavedAddress address;
+  final bool isSelected;
+  final bool isEditing;
+  final bool canDelete;
+  final VoidCallback onUse;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return Semantics(
+      selected: isSelected,
+      button: true,
+      label: '${address.label}, ${address.line}'
+          '${isSelected ? ', delivering here' : ''}',
+      child: Material(
+        color: isSelected
+            ? scheme.primaryContainer.withValues(alpha: 0.22)
+            : scheme.surfaceContainerLow,
+        borderRadius: TastyRadii.lgRadius,
+        child: InkWell(
+          borderRadius: TastyRadii.lgRadius,
+          onTap: onUse,
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              borderRadius: TastyRadii.lgRadius,
+              border: Border.all(
+                color: isSelected ? scheme.primary : Colors.transparent,
+                width: 1.5,
+              ),
+            ),
+            child: LayoutBuilder(
+              builder: (context, row) {
+                // At a large text scale the two action buttons no longer fit
+                // beside the address; they move to their own line instead of
+                // squeezing the street out of view.
+                final compact = isCompactLayout(
+                  context,
+                  row.maxWidth + TastySpacing.marginPage * 2,
+                );
+                final actions = [
+                  IconButton(
+                    tooltip: 'Edit ${address.label}',
+                    icon: const Icon(Icons.edit_outlined, size: 20),
+                    onPressed: onEdit,
+                  ),
+                  IconButton(
+                    tooltip: canDelete
+                        ? 'Delete ${address.label}'
+                        : 'Keep at least one address',
+                    icon: const Icon(Icons.delete_outline, size: 20),
+                    onPressed: canDelete ? onDelete : null,
+                  ),
+                ];
+                final identity = Row(
+              children: [
+                Icon(
+                  isSelected
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_unchecked,
+                  color: isSelected ? scheme.primary : scheme.outline,
+                  size: 20,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              address.label,
+                              style: text.titleSmall,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (isEditing) ...[
+                            const SizedBox(width: 6),
+                            // Flexible as well: a fixed badge beside a
+                            // flexible label still overflowed the row once
+                            // the type grew.
+                            Flexible(
+                              child: Text(
+                                '· editing',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.labelSmall?.copyWith(
+                                  color: scheme.primary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      Text(
+                        address.line,
+                        style: text.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+                );
+                if (compact) {
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      identity,
+                      Row(mainAxisAlignment: MainAxisAlignment.end,
+                          children: actions),
+                    ],
+                  );
+                }
+                return Row(
+                  children: [Expanded(child: identity), ...actions],
+                );
+              },
+            ),
+          ),
+        ),
       ),
     );
   }

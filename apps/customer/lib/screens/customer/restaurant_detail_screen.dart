@@ -390,15 +390,26 @@ class _MenuListState extends State<_MenuList> {
   Future<void> _jumpTo(int index) async {
     HapticFeedback.selectionClick();
     setState(() => _active = index);
-    final ctx = _sectionKeys[index].currentContext;
-    if (ctx == null) return;
     _programmaticScroll = true;
-    await Scrollable.ensureVisible(
-      ctx,
-      duration: TastyMotion.durationMd,
-      curve: TastyMotion.emphasizedDecelerate,
-    );
-    if (mounted) _programmaticScroll = false;
+    try {
+      // Every section is built (the menu is not a lazy list), so the target
+      // always has a context to scroll to — in both directions.
+      final ctx = _sectionKeys[index].currentContext;
+      if (ctx == null) return;
+      await Scrollable.ensureVisible(
+        ctx,
+        duration: TastyMotion.durationMd,
+        curve: TastyMotion.emphasizedDecelerate,
+      );
+      // The header should sit under the category bar, not just anywhere in
+      // view; a second, instant pass settles it once the animation has run.
+      final settled = _sectionKeys[index].currentContext;
+      if (settled != null && settled.mounted) {
+        await Scrollable.ensureVisible(settled, duration: Duration.zero);
+      }
+    } finally {
+      if (mounted) _programmaticScroll = false;
+    }
   }
 
   void _openCategorySheet() {
@@ -501,7 +512,12 @@ class _MenuListState extends State<_MenuList> {
                 height: barHeight,
               ),
             Expanded(
-              child: ListView(
+              // Deliberately NOT a lazy ListView. A restaurant menu is at most
+              // a handful of items, and laziness meant a section outside the
+              // viewport had no element — so the category chips could not
+              // scroll to it (tapping "Salads" did nothing at all). Building
+              // the whole menu keeps every section addressable.
+              child: SingleChildScrollView(
                 controller: _scroll,
                 // Clear the lifted bag pill (which now sits above the nav inset).
                 padding: EdgeInsets.fromLTRB(
@@ -510,7 +526,9 @@ class _MenuListState extends State<_MenuList> {
                   TastySpacing.marginPage,
                   150 + MediaQuery.viewPaddingOf(context).bottom,
                 ),
-                children: [
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
                   for (var s = 0; s < _order.length; s++) ...[
                     if (s > 0) const SizedBox(height: TastySpacing.sectionGap),
                     Padding(
@@ -543,7 +561,8 @@ class _MenuListState extends State<_MenuList> {
                       const SizedBox(height: TastySpacing.gutterCard),
                     ],
                   ],
-                ],
+                  ],
+                ),
               ),
             ),
           ],

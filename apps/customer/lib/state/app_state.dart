@@ -41,6 +41,33 @@ extension AppLanguageX on AppLanguage {
       };
 }
 
+/// One delivery address the customer has saved.
+///
+/// Identified by [id], never by [label]: two addresses may both be called
+/// "Other", and a label can be renamed without the selection jumping.
+@immutable
+class SavedAddress {
+  const SavedAddress({
+    required this.id,
+    required this.label,
+    required this.line,
+  });
+
+  final String id;
+
+  /// Short name shown in the header — "Home", "Work", or anything typed.
+  final String label;
+
+  /// The street line shown under the label and used on the receipt.
+  final String line;
+
+  SavedAddress copyWith({String? label, String? line}) => SavedAddress(
+    id: id,
+    label: label ?? this.label,
+    line: line ?? this.line,
+  );
+}
+
 /// A saved payment method (mobile money, card, or cash).
 class PaymentMethod {
   const PaymentMethod({required this.icon, required this.label, required this.sub});
@@ -130,19 +157,87 @@ class AppState extends ChangeNotifier {
     'https://images.unsplash.com/photo-1531427186611-ecfd6d936c79?w=200&q=80',
   ];
 
-  // ─── Delivery location (shown in the app header) ─────────────────────
-  // Drives the Toters-style location selector in the home header. Defaults
-  // to a Gombe (Kinshasa) address; updated when the customer picks another.
-  String _addressLabel = 'Home';
-  String _addressLine = '12 Avenue du Commerce, Gombe, Kinshasa';
+  // ─── Delivery addresses ──────────────────────────────────────────────
+  // The customer keeps a list and delivers to one of them. The header, the
+  // checkout card, the order snapshot and the receipt all read the *selected*
+  // one through [addressLabel] / [addressLine], so they need no knowledge of
+  // the list.
+  static const List<SavedAddress> _seedAddresses = <SavedAddress>[
+    SavedAddress(
+      id: 'addr-home',
+      label: 'Home',
+      line: '12 Avenue du Commerce, Gombe, Kinshasa',
+    ),
+    SavedAddress(
+      id: 'addr-work',
+      label: 'Work',
+      line: '8 Boulevard du 30 Juin, Gombe, Kinshasa',
+    ),
+  ];
 
-  String get addressLabel => _addressLabel;
-  String get addressLine => _addressLine;
+  final List<SavedAddress> _addresses = <SavedAddress>[..._seedAddresses];
+  String _selectedAddressId = _seedAddresses.first.id;
 
-  void setAddress({String? label, String? line}) {
-    if (label != null && label.trim().isNotEmpty) _addressLabel = label.trim();
-    if (line != null && line.trim().isNotEmpty) _addressLine = line.trim();
+  List<SavedAddress> get addresses => List.unmodifiable(_addresses);
+  String get selectedAddressId => _selectedAddressId;
+
+  /// The address orders are delivered to. Falls back to the first saved one
+  /// if the selection ever dangles.
+  SavedAddress get selectedAddress => _addresses.firstWhere(
+    (a) => a.id == _selectedAddressId,
+    orElse: () => _addresses.first,
+  );
+
+  String get addressLabel => selectedAddress.label;
+  String get addressLine => selectedAddress.line;
+
+  /// Deliver to [id]. Ignores an unknown id rather than blanking the header.
+  void selectAddress(String id) {
+    if (!_addresses.any((a) => a.id == id)) return;
+    _selectedAddressId = id;
     notifyListeners();
+  }
+
+  /// Adds a new address and selects it. Returns its id.
+  String addAddress({required String label, required String line}) {
+    final id = 'addr-${DateTime.now().microsecondsSinceEpoch}';
+    _addresses.add(
+      SavedAddress(id: id, label: label.trim(), line: line.trim()),
+    );
+    _selectedAddressId = id;
+    notifyListeners();
+    return id;
+  }
+
+  /// Renames or re-points an existing address, leaving the selection alone.
+  void updateAddress(String id, {String? label, String? line}) {
+    final i = _addresses.indexWhere((a) => a.id == id);
+    if (i == -1) return;
+    _addresses[i] = _addresses[i].copyWith(
+      label: (label != null && label.trim().isNotEmpty) ? label.trim() : null,
+      line: (line != null && line.trim().isNotEmpty) ? line.trim() : null,
+    );
+    notifyListeners();
+  }
+
+  /// Removes an address. The last one is kept: an order has to go somewhere.
+  /// Deleting the selected address falls back to the first remaining one.
+  bool deleteAddress(String id) {
+    if (_addresses.length <= 1) return false;
+    final i = _addresses.indexWhere((a) => a.id == id);
+    if (i == -1) return false;
+    _addresses.removeAt(i);
+    if (_selectedAddressId == id) _selectedAddressId = _addresses.first.id;
+    notifyListeners();
+    return true;
+  }
+
+  /// Updates the **selected** address in place.
+  ///
+  /// Kept so every existing caller (checkout's edit, onboarding's confirm)
+  /// keeps working now that there is a list behind this.
+  void setAddress({String? label, String? line}) {
+    updateAddress(_selectedAddressId, label: label, line: line);
   }
 
   /// Restores every preference this class owns to its first-run value.
@@ -159,8 +254,10 @@ class AppState extends ChangeNotifier {
         'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&q=80';
     // A locally picked photo must not survive the reset.
     _avatarFilePath = null;
-    _addressLabel = 'Home';
-    _addressLine = '12 Avenue du Commerce, Gombe, Kinshasa';
+    _addresses
+      ..clear()
+      ..addAll(_seedAddresses);
+    _selectedAddressId = _seedAddresses.first.id;
     _language = AppLanguage.francais;
     _themeMode = ThemeMode.system;
 

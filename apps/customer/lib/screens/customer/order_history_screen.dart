@@ -51,7 +51,10 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen>
     return Scaffold(
       backgroundColor: scheme.surface,
       appBar: AppBar(
-        automaticallyImplyLeading: false,
+        // Left to Flutter's own rule: this screen is both the Orders *tab*
+        // inside HomeShell (root route, nothing to go back to) and a pushed
+        // route from Account -> Order History. Forcing it off stranded the
+        // pushed copy with no way back.
         title: Text(
           'TASTYLIFE',
           style: text.titleLarge?.copyWith(

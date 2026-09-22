@@ -21,8 +21,12 @@ void main() {
       ));
       await tester.pump(const Duration(milliseconds: 300));
 
-      await tester.enterText(find.byType(TextField), '77 Avenue Kasa-Vubu');
-      await tester.tap(find.text('Confirm Location'));
+      // The sheet now has two fields: the address line, then its label.
+      await tester.enterText(
+        find.byType(TextField).first,
+        '77 Avenue Kasa-Vubu',
+      );
+      await tester.tap(find.text('Update & deliver here'));
       await tester.pump();
     });
 
