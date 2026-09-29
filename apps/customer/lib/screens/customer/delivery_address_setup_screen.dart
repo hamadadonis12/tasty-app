@@ -67,9 +67,10 @@ class _DeliveryAddressSetupScreenState
     widget.onConfirm?.call();
   }
 
-  void _delete(SavedAddress a) {
+  Future<void> _delete(SavedAddress a) async {
     HapticFeedback.lightImpact();
-    final removed = AppState.instance.deleteAddress(a.id);
+    final removed = await AppState.instance.deleteAddress(a.id);
+    if (!mounted) return;
     if (!removed) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -106,13 +107,48 @@ class _DeliveryAddressSetupScreenState
     // order snapshot, the receipt and order history all read the selected
     // address from there.
     final id = _editingId;
+
     if (id == null) {
-      AppState.instance.addAddress(label: label, line: line);
-    } else {
-      AppState.instance.updateAddress(id, label: label, line: line);
-      AppState.instance.selectAddress(id);
+      // Saved against the account, at the coordinates the customer's chosen
+      // point is at. An address with no coordinates finds nobody, so this
+      // refuses rather than saving a street line at a guessed position.
+      AppState.instance.addAddress(label: label, line: line).then((saved) {
+        if (!mounted) return;
+        if (!saved) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Choose your location first so we know where to deliver.',
+              ),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+          return;
+        }
+        widget.onConfirm?.call();
+      });
+
+      return;
     }
-    widget.onConfirm?.call();
+
+    // An edit goes to the backend: this is the customer's address, and the
+    // copy that matters is the one the driver will be given.
+    AppState.instance.updateAddress(id, label: label, line: line).then((saved) {
+      if (!mounted) return;
+
+      if (!saved) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('We could not save that change. Please try again.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
+
+      AppState.instance.selectAddress(id);
+      widget.onConfirm?.call();
+    });
   }
 
   @override

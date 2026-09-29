@@ -5,15 +5,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '_fake_network_images.dart';
+import 'support/fake_backend.dart';
 
 /// The address the customer typed used to be discarded — the field had no
 /// controller — and checkout, the receipt and order history each showed a
-/// different hard-coded address. AppState is now the single source.
+/// different hard-coded address. It now comes from the customer's account on
+/// the backend, which is the only copy there is.
 void main() {
+  tearDown(teardownFakeBackend);
+
   testWidgets('confirming the address saves what the customer typed',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
-    AppState.instance.setAddress(line: '12 Avenue du Commerce, Gombe, Kinshasa');
+    final session = await signedInSession(FakeBackend());
 
     await withFakeNetworkImages(() async {
       await tester.pumpWidget(const MaterialApp(
@@ -28,15 +32,20 @@ void main() {
       );
       await tester.tap(find.text('Update & deliver here'));
       await tester.pump();
+      await tester.pumpAndSettle();
     });
 
-    expect(AppState.instance.addressLine, '77 Avenue Kasa-Vubu');
+    // Saved against the account, at the coordinates of the chosen point.
+    expect(
+      session.addresses.map((a) => a.address),
+      contains('77 Avenue Kasa-Vubu'),
+    );
   });
 
-  test('a placed order carries the confirmed address into history', () {
+  test('a placed order carries the confirmed address into history', () async {
     final cart = CartController.instance;
     cart.markActiveOrderReceived();
-    AppState.instance.setAddress(line: '5 Boulevard du 30 Juin');
+    await signedInSession(FakeBackend(), addressLine: '5 Boulevard du 30 Juin');
 
     cart.add(const CartItem(id: 'i1', name: 'Liboke', price: 9, image: ''));
     cart.placeOrder(

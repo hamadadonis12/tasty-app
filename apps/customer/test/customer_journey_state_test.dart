@@ -3,6 +3,8 @@ import 'package:customer/state/app_state.dart';
 import 'package:customer/state/cart_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/fake_backend.dart';
+
 /// STATE INTEGRATION for the customer demo journey — not an end-to-end UI
 /// test. It drives the controllers and models directly and asserts the data
 /// flows correctly across the whole journey; it does **not** tap through the
@@ -22,11 +24,14 @@ void main() {
     AppState.instance.resetDemo();
   });
 
+  tearDown(teardownFakeBackend);
+
   test('order data flows correctly across the whole journey', () async {
     final cart = CartController.instance;
 
-    // — Onboarding: the address the customer types is what the app keeps.
-    AppState.instance.setAddress(line: '77 Avenue Kasa-Vubu');
+    // — The address the customer saved is what the app delivers to. It lives
+    // on the account now, not in a local field.
+    await signedInSession(FakeBackend(), addressLine: '77 Avenue Kasa-Vubu');
     expect(AppState.instance.addressLine, '77 Avenue Kasa-Vubu');
 
     // — Search / category: the catalogue is browsable by tag.
@@ -133,7 +138,7 @@ void main() {
     cart.add(const CartItem(id: 'x', name: 'X', price: 5, image: ''));
     cart.placeOrder(
         deliveryFee: 1, serviceFee: 1, paymentLabel: 'Cash');
-    AppState.instance.setAddress(line: 'Somewhere else');
+    await signedInSession(FakeBackend(), addressLine: 'Somewhere else');
     final seeded = 3;
 
     await cart.resetDemo();
@@ -144,7 +149,9 @@ void main() {
     expect(cart.pastOrders.length, seeded);
     expect(cart.loyaltyPoints, 12450);
     expect(cart.simStage, 'placed');
-    expect(AppState.instance.addressLine,
-        '12 Avenue du Commerce, Gombe, Kinshasa');
+    // Resetting the demo does not restore a customer, because there is no
+    // seeded customer any more - the address belonged to an account, and a
+    // reset ends the session rather than inventing one.
+    expect(AppState.instance.addressLine, 'Somewhere else');
   });
 }

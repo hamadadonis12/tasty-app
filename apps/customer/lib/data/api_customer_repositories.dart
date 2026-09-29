@@ -196,6 +196,27 @@ class ApiAuthRepository with _Envelope implements AuthRepository {
   }
 
   @override
+  Future<Result<CustomerAddress>> updateAddress(
+    String addressId, {
+    String? address,
+    String? label,
+    double? lat,
+    double? lng,
+    String? instructions,
+  }) async {
+    return map(
+      await _client.patch('/customer/addresses/$addressId', body: {
+        'address': ?address,
+        'label': ?label,
+        'lat': ?lat,
+        'lng': ?lng,
+        'instructions': ?instructions,
+      }),
+      CustomerAddress.fromJson,
+    );
+  }
+
+  @override
   Future<Result<CustomerAddress>> makeDefault(String addressId) async {
     return map(
       await _client.post('/customer/addresses/$addressId/default'),

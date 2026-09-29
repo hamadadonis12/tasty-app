@@ -3,21 +3,22 @@ import 'package:flutter/material.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
     show LiquidGlassWidgets;
 
+import 'features/session/customer_services.dart';
+import 'features/session/customer_session.dart';
 import 'services/live_order_notification.dart';
 import 'state/app_state.dart';
-import 'screens/customer/delivery_address_setup_screen.dart';
 import 'screens/customer/home_shell.dart';
 import 'screens/customer/live_order_tracking_screen.dart';
-import 'screens/customer/login_verification_screen.dart';
-import 'screens/customer/permissions_onboarding_screen.dart';
-import 'screens/customer/select_language_screen.dart';
 import 'screens/customer/splash_screen_1.dart';
-import 'screens/customer/splash_screen_2.dart';
 
 /// Production entry point for the TastyLife customer app.
 ///
-/// Boots through a five-step onboarding flow (splash → language →
-/// permissions → login → address) then lands on the immersive home.
+/// Boots straight to browsing: the branded splash, then Home. The five-step
+/// onboarding chain that used to stand in front of it - language, permissions,
+/// login, address - is gone. Somebody who has just installed a food app wants
+/// to see food, and an account is only needed at the point where an order is
+/// actually placed.
+///
 /// The standalone gallery lives at `lib/gallery_app.dart`.
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -43,10 +44,9 @@ void main() async {
 /// BuildContext of its own.
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
-/// Bumped by "Reset demo" in Settings. [OnboardingFlow] is keyed on it, so a
-/// reset rebuilds the flow from step 0 — the demo restarts at the first
-/// onboarding screen rather than dropping the viewer back on Home with
-/// cleared data.
+/// Bumped by "Reset demo" in Settings. [CustomerBootstrap] is keyed on it, so
+/// a reset replays the launch - splash, session restore, Home - rather than
+/// dropping the viewer back on Home with cleared data.
 final ValueNotifier<int> demoRestartSignal = ValueNotifier<int>(0);
 
 class CustomerApp extends StatelessWidget {
@@ -67,7 +67,7 @@ class CustomerApp extends StatelessWidget {
         themeMode: AppState.instance.themeMode,
         home: ValueListenableBuilder<int>(
           valueListenable: demoRestartSignal,
-          builder: (context, generation, _) => OnboardingFlow(
+          builder: (context, generation, _) => CustomerBootstrap(
             key: ValueKey(generation),
           ),
         ),
@@ -76,42 +76,66 @@ class CustomerApp extends StatelessWidget {
   }
 }
 
-/// Five-step onboarding pager. Each step provides a `next` callback that
-/// the corresponding screen calls from its primary CTA. After step 5 we
-/// swap the home tree for the [ImmersiveHomeScreen].
-class OnboardingFlow extends StatefulWidget {
-  const OnboardingFlow({super.key});
+/// The launch sequence: brand, then browse.
+///
+/// Two things happen at once. The splash plays for its own sake - it is the
+/// brand, and it is the only moment the app gets one - while the session is
+/// restored from secure storage underneath it. Whichever finishes last decides
+/// when Home appears, so a returning customer never sees a signed-out Home
+/// flash before their addresses load, and a guest is never held on a splash
+/// waiting for a network call that was always going to fail.
+///
+/// There is no branch here for "not signed in". Guests land on the same Home
+/// as everybody else.
+class CustomerBootstrap extends StatefulWidget {
+  const CustomerBootstrap({super.key, this.session});
+
+  /// Injected by tests. Production uses the composition root.
+  final CustomerSession? session;
+
   @override
-  State<OnboardingFlow> createState() => _OnboardingFlowState();
+  State<CustomerBootstrap> createState() => _CustomerBootstrapState();
 }
 
-class _OnboardingFlowState extends State<OnboardingFlow> {
-  int _step = 0;
+class _CustomerBootstrapState extends State<CustomerBootstrap> {
+  bool _splashFinished = false;
+  late final CustomerSession _session;
 
-  void _next() => setState(() => _step += 1);
-  /// Jump straight to the HomeShell — used by Splash 2's
-  /// "I already have an account" so returning users skip the full chain.
-  void _signIn() => setState(() => _step = 6);
+  @override
+  void initState() {
+    super.initState();
+    _session = widget.session ?? CustomerServices.instance.session;
+    // Identity, addresses and rewards are read through AppState by the older
+    // screens; this is what makes them show the real session rather than the
+    // seeded demo customer.
+    AppState.instance.attachSession(_session);
+    _session.bootstrap();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final child = switch (_step) {
-      0 => SplashScreen1(onContinue: _next, onSkip: _signIn),
-      1 => SplashScreen2(onContinue: _next, onSignIn: _signIn),
-      2 => SelectLanguageScreen(onContinue: _next),
-      3 => PermissionsOnboardingScreen(onContinue: _next, onSkip: _next),
-      4 => LoginVerificationScreen(onContinue: _next),
-      5 => DeliveryAddressSetupScreen(onConfirm: _next),
-      _ => const HomeShell(),
-    };
-    // Cross-fade between flow steps for a calmer transition than the
-    // default route push.
-    return AnimatedSwitcher(
-      duration: TastyMotion.durationMd,
-      switchInCurve: TastyMotion.emphasizedDecelerate,
-      switchOutCurve: TastyMotion.emphasizedAccelerate,
-      transitionBuilder: (c, a) => FadeTransition(opacity: a, child: c),
-      child: KeyedSubtree(key: ValueKey(_step), child: child),
+    return ListenableBuilder(
+      listenable: _session,
+      builder: (context, _) {
+        final waiting = !_splashFinished || _session.isStarting;
+
+        final child = waiting
+            ? SplashScreen1(
+                key: const ValueKey('splash'),
+                onContinue: () {
+                  if (mounted) setState(() => _splashFinished = true);
+                },
+              )
+            : const HomeShell(key: ValueKey('home'));
+
+        return AnimatedSwitcher(
+          duration: TastyMotion.durationMd,
+          switchInCurve: TastyMotion.emphasizedDecelerate,
+          switchOutCurve: TastyMotion.emphasizedAccelerate,
+          transitionBuilder: (c, a) => FadeTransition(opacity: a, child: c),
+          child: child,
+        );
+      },
     );
   }
 }

@@ -5,7 +5,6 @@ import 'package:customer/api/api_error.dart';
 import 'package:customer/data/api_customer_repositories.dart';
 import 'package:customer/data/token_store.dart';
 import 'package:customer/domain/models/order_models.dart';
-import 'package:customer/domain/repositories/customer_repositories.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';

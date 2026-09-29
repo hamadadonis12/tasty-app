@@ -111,8 +111,12 @@ class AccountProfileScreen extends StatelessWidget {
                 const SizedBox(height: 10),
                 ListenableBuilder(
                   listenable: AppState.instance,
-                  builder: (ctx, _) =>
-                      Text(AppState.instance.name, style: text.titleLarge),
+                  builder: (ctx, _) => Text(
+                    AppState.instance.isAuthenticated
+                        ? AppState.instance.name
+                        : 'Browsing as a guest',
+                    style: text.titleLarge,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Container(
@@ -125,7 +129,7 @@ class AccountProfileScreen extends StatelessWidget {
                     borderRadius: TastyRadii.fullRadius,
                   ),
                   child: Text(
-                    AppState.instance.memberTier,
+                    AppState.instance.memberTier ?? 'No account yet',
                     style: text.labelSmall?.copyWith(
                       color: TastyColors.onWarningContainer,
                       fontWeight: FontWeight.w700,

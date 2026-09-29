@@ -159,6 +159,17 @@ abstract class AuthRepository {
 
   Future<Result<CustomerAddress>> createAddress(AddressDraft draft, {bool makeDefault = false});
 
+  /// Change an address the customer already saved. Partial: only the fields
+  /// supplied are sent, so renaming a label cannot blank a landmark.
+  Future<Result<CustomerAddress>> updateAddress(
+    String addressId, {
+    String? address,
+    String? label,
+    double? lat,
+    double? lng,
+    String? instructions,
+  });
+
   Future<Result<CustomerAddress>> makeDefault(String addressId);
 
   Future<Result<void>> deleteAddress(String addressId);

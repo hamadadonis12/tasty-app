@@ -6,6 +6,8 @@ import 'package:customer/state/cart_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/fake_backend.dart';
+
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
     show LiquidGlassWidgets;
 
@@ -26,6 +28,15 @@ void main() {
     await LiquidGlassWidgets.initialize();
   });
 
+  setUp(() {
+    // CustomerApp resolves its session from the composition root. Without a
+    // fake installed it would build the production one, reach for the
+    // Keychain and never leave the splash.
+    installFakeBackend(FakeBackend());
+  });
+
+  tearDown(teardownFakeBackend);
+
   testWidgets('reset returns the mounted app from Settings to onboarding',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
@@ -38,7 +49,6 @@ void main() {
           id: 'i1', name: 'Cheese Burger EK', price: 12.5, image: ''));
       cart.placeOrder(
           deliveryFee: 2, serviceFee: 1, paymentLabel: 'Orange Money');
-      app.setAddress(line: 'Somewhere else entirely');
       app.updateProfile(name: 'Someone Else', email: 'x@y.z');
       app.setAvatarFile('/tmp/picked-avatar.jpg');
       app.topUp(10000, method: 'Orange Money');
@@ -53,12 +63,13 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
       expect(find.byType(SplashScreen1), findsOneWidget);
 
-      // Skip onboarding straight to Home — SplashScreen1's "Skip →".
-      await tester.tap(find.textContaining('Skip'));
-      await tester.pump(const Duration(milliseconds: 800));
+      // There is nothing to skip any more: the splash plays and Home
+      // follows. Pump past it rather than tapping a control that used to
+      // exist only to escape the onboarding chain.
+      await tester.pump(const Duration(seconds: 3));
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.byType(SplashScreen1), findsNothing,
-          reason: 'should have left onboarding for Home');
+          reason: 'the splash should have handed over to Home');
 
       // Navigate to Settings inside the SAME app, via its navigator.
       final navigator = tester.state<NavigatorState>(find.byType(Navigator));
@@ -117,12 +128,17 @@ void main() {
     expect(cart.activeOrder, isNull);
     expect(cart.pastOrders, hasLength(3));
     expect(cart.loyaltyPoints, 12450);
-    expect(app.name, 'Merveille Kabanga');
-    expect(app.email, 'merveille.k@example.cd');
-    expect(app.phone, '+243 89 123 4567');
+    // A reset replays the launch, and a launch with no stored session is a
+    // guest. There is no seeded customer to come back to any more - which is
+    // the point: the app no longer knows anyone it has not been told about.
+    expect(app.isAuthenticated, isFalse);
+    expect(app.name, isEmpty);
+    expect(app.email, isEmpty);
+    expect(app.phone, isEmpty);
     expect(app.avatarFilePath, isNull,
         reason: 'a locally picked avatar must not survive the reset');
-    expect(app.addressLine, '12 Avenue du Commerce, Gombe, Kinshasa');
+    expect(app.addresses, isEmpty);
+    expect(app.addressLine, isEmpty);
     expect(app.balanceFc, 45800);
     expect(app.transactions, hasLength(4));
     expect(app.paymentMethods, hasLength(4));
@@ -143,11 +159,11 @@ void main() {
     await withFakeNetworkImages(() async {
       await tester.pumpWidget(const CustomerApp());
       await tester.pump(const Duration(milliseconds: 600));
-      final key = tester.widget<OnboardingFlow>(
-        find.byType(OnboardingFlow),
+      final key = tester.widget<CustomerBootstrap>(
+        find.byType(CustomerBootstrap),
       ).key;
       expect(key, ValueKey(demoRestartSignal.value),
-          reason: 'the flow key must track the restart signal');
+          reason: 'the launch sequence key must track the restart signal');
     });
     while (tester.takeException() != null) {}
   });

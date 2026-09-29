@@ -1,4 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+
+import '../domain/repositories/customer_repositories.dart';
+import '../features/session/customer_session.dart';
 
 /// 1 USD ≈ 2 700 CDF — mirrors [kUsdToCdf] in cart_controller. Kept local so
 /// the wallet can format Franc amounts without importing the cart.
@@ -114,50 +119,63 @@ class AppState extends ChangeNotifier {
   AppState._();
   static final AppState instance = AppState._();
 
+  // ─── Session ─────────────────────────────────────────────────────────
+  // Identity, addresses and rewards belong to the backend session, not to
+  // this class. Attached once at launch; until then, and for every guest,
+  // there is no customer here at all.
+  //
+  // The distinction is the whole point of guest mode. A demo profile with a
+  // name and a "Gold Member" tier, shown to somebody who has never signed in,
+  // is not a placeholder - it is a claim about an account they do not have.
+  CustomerSession? _session;
+
+  void attachSession(CustomerSession session) {
+    if (identical(_session, session)) return;
+
+    _session?.removeListener(notifyListeners);
+    _session = session..addListener(notifyListeners);
+
+    /*
+     * Announced after the current frame, not during it.
+     *
+     * This is called from initState, which runs inside build - and telling a
+     * widget that is currently building that it needs to build again throws.
+     * The microtask runs once the frame is done, when marking listeners dirty
+     * is legal again.
+     */
+    scheduleMicrotask(notifyListeners);
+  }
+
+  CustomerSession? get session => _session;
+
+  bool get isAuthenticated => _session?.isAuthenticated ?? false;
+
   // ─── Profile ────────────────────────────────────────────────────────
-  String _name = 'Merveille Kabanga';
-  String _email = 'merveille.k@example.cd';
-  String _phone = '+243 89 123 4567';
-  String _memberTier = 'Gold Member';
+  /// The signed-in customer's name, or empty for a guest.
+  String get name => _localName ?? _session?.profile?.name ?? '';
 
-  /// Network avatar used until the customer picks their own photo.
-  String _avatarUrl =
-      'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&q=80';
+  String get email => _localEmail ?? _session?.profile?.email ?? '';
 
-  /// Local file path of a photo the customer picked (Batch B / image_picker).
-  /// When set, it takes precedence over [avatarUrl].
+  String get phone => _localPhone ?? _session?.profile?.phone ?? '';
+
+  /// Null for a guest. Screens show "Sign in to earn points" rather than a
+  /// tier nobody was awarded.
+  String? get memberTier => isAuthenticated ? 'TastyLife member' : null;
+
+  /// Local file path of a photo the customer picked (image_picker).
   String? _avatarFilePath;
 
-  String get name => _name;
-  String get email => _email;
-  String get phone => _phone;
-  String get memberTier => _memberTier;
-  String get avatarUrl => _avatarUrl;
   String? get avatarFilePath => _avatarFilePath;
 
-  /// First name only, for greetings.
-  String get firstName => _name.split(' ').first;
+  /// The chosen stock avatar, until the customer picks their own photo.
+  ///
+  /// A local preference, not part of the account: the backend has no avatar
+  /// and inventing one that appears to be stored would be a claim about a
+  /// profile that does not exist.
+  String _avatarUrl = avatarChoices.first;
 
-  void updateProfile({String? name, String? email, String? phone}) {
-    if (name != null && name.trim().isNotEmpty) _name = name.trim();
-    if (email != null) _email = email.trim();
-    if (phone != null) _phone = phone.trim();
-    notifyListeners();
-  }
+  String get avatarUrl => _avatarUrl;
 
-  void setAvatarFile(String path) {
-    _avatarFilePath = path;
-    notifyListeners();
-  }
-
-  /// Pick one of the curated avatars (clears any local photo).
-  void setAvatarUrl(String url) {
-    _avatarUrl = url;
-    _avatarFilePath = null;
-    notifyListeners();
-  }
-
-  /// Curated avatar choices offered in the photo picker.
   static const List<String> avatarChoices = [
     'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&q=80',
     'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200&q=80',
@@ -166,6 +184,41 @@ class AppState extends ChangeNotifier {
     'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&q=80',
     'https://images.unsplash.com/photo-1531427186611-ecfd6d936c79?w=200&q=80',
   ];
+
+  void setAvatarUrl(String url) {
+    _avatarUrl = url;
+    _avatarFilePath = null;
+    notifyListeners();
+  }
+
+  /// First name only, for greetings. Empty for a guest, so a header can fall
+  /// back to "Welcome" instead of greeting nobody by name.
+  String get firstName => _session?.profile?.greetingName ?? '';
+
+  void setAvatarFile(String path) {
+    _avatarFilePath = path;
+    notifyListeners();
+  }
+
+  /// Edit the name shown on this device.
+  ///
+  /// Device-local, and deliberately narrow: there is no profile-update
+  /// endpoint yet, so this changes what this phone displays and nothing on the
+  /// server. It is refused for a guest rather than quietly storing a name
+  /// against no account.
+  void updateProfile({String? name, String? email, String? phone}) {
+    if (!isAuthenticated) return;
+
+    if (name != null && name.trim().isNotEmpty) _localName = name.trim();
+    if (email != null && email.trim().isNotEmpty) _localEmail = email.trim();
+    if (phone != null && phone.trim().isNotEmpty) _localPhone = phone.trim();
+
+    notifyListeners();
+  }
+
+  String? _localName;
+  String? _localEmail;
+  String? _localPhone;
 
   // ─── Browsing preferences ────────────────────────────────────────────
   /// Defaults to the compact list: more restaurants visible per screen.
@@ -179,86 +232,92 @@ class AppState extends ChangeNotifier {
   }
 
   // ─── Delivery addresses ──────────────────────────────────────────────
-  // The customer keeps a list and delivers to one of them. The header, the
-  // checkout card, the order snapshot and the receipt all read the *selected*
-  // one through [addressLabel] / [addressLine], so they need no knowledge of
-  // the list.
-  static const List<SavedAddress> _seedAddresses = <SavedAddress>[
-    SavedAddress(
-      id: 'addr-home',
-      label: 'Home',
-      line: '12 Avenue du Commerce, Gombe, Kinshasa',
-    ),
-    SavedAddress(
-      id: 'addr-work',
-      label: 'Work',
-      line: '8 Boulevard du 30 Juin, Gombe, Kinshasa',
-    ),
-  ];
+  // Read from the session. A guest has none - not a seeded "Home" and "Work"
+  // belonging to nobody - and the header shows an invitation to choose a
+  // location instead of an address the customer never entered.
 
-  final List<SavedAddress> _addresses = <SavedAddress>[..._seedAddresses];
-  String _selectedAddressId = _seedAddresses.first.id;
+  List<SavedAddress> get addresses => List.unmodifiable(
+        (_session?.addresses ?? const []).map(
+          (a) => SavedAddress(id: a.id, label: a.displayLabel, line: a.address),
+        ),
+      );
 
-  List<SavedAddress> get addresses => List.unmodifiable(_addresses);
-  String get selectedAddressId => _selectedAddressId;
+  /// The point orders are delivered to, or null when nothing is chosen.
+  DeliveryPoint? get deliveryPoint => _session?.deliveryPoint;
 
-  /// The address orders are delivered to. Falls back to the first saved one
-  /// if the selection ever dangles.
-  SavedAddress get selectedAddress => _addresses.firstWhere(
-    (a) => a.id == _selectedAddressId,
-    orElse: () => _addresses.first,
-  );
+  bool get hasDeliveryPoint => deliveryPoint != null;
 
-  String get addressLabel => selectedAddress.label;
-  String get addressLine => selectedAddress.line;
+  String? get selectedAddressId => deliveryPoint?.addressId;
+
+  SavedAddress? get selectedAddress {
+    final point = deliveryPoint;
+    if (point == null) return null;
+
+    return SavedAddress(
+      id: point.addressId ?? 'temporary',
+      label: point.label,
+      line: point.line,
+    );
+  }
+
+  /// What the header shows. "Choose delivery location" is not a placeholder
+  /// address - it is the action the customer still has to take.
+  String get addressLabel => deliveryPoint?.label ?? 'Choose delivery location';
+
+  String get addressLine => deliveryPoint?.line ?? '';
 
   /// Deliver to [id]. Ignores an unknown id rather than blanking the header.
   void selectAddress(String id) {
-    if (!_addresses.any((a) => a.id == id)) return;
-    _selectedAddressId = id;
-    notifyListeners();
+    _session?.selectAddress(id);
   }
 
-  /// Adds a new address and selects it. Returns its id.
-  String addAddress({required String label, required String line}) {
-    final id = 'addr-${DateTime.now().microsecondsSinceEpoch}';
-    _addresses.add(
-      SavedAddress(id: id, label: label.trim(), line: line.trim()),
-    );
-    _selectedAddressId = id;
-    notifyListeners();
-    return id;
-  }
-
-  /// Renames or re-points an existing address, leaving the selection alone.
-  void updateAddress(String id, {String? label, String? line}) {
-    final i = _addresses.indexWhere((a) => a.id == id);
-    if (i == -1) return;
-    _addresses[i] = _addresses[i].copyWith(
-      label: (label != null && label.trim().isNotEmpty) ? label.trim() : null,
-      line: (line != null && line.trim().isNotEmpty) ? line.trim() : null,
-    );
-    notifyListeners();
-  }
-
-  /// Removes an address. The last one is kept: an order has to go somewhere.
-  /// Deleting the selected address falls back to the first remaining one.
-  bool deleteAddress(String id) {
-    if (_addresses.length <= 1) return false;
-    final i = _addresses.indexWhere((a) => a.id == id);
-    if (i == -1) return false;
-    _addresses.removeAt(i);
-    if (_selectedAddressId == id) _selectedAddressId = _addresses.first.id;
-    notifyListeners();
-    return true;
-  }
-
-  /// Updates the **selected** address in place.
+  /// Save a new address against the account.
   ///
-  /// Kept so every existing caller (checkout's edit, onboarding's confirm)
-  /// keeps working now that there is a list behind this.
-  void setAddress({String? label, String? line}) {
-    updateAddress(_selectedAddressId, label: label, line: line);
+  /// Coordinates are required, because the backend decides coverage, dispatch
+  /// and tracking from them - a street line alone finds nobody. When the
+  /// customer has not given us a point yet, this refuses rather than saving an
+  /// address at a guessed location.
+  Future<bool> addAddress({
+    required String label,
+    required String line,
+    double? lat,
+    double? lng,
+  }) async {
+    final session = _session;
+    if (session == null || !session.isAuthenticated) return false;
+
+    final point = session.deliveryPoint;
+    final latitude = lat ?? point?.lat;
+    final longitude = lng ?? point?.lng;
+
+    if (latitude == null || longitude == null) return false;
+
+    final result = await session.addAddress(
+      AddressDraft(address: line, lat: latitude, lng: longitude, label: label),
+    );
+
+    return result.isSuccess;
+  }
+
+  /// Change a saved address. Returns false when there is no account to change
+  /// it on.
+  Future<bool> updateAddress(String id, {String? label, String? line}) async {
+    final session = _session;
+    if (session == null || !session.isAuthenticated) return false;
+
+    final result = await session.updateAddress(id, address: line, label: label);
+
+    return result.isSuccess;
+  }
+
+  Future<bool> deleteAddress(String id) async {
+    final session = _session;
+    if (session == null || session.addresses.length <= 1) return false;
+
+    final result = await session.auth.deleteAddress(id);
+    if (result.isSuccess) await session.refreshAddresses();
+
+    return result.isSuccess;
   }
 
   /// Restores every preference this class owns to its first-run value.
@@ -266,20 +325,11 @@ class AppState extends ChangeNotifier {
   /// Part of "Reset demo" in Settings, so a demonstration can be restarted
   /// cleanly without reinstalling. See [CartController.resetDemo].
   void resetDemo() {
-    // Profile
-    _name = 'Merveille Kabanga';
-    _email = 'merveille.k@example.cd';
-    _phone = '+243 89 123 4567';
-    _memberTier = 'Gold Member';
-    _avatarUrl =
-        'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&q=80';
     // A locally picked photo must not survive the reset.
     _avatarFilePath = null;
     _restaurantLayout = RestaurantListLayout.list;
-    _addresses
-      ..clear()
-      ..addAll(_seedAddresses);
-    _selectedAddressId = _seedAddresses.first.id;
+    // Identity and addresses are the session's, not this class's - "Reset
+    // demo" restarts the launch rather than inventing a customer.
     _language = AppLanguage.francais;
     _themeMode = ThemeMode.system;
 

@@ -6,17 +6,26 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 
 import '_fake_network_images.dart';
+import 'support/fake_backend.dart';
 
 /// The Home header: location on the left, cart then wallet pinned right, at
 /// every supported width and text scale.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUp(() {
+  setUp(() async {
     installFakeNetworkImages();
+    // The header shows the customer's delivery address, which now belongs to
+    // their account. A guest sees "Choose delivery location" instead, which is
+    // covered by the guest-first journey tests.
+    await signedInSession(
+      FakeBackend(),
+      addressLine: '12 Avenue du Commerce, Gombe, Kinshasa',
+    );
   });
 
   tearDown(() async {
+    teardownFakeBackend();
     await CartController.instance.resetDemo();
   });
 
