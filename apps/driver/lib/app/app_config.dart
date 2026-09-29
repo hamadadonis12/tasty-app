@@ -9,6 +9,8 @@ class AppConfig {
     required this.apiBaseUrl,
     required this.developmentTools,
     required this.simulateLocation,
+    this.developmentIdentifier = '',
+    this.developmentPassword = '',
   });
 
   /// Built from the environment.
@@ -32,6 +34,8 @@ class AppConfig {
       ),
       developmentTools: bool.fromEnvironment('DRIVER_DEV_TOOLS'),
       simulateLocation: bool.fromEnvironment('DRIVER_SIMULATE_LOCATION'),
+      developmentIdentifier: String.fromEnvironment('DRIVER_DEV_IDENTIFIER'),
+      developmentPassword: String.fromEnvironment('DRIVER_DEV_PASSWORD'),
     );
   }
 
@@ -56,4 +60,19 @@ class AppConfig {
   final bool simulateLocation;
 
   bool get allowsSimulatedLocation => simulateLocation;
+
+  /// Credentials for signing in automatically on launch.
+  ///
+  /// This exists for one reason: the iOS Simulator cannot be driven by tap -
+  /// `simctl` has no tap command - so without it no screen past the login
+  /// form can be reached, photographed or checked on a device at all.
+  ///
+  /// Both halves must be supplied at build time *and* developmentTools must be
+  /// on, so it cannot be switched on by configuration or by a runtime setting.
+  /// A release build has none of these defines and the getter is false.
+  final String developmentIdentifier;
+  final String developmentPassword;
+
+  bool get hasDevelopmentSignIn =>
+      developmentTools && developmentIdentifier.isNotEmpty && developmentPassword.isNotEmpty;
 }

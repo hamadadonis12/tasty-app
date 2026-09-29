@@ -74,6 +74,25 @@ class GeolocatorLocationService implements LocationService {
 
   @override
   Future<LocationReading> current() async {
+    /*
+     * The development override wins outright.
+     *
+     * Checking it only as a fallback was not enough: the iOS Simulator reports
+     * a location happily - Apple's own campus - so the fallback never fired
+     * and the driver was placed in California, eleven thousand kilometres from
+     * the Kinshasa branch dispatch was searching around. Dispatch correctly
+     * found nobody, which looked like dispatch being broken.
+     *
+     * Only a build that explicitly asked for this reaches here, and the value
+     * is marked simulated so the UI says where it came from.
+     */
+    if (config.allowsSimulatedLocation) {
+      return const LocationReading(
+        availability: LocationAvailability.ready,
+        position: _developmentFallback,
+      );
+    }
+
     final serviceEnabled = await Geolocator.isLocationServiceEnabled();
 
     if (!serviceEnabled) {

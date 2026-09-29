@@ -22,7 +22,23 @@ class _DriverAppState extends State<DriverApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) => widget.session.restore());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await widget.session.restore();
+
+      /*
+       * Development builds may sign themselves in.
+       *
+       * Only when DRIVER_DEV_TOOLS is set and both credentials were supplied
+       * at build time. It exists because the simulator cannot be driven by
+       * tap, so no screen past this one is otherwise reachable for review.
+       */
+      if (widget.config.hasDevelopmentSignIn && widget.session.authState == AuthState.signedOut) {
+        await widget.session.signIn(
+          identifier: widget.config.developmentIdentifier,
+          password: widget.config.developmentPassword,
+        );
+      }
+    });
   }
 
   @override

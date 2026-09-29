@@ -49,6 +49,18 @@
 	</dict>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<!--
+		Location permission.
+
+		geolocator will not even prompt without these, so the app would simply
+		never receive a position and a driver would sit online, undispatchable,
+		with no explanation. The wording says what the location is used for
+		rather than asking for trust.
+	-->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>TastyLife uses your location while you are online to offer you nearby orders and to show restaurants how far away you are.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>TastyLife uses your location while you are online to offer you nearby orders and to show restaurants how far away you are.</string>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>

@@ -27,6 +27,7 @@ class DriverSession extends ChangeNotifier {
     String Function()? idempotencyKeys,
     DateTime Function()? clock,
     this.pollingEnabled = true,
+    this.locationInterval = const Duration(seconds: 45),
   }) : _repository = repository,
        _locationService = locationService,
        _newIdempotencyKey = idempotencyKeys ?? _defaultKeys,
@@ -52,6 +53,15 @@ class DriverSession extends ChangeNotifier {
   /// polling is covered directly in the synchroniser's own tests.
   final bool pollingEnabled;
 
+  /// How often a position is sent while the driver is online.
+  ///
+  /// Comfortably inside the backend's 90-second freshness window. Reporting
+  /// only on going online left a driver stale after a minute and a half:
+  /// dispatch correctly skipped them while the app showed "Online — waiting
+  /// for an order", which looks exactly like the system being broken. Found by
+  /// running the app against the real backend rather than by any unit test.
+  final Duration locationInterval;
+
   final String Function() _newIdempotencyKey;
   final DateTime Function() _clock;
 
@@ -63,6 +73,7 @@ class DriverSession extends ChangeNotifier {
   List<DispatchOffer> _offers = const [];
   LocationReading? _location;
   SyncStatus _syncStatus = SyncStatus.idle;
+  Timer? _locationTimer;
   EarningsSummary? _earnings;
   List<DeliveryHistoryEntry> _history = const [];
 
@@ -129,6 +140,13 @@ class DriverSession extends ChangeNotifier {
         _authState = AuthState.signedIn;
         await _refreshAuthoritativeState();
         _startPolling();
+
+        // An app reopened while already online must resume the heartbeat, or
+        // the driver silently goes stale a minute and a half later.
+        if (profile.isOnline) {
+          await _captureLocation();
+          _updateLocationReporting(true);
+        }
       },
       (failure) async {
         // No token, or one the server no longer honours. Either way this is a
@@ -155,6 +173,20 @@ class DriverSession extends ChangeNotifier {
           _banner = null;
           await _refreshAuthoritativeState();
           _startPolling();
+
+          /*
+           * A driver who signs in already online needs the heartbeat too.
+           *
+           * Starting it only on session restore left a freshly signed-in
+           * driver stale after ninety seconds: dispatch skipped them while the
+           * app showed "Online — waiting for an order". Both entry points into
+           * a signed-in session have to do the same thing.
+           */
+          if (profile.isOnline) {
+            await _captureLocation();
+            _updateLocationReporting(true);
+          }
+
           return true;
         },
         (failure) async {
@@ -185,6 +217,8 @@ class DriverSession extends ChangeNotifier {
       await result.fold((profile) async {
         _profile = profile;
         _banner = null;
+        // Start or stop the heartbeat that keeps the driver dispatchable.
+        _updateLocationReporting(profile.isOnline);
         await _refreshAuthoritativeState();
       }, (failure) async => _fail(failure));
 
@@ -196,6 +230,28 @@ class DriverSession extends ChangeNotifier {
   Future<void> updateLocation() async {
     await _captureLocation();
     notifyListeners();
+  }
+
+  /// Start or stop the heartbeat that keeps the driver dispatchable.
+  ///
+  /// Only while online. Collecting a position from someone who is off shift
+  /// would be tracking them for no operational reason, so the timer is
+  /// cancelled rather than merely ignored.
+  void _updateLocationReporting(bool online) {
+    _locationTimer?.cancel();
+    _locationTimer = null;
+
+    if (!online || !pollingEnabled) return;
+
+    _locationTimer = Timer.periodic(locationInterval, (_) async {
+      if (_authState != AuthState.signedIn || !isOnline) {
+        _updateLocationReporting(false);
+        return;
+      }
+
+      await _captureLocation();
+      notifyListeners();
+    });
   }
 
   Future<void> _captureLocation() async {
@@ -486,6 +542,8 @@ class DriverSession extends ChangeNotifier {
   }
 
   void _resetToSignedOut(AuthState state) {
+    _locationTimer?.cancel();
+    _locationTimer = null;
     _authState = state;
     _profile = null;
     _activity = null;
@@ -498,6 +556,7 @@ class DriverSession extends ChangeNotifier {
   @override
   void dispose() {
     _sync.stop();
+    _locationTimer?.cancel();
     super.dispose();
   }
 

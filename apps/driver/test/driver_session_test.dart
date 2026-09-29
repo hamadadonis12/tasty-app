@@ -96,6 +96,33 @@ void main() {
       expect(repository.calls.first, 'login');
     });
 
+    test('signing in while already online starts the heartbeat', () async {
+      repository.loginResult = Success(profileFixture(online: true));
+      repository.profileResult = Success(profileFixture(online: true));
+
+      final fresh = DriverSession(
+        repository: repository,
+        locationService: location,
+        config: config,
+        locationInterval: const Duration(milliseconds: 20),
+      );
+      addTearDown(fresh.dispose);
+
+      await fresh.signIn(identifier: '+243900000001', password: 'secret');
+
+      final before = repository.calls.where((c) => c.startsWith('location:')).length;
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      final after = repository.calls.where((c) => c.startsWith('location:')).length;
+
+      // Restore and sign-in are two ways into the same state, and the heartbeat
+      // was only wired to one of them - so a driver who signed in fresh went
+      // stale after ninety seconds while the app said they were online.
+      expect(after, greaterThan(before));
+
+      repository.profileResult = Success(profileFixture(online: false));
+      await fresh.setOnline(false);
+    });
+
     test('a refused sign-in shows the backend message and stays signed out', () async {
       repository.loginResult = const Failure(
         ApiFailure(
@@ -193,6 +220,68 @@ void main() {
 
       // No reason to collect a location from someone who is off shift.
       expect(repository.calls.where((c) => c.startsWith('location:')), isEmpty);
+    });
+
+    test('going online starts a heartbeat that keeps the fix fresh', () async {
+      repository.profileResult = Success(profileFixture(online: true));
+
+      final heartbeat = DriverSession(
+        repository: repository,
+        locationService: location,
+        config: config,
+        // Short, so the test does not wait 45 seconds for the real interval.
+        locationInterval: const Duration(milliseconds: 20),
+      );
+      addTearDown(heartbeat.dispose);
+
+      await heartbeat.restore();
+      await heartbeat.setOnline(true);
+
+      final before = repository.calls.where((c) => c.startsWith('location:')).length;
+
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+
+      final after = repository.calls.where((c) => c.startsWith('location:')).length;
+
+      /*
+       * Found by running the app, not by a unit test.
+       *
+       * Reporting only on going online left the driver stale after the
+       * backend's 90-second window: dispatch correctly skipped them while the
+       * app still said "Online — waiting for an order", which is
+       * indistinguishable from the system being broken.
+       */
+      expect(after, greaterThan(before));
+
+      // Stopped explicitly: the test framework fails any test that finishes
+      // with a timer outstanding, and going offline is how a driver stops it.
+      repository.profileResult = Success(profileFixture(online: false));
+      await heartbeat.setOnline(false);
+    });
+
+    test('going offline stops the heartbeat', () async {
+      repository.profileResult = Success(profileFixture(online: true));
+
+      final heartbeat = DriverSession(
+        repository: repository,
+        locationService: location,
+        config: config,
+        locationInterval: const Duration(milliseconds: 20),
+      );
+      addTearDown(heartbeat.dispose);
+
+      await heartbeat.restore();
+      await heartbeat.setOnline(true);
+
+      repository.profileResult = Success(profileFixture(online: false));
+      await heartbeat.setOnline(false);
+
+      final afterOffline = repository.calls.where((c) => c.startsWith('location:')).length;
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+
+      // Collecting a position from someone who is off shift would be tracking
+      // them for no operational reason.
+      expect(repository.calls.where((c) => c.startsWith('location:')).length, afterOffline);
     });
 
     test('a refusal leaves the driver where the server says they are', () async {

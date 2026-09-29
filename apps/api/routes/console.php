@@ -2,7 +2,22 @@
 
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+/*
+ * Offers that lapse must be closed, or the delivery is stranded: dispatch will
+ * not re-offer to a driver who still holds an open offer, so an order whose
+ * offer merely timed out stops being dispatched to anyone at all.
+ */
+Schedule::command('dispatch:sweep')->everyMinute()->withoutOverlapping();
+
+/*
+ * Promotions start and expire on their schedule. The ordering re-checks the
+ * window itself, so a late run cannot honour an expired promotion - this keeps
+ * what an administrator sees in the portal honest.
+ */
+Schedule::command('promotions:reconcile')->everyFiveMinutes()->withoutOverlapping();
