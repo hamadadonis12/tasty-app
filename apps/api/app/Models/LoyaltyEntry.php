@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Str;
+
+/** Append-only. Nothing updates or deletes a ledger row. */
+class LoyaltyEntry extends Model
+{
+    protected $guarded = [];
+
+    protected static function booted(): void
+    {
+        static::creating(fn (self $m) => $m->public_id ??= (string) Str::uuid());
+
+        static::updating(fn () => throw new \LogicException('The loyalty ledger is append-only.'));
+        static::deleting(fn () => throw new \LogicException('The loyalty ledger is append-only.'));
+    }
+
+    protected function casts(): array
+    {
+        return ['points' => 'integer', 'occurred_at' => 'datetime'];
+    }
+
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
+    }
+
+    public function order(): BelongsTo
+    {
+        return $this->belongsTo(Order::class);
+    }
+}

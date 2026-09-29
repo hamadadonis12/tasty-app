@@ -210,8 +210,8 @@ final class CustomerAuthService
                 'floor' => $attributes['floor'] ?? null,
                 'landmark' => $attributes['landmark'] ?? null,
                 'instructions' => $attributes['instructions'] ?? null,
-                'lat' => $attributes['lat'],
-                'lng' => $attributes['lng'],
+                'lat' => (float) $attributes['lat'],
+                'lng' => (float) $attributes['lng'],
                 // h3_cell is derived by the model on save. Never accepted from
                 // a client: it decides which restaurants are reachable.
             ]);

@@ -103,6 +103,29 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(20)->by($request->ip()),
         ]);
 
+        /*
+         * Asking for a code.
+         *
+         * Keyed on the phone number and the IP separately: the first stops one
+         * number being spammed with messages it did not ask for, the second
+         * stops one host walking a range of numbers. Three a minute is
+         * generous for a person and useless for a script.
+         */
+        RateLimiter::for('otp-request', fn (Request $request) => [
+            Limit::perMinute(3)->by('phone:'.$request->input('phone')),
+            Limit::perMinute(10)->by('ip:'.$request->ip()),
+        ]);
+
+        /*
+         * Submitting one. Stricter than the per-code attempt limit, which
+         * stops guessing at a single code; this stops a host working through
+         * many numbers.
+         */
+        RateLimiter::for('otp-verify', fn (Request $request) => [
+            Limit::perMinute(10)->by('phone:'.$request->input('phone')),
+            Limit::perMinute(30)->by('ip:'.$request->ip()),
+        ]);
+
         RateLimiter::for('otp', fn (Request $request) => Limit::perMinute(3)
             ->by($request->input('phone').'|'.$request->ip()));
 

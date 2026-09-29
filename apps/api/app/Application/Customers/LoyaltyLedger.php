@@ -1,0 +1,171 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\Customers;
+
+use App\Domain\Shared\ErrorCode;
+use App\Domain\Shared\Exceptions\DomainException;
+use App\Models\Customer;
+use App\Models\LoyaltyEntry;
+use App\Models\Order;
+use App\Models\User;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Points earned and spent.
+ *
+ * The balance is always the sum of the ledger, never a stored number that can
+ * drift from it. Reading is slightly more work; being unable to explain a
+ * customer's balance is much more.
+ */
+final class LoyaltyLedger
+{
+    /** Points per 100 CDF of delivered order value. */
+    private const POINTS_PER_HUNDRED_CDF = 1;
+
+    /** What a point is worth when spent, in centimes. */
+    private const CENTIMES_PER_POINT = 100;
+
+    public function balanceFor(Customer $customer): int
+    {
+        return (int) LoyaltyEntry::where('customer_id', $customer->id)->sum('points');
+    }
+
+    /**
+     * Award points for a delivered order.
+     *
+     * Only ever called on delivery, never on placement: an order that is
+     * cancelled after being paid for should not have earned anything, and
+     * awarding at checkout would mean clawing points back from someone who did
+     * nothing wrong.
+     */
+    public function earnForDelivered(Order $order): ?LoyaltyEntry
+    {
+        if ($order->status->value !== 'delivered') {
+            return null;
+        }
+
+        $points = intdiv($order->total_centimes, 100 * 100) * self::POINTS_PER_HUNDRED_CDF;
+
+        if ($points <= 0) {
+            return null;
+        }
+
+        try {
+            return LoyaltyEntry::create([
+                'customer_id' => $order->customer_id,
+                'reason' => 'earned',
+                'points' => $points,
+                'order_id' => $order->id,
+                'note' => 'Delivered order '.$order->reference,
+                'occurred_at' => now(),
+            ]);
+        } catch (QueryException $e) {
+            /*
+             * The unique index refused a second earning for this order.
+             *
+             * That is the guarantee working, not a failure: a retried
+             * completion asked for something already true.
+             */
+            if (($e->errorInfo[0] ?? null) === '23505') {
+                return LoyaltyEntry::where('order_id', $order->id)->where('reason', 'earned')->first();
+            }
+
+            throw $e;
+        }
+    }
+
+    /**
+     * Spend points as part of creating an order.
+     *
+     * Takes the points the customer chose; nothing here decides to spend on
+     * their behalf. Points are never applied automatically - a balance is the
+     * customer's to keep or use.
+     */
+    public function redeem(Customer $customer, int $points, ?Order $order = null): LoyaltyEntry
+    {
+        if ($points <= 0) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'points' => ['Choose how many points to use.'],
+            ]);
+        }
+
+        return DB::transaction(function () use ($customer, $points, $order): LoyaltyEntry {
+            // Locked and re-summed inside the transaction, so two orders
+            // placed at once cannot both spend the same points.
+            $balance = (int) LoyaltyEntry::where('customer_id', $customer->id)
+                ->lockForUpdate()
+                ->sum('points');
+
+            if ($points > $balance) {
+                throw DomainException::of(ErrorCode::ValidationFailed, [
+                    'points' => ["You have {$balance} points available."],
+                ]);
+            }
+
+            return LoyaltyEntry::create([
+                'customer_id' => $customer->id,
+                'reason' => 'redeemed',
+                'points' => -$points,
+                'order_id' => $order?->id,
+                'note' => $order === null ? null : 'Redeemed against '.$order->reference,
+                'occurred_at' => now(),
+            ]);
+        });
+    }
+
+    /**
+     * Give back points spent on an order that did not happen.
+     */
+    public function reverse(Order $order, ?string $note = null): ?LoyaltyEntry
+    {
+        $spent = (int) LoyaltyEntry::where('order_id', $order->id)
+            ->where('reason', 'redeemed')
+            ->sum('points');
+
+        if ($spent === 0) {
+            return null;
+        }
+
+        return LoyaltyEntry::create([
+            'customer_id' => $order->customer_id,
+            'reason' => 'reversed',
+            // $spent is negative, so this returns them.
+            'points' => abs($spent),
+            'order_id' => $order->id,
+            'note' => $note ?? 'Reversed for '.$order->reference,
+            'occurred_at' => now(),
+        ]);
+    }
+
+    /** An administrator moving points, with a reason, on the record. */
+    public function adjust(Customer $customer, int $points, User $actor, string $note): LoyaltyEntry
+    {
+        return LoyaltyEntry::create([
+            'customer_id' => $customer->id,
+            'reason' => 'adjustment',
+            'points' => $points,
+            'actor_id' => $actor->id,
+            'note' => $note,
+            'occurred_at' => now(),
+        ]);
+    }
+
+    public function centimesFor(int $points): int
+    {
+        return $points * self::CENTIMES_PER_POINT;
+    }
+
+    /** @return Collection<int, LoyaltyEntry> */
+    public function historyFor(Customer $customer, int $limit = 50)
+    {
+        return LoyaltyEntry::where('customer_id', $customer->id)
+            ->orderByDesc('occurred_at')
+            ->orderByDesc('id')
+            ->limit($limit)
+            ->get();
+    }
+}

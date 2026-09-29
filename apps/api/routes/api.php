@@ -10,6 +10,9 @@ use App\Http\Api\V1\Admin\DriverController as AdminDriverController;
 use App\Http\Api\V1\Admin\PromotionController as AdminPromotionController;
 use App\Http\Api\V1\Admin\RestaurantController as AdminRestaurantController;
 use App\Http\Api\V1\Auth\LoginController;
+use App\Http\Api\V1\Customer\AddressController as CustomerAddressController;
+use App\Http\Api\V1\Customer\AuthController as CustomerAuthController;
+use App\Http\Api\V1\Customer\DiscoveryController as CustomerDiscoveryController;
 use App\Http\Api\V1\Driver\DriverDeliveryController;
 use App\Http\Api\V1\Driver\DriverEarningsController;
 use App\Http\Api\V1\Driver\DriverOfferController;
@@ -38,6 +41,31 @@ Route::get('health', HealthController::class)->name('health');
 Route::post('auth/login', [LoginController::class, 'store'])
     ->middleware('throttle:login')
     ->name('auth.login');
+
+/*
+ * Customer, unauthenticated.
+ *
+ * Browsing is open by design: a guest must be able to reach Home, choose a
+ * temporary location and see which restaurants can reach them without an
+ * account. None of this returns anything private, and coverage is still
+ * decided server-side rather than in the app.
+ */
+Route::prefix('customer')->name('customer.')->group(function (): void {
+    Route::post('auth/login/request', [CustomerAuthController::class, 'requestLoginCode'])
+        ->middleware('throttle:otp-request')->name('auth.login.request');
+    Route::post('auth/login/verify', [CustomerAuthController::class, 'verifyLoginCode'])
+        ->middleware('throttle:otp-verify')->name('auth.login.verify');
+
+    Route::post('auth/signup', [CustomerAuthController::class, 'beginSignup'])
+        ->middleware('throttle:otp-request')->name('auth.signup');
+    Route::post('auth/signup/verify', [CustomerAuthController::class, 'verifySignup'])
+        ->middleware('throttle:otp-verify')->name('auth.signup.verify');
+
+    Route::get('serviceability', [CustomerDiscoveryController::class, 'check'])->name('serviceability');
+    Route::get('restaurants', [CustomerDiscoveryController::class, 'restaurants'])->name('restaurants');
+    Route::get('branches/{branch}/menu', [CustomerDiscoveryController::class, 'menu'])
+        ->whereUuid('branch')->name('menu');
+});
 
 Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
     Route::post('auth/logout', [LoginController::class, 'destroy'])->name('auth.logout');
@@ -100,6 +128,29 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
 
         Route::get('earnings', [DriverEarningsController::class, 'index'])->name('earnings');
         Route::get('deliveries', [DriverEarningsController::class, 'history'])->name('deliveries');
+    });
+
+    /*
+     * Customer, authenticated.
+     *
+     * Every route works from the authenticated customer's own record. None
+     * takes a customer id, and owned records are looked up scoped by
+     * customer_id rather than fetched and then checked - so another customer's
+     * address is indistinguishable from one that does not exist.
+     */
+    Route::prefix('customer')->name('customer.')->group(function (): void {
+        Route::get('me', [CustomerAuthController::class, 'me'])->name('me');
+        Route::post('logout', [CustomerAuthController::class, 'logout'])->name('logout');
+
+        Route::get('addresses', [CustomerAddressController::class, 'index'])->name('addresses.index');
+        Route::post('addresses', [CustomerAddressController::class, 'store'])
+            ->middleware('idempotency')->name('addresses.store');
+        Route::patch('addresses/{address}', [CustomerAddressController::class, 'update'])
+            ->whereUuid('address')->name('addresses.update');
+        Route::delete('addresses/{address}', [CustomerAddressController::class, 'destroy'])
+            ->whereUuid('address')->name('addresses.destroy');
+        Route::post('addresses/{address}/default', [CustomerAddressController::class, 'makeDefault'])
+            ->whereUuid('address')->name('addresses.default');
     });
 
     /*
