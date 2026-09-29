@@ -1,0 +1,463 @@
+import 'package:flutter/foundation.dart';
+
+/// One line the app wants priced or ordered.
+///
+/// Carries identifiers and quantities only. Nothing about money travels in
+/// this direction: the backend prices every line from its own menu rows, and a
+/// total sent from a phone is a suggestion at best.
+@immutable
+class CartLineRequest {
+  const CartLineRequest({
+    required this.itemId,
+    required this.quantity,
+    this.modifierIds = const [],
+    this.notes,
+  });
+
+  final String itemId;
+  final int quantity;
+  final List<String> modifierIds;
+  final String? notes;
+
+  Map<String, dynamic> toJson() => {
+        'item_id': itemId,
+        'quantity': quantity,
+        if (modifierIds.isNotEmpty) 'modifier_ids': modifierIds,
+        if (notes != null && notes!.trim().isNotEmpty) 'notes': notes!.trim(),
+      };
+}
+
+/// Something about the cart that the customer has to see before paying.
+///
+/// A price that moved, an item that sold out, a branch that closed, an option
+/// that is no longer valid. The backend describes each one; the app renders
+/// the description rather than inventing its own wording.
+@immutable
+class CartChange {
+  const CartChange({
+    required this.type,
+    required this.item,
+    required this.detail,
+    this.itemId,
+    this.group,
+    this.groupId,
+    this.available,
+  });
+
+  factory CartChange.fromJson(Map<String, dynamic> json) {
+    return CartChange(
+      type: json['type'] as String? ?? 'changed',
+      item: json['item'] as String? ?? '',
+      detail: json['detail'] as String? ?? '',
+      itemId: json['item_id'] as String?,
+      group: json['group'] as String?,
+      groupId: json['group_id'] as String?,
+      available: json['available'] as int?,
+    );
+  }
+
+  final String type;
+  final String item;
+  final String detail;
+  final String? itemId;
+  final String? group;
+  final String? groupId;
+  final int? available;
+
+  bool get isModifierProblem => type.startsWith('modifier_');
+}
+
+/// The backend's answer to "what would this cart cost right now".
+///
+/// Advisory, and the backend says so in its own response. Everything here is
+/// checked again inside the transaction that writes the order, so nothing the
+/// app does with this can change what a customer is charged.
+@immutable
+class CartValidation {
+  const CartValidation({
+    required this.branchId,
+    required this.lines,
+    required this.subtotalCentimes,
+    required this.deliveryFeeCentimes,
+    required this.totalCentimes,
+    required this.changes,
+    required this.orderable,
+    required this.deliveryFeeBasis,
+  });
+
+  factory CartValidation.fromJson(Map<String, dynamic> json) {
+    return CartValidation(
+      branchId: json['branch_id'] as String? ?? '',
+      lines: ((json['lines'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => PricedLine.fromJson(e.cast<String, dynamic>()))
+          .toList(growable: false),
+      subtotalCentimes: json['subtotal_centimes'] as int? ?? 0,
+      deliveryFeeCentimes: json['delivery_fee_centimes'] as int? ?? 0,
+      totalCentimes: json['total_centimes'] as int? ?? 0,
+      deliveryFeeBasis: json['delivery_fee_basis'] as String? ?? '',
+      changes: ((json['changes'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => CartChange.fromJson(e.cast<String, dynamic>()))
+          .toList(growable: false),
+      orderable: json['orderable'] as bool? ?? false,
+    );
+  }
+
+  final String branchId;
+  final List<PricedLine> lines;
+  final int subtotalCentimes;
+  final int deliveryFeeCentimes;
+  final int totalCentimes;
+  final String deliveryFeeBasis;
+  final List<CartChange> changes;
+  final bool orderable;
+
+  /// True when the fee came from the H3 ring placeholder rather than a real
+  /// routing provider, so the UI can say so instead of implying a fare.
+  bool get deliveryFeeIsPlaceholder => deliveryFeeBasis.contains('placeholder');
+}
+
+@immutable
+class PricedLine {
+  const PricedLine({
+    required this.itemId,
+    required this.name,
+    required this.quantity,
+    required this.unitPriceCentimes,
+    required this.lineTotalCentimes,
+    required this.modifiers,
+    this.notes,
+  });
+
+  factory PricedLine.fromJson(Map<String, dynamic> json) {
+    return PricedLine(
+      itemId: json['item_id'] as String? ?? '',
+      name: json['name'] as String? ?? '',
+      quantity: json['quantity'] as int? ?? 0,
+      unitPriceCentimes: json['unit_price_centimes'] as int? ?? 0,
+      lineTotalCentimes: json['line_total_centimes'] as int? ?? 0,
+      notes: json['notes'] as String?,
+      modifiers: ((json['modifiers'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => PricedModifier.fromJson(e.cast<String, dynamic>()))
+          .toList(growable: false),
+    );
+  }
+
+  final String itemId;
+  final String name;
+  final int quantity;
+  final int unitPriceCentimes;
+  final int lineTotalCentimes;
+  final String? notes;
+  final List<PricedModifier> modifiers;
+}
+
+@immutable
+class PricedModifier {
+  const PricedModifier({required this.name, required this.priceDeltaCentimes, this.id});
+
+  factory PricedModifier.fromJson(Map<String, dynamic> json) => PricedModifier(
+        id: json['id'] as String?,
+        name: json['name'] as String? ?? '',
+        priceDeltaCentimes: json['price_delta_centimes'] as int? ?? 0,
+      );
+
+  final String? id;
+  final String name;
+  final int priceDeltaCentimes;
+}
+
+/// An order the backend has accepted, as the customer's receipt.
+@immutable
+class CustomerOrder {
+  const CustomerOrder({
+    required this.id,
+    required this.reference,
+    required this.status,
+    required this.isActive,
+    required this.totalCentimes,
+    required this.itemCount,
+    this.restaurant,
+    this.branch,
+    this.placedAt,
+    this.deliveredAt,
+    this.items = const [],
+    this.totals,
+    this.address,
+    this.cancellationReason,
+  });
+
+  factory CustomerOrder.fromJson(Map<String, dynamic> json) {
+    return CustomerOrder(
+      id: json['id'] as String? ?? '',
+      reference: json['reference'] as String? ?? '',
+      status: json['status'] as String? ?? '',
+      isActive: json['is_active'] as bool? ?? false,
+      restaurant: json['restaurant'] as String?,
+      branch: json['branch'] as String?,
+      itemCount: json['item_count'] as int? ?? 0,
+      totalCentimes: json['total_centimes'] as int? ?? 0,
+      placedAt: _parseDate(json['placed_at']),
+      deliveredAt: _parseDate(json['delivered_at']),
+      cancellationReason: json['cancellation_reason'] as String?,
+      address: (json['address'] as Map?)?.cast<String, dynamic>(),
+      totals: (json['totals'] as Map?) == null
+          ? null
+          : OrderTotals.fromJson((json['totals'] as Map).cast<String, dynamic>()),
+      items: ((json['items'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => OrderLine.fromJson(e.cast<String, dynamic>()))
+          .toList(growable: false),
+    );
+  }
+
+  final String id;
+  final String reference;
+  final String status;
+  final bool isActive;
+  final String? restaurant;
+  final String? branch;
+  final int itemCount;
+  final int totalCentimes;
+  final DateTime? placedAt;
+  final DateTime? deliveredAt;
+  final String? cancellationReason;
+  final Map<String, dynamic>? address;
+  final OrderTotals? totals;
+  final List<OrderLine> items;
+
+  String? get addressLine => address?['address'] as String?;
+}
+
+@immutable
+class OrderTotals {
+  const OrderTotals({
+    required this.subtotalCentimes,
+    required this.deliveryFeeCentimes,
+    required this.discountCentimes,
+    required this.loyaltyPointsRedeemed,
+    required this.totalCentimes,
+    required this.deliveryFeeBasis,
+  });
+
+  factory OrderTotals.fromJson(Map<String, dynamic> json) => OrderTotals(
+        subtotalCentimes: json['subtotal_centimes'] as int? ?? 0,
+        deliveryFeeCentimes: json['delivery_fee_centimes'] as int? ?? 0,
+        discountCentimes: json['discount_centimes'] as int? ?? 0,
+        loyaltyPointsRedeemed: json['loyalty_points_redeemed'] as int? ?? 0,
+        totalCentimes: json['total_centimes'] as int? ?? 0,
+        deliveryFeeBasis: json['delivery_fee_basis'] as String? ?? '',
+      );
+
+  final int subtotalCentimes;
+  final int deliveryFeeCentimes;
+  final int discountCentimes;
+  final int loyaltyPointsRedeemed;
+  final int totalCentimes;
+  final String deliveryFeeBasis;
+
+  bool get deliveryFeeIsPlaceholder => deliveryFeeBasis.contains('placeholder');
+}
+
+@immutable
+class OrderLine {
+  const OrderLine({
+    required this.name,
+    required this.quantity,
+    required this.unitPriceCentimes,
+    required this.lineTotalCentimes,
+    this.notes,
+    this.modifiers = const [],
+  });
+
+  factory OrderLine.fromJson(Map<String, dynamic> json) => OrderLine(
+        name: json['name'] as String? ?? '',
+        quantity: json['quantity'] as int? ?? 0,
+        unitPriceCentimes: json['unit_price_centimes'] as int? ?? 0,
+        lineTotalCentimes: json['line_total_centimes'] as int? ?? 0,
+        notes: json['notes'] as String?,
+        modifiers: ((json['modifiers'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((e) => PricedModifier.fromJson(e.cast<String, dynamic>()))
+            .toList(growable: false),
+      );
+
+  final String name;
+  final int quantity;
+  final int unitPriceCentimes;
+  final int lineTotalCentimes;
+  final String? notes;
+  final List<PricedModifier> modifiers;
+}
+
+/// Where the order is, and where the driver carrying it is.
+///
+/// Every field comes from the backend. The app never advances a stage, invents
+/// an ETA or moves a marker on its own: a tracking screen that guesses is one
+/// that eventually tells somebody their food is arriving when it is not.
+@immutable
+class OrderTracking {
+  const OrderTracking({
+    required this.orderId,
+    required this.reference,
+    required this.status,
+    required this.isActive,
+    required this.pollAfterSeconds,
+    this.stage,
+    this.stageLabel,
+    this.dropoffEtaAt,
+    this.pickupEtaAt,
+    this.driverFirstName,
+    this.driverVehicleType,
+    this.driverContact,
+    this.driverLat,
+    this.driverLng,
+    this.driverLocationAt,
+    this.pickupLat,
+    this.pickupLng,
+    this.pickupRestaurant,
+    this.dropoffLat,
+    this.dropoffLng,
+    this.dropoffAddress,
+  });
+
+  factory OrderTracking.fromJson(Map<String, dynamic> json) {
+    final order = (json['order'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final delivery = (json['delivery'] as Map?)?.cast<String, dynamic>();
+    final driver = (json['driver'] as Map?)?.cast<String, dynamic>();
+    final location = (driver?['location'] as Map?)?.cast<String, dynamic>();
+    final pickup = (json['pickup'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final dropoff = (json['dropoff'] as Map?)?.cast<String, dynamic>() ?? const {};
+
+    return OrderTracking(
+      orderId: order['id'] as String? ?? '',
+      reference: order['reference'] as String? ?? '',
+      status: order['status'] as String? ?? '',
+      isActive: order['is_active'] as bool? ?? false,
+      pollAfterSeconds: json['poll_after_seconds'] as int? ?? 5,
+      stage: delivery?['stage'] as String?,
+      stageLabel: delivery?['stage_label'] as String?,
+      pickupEtaAt: _parseDate(delivery?['pickup_eta_at']),
+      dropoffEtaAt: _parseDate(delivery?['dropoff_eta_at']),
+      driverFirstName: driver?['first_name'] as String?,
+      driverVehicleType: driver?['vehicle_type'] as String?,
+      driverContact: driver?['contact'] as String?,
+      driverLat: _toDoubleOrNull(location?['lat']),
+      driverLng: _toDoubleOrNull(location?['lng']),
+      driverLocationAt: _parseDate(location?['recorded_at']),
+      pickupLat: _toDoubleOrNull(pickup['lat']),
+      pickupLng: _toDoubleOrNull(pickup['lng']),
+      pickupRestaurant: pickup['restaurant'] as String?,
+      dropoffLat: _toDoubleOrNull(dropoff['lat']),
+      dropoffLng: _toDoubleOrNull(dropoff['lng']),
+      dropoffAddress: dropoff['address'] as String?,
+    );
+  }
+
+  final String orderId;
+  final String reference;
+  final String status;
+  final bool isActive;
+  final int pollAfterSeconds;
+  final String? stage;
+  final String? stageLabel;
+  final DateTime? pickupEtaAt;
+  final DateTime? dropoffEtaAt;
+  final String? driverFirstName;
+  final String? driverVehicleType;
+
+  /// A proxy number when one is configured, and null when it is not. Never the
+  /// driver's own number.
+  final String? driverContact;
+
+  final double? driverLat;
+  final double? driverLng;
+  final DateTime? driverLocationAt;
+  final double? pickupLat;
+  final double? pickupLng;
+  final String? pickupRestaurant;
+  final double? dropoffLat;
+  final double? dropoffLng;
+  final String? dropoffAddress;
+
+  bool get hasDriver => driverFirstName != null;
+
+  /// Only true when the backend actually sent a position. A tracking map with
+  /// no fix shows no marker rather than a plausible one.
+  bool get hasDriverPosition => driverLat != null && driverLng != null;
+}
+
+@immutable
+class LoyaltyBalance {
+  const LoyaltyBalance({
+    required this.points,
+    required this.valueCentimes,
+    required this.centimesPerPoint,
+  });
+
+  factory LoyaltyBalance.fromJson(Map<String, dynamic> json) => LoyaltyBalance(
+        points: json['points'] as int? ?? 0,
+        valueCentimes: json['value_centimes'] as int? ?? 0,
+        centimesPerPoint: json['centimes_per_point'] as int? ?? 100,
+      );
+
+  final int points;
+  final int valueCentimes;
+  final int centimesPerPoint;
+}
+
+@immutable
+class LoyaltyEntry {
+  const LoyaltyEntry({
+    required this.id,
+    required this.reason,
+    required this.points,
+    this.note,
+    this.orderReference,
+    this.occurredAt,
+  });
+
+  factory LoyaltyEntry.fromJson(Map<String, dynamic> json) => LoyaltyEntry(
+        id: json['id'] as String? ?? '',
+        reason: json['reason'] as String? ?? '',
+        points: json['points'] as int? ?? 0,
+        note: json['note'] as String?,
+        orderReference: json['order_reference'] as String?,
+        occurredAt: _parseDate(json['occurred_at']),
+      );
+
+  final String id;
+  final String reason;
+  final int points;
+  final String? note;
+  final String? orderReference;
+  final DateTime? occurredAt;
+
+  bool get isCredit => points >= 0;
+}
+
+/// One page of a paginated list, with the cursor the backend returned.
+@immutable
+class Paged<T> {
+  const Paged({required this.items, required this.page, required this.perPage, this.total});
+
+  final List<T> items;
+  final int page;
+  final int perPage;
+  final int? total;
+
+  bool get hasMore => total != null && page * perPage < total!;
+}
+
+DateTime? _parseDate(Object? value) {
+  if (value is! String || value.isEmpty) return null;
+  return DateTime.tryParse(value)?.toLocal();
+}
+
+double? _toDoubleOrNull(Object? value) {
+  if (value is num) return value.toDouble();
+  if (value is String) return double.tryParse(value);
+  return null;
+}

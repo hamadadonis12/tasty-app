@@ -46,6 +46,13 @@ dependencies:
   # Stores only the owner's selected branch id, behind
   # OwnerBranchSelectionStore (lib/owner/owner_branch_store.dart).
   shared_preferences: ^2.5.3
+  # Talking to /api/v1. Everything network-facing goes through lib/api.
+  http: ^1.6.0
+  # The session token, in the Keychain / EncryptedSharedPreferences rather
+  # than in ordinary preferences.
+  flutter_secure_storage: ^11.2.0
+  # "Use my location" for guest discovery. Never stored to an account.
+  geolocator: ^14.1.1
 
 dev_dependencies:
   flutter_test:
