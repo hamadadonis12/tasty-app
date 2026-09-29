@@ -18,6 +18,17 @@
         </include>
     </source>
     <php>
+        <!--
+            More memory than PHP's 128M default.
+
+            The OpenAPI document is generated from every route and request
+            class, and on top of an already-loaded test process that exceeded
+            the limit - which surfaced as "Premature end of PHP process" against
+            whichever unrelated test happened to run next, rather than as
+            anything pointing at the generator.
+        -->
+        <ini name="memory_limit" value="512M"/>
+
         <env name="APP_ENV" value="testing"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
