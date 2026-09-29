@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Docs;
 
+use App\Application\Customers\CustomerAuthService;
+use App\Models\Branch;
+use App\Models\BranchHour;
+use App\Models\MenuCategory;
+use App\Models\MenuItem;
+use App\Models\Restaurant;
 use Dedoc\Scramble\Generator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
@@ -159,6 +165,11 @@ final class OpenApiDocumentTest extends TestCase
             'request_id',
             'bearer token',
             'UUID',
+            // The fee is a placeholder, and the document has to say so where
+            // an integrator will actually read it.
+            'h3_grid_rings_demo_placeholder',
+            'OUTSIDE_DELIVERY_AREA',
+            'ORDER_ALREADY_ACTIVE',
         ] as $topic) {
             $this->assertStringContainsStringIgnoringCase(
                 $topic,
@@ -206,6 +217,176 @@ final class OpenApiDocumentTest extends TestCase
         $this->assertStringContainsString('no endpoint by which a driver creates or assigns an offer', $description);
         $this->assertStringContainsString('no endpoint by which a restaurant browses or chooses drivers', $description);
         $this->assertStringContainsString('handover code', $description);
+    }
+
+    // --- Contract: what the document promises must be what the API does -------
+
+    #[Test]
+    public function the_document_states_how_each_endpoint_is_secured(): void
+    {
+        $document = $this->document();
+
+        $this->assertSame(
+            ['type' => 'http', 'scheme' => 'bearer'],
+            $document['components']['securitySchemes']['http'] ?? null,
+            'The document does not say how to authenticate.',
+        );
+
+        // Secured by default, so a new endpoint is documented as protected
+        // unless it deliberately opts out.
+        $this->assertNotEmpty($document['security'] ?? [], 'The document declares no default security.');
+
+        // And the guest routes say plainly that they need no credential -
+        // otherwise an integrator building the guest journey is told to send a
+        // token they cannot have yet.
+        foreach ([
+            '/customer/cart/validate' => 'post',
+            '/customer/restaurants' => 'get',
+            '/customer/auth/login/request' => 'post',
+        ] as $path => $method) {
+            $security = $document['paths'][$path][$method]['security'] ?? null;
+
+            $this->assertCount(1, $security ?? [], "{$path} should declare exactly one security entry.");
+            $this->assertEmpty(
+                (array) $security[0],
+                "{$path} should be documented as open to guests.",
+            );
+        }
+    }
+
+    #[Test]
+    public function order_creation_documents_the_key_it_requires(): void
+    {
+        $operation = $this->document()['paths']['/customer/orders']['post'];
+
+        $header = collect($operation['parameters'] ?? [])
+            ->firstWhere('name', 'Idempotency-Key');
+
+        $this->assertNotNull($header, 'Order creation does not document the header it refuses requests without.');
+        $this->assertSame('header', $header['in']);
+        $this->assertTrue($header['required'] ?? false, 'The key is required by the route but documented as optional.');
+
+        $this->assertArrayHasKey(
+            '409',
+            $operation['responses'],
+            'The reused-key conflict is not documented.',
+        );
+    }
+
+    #[Test]
+    public function order_creation_documents_the_body_it_accepts(): void
+    {
+        $schema = $this->document()['paths']['/customer/orders']['post']['requestBody']['content']['application/json']['schema'];
+
+        $this->assertSame(['branch_id', 'address_id', 'lines'], $schema['required']);
+        $this->assertArrayHasKey('loyalty_points', $schema['properties']);
+
+        $line = $schema['properties']['lines']['items'];
+        $this->assertSame(['item_id', 'quantity'], $line['required']);
+        $this->assertArrayHasKey('modifier_ids', $line['properties']);
+
+        // Nothing about money is accepted as input beyond the advisory
+        // subtotal used to detect disagreement.
+        foreach (['total_centimes', 'delivery_fee_centimes', 'discount_centimes'] as $forbidden) {
+            $this->assertArrayNotHasKey(
+                $forbidden,
+                $schema['properties'],
+                "The document invites a client to send {$forbidden}.",
+            );
+        }
+    }
+
+    /**
+     * The one that catches drift.
+     *
+     * Reading the document tells you what it claims; calling the endpoint
+     * tells you what it does. This drives the real endpoint into each outcome
+     * and asserts the status it actually returned is one the document
+     * describes - so an endpoint that grows a new refusal fails the build
+     * until the document grows with it.
+     */
+    #[Test]
+    public function the_statuses_order_creation_really_returns_are_all_documented(): void
+    {
+        $documented = array_keys($this->document()['paths']['/customer/orders']['post']['responses']);
+
+        $fixture = $this->orderingFixture();
+        $observed = [];
+
+        // No token.
+        $observed[] = $this->postJson('/api/v1/customer/orders', $fixture['payload'], [
+            'Idempotency-Key' => 'k1',
+        ])->getStatusCode();
+
+        // No key.
+        $observed[] = $this->postJson('/api/v1/customer/orders', $fixture['payload'], [
+            'Authorization' => 'Bearer '.$fixture['token'],
+        ])->getStatusCode();
+
+        // Placed.
+        $observed[] = $this->postJson('/api/v1/customer/orders', $fixture['payload'], [
+            'Authorization' => 'Bearer '.$fixture['token'], 'Idempotency-Key' => 'k2',
+        ])->getStatusCode();
+
+        // Same key, different body.
+        $conflicting = $fixture['payload'];
+        $conflicting['lines'][0]['quantity'] = 4;
+        $observed[] = $this->postJson('/api/v1/customer/orders', $conflicting, [
+            'Authorization' => 'Bearer '.$fixture['token'], 'Idempotency-Key' => 'k2',
+        ])->getStatusCode();
+
+        $undocumented = array_diff(array_map('strval', array_unique($observed)), $documented);
+
+        $this->assertSame(
+            [],
+            array_values($undocumented),
+            'These statuses are returned but not documented: '.implode(', ', $undocumented)
+                .'. Documented: '.implode(', ', $documented),
+        );
+
+        // And the happy path really is the one documented as the success.
+        $this->assertContains(201, $observed);
+    }
+
+    /**
+     * @return array{token: string, payload: array<string, mixed>}
+     */
+    private function orderingFixture(): array
+    {
+        $this->seedRoles();
+        config(['otp.expose_in_responses' => true]);
+
+        $restaurant = Restaurant::factory()->create();
+        $branch = Branch::factory()->create(['restaurant_id' => $restaurant->id]);
+
+        foreach (range(0, 6) as $weekday) {
+            BranchHour::factory()->on($weekday, '00:00:00', '23:59:00')
+                ->create(['branch_id' => $branch->id]);
+        }
+
+        $category = MenuCategory::factory()->create(['restaurant_id' => $restaurant->id]);
+        $item = MenuItem::factory()->create(['menu_category_id' => $category->id]);
+
+        $auth = app(CustomerAuthService::class);
+        $begin = $auth->beginSignup([
+            'first_name' => 'Contract', 'last_name' => 'Test',
+            'email' => 'contract@example.test', 'phone' => '+243850000077',
+            'address' => [
+                'label' => 'Home', 'address' => 'Avenue Kasa-Vubu 45',
+                'lat' => -4.3167, 'lng' => 15.3000,
+            ],
+        ]);
+
+        $result = $auth->verifySignup('+243850000077', $begin['code'], 'contract');
+
+        return [
+            'token' => $result['token'],
+            'payload' => [
+                'branch_id' => $branch->public_id,
+                'address_id' => $result['customer']->addresses()->first()->public_id,
+                'lines' => [['item_id' => $item->public_id, 'quantity' => 1]],
+            ],
+        ];
     }
 
     #[Test]

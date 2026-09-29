@@ -1,0 +1,172 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Api\V1\Resources;
+
+use App\Domain\Providers\PhoneMasker;
+use App\Models\Delivery;
+use App\Models\Order;
+
+/**
+ * An order as the customer who placed it sees it.
+ *
+ * Built as an allow-list, so a column added to orders later cannot appear here
+ * by accident. Absent by construction: the handover code and its hash, the
+ * driver's real phone number and identity documents, internal row ids,
+ * dispatch scoring, payouts and anything belonging to another account.
+ *
+ * Money and names are read from the order's own snapshot rather than from the
+ * live menu, branch or address rows, so a receipt says what it said the day it
+ * was issued.
+ */
+final class CustomerOrderResource
+{
+    /** The short form, for a history list. */
+    public static function summary(Order $order): array
+    {
+        return [
+            'id' => $order->public_id,
+            'reference' => $order->reference,
+            'status' => $order->status->value,
+            'restaurant' => $order->restaurant_name ?? $order->branch?->restaurant?->name,
+            'branch' => $order->branch_name ?? $order->branch?->name,
+            'item_count' => $order->items->sum('quantity'),
+            'total_centimes' => $order->total_centimes,
+            'placed_at' => $order->placed_at?->toIso8601String(),
+            'delivered_at' => $order->delivered_at?->toIso8601String(),
+            'is_active' => ! $order->status->isTerminal(),
+        ];
+    }
+
+    /** The full receipt. */
+    public static function make(Order $order): array
+    {
+        return self::summary($order) + [
+            'address' => $order->address_snapshot,
+
+            'items' => $order->items->map(fn ($item): array => [
+                'name' => $item->name,
+                'quantity' => $item->quantity,
+                'unit_price_centimes' => $item->unit_price_centimes,
+                'line_total_centimes' => $item->line_total_centimes,
+                'notes' => $item->notes,
+                'modifiers' => $item->modifiers->map(fn ($modifier): array => [
+                    'name' => $modifier->name,
+                    'price_delta_centimes' => $modifier->price_delta_centimes,
+                ])->values()->all(),
+            ])->values()->all(),
+
+            'totals' => [
+                'subtotal_centimes' => $order->subtotal_centimes,
+                'delivery_fee_centimes' => $order->delivery_fee_centimes,
+                // Named so no client can present it as a road-distance fare.
+                'delivery_fee_basis' => 'h3_grid_rings_demo_placeholder',
+                'discount_centimes' => $order->discount_centimes ?? 0,
+                'loyalty_points_redeemed' => $order->loyalty_points_redeemed ?? 0,
+                'total_centimes' => $order->total_centimes,
+            ],
+
+            'cancelled_at' => $order->cancelled_at?->toIso8601String(),
+            'cancellation_reason' => $order->cancellation_reason,
+        ];
+    }
+
+    /**
+     * Where the order is now.
+     *
+     * The driver's position is released only while there is a live delivery
+     * carrying this order, and only the single current fix - never the history
+     * of where that person has been. Once the delivery ends, the position
+     * stops being returned: a customer is owed the progress of their own
+     * order, not continued sight of a courier who has moved on.
+     */
+    public static function tracking(Order $order, ?Delivery $delivery): array
+    {
+        $branch = $order->branch;
+
+        $tracking = [
+            'order' => [
+                'id' => $order->public_id,
+                'reference' => $order->reference,
+                'status' => $order->status->value,
+                'is_active' => ! $order->status->isTerminal(),
+                'placed_at' => $order->placed_at?->toIso8601String(),
+                'delivered_at' => $order->delivered_at?->toIso8601String(),
+            ],
+
+            'pickup' => [
+                'restaurant' => $order->restaurant_name ?? $branch?->restaurant?->name,
+                'branch' => $branch?->name,
+                // A restaurant's own address is public information.
+                'lat' => $branch === null ? null : (float) $branch->lat,
+                'lng' => $branch === null ? null : (float) $branch->lng,
+            ],
+
+            'dropoff' => [
+                'lat' => $order->address_snapshot['lat'] ?? null,
+                'lng' => $order->address_snapshot['lng'] ?? null,
+                'address' => $order->address_snapshot['address'] ?? null,
+            ],
+
+            // Told by the server, so three clients do not each invent a rate.
+            'poll_after_seconds' => 5,
+        ];
+
+        if ($delivery === null) {
+            $tracking['delivery'] = null;
+            $tracking['driver'] = null;
+
+            return $tracking;
+        }
+
+        $tracking['delivery'] = [
+            'stage' => $delivery->stage->value,
+            'stage_label' => $delivery->stage->label(),
+            'pickup_eta_at' => $delivery->pickup_eta_at?->toIso8601String(),
+            'dropoff_eta_at' => $delivery->dropoff_eta_at?->toIso8601String(),
+        ];
+
+        $driver = $delivery->driver;
+
+        if ($driver === null) {
+            $tracking['driver'] = null;
+
+            return $tracking;
+        }
+
+        $location = $delivery->stage->isActive() ? $driver->currentLocation : null;
+
+        $tracking['driver'] = [
+            // A first name, because that is what you need to greet someone at
+            // a gate. Not a surname, a photo, a plate history or a phone
+            // number.
+            'first_name' => self::firstName($driver->user?->name),
+            'vehicle_type' => $driver->activeVehicle?->type,
+
+            // A proxy number when one is configured, and null when it is not.
+            // Never the driver's own number as a fallback.
+            'contact' => app(PhoneMasker::class)->maskedNumberFor(
+                'order:'.$order->public_id,
+                'driver:'.$driver->public_id,
+            )['number'],
+
+            'location' => $location === null ? null : [
+                'lat' => (float) $location->lat,
+                'lng' => (float) $location->lng,
+                'recorded_at' => $location->recorded_at->toIso8601String(),
+            ],
+        ];
+
+        return $tracking;
+    }
+
+    private static function firstName(?string $name): ?string
+    {
+        if ($name === null || trim($name) === '') {
+            return null;
+        }
+
+        return explode(' ', trim($name))[0];
+    }
+}

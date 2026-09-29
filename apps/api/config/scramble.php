@@ -19,14 +19,16 @@ return [
         'description' => <<<'MARKDOWN'
 The TastyLife operations API.
 
-Three audiences share one surface: the Driver mobile app, the Restaurant Owner
-portal and the TastyLife Admin portal. Authorization is enforced here, on every
-request - a client hiding a control is a courtesy, never a boundary.
+Four audiences share one surface: the Customer app, the Driver mobile app, the
+Restaurant Owner portal and the TastyLife Admin portal. Authorization is
+enforced here, on every request - a client hiding a control is a courtesy,
+never a boundary.
 
 ## Authentication
 
-Portals authenticate with a Sanctum session cookie; the Driver app sends
-`device_name` on login and receives a bearer token. Suspension is checked on
+Portals authenticate with a Sanctum session cookie; the mobile apps send
+`device_name` on login and receive a bearer token. Customers sign in with a
+one-time code sent by SMS rather than a password. Suspension is checked on
 every authenticated request rather than only at sign-in, so a suspended account
 loses access immediately and the presented credential is revoked.
 
@@ -46,10 +48,43 @@ a caller who can see one record cannot walk to the next.
 ## Idempotency
 
 Send `Idempotency-Key` on writes that must be safe to retry - accept, decline,
-stage changes, order stages, status changes and promotion mutations. A retry
+stage changes, order stages, status changes and promotion mutations. It is
+**required** on `POST /customer/orders`: a retried order creation without a key
+is a second order, so a request that arrives without one is refused rather than
+quietly accepted. The key is scoped to the authenticated account, so two people
+generating the same key never collide. A retry
 with the same key and body replays the original response and is marked with an
 `Idempotent-Replay: true` header. The same key with a different body is a
 client bug rather than a retry and is rejected with `IDEMPOTENCY_KEY_REUSED`.
+
+## Ordering
+
+`POST /customer/cart/validate` is advisory. It prices a cart from the current
+menu so the checkout screen has something to draw, and it says so in its own
+`meta.advisory`. It is already stale by the time it is rendered, so
+`POST /customer/orders` repeats every check - coverage, opening hours,
+availability, stock, prices, the delivery fee and the points being spent -
+inside the transaction that writes the order. Nothing a client sends about
+money is believed: totals, fees and discounts in a request are ignored.
+
+Refusals are named rather than lumped together, so an app can say what happened
+and offer the right next step: `OUTSIDE_DELIVERY_AREA`, `BRANCH_CLOSED`,
+`ITEM_UNAVAILABLE`, `PRICE_CHANGED`, `INSUFFICIENT_LOYALTY_POINTS`,
+`ORDER_ALREADY_ACTIVE` and `IDEMPOTENCY_KEY_REUSED`.
+
+Points are earned only once an order has been confirmed delivered by the
+backend, never at checkout, and never more than once per order.
+
+## Delivery fees are a demo placeholder
+
+`delivery_fee_centimes` is computed from H3 hexagon ring distance between the
+branch and the address, multiplied by a configured rate. It is **not** road
+distance, travel time or a quote from a routing provider - it ignores the
+river, one-way streets and traffic, so a branch across the water can price the
+same as one down the road. Responses carry
+`delivery_fee_basis: "h3_grid_rings_demo_placeholder"` so no client can present
+it as a fare. Replace it with a real routing or pricing provider before anyone
+is charged one of these numbers.
 
 ## Realtime
 

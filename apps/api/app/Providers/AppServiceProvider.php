@@ -17,6 +17,14 @@ use App\Infrastructure\Realtime\RedisRealtimeTransport;
 use App\Infrastructure\Sms\LoggingSmsSender;
 use App\Infrastructure\Sms\UnconfiguredSmsSender;
 use Dedoc\Scramble\Scramble;
+use Dedoc\Scramble\Support\Generator\OpenApi;
+use Dedoc\Scramble\Support\Generator\Operation;
+use Dedoc\Scramble\Support\Generator\Parameter;
+use Dedoc\Scramble\Support\Generator\Response as OpenApiResponse;
+use Dedoc\Scramble\Support\Generator\Schema;
+use Dedoc\Scramble\Support\Generator\SecurityScheme;
+use Dedoc\Scramble\Support\Generator\Types\StringType;
+use Dedoc\Scramble\Support\RouteInfo;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
@@ -107,8 +115,61 @@ class AppServiceProvider extends ServiceProvider
      */
     private function configureApiDocumentation(): void
     {
-        Scramble::routes(fn (Route $route): bool => str_starts_with($route->uri, 'api/v1')
-            && ! str_contains($route->uri, '/demo/'));
+        Scramble::configure()
+            ->routes(fn (Route $route): bool => str_starts_with($route->uri, 'api/v1')
+                && ! str_contains($route->uri, '/demo/'))
+
+            /*
+             * Say how authentication works, in the document rather than only
+             * in its prose. An integrator reading a generated client should
+             * not have to be told separately that these endpoints need a
+             * token.
+             */
+            ->withDocumentTransformers(function (OpenApi $document): void {
+                $document->secure(SecurityScheme::http('bearer'));
+            })
+
+            /*
+             * Describe idempotency and the guest routes from the routes
+             * themselves.
+             *
+             * Derived rather than annotated: a route that gains or loses the
+             * middleware changes the document on the next export, so the two
+             * cannot drift the way hand-written annotations do.
+             */
+            ->withOperationTransformers(function (Operation $operation, RouteInfo $info): void {
+                $middleware = $info->route->gatherMiddleware();
+
+                $idempotency = collect($middleware)
+                    ->first(fn ($m): bool => is_string($m) && str_starts_with($m, 'idempotency'));
+
+                if ($idempotency !== null) {
+                    $required = $idempotency === 'idempotency:required';
+
+                    $operation->addParameters([
+                        Parameter::make('Idempotency-Key', 'header')
+                            ->setSchema(Schema::fromType(new StringType))
+                            ->required($required)
+                            ->description($required
+                                ? 'Required. A repeat with the same key and the same request replays the original '
+                                    .'response; the same key with a different request is rejected as '
+                                    .'IDEMPOTENCY_KEY_REUSED.'
+                                : 'Optional. Makes this write safe to retry.'),
+                    ]);
+
+                    $operation->addResponse(
+                        OpenApiResponse::make(409)->description(
+                            'IDEMPOTENCY_KEY_REUSED - this key was already used for a different request.'
+                        )
+                    );
+                }
+
+                // The guest routes, marked as needing no credential rather
+                // than inheriting the document-wide requirement.
+                if (! collect($middleware)->contains('auth:sanctum')) {
+                    $operation->addSecurity([]);
+                }
+            });
     }
 
     private function configureRateLimiting(): void
@@ -160,6 +221,16 @@ class AppServiceProvider extends ServiceProvider
          * working through many.
          */
         RateLimiter::for('handover', fn (Request $request) => Limit::perMinute(10)
+            ->by($request->user()?->id ?: $request->ip()));
+
+        /*
+         * Cart pricing, open to guests.
+         *
+         * Generous, because a customer editing quantities legitimately calls
+         * it repeatedly, but bounded: it is an unauthenticated endpoint that
+         * runs a menu query and an H3 lookup per call.
+         */
+        RateLimiter::for('cart', fn (Request $request) => Limit::perMinute(60)
             ->by($request->user()?->id ?: $request->ip()));
 
         RateLimiter::for('api', fn (Request $request) => Limit::perMinute(120)

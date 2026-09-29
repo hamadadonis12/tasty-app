@@ -7,12 +7,15 @@ use App\Http\Api\V1\Admin\DashboardController as AdminDashboardController;
 use App\Http\Api\V1\Admin\DeliveryController as AdminDeliveryController;
 use App\Http\Api\V1\Admin\DemoController as AdminDemoController;
 use App\Http\Api\V1\Admin\DriverController as AdminDriverController;
+use App\Http\Api\V1\Admin\DriverLocationController as AdminDriverLocationController;
 use App\Http\Api\V1\Admin\PromotionController as AdminPromotionController;
 use App\Http\Api\V1\Admin\RestaurantController as AdminRestaurantController;
 use App\Http\Api\V1\Auth\LoginController;
 use App\Http\Api\V1\Customer\AddressController as CustomerAddressController;
 use App\Http\Api\V1\Customer\AuthController as CustomerAuthController;
 use App\Http\Api\V1\Customer\DiscoveryController as CustomerDiscoveryController;
+use App\Http\Api\V1\Customer\LoyaltyController as CustomerLoyaltyController;
+use App\Http\Api\V1\Customer\OrderController as CustomerOrderController;
 use App\Http\Api\V1\Driver\DriverDeliveryController;
 use App\Http\Api\V1\Driver\DriverEarningsController;
 use App\Http\Api\V1\Driver\DriverOfferController;
@@ -65,6 +68,17 @@ Route::prefix('customer')->name('customer.')->group(function (): void {
     Route::get('restaurants', [CustomerDiscoveryController::class, 'restaurants'])->name('restaurants');
     Route::get('branches/{branch}/menu', [CustomerDiscoveryController::class, 'menu'])
         ->whereUuid('branch')->name('menu');
+
+    /*
+     * Cart pricing, open to guests.
+     *
+     * A cart is built before anyone signs in, and the sign-in gate belongs at
+     * Confirm rather than at the point of seeing a total. Nothing private is
+     * returned - it prices public menu rows against a coordinate the caller
+     * already knows - and it writes nothing.
+     */
+    Route::post('cart/validate', [CustomerOrderController::class, 'validateCart'])
+        ->middleware('throttle:cart')->name('cart.validate');
 });
 
 Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
@@ -151,6 +165,25 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->whereUuid('address')->name('addresses.destroy');
         Route::post('addresses/{address}/default', [CustomerAddressController::class, 'makeDefault'])
             ->whereUuid('address')->name('addresses.default');
+
+        /*
+         * Ordering.
+         *
+         * `idempotency:required` on creation: a POST with no key is refused
+         * rather than quietly accepted, because a retried request without one
+         * is a second order and the person it costs is the customer.
+         */
+        Route::post('orders', [CustomerOrderController::class, 'store'])
+            ->middleware('idempotency:required')->name('orders.store');
+        Route::get('orders', [CustomerOrderController::class, 'index'])->name('orders.index');
+        Route::get('orders/active', [CustomerOrderController::class, 'active'])->name('orders.active');
+        Route::get('orders/{order}', [CustomerOrderController::class, 'show'])
+            ->whereUuid('order')->name('orders.show');
+        Route::get('orders/{order}/tracking', [CustomerOrderController::class, 'tracking'])
+            ->whereUuid('order')->name('orders.tracking');
+
+        Route::get('loyalty', [CustomerLoyaltyController::class, 'show'])->name('loyalty');
+        Route::get('loyalty/ledger', [CustomerLoyaltyController::class, 'ledger'])->name('loyalty.ledger');
     });
 
     /*
@@ -246,6 +279,18 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->whereUuid('driver')->name('drivers.show');
         Route::post('drivers/{driver}/kyc', [AdminDriverController::class, 'decide'])
             ->whereUuid('driver')->middleware('idempotency')->name('drivers.kyc');
+
+        /*
+         * The live driver map, behind its own permission.
+         *
+         * Separate from the driver roster on purpose: watching where a person
+         * is through their working day is a different thing from seeing that
+         * they are on shift, and each look is written to the audit trail.
+         */
+        Route::get('drivers/live-locations', [AdminDriverLocationController::class, 'index'])
+            ->name('drivers.live-locations');
+        Route::get('drivers/{driver}/location', [AdminDriverLocationController::class, 'show'])
+            ->whereUuid('driver')->name('drivers.location');
 
         Route::get('deliveries', [AdminDeliveryController::class, 'index'])->name('deliveries.index');
         Route::get('deliveries/{delivery}', [AdminDeliveryController::class, 'show'])

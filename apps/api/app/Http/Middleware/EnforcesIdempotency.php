@@ -25,18 +25,36 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class EnforcesIdempotency
 {
-    public function handle(Request $request, Closure $next): Response
+    public function handle(Request $request, Closure $next, ?string $mode = null): Response
     {
         $key = $request->header('Idempotency-Key');
         $user = $request->user();
 
-        // Optional by design. Endpoints that require one say so in their own
-        // validation; this middleware only honours a key when one is sent.
+        /*
+         * Optional unless the route says otherwise.
+         *
+         * Most writes are safe to retry without one. Order creation is not -
+         * a second POST with no key is a second order - so those routes are
+         * declared `idempotency:required` and refuse a request that arrives
+         * without one, rather than quietly accepting a duplicate.
+         */
+        if (($key === null || $key === '') && $mode === 'required') {
+            return ApiResponse::error(ErrorCode::ValidationFailed, [
+                'Idempotency-Key' => ['Send an Idempotency-Key header so this request is safe to retry.'],
+            ]);
+        }
+
         if ($key === null || $key === '' || $user === null) {
             return $next($request);
         }
 
-        $hash = hash('sha256', $request->getMethod().'|'.$request->path().'|'.$request->getContent());
+        if (mb_strlen($key) > 191) {
+            return ApiResponse::error(ErrorCode::ValidationFailed, [
+                'Idempotency-Key' => ['That key is too long.'],
+            ]);
+        }
+
+        $hash = hash('sha256', $request->getMethod().'|'.$request->path().'|'.$this->canonicalBody($request));
 
         $existing = IdempotencyKey::where('key', $key)->where('user_id', $user->id)->first();
 
@@ -99,5 +117,46 @@ final class EnforcesIdempotency
         }
 
         return $response;
+    }
+
+    /**
+     * A fingerprint of what was asked for, not of how it was typed.
+     *
+     * Two retries of the same request can differ byte for byte - a re-encoded
+     * body, keys in a different order, different whitespace - and hashing the
+     * raw bytes would call those a conflict and refuse a legitimate retry with
+     * a 409. Sorting the decoded structure compares the request instead of its
+     * spelling. A body that is not JSON is hashed as it arrived.
+     */
+    private function canonicalBody(Request $request): string
+    {
+        $raw = $request->getContent();
+
+        if ($raw === '') {
+            return '';
+        }
+
+        $decoded = json_decode($raw, true);
+
+        if (! is_array($decoded)) {
+            return $raw;
+        }
+
+        $sort = function (array $value) use (&$sort): array {
+            // Lists keep their order: [a, b] and [b, a] are different carts.
+            if (! array_is_list($value)) {
+                ksort($value);
+            }
+
+            foreach ($value as $key => $item) {
+                if (is_array($item)) {
+                    $value[$key] = $sort($item);
+                }
+            }
+
+            return $value;
+        };
+
+        return json_encode($sort($decoded), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: $raw;
     }
 }
