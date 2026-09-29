@@ -144,7 +144,7 @@ final class CartAndOrderTest extends TestCase
     }
 
     #[Test]
-    public function a_modifier_belonging_to_another_item_is_dropped(): void
+    public function a_modifier_belonging_to_another_item_is_reported_not_quietly_dropped(): void
     {
         $other = MenuItem::factory()->create([
             'menu_category_id' => $this->burger->menu_category_id,
@@ -166,9 +166,12 @@ final class CartAndOrderTest extends TestCase
         );
 
         // The shape a tampered cart takes: a cheap item wearing an expensive
-        // item's discount.
+        // item's discount. Never priced - and no longer dropped in silence,
+        // because a total the customer cannot explain is its own problem.
         $this->assertSame(850000, $result['subtotal_centimes']);
         $this->assertCount(0, $result['lines'][0]['modifiers']);
+        $this->assertFalse($result['orderable']);
+        $this->assertSame('modifier_unknown', $result['changes'][0]['type']);
     }
 
     #[Test]

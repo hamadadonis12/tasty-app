@@ -337,9 +337,18 @@ final class OrderPlacement
     {
         $types = array_column($changes, 'type');
 
+        $modifierProblems = [
+            'modifier_unknown',
+            'modifier_duplicated',
+            'modifier_required',
+            'modifier_below_minimum',
+            'modifier_above_maximum',
+        ];
+
         return match (true) {
             in_array('branch_closed', $types, true) => ErrorCode::BranchClosed,
             in_array('price_changed', $types, true) => ErrorCode::PriceChanged,
+            array_intersect($modifierProblems, $types) !== [] => ErrorCode::ModifierSelectionInvalid,
             default => ErrorCode::ItemUnavailable,
         };
     }

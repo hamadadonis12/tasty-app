@@ -170,6 +170,7 @@ final class OpenApiDocumentTest extends TestCase
             'h3_grid_rings_demo_placeholder',
             'OUTSIDE_DELIVERY_AREA',
             'ORDER_ALREADY_ACTIVE',
+            'MODIFIER_SELECTION_INVALID',
         ] as $topic) {
             $this->assertStringContainsStringIgnoringCase(
                 $topic,

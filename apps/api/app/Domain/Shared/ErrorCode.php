@@ -36,6 +36,7 @@ enum ErrorCode: string
     case OutsideDeliveryArea = 'OUTSIDE_DELIVERY_AREA';
     case BranchClosed = 'BRANCH_CLOSED';
     case ItemUnavailable = 'ITEM_UNAVAILABLE';
+    case ModifierSelectionInvalid = 'MODIFIER_SELECTION_INVALID';
     case PriceChanged = 'PRICE_CHANGED';
     case InsufficientLoyaltyPoints = 'INSUFFICIENT_LOYALTY_POINTS';
     case OrderAlreadyActive = 'ORDER_ALREADY_ACTIVE';
@@ -52,7 +53,10 @@ enum ErrorCode: string
             self::Forbidden, self::KycNotApproved, self::BranchNotAccessible => 403,
             self::NotFound => 404,
             self::MethodNotAllowed => 405,
-            self::ValidationFailed, self::HandoverCodeInvalid, self::InsufficientLoyaltyPoints => 422,
+            self::ValidationFailed,
+            self::HandoverCodeInvalid,
+            self::InsufficientLoyaltyPoints,
+            self::ModifierSelectionInvalid => 422,
             self::IdempotencyKeyReused,
             self::OfferExpired,
             self::OfferTakenByAnotherDriver,
@@ -101,6 +105,7 @@ enum ErrorCode: string
             self::OutsideDeliveryArea => 'This restaurant does not deliver to that address.',
             self::BranchClosed => 'This restaurant is closed right now.',
             self::ItemUnavailable => 'Something in your order is no longer available.',
+            self::ModifierSelectionInvalid => 'Please check the options chosen for your items.',
             self::PriceChanged => 'Prices have changed since you added these items.',
             self::InsufficientLoyaltyPoints => 'You do not have enough points for that.',
             self::OrderAlreadyActive => 'You already have an order on the way.',

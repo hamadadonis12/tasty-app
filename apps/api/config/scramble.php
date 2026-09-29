@@ -69,8 +69,23 @@ money is believed: totals, fees and discounts in a request are ignored.
 
 Refusals are named rather than lumped together, so an app can say what happened
 and offer the right next step: `OUTSIDE_DELIVERY_AREA`, `BRANCH_CLOSED`,
-`ITEM_UNAVAILABLE`, `PRICE_CHANGED`, `INSUFFICIENT_LOYALTY_POINTS`,
-`ORDER_ALREADY_ACTIVE` and `IDEMPOTENCY_KEY_REUSED`.
+`ITEM_UNAVAILABLE`, `PRICE_CHANGED`, `MODIFIER_SELECTION_INVALID`,
+`INSUFFICIENT_LOYALTY_POINTS`, `ORDER_ALREADY_ACTIVE` and
+`IDEMPOTENCY_KEY_REUSED`.
+
+An invalid set of options is explained rather than corrected. An unknown or
+deleted modifier, one belonging to a different item, the same one sent twice,
+a required group left empty, or too few or too many choices from one group each
+come back as a `changes` entry naming the item and the group, and the cart
+cannot be ordered until the customer resolves it. Nothing is silently dropped
+or substituted: that would mean sending someone food they did not choose at a
+price they were never shown.
+
+A customer may have one order in flight at a time; a second is refused with
+`ORDER_ALREADY_ACTIVE`, which carries the live order so the app can offer to
+open it. This is a v1 product rule rather than a safety constraint - the
+Customer app has a single tracking surface - and it is enforced in one place so
+it can be relaxed without touching anything else.
 
 Points are earned only once an order has been confirmed delivered by the
 backend, never at checkout, and never more than once per order.

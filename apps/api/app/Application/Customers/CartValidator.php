@@ -150,7 +150,13 @@ final class CartValidator
                 $quantity = $setting->stock_count;
             }
 
-            $modifiers = $this->resolveModifiers($item, $line['modifier_ids'] ?? []);
+            [$modifiers, $problems] = $this->resolveModifiers($item, $line['modifier_ids'] ?? []);
+
+            // Reported, not repaired. A selection the customer did not make is
+            // not one they agreed to pay for.
+            foreach ($problems as $problem) {
+                $changes[] = $problem;
+            }
 
             $modifierTotal = array_sum(array_map(
                 fn (MenuItemModifier $m): int => $m->price_delta_centimes,
@@ -220,34 +226,123 @@ final class CartValidator
     }
 
     /**
-     * Resolve the chosen modifiers, keeping only ones that belong to the item.
+     * Resolve the chosen modifiers and check the group rules.
      *
-     * @return array<int, MenuItemModifier>
+     * Nothing here quietly corrects a selection. An unknown id, a modifier
+     * belonging to a different item, the same one sent twice, a required
+     * choice that was never made, too few or too many from one group - each
+     * comes back as a described change naming the item and the group, and any
+     * change makes the cart non-orderable. Silently repairing the selection
+     * and charging for the result is the failure mode worth avoiding: the
+     * customer would receive food they did not choose, at a price they were
+     * never shown, and the kitchen would have no idea anything was wrong.
+     *
+     * The valid, de-duplicated modifiers are still returned so the cart
+     * endpoint can show a coherent total alongside the explanation. Placement
+     * refuses regardless.
+     *
+     * @param  array<int, mixed>  $chosenIds
+     * @return array{0: array<int, MenuItemModifier>, 1: array<int, array<string, mixed>>}
      */
     private function resolveModifiers(MenuItem $item, array $chosenIds): array
     {
-        if ($chosenIds === []) {
-            return [];
+        $groups = $item->modifierGroups;
+
+        if ($groups->isEmpty() && $chosenIds === []) {
+            return [[], []];
         }
 
-        $allowed = $item->modifierGroups
-            ->flatMap(fn ($group) => $group->modifiers)
-            ->keyBy('public_id');
+        $problems = [];
+        $allowed = $groups->flatMap(fn ($group) => $group->modifiers)->keyBy('public_id');
 
         $resolved = [];
+        $seen = [];
 
-        foreach ($chosenIds as $id) {
+        foreach ($chosenIds as $chosen) {
+            $id = (string) $chosen;
             $modifier = $allowed->get($id);
 
-            // A modifier from another item is dropped rather than priced. It
-            // is the shape a tampered cart takes: a cheap item with an
-            // expensive item's discount attached.
-            if ($modifier !== null) {
-                $resolved[] = $modifier;
+            if ($modifier === null) {
+                /*
+                 * Unknown, deleted, or belonging to another item.
+                 *
+                 * The last is what a tampered cart looks like: a cheap item
+                 * wearing an expensive item's discount. It used to be dropped
+                 * without comment, which priced the order correctly but left
+                 * the customer looking at a total they could not explain.
+                 */
+                $problems[] = [
+                    'type' => 'modifier_unknown',
+                    'item' => $item->name,
+                    'item_id' => $item->public_id,
+                    'modifier_id' => $id,
+                    'detail' => 'One of the options chosen is not available for this item.',
+                ];
+
+                continue;
+            }
+
+            if (isset($seen[$id])) {
+                $problems[] = [
+                    'type' => 'modifier_duplicated',
+                    'item' => $item->name,
+                    'item_id' => $item->public_id,
+                    'modifier_id' => $id,
+                    'group' => $modifier->group?->name,
+                    'detail' => $modifier->name.' was chosen more than once.',
+                ];
+
+                // Counted once whatever happens, so a repeated id can never
+                // be charged twice even if this were somehow reached.
+                continue;
+            }
+
+            $seen[$id] = true;
+            $resolved[] = $modifier;
+        }
+
+        foreach ($groups as $group) {
+            $chosenInGroup = $group->modifiers
+                ->filter(fn (MenuItemModifier $m): bool => isset($seen[$m->public_id]))
+                ->count();
+
+            // A group marked required needs at least one choice even if its
+            // stated minimum is zero.
+            $minimum = $group->required ? max(1, (int) $group->min_select) : (int) $group->min_select;
+
+            if ($chosenInGroup < $minimum) {
+                $problems[] = [
+                    'type' => $chosenInGroup === 0 && $group->required ? 'modifier_required' : 'modifier_below_minimum',
+                    'item' => $item->name,
+                    'item_id' => $item->public_id,
+                    'group' => $group->name,
+                    'group_id' => $group->public_id,
+                    'required_min' => $minimum,
+                    'chosen' => $chosenInGroup,
+                    'detail' => $minimum === 1
+                        ? 'Choose an option from '.$group->name.'.'
+                        : 'Choose at least '.$minimum.' options from '.$group->name.'.',
+                ];
+            }
+
+            // max_select 0 means no ceiling.
+            $maximum = (int) $group->max_select;
+
+            if ($maximum > 0 && $chosenInGroup > $maximum) {
+                $problems[] = [
+                    'type' => 'modifier_above_maximum',
+                    'item' => $item->name,
+                    'item_id' => $item->public_id,
+                    'group' => $group->name,
+                    'group_id' => $group->public_id,
+                    'allowed_max' => $maximum,
+                    'chosen' => $chosenInGroup,
+                    'detail' => 'Choose at most '.$maximum.' options from '.$group->name.'.',
+                ];
             }
         }
 
-        return $resolved;
+        return [$resolved, $problems];
     }
 
     /**
