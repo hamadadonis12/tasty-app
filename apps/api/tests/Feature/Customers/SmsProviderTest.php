@@ -11,6 +11,7 @@ use App\Domain\Providers\SmsSender;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Infrastructure\Sms\LoggingSmsSender;
 use App\Infrastructure\Sms\UnconfiguredSmsSender;
+use App\Models\OtpCode;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
 use PHPUnit\Framework\Attributes\Test;
@@ -83,7 +84,7 @@ final class SmsProviderTest extends TestCase
 
         // And nothing was written: a deployment that cannot deliver a code
         // should not be accumulating live ones.
-        $this->assertSame(0, \App\Models\OtpCode::count());
+        $this->assertSame(0, OtpCode::count());
 
         app()->detectEnvironment(fn () => 'testing');
         app()->forgetInstance(SmsSender::class);

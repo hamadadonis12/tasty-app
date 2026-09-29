@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Deliveries;
 
 use App\Application\Audit\AuditLogger;
+use App\Application\Customers\LoyaltyLedger;
 use App\Application\Orders\OrderStateMachine;
 use App\Application\Realtime\EventBus;
 use App\Domain\Deliveries\DeliveryStage;
@@ -31,6 +32,7 @@ final class DeliveryStateMachine
         private readonly AuditLogger $audit,
         private readonly EventBus $events,
         private readonly OrderStateMachine $orders,
+        private readonly LoyaltyLedger $loyalty,
     ) {}
 
     /**
@@ -263,6 +265,19 @@ final class DeliveryStateMachine
         }
 
         $this->orders->transition($order, $target);
+
+        /*
+         * Points are awarded here and nowhere else.
+         *
+         * Earning on delivery rather than on placement means an order that is
+         * cancelled after payment never earned anything - the alternative is
+         * clawing points back from someone who did nothing wrong. This runs
+         * inside the same transaction as the stage change, and the ledger's
+         * unique index on order_id makes a retried completion award once.
+         */
+        if ($target === OrderStatus::Delivered) {
+            $this->loyalty->earnForDelivered($order->fresh());
+        }
     }
 
     private function apply(Delivery $delivery, DeliveryStage $to): void

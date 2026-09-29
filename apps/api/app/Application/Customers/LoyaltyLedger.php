@@ -55,14 +55,24 @@ final class LoyaltyLedger
         }
 
         try {
-            return LoyaltyEntry::create([
+            /*
+             * Wrapped so the insert has a savepoint of its own.
+             *
+             * This runs inside the delivery-completion transaction. A raw
+             * failed insert would poison that whole transaction, and the
+             * recovery read below would fail against an aborted connection -
+             * so a duplicate award would take the delivery completion down
+             * with it. Rolling back to a savepoint leaves the caller's
+             * transaction usable.
+             */
+            return DB::transaction(fn (): LoyaltyEntry => LoyaltyEntry::create([
                 'customer_id' => $order->customer_id,
                 'reason' => 'earned',
                 'points' => $points,
                 'order_id' => $order->id,
                 'note' => 'Delivered order '.$order->reference,
                 'occurred_at' => now(),
-            ]);
+            ]));
         } catch (QueryException $e) {
             /*
              * The unique index refused a second earning for this order.
@@ -94,11 +104,20 @@ final class LoyaltyLedger
         }
 
         return DB::transaction(function () use ($customer, $points, $order): LoyaltyEntry {
-            // Locked and re-summed inside the transaction, so two orders
-            // placed at once cannot both spend the same points.
-            $balance = (int) LoyaltyEntry::where('customer_id', $customer->id)
-                ->lockForUpdate()
-                ->sum('points');
+            /*
+             * The customer row is locked, then the ledger re-summed.
+             *
+             * The lock is taken on the customer rather than on the ledger
+             * because the rows that would need locking are the ones a
+             * concurrent redemption has not written yet - and PostgreSQL
+             * refuses FOR UPDATE alongside an aggregate in any case. Holding
+             * the customer serialises redemptions per customer, which is the
+             * actual contended resource, and leaves different customers
+             * untouched.
+             */
+            DB::table('customers')->where('id', $customer->id)->lockForUpdate()->first();
+
+            $balance = $this->balanceFor($customer);
 
             if ($points > $balance) {
                 throw DomainException::of(ErrorCode::ValidationFailed, [

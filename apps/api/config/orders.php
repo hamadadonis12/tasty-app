@@ -1,0 +1,30 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Order pricing.
+ *
+ * Every value is in centimes CDF and is applied server-side. Nothing the app
+ * sends decides what a customer pays.
+ */
+return [
+    /*
+     * Delivery fee: a flat base plus a distance component.
+     *
+     * Distance is H3 ring count, so the fee is approximate in the same way
+     * every other estimate here is. It is the number the customer is charged;
+     * it is simply not derived from road distance.
+     */
+    'delivery_fee_base_centimes' => (int) env('ORDER_DELIVERY_FEE_BASE_CENTIMES', 150000),
+    'delivery_fee_per_ring_centimes' => (int) env('ORDER_DELIVERY_FEE_PER_RING_CENTIMES', 50000),
+
+    /*
+     * How long a placed order stays idempotent.
+     *
+     * Long enough to cover a retry on a bad connection and a customer tapping
+     * again after the app appeared to hang; short enough that a genuine second
+     * order half an hour later is a second order.
+     */
+    'idempotency_window_minutes' => (int) env('ORDER_IDEMPOTENCY_WINDOW_MINUTES', 10),
+];
