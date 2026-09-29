@@ -341,6 +341,13 @@ final class CustomerOrderEndpointTest extends TestCase
             'points' => 1000, 'occurred_at' => now(),
         ]);
 
+        BranchMenuItem::create([
+            'branch_id' => $this->branch->id,
+            'menu_item_id' => $this->burger->id,
+            'availability' => Availability::Available,
+            'stock_count' => 10,
+        ]);
+
         $this->place('retry', ['loyalty_points' => 200])->assertCreated();
         $this->place('retry', ['loyalty_points' => 200])->assertCreated();
         $this->place('retry', ['loyalty_points' => 200])->assertCreated();
