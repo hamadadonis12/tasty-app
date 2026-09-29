@@ -120,8 +120,9 @@ final class LoyaltyLedger
             $balance = $this->balanceFor($customer);
 
             if ($points > $balance) {
-                throw DomainException::of(ErrorCode::ValidationFailed, [
+                throw DomainException::of(ErrorCode::InsufficientLoyaltyPoints, [
                     'points' => ["You have {$balance} points available."],
+                    'available_points' => $balance,
                 ]);
             }
 

@@ -32,6 +32,9 @@ class Order extends Model
         return [
             'status' => OrderStatus::class,
             'allowed_vehicle_types' => 'array',
+            'address_snapshot' => 'array',
+            'discount_centimes' => 'integer',
+            'loyalty_points_redeemed' => 'integer',
             'subtotal_centimes' => 'integer',
             'delivery_fee_centimes' => 'integer',
             'total_centimes' => 'integer',

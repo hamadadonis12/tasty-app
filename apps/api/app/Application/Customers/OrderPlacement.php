@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Customers;
 
-use App\Application\Orders\OrderStateMachine;
+use App\Application\Realtime\EventBus;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
@@ -12,26 +12,42 @@ use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\CustomerAddress;
 use App\Models\Order;
+use App\Models\OrderEvent;
 use App\Models\OrderItem;
 use App\Models\OrderItemModifier;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Turning a validated cart into an order.
+ * Turning a cart into an order.
+ *
+ * Everything that decides what the customer is charged happens inside one
+ * transaction: coverage, opening hours, availability, stock, prices, the
+ * delivery fee and the points spent. The cart-validation endpoint runs the
+ * same checks a moment earlier, but its answer is advisory - it is already
+ * stale by the time the app renders it, and it travelled through a device
+ * somebody else controls. Nothing it returned is trusted here.
  *
  * Idempotent by construction: the customer's key is stored on the order under
  * a partial unique index, so a double tap, a retried request and an app that
- * reconnected and tried again all resolve to the same order rather than to
- * three. A check followed by an insert would not do - both requests pass the
- * check before either writes.
+ * reconnected all resolve to the same order rather than to three.
  */
 final class OrderPlacement
 {
+    /** Statuses that mean an order is still on its way. */
+    private const ACTIVE = [
+        OrderStatus::Placed,
+        OrderStatus::Accepted,
+        OrderStatus::Preparing,
+        OrderStatus::Ready,
+        OrderStatus::Dispatched,
+        OrderStatus::PickedUp,
+    ];
+
     public function __construct(
         private readonly CartValidator $cart,
         private readonly LoyaltyLedger $loyalty,
-        private readonly OrderStateMachine $orders,
+        private readonly EventBus $events,
     ) {}
 
     /**
@@ -45,6 +61,7 @@ final class OrderPlacement
         string $idempotencyKey,
         int $loyaltyPointsToRedeem = 0,
         ?string $deliveryInstructions = null,
+        ?int $clientSubtotalCentimes = null,
     ): Order {
         /*
          * An existing order for this key ends the request here.
@@ -52,49 +69,104 @@ final class OrderPlacement
          * Returned rather than refused: the caller asked for something that
          * has already happened, and the honest answer is the order itself.
          */
-        $existing = Order::where('customer_id', $customer->id)
-            ->where('idempotency_key', $idempotencyKey)
-            ->first();
+        $existing = $this->existingFor($customer, $idempotencyKey);
 
         if ($existing !== null) {
-            return $existing->load(['items.modifiers', 'branch.restaurant', 'address']);
-        }
-
-        // Priced from the database, not from anything the app sent.
-        $validated = $this->cart->validate(
-            $branch,
-            $lines,
-            (float) $address->lat,
-            (float) $address->lng,
-        );
-
-        /*
-         * Changes block placement.
-         *
-         * A price that moved or an item that sold out has to be seen and
-         * accepted before the customer is charged. Placing anyway and telling
-         * them afterwards is how an app loses someone's trust in one order.
-         */
-        if (! $validated['orderable']) {
-            throw DomainException::of(ErrorCode::ValidationFailed, [
-                'changes' => $validated['changes'],
-                'hint' => 'confirm_changes',
-            ], 'Some items changed. Please review your order before confirming.');
+            return $existing;
         }
 
         return DB::transaction(function () use (
-            $customer, $branch, $address, $validated, $idempotencyKey, $loyaltyPointsToRedeem, $deliveryInstructions
+            $customer, $branch, $address, $lines, $idempotencyKey,
+            $loyaltyPointsToRedeem, $deliveryInstructions, $clientSubtotalCentimes
         ): Order {
-            $discount = 0;
+            /*
+             * The customer row is locked for the rest of the transaction.
+             *
+             * It serialises everything that is per-customer and racy at once:
+             * the duplicate-order check, the one-active-order rule and the
+             * points balance. Two checkouts from the same account queue behind
+             * each other; two different customers never touch.
+             */
+            DB::table('customers')->where('id', $customer->id)->lockForUpdate()->first();
+
+            // Re-read under the lock: a concurrent request may have committed
+            // this key between the check above and this point.
+            $existing = $this->existingFor($customer, $idempotencyKey);
+
+            if ($existing !== null) {
+                return $existing;
+            }
 
             /*
-             * Points are spent inside the same transaction as the order.
+             * One order on the way at a time.
              *
-             * If order creation fails the spend rolls back with it, and if the
-             * spend fails - not enough points, or a concurrent order took them -
-             * no order is created. The two cannot come apart.
+             * Checked here, under the customer lock, before anything is
+             * priced. The app shows a single live order and tracks a single
+             * driver, so a second concurrent order would have nowhere to
+             * appear - and a customer who taps Confirm again because the first
+             * order has not shown up yet should be told why, not given two.
+             *
+             * A product rule rather than a safety one: it is enforced in this
+             * one place and can be relaxed without touching anything else.
              */
+            $active = Order::where('customer_id', $customer->id)
+                ->whereIn('status', array_map(fn (OrderStatus $s): string => $s->value, self::ACTIVE))
+                ->first();
+
+            if ($active !== null) {
+                throw DomainException::of(ErrorCode::OrderAlreadyActive, [
+                    'order_id' => $active->public_id,
+                    'reference' => $active->reference,
+                ]);
+            }
+
+            // Priced from the database, now, inside the transaction that will
+            // write the order.
+            $validated = $this->cart->validate(
+                $branch->fresh(['restaurant']),
+                $lines,
+                (float) $address->lat,
+                (float) $address->lng,
+                $clientSubtotalCentimes,
+            );
+
+            /*
+             * Changes block placement.
+             *
+             * A price that moved or an item that sold out has to be seen and
+             * accepted before the customer is charged. Placing anyway and
+             * telling them afterwards is how an app loses someone in one
+             * order.
+             */
+            if (! $validated['orderable']) {
+                throw DomainException::of(
+                    $this->codeForChanges($validated['changes']),
+                    [
+                        'changes' => $validated['changes'],
+                        'hint' => 'confirm_changes',
+                        'subtotal_centimes' => $validated['subtotal_centimes'],
+                        'delivery_fee_centimes' => $validated['delivery_fee_centimes'],
+                        'total_centimes' => $validated['total_centimes'],
+                    ],
+                    'Some items changed. Please review your order before confirming.',
+                );
+            }
+
+            $discount = 0;
+
             if ($loyaltyPointsToRedeem > 0) {
+                // Checked before the order exists so an unaffordable spend
+                // creates nothing at all. The binding check is inside
+                // redeem(), under the same lock.
+                $balance = $this->loyalty->balanceFor($customer);
+
+                if ($loyaltyPointsToRedeem > $balance) {
+                    throw DomainException::of(ErrorCode::InsufficientLoyaltyPoints, [
+                        'points' => ["You have {$balance} points available."],
+                        'available_points' => $balance,
+                    ]);
+                }
+
                 $discount = min(
                     $this->loyalty->centimesFor($loyaltyPointsToRedeem),
                     $validated['subtotal_centimes'],
@@ -104,15 +176,27 @@ final class OrderPlacement
             $total = max(0, $validated['total_centimes'] - $discount);
 
             try {
-                // A savepoint, for the same reason as the loyalty award: a
-                // duplicate-key failure must not abort the transaction this
-                // runs inside, or the recovery read below cannot run.
+                // A savepoint, so a duplicate-key failure does not abort the
+                // transaction this runs inside - the recovery read below has
+                // to be able to run on the same connection.
                 $order = DB::transaction(fn (): Order => Order::create([
                     'branch_id' => $branch->id,
                     'customer_id' => $customer->id,
                     'customer_address_id' => $address->id,
                     'idempotency_key' => $idempotencyKey,
                     'status' => OrderStatus::Placed,
+
+                    /*
+                     * Copied, not joined.
+                     *
+                     * A branch renamed next month, a restaurant that changes
+                     * hands, an address the customer edits - none of them may
+                     * rewrite what this order was.
+                     */
+                    'restaurant_name' => $branch->restaurant->name,
+                    'branch_name' => $branch->name,
+                    'address_snapshot' => $this->snapshotAddress($address, $deliveryInstructions),
+
                     'subtotal_centimes' => $validated['subtotal_centimes'],
                     'delivery_fee_centimes' => $validated['delivery_fee_centimes'],
                     'loyalty_points_redeemed' => $loyaltyPointsToRedeem,
@@ -123,16 +207,15 @@ final class OrderPlacement
                 ]));
             } catch (QueryException $e) {
                 /*
-                 * Two taps arrived at once and the other won the insert.
+                 * Two requests arrived at once and the other won the insert.
                  *
                  * The index did its job; return the order that exists rather
-                 * than failing a request that asked for something already true.
+                 * than failing a request that asked for something already
+                 * true.
                  */
                 if (($e->errorInfo[0] ?? null) === '23505') {
-                    return Order::where('customer_id', $customer->id)
-                        ->where('idempotency_key', $idempotencyKey)
-                        ->firstOrFail()
-                        ->load(['items.modifiers', 'branch.restaurant', 'address']);
+                    return $this->existingFor($customer, $idempotencyKey)
+                        ?? throw $e;
                 }
 
                 throw $e;
@@ -142,8 +225,6 @@ final class OrderPlacement
                 $orderItem = OrderItem::create([
                     'order_id' => $order->id,
                     'menu_item_id' => $line['_model_id'],
-                    // Copied at capture. Re-reading from the menu later would
-                    // rewrite history every time an owner edits a price.
                     'name' => $line['name'],
                     'unit_price_centimes' => $line['unit_price_centimes'],
                     'quantity' => $line['quantity'],
@@ -161,6 +242,24 @@ final class OrderPlacement
                 }
             }
 
+            $this->decrementStock($branch, $validated['lines']);
+
+            /*
+             * The order's first history row, written in the same transaction.
+             *
+             * A retry never reaches here - it returns the existing order above
+             * - so the kitchen sees one new order, not one per retry, and the
+             * history cannot disagree with the order that exists.
+             */
+            OrderEvent::create([
+                'order_id' => $order->id,
+                'from_status' => null,
+                'to_status' => OrderStatus::Placed->value,
+                'actor_type' => 'customer',
+                'actor_id' => $customer->id,
+                'occurred_at' => now(),
+            ]);
+
             if ($loyaltyPointsToRedeem > 0) {
                 $this->loyalty->redeem($customer, $loyaltyPointsToRedeem, $order);
             }
@@ -171,8 +270,107 @@ final class OrderPlacement
                 ])->save();
             }
 
+            $this->events->orderChanged($order, null, OrderStatus::Placed->value);
+
             return $order->load(['items.modifiers', 'branch.restaurant', 'address']);
         });
+    }
+
+    /**
+     * Take the ordered quantities out of branch stock.
+     *
+     * One conditional statement per line: the row is only decremented if it
+     * still holds enough, so the check and the write cannot come apart. Two
+     * customers racing for the last portion produce one success and one
+     * refusal, and the refusal rolls back the order with it - never a
+     * half-placed order for stock that was not there.
+     *
+     * @param  array<int, array<string, mixed>>  $lines
+     */
+    private function decrementStock(Branch $branch, array $lines): void
+    {
+        $short = [];
+
+        foreach ($lines as $line) {
+            if ($line['_tracks_stock'] !== true) {
+                // A null stock_count means the branch does not count this
+                // item, not that it has none.
+                continue;
+            }
+
+            $quantity = (int) $line['quantity'];
+
+            $updated = DB::table('branch_menu_items')
+                ->where('branch_id', $branch->id)
+                ->where('menu_item_id', $line['_model_id'])
+                ->where('stock_count', '>=', $quantity)
+                ->update([
+                    'stock_count' => DB::raw('stock_count - '.$quantity),
+                    'updated_at' => now(),
+                ]);
+
+            if ($updated === 0) {
+                $short[] = [
+                    'item_id' => $line['item_id'],
+                    'name' => $line['name'],
+                    'requested' => $quantity,
+                    'available' => (int) (DB::table('branch_menu_items')
+                        ->where('branch_id', $branch->id)
+                        ->where('menu_item_id', $line['_model_id'])
+                        ->value('stock_count') ?? 0),
+                ];
+            }
+        }
+
+        if ($short !== []) {
+            throw DomainException::of(ErrorCode::ItemUnavailable, [
+                'hint' => 'stock_changed',
+                'items' => $short,
+            ], 'Someone else took the last of something in your order.');
+        }
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $changes
+     */
+    private function codeForChanges(array $changes): ErrorCode
+    {
+        $types = array_column($changes, 'type');
+
+        return match (true) {
+            in_array('branch_closed', $types, true) => ErrorCode::BranchClosed,
+            in_array('price_changed', $types, true) => ErrorCode::PriceChanged,
+            default => ErrorCode::ItemUnavailable,
+        };
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function snapshotAddress(CustomerAddress $address, ?string $instructions): array
+    {
+        return [
+            'address' => $address->address,
+            'commune' => $address->commune,
+            'neighbourhood' => $address->neighbourhood,
+            'building' => $address->building,
+            'unit' => $address->unit,
+            'floor' => $address->floor,
+            'landmark' => $address->landmark,
+            'instructions' => $instructions !== null && $instructions !== ''
+                ? mb_substr($instructions, 0, 500)
+                : $address->instructions,
+            'lat' => (float) $address->lat,
+            'lng' => (float) $address->lng,
+        ];
+    }
+
+    private function existingFor(Customer $customer, string $key): ?Order
+    {
+        return Order::where('customer_id', $customer->id)
+            ->where('idempotency_key', $key)
+            ->first()
+            ?->load(['items.modifiers', 'branch.restaurant', 'address']);
     }
 
     /**

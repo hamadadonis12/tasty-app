@@ -124,9 +124,15 @@ final class EventBus
         ], $this->deliveryAudiences($delivery));
     }
 
-    public function orderChanged(Order $order, string $from, string $to): void
+    public function orderChanged(Order $order, ?string $from, string $to): void
     {
-        $audiences = [['branch', $order->branch_id], ['restaurant', $order->branch->restaurant_id]];
+        $audiences = [
+            ['branch', $order->branch_id],
+            ['restaurant', $order->branch->restaurant_id],
+            // The customer waiting for it. Their own order only - the audience
+            // is their customer id, so no poll can widen into anyone else's.
+            ['customer', $order->customer_id],
+        ];
 
         if ($order->delivery?->driver_id !== null) {
             $audiences[] = ['driver', $order->delivery->driver_id];
@@ -158,9 +164,10 @@ final class EventBus
     /**
      * Who is entitled to hear about this delivery.
      *
-     * The assigned driver, the branch, and the restaurant. Deliberately not
-     * other drivers - a driver learning the progress of deliveries that are
-     * not theirs is a map of everyone else's work.
+     * The assigned driver, the branch, the restaurant, and the customer whose
+     * order it is. Deliberately not other drivers - a driver learning the
+     * progress of deliveries that are not theirs is a map of everyone else's
+     * work - and deliberately not other customers.
      *
      * @return array<int, array{0: string, 1: int}>
      */
@@ -169,6 +176,7 @@ final class EventBus
         $audiences = [
             ['branch', $delivery->order->branch_id],
             ['restaurant', $delivery->order->branch->restaurant_id],
+            ['customer', $delivery->order->customer_id],
         ];
 
         if ($delivery->driver_id !== null) {

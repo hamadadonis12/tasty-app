@@ -31,6 +31,14 @@ enum ErrorCode: string
     case HandoverCodeInvalid = 'HANDOVER_CODE_INVALID';
     case HandoverLocked = 'HANDOVER_LOCKED';
     case BranchNotAccessible = 'BRANCH_NOT_ACCESSIBLE';
+
+    // --- Ordering ----------------------------------------------------------
+    case OutsideDeliveryArea = 'OUTSIDE_DELIVERY_AREA';
+    case BranchClosed = 'BRANCH_CLOSED';
+    case ItemUnavailable = 'ITEM_UNAVAILABLE';
+    case PriceChanged = 'PRICE_CHANGED';
+    case InsufficientLoyaltyPoints = 'INSUFFICIENT_LOYALTY_POINTS';
+    case OrderAlreadyActive = 'ORDER_ALREADY_ACTIVE';
     case RestaurantSuspended = 'RESTAURANT_SUSPENDED';
     case DispatchH3Unavailable = 'DISPATCH_H3_UNAVAILABLE';
     case ProviderNotConfigured = 'PROVIDER_NOT_CONFIGURED';
@@ -44,7 +52,7 @@ enum ErrorCode: string
             self::Forbidden, self::KycNotApproved, self::BranchNotAccessible => 403,
             self::NotFound => 404,
             self::MethodNotAllowed => 405,
-            self::ValidationFailed, self::HandoverCodeInvalid => 422,
+            self::ValidationFailed, self::HandoverCodeInvalid, self::InsufficientLoyaltyPoints => 422,
             self::IdempotencyKeyReused,
             self::OfferExpired,
             self::OfferTakenByAnotherDriver,
@@ -52,7 +60,12 @@ enum ErrorCode: string
             self::InvalidStageTransition,
             self::DriverHasActiveDelivery,
             self::LocationStale,
-            self::RestaurantSuspended => 409,
+            self::RestaurantSuspended,
+            self::OutsideDeliveryArea,
+            self::BranchClosed,
+            self::ItemUnavailable,
+            self::PriceChanged,
+            self::OrderAlreadyActive => 409,
             self::HandoverLocked => 423,
             self::RateLimited => 429,
             self::DispatchH3Unavailable, self::ProviderNotConfigured => 503,
@@ -85,6 +98,12 @@ enum ErrorCode: string
             self::HandoverCodeInvalid => 'That code is not correct.',
             self::HandoverLocked => 'Too many incorrect codes. Contact support to continue.',
             self::BranchNotAccessible => 'You do not have access to this branch.',
+            self::OutsideDeliveryArea => 'This restaurant does not deliver to that address.',
+            self::BranchClosed => 'This restaurant is closed right now.',
+            self::ItemUnavailable => 'Something in your order is no longer available.',
+            self::PriceChanged => 'Prices have changed since you added these items.',
+            self::InsufficientLoyaltyPoints => 'You do not have enough points for that.',
+            self::OrderAlreadyActive => 'You already have an order on the way.',
             self::RestaurantSuspended => 'This restaurant is suspended.',
             self::DispatchH3Unavailable => 'Dispatch is temporarily unavailable.',
             self::ProviderNotConfigured => 'This service is not available right now.',

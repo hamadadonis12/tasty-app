@@ -260,7 +260,7 @@ final class CartAndOrderTest extends TestCase
             $this->fail('A branch out of coverage must block checkout.');
         } catch (DomainException $e) {
             // Blocked, and explained - never silently emptied.
-            $this->assertSame('BRANCH_NOT_ACCESSIBLE', $e->errorCode->value);
+            $this->assertSame('OUTSIDE_DELIVERY_AREA', $e->errorCode->value);
             $this->assertSame('out_of_coverage', $e->details['hint']);
         }
     }
@@ -386,10 +386,41 @@ final class CartAndOrderTest extends TestCase
     #[Test]
     public function a_different_key_is_a_different_order(): void
     {
-        $this->orders->place($this->customer, $this->branch, $this->address, [$this->line()], 'first');
+        $first = $this->orders->place($this->customer, $this->branch, $this->address, [$this->line()], 'first');
+        $first->forceFill(['status' => 'delivered'])->save();
+
         $this->orders->place($this->customer, $this->branch, $this->address, [$this->line()], 'second');
 
         // Somebody ordering twice is not a bug.
+        $this->assertSame(2, Order::count());
+    }
+
+    #[Test]
+    public function a_second_order_while_one_is_on_the_way_is_refused_by_name(): void
+    {
+        $first = $this->orders->place($this->customer, $this->branch, $this->address, [$this->line()], 'first');
+
+        try {
+            $this->orders->place($this->customer, $this->branch, $this->address, [$this->line()], 'second');
+            $this->fail('A second live order should be refused.');
+        } catch (DomainException $e) {
+            // Named, and carrying the order already in flight, so the app can
+            // offer to open it rather than just saying no.
+            $this->assertSame('ORDER_ALREADY_ACTIVE', $e->errorCode->value);
+            $this->assertSame($first->public_id, $e->details['order_id']);
+        }
+
+        $this->assertSame(1, Order::count());
+    }
+
+    #[Test]
+    public function a_cancelled_order_does_not_block_the_next_one(): void
+    {
+        $first = $this->orders->place($this->customer, $this->branch, $this->address, [$this->line()], 'first');
+        $first->forceFill(['status' => 'cancelled'])->save();
+
+        $this->orders->place($this->customer, $this->branch, $this->address, [$this->line()], 'second');
+
         $this->assertSame(2, Order::count());
     }
 

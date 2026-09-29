@@ -7,6 +7,7 @@ namespace App\Http\Api\V1\Realtime;
 use App\Application\Restaurants\RestaurantAccess;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
+use App\Models\Customer;
 use App\Models\Driver;
 use App\Models\RealtimeEvent;
 use App\Models\RestaurantUser;
@@ -119,6 +120,12 @@ final class EventController extends Controller
 
         if ($driver !== null) {
             $audiences[] = ['driver', $driver->id];
+        }
+
+        $customer = Customer::where('user_id', $user->id)->first();
+
+        if ($customer !== null) {
+            $audiences[] = ['customer', $customer->id];
         }
 
         foreach (RestaurantUser::where('user_id', $user->id)->pluck('restaurant_id') as $restaurantId) {

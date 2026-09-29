@@ -40,6 +40,7 @@ final class CartValidator
      *     delivery_fee_centimes: int,
      *     total_centimes: int,
      *     changes: array<int, array{type: string, item: string, detail: string}>,
+     *     delivery_fee_basis: string,
      *     orderable: bool
      * }
      */
@@ -61,7 +62,7 @@ final class CartValidator
          * than the cart silently emptied.
          */
         if (! $this->serviceability->branchCovers($branch, $lat, $lng)) {
-            throw DomainException::of(ErrorCode::BranchNotAccessible, [
+            throw DomainException::of(ErrorCode::OutsideDeliveryArea, [
                 'hint' => 'out_of_coverage',
                 'branch' => $branch->public_id,
             ], 'This restaurant does not deliver to the selected address.');
@@ -124,6 +125,31 @@ final class CartValidator
 
             $quantity = max(1, min(50, (int) ($line['quantity'] ?? 1)));
 
+            /*
+             * More than the branch has left.
+             *
+             * Reported here so the customer sees it while they can still
+             * change it. The binding check is the conditional decrement in
+             * OrderPlacement, which runs inside the order transaction - this
+             * read is a courtesy and is already stale by the time it returns.
+             */
+            if ($setting !== null && $setting->stock_count !== null && $setting->stock_count < $quantity) {
+                $changes[] = [
+                    'type' => 'quantity_reduced',
+                    'item' => $item->name,
+                    'detail' => $setting->stock_count === 0
+                        ? 'Sold out.'
+                        : 'Only '.$setting->stock_count.' left.',
+                    'available' => $setting->stock_count,
+                ];
+
+                if ($setting->stock_count === 0) {
+                    continue;
+                }
+
+                $quantity = $setting->stock_count;
+            }
+
             $modifiers = $this->resolveModifiers($item, $line['modifier_ids'] ?? []);
 
             $modifierTotal = array_sum(array_map(
@@ -149,6 +175,7 @@ final class CartValidator
                     'price_delta_centimes' => $m->price_delta_centimes,
                 ], $modifiers),
                 '_model_id' => $item->id,
+                '_tracks_stock' => $setting !== null && $setting->stock_count !== null,
                 '_modifier_models' => $modifiers,
             ];
         }
@@ -182,6 +209,9 @@ final class CartValidator
             'lines' => $priced,
             'subtotal_centimes' => $subtotal,
             'delivery_fee_centimes' => $deliveryFee,
+            // Named so nothing downstream can present this as a road-distance
+            // fare. It is hexagon rings, and it is a demo placeholder.
+            'delivery_fee_basis' => 'h3_grid_rings_demo_placeholder',
             'total_centimes' => $subtotal + $deliveryFee,
             'changes' => $changes,
             // Anything that changed needs the customer to look before they pay.
@@ -221,11 +251,17 @@ final class CartValidator
     }
 
     /**
-     * Distance-based delivery fee.
+     * Delivery fee, as a demo placeholder.
      *
-     * Derived from H3 ring distance, like every other estimate here, and
-     * therefore approximate. The customer is shown the number they will be
-     * charged; it is simply not calculated from road distance.
+     * This is hexagon ring distance - how many H3 cells lie between the branch
+     * and the customer - multiplied by a configured rate. It is not road
+     * distance, not travel time, and not a quote from a routing provider. It
+     * ignores the river, one-way streets and traffic, so a branch across the
+     * water can price identically to one down the road.
+     *
+     * Good enough to demonstrate that fees vary with distance and are computed
+     * server-side. It must be replaced with a real routing or pricing provider
+     * before anyone is charged one of these numbers.
      */
     private function deliveryFeeFor(Branch $branch, float $lat, float $lng): int
     {
