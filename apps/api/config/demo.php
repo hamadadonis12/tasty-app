@@ -20,4 +20,12 @@ return [
      * and never commit a filled .env.
      */
     'password' => env('DEMO_PASSWORD', 'tastylife-demo-only'),
+
+    /*
+     * The demo endpoints answer only for orders carrying this reference
+     * prefix. Without it, a local database restored from a production dump -
+     * which is how people reproduce bugs - would have every delivery's
+     * handover code re-issuable.
+     */
+    'order_reference_prefix' => env('DEMO_ORDER_REFERENCE_PREFIX', 'TL-DEMO'),
 ];

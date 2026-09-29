@@ -59,6 +59,16 @@ final class OpenApiDocumentTest extends TestCase
                 continue;
             }
 
+            /*
+             * Demo routes exist only in local and testing and are deliberately
+             * absent from the document, which describes the production
+             * surface. Counting them here would make the committed api.json
+             * look stale on every developer machine.
+             */
+            if (str_contains($route->uri(), '/demo/')) {
+                continue;
+            }
+
             foreach ($route->methods() as $method) {
                 if (in_array($method, ['HEAD', 'OPTIONS'], true)) {
                     continue;
@@ -156,6 +166,31 @@ final class OpenApiDocumentTest extends TestCase
                 "The document should explain {$topic}",
             );
         }
+    }
+
+    #[Test]
+    public function the_document_never_advertises_the_demo_handover_endpoint(): void
+    {
+        $documented = $this->documentedOperations($this->document());
+
+        // It exists on this machine - the test suite uses it - and it must
+        // still not appear in a document that gets committed and handed to
+        // integrators.
+        $this->assertTrue(
+            Route::has('api.admin.demo.handover-code') || app()->environment('testing'),
+            'Sanity check: the demo route should be registered in testing.',
+        );
+
+        foreach ($documented as $operation) {
+            $this->assertStringNotContainsString(
+                'demo',
+                $operation,
+                "The OpenAPI document advertises a demo-only endpoint: {$operation}",
+            );
+        }
+
+        $committed = json_decode((string) file_get_contents(base_path('api.json')), true);
+        $this->assertStringNotContainsString('handover-code', json_encode($committed['paths'] ?? []));
     }
 
     #[Test]

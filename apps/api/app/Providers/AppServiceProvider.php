@@ -13,8 +13,10 @@ use App\Infrastructure\Dispatch\H3GridRouteEstimator;
 use App\Infrastructure\Dispatch\UnavailableH3Index;
 use App\Infrastructure\Providers\NullPhoneMasker;
 use App\Infrastructure\Realtime\RedisRealtimeTransport;
+use Dedoc\Scramble\Scramble;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
@@ -61,6 +63,23 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureRateLimiting();
+        $this->configureApiDocumentation();
+    }
+
+    /**
+     * The OpenAPI document describes the production surface.
+     *
+     * Demo routes are registered only in local and testing. Without this
+     * filter, generating the document on a developer machine - which is where
+     * it is generated - would advertise an endpoint that hands out customer
+     * handover codes, in a file that is committed, published and handed to
+     * integrators. Excluding them by path means the document says the same
+     * thing wherever it was produced.
+     */
+    private function configureApiDocumentation(): void
+    {
+        Scramble::routes(fn (Route $route): bool => str_starts_with($route->uri, 'api/v1')
+            && ! str_contains($route->uri, '/demo/'));
     }
 
     private function configureRateLimiting(): void

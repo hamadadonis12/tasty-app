@@ -16,7 +16,17 @@ abstract class TestCase extends BaseTestCase
      */
     protected function seedRoles(): void
     {
-        $this->seed(RolesAndPermissionsSeeder::class);
+        /*
+         * Run directly rather than through `db:seed`.
+         *
+         * That command is confirmable: under APP_ENV=production it asks
+         * "do you really wish to run this?" and, unanswered, aborts without
+         * seeding anything. The failure then surfaces much later as "there is
+         * no role named tastylife_admin", which points nowhere near the cause.
+         * The environment-specific tests need roles like any other, so the
+         * seeder is invoked as an object.
+         */
+        (new RolesAndPermissionsSeeder)->run();
     }
 
     /**

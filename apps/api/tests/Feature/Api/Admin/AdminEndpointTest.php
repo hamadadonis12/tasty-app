@@ -486,6 +486,7 @@ final class AdminEndpointTest extends TestCase
     {
         config(['demo.endpoints_enabled' => true]);
         $delivery = $this->assignedDelivery();
+        $delivery->order->forceFill(['reference' => 'TL-DEMO99'])->save();
 
         $response = $this->asAdmin()
             ->getJson("/api/v1/admin/demo/handover-code/{$delivery->public_id}")->assertOk();
@@ -504,11 +505,47 @@ final class AdminEndpointTest extends TestCase
     {
         config(['demo.endpoints_enabled' => false]);
         $delivery = $this->assignedDelivery();
+        $delivery->order->forceFill(['reference' => 'TL-DEMO98'])->save();
 
         // 404 rather than 403, so a deployment that does not intend to have
         // this endpoint cannot be probed for it.
         $this->asAdmin()
             ->getJson("/api/v1/admin/demo/handover-code/{$delivery->public_id}")
             ->assertStatus(404);
+    }
+
+    #[Test]
+    public function the_demo_endpoint_refuses_orders_it_did_not_seed(): void
+    {
+        config(['demo.endpoints_enabled' => true]);
+        $delivery = $this->assignedDelivery();
+
+        // A perfectly real delivery, just not a seeded demo one. Without this
+        // rule the endpoint would re-issue the handover code for anything in a
+        // local database - including a restore from a production dump, which
+        // is exactly how people reproduce bugs.
+        $this->assertStringStartsNotWith('TL-DEMO', $delivery->order->reference);
+
+        $this->asAdmin()
+            ->getJson("/api/v1/admin/demo/handover-code/{$delivery->public_id}")
+            ->assertStatus(404)
+            ->assertJsonPath('error.code', 'NOT_FOUND');
+
+        $this->assertSame(0, AuditLog::where('action', 'demo.handover_code.reissued')->count());
+    }
+
+    #[Test]
+    public function a_driver_cannot_reach_the_demo_endpoint(): void
+    {
+        config(['demo.endpoints_enabled' => true]);
+        $delivery = $this->assignedDelivery();
+        $delivery->order->forceFill(['reference' => 'TL-DEMO97'])->save();
+
+        // The whole point of the code is that the device verifying it never
+        // learns it. A driver reaching this would undo that completely.
+        $this->actingAs($this->driver->user)
+            ->getJson("/api/v1/admin/demo/handover-code/{$delivery->public_id}")
+            ->assertStatus(403)
+            ->assertJsonPath('error.code', 'FORBIDDEN');
     }
 }

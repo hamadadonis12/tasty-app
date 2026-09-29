@@ -218,11 +218,20 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::get('audit-logs', AdminAuditController::class)->name('audit-logs');
 
         /*
-         * Demo only, and gated on DEMO_ENDPOINTS_ENABLED inside the
-         * controller: with it off the route answers 404 rather than 403, so a
-         * deployment that does not intend to have it cannot be probed for it.
+         * Demo affordances, registered only in local and testing.
+         *
+         * Not "registered everywhere and refusing in production": a 403 still
+         * confirms the endpoint exists, and an endpoint that hands out
+         * handover codes should not be discoverable at all on a deployment
+         * that has no business having one. In production this route is absent
+         * from the router, from `route:list`, and from the OpenAPI document.
+         *
+         * The controller repeats the environment check, so a future refactor
+         * that moves this block cannot silently re-expose it.
          */
-        Route::get('demo/handover-code/{delivery}', [AdminDemoController::class, 'handoverCode'])
-            ->whereUuid('delivery')->name('demo.handover-code');
+        if (app()->environment(['local', 'testing']) && config('demo.endpoints_enabled')) {
+            Route::get('demo/handover-code/{delivery}', [AdminDemoController::class, 'handoverCode'])
+                ->whereUuid('delivery')->name('demo.handover-code');
+        }
     });
 });

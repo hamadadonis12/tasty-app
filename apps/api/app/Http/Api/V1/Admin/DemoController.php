@@ -16,20 +16,26 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * Demo affordances for a human running the walkthrough.
+ * Demo affordance for a human running the walkthrough.
  *
  * The tester needs the customer's handover code, and the Driver API must never
  * give it to them - that would recreate the exact weakness the hashing
- * removes. So it is re-issued here instead, through an administrator's
+ * removes. So it is re-issued here instead, through an administrator's own
  * session, and the act is audited.
  *
  * Re-issued rather than revealed: the stored value is an Argon2id hash and
- * there is no way back from it. That is the point, and it means this endpoint
- * invalidates the previous code as a side effect.
+ * there is no way back from it. Calling this invalidates the previous code.
  *
- * Every route is behind DEMO_ENDPOINTS_ENABLED and returns 404 when off, so a
- * production deployment does not merely fail to advertise it - it does not
- * have it.
+ * Four separate things keep this away from production:
+ *
+ *   1. the route is registered only in local and testing, so in production it
+ *      does not exist at all rather than existing and refusing
+ *   2. DEMO_ENDPOINTS_ENABLED must also be on
+ *   3. it requires an administrator permission
+ *   4. it answers only for explicitly seeded demo orders
+ *
+ * The first is the one that matters. A 403 still tells a prober the endpoint
+ * is there; a route that was never registered cannot be found at all.
  */
 final class DemoController extends Controller
 {
@@ -43,7 +49,24 @@ final class DemoController extends Controller
         $this->guard($request);
 
         $model = Delivery::where('public_id', $delivery)
+            ->with('order')
             ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+
+        /*
+         * Seeded demo orders only.
+         *
+         * Without this the endpoint would re-issue the code for any delivery
+         * that happened to exist in a local database - including one restored
+         * from a production dump, which is a real thing people do when
+         * reproducing a bug.
+         */
+        $prefix = (string) config('demo.order_reference_prefix');
+
+        if (! str_starts_with($model->order->reference, $prefix)) {
+            throw DomainException::of(ErrorCode::NotFound, [
+                'hint' => "This endpoint answers only for seeded demo orders ({$prefix}…).",
+            ]);
+        }
 
         $code = $this->handover->issue($model);
 
@@ -56,18 +79,22 @@ final class DemoController extends Controller
 
         return ApiResponse::data([
             'delivery_id' => $model->public_id,
+            'order_reference' => $model->order->reference,
             'code' => $code,
-            'note' => 'This re-issues the code and invalidates any previous one. '
-                .'The stored value is an Argon2id hash and cannot be read back; this endpoint '
-                .'exists only because DEMO_ENDPOINTS_ENABLED is on.',
+            'note' => 'This re-issues the code and invalidates any previous one. The stored '
+                .'value is an Argon2id hash and cannot be read back. This route exists only '
+                .'in local and testing environments.',
         ]);
     }
 
     private function guard(Request $request): void
     {
-        // Absent rather than forbidden when disabled, so the endpoint cannot
-        // be discovered on a deployment that does not intend to have it.
-        if (! config('demo.endpoints_enabled')) {
+        /*
+         * Defence in depth. The route is not registered outside local and
+         * testing, so this should be unreachable there - but a future refactor
+         * that moves the route must not silently re-expose it.
+         */
+        if (! app()->environment(['local', 'testing']) || ! config('demo.endpoints_enabled')) {
             throw DomainException::of(ErrorCode::NotFound);
         }
 
