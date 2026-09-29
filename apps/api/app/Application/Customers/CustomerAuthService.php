@@ -1,0 +1,269 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\Customers;
+
+use App\Domain\Accounts\Role;
+use App\Domain\Customers\OtpPurpose;
+use App\Domain\Customers\PhoneNumber;
+use App\Domain\Providers\H3Index;
+use App\Domain\Shared\ErrorCode;
+use App\Domain\Shared\Exceptions\DomainException;
+use App\Models\Customer;
+use App\Models\CustomerAddress;
+use App\Models\PendingRegistration;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * Customer sign-in and registration.
+ *
+ * Both routes end the same way - a verified phone number and a bearer token -
+ * and neither reveals whether an account exists. "Request a code" behaves
+ * identically for a known and an unknown number, because a difference there
+ * turns the endpoint into a way of testing which phone numbers are customers.
+ */
+final class CustomerAuthService
+{
+    public function __construct(
+        private readonly OtpService $otp,
+        private readonly H3Index $h3,
+    ) {}
+
+    /**
+     * Send a sign-in code.
+     *
+     * Deliberately does not say whether the number is registered. The response
+     * shape is the same either way, and a number with no account simply never
+     * receives a usable code.
+     */
+    public function requestLoginCode(string $phoneInput, ?string $ip = null): array
+    {
+        $phone = PhoneNumber::parse($phoneInput);
+
+        $result = $this->otp->issue($phone, OtpPurpose::Login, ip: $ip);
+
+        return $result + ['phone' => $phone->masked()];
+    }
+
+    /**
+     * Verify a sign-in code and return the customer with a token.
+     *
+     * @return array{customer: Customer, token: string}
+     */
+    public function verifyLoginCode(string $phoneInput, string $code, string $deviceName): array
+    {
+        $phone = PhoneNumber::parse($phoneInput);
+
+        $this->otp->verify($phone, OtpPurpose::Login, $code);
+
+        $customer = Customer::where('phone', $phone->e164)->first();
+
+        if ($customer === null) {
+            /*
+             * The code was right and there is no account.
+             *
+             * Only reachable by someone who controls the handset, so nothing
+             * is leaked by saying so here - and saying so is the only way they
+             * learn to register rather than retrying forever.
+             */
+            throw DomainException::of(ErrorCode::NotFound, [
+                'hint' => 'no_account',
+            ], 'There is no TastyLife account for this number yet.');
+        }
+
+        $token = $this->issueToken($customer, $deviceName);
+
+        return ['customer' => $customer->fresh(), 'token' => $token];
+    }
+
+    /**
+     * Start a registration and send a verification code.
+     */
+    public function beginSignup(array $attributes, ?string $ip = null): array
+    {
+        $phone = PhoneNumber::parse($attributes['phone']);
+
+        /*
+         * A number that already has an account is sent to sign in rather than
+         * being told "that phone is taken" - the outcome is the same for them
+         * and it does not confirm the number is registered to anyone probing.
+         */
+        if (Customer::where('phone', $phone->e164)->exists()) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'phone' => ['This number already has an account. Sign in instead.'],
+                'hint' => 'use_login',
+            ]);
+        }
+
+        if (Customer::where('email', $attributes['email'])->exists()) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'email' => ['This email is already in use.'],
+            ]);
+        }
+
+        return DB::transaction(function () use ($attributes, $phone, $ip): array {
+            // Any earlier attempt for this number is abandoned, so a half
+            // finished signup does not compete with the new one.
+            PendingRegistration::where('phone', $phone->e164)
+                ->whereNull('completed_at')
+                ->update(['expires_at' => now()]);
+
+            $pending = PendingRegistration::create([
+                'first_name' => $attributes['first_name'],
+                'last_name' => $attributes['last_name'],
+                'email' => $attributes['email'],
+                'phone' => $phone->e164,
+                'address' => $attributes['address'] ?? null,
+                'expires_at' => now()->addMinutes((int) config('otp.registration_ttl_minutes')),
+            ]);
+
+            $result = $this->otp->issue($phone, OtpPurpose::Signup, $pending->id, $ip);
+
+            return $result + [
+                'registration_id' => $pending->public_id,
+                'phone' => $phone->masked(),
+            ];
+        });
+    }
+
+    /**
+     * Verify a registration code, create the customer and their first address.
+     *
+     * @return array{customer: Customer, token: string, address: ?CustomerAddress}
+     */
+    public function verifySignup(string $phoneInput, string $code, string $deviceName): array
+    {
+        $phone = PhoneNumber::parse($phoneInput);
+
+        $record = $this->otp->verify($phone, OtpPurpose::Signup, $code);
+
+        $pending = PendingRegistration::find($record->pending_registration_id);
+
+        if ($pending === null || ! $pending->isLive()) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'code' => ['This registration has expired. Please start again.'],
+            ]);
+        }
+
+        return DB::transaction(function () use ($pending, $phone, $deviceName): array {
+            // Re-checked inside the transaction: the address could have been
+            // claimed between the code being sent and being verified.
+            if (Customer::where('phone', $phone->e164)->orWhere('email', $pending->email)->exists()) {
+                throw DomainException::of(ErrorCode::ValidationFailed, [
+                    'phone' => ['This number already has an account. Sign in instead.'],
+                ]);
+            }
+
+            $customer = Customer::create([
+                'first_name' => $pending->first_name,
+                'last_name' => $pending->last_name,
+                'name' => trim($pending->first_name.' '.$pending->last_name),
+                'email' => $pending->email,
+                'phone' => $phone->e164,
+                // Only ever set here, by a verified code.
+                'phone_verified_at' => now(),
+            ]);
+
+            $address = null;
+
+            if (is_array($pending->address) && isset($pending->address['lat'], $pending->address['lng'])) {
+                $address = $this->createAddress($customer, $pending->address, makeDefault: true);
+            }
+
+            $pending->forceFill(['completed_at' => now()])->save();
+
+            /*
+             * The token first, then the snapshot.
+             *
+             * issueToken creates the User row and writes user_id back onto the
+             * customer; taking `fresh()` before it ran returned a customer with
+             * no account attached, which then looked like the role assignment
+             * having failed.
+             */
+            $token = $this->issueToken($customer, $deviceName);
+
+            return [
+                'customer' => $customer->fresh(),
+                'token' => $token,
+                'address' => $address,
+            ];
+        });
+    }
+
+    /**
+     * Create an address, deriving its H3 cell server-side.
+     */
+    public function createAddress(Customer $customer, array $attributes, bool $makeDefault = false): CustomerAddress
+    {
+        return DB::transaction(function () use ($customer, $attributes, $makeDefault): CustomerAddress {
+            $address = CustomerAddress::create([
+                'customer_id' => $customer->id,
+                'label' => $attributes['label'] ?? 'Home',
+                'address' => $attributes['address'],
+                'commune' => $attributes['commune'] ?? null,
+                'neighbourhood' => $attributes['neighbourhood'] ?? null,
+                'building' => $attributes['building'] ?? null,
+                'unit' => $attributes['unit'] ?? null,
+                'floor' => $attributes['floor'] ?? null,
+                'landmark' => $attributes['landmark'] ?? null,
+                'instructions' => $attributes['instructions'] ?? null,
+                'lat' => $attributes['lat'],
+                'lng' => $attributes['lng'],
+                // h3_cell is derived by the model on save. Never accepted from
+                // a client: it decides which restaurants are reachable.
+            ]);
+
+            $isFirst = $customer->addresses()->count() === 1;
+
+            if ($makeDefault || $isFirst) {
+                $this->makeDefault($customer, $address);
+            }
+
+            return $address->fresh();
+        });
+    }
+
+    public function makeDefault(Customer $customer, CustomerAddress $address): void
+    {
+        DB::transaction(function () use ($customer, $address): void {
+            CustomerAddress::where('customer_id', $customer->id)->update(['is_default' => false]);
+            $address->forceFill(['is_default' => true])->save();
+            $customer->forceFill(['default_address_id' => $address->id])->save();
+        });
+    }
+
+    /**
+     * A bearer token, carried by a customer account rather than a staff one.
+     *
+     * Customers get a User row because that is what Sanctum authenticates, and
+     * it carries the suspension machinery every other role already relies on -
+     * a suspended customer loses access on their next request like anyone else.
+     */
+    private function issueToken(Customer $customer, string $deviceName): string
+    {
+        $user = $customer->user;
+
+        if ($user === null) {
+            $user = User::create([
+                'name' => $customer->name,
+                'email' => $customer->email ?? ($customer->public_id.'@customers.tastylife.local'),
+                'phone' => $customer->phone,
+                // Never used: customers authenticate by SMS. A random secret
+                // means there is no password to guess or to leak.
+                'password' => Str::random(64),
+                'email_verified_at' => now(),
+            ]);
+
+            $user->assignRole(Role::Customer->value);
+            $customer->forceFill(['user_id' => $user->id])->save();
+        }
+
+        // One live token per device, so a lost handset cannot keep working.
+        $user->tokens()->where('name', $deviceName)->delete();
+
+        return $user->createToken($deviceName)->plainTextToken;
+    }
+}

@@ -14,6 +14,16 @@ enum Role: string
     case RestaurantStaff = 'restaurant_staff';
     case Driver = 'driver';
 
+    /**
+     * A person who orders food.
+     *
+     * Separate from the staff roles because everything about them is
+     * different: they authenticate by SMS rather than a password, they own
+     * addresses and orders rather than being scoped to a restaurant, and they
+     * have no access to any operational surface at all.
+     */
+    case Customer = 'customer';
+
     public function label(): string
     {
         return match ($this) {
@@ -21,6 +31,7 @@ enum Role: string
             self::RestaurantOwner => 'Restaurant owner',
             self::RestaurantStaff => 'Restaurant staff',
             self::Driver => 'Driver',
+            self::Customer => 'Customer',
         };
     }
 
@@ -60,6 +71,10 @@ enum Role: string
 
             self::Driver => [
                 Permission::DriverSelfManage,
+            ],
+
+            self::Customer => [
+                Permission::CustomerSelfManage,
             ],
         };
     }

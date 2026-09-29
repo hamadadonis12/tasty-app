@@ -27,6 +27,9 @@ enum Permission: string
     // --- Driver-facing -----------------------------------------------------
     case DriverSelfManage = 'driver.self.manage';
 
+    // --- Customer-facing ---------------------------------------------------
+    case CustomerSelfManage = 'customer.self.manage';
+
     // --- Administrative ----------------------------------------------------
     case AdminDashboardView = 'admin.dashboard.view';
     case AdminRestaurantManage = 'admin.restaurant.manage';
@@ -34,6 +37,15 @@ enum Permission: string
     case AdminOwnerManage = 'admin.owner.manage';
     case AdminAdministratorManage = 'admin.administrator.manage';
     case AdminDriverView = 'admin.driver.view';
+
+    /**
+     * Watching drivers move on a map.
+     *
+     * Its own permission because it is continuous observation of where a
+     * person is, which is a different thing from seeing that they are on
+     * shift. Operations needs it; most administrators do not.
+     */
+    case AdminDriverLiveLocation = 'drivers.live_location.view';
 
     /**
      * Separate from AdminDriverView on purpose: identity documents are the
@@ -64,12 +76,14 @@ enum Permission: string
             self::OwnerStaffManage => 'Manage restaurant staff and their permissions',
             self::OwnerReportView => 'View branch and aggregate reports',
             self::DriverSelfManage => 'Manage own availability, delivery and earnings',
+            self::CustomerSelfManage => 'Manage own profile, addresses, orders and rewards',
             self::AdminDashboardView => 'View operational dashboards',
             self::AdminRestaurantManage => 'Create and edit restaurants and branches',
             self::AdminRestaurantStatus => 'Approve, suspend or close restaurants and branches',
             self::AdminOwnerManage => 'Manage restaurant owner accounts',
             self::AdminAdministratorManage => 'Manage administrator accounts and permissions',
             self::AdminDriverView => 'View the driver roster and status',
+            self::AdminDriverLiveLocation => 'Watch driver positions on the operations map',
             self::AdminDriverKycReview => 'View driver identity documents',
             self::AdminDriverKycDecide => 'Approve, reject or suspend drivers',
             self::AdminOrderView => 'View customers and orders',

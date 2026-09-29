@@ -6,6 +6,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
@@ -18,6 +19,26 @@ class Customer extends Model
     protected static function booted(): void
     {
         static::creating(fn (self $m) => $m->public_id ??= (string) Str::uuid());
+    }
+
+    protected function casts(): array
+    {
+        return ['phone_verified_at' => 'datetime'];
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function defaultAddress(): BelongsTo
+    {
+        return $this->belongsTo(CustomerAddress::class, 'default_address_id');
+    }
+
+    public function isVerified(): bool
+    {
+        return $this->phone_verified_at !== null;
     }
 
     public function addresses(): HasMany

@@ -8,11 +8,13 @@ use App\Domain\Providers\H3Index;
 use App\Domain\Providers\PhoneMasker;
 use App\Domain\Providers\RealtimeTransport;
 use App\Domain\Providers\RouteEstimator;
+use App\Domain\Providers\SmsSender;
 use App\Infrastructure\Dispatch\FfiH3Index;
 use App\Infrastructure\Dispatch\H3GridRouteEstimator;
 use App\Infrastructure\Dispatch\UnavailableH3Index;
 use App\Infrastructure\Providers\NullPhoneMasker;
 use App\Infrastructure\Realtime\RedisRealtimeTransport;
+use App\Infrastructure\Sms\LoggingSmsSender;
 use Dedoc\Scramble\Scramble;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -58,6 +60,13 @@ class AppServiceProvider extends ServiceProvider
          * what make the polling fallback complete on its own.
          */
         $this->app->singleton(RealtimeTransport::class, fn (): RealtimeTransport => new RedisRealtimeTransport);
+
+        /*
+         * No SMS provider for the demo. LoggingSmsSender reports
+         * delivered: false, so every surface tells the customer the truth
+         * rather than claiming a message was sent that never was.
+         */
+        $this->app->singleton(SmsSender::class, fn (): SmsSender => new LoggingSmsSender);
     }
 
     public function boot(): void

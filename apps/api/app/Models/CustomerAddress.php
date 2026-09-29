@@ -35,7 +35,7 @@ class CustomerAddress extends Model
 
     protected function casts(): array
     {
-        return ['lat' => 'float', 'lng' => 'float'];
+        return ['lat' => 'float', 'lng' => 'float', 'is_default' => 'boolean'];
     }
 
     public function customer(): BelongsTo
