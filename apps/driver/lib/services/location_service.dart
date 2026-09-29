@@ -1,0 +1,144 @@
+import 'package:geolocator/geolocator.dart';
+
+import '../app/app_config.dart';
+
+enum LocationAvailability {
+  ready,
+
+  /// The driver said no. Recoverable by asking again.
+  permissionDenied,
+
+  /// The driver said no permanently; only Settings can undo it.
+  permissionDeniedForever,
+
+  /// Location is switched off on the device itself.
+  serviceDisabled,
+
+  /// We asked and got nothing back in time.
+  unavailable,
+}
+
+class DriverPosition {
+  const DriverPosition({
+    required this.lat,
+    required this.lng,
+    this.accuracyMetres,
+    this.isSimulated = false,
+  });
+
+  final double lat;
+  final double lng;
+  final int? accuracyMetres;
+
+  /// True when this came from the development fallback rather than the device.
+  ///
+  /// Carried on the value itself so a screen cannot display a simulated
+  /// position without knowing it was simulated.
+  final bool isSimulated;
+}
+
+class LocationReading {
+  const LocationReading({required this.availability, this.position});
+
+  final LocationAvailability availability;
+  final DriverPosition? position;
+
+  bool get hasPosition => position != null;
+}
+
+/// Where the driver is.
+///
+/// An interface so tests do not need a device, and so the permission states
+/// are values the UI can render rather than exceptions it must catch.
+abstract class LocationService {
+  Future<LocationReading> current();
+}
+
+class GeolocatorLocationService implements LocationService {
+  GeolocatorLocationService({required this.config});
+
+  final AppConfig config;
+
+  /// Kinshasa, at the Gombe branch the demo dispatches from.
+  ///
+  /// Only ever used when the development flag is on. The iOS Simulator
+  /// frequently reports no location at all, which makes the entire dispatch
+  /// flow untestable on a laptop - and a driver at no coordinates is correctly
+  /// invisible to dispatch, so the app would look broken when it was working.
+  static const _developmentFallback = DriverPosition(
+    lat: -4.3167,
+    lng: 15.3000,
+    accuracyMetres: 10,
+    isSimulated: true,
+  );
+
+  @override
+  Future<LocationReading> current() async {
+    final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+
+    if (!serviceEnabled) {
+      return _fallbackOr(LocationAvailability.serviceDisabled);
+    }
+
+    var permission = await Geolocator.checkPermission();
+
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+    }
+
+    if (permission == LocationPermission.deniedForever) {
+      return _fallbackOr(LocationAvailability.permissionDeniedForever);
+    }
+
+    if (permission == LocationPermission.denied) {
+      return _fallbackOr(LocationAvailability.permissionDenied);
+    }
+
+    try {
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 10),
+        ),
+      );
+
+      return LocationReading(
+        availability: LocationAvailability.ready,
+        position: DriverPosition(
+          lat: position.latitude,
+          lng: position.longitude,
+          accuracyMetres: position.accuracy.round(),
+        ),
+      );
+    } catch (_) {
+      return _fallbackOr(LocationAvailability.unavailable);
+    }
+  }
+
+  /// Substitute a fixed coordinate, but only for a development build.
+  ///
+  /// A release build returns the real failure so the driver is told their
+  /// location is not working, rather than being shown a position that was
+  /// invented for them. That distinction is the whole reason this is a
+  /// build-time flag and not a setting.
+  LocationReading _fallbackOr(LocationAvailability availability) {
+    if (!config.allowsSimulatedLocation) {
+      return LocationReading(availability: availability);
+    }
+
+    return const LocationReading(
+      availability: LocationAvailability.ready,
+      position: _developmentFallback,
+    );
+  }
+}
+
+/// For tests and previews.
+class FakeLocationService implements LocationService {
+  FakeLocationService(this.reading);
+
+  LocationReading reading;
+
+  @override
+  Future<LocationReading> current() async => reading;
+}

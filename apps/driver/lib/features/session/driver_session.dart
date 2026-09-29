@@ -1,0 +1,507 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../../app/app_config.dart';
+import '../../core/api_error.dart';
+import '../../domain/models/delivery_models.dart';
+import '../../domain/models/driver_models.dart';
+import '../../domain/repositories/driver_repository.dart';
+import '../../services/location_service.dart';
+import '../../services/realtime_synchroniser.dart';
+
+enum AuthState { unknown, signedOut, signedIn, sessionExpired }
+
+/// What the app is doing, and what the server last said.
+///
+/// Every piece of delivery state here came from a response. Nothing is
+/// predicted, and no action optimistically advances a stage - if a request
+/// succeeds the app takes the stage from its response, and if it fails the
+/// screen stays where the server last put it.
+class DriverSession extends ChangeNotifier {
+  DriverSession({
+    required DriverRepository repository,
+    required LocationService locationService,
+    required this.config,
+    RealtimeSynchroniser? synchroniser,
+    String Function()? idempotencyKeys,
+    DateTime Function()? clock,
+    this.pollingEnabled = true,
+  }) : _repository = repository,
+       _locationService = locationService,
+       _newIdempotencyKey = idempotencyKeys ?? _defaultKeys,
+       _clock = clock ?? DateTime.now {
+    _sync =
+        synchroniser ??
+        RealtimeSynchroniser(
+          repository: repository,
+          onEvents: _onRealtimeEvents,
+          onStatusChanged: _onSyncStatus,
+        );
+  }
+
+  final DriverRepository _repository;
+  final LocationService _locationService;
+  final AppConfig config;
+
+  /// Whether signing in starts the realtime poller.
+  ///
+  /// Off in widget tests. The poller holds a periodic timer, and Flutter's
+  /// test binding fails any test that finishes with one outstanding - a
+  /// failure that says nothing about the screen under test. Behaviour around
+  /// polling is covered directly in the synchroniser's own tests.
+  final bool pollingEnabled;
+
+  final String Function() _newIdempotencyKey;
+  final DateTime Function() _clock;
+
+  late final RealtimeSynchroniser _sync;
+
+  AuthState _authState = AuthState.unknown;
+  DriverProfile? _profile;
+  DriverActivity? _activity;
+  List<DispatchOffer> _offers = const [];
+  LocationReading? _location;
+  SyncStatus _syncStatus = SyncStatus.idle;
+  EarningsSummary? _earnings;
+  List<DeliveryHistoryEntry> _history = const [];
+
+  bool _busy = false;
+  String? _banner;
+  ApiFailure? _lastFailure;
+
+  AuthState get authState => _authState;
+
+  DriverProfile? get profile => _profile;
+
+  DriverActivity? get activity => _activity;
+
+  ActiveDelivery? get delivery => _activity?.delivery;
+
+  /// The stage to render. Always the server's, never a guess.
+  DeliveryStage get stage => _activity?.stage ?? DeliveryStage.offline;
+
+  List<DispatchOffer> get offers => _offers;
+
+  DispatchOffer? get pendingOffer {
+    final live = _offers.where((o) => !o.hasExpired(_clock())).toList();
+    return live.isEmpty ? null : live.first;
+  }
+
+  LocationReading? get location => _location;
+
+  SyncStatus get syncStatus => _syncStatus;
+
+  EarningsSummary? get earnings => _earnings;
+
+  List<DeliveryHistoryEntry> get history => _history;
+
+  /// True while a write is running.
+  ///
+  /// The UI disables its primary action on this, which is what stops a double
+  /// tap becoming two requests. The idempotency key covers the retry that
+  /// still gets through.
+  bool get isBusy => _busy;
+
+  /// A short sentence explaining what just happened - an offer taken by
+  /// someone else, a code refused. Always the backend's wording.
+  String? get banner => _banner;
+
+  ApiFailure? get lastFailure => _lastFailure;
+
+  bool get isOnline => _profile?.isOnline ?? false;
+
+  bool get canWork => _profile?.kycStatus.permitsWork ?? false;
+
+  bool get hasFreshLocation => _profile?.location?.isFresh ?? false;
+
+  bool get isUsingSimulatedLocation => _location?.position?.isSimulated ?? false;
+
+  // ---------------------------------------------------------------- session --
+
+  /// Try to pick up an existing session on launch.
+  Future<void> restore() async {
+    final result = await _repository.profile();
+
+    await result.fold(
+      (profile) async {
+        _profile = profile;
+        _authState = AuthState.signedIn;
+        await _refreshAuthoritativeState();
+        _startPolling();
+      },
+      (failure) async {
+        // No token, or one the server no longer honours. Either way this is a
+        // sign-in screen, not an error.
+        _authState = AuthState.signedOut;
+      },
+    );
+
+    notifyListeners();
+  }
+
+  Future<bool> signIn({required String identifier, required String password}) async {
+    return _guard(whenBusy: false, () async {
+      final result = await _repository.login(
+        identifier: identifier,
+        password: password,
+        deviceName: 'tastylife-driver',
+      );
+
+      return result.fold(
+        (profile) async {
+          _profile = profile;
+          _authState = AuthState.signedIn;
+          _banner = null;
+          await _refreshAuthoritativeState();
+          _startPolling();
+          return true;
+        },
+        (failure) async {
+          _fail(failure);
+          return false;
+        },
+      );
+    });
+  }
+
+  Future<void> signOut() async {
+    _sync.stop();
+    await _repository.logout();
+    _resetToSignedOut(AuthState.signedOut);
+    notifyListeners();
+  }
+
+  // ----------------------------------------------------------- availability --
+
+  Future<void> setOnline(bool online) async {
+    await _guard(whenBusy: false, () async {
+      // A position before going online, so the driver is dispatchable the
+      // moment they are marked available rather than a poll later.
+      if (online) await _captureLocation();
+
+      final result = await _repository.setAvailability(online: online);
+
+      await result.fold((profile) async {
+        _profile = profile;
+        _banner = null;
+        await _refreshAuthoritativeState();
+      }, (failure) async => _fail(failure));
+
+      return true;
+    });
+  }
+
+  /// Read the device position and report it.
+  Future<void> updateLocation() async {
+    await _captureLocation();
+    notifyListeners();
+  }
+
+  Future<void> _captureLocation() async {
+    final reading = await _locationService.current();
+    _location = reading;
+
+    final position = reading.position;
+    if (position == null) return;
+
+    final result = await _repository.reportLocation(
+      lat: position.lat,
+      lng: position.lng,
+      accuracyMetres: position.accuracyMetres,
+    );
+
+    // The server's view of freshness is what dispatch uses, so the profile is
+    // re-read rather than assumed fresh because we just sent something.
+    if (result.isSuccess) await _refreshProfile();
+  }
+
+  // ----------------------------------------------------------------- offers --
+
+  Future<void> refreshOffers() async {
+    final result = await _repository.offers();
+
+    result.fold((offers) => _offers = offers, (failure) => _fail(failure, silent: true));
+
+    notifyListeners();
+  }
+
+  Future<bool> acceptOffer(DispatchOffer offer) async {
+    return _guard(whenBusy: false, () async {
+      final result = await _repository.acceptOffer(
+        offer.id,
+        // One key per attempt at *this* offer, generated once, so a retry of
+        // the same tap replays rather than repeating.
+        idempotencyKey: _newIdempotencyKey(),
+      );
+
+      return result.fold(
+        (delivery) async {
+          _offers = const [];
+          _banner = null;
+          await _refreshAuthoritativeState();
+          return true;
+        },
+        (failure) async {
+          _fail(failure);
+
+          // Lost, expired or no longer eligible: the offer is gone and the
+          // driver goes back to idle rather than staring at a dead card.
+          if (failure.code.endsOffer) {
+            _offers = const [];
+            await _refreshAuthoritativeState();
+          }
+
+          return false;
+        },
+      );
+    });
+  }
+
+  Future<void> declineOffer(DispatchOffer offer) async {
+    await _guard(whenBusy: false, () async {
+      final result = await _repository.declineOffer(offer.id, idempotencyKey: _newIdempotencyKey());
+
+      result.fold((_) => _banner = null, (failure) => _fail(failure));
+
+      _offers = _offers.where((o) => o.id != offer.id).toList();
+      await _refreshAuthoritativeState();
+
+      return true;
+    });
+  }
+
+  /// Drop offers whose deadline has passed.
+  ///
+  /// The countdown reaching zero is not the app deciding anything - the offer
+  /// is already gone server-side, and this only stops the screen showing a
+  /// card that cannot be accepted.
+  void dropExpiredOffers() {
+    final now = _clock();
+    final live = _offers.where((o) => !o.hasExpired(now)).toList();
+
+    if (live.length == _offers.length) return;
+
+    _offers = live;
+    _banner = 'That offer expired.';
+    notifyListeners();
+  }
+
+  // --------------------------------------------------------------- delivery --
+
+  Future<bool> advance(DeliveryStage toStage) async {
+    final current = delivery;
+    if (current == null) return false;
+
+    return _guard(whenBusy: false, () async {
+      final result = await _repository.advance(
+        current.id,
+        toStage: toStage,
+        idempotencyKey: _newIdempotencyKey(),
+      );
+
+      return result.fold(
+        (updated) async {
+          _activity = DriverActivity(
+            stage: updated.stage,
+            stageLabel: updated.stageLabel,
+            delivery: updated,
+          );
+          _banner = null;
+          return true;
+        },
+        (failure) async {
+          _fail(failure);
+
+          // The server refused, which usually means our picture is out of
+          // date - an admin cancelled it, or another request already moved it.
+          // Re-reading is the only way back to the truth.
+          await _refreshAuthoritativeState();
+          return false;
+        },
+      );
+    });
+  }
+
+  Future<bool> submitHandoverCode(String code) async {
+    final current = delivery;
+    if (current == null) return false;
+
+    return _guard(whenBusy: false, () async {
+      final result = await _repository.verifyHandover(current.id, code: code);
+
+      return result.fold(
+        (completed) async {
+          _activity = DriverActivity(
+            stage: completed.stage,
+            stageLabel: completed.stageLabel,
+            delivery: completed,
+          );
+          _banner = null;
+
+          // Earnings are re-read from the ledger rather than added up here, so
+          // the figure shown is the one the backend recorded.
+          await refreshEarnings();
+          return true;
+        },
+        (failure) async {
+          _fail(failure);
+
+          if (failure.code == ApiErrorCode.handoverLocked) {
+            await _refreshAuthoritativeState();
+          }
+
+          return false;
+        },
+      );
+    });
+  }
+
+  // --------------------------------------------------------------- earnings --
+
+  Future<void> refreshEarnings({String period = 'today'}) async {
+    final result = await _repository.earnings(period: period);
+    result.fold((summary) => _earnings = summary, (f) => _fail(f, silent: true));
+    notifyListeners();
+  }
+
+  Future<void> refreshHistory() async {
+    final result = await _repository.history();
+    result.fold((entries) => _history = entries, (f) => _fail(f, silent: true));
+    notifyListeners();
+  }
+
+  // --------------------------------------------------------------- realtime --
+
+  /// Refetch everything the server owns.
+  ///
+  /// Called on sign-in, after any action the server refused, and on reconnect.
+  /// Events say *that* something changed; this is what finds out what it is.
+  Future<void> _refreshAuthoritativeState() async {
+    await _refreshProfile();
+
+    final activity = await _repository.currentActivity();
+    activity.fold((value) => _activity = value, (f) => _fail(f, silent: true));
+
+    // Offers only matter when there is nothing in progress.
+    if (delivery == null) {
+      await refreshOffers();
+    } else {
+      _offers = const [];
+    }
+
+    notifyListeners();
+  }
+
+  Future<void> _refreshProfile() async {
+    final result = await _repository.profile();
+    result.fold((value) => _profile = value, (f) => _fail(f, silent: true));
+  }
+
+  /// Refetch after a disconnection, whatever happened while we were away.
+  Future<void> reconnect() async {
+    await _refreshAuthoritativeState();
+    _startPolling();
+  }
+
+  void _startPolling() {
+    if (!pollingEnabled) return;
+    _sync.start();
+  }
+
+  void _onRealtimeEvents(Set<String> types) {
+    // Deliberately coarse: any of these means the server's picture has moved,
+    // and the cheapest correct response is to ask it again rather than try to
+    // apply a payload we were careful not to trust.
+    unawaited(_refreshAuthoritativeState());
+  }
+
+  /// Handle one batch synchronously. Used by tests, which should not have to
+  /// race a fire-and-forget refresh.
+  @visibleForTesting
+  Future<void> handleRealtimeEvents(Set<String> types) => _refreshAuthoritativeState();
+
+  void _onSyncStatus(SyncStatus status) {
+    _syncStatus = status;
+    notifyListeners();
+  }
+
+  // ------------------------------------------------------------------ misc --
+
+  /// The API client saw a response that ends the session.
+  ///
+  /// Routed here so the decision lives in one place: any call, from any
+  /// screen, that comes back unauthenticated or suspended puts the driver on
+  /// the sign-in screen rather than leaving them tapping a dead UI.
+  void handleSessionEnded() {
+    if (_authState != AuthState.signedIn) return;
+
+    _sync.stop();
+    _resetToSignedOut(AuthState.sessionExpired);
+    notifyListeners();
+  }
+
+  void clearBanner() {
+    if (_banner == null) return;
+    _banner = null;
+    notifyListeners();
+  }
+
+  /// Run a write, refusing to start a second one while the first is in flight.
+  ///
+  /// This is what makes a double tap harmless: the second call returns
+  /// [whenBusy] without reaching the network. The idempotency key covers the
+  /// other case, a retry that does reach the server because the first response
+  /// was lost.
+  ///
+  /// [whenBusy] is required rather than defaulted to null: an earlier version
+  /// returned `null as T`, which is fine for a `Future<void>` and throws a
+  /// TypeError for a `Future<bool>` - so the double-tap guard would have crashed
+  /// precisely when it was doing its job.
+  Future<T> _guard<T>(Future<T> Function() action, {required T whenBusy}) async {
+    if (_busy) return whenBusy;
+
+    _busy = true;
+    notifyListeners();
+
+    try {
+      return await action();
+    } finally {
+      _busy = false;
+      notifyListeners();
+    }
+  }
+
+  void _fail(ApiFailure failure, {bool silent = false}) {
+    _lastFailure = failure;
+
+    if (failure.code.endsSession) {
+      _sync.stop();
+      _resetToSignedOut(AuthState.sessionExpired);
+      _banner = failure.message;
+      return;
+    }
+
+    if (!silent) _banner = failure.message;
+  }
+
+  void _resetToSignedOut(AuthState state) {
+    _authState = state;
+    _profile = null;
+    _activity = null;
+    _offers = const [];
+    _earnings = null;
+    _history = const [];
+    _location = null;
+  }
+
+  @override
+  void dispose() {
+    _sync.stop();
+    super.dispose();
+  }
+
+  static String _defaultKeys() => 'drv-${DateTime.now().microsecondsSinceEpoch}-${_counter++}';
+
+  static int _counter = 0;
+}

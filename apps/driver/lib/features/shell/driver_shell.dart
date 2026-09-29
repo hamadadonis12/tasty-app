@@ -1,0 +1,96 @@
+import 'package:design_tokens/design_tokens.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../domain/models/driver_models.dart';
+import '../../ui/driver_ui.dart';
+import '../auth/login_screen.dart';
+import '../dashboard/dashboard_screen.dart';
+import '../delivery/delivery_screen.dart';
+import '../offers/offer_screen.dart';
+import '../session/driver_session.dart';
+
+/// Chooses the screen from the state the server reported.
+///
+/// This is the single place routing happens, and it is a pure function of
+/// session state. There is no path where the app navigates itself somewhere
+/// because it expects the backend to catch up - if the server says the driver
+/// is idle, the driver sees idle, even if they tapped Accept a moment ago.
+class DriverShell extends StatelessWidget {
+  const DriverShell({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final session = context.watch<DriverSession>();
+
+    return switch (session.authState) {
+      AuthState.unknown => const _Splash(),
+      AuthState.signedOut => const DriverLoginScreen(),
+      AuthState.sessionExpired => const _SessionExpired(),
+      AuthState.signedIn => _signedIn(session),
+    };
+  }
+
+  Widget _signedIn(DriverSession session) {
+    final delivery = session.delivery;
+
+    // An active delivery outranks everything. A driver holding someone's
+    // dinner should not be looking at an availability toggle.
+    if (delivery != null && !delivery.stage.isTerminal) {
+      return DeliveryScreen(delivery: delivery);
+    }
+
+    final offer = session.pendingOffer;
+
+    if (offer != null && session.stage != DeliveryStage.offline) {
+      return OfferScreen(offer: offer);
+    }
+
+    return const DriverDashboardScreen();
+  }
+}
+
+class _Splash extends StatelessWidget {
+  const _Splash();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      backgroundColor: TastyColors.paper,
+      body: Center(child: CircularProgressIndicator()),
+    );
+  }
+}
+
+/// The session ended while the app was open.
+///
+/// A separate screen from the login form because the reason matters: a driver
+/// who was suspended mid-shift, or whose token was revoked, is owed an
+/// explanation rather than being silently returned to a blank sign-in.
+class _SessionExpired extends StatelessWidget {
+  const _SessionExpired();
+
+  @override
+  Widget build(BuildContext context) {
+    final session = context.watch<DriverSession>();
+
+    return Scaffold(
+      backgroundColor: TastyColors.paper,
+      body: SafeArea(
+        child: DriverPlaceholder(
+          icon: Icons.lock_outline,
+          title: 'Your session has ended',
+          body: session.banner ?? 'Please sign in again to continue.',
+          action: SizedBox(
+            width: 220,
+            child: DriverPrimaryAction(
+              key: const Key('session-expired-signin'),
+              label: 'Sign in',
+              onPressed: session.signOut,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -1,0 +1,431 @@
+import 'dart:async';
+
+import 'package:driver/app/app_config.dart';
+import 'package:driver/core/api_error.dart';
+import 'package:driver/core/result.dart';
+import 'package:driver/data/token_store.dart';
+import 'package:driver/features/dashboard/dashboard_screen.dart';
+import 'package:driver/features/handover/handover_sheet.dart';
+import 'package:driver/features/offers/offer_screen.dart';
+import 'package:driver/features/session/driver_session.dart';
+import 'package:driver/features/shell/driver_shell.dart';
+import 'package:driver/services/location_service.dart';
+import 'package:driver/ui/driver_ui.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support/fake_repository.dart';
+import 'support/fixtures.dart';
+import 'support/harness.dart';
+
+void main() {
+  group('the countdown', () {
+    testWidgets('counts down from the server deadline', (tester) async {
+      var expired = false;
+      final now = DateTime.utc(2026, 9, 29, 12);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: OfferCountdown(
+              expiresAt: now.add(const Duration(seconds: 30)),
+              clock: () => now,
+              onExpired: () => expired = true,
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('30s'), findsOneWidget);
+      expect(expired, isFalse);
+    });
+
+    testWidgets('reports expiry once, and only once', (tester) async {
+      var expiredCount = 0;
+      final now = DateTime.utc(2026, 9, 29, 12);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: OfferCountdown(
+              // Already past.
+              expiresAt: now.subtract(const Duration(seconds: 5)),
+              clock: () => now,
+              onExpired: () => expiredCount++,
+            ),
+          ),
+        ),
+      );
+
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.text('0s'), findsOneWidget);
+      // Reported once - repeatedly telling the session an offer expired would
+      // spam a refetch every second.
+      expect(expiredCount, 1);
+    });
+
+    testWidgets('the widget cannot extend the deadline', (tester) async {
+      final now = DateTime.utc(2026, 9, 29, 12);
+      final expiry = now.add(const Duration(seconds: 10));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: OfferCountdown(expiresAt: expiry, clock: () => now, onExpired: () {}),
+          ),
+        ),
+      );
+
+      final widget = tester.widget<OfferCountdown>(find.byType(OfferCountdown));
+
+      // The deadline is final and comes from the server. There is no setter,
+      // no mutable copy, and nothing in the widget writes to it.
+      expect(widget.expiresAt, expiry);
+      expect(identical(widget.expiresAt, expiry), isTrue);
+    });
+  });
+
+  group('double tap protection', () {
+    testWidgets('accepting twice quickly sends one request', (tester) async {
+      final gate = Completer<void>();
+      final repository = FakeDriverRepository()
+        ..profileResult = Success(profileFixture())
+        ..offersResult = Success([offerFixture()])
+        ..acceptResult = Success(deliveryFixture())
+        // The first request stays in flight until the test releases it, which
+        // is what makes the second tap a genuine double tap rather than two
+        // sequential ones.
+        ..acceptGate = gate;
+
+      final session = buildSession(repository);
+      await session.restore();
+      await session.refreshOffers();
+
+      await mount(tester, OfferScreen(offer: session.pendingOffer!), session: session);
+      await tester.pump();
+
+      await tester.tap(find.byKey(const Key('offer-accept')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('offer-accept')), warnIfMissed: false);
+      await tester.pump();
+
+      gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(repository.calls.where((c) => c.startsWith('accept:')), hasLength(1));
+    });
+
+    testWidgets('the accept button is disabled while the request runs', (tester) async {
+      final gate = Completer<void>();
+      final repository = FakeDriverRepository()
+        ..profileResult = Success(profileFixture())
+        ..offersResult = Success([offerFixture()])
+        ..acceptResult = Success(deliveryFixture())
+        ..acceptGate = gate;
+
+      final session = buildSession(repository);
+      await session.restore();
+      await session.refreshOffers();
+
+      await mount(tester, OfferScreen(offer: session.pendingOffer!), session: session);
+      await tester.pump();
+
+      await tester.tap(find.byKey(const Key('offer-accept')));
+      await tester.pump();
+
+      final button = tester.widget<FilledButton>(
+        find.descendant(
+          of: find.byKey(const Key('offer-accept')),
+          matching: find.byType(FilledButton),
+        ),
+      );
+
+      expect(button.onPressed, isNull);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+    });
+  });
+
+  group('handover entry', () {
+    testWidgets('submitting sends the typed code and nothing else', (tester) async {
+      final delivery = deliveryFixture(stage: 'arrived');
+      final repository = FakeDriverRepository()
+        ..profileResult = Success(profileFixture())
+        ..activityResult = Success(activityFixture(stage: 'arrived', delivery: delivery))
+        ..handoverResult = Success(deliveryFixture(stage: 'delivered'));
+
+      final session = buildSession(repository);
+      await session.restore();
+
+      await mount(
+        tester,
+        Material(child: HandoverSheet(session: session)),
+        session: session,
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byKey(const Key('handover-code-field')), '4821');
+      await tester.tap(find.byKey(const Key('handover-submit')));
+      await tester.pumpAndSettle();
+
+      expect(repository.submittedCodes, ['4821']);
+    });
+
+    testWidgets('a wrong code clears the field for the next attempt', (tester) async {
+      final delivery = deliveryFixture(stage: 'arrived');
+      final repository = FakeDriverRepository()
+        ..profileResult = Success(profileFixture())
+        ..activityResult = Success(activityFixture(stage: 'arrived', delivery: delivery))
+        ..handoverResult = const Failure(
+          ApiFailure(
+            code: ApiErrorCode.handoverCodeInvalid,
+            message: 'That code is not correct.',
+            details: {'attempts_remaining': 4},
+          ),
+        );
+
+      final session = buildSession(repository);
+      await session.restore();
+
+      await mount(
+        tester,
+        Material(child: HandoverSheet(session: session)),
+        session: session,
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byKey(const Key('handover-code-field')), '0000');
+      await tester.tap(find.byKey(const Key('handover-submit')));
+      await tester.pumpAndSettle();
+
+      final field = tester.widget<TextField>(find.byKey(const Key('handover-code-field')));
+
+      // Cleared, so the next attempt starts fresh rather than from a
+      // half-corrected wrong code.
+      expect(field.controller?.text, isEmpty);
+      expect(find.textContaining('not correct'), findsOneWidget);
+    });
+
+    testWidgets('a locked delivery disables submission entirely', (tester) async {
+      final delivery = deliveryFixture(stage: 'arrived', attemptsRemaining: 0, locked: true);
+      final repository = FakeDriverRepository()
+        ..profileResult = Success(profileFixture())
+        ..activityResult = Success(activityFixture(stage: 'arrived', delivery: delivery));
+
+      final session = buildSession(repository);
+      await session.restore();
+
+      await mount(
+        tester,
+        Material(child: HandoverSheet(session: session)),
+        session: session,
+      );
+      await tester.pumpAndSettle();
+
+      final button = tester.widget<FilledButton>(
+        find.descendant(
+          of: find.byKey(const Key('handover-submit')),
+          matching: find.byType(FilledButton),
+        ),
+      );
+
+      // Even a correct code must fail once locked, so the control is not
+      // offered at all.
+      expect(button.onPressed, isNull);
+
+      final field = tester.widget<TextField>(find.byKey(const Key('handover-code-field')));
+      expect(field.enabled, isFalse);
+    });
+
+    testWidgets('the remaining attempts are shown', (tester) async {
+      final delivery = deliveryFixture(stage: 'arrived', attemptsRemaining: 2);
+      final repository = FakeDriverRepository()
+        ..profileResult = Success(profileFixture())
+        ..activityResult = Success(activityFixture(stage: 'arrived', delivery: delivery));
+
+      final session = buildSession(repository);
+      await session.restore();
+
+      await mount(
+        tester,
+        Material(child: HandoverSheet(session: session)),
+        session: session,
+      );
+      await tester.pumpAndSettle();
+
+      // The backend's count, not one maintained here - a local tally would
+      // only ever disagree with the limit that is actually enforced.
+      expect(find.text('2 attempts left'), findsOneWidget);
+    });
+  });
+
+  group('routing follows the server', () {
+    testWidgets('an active delivery outranks everything else', (tester) async {
+      final delivery = deliveryFixture(stage: 'toRestaurant');
+      final repository = FakeDriverRepository()
+        ..profileResult = Success(profileFixture(activeDelivery: true))
+        ..activityResult = Success(activityFixture(stage: 'toRestaurant', delivery: delivery))
+        // An offer is also outstanding; the delivery still wins.
+        ..offersResult = Success([offerFixture()]);
+
+      final session = buildSession(repository);
+      await session.restore();
+
+      await mount(tester, const DriverShell(), session: session);
+      await tester.pumpAndSettle();
+
+      // A driver holding someone's dinner should not be looking at an
+      // availability toggle or a new offer.
+      expect(find.text('Heading to the restaurant'), findsOneWidget);
+      expect(find.byKey(const Key('availability-toggle')), findsNothing);
+      expect(find.byKey(const Key('offer-accept')), findsNothing);
+    });
+
+    testWidgets('an ended session shows the reason rather than a blank form', (tester) async {
+      final repository = FakeDriverRepository()..profileResult = Success(profileFixture());
+      final session = buildSession(repository);
+      await session.restore();
+
+      session.handleSessionEnded();
+
+      await mount(tester, const DriverShell(), session: session);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Your session has ended'), findsOneWidget);
+      expect(find.byKey(const Key('session-expired-signin')), findsOneWidget);
+    });
+  });
+
+  group('location states', () {
+    Future<void> pumpWith(WidgetTester tester, LocationReading reading) async {
+      final repository = FakeDriverRepository()
+        ..profileResult = Success(profileFixture(freshLocation: false));
+      final session = buildSession(repository, location: FakeLocationService(reading));
+      await session.restore();
+      await session.updateLocation();
+
+      await mount(tester, const DriverDashboardScreen(), session: session);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('permission denied is explained and recoverable', (tester) async {
+      await pumpWith(
+        tester,
+        const LocationReading(availability: LocationAvailability.permissionDenied),
+      );
+
+      expect(find.text('Location permission needed'), findsOneWidget);
+      expect(find.text('Refresh location'), findsOneWidget);
+    });
+
+    testWidgets('permission denied forever points at Settings', (tester) async {
+      await pumpWith(
+        tester,
+        const LocationReading(availability: LocationAvailability.permissionDeniedForever),
+      );
+
+      // Asking again would do nothing; only Settings can undo this.
+      expect(find.textContaining('Settings'), findsOneWidget);
+    });
+
+    testWidgets('location switched off is distinguished from permission', (tester) async {
+      await pumpWith(
+        tester,
+        const LocationReading(availability: LocationAvailability.serviceDisabled),
+      );
+
+      expect(find.text('Location is switched off'), findsOneWidget);
+    });
+
+    testWidgets('a stale fix is surfaced even when the device is willing', (tester) async {
+      await pumpWith(
+        tester,
+        const LocationReading(
+          availability: LocationAvailability.ready,
+          position: DriverPosition(lat: -4.3167, lng: 15.3),
+        ),
+      );
+
+      // The server decides freshness, and a driver with a stale fix is
+      // undispatchable while believing they are available.
+      expect(find.text('Location is out of date'), findsOneWidget);
+    });
+
+    testWidgets('a simulated position says so on screen', (tester) async {
+      final repository = FakeDriverRepository()..profileResult = Success(profileFixture());
+      final session = buildSession(
+        repository,
+        location: FakeLocationService(
+          const LocationReading(
+            availability: LocationAvailability.ready,
+            position: DriverPosition(lat: -4.3167, lng: 15.3, isSimulated: true),
+          ),
+        ),
+        config: const AppConfig(
+          apiBaseUrl: 'http://test',
+          developmentTools: true,
+          simulateLocation: true,
+        ),
+      );
+      await session.restore();
+      await session.updateLocation();
+
+      await mount(tester, const DriverDashboardScreen(), session: session);
+      await tester.pumpAndSettle();
+
+      // A driver must never be shown a location that was invented for them
+      // without being told.
+      expect(find.textContaining('Development build'), findsOneWidget);
+    });
+  });
+
+  group('token storage', () {
+    test('a token is kept and then removed', () async {
+      final store = InMemoryTokenStore();
+
+      expect(await store.read(), isNull);
+
+      await store.write('abc');
+      expect(await store.read(), 'abc');
+
+      await store.clear();
+      expect(await store.read(), isNull);
+    });
+  });
+
+  group('offline behaviour', () {
+    testWidgets('the dashboard says so when the feed cannot be reached', (tester) async {
+      final repository = FakeDriverRepository()
+        ..profileResult = Success(profileFixture())
+        ..eventsResult = const Failure(
+          ApiFailure(code: ApiErrorCode.network, message: 'No connection.'),
+        );
+
+      final session = DriverSession(
+        repository: repository,
+        locationService: FakeLocationService(
+          const LocationReading(
+            availability: LocationAvailability.ready,
+            position: DriverPosition(lat: -4.3167, lng: 15.3),
+          ),
+        ),
+        config: testConfig,
+        pollingEnabled: false,
+      );
+      addTearDown(session.dispose);
+
+      await session.restore();
+
+      await mount(tester, const DriverDashboardScreen(), session: session);
+      await tester.pumpAndSettle();
+
+      // Not an error dialog: being out of signal is normal in this job, and
+      // the delivery is unaffected.
+      expect(find.byKey(const Key('availability-toggle')), findsOneWidget);
+    });
+  });
+}

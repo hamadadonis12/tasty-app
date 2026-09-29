@@ -33,6 +33,10 @@ dependencies:
   design_tokens:
     path: ../../packages/design-tokens
   cupertino_icons: ^1.0.8
+  http: ^1.6.0
+  flutter_secure_storage: ^11.2.0
+  geolocator: ^14.1.1
+  provider: ^6.1.5+1
 
 dev_dependencies:
   flutter_test:
@@ -44,6 +48,7 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
+  mocktail: ^1.0.5
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

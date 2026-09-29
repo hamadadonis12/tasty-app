@@ -1,0 +1,241 @@
+/// The backend-controlled delivery lifecycle.
+///
+/// These mirror the API's values exactly. The app renders whichever one the
+/// server sent and never advances one on its own - there is deliberately no
+/// method here that returns "the next stage" for the app to apply optimistically.
+enum DeliveryStage {
+  offline('offline'),
+  idle('idle'),
+  offerPending('offerPending'),
+  assigned('assigned'),
+  toRestaurant('toRestaurant'),
+  atRestaurant('atRestaurant'),
+  pickedUp('pickedUp'),
+  toCustomer('toCustomer'),
+  arrived('arrived'),
+  handover('handover'),
+  delivered('delivered'),
+  cancelled('cancelled'),
+  reassigned('reassigned');
+
+  const DeliveryStage(this.wireValue);
+
+  final String wireValue;
+
+  static DeliveryStage fromWire(String? value) {
+    for (final stage in DeliveryStage.values) {
+      if (stage.wireValue == value) return stage;
+    }
+    return DeliveryStage.idle;
+  }
+
+  bool get isTerminal =>
+      this == DeliveryStage.delivered ||
+      this == DeliveryStage.cancelled ||
+      this == DeliveryStage.reassigned;
+
+  bool get isWorking => !isTerminal && this != DeliveryStage.offline && this != DeliveryStage.idle;
+
+  /// Whether the driver is carrying the customer's order.
+  ///
+  /// The backend only releases the delivery address at this point, so the UI
+  /// uses it to decide what it can even ask for.
+  bool get hasCustomerOrder =>
+      this == DeliveryStage.pickedUp ||
+      this == DeliveryStage.toCustomer ||
+      this == DeliveryStage.arrived ||
+      this == DeliveryStage.handover;
+}
+
+enum KycStatus {
+  pending('pending'),
+  approved('approved'),
+  rejected('rejected'),
+  suspended('suspended');
+
+  const KycStatus(this.wireValue);
+
+  final String wireValue;
+
+  static KycStatus fromWire(String? value) {
+    for (final status in KycStatus.values) {
+      if (status.wireValue == value) return status;
+    }
+    return KycStatus.pending;
+  }
+
+  bool get permitsWork => this == KycStatus.approved;
+}
+
+class DriverVehicle {
+  const DriverVehicle({required this.type, required this.label, this.plate});
+
+  final String type;
+  final String label;
+  final String? plate;
+
+  factory DriverVehicle.fromJson(Map<String, dynamic> json) => DriverVehicle(
+    type: json['type'] as String? ?? 'moto',
+    label: json['label'] as String? ?? 'Vehicle',
+    plate: json['plate'] as String?,
+  );
+}
+
+class DriverLocationStatus {
+  const DriverLocationStatus({
+    required this.recordedAt,
+    required this.isFresh,
+    required this.h3Cell,
+  });
+
+  final DateTime? recordedAt;
+  final bool isFresh;
+  final String? h3Cell;
+
+  factory DriverLocationStatus.fromJson(Map<String, dynamic> json) => DriverLocationStatus(
+    recordedAt: DateTime.tryParse(json['recorded_at'] as String? ?? ''),
+    isFresh: json['is_fresh'] as bool? ?? false,
+    h3Cell: json['h3_cell'] as String?,
+  );
+}
+
+class DriverProfile {
+  const DriverProfile({
+    required this.id,
+    required this.name,
+    required this.kycStatus,
+    required this.kycMessage,
+    required this.isOnline,
+    required this.hasActiveDelivery,
+    this.phone,
+    this.vehicle,
+    this.location,
+  });
+
+  final String id;
+  final String name;
+  final String? phone;
+  final KycStatus kycStatus;
+
+  /// The backend's own sentence for the driver.
+  ///
+  /// Not re-written here: the server knows why the account is in this state
+  /// and already phrases it for the person reading it.
+  final String kycMessage;
+
+  final bool isOnline;
+  final bool hasActiveDelivery;
+  final DriverVehicle? vehicle;
+  final DriverLocationStatus? location;
+
+  factory DriverProfile.fromJson(Map<String, dynamic> json) {
+    final kyc = json['kyc'] as Map<String, dynamic>? ?? const {};
+
+    return DriverProfile(
+      id: json['id'] as String? ?? '',
+      name: json['name'] as String? ?? '',
+      phone: json['phone'] as String?,
+      kycStatus: KycStatus.fromWire(kyc['status'] as String?),
+      kycMessage: kyc['message'] as String? ?? '',
+      isOnline: json['is_online'] as bool? ?? false,
+      hasActiveDelivery: json['has_active_delivery'] as bool? ?? false,
+      vehicle: json['vehicle'] == null
+          ? null
+          : DriverVehicle.fromJson(json['vehicle'] as Map<String, dynamic>),
+      location: json['location'] == null
+          ? null
+          : DriverLocationStatus.fromJson(json['location'] as Map<String, dynamic>),
+    );
+  }
+}
+
+class OfferPickup {
+  const OfferPickup({
+    required this.restaurant,
+    required this.branch,
+    required this.address,
+    this.preparationMinutes,
+    this.lat,
+    this.lng,
+  });
+
+  final String restaurant;
+  final String branch;
+  final String address;
+  final int? preparationMinutes;
+  final double? lat;
+  final double? lng;
+
+  factory OfferPickup.fromJson(Map<String, dynamic> json) => OfferPickup(
+    restaurant: json['restaurant'] as String? ?? '',
+    branch: json['branch'] as String? ?? '',
+    address: json['address'] as String? ?? '',
+    preparationMinutes: json['preparation_minutes'] as int?,
+    lat: (json['lat'] as num?)?.toDouble(),
+    lng: (json['lng'] as num?)?.toDouble(),
+  );
+}
+
+class DispatchOffer {
+  const DispatchOffer({
+    required this.id,
+    required this.expiresAt,
+    required this.payoutCentimes,
+    required this.pickup,
+    required this.dropoffArea,
+    this.dropoffGridDistance,
+    this.dropoffEtaAt,
+    this.orderReference,
+    this.itemCount,
+  });
+
+  final String id;
+
+  /// The server's deadline, as an absolute instant.
+  ///
+  /// The app renders a countdown from this and has no way to move it. A
+  /// duration would have let a paused app or a skewed phone clock quietly
+  /// extend the offer, which is why the backend sends a timestamp.
+  final DateTime expiresAt;
+
+  final int payoutCentimes;
+  final OfferPickup pickup;
+
+  /// An area, not an address. The backend withholds the customer's exact
+  /// address until the driver is actually carrying the order.
+  final String dropoffArea;
+
+  final int? dropoffGridDistance;
+  final DateTime? dropoffEtaAt;
+  final String? orderReference;
+  final int? itemCount;
+
+  factory DispatchOffer.fromJson(Map<String, dynamic> json) {
+    final dropoff = json['dropoff'] as Map<String, dynamic>? ?? const {};
+    final order = json['order'] as Map<String, dynamic>? ?? const {};
+
+    return DispatchOffer(
+      id: json['id'] as String? ?? '',
+      expiresAt:
+          DateTime.tryParse(json['expires_at'] as String? ?? '')?.toUtc() ?? DateTime.now().toUtc(),
+      payoutCentimes: json['payout_centimes'] as int? ?? 0,
+      pickup: OfferPickup.fromJson(json['pickup'] as Map<String, dynamic>? ?? const {}),
+      dropoffArea: dropoff['area'] as String? ?? 'Customer address',
+      dropoffGridDistance: dropoff['grid_distance'] as int?,
+      dropoffEtaAt: DateTime.tryParse(dropoff['eta_at'] as String? ?? ''),
+      orderReference: order['reference'] as String?,
+      itemCount: order['item_count'] as int?,
+    );
+  }
+
+  /// Time left, measured against the supplied clock.
+  ///
+  /// Takes a `now` so tests can be exact and so nothing here reaches for the
+  /// system clock implicitly.
+  Duration remaining(DateTime now) {
+    final left = expiresAt.difference(now.toUtc());
+    return left.isNegative ? Duration.zero : left;
+  }
+
+  bool hasExpired(DateTime now) => remaining(now) == Duration.zero;
+}
