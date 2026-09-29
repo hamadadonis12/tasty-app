@@ -59,29 +59,7 @@ final class EnforcesIdempotency
         $existing = IdempotencyKey::where('key', $key)->where('user_id', $user->id)->first();
 
         if ($existing !== null) {
-            /*
-             * Same key, different body. That is a client bug, not a retry -
-             * serving the earlier response would silently discard whatever the
-             * caller actually asked for this time.
-             */
-            if ($existing->request_hash !== $hash) {
-                return ApiResponse::error(ErrorCode::IdempotencyKeyReused);
-            }
-
-            if ($existing->completed_at !== null) {
-                return response()->json(
-                    $existing->response_body,
-                    $existing->response_status ?? 200
-                )->header('Idempotent-Replay', 'true');
-            }
-
-            /*
-             * Recorded but never completed: the first attempt is still in
-             * flight, or it died. Let this one through rather than blocking -
-             * the domain services are individually idempotent, so a duplicate
-             * is absorbed there.
-             */
-            return $next($request);
+            return $this->answerFor($existing, $hash, $request, $next);
         }
 
         try {
@@ -92,13 +70,31 @@ final class EnforcesIdempotency
                 'request_hash' => $hash,
             ]);
         } catch (QueryException $e) {
-            // Two retries arrived at once and the other won the insert. Let
-            // this one proceed; the domain absorbs the duplicate.
-            if (($e->errorInfo[0] ?? null) === '23505') {
+            /*
+             * Another request holding this key won the insert.
+             *
+             * The record has to be re-read and its hash compared, exactly as
+             * it would have been a microsecond earlier. Simply proceeding
+             * would mean two simultaneous requests sending the same key with
+             * different carts both pass - and whichever lost would be handed
+             * the other one's order as though it were its own. The check above
+             * cannot catch that: neither request had written anything when
+             * both read.
+             */
+            if (($e->errorInfo[0] ?? null) !== '23505') {
+                throw $e;
+            }
+
+            $winner = IdempotencyKey::where('key', $key)->where('user_id', $user->id)->first();
+
+            if ($winner === null) {
+                // The winner rolled back between the conflict and this read,
+                // so nothing holds the key any more. Treat it as a first
+                // attempt rather than inventing a conflict.
                 return $next($request);
             }
 
-            throw $e;
+            return $this->answerFor($winner, $hash, $request, $next);
         }
 
         $response = $next($request);
@@ -158,5 +154,39 @@ final class EnforcesIdempotency
         };
 
         return json_encode($sort($decoded), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: $raw;
+    }
+
+    /**
+     * What to do about a key somebody else already holds.
+     *
+     * The same decision whether the record was found by the read before the
+     * insert or by the read after losing the insert - and it has to be, or the
+     * two paths disagree about what a reused key means depending on timing.
+     */
+    private function answerFor(IdempotencyKey $record, string $hash, Request $request, Closure $next): Response
+    {
+        /*
+         * Same key, different request. That is a client bug, not a retry -
+         * serving the earlier response would silently discard whatever the
+         * caller actually asked for this time.
+         */
+        if ($record->request_hash !== $hash) {
+            return ApiResponse::error(ErrorCode::IdempotencyKeyReused);
+        }
+
+        if ($record->completed_at !== null) {
+            return response()->json(
+                $record->response_body,
+                $record->response_status ?? 200
+            )->header('Idempotent-Replay', 'true');
+        }
+
+        /*
+         * Recorded but not finished: the first attempt is still in flight, or
+         * it died. Let this one through rather than blocking - it is the same
+         * request, and the domain services are individually idempotent, so the
+         * duplicate is absorbed there.
+         */
+        return $next($request);
     }
 }

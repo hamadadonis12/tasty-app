@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Tests\Feature\Api\Customer;
 
 use App\Application\Customers\CustomerAuthService;
+use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\BranchHour;
+use App\Models\BranchMenuItem;
 use App\Models\Customer;
 use App\Models\LoyaltyEntry;
 use App\Models\MenuCategory;
@@ -289,12 +291,16 @@ final class ConcurrentOrderCreationOverHttpTest extends TestCase
      *
      * @return array{responses: array<int, array{status: int, body: array}>, peak_backends: int, lock_waits: int}
      */
-    private function raceUntilOverlapping(array $requests, int $attempts = 8): array
+    private function raceUntilOverlapping(array $requests, int $attempts = 8, ?callable $reset = null): array
     {
         $race = null;
 
         for ($attempt = 1; $attempt <= $attempts; $attempt++) {
             $this->clearOrders();
+
+            if ($reset !== null) {
+                $reset();
+            }
 
             $race = $this->fireTogether($requests);
 
@@ -426,6 +432,93 @@ final class ConcurrentOrderCreationOverHttpTest extends TestCase
         $this->assertSame('ORDER_ALREADY_ACTIVE', $loser['body']['error']['code'] ?? null);
 
         $this->assertSame(1, Order::count());
+    }
+
+    /**
+     * The same key, two different carts, at the same instant.
+     *
+     * The check before the insert cannot catch this: neither request has
+     * written anything when both read, so both pass it. The collision is only
+     * discovered when the second insert is refused - and at that point the
+     * losing request has to go back and compare its own fingerprint against
+     * the record that now exists. Without that comparison it would carry on
+     * and be handed the winner's order, so somebody asking for three pizzas
+     * would receive one and a receipt that agreed with neither.
+     */
+    #[Test]
+    public function the_same_key_with_two_different_carts_at_once_is_a_conflict_not_a_swap(): void
+    {
+        LoyaltyEntry::create([
+            'customer_id' => $this->customer->id, 'reason' => 'bonus',
+            'points' => 1000, 'occurred_at' => now(),
+        ]);
+
+        $stock = BranchMenuItem::create([
+            'branch_id' => $this->branch->id,
+            'menu_item_id' => $this->burger->id,
+            'availability' => 'available',
+            'stock_count' => 20,
+        ]);
+
+        $auditBefore = AuditLog::count();
+
+        $this->startServer();
+
+        $url = $this->baseUrl().'/api/v1/customer/orders';
+        $one = $this->payload(1) + ['loyalty_points' => 100];
+        $three = $this->payload(3) + ['loyalty_points' => 100];
+
+        $race = $this->raceUntilOverlapping(
+            [
+                [$url, $this->token, 'same-key', $one],
+                [$url, $this->token, 'same-key', $three],
+            ],
+            reset: fn () => DB::table('branch_menu_items')
+                ->where('id', $stock->id)
+                ->update(['stock_count' => 20]),
+        );
+
+        $results = $race['responses'];
+        $statuses = array_column($results, 'status');
+        sort($statuses);
+
+        $this->assertSame([201, 409], $statuses, 'Response: '.json_encode($results));
+
+        $loser = collect($results)->firstWhere('status', 409);
+        $this->assertSame(
+            'IDEMPOTENCY_KEY_REUSED',
+            $loser['body']['error']['code'] ?? null,
+            'The loser was given some other answer than "you reused this key": '.json_encode($loser),
+        );
+
+        // And it was not handed the winner's order dressed up as its own.
+        $this->assertArrayNotHasKey('data', $loser['body']);
+
+        $winner = collect($results)->firstWhere('status', 201);
+        $order = Order::sole();
+
+        // The order that exists is the one the winning request asked for -
+        // not a blend of the two, and not the loser's cart.
+        $this->assertSame($winner['body']['data']['id'], $order->public_id);
+        $this->assertSame(
+            (int) $winner['body']['data']['items'][0]['quantity'],
+            OrderItem::sole()->quantity,
+        );
+        $this->assertSame($winner['body']['data']['totals']['total_centimes'], $order->total_centimes);
+
+        // One of everything the request would otherwise have doubled.
+        $this->assertSame(1, Order::count());
+        $this->assertSame(1, OrderItem::count());
+        $this->assertSame(1, OrderEvent::count());
+        $this->assertSame(1, LoyaltyEntry::where('reason', 'redeemed')->count());
+        $this->assertSame(900, (int) LoyaltyEntry::where('customer_id', $this->customer->id)->sum('points'));
+        $this->assertSame($auditBefore, AuditLog::count());
+
+        // Stock moved once, by the winning quantity.
+        $this->assertSame(
+            20 - OrderItem::sole()->quantity,
+            (int) BranchMenuItem::whereKey($stock->id)->value('stock_count'),
+        );
     }
 
     /**
