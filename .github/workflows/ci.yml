@@ -97,6 +97,12 @@ jobs:
       - name: Tests
         env:
           H3_LIBRARY_PATH: /usr/local/lib/libh3.so
+        # 512M, set in phpunit.xml rather than here so a local run matches CI.
+        # Generating the OpenAPI document walks every route and request class
+        # and does not fit in PHP's 128M default; it is a bounded cost that
+        # grows with the API surface, not a leak. If this needs raising again,
+        # check whether the generator is being invoked more than once per run
+        # before increasing it.
         run: php artisan test
 
       - name: OpenAPI document is current

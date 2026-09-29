@@ -15,6 +15,7 @@ use App\Infrastructure\Dispatch\UnavailableH3Index;
 use App\Infrastructure\Providers\NullPhoneMasker;
 use App\Infrastructure\Realtime\RedisRealtimeTransport;
 use App\Infrastructure\Sms\LoggingSmsSender;
+use App\Infrastructure\Sms\UnconfiguredSmsSender;
 use Dedoc\Scramble\Scramble;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -62,11 +63,30 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(RealtimeTransport::class, fn (): RealtimeTransport => new RedisRealtimeTransport);
 
         /*
-         * No SMS provider for the demo. LoggingSmsSender reports
-         * delivered: false, so every surface tells the customer the truth
-         * rather than claiming a message was sent that never was.
+         * SMS, chosen by environment rather than by configuration.
+         *
+         * Local and testing get LoggingSmsSender, which reports
+         * delivered: false so nothing claims a message was sent that never
+         * was. Anywhere else gets UnconfiguredSmsSender, which throws.
+         *
+         * The simulated sender is unreachable outside local and testing by
+         * construction - not by a flag, because a flag is exactly what gets
+         * copied between environments by accident. A production deployment
+         * with no real provider therefore refuses to issue codes at all,
+         * which is loud and recoverable; the alternative is issuing codes
+         * nobody receives, which is neither.
+         *
+         * When a real provider is chosen this becomes a third branch selected
+         * on SMS_DRIVER, and the credentials live in apps/api/.env - see
+         * docs/demo/sms-provider.md for the variable names.
          */
-        $this->app->singleton(SmsSender::class, fn (): SmsSender => new LoggingSmsSender);
+        $this->app->singleton(SmsSender::class, function (): SmsSender {
+            if (app()->environment(['local', 'testing'])) {
+                return new LoggingSmsSender;
+            }
+
+            return new UnconfiguredSmsSender;
+        });
     }
 
     public function boot(): void
