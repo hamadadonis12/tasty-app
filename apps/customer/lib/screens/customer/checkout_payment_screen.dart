@@ -9,6 +9,8 @@ import '../../widgets/tasty_food_image.dart';
 import '../../state/app_state.dart';
 import 'package:flutter/services.dart';
 
+import '../../features/auth/auth_gate.dart';
+import '../../features/session/customer_services.dart';
 import '../../state/cart_controller.dart';
 import 'cart_screen.dart';
 import 'coupon_wallet_screen.dart';
@@ -95,12 +97,32 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
   ///
   /// Guarded by [_placing] so a double tap cannot place two orders, and it
   /// surfaces a retryable error instead of navigating to a success screen
-  /// that may not reflect reality. Today the failure path is reachable only
-  /// if the controller throws; once checkout talks to a real API this is
-  /// where a non-2xx or a timeout lands. Order creation must also become
-  /// idempotent server-side — see docs/qa/backend-blockers.md.
+  /// that may not reflect reality.
+  ///
+  /// This is the only point in the journey that needs an account. Everything
+  /// before it - browsing, choosing a location, building a cart, customising
+  /// an item - happens as a guest, because an order is the first thing that
+  /// actually has to go somewhere and be paid for.
   Future<void> _confirmOrder() async {
     if (_placing) return;
+
+    final session = CustomerServices.instance.session;
+
+    if (!session.isAuthenticated) {
+      /*
+       * The gate is a modal route over this screen.
+       *
+       * The cart lives below it and is untouched whether the customer signs
+       * in, mistypes a code, switches to registering, or closes the sheet -
+       * nothing here rebuilds the app root. A sign-in that costs somebody
+       * their basket is a sign-in they do not come back to finish.
+       */
+      final signedIn = await showAuthGate(context, session: session);
+
+      if (!signedIn) return;
+      if (!mounted) return;
+    }
+
     HapticFeedback.mediumImpact();
     setState(() {
       _placing = true;

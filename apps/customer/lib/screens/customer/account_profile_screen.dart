@@ -1,6 +1,8 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
+import '../../features/auth/auth_gate.dart';
+import '../../features/auth/sign_in_invitation.dart';
 import '../../state/app_state.dart';
 import '../../state/cart_controller.dart';
 import 'appearance_settings_screen.dart';
@@ -73,6 +75,22 @@ class AccountProfileScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(TastySpacing.marginPage),
         children: [
+          // A guest has no profile to show. Saying so, with a way in, beats a
+          // card full of blanks where an account would be.
+          ListenableBuilder(
+            listenable: AppState.instance,
+            builder: (ctx, _) => AppState.instance.isAuthenticated
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.only(bottom: TastySpacing.stackMd),
+                    child: SignInInvitation(
+                      headline: 'You are browsing as a guest',
+                      detail: 'Sign in to save addresses, track orders and '
+                          'collect points on what you order.',
+                      onSignIn: () => showAuthGate(ctx),
+                    ),
+                  ),
+          ),
           // Profile card
           Container(
             padding: const EdgeInsets.all(TastySpacing.gutterCard),

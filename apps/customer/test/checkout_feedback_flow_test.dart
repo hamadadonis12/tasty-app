@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '_fake_network_images.dart';
+import 'support/fake_backend.dart';
 
 /// Post-checkout navigation and the feedback sheet that replaced the two
 /// removed full-screen pages (Order Confirmed, Rate Your Experience).
@@ -18,7 +19,12 @@ void main() {
   setUp(() async {
     installFakeNetworkImages();
     await CartController.instance.resetDemo();
+    // Confirming an order needs an account now. The guest path - where this
+    // opens the sign-in sheet instead - is covered by the auth gate tests.
+    await signedInSession(FakeBackend());
   });
+
+  tearDown(teardownFakeBackend);
 
   /// Pumps [child] with the app theme, swallowing layout noise from screens
   /// that are wider than the test surface.

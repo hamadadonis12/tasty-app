@@ -1,0 +1,512 @@
+import 'dart:async';
+
+import 'package:design_tokens/design_tokens.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../api/api_error.dart';
+import '../../domain/repositories/customer_repositories.dart';
+import '../session/customer_services.dart';
+import '../session/customer_session.dart';
+import 'phone_number.dart';
+
+/// Where the customer is in the sign-in flow.
+enum _Step { choose, signInPhone, signInCode, signUpDetails, signUpCode, signUpAddress }
+
+/// Ask the customer to sign in, at the moment it actually matters.
+///
+/// Returns true once there is a session. Presented as a modal route over
+/// whatever called it - deliberately, because the cart lives below and must
+/// still be there whether this succeeds, fails or is dismissed. Nothing here
+/// rebuilds the app root; a sign-in that costs somebody their basket is a
+/// sign-in they do not complete.
+Future<bool> showAuthGate(BuildContext context, {CustomerSession? session}) async {
+  final result = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (_) => AuthGateSheet(session: session),
+  );
+
+  return result ?? false;
+}
+
+class AuthGateSheet extends StatefulWidget {
+  const AuthGateSheet({super.key, this.session});
+
+  final CustomerSession? session;
+
+  @override
+  State<AuthGateSheet> createState() => _AuthGateSheetState();
+}
+
+class _AuthGateSheetState extends State<AuthGateSheet> {
+  late final CustomerSession _session = widget.session ?? CustomerServices.instance.session;
+  late final bool _mayShowSimulatedCode =
+      (CustomerServices.instance.config).showSimulatedOtp;
+
+  _Step _step = _Step.choose;
+  bool _busy = false;
+  String? _error;
+
+  /// Kept across every step. A customer who mistypes a code, switches from
+  /// sign-in to sign-up, or comes back from a failed attempt must not be
+  /// asked to type their details again.
+  final _phone = TextEditingController();
+  final _code = TextEditingController();
+  final _firstName = TextEditingController();
+  final _lastName = TextEditingController();
+  final _email = TextEditingController();
+  final _addressLine = TextEditingController();
+  final _commune = TextEditingController();
+  final _building = TextEditingController();
+  final _floor = TextEditingController();
+  final _landmark = TextEditingController();
+
+  OtpChallenge? _challenge;
+  Timer? _resendTimer;
+  int _resendIn = 0;
+
+  @override
+  void dispose() {
+    _resendTimer?.cancel();
+    for (final c in [
+      _phone, _code, _firstName, _lastName, _email,
+      _addressLine, _commune, _building, _floor, _landmark,
+    ]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _startResendCountdown(OtpChallenge challenge) {
+    _resendTimer?.cancel();
+    _resendIn = challenge.resendInSeconds;
+
+    if (_resendIn <= 0) return;
+
+    _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) return timer.cancel();
+
+      setState(() {
+        _resendIn -= 1;
+        if (_resendIn <= 0) timer.cancel();
+      });
+    });
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
+    if (_busy) return;
+
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+
+    try {
+      await action();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _fail(ApiFailure failure, {String? field}) {
+    setState(() => _error = failure.firstErrorFor(field ?? '') ?? failure.message);
+  }
+
+  // --- Steps ------------------------------------------------------------------
+
+  Future<void> _requestSignInCode() => _run(() async {
+        final phone = PhoneNumber.tryParse(_phone.text);
+
+        if (phone == null) {
+          setState(() => _error = 'Enter your mobile number, for example 089 123 4567.');
+          return;
+        }
+
+        final result = await _session.requestLoginCode(phone.e164);
+
+        result.fold(
+          (challenge) {
+            _challenge = challenge;
+            _code.clear();
+            _startResendCountdown(challenge);
+            setState(() => _step = _Step.signInCode);
+          },
+          (failure) {
+            // A number with no account is offered registration rather than a
+            // dead end.
+            if (failure.code == ApiErrorCode.notFound) {
+              setState(() {
+                _error = null;
+                _step = _Step.signUpDetails;
+              });
+              return;
+            }
+
+            _fail(failure, field: 'phone');
+          },
+        );
+      });
+
+  Future<void> _verifySignIn() => _run(() async {
+        final phone = PhoneNumber.tryParse(_phone.text)!;
+
+        final result = await _session.verifyLoginCode(phone: phone.e164, code: _code.text.trim());
+
+        result.fold(
+          (_) => Navigator.of(context).pop(true),
+          // The code stays on screen: a mistyped digit should be correctable,
+          // not retyped from scratch.
+          (failure) => _fail(failure, field: 'code'),
+        );
+      });
+
+  Future<void> _requestSignUpCode() => _run(() async {
+        final phone = PhoneNumber.tryParse(_phone.text);
+
+        if (phone == null) {
+          setState(() => _error = 'Enter your mobile number, for example 089 123 4567.');
+          return;
+        }
+
+        if (_firstName.text.trim().isEmpty || _lastName.text.trim().isEmpty) {
+          setState(() => _error = 'Tell us your name so the driver knows who to ask for.');
+          return;
+        }
+
+        if (!_email.text.contains('@')) {
+          setState(() => _error = 'Enter an email address we can send receipts to.');
+          return;
+        }
+
+        final point = _session.deliveryPoint;
+
+        final result = await _session.beginSignup(
+          SignupDraft(
+            firstName: _firstName.text.trim(),
+            lastName: _lastName.text.trim(),
+            email: _email.text.trim(),
+            phone: phone.e164,
+            // Registered with the address only when we know where it is.
+            // Coordinates decide coverage, dispatch and tracking; a street
+            // line on its own finds nobody.
+            address: point == null || _addressLine.text.trim().isEmpty
+                ? null
+                : AddressDraft(
+                    address: _addressLine.text.trim(),
+                    lat: point.lat,
+                    lng: point.lng,
+                    label: 'Home',
+                    commune: _commune.text.trim(),
+                    building: _building.text.trim(),
+                    floor: _floor.text.trim(),
+                    landmark: _landmark.text.trim(),
+                  ),
+          ),
+        );
+
+        result.fold(
+          (challenge) {
+            _challenge = challenge;
+            _code.clear();
+            _startResendCountdown(challenge);
+            setState(() => _step = _Step.signUpCode);
+          },
+          _fail,
+        );
+      });
+
+  Future<void> _verifySignUp() => _run(() async {
+        final phone = PhoneNumber.tryParse(_phone.text)!;
+
+        final result = await _session.verifySignup(phone: phone.e164, code: _code.text.trim());
+
+        result.fold(
+          (_) {
+            // Somebody who registered without an address still needs one
+            // before an order can go anywhere.
+            if (_session.addresses.isEmpty) {
+              setState(() => _step = _Step.signUpAddress);
+              return;
+            }
+
+            Navigator.of(context).pop(true);
+          },
+          (failure) => _fail(failure, field: 'code'),
+        );
+      });
+
+  Future<void> _saveAddress() => _run(() async {
+        final point = _session.deliveryPoint;
+
+        if (point == null) {
+          setState(() => _error = 'Choose your location first so we know where to deliver.');
+          return;
+        }
+
+        if (_addressLine.text.trim().isEmpty) {
+          setState(() => _error = 'Enter a street or landmark.');
+          return;
+        }
+
+        final result = await _session.addAddress(
+          AddressDraft(
+            address: _addressLine.text.trim(),
+            lat: point.lat,
+            lng: point.lng,
+            label: 'Home',
+            commune: _commune.text.trim(),
+            building: _building.text.trim(),
+            floor: _floor.text.trim(),
+            landmark: _landmark.text.trim(),
+          ),
+        );
+
+        result.fold((_) => Navigator.of(context).pop(true), _fail);
+      });
+
+  // --- Presentation -------------------------------------------------------------
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+
+    return Padding(
+      // Above the keyboard, so the field being typed into stays visible.
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          TastySpacing.marginPage,
+          0,
+          TastySpacing.marginPage,
+          TastySpacing.marginPage,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(_title, style: text.headlineSmall, textAlign: TextAlign.center),
+            const SizedBox(height: TastySpacing.stackSm),
+            Text(
+              _subtitle,
+              style: text.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: TastySpacing.stackMd),
+            ..._body(),
+            if (_error != null) ...[
+              const SizedBox(height: TastySpacing.stackSm),
+              Text(
+                _error!,
+                key: const Key('auth-gate-error'),
+                style: text.bodySmall?.copyWith(color: Theme.of(context).colorScheme.error),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  String get _title => switch (_step) {
+        _Step.choose => 'Almost there',
+        _Step.signInPhone => 'Sign in',
+        _Step.signInCode || _Step.signUpCode => 'Enter your code',
+        _Step.signUpDetails => 'Create your account',
+        _Step.signUpAddress => 'Where should we deliver?',
+      };
+
+  String get _subtitle => switch (_step) {
+        // Said plainly: the cart is not going anywhere.
+        _Step.choose => 'Sign in to place this order. Your cart is saved.',
+        _Step.signInPhone => 'We will text you a code.',
+        _Step.signInCode || _Step.signUpCode =>
+          'Sent to ${PhoneNumber.tryParse(_phone.text)?.formatted ?? _phone.text}.',
+        _Step.signUpDetails => 'So we know who is ordering and where to bring it.',
+        _Step.signUpAddress => 'The driver needs a street and a landmark.',
+      };
+
+  List<Widget> _body() => switch (_step) {
+        _Step.choose => [
+            _primary('Sign in', () async => setState(() => _step = _Step.signInPhone)),
+            const SizedBox(height: TastySpacing.stackSm),
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+              onPressed: () => setState(() => _step = _Step.signUpDetails),
+              child: const Text('Create account'),
+            ),
+            const SizedBox(height: TastySpacing.stackSm),
+            TextButton(
+              key: const Key('auth-gate-close'),
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Not now'),
+            ),
+          ],
+        _Step.signInPhone => [
+            _field(_phone, 'Mobile number', keyboard: TextInputType.phone, key: 'auth-phone'),
+            const SizedBox(height: TastySpacing.stackMd),
+            _primary('Send code', _requestSignInCode),
+            _switchTo('New to TastyLife?', 'Create account', _Step.signUpDetails),
+          ],
+        _Step.signInCode => [..._codeBody(_verifySignIn, _requestSignInCode)],
+        _Step.signUpCode => [..._codeBody(_verifySignUp, _requestSignUpCode)],
+        _Step.signUpDetails => [
+            _field(_firstName, 'First name', key: 'auth-first-name'),
+            const SizedBox(height: TastySpacing.stackSm),
+            _field(_lastName, 'Last name', key: 'auth-last-name'),
+            const SizedBox(height: TastySpacing.stackSm),
+            _field(_email, 'Email', keyboard: TextInputType.emailAddress, key: 'auth-email'),
+            const SizedBox(height: TastySpacing.stackSm),
+            _field(_phone, 'Mobile number', keyboard: TextInputType.phone, key: 'auth-phone'),
+            const SizedBox(height: TastySpacing.stackSm),
+            _field(_addressLine, 'Street or landmark', key: 'auth-address'),
+            const SizedBox(height: TastySpacing.stackSm),
+            _field(_commune, 'Commune or neighbourhood (optional)', key: 'auth-commune'),
+            const SizedBox(height: TastySpacing.stackSm),
+            _field(_building, 'Building (optional)', key: 'auth-building'),
+            const SizedBox(height: TastySpacing.stackSm),
+            _field(_floor, 'Floor or unit (optional)', key: 'auth-floor'),
+            const SizedBox(height: TastySpacing.stackSm),
+            _field(_landmark, 'Delivery notes (optional)', key: 'auth-landmark'),
+            const SizedBox(height: TastySpacing.stackMd),
+            _primary('Send code', _requestSignUpCode),
+            _switchTo('Already have an account?', 'Sign in', _Step.signInPhone),
+          ],
+        _Step.signUpAddress => [
+            _field(_addressLine, 'Street or landmark', key: 'auth-address'),
+            const SizedBox(height: TastySpacing.stackSm),
+            _field(_commune, 'Commune or neighbourhood (optional)', key: 'auth-commune'),
+            const SizedBox(height: TastySpacing.stackMd),
+            _primary('Save address', _saveAddress),
+          ],
+      };
+
+  List<Widget> _codeBody(Future<void> Function() verify, Future<void> Function() resend) {
+    final challenge = _challenge;
+
+    return [
+      if (challenge != null && challenge.simulated) _simulatedNotice(challenge),
+      _field(_code, 'Six-digit code', keyboard: TextInputType.number, key: 'auth-code'),
+      const SizedBox(height: TastySpacing.stackMd),
+      _primary('Verify', verify),
+      const SizedBox(height: TastySpacing.stackSm),
+      TextButton(
+        key: const Key('auth-resend'),
+        // Disabled until the backend's own cooldown has passed, rather than
+        // letting somebody tap into a rate limit.
+        onPressed: _busy || _resendIn > 0 ? null : () { resend(); },
+        child: Text(_resendIn > 0 ? 'Resend in ${_resendIn}s' : 'Resend code'),
+      ),
+      TextButton(
+        key: const Key('auth-gate-close'),
+        onPressed: () => Navigator.of(context).pop(false),
+        child: const Text('Not now'),
+      ),
+    ];
+  }
+
+  /// What a build is allowed to say about a code nobody received.
+  ///
+  /// The backend echoes the code only in local and testing. Even then it is
+  /// shown behind a build flag and labelled - because the failure worth
+  /// avoiding is somebody in a demo believing an SMS arrived when no provider
+  /// is configured. A release build has neither the flag nor a code to show.
+  Widget _simulatedNotice(OtpChallenge challenge) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Container(
+      key: const Key('auth-simulated-notice'),
+      margin: const EdgeInsets.only(bottom: TastySpacing.stackSm),
+      padding: const EdgeInsets.all(TastySpacing.stackSm),
+      decoration: BoxDecoration(
+        color: TastyColors.warningContainer,
+        borderRadius: TastyRadii.lgRadius,
+      ),
+      child: Column(
+        children: [
+          Text(
+            'Simulated — no SMS was sent',
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: TastyColors.onWarningContainer,
+                  fontWeight: FontWeight.w700,
+                ),
+          ),
+          if (_mayShowSimulatedCode && challenge.code != null)
+            SelectableText(
+              challenge.code!,
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    color: TastyColors.onWarningContainer,
+                    letterSpacing: 4,
+                  ),
+            )
+          else
+            Text(
+              'No SMS provider is configured for this build.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              textAlign: TextAlign.center,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _primary(String label, Future<void> Function() onPressed) {
+    return FilledButton(
+      key: Key('auth-primary-${_step.name}'),
+      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+      // Disabled while in flight: the one guard that stops a second code being
+      // requested, or a second account being created, by an impatient tap.
+      onPressed: _busy
+          ? null
+          : () {
+              HapticFeedback.selectionClick();
+              onPressed();
+            },
+      child: _busy
+          ? const SizedBox(
+              height: 20,
+              width: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : Text(label),
+    );
+  }
+
+  Widget _switchTo(String prompt, String action, _Step step) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Flexible(child: Text(prompt, overflow: TextOverflow.ellipsis)),
+        TextButton(
+          key: Key('auth-switch-${step.name}'),
+          // Everything typed so far is kept: the controllers outlive the step.
+          onPressed: () => setState(() {
+            _error = null;
+            _step = step;
+          }),
+          child: Text(action),
+        ),
+      ],
+    );
+  }
+
+  Widget _field(
+    TextEditingController controller,
+    String label, {
+    TextInputType? keyboard,
+    String? key,
+  }) {
+    return TextField(
+      key: key == null ? null : Key(key),
+      controller: controller,
+      keyboardType: keyboard,
+      textInputAction: TextInputAction.next,
+      decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+    );
+  }
+}
