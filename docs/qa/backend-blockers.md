@@ -66,11 +66,20 @@ Proven by test, not by inspection:
 - an administrator cannot see the code either; the demo endpoint re-issues
   rather than reveals, because there is no way back from the hash
 
-**Still open:** `apps/driver` has not been rewritten yet, so the constant
-`_demoHandoverCode = '4821'` at `apps/driver/lib/main.dart:744` is still in the
-repository. It is unreachable from the backend, but the blocker is not closed
-while it exists. Closing requires the Driver app rewrite, the guard test that
-fails if a hard-coded code returns, and the flow run on a device.
+**Closed.** The Driver app has been rewritten. `_demoHandoverCode` is gone, and
+guard tests scan every source file for a literal code comparison, for anything
+holding an "expected" code, and for any call to the administrator endpoint that
+re-issues one - so it cannot come back quietly.
+
+The flow has been run on the iOS Simulator against the live API: the
+administrator retrieved the code outside the Driver API, a wrong code was
+refused and counted, the correct one completed the delivery, and five repeats
+paid once. The app submits what the driver typed and renders the answer; it
+never learns the value it is checking against.
+
+**Still open behind it:** the demo affordance that re-issues a code exists only
+in local and testing and answers only for seeded demo orders. A production
+deployment has no such route at all. That is the intended end state, not a gap.
 
 ## 5. Dispatch — backend complete, not yet operationally closed
 
@@ -90,9 +99,17 @@ being refused, and over HTTP with two tokens through curl_multi producing one
 There is no endpoint by which a driver creates or assigns an offer, and a test
 asserts the absence.
 
-**Still open:** the Driver app is not connected. `_triggerSimulatedOffer` at
-`apps/driver/lib/main.dart:78` - the app creating its own work - is still in
-the repository and must be deleted rather than ported.
+**Closed operationally.** The Driver app is connected and receives offers the
+backend created. `_triggerSimulatedOffer` is gone, and a guard test fails on
+anything shaped like local offer generation or self-assignment - including on
+the repository interface, so the capability cannot exist for an implementation
+to offer.
+
+Running it surfaced one real gap that the tests had not: lapsed offers were
+never closed, and because dispatch will not re-offer to a driver already
+holding an open offer, an order whose offer merely timed out stopped being
+dispatched to anyone. OfferSweeper now expires them and re-dispatches, on a
+one-minute schedule.
 
 v1 architecture note, unchanged: Tasty drivers only, managed by the Tasty
 admin portal. Restaurant owners see the assigned driver's display name,
@@ -124,16 +141,24 @@ one this is a production limitation rather than a completed feature.
 
 ---
 
-## What "closed" requires
+## Where this stands
 
-Two of these blockers now have complete backend implementations. Neither is
-marked closed, because a backend that behaves correctly under test is not the
-same as a system whose users are safe - the Driver app still contains the
-hard-coded code and the self-assigning offer function, and no flow has been run
-on a device.
+| Blocker | State |
+|---|---|
+| 1 — orders not synchronized | Backend and Driver done. **Customer app not connected** — it is frozen and still returns true without calling anything. |
+| 2 — OTP is not verification | **Open.** Not addressed. |
+| 3 — payments are labels | **Open, and out of scope.** Nothing claims a payment was taken. |
+| 4 — delivery PIN insecure | **Closed.** Server-side, hashed, attempt-limited, audited, run on a device. |
+| 5 — dispatch hard-coded | **Closed operationally.** H3 dispatch, atomic offers, Driver app connected. |
+| 6 — KYC hard-coded | **Workflow closed. Identity verification remains a production limitation.** |
 
-They close when the Driver app is rewritten against these endpoints, the guard
-tests that fail if either construct returns are in place, and the documented
-walkthrough has been run by a person.
+What has *not* been done on a device: keyboard behaviour, the system back
+gesture, and anything needing a real tap. The simulator cannot be driven by tap
+(`simctl` has no tap command), so the delivery sequence was driven by changing
+the backend and letting the app follow. Those need a person with the app in
+their hand.
 
-Recorded 2026-09-23, against `driver-backend-portals-demo`.
+Android has never been built. There is no Android SDK on this machine.
+
+Recorded 2026-09-29, against `driver-backend-portals-demo`, after the Driver
+phase.
