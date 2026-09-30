@@ -33,6 +33,8 @@ use App\Models\DriverLocation;
 use App\Models\DriverVehicle;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
+use App\Models\MenuItemModifier;
+use App\Models\MenuItemModifierGroup;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Promotion;
@@ -85,8 +87,8 @@ final class DemoSeeder extends Seeder
         $gombe = $this->branch($burgerLab, 'Gombe', 'Boulevard du 30 Juin, Gombe', self::GOMBE);
         $limete = $this->branch($burgerLab, 'Limete', 'Avenue Kasa-Vubu, Limete', self::LIMETE);
         $bandal = $this->branch($shawarmama, 'Bandal', 'Avenue Kasa-Vubu, Bandalungwa', self::KINTAMBO);
-        $this->branch($niceCream, 'Gombe', 'Avenue Colonel Lukusa, Gombe', self::GOMBE);
-        $this->branch($chocolateSarayi, 'Ngaliema', 'Avenue des Cliniques, Ngaliema', self::NGALIEMA);
+        $niceCreamGombe = $this->branch($niceCream, 'Gombe', 'Avenue Colonel Lukusa, Gombe', self::GOMBE);
+        $sarayiNgaliema = $this->branch($chocolateSarayi, 'Ngaliema', 'Avenue des Cliniques, Ngaliema', self::NGALIEMA);
 
         RestaurantUser::updateOrCreate(
             ['restaurant_id' => $burgerLab->id, 'user_id' => $owner->id],
@@ -101,8 +103,12 @@ final class DemoSeeder extends Seeder
         // the demo rather than only in the tests.
         $staffMembership->branches()->sync([$gombe->id]);
 
-        $this->menu($burgerLab, $gombe, $limete);
-        $this->simpleMenu($shawarmama, $bandal, 'Shawarma', ['Chicken shawarma' => 650000, 'Mixed grill plate' => 1450000]);
+        $this->menu($burgerLab, [$gombe, $limete]);
+        $this->menu($shawarmama, [$bandal]);
+        $this->menu($niceCream, [$niceCreamGombe]);
+        $this->menu($chocolateSarayi, [$sarayiNgaliema]);
+
+        $this->availabilityExamples($burgerLab, $gombe);
 
         $drivers = $this->drivers();
 
@@ -177,26 +183,92 @@ final class DemoSeeder extends Seeder
     }
 
     /**
-     * Burger Lab's menu, with one item in each availability state.
+     * The catalogue the Customer app ships artwork for.
+     *
+     * Names and prices match the app's four storefronts item for item, and
+     * that is the point: the app renders bundled photography matched to these
+     * records, so a demo shows real menu rows with real prices rather than a
+     * local list that happens to look similar. A name here that the app does
+     * not know renders without its picture, which is how the two drifting
+     * apart becomes visible immediately.
+     *
+     * Prices are the app's dollar figures converted at 2 700 CDF, in centimes.
+     * They are placeholders until the restaurants supply real pricing - the
+     * same caveat the app's catalogue carries.
+     *
+     * @return array<string, array<string, array<string, int>>>
      */
-    private function menu(Restaurant $restaurant, Branch $gombe, Branch $limete): void
+    private function catalogue(): array
     {
-        $categories = [
-            'Burgers' => [
-                'Lab Classic' => 850000,
-                'Double Lab' => 1250000,
-                'Chicken Lab' => 900000,
+        return [
+            'burger-lab' => [
+                'Burgers' => [
+                    'Cheese Burger EK' => 3375000,
+                    'Cheese Burger' => 2565000,
+                    'Swiss Mushroom Burger' => 3645000,
+                    'Crispy Chicken Burger' => 3105000,
+                ],
+                'Wings' => [
+                    'Bone-in Wings' => 2835000,
+                    'Boneless Wings' => 2430000,
+                ],
+                'Salads' => [
+                    'Buffalo Chicken Salad' => 2700000,
+                ],
             ],
-            'Sides' => [
-                'Hand-cut fries' => 300000,
-                'Onion rings' => 350000,
+            'shawarmama' => [
+                'Platters' => [
+                    'Plateau mix shawarma' => 5940000,
+                    'Shawarma de bœuf sur son lit de riz' => 4320000,
+                    'Poulet grillé avec du riz' => 4050000,
+                ],
+                'Sandwiches' => [
+                    'Sandwich shawarma poulet' => 2025000,
+                    'Sandwich au chimichurri' => 3240000,
+                    'Tacos à la viande' => 2970000,
+                    'Tartine halloumi' => 2295000,
+                ],
+                'Salads' => [
+                    'Salade de saumon' => 3375000,
+                ],
             ],
-            'Drinks' => [
-                'Bottled water' => 100000,
-                'Local soda' => 150000,
+            'nice-cream' => [
+                'Desserts' => [
+                    'Tacos glacés' => 2160000,
+                    'Spéciale aux pistaches' => 2025000,
+                ],
+            ],
+            'chocolate-sarayi' => [
+                'Crepes' => [
+                    'Crêpe au chocolat' => 2025000,
+                    'Crêpe fettuccine crunch' => 2835000,
+                    'Crêpe roulée aux spéculoos' => 2430000,
+                ],
+                'Waffles' => [
+                    'Gaufre aux spéculoos' => 2295000,
+                    'Gaufre spéciale' => 2565000,
+                    'Gaufres aux Oreos' => 2430000,
+                ],
+                'Pancakes' => [
+                    'Pancake Crunch' => 2565000,
+                ],
+                'Bakery' => [
+                    'Pain au chocolat' => 945000,
+                    'Saint honoré' => 1755000,
+                ],
             ],
         ];
+    }
 
+    /**
+     * Seed one restaurant's menu and make it orderable at each of its
+     * branches.
+     *
+     * @param  array<int, Branch>  $branches
+     */
+    private function menu(Restaurant $restaurant, array $branches): void
+    {
+        $categories = $this->catalogue()[$restaurant->slug] ?? [];
         $position = 0;
 
         foreach ($categories as $categoryName => $items) {
@@ -211,13 +283,13 @@ final class DemoSeeder extends Seeder
                 $item = MenuItem::updateOrCreate(
                     ['menu_category_id' => $category->id, 'name' => $itemName],
                     [
-                        'description' => "{$itemName} — Burger Lab",
+                        'description' => "{$itemName} — {$restaurant->name}",
                         'price_centimes' => $price,
                         'position' => $itemPosition++,
                     ],
                 );
 
-                foreach ([$gombe, $limete] as $branch) {
+                foreach ($branches as $branch) {
                     BranchMenuItem::updateOrCreate(
                         ['branch_id' => $branch->id, 'menu_item_id' => $item->id],
                         ['availability' => Availability::Available, 'out_of_stock_until' => null],
@@ -226,46 +298,89 @@ final class DemoSeeder extends Seeder
             }
         }
 
-        /*
-         * One of each state at Gombe, so the Owner portal has something real
-         * to show without the tester having to create it first.
-         */
-        $outOfStock = MenuItem::whereHas('category', fn ($q) => $q->where('restaurant_id', $restaurant->id))
-            ->where('name', 'Double Lab')->sole();
-
-        $hidden = MenuItem::whereHas('category', fn ($q) => $q->where('restaurant_id', $restaurant->id))
-            ->where('name', 'Onion rings')->sole();
-
-        app(AvailabilityService::class)
-            ->set($gombe, $outOfStock, Availability::OutOfStockUntilOpen);
-
-        app(AvailabilityService::class)
-            ->set($gombe, $hidden, Availability::Hidden);
-
-        // And a low-stock item, so the dashboard alert is populated.
-        $lowStock = MenuItem::whereHas('category', fn ($q) => $q->where('restaurant_id', $restaurant->id))
-            ->where('name', 'Chicken Lab')->sole();
-
-        app(AvailabilityService::class)->setStock($gombe, $lowStock, 2, 5);
+        if ($restaurant->slug === 'burger-lab') {
+            $this->burgerModifiers($restaurant);
+        }
     }
 
-    private function simpleMenu(Restaurant $restaurant, Branch $branch, string $categoryName, array $items): void
+    /**
+     * The options on Burger Lab's flagship burger.
+     *
+     * One required single choice and one capped multiple choice, because the
+     * rules the backend enforces - a required group left empty, too many from
+     * one group, the same option twice - are only demonstrable against a menu
+     * that actually has them.
+     */
+    private function burgerModifiers(Restaurant $restaurant): void
     {
-        $category = MenuCategory::updateOrCreate(
-            ['restaurant_id' => $restaurant->id, 'name' => $categoryName],
-            ['position' => 0],
+        $burger = MenuItem::whereHas('category', fn ($q) => $q->where('restaurant_id', $restaurant->id))
+            ->where('name', 'Cheese Burger EK')
+            ->first();
+
+        if ($burger === null) {
+            return;
+        }
+
+        $cooked = MenuItemModifierGroup::updateOrCreate(
+            ['menu_item_id' => $burger->id, 'name' => 'How would you like it cooked?'],
+            ['required' => true, 'min_select' => 1, 'max_select' => 1, 'position' => 0],
         );
 
-        foreach ($items as $name => $price) {
-            $item = MenuItem::updateOrCreate(
-                ['menu_category_id' => $category->id, 'name' => $name],
-                ['price_centimes' => $price, 'position' => 0],
+        foreach (['Medium rare', 'Medium', 'Well done'] as $index => $name) {
+            MenuItemModifier::updateOrCreate(
+                ['menu_item_modifier_group_id' => $cooked->id, 'name' => $name],
+                ['price_delta_centimes' => 0, 'position' => $index],
             );
+        }
 
-            BranchMenuItem::updateOrCreate(
-                ['branch_id' => $branch->id, 'menu_item_id' => $item->id],
-                ['availability' => Availability::Available],
+        $extras = MenuItemModifierGroup::updateOrCreate(
+            ['menu_item_id' => $burger->id, 'name' => 'Add extras'],
+            ['required' => false, 'min_select' => 0, 'max_select' => 3, 'position' => 1],
+        );
+
+        $options = [
+            'Extra cheese' => 405000,
+            'Bacon' => 675000,
+            'Fried egg' => 405000,
+            'Jalapenos' => 270000,
+        ];
+
+        $index = 0;
+
+        foreach ($options as $name => $delta) {
+            MenuItemModifier::updateOrCreate(
+                ['menu_item_modifier_group_id' => $extras->id, 'name' => $name],
+                ['price_delta_centimes' => $delta, 'position' => $index++],
             );
+        }
+    }
+
+    /**
+     * One item in each availability state at the Gombe branch.
+     *
+     * So the Owner portal and the customer menu both have something real to
+     * show without a tester having to create it first.
+     */
+    private function availabilityExamples(Restaurant $restaurant, Branch $gombe): void
+    {
+        $byName = fn (string $name): ?MenuItem => MenuItem::whereHas(
+            'category',
+            fn ($q) => $q->where('restaurant_id', $restaurant->id),
+        )->where('name', $name)->first();
+
+        $availability = app(AvailabilityService::class);
+
+        if (($soldOut = $byName('Crispy Chicken Burger')) !== null) {
+            $availability->set($gombe, $soldOut, Availability::OutOfStockUntilOpen);
+        }
+
+        if (($hidden = $byName('Boneless Wings')) !== null) {
+            $availability->set($gombe, $hidden, Availability::Hidden);
+        }
+
+        // And a low-stock item, so the dashboard alert is populated.
+        if (($lowStock = $byName('Swiss Mushroom Burger')) !== null) {
+            $availability->setStock($gombe, $lowStock, 2, 5);
         }
     }
 
@@ -400,24 +515,24 @@ final class DemoSeeder extends Seeder
 
         if ($order->items()->count() === 0) {
             $item = MenuItem::whereHas('category', fn ($q) => $q->where('restaurant_id', $branch->restaurant_id))
-                ->where('name', 'Lab Classic')->first();
+                ->where('name', 'Cheese Burger EK')->first();
 
             OrderItem::create([
                 'order_id' => $order->id,
                 'menu_item_id' => $item?->id,
-                'name' => $item?->name ?? 'Lab Classic',
-                'unit_price_centimes' => 850000,
+                'name' => $item?->name ?? 'Cheese Burger EK',
+                'unit_price_centimes' => $item?->price_centimes ?? 3375000,
                 'quantity' => 1,
-                'line_total_centimes' => 850000,
+                'line_total_centimes' => $item?->price_centimes ?? 3375000,
                 'notes' => 'No pickles',
             ]);
 
             OrderItem::create([
                 'order_id' => $order->id,
-                'name' => 'Hand-cut fries',
-                'unit_price_centimes' => 300000,
+                'name' => 'Bone-in Wings',
+                'unit_price_centimes' => 2835000,
                 'quantity' => 1,
-                'line_total_centimes' => 300000,
+                'line_total_centimes' => 2835000,
             ]);
         }
 

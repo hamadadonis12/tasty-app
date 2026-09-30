@@ -106,7 +106,7 @@ final class DemoWalkthroughTest extends TestCase
             ->getJson("/api/v1/owner/branches/{$gombe->public_id}/menu")->assertOk()->json('data');
 
         $classic = collect($menu['categories'])->firstWhere('name', 'Burgers')['items'];
-        $classic = collect($classic)->firstWhere('name', 'Lab Classic');
+        $classic = collect($classic)->firstWhere('name', 'Cheese Burger EK');
 
         $this->as('owner@burgerlab.test')->patchJson(
             "/api/v1/owner/branches/{$gombe->public_id}/menu/items/{$classic['id']}",
@@ -114,8 +114,8 @@ final class DemoWalkthroughTest extends TestCase
         )->assertOk()->assertJsonPath('data.price_centimes', 995000);
 
         // ---- 6. Mark another item out of stock until the next opening ------
-        $fries = collect(collect($menu['categories'])->firstWhere('name', 'Sides')['items'])
-            ->firstWhere('name', 'Hand-cut fries');
+        $fries = collect(collect($menu['categories'])->firstWhere('name', 'Wings')['items'])
+            ->firstWhere('name', 'Bone-in Wings');
 
         $held = $this->as('owner@burgerlab.test')->patchJson(
             "/api/v1/owner/branches/{$gombe->public_id}/menu/items/{$fries['id']}/availability",
