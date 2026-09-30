@@ -38,6 +38,12 @@ class FakeBackend {
   CartValidation Function(List<CartLineRequest> lines)? cartAnswer;
 
   int placeOrderCalls = 0;
+
+  /// Create the order, then answer as though the connection dropped.
+  ///
+  /// The case idempotency exists for: the backend did the work and the app
+  /// never heard about it.
+  bool loseNextResponse = false;
   int loyaltyPoints = 0;
 
   final _profile = const CustomerProfile(
@@ -464,6 +470,15 @@ class FakeOrderingRepository implements OrderingRepository {
 
     backend.ordersByKey[idempotencyKey] = order;
     backend.orders.add(order);
+
+    if (backend.loseNextResponse) {
+      backend.loseNextResponse = false;
+      // Written, then silence. Exactly what a dropped connection looks like
+      // from the app's side.
+      return const Failure(
+        ApiFailure(code: ApiErrorCode.network, message: 'No connection.'),
+      );
+    }
 
     return Success(order);
   }
