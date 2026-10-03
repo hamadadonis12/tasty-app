@@ -1,6 +1,7 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
+import '../../features/session/customer_services.dart';
 import '../../widgets/tasty_brand_logos.dart';
 import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
@@ -28,7 +29,7 @@ class CategoryRestaurantsScreen extends StatelessWidget {
 
   List<Restaurant> _matches() {
     final lowered = tags.map((t) => t.toLowerCase()).toList();
-    return RestaurantCatalog.all.where((r) {
+    return CustomerServices.instance.catalogue.restaurants.where((r) {
       final hay = '${r.cuisine} ${r.tags.join(' ')} ${r.name}'.toLowerCase();
       return lowered.any(hay.contains);
     }).toList()..sort((a, b) => b.rating.compareTo(a.rating));
@@ -247,7 +248,7 @@ class _RestaurantTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   RestaurantLogoBadge(
-                    restaurantId: restaurant.id,
+                    restaurantId: restaurant.assetKey ?? restaurant.id,
                     restaurantName: restaurant.name,
                   ),
                   const SizedBox(height: 6),

@@ -1,12 +1,12 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
+import '../../features/session/customer_services.dart';
 import '../../state/app_state.dart';
 import '../../widgets/browse_layout_toggle.dart';
 import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
 
-import '../../models/restaurant.dart';
 import 'restaurant_detail_screen.dart';
 import 'smart_search_screen.dart';
 
@@ -294,9 +294,9 @@ class _CategoryItem extends StatelessWidget {
   /// back to the first restaurant rather than always Shawar’Mama.
   void open(BuildContext context) {
     HapticFeedback.selectionClick();
-    final matches = RestaurantCatalog.forTag(tag);
+    final matches = CustomerServices.instance.catalogue.forTag(tag);
     final target =
-        matches.isEmpty ? RestaurantCatalog.all.first : matches.first;
+        matches.isEmpty ? CustomerServices.instance.catalogue.restaurants.first : matches.first;
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => RestaurantDetailScreen(restaurant: target),

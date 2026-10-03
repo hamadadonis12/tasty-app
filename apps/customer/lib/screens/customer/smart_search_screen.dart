@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
+import '../../features/session/customer_services.dart';
 import '../../widgets/tasty_brand_logos.dart';
 import '../../models/menu_item.dart';
 import '../../models/restaurant.dart';
@@ -114,7 +115,7 @@ class _SmartSearchScreenState extends State<SmartSearchScreen> {
     if (_query.isEmpty) return const [];
     final q = _query.toLowerCase();
     final out = <_SearchHit>[];
-    for (final r in RestaurantCatalog.all) {
+    for (final r in CustomerServices.instance.catalogue.restaurants) {
       final hay = '${r.name} ${r.cuisine} ${r.district} ${r.tags.join(' ')}'
           .toLowerCase();
       if (hay.contains(q)) {

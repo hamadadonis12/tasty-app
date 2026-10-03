@@ -142,7 +142,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           RestaurantLogoBadge(
-                            restaurantId: _r.id,
+                            restaurantId: _r.assetKey ?? _r.id,
                             restaurantName: _r.name,
                             size: 48,
                           ),

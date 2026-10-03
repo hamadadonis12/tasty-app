@@ -1,6 +1,7 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
+import '../../features/session/customer_services.dart';
 import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
 
@@ -43,7 +44,7 @@ class _FindMyCravingScreenState extends State<FindMyCravingScreen> {
     HapticFeedback.mediumImpact();
     final selectedLower = _selected.map((s) => s.toLowerCase()).toList();
     final out = <_Recommendation>[];
-    for (final r in RestaurantCatalog.all) {
+    for (final r in CustomerServices.instance.catalogue.restaurants) {
       final hay = '${r.cuisine} ${r.tags.join(' ')} ${r.district}'
           .toLowerCase();
       final matches = selectedLower.where(hay.contains).toList();

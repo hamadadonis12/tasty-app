@@ -92,7 +92,9 @@ void main() {
 
     test("the one restaurant the two sides spell differently still finds its "
         'artwork', () {
-      final shawarma = backend.restaurantsFor(-4.3167, 15.3).last;
+      final shawarma = backend
+          .restaurantsFor(-4.3167, 15.3)
+          .firstWhere((r) => r.slug == 'shawarmama');
       expect(shawarma.slug, 'shawarmama');
 
       final restaurant = CatalogueAssembler.restaurant(shawarma);

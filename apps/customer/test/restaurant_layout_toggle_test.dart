@@ -6,6 +6,8 @@ import 'package:customer/widgets/tasty_brand_logos.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/fake_backend.dart';
+
 import '_fake_network_images.dart';
 
 /// The customer chooses how the restaurant list is presented.
@@ -23,6 +25,11 @@ void main() {
 
   /// Home, scrolled down to the All Restaurants section.
   Future<void> pumpHomeAtList(WidgetTester tester) async {
+    // The list is the backend's answer for the chosen location now, so there
+    // has to be one.
+    await guestBrowsingSession(FakeBackend());
+    addTearDown(teardownFakeBackend);
+
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(

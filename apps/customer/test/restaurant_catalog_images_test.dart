@@ -7,7 +7,10 @@ import 'package:customer/widgets/tasty_food_image.dart';
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:customer/features/session/customer_services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/fake_backend.dart';
 
 import '_fake_network_images.dart';
 
@@ -174,7 +177,14 @@ void main() {
       // hit reliably).
       await tester.binding.setSurfaceSize(const Size(390, 844));
 
-      for (final restaurant in RestaurantCatalog.all) {
+      // Category listings come from the backend now, so the names on screen
+      // are the backend's - down to which apostrophe it spells Shawar'Mama
+      // with. Iterating the bundled catalogue would be looking for a name no
+      // longer rendered.
+      await guestBrowsingSession(FakeBackend());
+      addTearDown(teardownFakeBackend);
+
+      for (final restaurant in CustomerServices.instance.catalogue.restaurants) {
         await withFakeNetworkImages(() async {
           await tester.pumpWidget(MaterialApp(
             key: ValueKey('nav-${restaurant.id}'),

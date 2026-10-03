@@ -3,6 +3,7 @@ import '../../api/app_config.dart';
 import '../../data/api_customer_repositories.dart';
 import '../../data/token_store.dart';
 import '../../services/location_provider.dart';
+import '../catalogue/catalogue_controller.dart';
 import 'customer_session.dart';
 
 /// Everything the app needs wired together, in one place.
@@ -48,6 +49,16 @@ class CustomerServices {
   final CustomerSession session;
   final ApiClient? client;
 
+  /// What can be ordered from, where the customer is.
+  ///
+  /// Built on first use rather than in the constructor, because a test that
+  /// only drives the session should not have to tear down a listener it never
+  /// asked for.
+  CatalogueController get catalogue =>
+      _catalogue ??= CatalogueController(session: session);
+
+  CatalogueController? _catalogue;
+
   static CustomerServices? _instance;
 
   static CustomerServices get instance => _instance ??= CustomerServices.production();
@@ -56,6 +67,7 @@ class CustomerServices {
   static void install(CustomerServices services) => _instance = services;
 
   static void reset() {
+    _instance?._catalogue?.dispose();
     _instance?.client?.close();
     _instance = null;
   }

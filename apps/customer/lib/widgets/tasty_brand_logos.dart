@@ -141,6 +141,12 @@ class RestaurantLogoBadge extends StatelessWidget {
     this.size = 38,
   });
 
+  /// The stable key the logo is registered under.
+  ///
+  /// For a storefront that came from the backend this is its asset key, not
+  /// its database id - the artwork is bundled with the app and the backend has
+  /// never heard of it. Still an identifier either way: never the name, which
+  /// gets edited and would take the logo with it.
   final String restaurantId;
 
   /// Used only for the semantic label — never for identity.

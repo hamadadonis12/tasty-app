@@ -12,6 +12,8 @@ import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
 
 import '../../models/restaurant.dart';
+import '../../features/catalogue/catalogue_state_view.dart';
+import '../../features/session/customer_services.dart';
 import '../../state/app_state.dart';
 import '../../state/cart_controller.dart';
 import '../../widgets/tasty_location_header.dart';
@@ -702,18 +704,34 @@ class _AllRestaurantsList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final catalogue = CustomerServices.instance.catalogue;
+
     return ListenableBuilder(
-      listenable: AppState.instance,
+      // Both: the layout preference is local, the restaurants are the
+      // backend's answer for wherever the customer currently is.
+      listenable: Listenable.merge([AppState.instance, catalogue]),
       builder: (context, _) {
         final asCards =
             AppState.instance.restaurantLayout == RestaurantListLayout.card;
+
+        final state = CatalogueStateView(catalogue: catalogue);
+
+        if (state.isNotShowingList) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: TastySpacing.marginPage,
+            ),
+            child: state.build(context),
+          );
+        }
+
         return Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: TastySpacing.marginPage,
           ),
           child: Column(
             children: [
-              for (final r in RestaurantCatalog.all) ...[
+              for (final r in catalogue.restaurants) ...[
                 if (asCards)
                   _RestaurantWideCard(restaurant: r)
                 else
@@ -819,7 +837,7 @@ class _RestaurantWideCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     RestaurantLogoBadge(
-                      restaurantId: restaurant.id,
+                      restaurantId: restaurant.assetKey ?? restaurant.id,
                       restaurantName: restaurant.name,
                       size: 48,
                     ),
@@ -960,7 +978,7 @@ class _RestaurantRow extends StatelessWidget {
         // this is a list of restaurants, so the mark is the thing being
         // recognised.
         RestaurantLogoBadge(
-          restaurantId: restaurant.id,
+          restaurantId: restaurant.assetKey ?? restaurant.id,
           restaurantName: restaurant.name,
           size: 64,
         ),
@@ -1007,7 +1025,7 @@ class _RestaurantRow extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             RestaurantLogoBadge(
-              restaurantId: restaurant.id,
+              restaurantId: restaurant.assetKey ?? restaurant.id,
               restaurantName: restaurant.name,
               size: 64,
             ),
@@ -1046,11 +1064,11 @@ class _RestaurantRow extends StatelessWidget {
 class _TrendingRail extends StatelessWidget {
   const _TrendingRail();
 
-  /// Built from the catalogue, not hard-coded: the card the customer taps must
-  /// open that restaurant. These used to be three literal cards that all
-  /// pushed the detail screen with no argument, so every one opened the
-  /// catalogue default.
-  List<Restaurant> get _restaurants => RestaurantCatalog.all;
+  /// The restaurants that can actually reach the customer.
+  ///
+  /// Built from the backend's answer rather than a bundled list: a rail of
+  /// restaurants that do not deliver to somebody is worse than an empty one.
+  List<Restaurant> get _restaurants => CustomerServices.instance.catalogue.restaurants;
 
   @override
   Widget build(BuildContext context) {
@@ -1271,7 +1289,7 @@ class _RestaurantCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 RestaurantLogoBadge(
-                  restaurantId: restaurant.id,
+                  restaurantId: restaurant.assetKey ?? restaurant.id,
                   restaurantName: name,
                 ),
                 const SizedBox(width: TastySpacing.stackSm),
@@ -1379,11 +1397,16 @@ class _OrderAgainRow extends StatelessWidget {
             final reorder = FilledButton.tonal(
               onPressed: () {
                 HapticFeedback.mediumImpact();
+
+                // Whatever serves the customer now, not a storefront named in
+                // the source. A reorder button that opens a restaurant which
+                // cannot reach them is a dead end.
+                final nearby = CustomerServices.instance.catalogue.restaurants;
+                if (nearby.isEmpty) return;
+
                 Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) => RestaurantDetailScreen(
-                      restaurant: RestaurantCatalog.byId('shawarmaman'),
-                    ),
+                    builder: (_) => RestaurantDetailScreen(restaurant: nearby.first),
                   ),
                 );
               },

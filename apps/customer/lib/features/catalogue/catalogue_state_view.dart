@@ -1,0 +1,155 @@
+import 'package:design_tokens/design_tokens.dart';
+import 'package:flutter/material.dart';
+
+import '../session/customer_services.dart';
+import '../session/customer_session.dart';
+import '../../services/location_provider.dart';
+import 'catalogue_controller.dart';
+
+/// What Home shows when there is no list to show.
+///
+/// Four different answers that a single "nothing here" would flatten into
+/// one: we have not been told where you are, we are asking, nobody delivers
+/// there, and we could not reach the server. Each has a different next step,
+/// and a customer given the wrong one either waits for something that will
+/// never load or gives up on a service that would have worked.
+class CatalogueStateView extends StatelessWidget {
+  const CatalogueStateView({super.key, required this.catalogue});
+
+  final CatalogueController catalogue;
+
+  /// Whether the caller should render this instead of the restaurant list.
+  bool get isNotShowingList =>
+      !catalogue.hasLocation ||
+      catalogue.status == DiscoveryStatus.loading ||
+      catalogue.status == DiscoveryStatus.failed ||
+      catalogue.isOutsideCoverage;
+
+  @override
+  Widget build(BuildContext context) {
+    final session = CustomerServices.instance.session;
+
+    if (!catalogue.hasLocation) {
+      return _Message(
+        key: const Key('catalogue-needs-location'),
+        icon: Icons.my_location,
+        headline: 'Where are we delivering?',
+        detail: session.locationProblem == null
+            ? 'Choose a location and we will show you who delivers there.'
+            : _locationProblemDetail(session.locationProblem!),
+        action: session.isLocating ? null : 'Use my location',
+        onAction: session.isLocating ? null : () => session.useCurrentLocation(),
+      );
+    }
+
+    if (catalogue.status == DiscoveryStatus.loading) {
+      return const Padding(
+        key: Key('catalogue-loading'),
+        padding: EdgeInsets.symmetric(vertical: TastySpacing.stackLg),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (catalogue.status == DiscoveryStatus.failed) {
+      return _Message(
+        key: const Key('catalogue-failed'),
+        icon: Icons.wifi_off,
+        headline: 'We could not load restaurants',
+        // The backend's own sentence. "Could not load" and "nobody delivers
+        // here" must never be mistaken for each other.
+        detail: catalogue.failure?.message ?? 'Check your connection and try again.',
+        action: 'Try again',
+        onAction: catalogue.refresh,
+      );
+    }
+
+    return _Message(
+      key: const Key('catalogue-outside-coverage'),
+      icon: Icons.location_off,
+      headline: 'Nobody delivers here yet',
+      detail: 'We are not in ${catalogue.hasLocation ? 'this area' : 'your area'} yet. '
+          'Try another location, or check back soon.',
+      action: 'Choose another location',
+      onAction: () => CustomerServices.instance.session.useCurrentLocation(),
+    );
+  }
+
+  /// Each refusal gets the step that can actually fix it.
+  static String _locationProblemDetail(LocationProblem problem) => switch (problem) {
+        LocationProblem.denied =>
+          'We need your location to show who delivers nearby. You can allow it, '
+              'or type your address instead.',
+        LocationProblem.deniedForever =>
+          'Location is turned off for TastyLife. Turn it on in Settings, or '
+              'type your address instead.',
+        LocationProblem.servicesDisabled =>
+          'Location services are switched off on this device. Turn them on, or '
+              'type your address instead.',
+        LocationProblem.timedOut =>
+          'We could not get a fix. Try again, or type your address instead.',
+        LocationProblem.unavailable =>
+          'We could not place you precisely enough to deliver to. Type your '
+              'address instead.',
+      };
+}
+
+class _Message extends StatelessWidget {
+  const _Message({
+    super.key,
+    required this.icon,
+    required this.headline,
+    required this.detail,
+    this.action,
+    this.onAction,
+  });
+
+  final IconData icon;
+  final String headline;
+  final String detail;
+  final String? action;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+
+    return Semantics(
+      container: true,
+      label: '$headline. $detail',
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(TastySpacing.gutterCard),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerLowest,
+          borderRadius: TastyRadii.xxlRadius,
+          border: Border.all(color: scheme.outlineVariant),
+        ),
+        child: Column(
+          children: [
+            Icon(icon, size: 32, color: scheme.primary),
+            const SizedBox(height: TastySpacing.stackSm),
+            Text(headline, style: text.titleMedium, textAlign: TextAlign.center),
+            const SizedBox(height: TastySpacing.stackSm),
+            Text(
+              detail,
+              style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              textAlign: TextAlign.center,
+            ),
+            if (action != null) ...[
+              const SizedBox(height: TastySpacing.stackMd),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: onAction,
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                  child: Text(action!),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

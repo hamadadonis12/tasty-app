@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '_fake_network_images.dart';
+import 'support/fake_backend.dart';
 
 /// Official partner branding: the logo files, the id → logo mapping, and the
 /// badge each restaurant card renders.
@@ -165,6 +166,11 @@ void main() {
       WidgetTester tester,
       Finder target,
     ) async {
+      // Home now shows the restaurants the backend says serve the chosen
+      // location, so there has to be a location and a backend to ask.
+      await guestBrowsingSession(FakeBackend());
+      addTearDown(teardownFakeBackend);
+
       await tester.binding.setSurfaceSize(const Size(390, 844));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await withFakeNetworkImages(() async {
@@ -224,8 +230,26 @@ void main() {
       await pumpHomeAndScrollTo(tester, badge);
 
       final badgeRect = tester.getRect(badge.first);
-      // The logo leads the row; the price tier closes it, further right.
-      final priceRect = tester.getRect(find.text('\$\$').first);
+
+      /*
+       * The price tier on the same card as that badge.
+       *
+       * Not simply the first one on screen: the list is ordered by the
+       * backend now - promoted storefronts lead - so the first "$$" belongs
+       * to whichever card happens to be top, and comparing it against another
+       * card's badge measures nothing.
+       */
+      final prices = find.text('\$\$').evaluate().toList();
+      expect(prices, isNotEmpty, reason: 'no price tier rendered');
+
+      final priceRect = prices
+          .map((e) => tester.getRect(find.byWidget(e.widget)))
+          .reduce(
+            (a, b) => (a.center.dy - badgeRect.center.dy).abs() <
+                    (b.center.dy - badgeRect.center.dy).abs()
+                ? a
+                : b,
+          );
       expect(badgeRect.overlaps(priceRect), isFalse);
       expect(
         priceRect.left,

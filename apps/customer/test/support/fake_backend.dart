@@ -99,11 +99,33 @@ class FakeBackend {
         branchId: 'branch-shawar',
         slug: 'shawarmama',
         name: "Shawar'Mama",
-        branchName: 'Gombe',
+        branchName: 'Bandal',
         isOpen: true,
         orderable: true,
         promoted: true,
         etaMinutes: 30,
+      ),
+      ServiceableRestaurant(
+        id: 'r-nice',
+        branchId: 'branch-nice',
+        slug: 'nice-cream',
+        name: "N'ice Cream",
+        branchName: 'Gombe',
+        isOpen: true,
+        orderable: true,
+        promoted: false,
+        etaMinutes: 20,
+      ),
+      ServiceableRestaurant(
+        id: 'r-sarayi',
+        branchId: 'branch-sarayi',
+        slug: 'chocolate-sarayi',
+        name: 'Chocolate Sarayi',
+        branchName: 'Ngaliema',
+        isOpen: true,
+        orderable: true,
+        promoted: false,
+        etaMinutes: 35,
       ),
     ];
   }
@@ -403,6 +425,12 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
     required double lng,
   }) async {
     backend.calls.add('menu');
+
+    final failure = backend.nextFailure;
+    if (failure != null) {
+      backend.nextFailure = null;
+      return Failure(failure);
+    }
 
     return Success(
       BranchMenu(
@@ -716,6 +744,23 @@ Future<CustomerSession> signedInSession(
 
   final session = installFakeBackend(backend, signedIn: true, location: location);
   await session.bootstrap();
+
+  // Bootstrap kicks discovery off without awaiting it; screens that render the
+  // restaurant list need it to have landed.
+  await session.refreshDiscovery();
+
+  return session;
+}
+
+/// A guest who has chosen a location, so Home has a list to render.
+Future<CustomerSession> guestBrowsingSession(
+  FakeBackend backend, {
+  double lat = -4.3167,
+  double lng = 15.3000,
+}) async {
+  final session = installFakeBackend(backend);
+  await session.bootstrap();
+  await session.useTemporaryPoint(lat: lat, lng: lng, label: 'Gombe');
 
   return session;
 }
