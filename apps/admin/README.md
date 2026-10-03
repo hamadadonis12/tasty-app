@@ -1,36 +1,76 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Admin console
 
-## Getting Started
+What TastyLife operations uses to run the platform: what is happening now,
+which deliveries are not moving, who may drive, which restaurants take orders,
+what is promoted, and who did all of it.
 
-First, run the development server:
+Every figure and every button here is the backend's. There is no seeded data in
+this app, nothing is recomputed in the browser, and a call that fails says so
+instead of rendering a plausible zero — on this page a zero and an unreachable
+API look identical, and only one of them is worth waking somebody up for.
+
+## Running it
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env.local      # point TASTYLIFE_API_URL at your API
+pnpm install
+pnpm dev                        # http://127.0.0.1:3002
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The API must be served with FFI enabled, because dispatch uses the H3 library:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+cd ../api && php -d ffi.enable=1 artisan serve
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Sign in with the demo administrator from `php artisan db:seed --class=DemoSeeder`:
+`admin@tastylife.test`, with the password the seeder prints.
 
-## Learn More
+## Pages
 
-To learn more about Next.js, take a look at the following resources:
+| Route | What it is |
+| --- | --- |
+| `/login` | Email and password, exchanged for a session the browser cannot read |
+| `/` | Orders, dispatch health, drivers, restaurants, promotions, payouts |
+| `/deliveries` | Every delivery, filterable, including the ones that have stopped moving |
+| `/deliveries/[id]` | One delivery: stages, timing, dispatch geography, cancel and reassign |
+| `/drivers` | The roster, KYC state, and live reported positions |
+| `/drivers/[id]` | One driver: vehicles, verification history, and the decision form |
+| `/restaurants` | Every restaurant and whether it is taking orders |
+| `/restaurants/[id]` | Branches, people, status changes, and adding an owner |
+| `/promotions` | What is promoted on Explore, and placing something new |
+| `/audit` | Who did what, filterable by action prefix |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## What this console cannot see
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+A delivery's page shows who is carrying it and whether it is stuck. It does not
+show the customer's address and it does not show the handover code, because the
+API does not return either to an administrator. An endpoint that did would make
+every console session a way to collect somebody else's order. The audit trail
+records that a code was issued, never its digits.
 
-## Deploy on Vercel
+## How the session works
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Signing in posts to the API and keeps the returned token in an httpOnly,
+SameSite=Lax cookie (`tastylife_admin_session`), read only in server components
+and server actions. It expires after four hours rather than the owner portal's
+twelve: this token can suspend a restaurant and cancel a delivery already on
+the road, and an unattended machine should stop being signed in sooner.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Every destructive action takes a mandatory reason and is recorded against the
+administrator's name. The buttons offered are only the transitions the backend
+will accept — `src/lib/rules.ts` holds those rules, and its tests are what keeps
+them in step.
+
+## Checks
+
+```bash
+pnpm lint
+pnpm typecheck
+pnpm test        # the pure rules: intervention, promotion states, reasons, money
+pnpm build
+```
+
+The pages are verified against a running API, by signing in through the form in
+a real browser and clicking the buttons — see `scripts/demo/`. A mocked page
+would prove only that the mock renders.

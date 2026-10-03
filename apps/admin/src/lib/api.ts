@@ -1,0 +1,134 @@
+import { cookies } from "next/headers";
+
+import { ApiError, type ApiErrorCode } from "./errors";
+
+/**
+ * The one place this portal talks to TastyLife.
+ *
+ * Every call runs on the server, with the session token read from an
+ * httpOnly cookie the browser's JavaScript cannot touch. That matters more
+ * here than anywhere else in TastyLife: this token can suspend a restaurant,
+ * reject a driver's livelihood and cancel a delivery in flight, so it is never
+ * put somewhere a script on the page could read it.
+ */
+export const API_BASE_URL =
+  process.env.TASTYLIFE_API_URL ?? "http://127.0.0.1:8000/api/v1";
+
+export const SESSION_COOKIE = "tastylife_admin_session";
+
+export { ApiError, type ApiErrorCode } from "./errors";
+export { ago, money, shortDateTime, shortTime } from "./format";
+
+export async function sessionToken(): Promise<string | undefined> {
+  const store = await cookies();
+  return store.get(SESSION_COOKIE)?.value;
+}
+
+type RequestOptions = {
+  method?: string;
+  body?: unknown;
+  token?: string;
+  /** Makes a write safe to retry. */
+  idempotencyKey?: string;
+  /** Seconds to cache. Omitted means never. */
+  revalidate?: number;
+};
+
+/**
+ * Call the API and return `data`, or throw an {@link ApiError}.
+ *
+ * Throwing rather than returning a union keeps every page honest: a caller
+ * cannot render a value it never received, and a failure that is not handled
+ * surfaces as an error boundary rather than as an empty table that looks like
+ * "no orders today".
+ */
+export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const token = options.token ?? (await sessionToken());
+
+  let response: Response;
+
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      method: options.method ?? "GET",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(options.idempotencyKey ? { "Idempotency-Key": options.idempotencyKey } : {}),
+      },
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      cache: options.revalidate === undefined ? "no-store" : undefined,
+      next: options.revalidate === undefined ? undefined : { revalidate: options.revalidate },
+    });
+  } catch {
+    // No route to the API at all. Distinguished from a refusal, because the
+    // fix is different: start the backend, rather than check a permission.
+    throw new ApiError(
+      "NETWORK_UNAVAILABLE",
+      `Could not reach the TastyLife API at ${API_BASE_URL}. Is it running?`,
+      0,
+    );
+  }
+
+  const text = await response.text();
+  let payload: Record<string, unknown> = {};
+
+  if (text.length > 0) {
+    try {
+      payload = JSON.parse(text) as Record<string, unknown>;
+    } catch {
+      payload = {};
+    }
+  }
+
+  if (response.ok) {
+    return (payload.data ?? null) as T;
+  }
+
+  const error = (payload.error ?? {}) as Record<string, unknown>;
+
+  throw new ApiError(
+    (error.code as ApiErrorCode) ?? "UNKNOWN",
+    (error.message as string) ?? "Something went wrong. Please try again.",
+    response.status,
+    (error.details as Record<string, unknown>) ?? {},
+  );
+}
+
+/** A paginated list, with the cursor the backend returned in `meta`. */
+export async function apiPage<T>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<{ items: T[]; page: number; perPage: number; total: number | null }> {
+  const token = options.token ?? (await sessionToken());
+
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method: options.method ?? "GET",
+    headers: {
+      Accept: "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    cache: "no-store",
+  });
+
+  const payload = (await response.json()) as Record<string, unknown>;
+
+  if (!response.ok) {
+    const error = (payload.error ?? {}) as Record<string, unknown>;
+    throw new ApiError(
+      (error.code as ApiErrorCode) ?? "UNKNOWN",
+      (error.message as string) ?? "Something went wrong.",
+      response.status,
+      (error.details as Record<string, unknown>) ?? {},
+    );
+  }
+
+  const meta = (payload.meta ?? {}) as Record<string, unknown>;
+
+  return {
+    items: (payload.data ?? []) as T[],
+    page: (meta.page as number) ?? 1,
+    perPage: (meta.per_page as number) ?? 20,
+    total: (meta.total as number | null) ?? null,
+  };
+}
