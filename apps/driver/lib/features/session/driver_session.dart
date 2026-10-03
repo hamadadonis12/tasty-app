@@ -128,6 +128,12 @@ class DriverSession extends ChangeNotifier {
 
   bool get isUsingSimulatedLocation => _location?.position?.isSimulated ?? false;
 
+  /// Whether the heartbeat that keeps the driver dispatchable is running.
+  ///
+  /// Exposed so a test can hold this app to its promise that handing the
+  /// driving over to Google Maps does not quietly end TastyLife's tracking.
+  bool get isReportingLocation => _locationTimer != null;
+
   // ---------------------------------------------------------------- session --
 
   /// Try to pick up an existing session on launch.
@@ -455,9 +461,24 @@ class DriverSession extends ChangeNotifier {
   }
 
   /// Refetch after a disconnection, whatever happened while we were away.
+  ///
+  /// Also sends a position, and re-arms the heartbeat.
+  ///
+  /// Both matter after the driver has been in Google Maps. Neither platform
+  /// runs this isolate's timers while the app is suspended, so an online
+  /// driver can come back with a location the server considers stale - and a
+  /// stale driver is skipped by dispatch, which looks like the app being
+  /// broken rather than the phone having been asleep. Waiting out the next
+  /// interval would leave that gap open for as long as the interval is.
   Future<void> reconnect() async {
     await _refreshAuthoritativeState();
     _startPolling();
+
+    if (_authState == AuthState.signedIn && isOnline) {
+      _updateLocationReporting(true);
+      await _captureLocation();
+      notifyListeners();
+    }
   }
 
   void _startPolling() {

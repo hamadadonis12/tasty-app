@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../domain/models/delivery_models.dart';
 import '../../domain/models/driver_models.dart';
+import '../../services/navigation_handoff.dart';
 import '../../services/realtime_synchroniser.dart';
 import '../../ui/driver_ui.dart';
 import '../handover/handover_sheet.dart';
@@ -16,13 +17,27 @@ import '../session/driver_session.dart';
 /// notion of "what comes next" that could disagree with the backend after a
 /// cancellation or a reassignment.
 class DeliveryScreen extends StatelessWidget {
-  const DeliveryScreen({super.key, required this.delivery});
+  const DeliveryScreen({
+    super.key,
+    required this.delivery,
+    this.navigation = const NavigationHandoff(),
+  });
 
   final ActiveDelivery delivery;
+
+  /// Injectable so a test can check which coordinates are handed over without
+  /// a platform channel to open them with.
+  final NavigationHandoff navigation;
 
   @override
   Widget build(BuildContext context) {
     final session = context.watch<DriverSession>();
+
+    // Navigation sits beside the address it opens, inside the scrolling list:
+    // the restaurant until the order is collected, the customer afterwards.
+    // The pinned bar below keeps its single stage action, and stays a fixed
+    // height however large the driver has set their text.
+    final leg = navigationTargetFor(delivery)?.leg;
 
     return PopScope(
       // Back must not drop a driver out of an active delivery mid-write.
@@ -94,8 +109,18 @@ class DeliveryScreen extends StatelessWidget {
                       ],
                     ),
 
+                    if (leg == NavigationLeg.toRestaurant) ...[
+                      const SizedBox(height: 10),
+                      _NavigateAction(delivery: delivery, navigation: navigation),
+                    ],
+
                     const SizedBox(height: 14),
                     _DropoffCard(delivery: delivery),
+
+                    if (leg == NavigationLeg.toCustomer) ...[
+                      const SizedBox(height: 10),
+                      _NavigateAction(delivery: delivery, navigation: navigation),
+                    ],
 
                     if (delivery.orderLines.isNotEmpty) ...[
                       const SizedBox(height: 14),
@@ -127,7 +152,11 @@ class DeliveryScreen extends StatelessWidget {
                 ),
               ),
 
-              _StageAction(delivery: delivery, session: session),
+              _StageAction(
+                delivery: delivery,
+                session: session,
+                navigation: navigation,
+              ),
             ],
           ),
         ),
@@ -247,10 +276,15 @@ class _DropoffCard extends StatelessWidget {
 /// verified customer code can complete a delivery. There is no button
 /// anywhere that marks one delivered.
 class _StageAction extends StatelessWidget {
-  const _StageAction({required this.delivery, required this.session});
+  const _StageAction({
+    required this.delivery,
+    required this.session,
+    required this.navigation,
+  });
 
   final ActiveDelivery delivery;
   final DriverSession session;
+  final NavigationHandoff navigation;
 
   @override
   Widget build(BuildContext context) {
@@ -340,6 +374,73 @@ class _Card extends StatelessWidget {
           const SizedBox(height: 6),
           ...children,
         ],
+      ),
+    );
+  }
+}
+
+/// Handing the driving over, without handing the delivery over.
+///
+/// The destination follows the stage: the restaurant until the order is
+/// collected, the customer afterwards. Both come from [navigationTargetFor],
+/// so this button cannot point at an address the backend has not released.
+class _NavigateAction extends StatelessWidget {
+  const _NavigateAction({required this.delivery, required this.navigation});
+
+  final ActiveDelivery delivery;
+  final NavigationHandoff navigation;
+
+  @override
+  Widget build(BuildContext context) {
+    final target = navigationTargetFor(delivery);
+
+    // No coordinates means nowhere to send anyone. A button that opens Google
+    // Maps on nothing wastes a stop at the roadside.
+    if (target == null) return const SizedBox.shrink();
+
+    final isPickup = target.leg == NavigationLeg.toRestaurant;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const SizedBox(height: 4),
+        DriverSecondaryAction(
+          key: const Key('delivery-navigate'),
+          label: isPickup
+              ? 'Open the restaurant in Google Maps'
+              : 'Open the customer in Google Maps',
+          onPressed: () => _open(context),
+        ),
+        const Padding(
+          padding: EdgeInsets.fromLTRB(4, 0, 4, 2),
+          child: Text(
+            NavigationHandoff.backgroundLimitation,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 11,
+              color: TastyColors.brandMute,
+              height: 1.35,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _open(BuildContext context) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final result = await navigation.start(delivery);
+
+    if (result.opened || messenger == null) return;
+
+    // Say what failed. A silent button leaves a driver tapping it in traffic.
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          result.outcome == NavigationHandoffOutcome.noDestination
+              ? 'There is no map location for this stop yet.'
+              : 'Google Maps could not be opened on this phone.',
+        ),
       ),
     );
   }
