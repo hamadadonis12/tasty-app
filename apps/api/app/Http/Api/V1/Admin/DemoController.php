@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Api\V1\Admin;
 
 use App\Application\Audit\AuditLogger;
+use App\Application\Dispatch\DispatchService;
 use App\Application\Handover\HandoverService;
 use App\Domain\Accounts\Permission;
 use App\Domain\Shared\ErrorCode;
@@ -12,6 +13,7 @@ use App\Domain\Shared\Exceptions\DomainException;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Delivery;
+use App\Models\Order;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -41,8 +43,41 @@ final class DemoController extends Controller
 {
     public function __construct(
         private readonly HandoverService $handover,
+        private readonly DispatchService $dispatch,
         private readonly AuditLogger $audit,
     ) {}
+
+    /**
+     * Run dispatch for an order, from a demo harness that cannot reach a
+     * terminal.
+     *
+     * `php artisan demo:dispatch` does the same thing and is what a human
+     * uses. This exists because the acceptance pass drives the journey from
+     * inside the app on a simulator, which cannot start a process - so
+     * without it the one step between "ready" and "a driver has an offer"
+     * could not be exercised against the real H3 dispatch at all.
+     *
+     * It runs the same DispatchService the rest of the system runs. There is
+     * no shortcut here: a driver who is not eligible still receives nothing.
+     * The four guards on handoverCode() apply unchanged.
+     */
+    public function dispatchOrder(Request $request, string $order): JsonResponse
+    {
+        $this->guard($request);
+
+        $model = Order::where('public_id', $order)
+            ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+
+        $delivery = $this->dispatch->dispatch($model);
+
+        $this->audit->record('demo.dispatch', subject: $delivery, actor: $request->user());
+
+        return ApiResponse::data([
+            'delivery_id' => $delivery->public_id,
+            'stage' => $delivery->stage->value,
+            'offers' => $delivery->offers()->count(),
+        ], status: 201);
+    }
 
     public function handoverCode(Request $request, string $delivery): JsonResponse
     {

@@ -10,6 +10,7 @@ use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\EnforcesIdempotency;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\ResolvesDriver;
+use App\Http\Middleware\ResolvesOptionalCustomer;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -45,6 +46,9 @@ return Application::configure(basePath: dirname(__DIR__))
             'active' => EnsureAccountIsActive::class,
             'driver' => ResolvesDriver::class,
             'idempotency' => EnforcesIdempotency::class,
+            // Honours a bearer token on an endpoint that does not require
+            // one, so a guest route can still answer a signed-in customer.
+            'optional-customer' => ResolvesOptionalCustomer::class,
             'permission' => PermissionMiddleware::class,
             'role' => RoleMiddleware::class,
         ]);

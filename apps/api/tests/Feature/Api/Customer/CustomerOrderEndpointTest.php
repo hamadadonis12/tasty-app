@@ -239,6 +239,48 @@ final class CustomerOrderEndpointTest extends TestCase
     }
 
     #[Test]
+    public function a_signed_in_customer_can_price_against_their_saved_address(): void
+    {
+        /*
+         * The bug this covers: cart pricing is a public route, so nothing
+         * resolved the guard - and a perfectly good bearer token looked like
+         * no token at all. A signed-in customer asking to price against their
+         * own saved address was told to sign in.
+         */
+        $response = $this->postJson('/api/v1/customer/cart/validate', [
+            'branch_id' => $this->branch->public_id,
+            'address_id' => $this->addressId,
+            'lines' => $this->cart(),
+        ], $this->headers())->assertOk();
+
+        $this->assertSame(850000, $response->json('data.subtotal_centimes'));
+    }
+
+    #[Test]
+    public function pricing_against_an_address_still_needs_an_account(): void
+    {
+        // A guest naming an address id has no addresses to name.
+        $this->postJson('/api/v1/customer/cart/validate', [
+            'branch_id' => $this->branch->public_id,
+            'address_id' => $this->addressId,
+            'lines' => $this->cart(),
+        ])->assertStatus(401);
+    }
+
+    #[Test]
+    public function another_customer_cannot_price_against_someone_elses_address(): void
+    {
+        [, $otherToken] = $this->register('+243850000002', 'b@example.test');
+
+        // Indistinguishable from an address that does not exist.
+        $this->postJson('/api/v1/customer/cart/validate', [
+            'branch_id' => $this->branch->public_id,
+            'address_id' => $this->addressId,
+            'lines' => $this->cart(),
+        ], $this->headers($otherToken))->assertStatus(404);
+    }
+
+    #[Test]
     public function a_cart_must_have_a_branch_and_at_least_one_line(): void
     {
         $this->postJson('/api/v1/customer/cart/validate', [

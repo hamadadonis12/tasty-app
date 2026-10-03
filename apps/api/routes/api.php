@@ -79,7 +79,11 @@ Route::prefix('customer')->name('customer.')->group(function (): void {
      * already knows - and it writes nothing.
      */
     Route::post('cart/validate', [CustomerOrderController::class, 'validateCart'])
-        ->middleware('throttle:cart')->name('cart.validate');
+        // Open to guests, and better for a customer who has signed in: with a
+        // token it can price against one of their saved addresses. Without
+        // `optional-customer` the guard is never resolved on a public route,
+        // so a perfectly good token looked like no token at all.
+        ->middleware(['throttle:cart', 'optional-customer'])->name('cart.validate');
 });
 
 Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
@@ -343,6 +347,18 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         if (app()->environment(['local', 'testing']) && config('demo.endpoints_enabled')) {
             Route::get('demo/handover-code/{delivery}', [AdminDemoController::class, 'handoverCode'])
                 ->whereUuid('delivery')->name('demo.handover-code');
+
+            /*
+             * Run dispatch for an order, for a harness with no terminal.
+             *
+             * `php artisan demo:dispatch` is the same thing for a human. The
+             * acceptance pass drives the journey from inside the app on a
+             * simulator, which cannot start a process - so without this the
+             * step between "ready" and "a driver has an offer" could not be
+             * exercised against real dispatch at all.
+             */
+            Route::post('demo/dispatch/{order}', [AdminDemoController::class, 'dispatchOrder'])
+                ->whereUuid('order')->name('demo.dispatch');
         }
     });
 });
