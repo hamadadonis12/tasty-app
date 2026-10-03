@@ -8,6 +8,7 @@ use App\Http\Api\V1\Admin\DeliveryController as AdminDeliveryController;
 use App\Http\Api\V1\Admin\DemoController as AdminDemoController;
 use App\Http\Api\V1\Admin\DriverController as AdminDriverController;
 use App\Http\Api\V1\Admin\DriverLocationController as AdminDriverLocationController;
+use App\Http\Api\V1\Admin\OrderController as AdminOrderController;
 use App\Http\Api\V1\Admin\PromotionController as AdminPromotionController;
 use App\Http\Api\V1\Admin\RestaurantController as AdminRestaurantController;
 use App\Http\Api\V1\Auth\LoginController;
@@ -310,6 +311,18 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->name('drivers.live-locations');
         Route::get('drivers/{driver}/location', [AdminDriverLocationController::class, 'show'])
             ->whereUuid('driver')->name('drivers.location');
+
+        /*
+         * Orders the kitchen has finished that nobody is carrying.
+         *
+         * Dispatch does not run on its own when an order is marked ready, so
+         * without this queue a finished order is invisible to operations:
+         * there is no delivery row for the deliveries list to show.
+         */
+        Route::get('orders/awaiting-dispatch', [AdminOrderController::class, 'awaitingDispatch'])
+            ->name('orders.awaiting-dispatch');
+        Route::post('orders/{order}/dispatch', [AdminOrderController::class, 'dispatchOrder'])
+            ->whereUuid('order')->name('orders.dispatch');
 
         Route::get('deliveries', [AdminDeliveryController::class, 'index'])->name('deliveries.index');
         Route::get('deliveries/{delivery}', [AdminDeliveryController::class, 'show'])

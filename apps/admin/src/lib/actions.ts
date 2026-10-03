@@ -238,3 +238,58 @@ export async function createPromotion(
 
   return { ok: true, message: "Promotion created." };
 }
+
+/**
+ * Send a finished order out to drivers.
+ *
+ * Dispatch does not start on its own when a kitchen marks an order ready, so
+ * this is a real operator action rather than a convenience: without it a
+ * finished order waits on a counter and nothing in the platform says so.
+ */
+export async function dispatchOrder(
+  _state: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  const order = String(formData.get("order") ?? "");
+  const reference = String(formData.get("reference") ?? "this order");
+
+  if (order === "") return { ok: false, message: "No order to dispatch." };
+
+  let offers: number;
+
+  try {
+    const result = await api<{ offers: number }>(`/admin/orders/${order}/dispatch`, {
+      method: "POST",
+    });
+
+    offers = result.offers;
+  } catch (error) {
+    return failure(error, "Could not dispatch that order.");
+  }
+
+  /*
+   * Zero offers is not a failure, it is the answer: dispatch ran and found
+   * nobody. Saying "dispatched" there would send an operator away satisfied
+   * while the order sat exactly where it was.
+   *
+   * And nothing is revalidated in that case, deliberately. Revalidating
+   * re-renders the page, which replaces this component and takes the message
+   * with it - fine when the row itself disappears and that is the
+   * confirmation, and exactly wrong when the row stays and the only sign that
+   * anything happened was the sentence explaining why it did not work.
+   */
+  if (offers === 0) {
+    return {
+      ok: false,
+      message: `Dispatch ran for ${reference} and found no driver to offer it to. Check who is online with a position fresh enough for dispatch.`,
+    };
+  }
+
+  revalidatePath("/deliveries");
+  revalidatePath("/");
+
+  return {
+    ok: true,
+    message: `${reference} offered to ${offers} driver${offers === 1 ? "" : "s"}.`,
+  };
+}

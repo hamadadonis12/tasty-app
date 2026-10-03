@@ -75,6 +75,18 @@ export type Delivery = DeliveryRow & {
   handover?: { required: boolean; attempts_remaining: number; locked: boolean };
 };
 
+/** A finished order that no driver is carrying yet. */
+export type AwaitingDispatch = {
+  id: string;
+  reference: string;
+  status: string;
+  restaurant: string | null;
+  branch: string | null;
+  total_centimes: number;
+  placed_at: string | null;
+  ready_for_seconds: number | null;
+};
+
 export type KycStatus = "pending" | "approved" | "rejected" | "suspended";
 
 export type DriverRow = {

@@ -11767,6 +11767,177 @@
                 }
             }
         },
+        "/admin/orders/awaiting-dispatch": {
+            "get": {
+                "operationId": "admin.orders.awaiting-dispatch",
+                "summary": "Orders the kitchen has finished that no driver is carrying",
+                "tags": [
+                    "Order"
+                ],
+                "parameters": [
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "string"
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "array",
+                                            "items": {}
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/admin/orders/{order}/dispatch": {
+            "post": {
+                "operationId": "admin.orders.dispatch",
+                "description": "An intervention, not a routine write: it is what an operator does when\nan order has been sitting ready. Dispatch itself decides who is offered\nit and in what order - this only starts it.",
+                "summary": "Send a ready order out to drivers",
+                "tags": [
+                    "Order"
+                ],
+                "parameters": [
+                    {
+                        "name": "order",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "delivery_id": {
+                                                                    "type": "string"
+                                                                },
+                                                                "stage": {
+                                                                    "type": "string"
+                                                                },
+                                                                "stage_label": {
+                                                                    "type": "string",
+                                                                    "enum": [
+                                                                        "Offline",
+                                                                        "Waiting for an order",
+                                                                        "New order offered",
+                                                                        "Order assigned",
+                                                                        "Heading to the restaurant",
+                                                                        "At the restaurant",
+                                                                        "Order collected",
+                                                                        "Heading to the customer",
+                                                                        "At the customer",
+                                                                        "Confirming handover",
+                                                                        "Delivered",
+                                                                        "Cancelled",
+                                                                        "Reassigned"
+                                                                    ]
+                                                                },
+                                                                "offers": {
+                                                                    "type": "integer",
+                                                                    "minimum": 0
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "delivery_id",
+                                                                "stage",
+                                                                "stage_label",
+                                                                "offers"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/admin/promotions": {
             "get": {
                 "operationId": "admin.promotions.index",

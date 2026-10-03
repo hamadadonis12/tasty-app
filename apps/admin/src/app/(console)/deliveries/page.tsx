@@ -1,9 +1,10 @@
 import Link from "next/link";
 
+import { DispatchButton } from "@/components/dispatch-button";
 import { Card, Empty, LoadFailure, Pill, Table } from "@/components/ui";
 import { ApiError, apiPage, money, shortDateTime } from "@/lib/api";
 import { stageTone } from "@/lib/rules";
-import type { DeliveryRow } from "@/lib/types";
+import type { AwaitingDispatch, DeliveryRow } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -50,6 +51,18 @@ export default async function DeliveriesPage({
     );
   }
 
+  /*
+   * A separate call and a separate failure. These orders have no delivery row
+   * at all, so the list below cannot show them however it is filtered - and
+   * they are the ones with a customer actually waiting.
+   */
+  let waiting: AwaitingDispatch[] | null = null;
+  try {
+    waiting = (await apiPage<AwaitingDispatch>("/admin/orders/awaiting-dispatch")).items;
+  } catch {
+    waiting = null;
+  }
+
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -58,6 +71,58 @@ export default async function DeliveriesPage({
           {total === null ? `${deliveries.length} shown` : `${total} in total`}
         </p>
       </div>
+
+      <Card title="Waiting for a driver">
+        {waiting === null ? (
+          <p className="text-sm text-black/60">
+            This queue could not be loaded. The delivery list below is unaffected.
+          </p>
+        ) : waiting.length === 0 ? (
+          <p className="text-sm text-black/60">
+            Nothing is sitting ready without a driver.
+          </p>
+        ) : (
+          <>
+            <p className="mb-3 text-sm text-black/60">
+              The kitchen has finished these and no driver is carrying them. Dispatch does not
+              start on its own, so they stay here until somebody sends them out.
+            </p>
+
+            <Table
+              head={
+                <tr>
+                  <th className="py-2 pr-3">Order</th>
+                  <th className="py-2 pr-3">Restaurant</th>
+                  <th className="py-2 pr-3">Total</th>
+                  <th className="py-2 pr-3">Ready for</th>
+                  <th className="py-2 pr-3">Send it out</th>
+                </tr>
+              }
+            >
+              {waiting.map((order) => (
+                <tr key={order.id} className="align-top">
+                  <td className="py-2 pr-3 font-medium">{order.reference}</td>
+                  <td className="py-2 pr-3">
+                    {order.restaurant ?? "—"}
+                    {order.branch && (
+                      <span className="block text-xs text-black/50">{order.branch}</span>
+                    )}
+                  </td>
+                  <td className="py-2 pr-3 tabular-nums">{money(order.total_centimes)}</td>
+                  <td className="py-2 pr-3 text-black/60">
+                    {order.ready_for_seconds === null
+                      ? "—"
+                      : `${Math.max(0, Math.round(order.ready_for_seconds / 60))} min`}
+                  </td>
+                  <td className="py-2 pr-3">
+                    <DispatchButton orderId={order.id} reference={order.reference} />
+                  </td>
+                </tr>
+              ))}
+            </Table>
+          </>
+        )}
+      </Card>
 
       <Card>
         <div className="flex flex-wrap gap-2 text-sm">
