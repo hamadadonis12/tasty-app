@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../../api/api_error.dart';
@@ -64,7 +66,7 @@ class RewardsController extends ChangeNotifier {
     if (isGuest) {
       _balance = null;
       _entries.clear();
-      notifyListeners();
+      scheduleMicrotask(notifyListeners);
       return;
     }
 
@@ -77,7 +79,16 @@ class RewardsController extends ChangeNotifier {
 
     _loading = true;
     _failure = null;
-    notifyListeners();
+
+    /*
+     * Announced after the current frame, not during it.
+     *
+     * The screen asks for this from initState, which runs inside build - and
+     * telling a widget that is currently building that it needs to build again
+     * throws. Everything after the await is already outside the frame, so only
+     * this first notification needs deferring.
+     */
+    scheduleMicrotask(notifyListeners);
 
     final balance = await _session.loyalty.balance();
     final ledger = await _session.loyalty.ledger(page: _page + 1);

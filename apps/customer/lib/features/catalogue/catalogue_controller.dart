@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../../api/api_error.dart';
@@ -117,7 +119,16 @@ class CatalogueController extends ChangeNotifier {
 
     _loading.add(branchId);
     _menuFailures.remove(branchId);
-    notifyListeners();
+
+    /*
+     * Announced after the current frame, not during it.
+     *
+     * A screen asks for its menu from initState, which runs inside build - and
+     * telling a widget that is currently building that it needs to build again
+     * throws. Everything after the await is already outside the frame, so only
+     * this first notification needs deferring.
+     */
+    scheduleMicrotask(notifyListeners);
 
     final result = await _session.discovery.menu(
       branchId: branchId,

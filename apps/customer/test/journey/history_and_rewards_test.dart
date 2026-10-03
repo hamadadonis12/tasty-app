@@ -59,6 +59,59 @@ void main() {
     });
   });
 
+  group('loading from a screen', () {
+    test('neither controller notifies its listeners mid-build', () async {
+      /*
+       * The screens ask for this from initState, which runs inside build. A
+       * listener told to rebuild during build throws - which is how this was
+       * found, twice, on a simulator against the live backend.
+       */
+      session = await signedInSession(backend);
+
+      final orders = OrdersController(session: session);
+      final rewards = RewardsController(session: session);
+      addTearDown(rewards.dispose);
+
+      var ordersNotifiedSynchronously = false;
+      var rewardsNotifiedSynchronously = false;
+      var inBuild = true;
+
+      orders.addListener(() {
+        if (inBuild) ordersNotifiedSynchronously = true;
+      });
+      rewards.addListener(() {
+        if (inBuild) rewardsNotifiedSynchronously = true;
+      });
+
+      final pending = [orders.load(), rewards.load()];
+      inBuild = false;
+
+      expect(ordersNotifiedSynchronously, isFalse, reason: 'OrdersController');
+      expect(rewardsNotifiedSynchronously, isFalse, reason: 'RewardsController');
+
+      await Future.wait(pending);
+    });
+
+    test('a guest load does not notify mid-build either', () async {
+      session = installFakeBackend(backend);
+      await session.bootstrap();
+
+      final orders = OrdersController(session: session);
+      var notified = false;
+      var inBuild = true;
+
+      orders.addListener(() {
+        if (inBuild) notified = true;
+      });
+
+      final pending = orders.load();
+      inBuild = false;
+
+      expect(notified, isFalse);
+      await pending;
+    });
+  });
+
   group('history', () {
     setUp(() async {
       session = await signedInSession(backend);

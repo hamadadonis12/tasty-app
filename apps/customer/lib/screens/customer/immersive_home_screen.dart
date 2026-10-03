@@ -133,20 +133,46 @@ class ImmersiveHomeScreen extends StatelessWidget {
           const SliverToBoxAdapter(
             child: SizedBox(height: TastySpacing.sectionGap),
           ),
+          /*
+           * "Order Again" is a claim about what this person has ordered.
+           *
+           * It used to render a seeded dish for everybody, including a guest
+           * who has never placed an order - a stranger's past order presented
+           * as theirs, with a Reorder button beside it. It now appears only
+           * when the backend says this customer has a past order.
+           */
           SliverToBoxAdapter(
-            child: _SectionHeader(
-              title: 'Order Again',
-              onSeeAll: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const ExploreCategoriesScreen(),
-                ),
-              ),
+            child: ListenableBuilder(
+              listenable: Listenable.merge([
+                CustomerServices.instance.session,
+                CustomerServices.instance.orders,
+              ]),
+              builder: (context, _) {
+                final previous = CustomerServices.instance.orders.past;
+
+                if (!CustomerServices.instance.session.isAuthenticated ||
+                    previous.isEmpty) {
+                  return const SizedBox.shrink();
+                }
+
+                return Column(
+                  children: [
+                    _SectionHeader(
+                      title: 'Order Again',
+                      onSeeAll: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const ExploreCategoriesScreen(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: TastySpacing.stackMd),
+                    const _OrderAgainRow(),
+                    const SizedBox(height: TastySpacing.sectionGap),
+                  ],
+                );
+              },
             ),
           ),
-          const SliverToBoxAdapter(
-            child: SizedBox(height: TastySpacing.stackMd),
-          ),
-          const SliverToBoxAdapter(child: _OrderAgainRow()),
           const SliverToBoxAdapter(
             child: SizedBox(height: TastySpacing.sectionGap),
           ),

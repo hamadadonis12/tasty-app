@@ -2,6 +2,7 @@ import 'package:customer/api/api_error.dart';
 import 'package:customer/features/session/customer_session.dart';
 import 'package:customer/main.dart';
 import 'package:customer/screens/customer/home_shell.dart';
+import 'package:customer/screens/customer/immersive_home_screen.dart';
 import 'package:customer/screens/customer/splash_screen_1.dart';
 import 'package:customer/services/location_provider.dart';
 import 'package:customer/state/app_state.dart';
@@ -104,6 +105,30 @@ void main() {
       expect(AppState.instance.addresses, isEmpty);
       expect(AppState.instance.name, isEmpty);
       expect(AppState.instance.memberTier, isNull);
+    });
+
+    testWidgets('Home shows no "Order Again" for somebody who has never '
+        'ordered', (tester) async {
+      final session = installFakeBackend(backend);
+      await session.bootstrap();
+      await session.useTemporaryPoint(lat: -4.3167, lng: 15.3, label: 'Gombe');
+
+      await tester.binding.setSurfaceSize(const Size(390, 2600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        const MaterialApp(home: ImmersiveHomeScreen(hideBottomNav: true)),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+
+      /*
+       * It used to render a seeded dish for everybody - a stranger's past
+       * order presented as theirs, with a Reorder button beside it. Found in
+       * a screenshot of the real app, on a guest Home.
+       */
+      expect(find.text('Order Again'), findsNothing);
+      expect(find.text('Reorder'), findsNothing);
     });
 
     test('the header invites a location instead of inventing an address', () async {

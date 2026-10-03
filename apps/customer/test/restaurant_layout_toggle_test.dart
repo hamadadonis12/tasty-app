@@ -143,6 +143,28 @@ void main() {
 
       for (final r in RestaurantCatalog.all) {
         final badge = badgeFor(r.id);
+
+        /*
+         * Scroll until the card is built.
+         *
+         * Home is a lazy list, so a storefront further down does not exist in
+         * the tree yet - and the distance to it changes whenever a section
+         * above it appears or disappears, which is how this broke when
+         * "Order Again" stopped being shown to guests.
+         */
+        final outer = tester.state<ScrollableState>(find.byType(Scrollable).first);
+
+        for (var i = 0; i < 40 && badge.evaluate().isEmpty; i++) {
+          final position = outer.position;
+          final next = (position.pixels + 320)
+              .clamp(position.minScrollExtent, position.maxScrollExtent);
+
+          if (next == position.pixels) break;
+
+          position.jumpTo(next);
+          await tester.pump();
+        }
+
         expect(
           badge,
           findsWidgets,

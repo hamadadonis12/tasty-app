@@ -72,6 +72,33 @@ void main() {
       expect(loaded.menu.first.image, contains('cheese-burger-ek'));
     });
 
+    test('asking for a menu from initState does not notify mid-build',
+        () async {
+      /*
+       * The restaurant screen asks for its menu from initState, which runs
+       * inside build. A listener told to rebuild during build throws - which
+       * is how this was found, on a simulator, against the live backend.
+       */
+      var notifiedSynchronously = false;
+      var inBuild = true;
+
+      catalogue.addListener(() {
+        if (inBuild) notifiedSynchronously = true;
+      });
+
+      final pending = catalogue.loadMenu('branch-burger');
+      inBuild = false;
+
+      expect(
+        notifiedSynchronously,
+        isFalse,
+        reason: 'loadMenu notified its listeners before returning',
+      );
+
+      await pending;
+      expect(catalogue.byBranchId('branch-burger')!.menu, isNotEmpty);
+    });
+
     test('a menu already loaded is not fetched twice', () async {
       await catalogue.loadMenu('branch-burger');
       final before = backend.calls.where((c) => c == 'menu').length;

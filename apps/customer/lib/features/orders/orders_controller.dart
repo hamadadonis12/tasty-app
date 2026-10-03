@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../../api/api_error.dart';
@@ -44,7 +46,7 @@ class OrdersController extends ChangeNotifier {
     if (isGuest) {
       _orders.clear();
       _total = null;
-      notifyListeners();
+      scheduleMicrotask(notifyListeners);
       return;
     }
 
@@ -57,7 +59,16 @@ class OrdersController extends ChangeNotifier {
 
     _loading = true;
     _failure = null;
-    notifyListeners();
+
+    /*
+     * Announced after the current frame, not during it.
+     *
+     * The screen asks for this from initState, which runs inside build - and
+     * telling a widget that is currently building that it needs to build again
+     * throws. Everything after the await is already outside the frame, so only
+     * this first notification needs deferring.
+     */
+    scheduleMicrotask(notifyListeners);
 
     final result = await _session.ordering.history(page: _page + 1);
 

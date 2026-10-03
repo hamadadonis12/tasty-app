@@ -1,5 +1,4 @@
 import 'package:customer/screens/customer/delivery_address_setup_screen.dart';
-import 'package:customer/state/app_state.dart';
 import 'package:customer/state/cart_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
