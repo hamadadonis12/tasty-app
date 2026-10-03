@@ -74,10 +74,23 @@ async function lineContaining(browser, needle) {
   return lines.sort((a, b) => b.length - a.length)[0].replace(/\s+/g, " ").trim();
 }
 
-/** The text under a heading, which is where a page keeps its substance. */
+/**
+ * The text under a heading, which is where a page keeps its substance.
+ *
+ * The *last* line that starts with the heading, not the first: every page
+ * carries the nav, so "Overview" matches the menu link before it matches the
+ * page's own title, and slicing from there captures the chrome instead of the
+ * content. Table heads are one tab-joined line, hence startsWith rather than
+ * equality.
+ */
 async function sectionAfter(browser, heading, lines = 8) {
   const text = (await browser.text()).split("\n").map((l) => l.trim());
-  const start = text.findIndex((l) => l.toLowerCase() === heading.toLowerCase());
+  const needle = heading.toLowerCase();
+
+  let start = -1;
+  text.forEach((line, index) => {
+    if (line.toLowerCase().startsWith(needle)) start = index;
+  });
 
   if (start === -1) return text.filter(Boolean).slice(0, lines).join(" · ");
 
