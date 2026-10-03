@@ -497,6 +497,10 @@ void main() {
     step('JOURNEY LOG:\n${log.join('\n')}');
     step('ORDER_REFERENCE=${order.reference}');
     step('ORDER_ID=${order.id}');
+    // So an orchestrator can continue the chain as this customer - the
+    // handover code belongs to them, and the honest way for a driver to get it
+    // is for the customer to read it out.
+    step('CUSTOMER_PHONE=$phone');
   }, timeout: const Timeout(Duration(minutes: 10)));
 }
 

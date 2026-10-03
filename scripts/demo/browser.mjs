@@ -168,12 +168,21 @@ export class Browser {
     await delay(settleMs);
   }
 
+  /**
+   * Wait for some text to appear on the page.
+   *
+   * Case-insensitive, because `innerText` returns text as CSS renders it: a
+   * label styled `text-transform: uppercase` reads back as DELIVERED however
+   * the markup spells it. Matching case there would make these waits fail for
+   * a reason that has nothing to do with whether the page works.
+   */
   async waitForText(text, timeoutMs = 15000) {
     const deadline = Date.now() + timeoutMs;
+    const needle = text.toLowerCase();
 
     while (Date.now() < deadline) {
       const found = await this.evaluate(
-        `document.body.innerText.includes(${JSON.stringify(text)})`,
+        `document.body.innerText.toLowerCase().includes(${JSON.stringify(needle)})`,
       );
       if (found) return true;
       await delay(200);

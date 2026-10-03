@@ -28,6 +28,22 @@ void main() {
   const driverPhone = String.fromEnvironment('DEMO_DRIVER', defaultValue: '+243900000001');
   const adminEmail = String.fromEnvironment('DEMO_ADMIN', defaultValue: 'admin@tastylife.test');
 
+  /*
+   * The customer's own session, when the harness has one.
+   *
+   * The handover code belongs to the customer: in life they read it out and
+   * the driver types it in. When the end-to-end chain runs, the order was
+   * placed by a real customer on a simulator and the code is fetched through
+   * the customer's own endpoint - which is both more honest than the
+   * administrator's demo endpoint and the only option, since that one answers
+   * for seeded TL-DEMO orders alone.
+   *
+   * Empty when this test is run on its own against the seeded order, which is
+   * what scripts/driver-integration.sh does.
+   */
+  const customerToken = String.fromEnvironment('CUSTOMER_TOKEN');
+  const customerOrderId = String.fromEnvironment('CUSTOMER_ORDER_ID');
+
   if (baseUrl.isEmpty) {
     test('skipped: no API_BASE_URL provided', () {}, skip: 'Run scripts/driver-integration.sh');
     return;
@@ -49,6 +65,26 @@ void main() {
   /// in local and testing. The Driver app has no route to this and a guard
   /// test fails if one ever appears - the whole point is that the device
   /// verifying the code is never told what it is.
+  /// The code as the customer reads it, from the customer's own endpoint.
+  Future<String> fetchHandoverCodeAsCustomer(String orderId) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/customer/orders/$orderId/handover-code'),
+      headers: {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $customerToken',
+      },
+    );
+
+    expect(
+      response.statusCode,
+      anyOf(200, 201),
+      reason: 'The customer could not read their own handover code: ${response.body}',
+    );
+
+    return jsonDecode(response.body)['data']['code'] as String;
+  }
+
   Future<String> fetchHandoverCodeAsAdmin(String deliveryId) async {
     final login = await http.post(
       Uri.parse('$baseUrl/auth/login'),
@@ -164,7 +200,13 @@ void main() {
     expect(illegal.failureOrNull?.code, ApiErrorCode.invalidStageTransition);
 
     // ---- handover ----------------------------------------------------------
-    final code = await fetchHandoverCodeAsAdmin(delivery.id);
+    // From the customer when the chain supplied their session, which is how a
+    // handover actually works; otherwise from the administrator's demo
+    // endpoint, which answers only for the seeded order this test uses when it
+    // is run on its own.
+    final code = customerToken.isEmpty
+        ? await fetchHandoverCodeAsAdmin(delivery.id)
+        : await fetchHandoverCodeAsCustomer(customerOrderId);
     expect(code, matches(RegExp(r'^\d{4}$')));
 
     // A wrong code is refused and counted.
@@ -201,8 +243,15 @@ void main() {
     expect(activity.valueOrNull!.delivery, isNull);
     expect(activity.valueOrNull!.stage, DeliveryStage.idle);
 
+    // The order this run actually delivered, not a fixed reference: the same
+    // test drives the seeded TL-DEMO01 on its own and a customer's new order
+    // when the end-to-end chain runs it.
     final history = await repository.history();
-    expect(history.valueOrNull!.map((e) => e.reference), contains('TL-DEMO01'));
+    expect(
+      history.valueOrNull!.map((e) => e.reference),
+      contains(offer.orderReference),
+      reason: 'The delivery just completed is missing from the driver\'s history.',
+    );
   });
 
   test('a second driver cannot take an offer that is not theirs', () async {

@@ -22,6 +22,11 @@ export function DispatchButton({ orderId, reference }: { orderId: string; refere
       <button
         type="submit"
         disabled={pending}
+        // Addressable by order, so a page with several waiting orders has
+        // several distinct buttons rather than three identical ones - which is
+        // what let an automated check dispatch the wrong order entirely.
+        data-order={reference}
+        aria-label={`Dispatch ${reference}`}
         className="rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60"
       >
         {pending ? "Dispatching…" : "Dispatch"}
