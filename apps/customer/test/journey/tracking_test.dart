@@ -223,6 +223,146 @@ void main() {
       expect(disposable.isPolling, isFalse);
     });
   });
+
+  /// What happens when an order finishes.
+  ///
+  /// The bug this guards against: tracking noticed the status had changed,
+  /// fired a refresh of the *active* order without waiting, and stopped
+  /// polling. By then the order was no longer active, so that call returned
+  /// null - and the screen was left showing "on the way" beside a delivery
+  /// that had finished.
+  group('finishing', () {
+    test('delivered replaces the stale active order and keeps the receipt',
+        () async {
+      await tracking.start();
+      expect(tracking.order!.status, 'placed');
+
+      backend.finishOrder('delivered', awardPoints: 12);
+      await tracking.refresh();
+
+      // The order was re-read by id and awaited, so the screen is not showing
+      // a stale status.
+      expect(tracking.order!.status, 'delivered');
+      expect(tracking.statusLabel, 'Delivered');
+
+      // The receipt is still there even though the active-order endpoint now
+      // answers null.
+      expect(tracking.hasOrder, isTrue);
+      expect(tracking.order!.reference, isNotEmpty);
+      expect(session.activeOrder, isNull);
+    });
+
+    test('polling stops, and resuming the app cannot restart it', () async {
+      final lifecycle = TrackingController(session: session);
+      addTearDown(lifecycle.dispose);
+
+      await lifecycle.start();
+      expect(lifecycle.isPolling, isTrue);
+
+      backend.finishOrder('delivered');
+      await lifecycle.refresh();
+
+      expect(lifecycle.isPolling, isFalse);
+
+      final before = backend.calls.where((c) => c == 'tracking').length;
+      lifecycle.didChangeAppLifecycleState(AppLifecycleState.paused);
+      lifecycle.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+
+      // There is nothing left to learn about a finished order.
+      expect(lifecycle.isPolling, isFalse);
+      expect(backend.calls.where((c) => c == 'tracking').length, before);
+    });
+
+    test('the driver and the handover code disappear', () async {
+      await tracking.start();
+      expect(tracking.driverFirstName, isNotNull);
+      expect(tracking.handoverCodeIsValid, isTrue);
+
+      backend.finishOrder('delivered');
+      await tracking.refresh();
+
+      expect(tracking.driverFirstName, isNull);
+      expect(tracking.driverPosition, isNull);
+      expect(tracking.driverContact, isNull);
+      // The code opened a delivery that has already happened.
+      expect(tracking.handoverCodeIsValid, isFalse);
+    });
+
+    test('delivery refreshes points and history, exactly once', () async {
+      var delivered = 0;
+      var cancelled = 0;
+
+      final controller = TrackingController(
+        session: session,
+        observeLifecycle: false,
+        onDelivered: () async => delivered++,
+        onCancelled: () async => cancelled++,
+      );
+      addTearDown(controller.dispose);
+
+      await controller.start();
+      backend.finishOrder('delivered', awardPoints: 12);
+      await controller.refresh();
+
+      expect(delivered, 1);
+      expect(cancelled, 0);
+
+      // A further poll must not re-award anything.
+      await controller.refresh();
+      expect(delivered, 1);
+    });
+
+    test('cancellation refreshes history and earns nothing', () async {
+      var delivered = 0;
+      var cancelled = 0;
+
+      final controller = TrackingController(
+        session: session,
+        observeLifecycle: false,
+        onDelivered: () async => delivered++,
+        onCancelled: () async => cancelled++,
+      );
+      addTearDown(controller.dispose);
+
+      await controller.start();
+      backend.finishOrder('cancelled');
+      await controller.refresh();
+
+      expect(controller.order!.status, 'cancelled');
+      expect(cancelled, 1);
+      // A cancelled order must not earn anything.
+      expect(delivered, 0);
+      expect(backend.loyaltyPoints, 0);
+    });
+
+    test('the finished order is in history and Home has nothing active',
+        () async {
+      await tracking.start();
+
+      backend.finishOrder('delivered', awardPoints: 12);
+      await tracking.refresh();
+
+      final history = await session.ordering.history();
+      expect(history.valueOrNull!.items.single.status, 'delivered');
+
+      // Home restores from the active order, which is correctly empty now.
+      await session.refreshActiveOrder();
+      expect(session.activeOrder, isNull);
+    });
+
+    test('a terminal state is never inferred locally', () async {
+      await tracking.start();
+
+      // The delivery stage says delivered but the order has not been
+      // confirmed: nothing settles until the backend says so.
+      backend.deliveryStage = 'handover';
+      await tracking.refresh();
+
+      expect(tracking.isFinished, isFalse);
+      expect(tracking.isPolling, isTrue);
+    });
+  });
 }
 
 /// A cart line stub, so the test can seed an order without a menu.

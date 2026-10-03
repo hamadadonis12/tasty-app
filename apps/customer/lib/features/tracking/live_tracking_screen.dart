@@ -34,8 +34,17 @@ class LiveTrackingScreen extends StatefulWidget {
 }
 
 class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
-  late final TrackingController _tracking =
-      TrackingController(session: CustomerServices.instance.session);
+  late final TrackingController _tracking = TrackingController(
+    session: CustomerServices.instance.session,
+    // Points are awarded by the server on delivery, and the order leaves
+    // "on its way" - so both the ledger and the history are re-read. A
+    // cancellation changes the history and earns nothing.
+    onDelivered: () async {
+      await CustomerServices.instance.rewards.load();
+      await CustomerServices.instance.orders.load();
+    },
+    onCancelled: () => CustomerServices.instance.orders.load(),
+  );
 
   /// The code the customer shows the driver.
   ///
@@ -65,9 +74,24 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
 
     final order = _tracking.order;
 
+    /*
+     * The code does not outlive the delivery.
+     *
+     * Once the order is delivered or cancelled the number opened something
+     * that has already happened; leaving it on screen invites somebody to
+     * read out a credential that no longer means anything.
+     */
+    if (!_tracking.handoverCodeIsValid && _handover != null) {
+      _handover = null;
+      _handoverState = null;
+    }
+
     // Ask whether a code can be shown as soon as there is an order to ask
     // about, and again whenever the stage moves.
-    if (order != null && _handover == null && !_issuing) {
+    if (order != null &&
+        _handover == null &&
+        !_issuing &&
+        !_tracking.isFinished) {
       _checkHandover(order.id);
     }
 
@@ -153,12 +177,14 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
           const SizedBox(height: TastySpacing.gutterCard),
           CustomerMap(markers: _markers()),
           const SizedBox(height: TastySpacing.gutterCard),
-          if (_tracking.driverFirstName != null) ...[
+          if (_tracking.driverFirstName != null && !_tracking.isFinished) ...[
             _driver(context),
             const SizedBox(height: TastySpacing.gutterCard),
           ],
-          _handoverCard(context),
-          const SizedBox(height: TastySpacing.gutterCard),
+          if (!_tracking.isFinished) ...[
+            _handoverCard(context),
+            const SizedBox(height: TastySpacing.gutterCard),
+          ],
           _receipt(context, order),
         ],
       ),
@@ -362,7 +388,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final code = _handover;
-    final available = _handoverState?.available ?? false;
+    final available = (_handoverState?.available ?? false) && _tracking.handoverCodeIsValid;
 
     return Container(
       key: const Key('tracking-handover'),

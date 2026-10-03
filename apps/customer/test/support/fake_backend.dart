@@ -67,6 +67,38 @@ class FakeBackend {
   bool get handoverStageReady =>
       const ['pickedUp', 'toCustomer', 'arrived', 'handover'].contains(deliveryStage);
 
+  /// End an order the way the backend would: the order row changes status and
+  /// stops being active, the delivery stops carrying a driver, and tracking
+  /// reports the final state.
+  void finishOrder(String status, {int awardPoints = 0}) {
+    orderStatus = status;
+    trackingActive = false;
+    deliveryStage = status == 'delivered' ? 'delivered' : 'cancelled';
+    trackingDriverFirstName = null;
+    trackingDriverLat = null;
+    trackingDriverLng = null;
+    loyaltyPoints = awardPoints;
+
+    for (var i = 0; i < orders.length; i++) {
+      if (!orders[i].isActive) continue;
+
+      orders[i] = CustomerOrder(
+        id: orders[i].id,
+        reference: orders[i].reference,
+        status: status,
+        isActive: false,
+        restaurant: orders[i].restaurant,
+        branch: orders[i].branch,
+        itemCount: orders[i].itemCount,
+        totalCentimes: orders[i].totalCentimes,
+        placedAt: orders[i].placedAt,
+        deliveredAt: status == 'delivered' ? DateTime.now() : null,
+        totals: orders[i].totals,
+        items: orders[i].items,
+      );
+    }
+  }
+
   OrderTracking trackingFor(String orderId) {
     return OrderTracking(
       orderId: orderId,

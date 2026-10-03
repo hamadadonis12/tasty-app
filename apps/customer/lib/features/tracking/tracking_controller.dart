@@ -17,8 +17,12 @@ import '../session/customer_session.dart';
 /// Polling follows the interval the server asks for, pauses while the app is
 /// in the background, and stops for good once the order is finished.
 class TrackingController extends ChangeNotifier with WidgetsBindingObserver {
-  TrackingController({required CustomerSession session, bool observeLifecycle = true})
-      : _session = session,
+  TrackingController({
+    required CustomerSession session,
+    bool observeLifecycle = true,
+    this.onDelivered,
+    this.onCancelled,
+  })  : _session = session,
         _observeLifecycle = observeLifecycle {
     if (_observeLifecycle) WidgetsBinding.instance.addObserver(this);
     _session.addListener(_onSessionChanged);
@@ -26,6 +30,23 @@ class TrackingController extends ChangeNotifier with WidgetsBindingObserver {
 
   final CustomerSession _session;
   final bool _observeLifecycle;
+
+  /// Called once the backend confirms the order was delivered.
+  ///
+  /// Points are awarded by the server on delivery, and the order moves out of
+  /// "on its way" - so both the ledger and the history need re-reading. The
+  /// app does not decide that a delivery happened; it is told.
+  final Future<void> Function()? onDelivered;
+
+  /// Called once the backend confirms the order was cancelled.
+  ///
+  /// History changes; points do not. A cancelled order must not earn
+  /// anything, which is why this is a separate hook rather than one
+  /// "it finished" callback that refreshes both.
+  final Future<void> Function()? onCancelled;
+
+  /// True once a terminal state has been stored, so nothing restarts.
+  bool _settled = false;
 
   CustomerOrder? _order;
   OrderTracking? _tracking;
@@ -56,6 +77,20 @@ class TrackingController extends ChangeNotifier with WidgetsBindingObserver {
   bool get isPolling => _timer != null;
 
   bool get hasOrder => _order != null;
+
+  /// Whether a handover code may still be shown.
+  ///
+  /// False once the order is finished: the code opened a delivery that has
+  /// already happened, and leaving it on screen invites somebody to read out a
+  /// number that no longer means anything.
+  bool get handoverCodeIsValid {
+    if (isFinished) return false;
+
+    final stage = _tracking?.stage;
+
+    return stage != null &&
+        const ['pickedUp', 'toCustomer', 'arrived', 'handover'].contains(stage);
+  }
 
   /// True once the order is finished, however it ended.
   bool get isFinished {
@@ -113,6 +148,8 @@ class TrackingController extends ChangeNotifier with WidgetsBindingObserver {
   /// Also the path back after a restart or a sign-in: the active order is
   /// restored from the backend rather than from anything kept on the device.
   Future<void> start({String? orderId}) async {
+    _settled = false;
+
     if (orderId == null) {
       await _session.refreshActiveOrder();
       _order = _session.activeOrder;
@@ -143,22 +180,41 @@ class TrackingController extends ChangeNotifier with WidgetsBindingObserver {
 
     _loading = false;
 
-    result.fold(
-      (tracking) {
+    await result.fold(
+      (tracking) async {
         _tracking = tracking;
         _failure = null;
         _updatedAt = DateTime.now();
 
-        // The order's own status can move without the delivery's stage
-        // changing, so it is re-read rather than inferred.
+        /*
+         * The order is re-read by id, and awaited.
+         *
+         * Its status can move without the delivery's stage changing, and the
+         * active-order endpoint is the wrong place to look for it: by the time
+         * an order is delivered it is no longer active, so that call returns
+         * null and would leave this screen showing a stale "on the way"
+         * beside a finished delivery. Asking for the order itself is the only
+         * way to get the state it actually ended in.
+         */
         if (tracking.status != order.status) {
-          _order = _session.activeOrder?.id == order.id ? _session.activeOrder : order;
-          unawaited(_session.refreshActiveOrder());
+          final fresh = await _session.ordering.order(order.id);
+          final updated = fresh.valueOrNull;
+
+          if (updated != null) _order = updated;
+
+          // Home reads the active order, which is correctly null now - but
+          // this screen keeps the finished one it is displaying.
+          await _session.refreshActiveOrder();
         }
 
-        if (isFinished || !tracking.isActive) _stopPolling();
+        if (isFinished || !tracking.isActive) {
+          // Only after the final state is stored. Stopping first would leave
+          // whatever the last poll happened to contain on screen for good.
+          _stopPolling();
+          await _settle();
+        }
       },
-      (failure) {
+      (failure) async {
         /*
          * Keep the last thing the backend actually said.
          *
@@ -173,10 +229,26 @@ class TrackingController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  /// Everything that happens once, when an order is finished.
+  Future<void> _settle() async {
+    if (_settled) return;
+    _settled = true;
+
+    final status = _order?.status;
+
+    // Delivered earns points; cancelled does not. The server decides which,
+    // and these only re-read what it decided.
+    if (status == 'delivered') {
+      await onDelivered?.call();
+    } else if (status == 'cancelled') {
+      await onCancelled?.call();
+    }
+  }
+
   void _schedule() {
     _timer?.cancel();
 
-    if (_disposed || _paused || isFinished || _order == null) return;
+    if (_disposed || _paused || isFinished || _settled || _order == null) return;
 
     final seconds = _tracking?.pollAfterSeconds ?? 5;
 
@@ -217,6 +289,15 @@ class TrackingController extends ChangeNotifier with WidgetsBindingObserver {
       _stopPolling();
       return;
     }
+
+    /*
+     * A finished order is finished.
+     *
+     * Coming back to the app must not restart polling for something that has
+     * already been delivered or cancelled - there is nothing left to learn,
+     * and the screen is showing the state it ended in.
+     */
+    if (isFinished || _settled) return;
 
     // Back in the foreground: whatever happened while away is news, so ask
     // immediately rather than waiting out the interval.
