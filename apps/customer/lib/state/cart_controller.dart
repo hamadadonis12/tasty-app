@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'app_state.dart';
 import '../services/live_order_notification.dart';
-import 'api_service.dart';
 
 /// 1 USD ≈ 2 700 CDF (Congolese Franc). Used for the dual-currency display
 /// required by PRD FR-C-007. A real implementation would fetch this daily
@@ -945,8 +944,6 @@ class CartController extends ChangeNotifier {
     );
 
     // Persist placed order to the database API service
-    ApiService.instance.saveOrderToDatabase(order);
-
     _items.clear();
     _discount = 0.0; // Clear dynamic discount after order success
     _restaurantId = null;

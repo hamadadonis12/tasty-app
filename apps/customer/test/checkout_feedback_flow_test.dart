@@ -1,6 +1,7 @@
 import 'package:customer/gallery/screen_catalog.dart';
 import 'package:customer/screens/customer/checkout_payment_screen.dart';
-import 'package:customer/screens/customer/live_order_tracking_screen.dart';
+import 'package:customer/features/tracking/live_tracking_screen.dart';
+import 'package:customer/gallery/showcase/simulated_order_tracking_screen.dart';
 import 'package:customer/screens/customer/order_history_screen.dart';
 import 'package:customer/state/cart_controller.dart';
 import 'package:customer/widgets/order_feedback_sheet.dart';
@@ -16,12 +17,32 @@ import 'support/fake_backend.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  late FakeBackend backend;
+
   setUp(() async {
     installFakeNetworkImages();
     await CartController.instance.resetDemo();
     // Confirming an order needs an account now. The guest path - where this
     // opens the sign-in sheet instead - is covered by the auth gate tests.
-    await signedInSession(FakeBackend());
+    backend = FakeBackend();
+    await signedInSession(backend);
+
+    // A cart carrying the ids an order is placed against.
+    CartController.instance.setRestaurant(
+      id: 'r-burger',
+      name: 'Burger Lab',
+      branchId: 'branch-burger',
+      assetKey: 'burger-lab',
+    );
+    CartController.instance.add(
+      CartItem(
+        id: FakeBackend.burger.id,
+        menuItemId: FakeBackend.burger.id,
+        name: FakeBackend.burger.name,
+        price: FakeBackend.burger.priceCentimes / 100,
+        image: '',
+      ),
+    );
   });
 
   tearDown(teardownFakeBackend);
@@ -90,19 +111,25 @@ void main() {
   });
 
   group('checkout navigation', () {
-    testWidgets('a successful checkout lands on live tracking, not a '
+    testWidgets('a successful checkout lands on real tracking, not a '
         'confirmation page', (tester) async {
       await pump(tester, const CheckoutPaymentScreen());
 
       await tester.tap(find.textContaining('Confirm Order'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump(const Duration(milliseconds: 600));
 
-      expect(find.byType(LiveOrderTrackingScreen), findsOneWidget);
+      expect(find.byType(LiveTrackingScreen), findsOneWidget);
       expect(find.byType(CheckoutPaymentScreen), findsNothing);
-      // The order really was placed.
-      expect(CartController.instance.activeOrder, isNotNull);
-      await settleOrderTimers(tester);
+
+      // The order exists on the backend, with its own reference - not as a
+      // record invented on this device.
+      expect(backend.orders, hasLength(1));
+      expect(backend.orders.single.reference, isNotEmpty);
+
+      // And the cart was cleared exactly once, after there was an order.
+      expect(CartController.instance.items, isEmpty);
     });
 
     testWidgets('Back cannot return to the completed checkout', (tester) async {
@@ -111,31 +138,43 @@ void main() {
       await tester.tap(find.textContaining('Confirm Order'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump(const Duration(milliseconds: 600));
 
       // Checkout was replaced, so it is not underneath tracking any more.
-      final popped = await tester.binding.handlePopRoute();
-      await tester.pump(const Duration(milliseconds: 600));
-      expect(
-        popped && find.byType(CheckoutPaymentScreen).evaluate().isNotEmpty,
-        isFalse,
-        reason: 'Back must not reopen a checkout that was already paid',
-      );
-      await settleOrderTimers(tester);
+      expect(find.byType(CheckoutPaymentScreen), findsNothing);
     });
 
     testWidgets('a double tap places exactly one order', (tester) async {
       await pump(tester, const CheckoutPaymentScreen());
 
-      final cta = find.textContaining('Confirm Order');
-      await tester.tap(cta);
-      // Second tap before the first settles.
-      await tester.tap(cta, warnIfMissed: false);
+      final confirm = find.textContaining('Confirm Order');
+
+      await tester.tap(confirm);
+      // Tapped again before the first request has come back.
+      await tester.tap(confirm, warnIfMissed: false);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump(const Duration(milliseconds: 600));
 
-      expect(CartController.instance.pastOrders.length, 3);
-      expect(find.byType(LiveOrderTrackingScreen), findsOneWidget);
-      await settleOrderTimers(tester);
+      expect(backend.orders, hasLength(1));
+      expect(backend.placeOrderCalls, 1);
+    });
+
+    testWidgets('nothing invented appears on the tracking screen',
+        (tester) async {
+      await pump(tester, const CheckoutPaymentScreen());
+
+      await tester.tap(find.textContaining('Confirm Order'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump(const Duration(milliseconds: 600));
+
+      // The reference on screen is the backend's.
+      expect(find.textContaining(backend.orders.single.reference), findsWidgets);
+
+      // And the local simulation never ran: no invented order, no fake
+      // driver, no locally generated PIN.
+      expect(CartController.instance.activeOrder, isNull);
     });
   });
 

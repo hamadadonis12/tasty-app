@@ -9,6 +9,7 @@ class AppConfig {
     required this.apiBaseUrl,
     required this.showSimulatedOtp,
     required this.developmentTools,
+    this.googleMapsConfigured = false,
   });
 
   /// Built from the environment.
@@ -28,6 +29,7 @@ class AppConfig {
       ),
       showSimulatedOtp: bool.fromEnvironment('CUSTOMER_SHOW_SIMULATED_OTP'),
       developmentTools: bool.fromEnvironment('CUSTOMER_DEV_TOOLS'),
+      googleMapsConfigured: bool.fromEnvironment('GOOGLE_MAPS_CONFIGURED'),
     );
   }
 
@@ -47,4 +49,16 @@ class AppConfig {
 
   /// Unlocks the component gallery and other developer-only surfaces.
   final bool developmentTools;
+
+  /// Whether this build was given a Google Maps key.
+  ///
+  /// The key itself lives in native configuration that is not committed - the
+  /// Dart side only needs to know whether one is there, so the tracking screen
+  /// can render a real map or say plainly that it cannot. A map widget with no
+  /// key renders a grey rectangle with a watermark, which looks like a bug
+  /// rather than a missing setup step.
+  ///
+  /// Passed at build time:
+  ///   --dart-define=GOOGLE_MAPS_CONFIGURED=true
+  final bool googleMapsConfigured;
 }

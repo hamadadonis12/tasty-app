@@ -274,13 +274,15 @@ class OrderDetailsScreen extends StatelessWidget {
               scheme,
               text,
             ),
-          _infoRow(
-            Icons.verified_outlined,
-            'Confirmation PIN',
-            order.verificationPin,
-            scheme,
-            text,
-          ),
+          /*
+           * No confirmation code here.
+           *
+           * The code a customer reads out at the door is issued by the
+           * backend, to them, for a live delivery - and it rotates. A number
+           * printed on a past order was generated on this device and never
+           * opened anything; showing it taught customers to trust a figure
+           * that meant nothing.
+           */
         ],
       ),
     );

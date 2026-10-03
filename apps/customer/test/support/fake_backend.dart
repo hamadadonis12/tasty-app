@@ -51,6 +51,37 @@ class FakeBackend {
   String? lastIdempotencyKey;
   String? lastDeliveryInstructions;
   String? lastAddressId;
+
+  /// The delivery as the tests want it.
+  String deliveryStage = 'toCustomer';
+  String orderStatus = 'dispatched';
+  bool trackingActive = true;
+  String? trackingDriverFirstName = 'Papy';
+  double? trackingDriverLat = -4.317;
+  double? trackingDriverLng = 15.301;
+  int pollAfterSeconds = 5;
+
+  /// Every code this fake has handed out, newest last.
+  final List<String> issuedHandoverCodes = [];
+
+  bool get handoverStageReady =>
+      const ['pickedUp', 'toCustomer', 'arrived', 'handover'].contains(deliveryStage);
+
+  OrderTracking trackingFor(String orderId) {
+    return OrderTracking(
+      orderId: orderId,
+      reference: 'TL-1000',
+      status: orderStatus,
+      isActive: trackingActive,
+      pollAfterSeconds: pollAfterSeconds,
+      stage: trackingDriverFirstName == null ? null : deliveryStage,
+      stageLabel: trackingDriverFirstName == null ? null : 'On the way',
+      driverFirstName: trackingDriverFirstName,
+      driverLat: trackingDriverLat,
+      driverLng: trackingDriverLng,
+      driverLocationAt: trackingDriverLat == null ? null : DateTime.now(),
+    );
+  }
   int loyaltyPoints = 0;
 
   final _profile = const CustomerProfile(
@@ -614,19 +645,52 @@ class FakeOrderingRepository implements OrderingRepository {
   Future<Result<OrderTracking>> tracking(String orderId) async {
     backend.calls.add('tracking');
 
+    final failure = backend.nextFailure;
+    if (failure != null) {
+      backend.nextFailure = null;
+      return Failure(failure);
+    }
+
+    return Success(backend.trackingFor(orderId));
+  }
+
+  @override
+  Future<Result<HandoverAvailability>> handoverCodeAvailability(String orderId) async {
+    backend.calls.add('handoverAvailability');
+
+    final ready = backend.handoverStageReady;
+
     return Success(
-      OrderTracking(
-        orderId: orderId,
-        reference: 'TL-1000',
-        status: 'dispatched',
-        isActive: true,
-        pollAfterSeconds: 5,
-        stage: 'toCustomer',
-        stageLabel: 'On the way',
-        driverFirstName: 'Papy',
-        driverLat: -4.317,
-        driverLng: 15.301,
-        driverLocationAt: DateTime.now(),
+      HandoverAvailability(
+        available: ready,
+        reason: ready ? null : 'Your code appears once a driver has collected your order.',
+        deliveryStage: backend.deliveryStage,
+      ),
+    );
+  }
+
+  @override
+  Future<Result<HandoverCode>> issueHandoverCode(String orderId) async {
+    backend.calls.add('issueHandoverCode');
+
+    if (!backend.handoverStageReady) {
+      return const Failure(
+        ApiFailure(
+          code: ApiErrorCode.invalidStageTransition,
+          message: 'Your code appears once a driver has collected your order.',
+          details: {'hint': 'no_delivery_yet'},
+        ),
+      );
+    }
+
+    // Rotates, like the real one: the previous code stops working.
+    backend.issuedHandoverCodes.add('${100000 + backend.issuedHandoverCodes.length}');
+
+    return Success(
+      HandoverCode(
+        code: backend.issuedHandoverCodes.last,
+        expiresAt: DateTime.now().add(const Duration(minutes: 30)),
+        attemptsRemaining: 5,
       ),
     );
   }

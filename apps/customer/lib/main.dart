@@ -8,7 +8,7 @@ import 'features/session/customer_session.dart';
 import 'services/live_order_notification.dart';
 import 'state/app_state.dart';
 import 'screens/customer/home_shell.dart';
-import 'screens/customer/live_order_tracking_screen.dart';
+import 'features/tracking/live_tracking_screen.dart';
 import 'screens/customer/splash_screen_1.dart';
 
 /// Production entry point for the TastyLife customer app.
@@ -31,7 +31,7 @@ void main() async {
     onTap: (payload) {
       if (payload != LiveOrderNotification.trackPayload) return;
       rootNavigatorKey.currentState?.push(
-        MaterialPageRoute(builder: (_) => const LiveOrderTrackingScreen()),
+        MaterialPageRoute(builder: (_) => const LiveTrackingScreen()),
       );
     },
   );

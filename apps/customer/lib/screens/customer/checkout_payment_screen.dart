@@ -10,12 +10,13 @@ import '../../state/app_state.dart';
 import 'package:flutter/services.dart';
 
 import '../../features/auth/auth_gate.dart';
+import '../../features/checkout/checkout_controller.dart';
 import '../../features/session/customer_services.dart';
+import '../../features/tracking/live_tracking_screen.dart';
 import '../../state/cart_controller.dart';
 import 'cart_screen.dart';
 import 'coupon_wallet_screen.dart';
 import 'delivery_address_setup_screen.dart';
-import 'live_order_tracking_screen.dart';
 import 'schedule_order_screen.dart';
 
 /// `checkout_payment` — finalise the order.
@@ -90,14 +91,16 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
   @override
   void dispose() {
     _instructionsCtrl.dispose();
+    _checkout.dispose();
     super.dispose();
   }
 
+  /// The server's view of this cart: what it costs, and whether it can be
+  /// placed at all.
+  late final CheckoutController _checkout =
+      CheckoutController(session: CustomerServices.instance.session);
+
   /// Places the order.
-  ///
-  /// Guarded by [_placing] so a double tap cannot place two orders, and it
-  /// surfaces a retryable error instead of navigating to a success screen
-  /// that may not reflect reality.
   ///
   /// This is the only point in the journey that needs an account. Everything
   /// before it - browsing, choosing a location, building a cart, customising
@@ -119,8 +122,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
        */
       final signedIn = await showAuthGate(context, session: session);
 
-      if (!signedIn) return;
-      if (!mounted) return;
+      if (!signedIn || !mounted) return;
     }
 
     HapticFeedback.mediumImpact();
@@ -129,41 +131,72 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
       _placeError = null;
     });
 
-    try {
-      // Snapshot the cart into an ActiveOrder so success + tracking show the
-      // customer's real items and total. placeOrder() also clears the cart.
-      CartController.instance.placeOrder(
-        deliveryFee: _delivery,
-        serviceFee: _service,
-        paymentLabel: _methods[_payment].label,
-        tip: _tip,
-        contactless: _contactless,
-      );
-      if (!mounted) return;
-      // Straight to live tracking, *replacing* checkout: there is no separate
-      // "Order Confirmed" page to step through, and Back can no longer return
-      // to a checkout that has already been paid. Tracking shows the order
-      // number, ETA, handover PIN and price summary, and announces the
-      // placement with its own non-blocking banner.
-      await Navigator.of(context).pushReplacement(
-        PageRouteBuilder(
-          transitionDuration: TastyMotion.durationMd,
-          pageBuilder: (_, _, _) =>
-              const LiveOrderTrackingScreen(justPlaced: true),
-          transitionsBuilder: (_, anim, _, child) =>
-              FadeTransition(opacity: anim, child: child),
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      setState(
-        () => _placeError =
-            'We could not place your order. Check your connection and tap '
-            'Confirm Order to try again.',
-      );
-    } finally {
-      if (mounted) setState(() => _placing = false);
+    // Priced by the server, inside the transaction that will write the order.
+    await _checkout.prepare();
+
+    if (!mounted) return;
+
+    if (_checkout.stage == CheckoutStage.needsReview) {
+      setState(() {
+        _placing = false;
+        _placeError = _checkout.failure?.message ??
+            'Something in your order changed. Please review it and try again.';
+      });
+      return;
     }
+
+    if (!_checkout.canPlace) {
+      setState(() {
+        _placing = false;
+        _placeError = _checkout.failure?.message ??
+            'We could not place your order. Please try again.';
+      });
+      return;
+    }
+
+    final placed = await _checkout.place();
+
+    if (!mounted) return;
+
+    if (!placed) {
+      /*
+       * The answer never arrived, so we do not know whether it landed.
+       *
+       * Asking the backend for the active order is safer than offering to
+       * submit again: if the order is there, the customer is shown it rather
+       * than invited to place a second one.
+       */
+      final recovered = await _checkout.recoverAfterLostResponse();
+
+      if (!mounted) return;
+
+      if (recovered == null) {
+        setState(() {
+          _placing = false;
+          _placeError = _checkout.failure?.message ??
+              'We could not place your order. Check your connection and tap '
+                  'Confirm Order to try again.';
+        });
+        return;
+      }
+    }
+
+    // Straight to live tracking, replacing checkout: there is no separate
+    // "Order Confirmed" page to step through, and Back cannot return to a
+    // checkout that has already been placed.
+    await Navigator.of(context).pushReplacement(
+      PageRouteBuilder(
+        transitionDuration: TastyMotion.durationMd,
+        pageBuilder: (_, _, _) => LiveTrackingScreen(
+          orderId: _checkout.order?.id,
+          justPlaced: true,
+        ),
+        transitionsBuilder: (_, anim, _, child) =>
+            FadeTransition(opacity: anim, child: child),
+      ),
+    );
+
+    if (mounted) setState(() => _placing = false);
   }
 
   @override

@@ -1,0 +1,511 @@
+import 'package:design_tokens/design_tokens.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../domain/models/order_models.dart';
+import '../../domain/repositories/customer_repositories.dart';
+import '../auth/sign_in_invitation.dart';
+import '../session/customer_services.dart';
+import 'customer_map.dart';
+import 'tracking_controller.dart';
+
+/// Following a real order.
+///
+/// Every fact here came from `/api/v1`: the reference, the items, the totals,
+/// the stage, the driver's first name, their position, and the code the
+/// customer reads out at the door. Where the backend has said nothing, this
+/// screen says nothing - there is no stage that advances on a timer, no driver
+/// name picked from a list, and no countdown computed locally.
+///
+/// The screen it replaces did all three, which meant a customer could be told
+/// their food was two minutes away while it sat on a counter.
+class LiveTrackingScreen extends StatefulWidget {
+  const LiveTrackingScreen({super.key, this.orderId, this.justPlaced = false});
+
+  /// A specific order, or the customer's active one when null.
+  final String? orderId;
+
+  /// Shown once, after placing: a quiet confirmation rather than a separate
+  /// page to step through.
+  final bool justPlaced;
+
+  @override
+  State<LiveTrackingScreen> createState() => _LiveTrackingScreenState();
+}
+
+class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
+  late final TrackingController _tracking =
+      TrackingController(session: CustomerServices.instance.session);
+
+  /// The code the customer shows the driver.
+  ///
+  /// Held in memory for this screen only. Never written to preferences or
+  /// analytics: it is a credential, and the backend will mint a fresh one on
+  /// request if the app restarts.
+  HandoverCode? _handover;
+  HandoverAvailability? _handoverState;
+  bool _issuing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _tracking.addListener(_onTracking);
+    _tracking.start(orderId: widget.orderId);
+  }
+
+  @override
+  void dispose() {
+    _tracking.removeListener(_onTracking);
+    _tracking.dispose();
+    super.dispose();
+  }
+
+  void _onTracking() {
+    if (!mounted) return;
+
+    final order = _tracking.order;
+
+    // Ask whether a code can be shown as soon as there is an order to ask
+    // about, and again whenever the stage moves.
+    if (order != null && _handover == null && !_issuing) {
+      _checkHandover(order.id);
+    }
+
+    setState(() {});
+  }
+
+  Future<void> _checkHandover(String orderId) async {
+    final result = await CustomerServices.instance.session.ordering
+        .handoverCodeAvailability(orderId);
+
+    if (!mounted) return;
+
+    setState(() => _handoverState = result.valueOrNull);
+  }
+
+  Future<void> _issueHandover() async {
+    final order = _tracking.order;
+    if (order == null || _issuing) return;
+
+    setState(() => _issuing = true);
+
+    final result =
+        await CustomerServices.instance.session.ordering.issueHandoverCode(order.id);
+
+    if (!mounted) return;
+
+    setState(() {
+      _issuing = false;
+      _handover = result.valueOrNull;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final session = CustomerServices.instance.session;
+
+    return Scaffold(
+      backgroundColor: scheme.surface,
+      appBar: AppBar(
+        leading: const BackButton(),
+        title: const Text('Your order'),
+      ),
+      body: !session.isAuthenticated
+          ? const Padding(
+              padding: EdgeInsets.all(TastySpacing.marginPage),
+              child: SignInInvitation(
+                headline: 'Sign in to follow an order',
+                detail: 'Your orders live with your account, not on this device.',
+              ),
+            )
+          : _body(context),
+    );
+  }
+
+  Widget _body(BuildContext context) {
+    if (!_tracking.hasOrder) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(TastySpacing.marginPage),
+          child: _tracking.isLoading
+              ? const CircularProgressIndicator()
+              : Text(
+                  'Nothing on its way right now.',
+                  key: const Key('tracking-no-order'),
+                  style: Theme.of(context).textTheme.bodyLarge,
+                ),
+        ),
+      );
+    }
+
+    final order = _tracking.order!;
+
+    return RefreshIndicator(
+      onRefresh: _tracking.refresh,
+      child: ListView(
+        padding: const EdgeInsets.all(TastySpacing.marginPage),
+        children: [
+          if (widget.justPlaced) _placed(context, order),
+          _status(context, order),
+          const SizedBox(height: TastySpacing.gutterCard),
+          CustomerMap(markers: _markers()),
+          const SizedBox(height: TastySpacing.gutterCard),
+          if (_tracking.driverFirstName != null) ...[
+            _driver(context),
+            const SizedBox(height: TastySpacing.gutterCard),
+          ],
+          _handoverCard(context),
+          const SizedBox(height: TastySpacing.gutterCard),
+          _receipt(context, order),
+        ],
+      ),
+    );
+  }
+
+  /// Markers, from backend coordinates only.
+  List<MapMarker> _markers() {
+    final t = _tracking.tracking;
+    final markers = <MapMarker>[];
+
+    if (t == null) return markers;
+
+    if (t.pickupLat != null && t.pickupLng != null) {
+      markers.add(
+        MapMarker(
+          id: 'pickup',
+          lat: t.pickupLat!,
+          lng: t.pickupLng!,
+          label: t.pickupRestaurant ?? 'Restaurant',
+          kind: MapMarkerKind.pickup,
+        ),
+      );
+    }
+
+    if (t.dropoffLat != null && t.dropoffLng != null) {
+      markers.add(
+        MapMarker(
+          id: 'dropoff',
+          lat: t.dropoffLat!,
+          lng: t.dropoffLng!,
+          label: t.dropoffAddress ?? 'Your address',
+          kind: MapMarkerKind.dropoff,
+        ),
+      );
+    }
+
+    final driver = _tracking.driverPosition;
+
+    // Only while the backend is sending a position. A marker left behind is a
+    // claim that somebody is still standing there.
+    if (driver != null) {
+      markers.add(
+        MapMarker(
+          id: 'driver',
+          lat: driver.lat,
+          lng: driver.lng,
+          label: _tracking.driverFirstName ?? 'Your driver',
+          kind: MapMarkerKind.driver,
+        ),
+      );
+    }
+
+    return markers;
+  }
+
+  Widget _placed(BuildContext context, CustomerOrder order) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Container(
+      key: const Key('tracking-just-placed'),
+      margin: const EdgeInsets.only(bottom: TastySpacing.gutterCard),
+      padding: const EdgeInsets.all(TastySpacing.stackMd),
+      decoration: BoxDecoration(
+        color: scheme.primaryContainer,
+        borderRadius: TastyRadii.lgRadius,
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.check_circle, color: scheme.onPrimaryContainer),
+          const SizedBox(width: TastySpacing.stackSm),
+          Expanded(
+            child: Text(
+              // The backend's reference, which is the one the restaurant and
+              // the driver can both look up.
+              'Order ${order.reference} is with the restaurant',
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(color: scheme.onPrimaryContainer),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _status(BuildContext context, CustomerOrder order) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    final updated = _tracking.updatedAt;
+
+    return Container(
+      padding: const EdgeInsets.all(TastySpacing.gutterCard),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLowest,
+        borderRadius: TastyRadii.xxlRadius,
+        boxShadow: TastyShadows.ambient,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(order.reference, style: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant)),
+          const SizedBox(height: TastySpacing.stackSm),
+          Text(
+            _tracking.statusLabel,
+            key: const Key('tracking-status'),
+            style: text.titleLarge,
+          ),
+          if (_tracking.arrivingAt != null) ...[
+            const SizedBox(height: TastySpacing.stackSm),
+            Text(
+              // Only when the backend gave one. No local arithmetic.
+              'Arriving around ${_time(_tracking.arrivingAt!)}',
+              style: text.bodyMedium,
+            ),
+          ],
+          const SizedBox(height: TastySpacing.stackSm),
+          Row(
+            children: [
+              Icon(
+                _tracking.failure == null ? Icons.sync : Icons.sync_problem,
+                size: 14,
+                color: scheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  // How old the facts are, because a customer watching a map
+                  // deserves to know.
+                  _tracking.failure != null
+                      ? 'Last update ${updated == null ? 'unavailable' : _time(updated)} · '
+                          'reconnecting'
+                      : 'Updated ${updated == null ? 'just now' : _time(updated)}',
+                  key: const Key('tracking-freshness'),
+                  style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _driver(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+
+    return Container(
+      key: const Key('tracking-driver'),
+      padding: const EdgeInsets.all(TastySpacing.gutterCard),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLowest,
+        borderRadius: TastyRadii.xxlRadius,
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            backgroundColor: scheme.primaryContainer,
+            child: Text(
+              (_tracking.driverFirstName ?? '?').characters.first,
+              style: TextStyle(color: scheme.onPrimaryContainer),
+            ),
+          ),
+          const SizedBox(width: TastySpacing.stackMd),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // A first name, which is what you need to greet somebody at a
+                // gate. Not a surname, a photo or a plate.
+                Text(_tracking.driverFirstName!, style: text.titleMedium),
+                if (_tracking.driverVehicleType != null)
+                  Text(
+                    _tracking.driverVehicleType!,
+                    style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                  ),
+              ],
+            ),
+          ),
+          if (_tracking.driverContact != null)
+            IconButton(
+              icon: const Icon(Icons.call_outlined),
+              onPressed: () {},
+              tooltip: 'Call your driver',
+            )
+          else
+            // No proxy provider, so no number. Never the driver's own.
+            Tooltip(
+              message: 'Calling is unavailable in this build',
+              child: Icon(Icons.phone_disabled_outlined, color: scheme.onSurfaceVariant),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _handoverCard(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    final code = _handover;
+    final available = _handoverState?.available ?? false;
+
+    return Container(
+      key: const Key('tracking-handover'),
+      padding: const EdgeInsets.all(TastySpacing.gutterCard),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLowest,
+        borderRadius: TastyRadii.xxlRadius,
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Your handover code', style: text.titleMedium),
+          const SizedBox(height: TastySpacing.stackSm),
+          if (code != null)
+            SelectableText(
+              code.code,
+              key: const Key('tracking-handover-code'),
+              style: text.displaySmall?.copyWith(letterSpacing: 8),
+            )
+          else if (!available)
+            Text(
+              // An honest waiting state. No number before there is a delivery
+              // to hand anything over for.
+              _handoverState?.reason ??
+                  'Your code appears once a driver has collected your order.',
+              key: const Key('tracking-handover-waiting'),
+              style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            )
+          else
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                key: const Key('tracking-handover-issue'),
+                onPressed: _issuing ? null : _issueHandover,
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                child: Text(_issuing ? 'Getting your code…' : 'Show my code'),
+              ),
+            ),
+          if (code != null) ...[
+            const SizedBox(height: TastySpacing.stackSm),
+            Text(
+              'Read this out to your driver. Asking again gives you a new code '
+                  'and stops this one working.',
+              style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+            TextButton(
+              key: const Key('tracking-handover-rotate'),
+              onPressed: _issuing
+                  ? null
+                  : () {
+                      HapticFeedback.selectionClick();
+                      _issueHandover();
+                    },
+              child: const Text('Get a new code'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _receipt(BuildContext context, CustomerOrder order) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    final totals = order.totals;
+
+    return Container(
+      padding: const EdgeInsets.all(TastySpacing.gutterCard),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLowest,
+        borderRadius: TastyRadii.xxlRadius,
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(order.restaurant ?? 'Your order', style: text.titleMedium),
+          const SizedBox(height: TastySpacing.stackSm),
+          for (final line in order.items)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(
+                children: [
+                  Expanded(child: Text('${line.quantity}× ${line.name}', style: text.bodyMedium)),
+                  Text(_money(line.lineTotalCentimes), style: text.bodyMedium),
+                ],
+              ),
+            ),
+          if (totals != null) ...[
+            const Divider(height: TastySpacing.stackMd * 1.5),
+            _row(context, 'Subtotal', _money(totals.subtotalCentimes)),
+            _row(context, 'Delivery', _money(totals.deliveryFeeCentimes)),
+            if (totals.discountCentimes > 0)
+              _row(context, 'Points discount', '−${_money(totals.discountCentimes)}'),
+            const SizedBox(height: TastySpacing.stackSm),
+            _row(context, 'Total', _money(totals.totalCentimes), emphasis: true),
+            if (totals.deliveryFeeIsPlaceholder) ...[
+              const SizedBox(height: TastySpacing.stackSm),
+              Text(
+                // Said where somebody reads the number, not only in the docs.
+                'Delivery pricing is a demo placeholder based on hexagonal grid '
+                    'distance, not road distance or travel time.',
+                key: const Key('tracking-fee-basis'),
+                style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _row(BuildContext context, String label, String value, {bool emphasis = false}) {
+    final text = Theme.of(context).textTheme;
+    final style = emphasis ? text.titleMedium : text.bodyMedium;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: style)),
+          Text(value, style: style),
+        ],
+      ),
+    );
+  }
+
+  static String _money(int centimes) {
+    final francs = centimes ~/ 100;
+    final digits = francs.toString();
+    final buffer = StringBuffer();
+
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) buffer.write(' ');
+      buffer.write(digits[i]);
+    }
+
+    return '$buffer FC';
+  }
+
+  static String _time(DateTime at) {
+    final hour = at.hour.toString().padLeft(2, '0');
+    final minute = at.minute.toString().padLeft(2, '0');
+
+    return '$hour:$minute';
+  }
+}

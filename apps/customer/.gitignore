@@ -43,3 +43,10 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Google Maps keys. Never committed: an unrestricted key extracted from a
+# build is a billable resource somebody else can spend. The .example files
+# beside these are committed; the real ones are not.
+# See docs/demo/google-maps-setup.md.
+/android/local.properties
+/ios/Flutter/Maps.xcconfig

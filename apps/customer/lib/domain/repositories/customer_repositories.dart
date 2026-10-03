@@ -227,6 +227,48 @@ abstract class OrderingRepository {
   Future<Result<CustomerOrder>> order(String orderId);
 
   Future<Result<OrderTracking>> tracking(String orderId);
+
+  /// Whether a handover code can be issued yet, without issuing one.
+  Future<Result<HandoverAvailability>> handoverCodeAvailability(String orderId);
+
+  /// Issue or rotate the code for this order's live delivery.
+  ///
+  /// The plaintext comes back once. It is held in memory for the session and
+  /// written nowhere: not to preferences, not to analytics, not to a log.
+  Future<Result<HandoverCode>> issueHandoverCode(String orderId);
+}
+
+/// Whether the customer can be shown a code yet.
+class HandoverAvailability {
+  const HandoverAvailability({required this.available, this.reason, this.deliveryStage});
+
+  factory HandoverAvailability.fromJson(Map<String, dynamic> json) => HandoverAvailability(
+        available: json['available'] as bool? ?? false,
+        reason: json['reason'] as String?,
+        deliveryStage: json['delivery_stage'] as String?,
+      );
+
+  final bool available;
+
+  /// The backend's explanation, for the waiting state.
+  final String? reason;
+
+  final String? deliveryStage;
+}
+
+/// A code the customer reads out at the door.
+class HandoverCode {
+  const HandoverCode({required this.code, this.expiresAt, this.attemptsRemaining});
+
+  factory HandoverCode.fromJson(Map<String, dynamic> json) => HandoverCode(
+        code: json['code'] as String? ?? '',
+        expiresAt: DateTime.tryParse(json['expires_at'] as String? ?? '')?.toLocal(),
+        attemptsRemaining: json['attempts_remaining'] as int?,
+      );
+
+  final String code;
+  final DateTime? expiresAt;
+  final int? attemptsRemaining;
 }
 
 abstract class LoyaltyRepository {

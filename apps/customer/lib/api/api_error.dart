@@ -20,6 +20,10 @@ enum ApiErrorCode {
   modifierSelectionInvalid('MODIFIER_SELECTION_INVALID'),
   insufficientLoyaltyPoints('INSUFFICIENT_LOYALTY_POINTS'),
   orderAlreadyActive('ORDER_ALREADY_ACTIVE'),
+
+  /// The delivery is not at a point where the action makes sense - asking for
+  /// a handover code before a driver has collected the order, for instance.
+  invalidStageTransition('INVALID_STAGE_TRANSITION'),
   restaurantSuspended('RESTAURANT_SUSPENDED'),
   branchNotAccessible('BRANCH_NOT_ACCESSIBLE'),
 

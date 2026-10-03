@@ -374,6 +374,22 @@ class ApiOrderingRepository with _Envelope implements OrderingRepository {
       OrderTracking.fromJson,
     );
   }
+
+  @override
+  Future<Result<HandoverAvailability>> handoverCodeAvailability(String orderId) async {
+    return map(
+      await _client.get('/customer/orders/$orderId/handover-code'),
+      HandoverAvailability.fromJson,
+    );
+  }
+
+  @override
+  Future<Result<HandoverCode>> issueHandoverCode(String orderId) async {
+    return map(
+      await _client.post('/customer/orders/$orderId/handover-code'),
+      HandoverCode.fromJson,
+    );
+  }
 }
 
 class ApiLoyaltyRepository with _Envelope implements LoyaltyRepository {

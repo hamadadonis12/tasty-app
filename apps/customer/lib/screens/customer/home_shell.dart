@@ -1,11 +1,13 @@
+import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
-import '../../state/cart_controller.dart';
 import 'account_profile_screen.dart';
 import 'immersive_home_screen.dart';
-import 'live_order_tracking_screen.dart';
+import '../../domain/models/order_models.dart';
+import '../../features/session/customer_services.dart';
+import '../../features/tracking/live_tracking_screen.dart';
 import 'order_history_screen.dart';
 import 'smart_search_screen.dart';
 
@@ -48,17 +50,21 @@ class _HomeShellState extends State<HomeShell> {
         mainAxisSize: MainAxisSize.min,
         children: [
           // Slim active-order bar floats just above the glass tab bar.
+          //
+          // Driven by the backend's active order, not by a locally simulated
+          // one: if the server says nothing is on its way, nothing is.
           ListenableBuilder(
-            listenable: CartController.instance,
+            listenable: CustomerServices.instance.session,
             builder: (context, _) {
-              final order = CartController.instance.activeOrder;
+              final order = CustomerServices.instance.session.activeOrder;
               if (order == null) return const SizedBox.shrink();
               return _ActiveOrderBar(
+                order: order,
                 onTap: () {
                   HapticFeedback.mediumImpact();
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => const LiveOrderTrackingScreen(),
+                      builder: (_) => const LiveTrackingScreen(),
                     ),
                   );
                 },
@@ -103,68 +109,62 @@ class _HomeShellState extends State<HomeShell> {
 }
 
 class _ActiveOrderBar extends StatelessWidget {
-  const _ActiveOrderBar({required this.onTap});
+  const _ActiveOrderBar({required this.order, required this.onTap});
+
+  /// The backend's order. Nothing here is computed on the device - no stage
+  /// advanced by a timer, no driver name, and no handover code, which is a
+  /// credential and belongs on the tracking screen behind its own request.
+  final CustomerOrder order;
+
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final order = CartController.instance.activeOrder!;
-    final stage = CartController.instance.simStage;
 
-    String label = 'Order placed · Tap to track';
-    IconData icon = Icons.receipt_long;
-    if (stage == 'preparing') {
-      label = 'Chef is preparing your order';
-      icon = Icons.restaurant_menu;
-    } else if (stage == 'outForDelivery') {
-      label = '${order.driverName} is on the way';
-      icon = Icons.pedal_bike;
-    } else if (stage == 'arrived') {
-      label = '${order.driverName} has arrived · PIN ${order.verificationPin}';
-      icon = Icons.pin_drop;
-    }
+    final label = switch (order.status) {
+      'placed' => 'Sent to ${order.restaurant ?? 'the restaurant'}',
+      'accepted' || 'preparing' => 'Your order is being prepared',
+      'ready' => 'Ready, waiting for a driver',
+      'dispatched' => 'A driver is collecting your order',
+      'picked_up' => 'On the way to you',
+      _ => 'Tap to follow your order',
+    };
+
+    final icon = switch (order.status) {
+      'accepted' || 'preparing' => Icons.restaurant_menu,
+      'dispatched' || 'picked_up' => Icons.pedal_bike,
+      _ => Icons.receipt_long,
+    };
 
     return Material(
       color: scheme.primaryContainer,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          padding: const EdgeInsets.symmetric(
+            horizontal: TastySpacing.marginPage,
+            vertical: 10,
+          ),
           child: Row(
             children: [
-              Icon(icon, color: scheme.onPrimaryContainer, size: 20),
-              const SizedBox(width: 12),
+              Icon(icon, size: 18, color: scheme.onPrimaryContainer),
+              const SizedBox(width: 10),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'ACTIVE ORDER · ${order.orderId}',
-                      style: text.labelSmall?.copyWith(
-                        color: scheme.onPrimaryContainer.withValues(
-                          alpha: 0.75,
-                        ),
-                        letterSpacing: 1.1,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Text(
-                      label,
-                      style: text.titleSmall?.copyWith(
-                        color: scheme.onPrimaryContainer,
-                        fontWeight: FontWeight.w700,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.labelLarge?.copyWith(color: scheme.onPrimaryContainer),
                 ),
               ),
-              const SizedBox(width: 8),
-              Icon(Icons.chevron_right, color: scheme.onPrimaryContainer),
+              Text(
+                order.reference,
+                style: text.labelSmall?.copyWith(color: scheme.onPrimaryContainer),
+              ),
+              const SizedBox(width: 6),
+              Icon(Icons.chevron_right, size: 18, color: scheme.onPrimaryContainer),
             ],
           ),
         ),

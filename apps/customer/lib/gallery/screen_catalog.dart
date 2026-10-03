@@ -21,7 +21,7 @@ import '../screens/customer/explore_tastylife_screen.dart';
 import '../screens/customer/help_support_screen.dart';
 import '../screens/customer/immersive_home_screen.dart';
 import '../screens/customer/kinshasa_luxe_screen.dart';
-import '../screens/customer/live_order_tracking_screen.dart';
+import 'showcase/simulated_order_tracking_screen.dart';
 import '../screens/customer/login_verification_screen.dart';
 import '../screens/customer/loyalty_rewards_screen.dart';
 import '../screens/customer/my_favorites_screen.dart';

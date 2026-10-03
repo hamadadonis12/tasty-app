@@ -9,7 +9,7 @@ import 'package:flutter/services.dart';
 import '../../services/receipt_pdf.dart';
 import '../../state/cart_controller.dart';
 import 'cart_screen.dart';
-import 'live_order_tracking_screen.dart';
+import '../../features/tracking/live_tracking_screen.dart';
 import 'order_details_screen.dart';
 
 /// `order_history_reorder` — past orders grouped by status with one-tap
@@ -248,7 +248,7 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen>
                             HapticFeedback.mediumImpact();
                             Navigator.of(context).push(
                               MaterialPageRoute(
-                                builder: (_) => const LiveOrderTrackingScreen(),
+                                builder: (_) => const LiveTrackingScreen(),
                               ),
                             );
                           },

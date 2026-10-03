@@ -3,41 +3,79 @@ import 'package:flutter/material.dart';
 
 /// Honest labelling for a demo build.
 ///
-/// This app runs entirely on local, simulated data — there is no backend. Some
-/// controls therefore cannot do the real thing, and a few look convincing
-/// enough that a viewer could mistake them for production behaviour (the OTP
-/// screen, payment selection, order placement). Every one of those says so,
-/// here, in one place.
+/// Most of this app is now real: browsing, coverage, menus, prices, order
+/// placement, tracking, history and rewards all come from `/api/v1` and are
+/// stored there. What remains simulated or unconfigured is listed here, in one
+/// place, and each notice is shown beside the control it describes.
+///
+/// These strings get shorter as things become real, and that is the point. A
+/// notice saying an order never left the device, kept after orders started
+/// reaching a restaurant, is worse than no notice: it teaches people to
+/// disbelieve the ones that are still true.
 ///
 /// Rules this encodes:
-/// * never claim something was saved to a real system;
-/// * never present OTP, payment or handover verification as secure;
+/// * never claim something was saved to a real system when it was not;
+/// * never claim something was *not* saved once it is;
+/// * never present an OTP, a payment or a handover code as secure when it is
+///   not;
 /// * a control that cannot work yet explains itself rather than doing nothing.
 class DemoMode {
   DemoMode._();
 
   /// True for this build. A production build would flip this and the notices
-  /// would disappear with it.
+  /// that are about configuration would disappear with it.
   static const bool isDemo = true;
 
+  /// Sign-in codes.
+  ///
+  /// The code is real - the backend generates it, hashes it with Argon2id and
+  /// checks the attempts - but no SMS provider is configured, so nothing
+  /// arrives on a handset. Production fails closed rather than revealing one.
   static const String otpNotice =
-      'Demo mode — no code is sent. Any 6 digits sign you in. This is not a '
-      'real or secure login.';
+      'No SMS provider is configured, so no text message is sent. The code is '
+      'real and checked by the server; it is shown on screen only in local '
+      'builds.';
 
+  /// Payment.
+  ///
+  /// Nothing about payment reaches the backend: there is no charge, no stored
+  /// method and no amount beyond what the server itself quoted.
   static const String paymentNotice =
-      'Demo mode — no real payment is taken and no card or mobile-money '
-      'account is charged.';
+      'No money changes hands. Payment selection is a demo control — nothing '
+      'is charged, and no card or mobile-money account is stored.';
 
-  static const String orderPlacedNotice =
-      'Demo mode — this order exists only on this device. Nothing was sent to '
-      'a restaurant, a driver, or a database.';
+  /// Delivery pricing.
+  static const String deliveryFeeNotice =
+      'Delivery pricing is a demo placeholder based on hexagonal grid '
+      'distance, not road distance or travel time.';
 
+  /// The handover code.
+  ///
+  /// Genuinely server-issued now: minted on request for the customer's own
+  /// live delivery, stored only as a hash, and rotated whenever it is asked
+  /// for again.
   static const String handoverNotice =
-      'Demo mode — the delivery PIN is simulated on this device and is not '
-      'secure verification.';
+      'Your code comes from the server and changes each time you ask for a '
+      'new one. Read it to your driver — their app never receives it.';
 
+  /// Tracking.
   static const String trackingNotice =
-      'Demo mode — driver movement and ETAs are simulated locally.';
+      'Status, driver and position come from TastyLife. Where there is no '
+      'update yet, nothing is shown rather than estimated.';
+
+  /// Calling the driver.
+  static const String maskedCallNotice =
+      'Calling is unavailable: no number-masking provider is configured, and '
+      "we will not show a driver's personal number.";
+
+  /// The map.
+  static const String mapNotice =
+      'Map unavailable in this build — no Google Maps key is configured. The '
+      'order status beside it is live.';
+
+  /// Android.
+  static const String androidNotice =
+      'Android has not been built or tested for this release.';
 
   /// Shown where a control depends on a backend that does not exist yet.
   static String unavailable(String what) =>

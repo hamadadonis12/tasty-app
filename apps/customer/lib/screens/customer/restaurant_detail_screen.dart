@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
     show GlassIconButton;
 
+import '../../features/session/customer_services.dart';
 import '../../models/menu_item.dart';
 import '../../models/restaurant.dart';
 import '../../state/cart_controller.dart';
@@ -28,13 +29,40 @@ class RestaurantDetailScreen extends StatefulWidget {
 
 class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
     with SingleTickerProviderStateMixin {
-  late final Restaurant _r =
+  late Restaurant _r =
       widget.restaurant ?? RestaurantCatalog.byId('maison-kinshasa');
   late final TabController _tabs = TabController(length: 3, vsync: this);
+
+  /// Whether the branch's menu is still on its way.
+  bool _loadingMenu = false;
+
+  /// Fetch the menu for this branch from the backend.
+  ///
+  /// The listing only carries enough to draw a card; the prices, the options
+  /// and the availability come from here, for this branch and this location.
+  Future<void> _loadMenu() async {
+    final branchId = _r.branchId;
+
+    // A storefront with no branch did not come from the backend - the
+    // developer gallery passes one of the bundled restaurants directly.
+    if (branchId == null || _r.menu.isNotEmpty) return;
+
+    setState(() => _loadingMenu = true);
+
+    final loaded = await CustomerServices.instance.catalogue.loadMenu(branchId);
+
+    if (!mounted) return;
+
+    setState(() {
+      _loadingMenu = false;
+      if (loaded != null) _r = loaded;
+    });
+  }
 
   @override
   void initState() {
     super.initState();
+    _loadMenu();
     // Re-bind the cart to this restaurant if it's empty (avoids cross-restaurant
     // cart corruption). If the cart already belongs to another restaurant,
     // the customize screen will surface that conflict when adding.
@@ -221,7 +249,15 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
             body: TabBarView(
               controller: _tabs,
               children: [
-                _MenuList(restaurant: _r),
+                // Keyed on what it was built from, so a menu arriving from the
+                // backend regroups its sections instead of showing the empty
+                // list it was first given.
+                _loadingMenu && _r.menu.isEmpty
+                    ? const Center(child: CircularProgressIndicator())
+                    : _MenuList(
+                        key: ValueKey('menu-${_r.branchId}-${_r.menu.length}'),
+                        restaurant: _r,
+                      ),
                 _ReviewsList(restaurant: _r),
                 _InfoPanel(restaurant: _r),
               ],
@@ -334,7 +370,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
 /// The active chip tracks the scroll position, and tapping any category jumps
 /// to that section.
 class _MenuList extends StatefulWidget {
-  const _MenuList({required this.restaurant});
+  const _MenuList({super.key, required this.restaurant});
   final Restaurant restaurant;
   @override
   State<_MenuList> createState() => _MenuListState();

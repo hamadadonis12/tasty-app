@@ -62,7 +62,8 @@ Future<void> shareReceiptPdf(OrderHistoryItem order) async {
           // Meta
           _metaRow('Restaurant', order.restaurantName),
           _metaRow('Date', order.date),
-          _metaRow('Verification PIN', order.verificationPin),
+          // The handover code is deliberately absent: it is a credential, it
+          // rotates, and a PDF is exactly the wrong place to keep one.
           pw.SizedBox(height: 14),
 
           pw.Text('Items',

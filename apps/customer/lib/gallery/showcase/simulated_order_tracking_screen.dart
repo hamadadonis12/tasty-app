@@ -10,7 +10,7 @@ import 'package:flutter/services.dart';
 import '../../state/cart_controller.dart';
 import '../../widgets/order_feedback_sheet.dart';
 import '../../widgets/tasty_density.dart';
-import 'chat_with_driver_screen.dart';
+import '../../screens/customer/chat_with_driver_screen.dart';
 
 /// The active stages of simulated delivery progression.
 enum DeliveryStage {
@@ -48,6 +48,16 @@ enum DeliveryStage {
 
 /// A fully animated, interactive, demo-ready live tracking screen that acts
 /// like a real production delivery experience for clients and stakeholders.
+/// The simulated tracker, kept for the component gallery.
+///
+/// This is the screen the production journey used to end on: it advanced its
+/// own delivery stages on a timer, rotated through invented driver names, made
+/// up an ETA and generated a handover PIN on the device. All of that is now
+/// the backend's, and a customer never reaches this file - it lives under
+/// lib/gallery so the design of those states can still be reviewed, and a
+/// source guard keeps it out of the production screens.
+///
+/// See lib/features/tracking/live_tracking_screen.dart for the real one.
 class LiveOrderTrackingScreen extends StatefulWidget {
   const LiveOrderTrackingScreen({super.key, this.justPlaced = false});
 

@@ -22,7 +22,7 @@ import 'explore_categories_screen.dart';
 import 'explore_tastylife_screen.dart';
 import 'find_my_craving_screen.dart';
 import 'kinshasa_luxe_screen.dart';
-import 'live_order_tracking_screen.dart';
+import '../../features/tracking/live_tracking_screen.dart';
 import 'loyalty_rewards_screen.dart';
 import 'restaurant_detail_screen.dart';
 import 'smart_search_screen.dart';
@@ -53,7 +53,7 @@ class ImmersiveHomeScreen extends StatelessWidget {
             child: _CinematicHero(
               onEtaTap: () => Navigator.of(context).push(
                 MaterialPageRoute(
-                  builder: (_) => const LiveOrderTrackingScreen(),
+                  builder: (_) => const LiveTrackingScreen(),
                 ),
               ),
               onSearchTap: () => Navigator.of(context).push(
