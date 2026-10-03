@@ -79,6 +79,17 @@ final class DemoSeeder extends Seeder
         $owner = $this->account('owner@burgerlab.test', 'Didier Kabasele', Role::RestaurantOwner, $password, '+243810000001');
         $staff = $this->account('kitchen@burgerlab.test', 'Grace Ilunga', Role::RestaurantStaff, $password);
 
+        /*
+         * A second owner, on a restaurant the first one does not hold.
+         *
+         * Without this the owner portal's scoping is untestable by hand: with
+         * only one owner in the database, "you can see your own restaurant"
+         * and "you can see every restaurant" look exactly the same. Signing in
+         * as this account shows Shawar'Mama and nothing else, and asking the
+         * API for a Burger Lab branch as this user is refused.
+         */
+        $rivalOwner = $this->account('owner@shawarmama.test', 'Celine Mapenzi', Role::RestaurantOwner, $password, '+243810000002');
+
         $burgerLab = $this->restaurant('Burger Lab', 'burger-lab');
         $shawarmama = $this->restaurant("Shawar'Mama", 'shawarmama');
         $niceCream = $this->restaurant("N'ice Cream", 'nice-cream');
@@ -102,6 +113,11 @@ final class DemoSeeder extends Seeder
         // Deliberately narrowed, so the portal's branch scoping is visible in
         // the demo rather than only in the tests.
         $staffMembership->branches()->sync([$gombe->id]);
+
+        RestaurantUser::updateOrCreate(
+            ['restaurant_id' => $shawarmama->id, 'user_id' => $rivalOwner->id],
+            ['role' => 'owner'],
+        );
 
         $this->menu($burgerLab, [$gombe, $limete]);
         $this->menu($shawarmama, [$bandal]);
@@ -696,6 +712,7 @@ final class DemoSeeder extends Seeder
                 ['TastyLife administrator', 'admin@tastylife.test', $password],
                 ['Burger Lab owner', 'owner@burgerlab.test', $password],
                 ['Burger Lab kitchen (Gombe only)', 'kitchen@burgerlab.test', $password],
+                ["Shawar'Mama owner (cannot see Burger Lab)", 'owner@shawarmama.test', $password],
                 ['Driver — approved, online', '+243900000001', $password],
                 ['Driver — approved, online', '+243900000002', $password],
                 ['Driver — approved, offline', '+243900000003', $password],

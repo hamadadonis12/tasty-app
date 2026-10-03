@@ -382,6 +382,35 @@ final class DemoWalkthroughTest extends TestCase
     }
 
     #[Test]
+    public function the_seed_produces_two_owners_who_cannot_see_each_other(): void
+    {
+        /*
+         * With one owner in the database, "you see your own restaurant" and
+         * "you see every restaurant" are the same output, so a scoping bug
+         * would be invisible to anyone walking through the demo by hand. The
+         * seed therefore carries a second owner on a different restaurant.
+         */
+        $burgerLab = $this->as('owner@burgerlab.test')
+            ->getJson('/api/v1/owner/restaurants')->assertOk()->json('data');
+
+        $shawarmama = $this->as('owner@shawarmama.test')
+            ->getJson('/api/v1/owner/restaurants')->assertOk()->json('data');
+
+        $this->assertSame(['Burger Lab'], array_column($burgerLab, 'name'));
+        $this->assertSame(["Shawar'Mama"], array_column($shawarmama, 'name'));
+
+        // And the other owner's branch is not reachable by asking for it
+        // directly. Not found rather than forbidden: a 403 would confirm the
+        // branch exists to somebody guessing identifiers.
+        $gombe = $burgerLab[0]['branches'][0]['id'];
+
+        $this->as('owner@shawarmama.test')
+            ->getJson("/api/v1/owner/branches/{$gombe}/orders")
+            ->assertStatus(404)
+            ->assertJsonPath('error.code', 'NOT_FOUND');
+    }
+
+    #[Test]
     public function the_seed_produces_one_item_in_each_availability_state(): void
     {
         $gombe = Branch::whereHas('restaurant', fn ($q) => $q->where('slug', 'burger-lab'))
