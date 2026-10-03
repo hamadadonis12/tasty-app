@@ -31,6 +31,7 @@ class DeliveryPoint {
     required this.label,
     this.line = '',
     this.addressId,
+    this.instructions,
   });
 
   factory DeliveryPoint.fromAddress(CustomerAddress address) => DeliveryPoint(
@@ -39,6 +40,7 @@ class DeliveryPoint {
         label: address.displayLabel,
         line: address.address,
         addressId: address.id,
+        instructions: address.instructions,
       );
 
   final double lat;
@@ -49,6 +51,10 @@ class DeliveryPoint {
   /// Null for a temporary point. Checkout needs a saved address, so this is
   /// what decides whether the customer is asked to save one first.
   final String? addressId;
+
+  /// The note the driver is given - "blue gate, ask for the concierge".
+  /// Saved with the address, and overridable for one order at checkout.
+  final String? instructions;
 
   bool get isSaved => addressId != null;
 }

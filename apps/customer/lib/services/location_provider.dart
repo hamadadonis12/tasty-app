@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:geolocator/geolocator.dart';
 
 /// Why we could not give the customer a position.
@@ -94,10 +96,24 @@ class GeolocatorLocationProvider implements LocationProvider {
           accuracyMetres: position.accuracy,
         ),
       );
-    } catch (_) {
-      // A timeout and a platform error look the same to the person holding the
-      // phone: nothing happened. Both lead to "type your address instead".
+    } on TimeoutException {
       return const LocationResult.problem(LocationProblem.timedOut);
+    } on PermissionDeniedException {
+      return const LocationResult.problem(LocationProblem.denied);
+    } on LocationServiceDisabledException {
+      return const LocationResult.problem(LocationProblem.servicesDisabled);
+    } on PositionUpdateException {
+      return const LocationResult.problem(LocationProblem.unavailable);
+    } catch (_) {
+      /*
+       * Each case above keeps the recovery action that fits it.
+       *
+       * Collapsing them all into "timed out" - as this used to - tells
+       * somebody with location switched off to try again somewhere with better
+       * signal, which will never work. The distinction is the difference
+       * between a useful next step and a dead end.
+       */
+      return const LocationResult.problem(LocationProblem.unavailable);
     }
   }
 }

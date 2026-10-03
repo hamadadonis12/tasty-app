@@ -6,7 +6,6 @@ import '../../domain/models/order_models.dart';
 import '../../features/session/customer_session.dart';
 import '../../state/cart_controller.dart';
 import 'idempotency_key.dart';
-import 'menu_bridge.dart';
 
 /// Where checkout has got to.
 enum CheckoutStage {
@@ -111,9 +110,9 @@ class CheckoutController extends ChangeNotifier {
       );
     }
 
-    final localId = _cart.restaurantId;
+    final branchId = _cart.branchId;
 
-    if (localId == null || _cart.items.isEmpty) {
+    if (branchId == null || _cart.items.isEmpty) {
       return _fail(
         const ApiFailure(
           code: ApiErrorCode.validationFailed,
@@ -123,10 +122,14 @@ class CheckoutController extends ChangeNotifier {
     }
 
     // The serviceable list is per point, so this is also the check that the
-    // restaurant still reaches the address the customer has chosen.
+    // branch still reaches the address the customer has chosen.
     if (_session.restaurants.isEmpty) await _session.refreshDiscovery();
 
-    final branch = MenuBridge.branchFor(localId, _session.restaurants);
+    ServiceableRestaurant? branch;
+
+    for (final candidate in _session.restaurants) {
+      if (candidate.branchId == branchId) branch = candidate;
+    }
 
     if (branch == null) {
       return _fail(
@@ -175,7 +178,7 @@ class CheckoutController extends ChangeNotifier {
       (quote) {
         _quote = quote;
         _stage = quote.orderable ? CheckoutStage.ready : CheckoutStage.needsReview;
-        _rekeyIfChanged(branch.branchId, lines);
+        _rekeyIfChanged(branch!.branchId, lines, point);
         notifyListeners();
       },
       (failure) {
@@ -239,7 +242,7 @@ class CheckoutController extends ChangeNotifier {
     _failure = null;
     notifyListeners();
 
-    final key = _keyFor_(branch!.branchId, lines);
+    final key = _keyFor_(branch!.branchId, lines, point);
 
     final result = await _session.ordering.placeOrder(
       branchId: branch.branchId,
@@ -247,7 +250,9 @@ class CheckoutController extends ChangeNotifier {
       lines: lines,
       idempotencyKey: key,
       loyaltyPoints: _loyaltyPoints,
-      deliveryInstructions: point.line.isEmpty ? null : null,
+      // The note the driver is actually given: the address's saved
+      // instructions, or an override typed at checkout.
+      deliveryInstructions: _normalisedInstructions(point),
     );
 
     return result.fold(
@@ -336,37 +341,58 @@ class CheckoutController extends ChangeNotifier {
     return order;
   }
 
-  /// @return null when a cart line has no counterpart on this menu.
+  /// Turn the cart into order lines.
+  ///
+  /// Reads the backend ids the cart has carried since the item was added from
+  /// a backend menu. Nothing is matched by name here: a product renamed
+  /// between browsing and confirming must resolve to the same product, and a
+  /// renamed option must still submit the option the customer chose.
+  ///
+  /// @return null when a line has no backend identity, or names an id this
+  /// branch's menu no longer has.
   List<CartLineRequest>? _resolveLines(BranchMenu menu) {
     final lines = <CartLineRequest>[];
 
     for (final line in _cart.items) {
-      final item = MenuBridge.itemFor(line.name, menu);
+      final itemId = line.menuItemId;
+
+      if (itemId == null || itemId.isEmpty) {
+        // A line with no backend identity cannot be ordered. It is refused
+        // rather than guessed at, because guessing means charging somebody
+        // for food they did not choose.
+        _unresolved = line.name;
+        return null;
+      }
+
+      // Checked against the menu as it stands now: an id that has been
+      // delisted since the cart was built stops the order instead of being
+      // dropped out of it.
+      final item = menu.itemById(itemId);
 
       if (item == null) {
         _unresolved = line.name;
         return null;
       }
 
-      final modifierIds = <String>[];
+      final available = <String>{
+        for (final group in item.modifierGroups)
+          for (final modifier in group.modifiers) modifier.id,
+      };
 
-      for (final chosen in _chosenModifiers(line)) {
-        final modifier = MenuBridge.modifierFor(chosen, item);
-        // An option the branch no longer offers is not quietly dropped: the
-        // backend would refuse the selection anyway, and silently removing it
-        // means serving food the customer did not order.
-        if (modifier == null) {
-          _unresolved = chosen;
+      for (final chosen in line.modifierIds) {
+        if (!available.contains(chosen)) {
+          // The option is gone. Submitting without it would serve a different
+          // dish; submitting it anyway would be refused by the backend.
+          _unresolved = line.name;
           return null;
         }
-        modifierIds.add(modifier.id);
       }
 
       lines.add(
         CartLineRequest(
-          itemId: item.id,
+          itemId: itemId,
           quantity: line.quantity,
-          modifierIds: modifierIds,
+          modifierIds: line.modifierIds,
         ),
       );
     }
@@ -374,21 +400,9 @@ class CheckoutController extends ChangeNotifier {
     return lines;
   }
 
-  /// The cart stores chosen options as one display string.
-  Iterable<String> _chosenModifiers(CartItem line) {
-    final modifier = line.modifier;
-
-    if (modifier == null || modifier.trim().isEmpty) return const [];
-
-    return modifier
-        .split(RegExp(r'[,·]'))
-        .map((part) => part.trim())
-        .where((part) => part.isNotEmpty);
-  }
-
   /// The key for this intention, minting one if the order has changed.
-  String _keyFor_(String branchId, List<CartLineRequest> lines) {
-    final fingerprint = _fingerprint(branchId, lines);
+  String _keyFor_(String branchId, List<CartLineRequest> lines, DeliveryPoint point) {
+    final fingerprint = _fingerprint(branchId, lines, point);
 
     if (_key == null || _keyFor != fingerprint) {
       _key = newIdempotencyKey();
@@ -398,22 +412,64 @@ class CheckoutController extends ChangeNotifier {
     return _key!;
   }
 
-  void _rekeyIfChanged(String branchId, List<CartLineRequest> lines) {
-    _keyFor_(branchId, lines);
+  void _rekeyIfChanged(String branchId, List<CartLineRequest> lines, DeliveryPoint point) {
+    _keyFor_(branchId, lines, point);
   }
 
-  /// What the key stands for.
+  /// Everything the order intention is made of.
   ///
-  /// The branch, the lines and the points being spent. A retry of the same
-  /// intention keeps the key; changing the order - another item, a different
-  /// quantity, more points - is a different order and gets a new one.
-  String _fingerprint(String branchId, List<CartLineRequest> lines) {
+  /// The branch, the address it goes to, the lines with their options, the
+  /// points being spent and the instructions for the driver. A retry of the
+  /// same intention keeps its key; changing any of these is a different order
+  /// and gets a new one - including the address, because the same food to a
+  /// different street is not the order the first key stood for.
+  String _fingerprint(String branchId, List<CartLineRequest> lines, DeliveryPoint point) {
     final parts = lines
         .map((l) => '${l.itemId}x${l.quantity}:${(l.modifierIds.toList()..sort()).join('+')}')
         .toList()
       ..sort();
 
-    return '$branchId|${parts.join('|')}|$_loyaltyPoints';
+    return [
+      branchId,
+      point.addressId ?? 'unsaved',
+      parts.join('|'),
+      _loyaltyPoints.toString(),
+      _normalisedInstructions(point) ?? '',
+    ].join('~');
+  }
+
+  /// The note the driver is given, normalised.
+  ///
+  /// Whitespace is collapsed so that re-typing the same sentence with a
+  /// trailing space is recognised as the same intention rather than minting a
+  /// new key and turning a retry into a second order.
+  String? _normalisedInstructions(DeliveryPoint point) {
+    final raw = _instructionsOverride ?? point.instructions;
+
+    if (raw == null) return null;
+
+    final collapsed = raw.trim().replaceAll(RegExp(r'\s+'), ' ');
+
+    return collapsed.isEmpty ? null : collapsed;
+  }
+
+  /// A note typed at checkout, replacing whatever the address carries.
+  String? _instructionsOverride;
+
+  /// Override the delivery note for this order only.
+  void setDeliveryInstructions(String? instructions) {
+    final next = instructions?.trim().isEmpty ?? true ? null : instructions!.trim();
+
+    if (next == _instructionsOverride) return;
+
+    _instructionsOverride = next;
+    notifyListeners();
+  }
+
+  /// What will be sent to the driver, for the checkout screen to display.
+  String? get deliveryInstructions {
+    final point = _session.deliveryPoint;
+    return point == null ? _instructionsOverride : _normalisedInstructions(point);
   }
 
   void _fail(ApiFailure failure) {

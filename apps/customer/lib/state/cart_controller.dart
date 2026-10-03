@@ -174,22 +174,59 @@ class CartItem {
     required this.image,
     this.modifier,
     this.quantity = 1,
+    this.menuItemId,
+    this.modifierIds = const <String>[],
+    this.assetKey,
   });
 
+  /// The id the UI keys this line by.
   final String id;
+
+  /// The backend's menu-item id.
+  ///
+  /// What an order is actually placed against. Separate from [id] so a line
+  /// added from a developer gallery - which has no backend record - is
+  /// visibly unorderable rather than quietly resolved to whatever item
+  /// happens to share its name.
+  final String? menuItemId;
+
+  /// The backend ids of the chosen options, in the order they were chosen.
+  ///
+  /// These travel with the order. [modifier] beside them is the sentence shown
+  /// on the cart line and nothing more: a kitchen renaming "Extra cheese"
+  /// must not change what the customer receives.
+  final List<String> modifierIds;
+
   final String name;
+
+  /// What the customer was shown while browsing. Never what they are charged -
+  /// the server prices every line when the cart is validated.
   final double price;
+
   final String image;
+
+  /// The stable handle this line's photograph was resolved by.
+  final String? assetKey;
+
+  /// The chosen options as one line of display text.
   final String? modifier;
+
   final int quantity;
+
+  /// True when this line can be ordered - that is, when it came from a backend
+  /// menu and carries the ids the server needs.
+  bool get isOrderable => menuItemId != null && menuItemId!.isNotEmpty;
 
   double get lineTotal => price * quantity;
 
   CartItem copyWith({int? quantity}) => CartItem(
         id: id,
+        menuItemId: menuItemId,
+        modifierIds: modifierIds,
         name: name,
         price: price,
         image: image,
+        assetKey: assetKey,
         modifier: modifier,
         quantity: quantity ?? this.quantity,
       );
@@ -311,6 +348,8 @@ class CartController extends ChangeNotifier {
     _items.clear();
     _restaurantId = null;
     _restaurantName = null;
+    _branchId = null;
+    _restaurantAssetKey = null;
     _discount = 0.0;
 
     _activeOrder = null;
@@ -707,14 +746,44 @@ class CartController extends ChangeNotifier {
 
   /// Attach the cart to a restaurant. If a different restaurant already
   /// owns the cart, returns false (the UI should warn before clearing).
-  bool setRestaurant({required String id, required String name}) {
+  bool setRestaurant({
+    required String id,
+    required String name,
+    String? branchId,
+    String? assetKey,
+  }) {
     if (_restaurantId != null && _restaurantId != id && _items.isNotEmpty) {
       return false;
     }
+
     _restaurantId = id;
     _restaurantName = name;
+
+    /*
+     * The branch is what every database-facing call names.
+     *
+     * A restaurant is a brand; a branch is the kitchen that will cook this and
+     * the coverage that decides whether it can reach the customer at all. The
+     * menu request, the cart validation and the order all carry the branch.
+     */
+    _branchId = branchId ?? _branchId;
+    _restaurantAssetKey = assetKey ?? _restaurantAssetKey;
+
     return true;
   }
+
+  String? _branchId;
+  String? _restaurantAssetKey;
+
+  /// The branch the cart's items came from, when they came from the backend.
+  String? get branchId => _branchId;
+
+  /// The stable key the storefront's bundled artwork is resolved by.
+  String? get restaurantAssetKey => _restaurantAssetKey;
+
+  /// True when every line carries the ids an order needs.
+  bool get isOrderable =>
+      _items.isNotEmpty && _branchId != null && _items.every((i) => i.isOrderable);
 
   /// Total number of units across all items (not the number of distinct lines).
   int get itemCount => _items.fold(0, (sum, it) => sum + it.quantity);
@@ -725,8 +794,18 @@ class CartController extends ChangeNotifier {
   /// Add an item to the cart, merging quantities if an identical line
   /// (same id + modifier) is already present.
   void add(CartItem item) {
+    /*
+     * Merged on what the order is made of, not on how it reads.
+     *
+     * Two lines are the same line when they are the same backend item with
+     * the same chosen options. Comparing the display sentence instead would
+     * split one line in two the moment a modifier was renamed.
+     */
     final i = _items.indexWhere(
-      (e) => e.id == item.id && e.modifier == item.modifier,
+      (e) => e.menuItemId != null
+          ? e.menuItemId == item.menuItemId &&
+              _sameModifiers(e.modifierIds, item.modifierIds)
+          : e.id == item.id && e.modifier == item.modifier,
     );
     if (i == -1) {
       _items.add(item);
@@ -734,6 +813,19 @@ class CartController extends ChangeNotifier {
       _items[i] = _items[i].copyWith(quantity: _items[i].quantity + item.quantity);
     }
     notifyListeners();
+  }
+
+  static bool _sameModifiers(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+
+    final left = [...a]..sort();
+    final right = [...b]..sort();
+
+    for (var i = 0; i < left.length; i++) {
+      if (left[i] != right[i]) return false;
+    }
+
+    return true;
   }
 
   void inc(int index) {
@@ -764,6 +856,8 @@ class CartController extends ChangeNotifier {
     _items.clear();
     _restaurantId = null;
     _restaurantName = null;
+    _branchId = null;
+    _restaurantAssetKey = null;
     notifyListeners();
   }
 
@@ -857,6 +951,8 @@ class CartController extends ChangeNotifier {
     _discount = 0.0; // Clear dynamic discount after order success
     _restaurantId = null;
     _restaurantName = null;
+    _branchId = null;
+    _restaurantAssetKey = null;
     _simProgress = 0.0;
     _simStage = 'placed';
     notifyListeners();

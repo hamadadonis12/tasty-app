@@ -39,7 +39,14 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
     // cart corruption). If the cart already belongs to another restaurant,
     // the customize screen will surface that conflict when adding.
     if (CartController.instance.items.isEmpty) {
-      CartController.instance.setRestaurant(id: _r.id, name: _r.name);
+      CartController.instance.setRestaurant(
+        id: _r.id,
+        name: _r.name,
+        // The branch is what every database-facing call names, and the asset
+        // key is how the bundled artwork is found.
+        branchId: _r.branchId,
+        assetKey: _r.assetKey,
+      );
     }
   }
 

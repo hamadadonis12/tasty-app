@@ -2,8 +2,23 @@ import 'package:flutter/foundation.dart';
 
 @immutable
 class ModifierOption {
-  const ModifierOption({required this.name, this.priceDelta = 0});
+  const ModifierOption({required this.name, this.priceDelta = 0, this.id});
+
+  /// The backend's identifier for this option.
+  ///
+  /// What actually travels in an order. The name beside it is for the person
+  /// reading the screen: it gets edited and translated, and an order built
+  /// from names would start serving different food the day a kitchen renamed
+  /// "Extra cheese" to "Supplément fromage".
+  ///
+  /// Null only for a locally defined option that was never on a backend menu -
+  /// the developer gallery, and nothing a customer reaches.
+  final String? id;
+
   final String name;
+
+  /// For display only. What the customer is charged comes back from the server
+  /// when the cart is priced.
   final double priceDelta;
 }
 
@@ -15,8 +30,18 @@ class ModifierGroup {
     this.required = false,
     this.multiSelect = false,
     this.maxSelect,
+    this.minSelect = 0,
+    this.id,
   });
+
+  /// The backend's identifier for this group, when it came from one.
+  final String? id;
+
   final String name;
+
+  /// The least the customer may choose. A group flagged [required] needs one
+  /// even when this is zero - the same rule the backend enforces.
+  final int minSelect;
   final List<ModifierOption> options;
 
   /// Single-select groups (radios) with [required] true always keep one option
@@ -44,13 +69,39 @@ class MenuItem {
     this.featured = false,
     this.modifiers = const [],
     this.category = 'Menu',
+    this.assetKey,
+    this.priceCentimes,
+    this.available = true,
+    this.availabilityNote,
   });
 
+  /// The backend's identifier, for anything that reaches the database.
+  ///
+  /// When this item was assembled from a backend menu this is its UUID, and it
+  /// is what flows into the cart, the cart validation and the order. The local
+  /// demo catalogue uses its own ids, which only ever reach the developer
+  /// gallery.
   final String id;
+
   final String name;
   final String description;
+
+  /// For display only; the server prices every order from its own rows.
   final double price;
+
+  /// The server's price in centimes, when this item came from the backend.
+  final int? priceCentimes;
+
   final String image;
+
+  /// The stable handle the bundled photograph is looked up by.
+  final String? assetKey;
+
+  /// Whether the branch can sell it right now, as the backend decided.
+  final bool available;
+
+  /// Why not, in the backend's words, when it cannot be sold.
+  final String? availabilityNote;
   final String? badge;
   final bool featured;
   final List<ModifierGroup> modifiers;

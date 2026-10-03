@@ -3,6 +3,12 @@
          avatars, hero art). Debug/profile manifests inject this automatically;
          release does not, so it must be declared here. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Choosing a delivery location and following an order on the map
+         (geolocator). Foreground only: the Customer app has no reason to know
+         where somebody is once they have put it down, so neither
+         ACCESS_BACKGROUND_LOCATION nor a foreground service is declared. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <!-- Voice search (speech_to_text) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <!-- Lock-screen live order tracking (flutter_local_notifications).

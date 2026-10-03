@@ -141,6 +141,7 @@ class MenuItemDto {
     required this.priceCentimes,
     required this.available,
     required this.modifierGroups,
+    this.assetKey,
     this.description,
     this.imageUrl,
     this.availability,
@@ -151,6 +152,7 @@ class MenuItemDto {
     return MenuItemDto(
       id: json['id'] as String? ?? '',
       name: json['name'] as String? ?? '',
+      assetKey: json['asset_key'] as String?,
       description: json['description'] as String?,
       priceCentimes: json['price_centimes'] as int? ?? 0,
       imageUrl: json['image_url'] as String?,
@@ -166,6 +168,14 @@ class MenuItemDto {
 
   final String id;
   final String name;
+
+  /// The stable handle the app looks its bundled photograph up by.
+  ///
+  /// Keyed rather than name-matched: a display name is presentation, and
+  /// matching on one means the picture disappears the day somebody fixes an
+  /// apostrophe. Null for an item the backend has no bundled artwork for.
+  final String? assetKey;
+
   final String? description;
   final int priceCentimes;
 

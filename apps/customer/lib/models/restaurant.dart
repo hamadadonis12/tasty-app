@@ -22,16 +22,43 @@ class Restaurant {
     required this.menu,
     this.tags = const [],
     this.freeDeliveryMinimum = 15.0,
+    this.assetKey,
+    this.branchId,
+    this.branchName,
+    this.isOpen = true,
+    this.orderable = true,
+    this.promoted = false,
   });
 
-  /// The storefront's official logo asset, resolved from [id].
+  /// The storefront's official logo asset.
   ///
-  /// Null for a storefront with no registered artwork, so cards can fall back
-  /// to their pre-logo layout instead of rendering a hole. See
-  /// [TastyLogoAssets.byRestaurantId].
-  String? get logoAsset => TastyLogoAssets.logoForRestaurant(id);
+  /// Resolved from [assetKey] when this restaurant came from the backend, and
+  /// from [id] for the local demo catalogue. Keyed either way - never from the
+  /// display name, which gets edited and translated and would take the logo
+  /// with it.
+  String? get logoAsset => TastyLogoAssets.logoForRestaurant(assetKey ?? id);
 
+  /// The backend's identifier when this came from the backend, and the local
+  /// catalogue id otherwise.
   final String id;
+
+  /// The stable key the bundled logo and the local catalogue are looked up by.
+  final String? assetKey;
+
+  /// The branch that serves the chosen location. Everything that reaches the
+  /// database - a menu request, a cart validation, an order - names this.
+  final String? branchId;
+
+  final String? branchName;
+
+  /// Open right now, decided by the backend in the branch's own timezone.
+  final bool isOpen;
+
+  /// Coverage, opening hours and restaurant status already combined. Rendered,
+  /// never recomputed here.
+  final bool orderable;
+
+  final bool promoted;
   final String name;
   final String cuisine;
   final String district;

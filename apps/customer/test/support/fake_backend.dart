@@ -44,6 +44,13 @@ class FakeBackend {
   /// The case idempotency exists for: the backend did the work and the app
   /// never heard about it.
   bool loseNextResponse = false;
+
+  /// What the last placement actually put on the wire, for the tests that
+  /// care which ids and which note were sent.
+  List<CartLineRequest> lastOrderLines = const [];
+  String? lastIdempotencyKey;
+  String? lastDeliveryInstructions;
+  String? lastAddressId;
   int loyaltyPoints = 0;
 
   final _profile = const CustomerProfile(
@@ -103,11 +110,68 @@ class FakeBackend {
 
   static const burger = MenuItemDto(
     id: 'item-burger',
+    assetKey: 'bl-cheese-burger-ek',
     name: 'Cheese Burger EK',
     priceCentimes: 850000,
     available: true,
+    modifierGroups: [
+      ModifierGroupDto(
+        id: 'group-cooked',
+        name: 'How would you like it cooked?',
+        required: true,
+        minSelect: 1,
+        maxSelect: 1,
+        modifiers: [
+          ModifierDto(id: 'mod-medium', name: 'Medium', priceDeltaCentimes: 0),
+          ModifierDto(id: 'mod-well', name: 'Well done', priceDeltaCentimes: 0),
+        ],
+      ),
+      ModifierGroupDto(
+        id: 'group-extras',
+        name: 'Add extras',
+        required: false,
+        minSelect: 0,
+        maxSelect: 3,
+        modifiers: [
+          ModifierDto(id: 'mod-cheese', name: 'Extra cheese', priceDeltaCentimes: 100000),
+          ModifierDto(id: 'mod-bacon', name: 'Bacon', priceDeltaCentimes: 200000),
+        ],
+      ),
+    ],
+  );
+
+  static const fries = MenuItemDto(
+    id: 'item-wings',
+    assetKey: 'bl-bone-in-wings',
+    name: 'Bone-in Wings',
+    priceCentimes: 400000,
+    available: true,
     modifierGroups: [],
   );
+
+  /// The branch menu, as the test wants it right now.
+  ///
+  /// Mutable so a test can rename an item, delist one, or give two items the
+  /// same display name - the cases where resolving an order by name would
+  /// quietly serve somebody the wrong food.
+  late List<MenuItemDto> menuItems = [burger, fries];
+
+  /// Price per item id, so a cart's total reflects what it actually holds.
+  int priceOf(String itemId) {
+    for (final item in menuItems) {
+      if (item.id == itemId) return item.priceCentimes;
+    }
+
+    return 0;
+  }
+
+  String nameOf(String itemId) {
+    for (final item in menuItems) {
+      if (item.id == itemId) return item.name;
+    }
+
+    return 'Unknown item';
+  }
 }
 
 class FakeAuthRepository implements AuthRepository {
@@ -346,8 +410,8 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
         restaurantName: 'Burger Lab',
         branchId: branchId,
         branchName: 'Gombe',
-        categories: const [
-          MenuCategoryDto(id: 'cat-1', name: 'Burgers', items: [FakeBackend.burger]),
+        categories: [
+          MenuCategoryDto(id: 'cat-1', name: 'Burgers', items: List.of(backend.menuItems)),
         ],
       ),
     );
@@ -381,7 +445,7 @@ class FakeOrderingRepository implements OrderingRepository {
 
     final subtotal = lines.fold<int>(
       0,
-      (sum, line) => sum + FakeBackend.burger.priceCentimes * line.quantity,
+      (sum, line) => sum + backend.priceOf(line.itemId) * line.quantity,
     );
 
     return Success(
@@ -391,10 +455,10 @@ class FakeOrderingRepository implements OrderingRepository {
             .map(
               (l) => PricedLine(
                 itemId: l.itemId,
-                name: FakeBackend.burger.name,
+                name: backend.nameOf(l.itemId),
                 quantity: l.quantity,
-                unitPriceCentimes: FakeBackend.burger.priceCentimes,
-                lineTotalCentimes: FakeBackend.burger.priceCentimes * l.quantity,
+                unitPriceCentimes: backend.priceOf(l.itemId),
+                lineTotalCentimes: backend.priceOf(l.itemId) * l.quantity,
                 modifiers: const [],
               ),
             )
@@ -433,9 +497,14 @@ class FakeOrderingRepository implements OrderingRepository {
       return Failure(failure);
     }
 
+    backend.lastOrderLines = List.of(lines);
+    backend.lastIdempotencyKey = idempotencyKey;
+    backend.lastDeliveryInstructions = deliveryInstructions;
+    backend.lastAddressId = addressId;
+
     final subtotal = lines.fold<int>(
       0,
-      (sum, line) => sum + FakeBackend.burger.priceCentimes * line.quantity,
+      (sum, line) => sum + backend.priceOf(line.itemId) * line.quantity,
     );
 
     final order = CustomerOrder(
@@ -459,10 +528,10 @@ class FakeOrderingRepository implements OrderingRepository {
       items: lines
           .map(
             (l) => OrderLine(
-              name: FakeBackend.burger.name,
+              name: backend.nameOf(l.itemId),
               quantity: l.quantity,
-              unitPriceCentimes: FakeBackend.burger.priceCentimes,
-              lineTotalCentimes: FakeBackend.burger.priceCentimes * l.quantity,
+              unitPriceCentimes: backend.priceOf(l.itemId),
+              lineTotalCentimes: backend.priceOf(l.itemId) * l.quantity,
             ),
           )
           .toList(),

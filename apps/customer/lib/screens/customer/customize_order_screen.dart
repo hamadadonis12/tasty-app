@@ -54,6 +54,24 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
     return p;
   }
 
+  /// The backend ids of every chosen option, in group order.
+  ///
+  /// These are what travel with the order. The sentence built by
+  /// [_selectedSummary] beside them is for the cart line and nothing more - a
+  /// kitchen renaming an option must not change what the customer receives.
+  List<String> _selectedModifierIds() {
+    final ids = <String>[];
+
+    for (var g = 0; g < _item.modifiers.length; g++) {
+      for (final index in _selections[g]) {
+        final id = _item.modifiers[g].options[index].id;
+        if (id != null) ids.add(id);
+      }
+    }
+
+    return ids;
+  }
+
   String _selectedSummary() {
     if (_item.modifiers.isEmpty) return '';
     final parts = <String>[];
@@ -354,6 +372,12 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
                           CartController.instance.add(
                             CartItem(
                               id: _item.id,
+                              // The backend's ids, carried from the menu this
+                              // item was opened from. What the order is placed
+                              // against.
+                              menuItemId: _item.id,
+                              modifierIds: _selectedModifierIds(),
+                              assetKey: _item.assetKey,
                               name: _item.name,
                               price: _unitPrice,
                               image: _item.image,

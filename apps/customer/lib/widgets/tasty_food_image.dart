@@ -129,6 +129,46 @@ class TastyFoodAssets {
   static const pancakeCrunch = '$_dir/pancake-crunch.jpg';
   static const saintHonore = '$_dir/saint-honore.jpg';
 
+  /// Photography by the asset key the backend carries for each menu item.
+  ///
+  /// The join between a backend menu row and the picture that belongs to it.
+  /// Keyed, not name-matched: a display name is presentation - it gets edited,
+  /// re-cased and translated - and matching on one means the photograph
+  /// silently disappears the day somebody fixes an apostrophe.
+  ///
+  /// An item with no entry renders without a photograph rather than with
+  /// somebody else's.
+  static const Map<String, String> byAssetKey = <String, String>{
+    'bl-cheese-burger-ek': cheeseBurgerEk,
+    'bl-cheese-burger': cheeseBurger,
+    'bl-swiss-mushroom-burger': swissMushroomBurger,
+    'bl-crispy-chicken-burger': crispyChickenBurger,
+    'bl-bone-in-wings': boneInWings,
+    'bl-boneless-wings': bonelessWings,
+    'bl-buffalo-chicken-salad': buffaloChickenSalad,
+    'sm-plateau-mix-shawarma': plateauMixShawarma,
+    'sm-shawarma-boeuf-riz': shawarmaBoeufRiz,
+    'sm-poulet-grille-riz': pouletGrilleRiz,
+    'sm-sandwich-shawarma-poulet': sandwichShawarmaPoulet,
+    'sm-sandwich-chimichurri': sandwichAuChimichurri,
+    'sm-tacos-a-la-viande': tacosALaViande,
+    'sm-tartine-halloumi': tartineHalloumi,
+    'sm-salade-de-saumon': saladeDeSaumon,
+    'nc-tacos-glaces': tacosGlaces,
+    'nc-speciale-aux-pistaches': specialeAuxPistaches,
+    'cs-crepe-au-chocolat': crepeAuChocolat,
+    'cs-crepe-fettuccine-crunch': crepeFettuccineCrunch,
+    'cs-crepe-roulee-speculoos': crepeRouleeAuxSpeculoos,
+    'cs-gaufre-aux-speculoos': gaufreAuxSpeculoos,
+    'cs-gaufre-speciale': gaufreSpeciale,
+    'cs-gaufres-aux-oreos': gaufresAuxOreos,
+    'cs-pancake-crunch': pancakeCrunch,
+    'cs-pain-au-chocolat': painAuChocolat,
+    'cs-saint-honore': saintHonore,
+  };
+
+  static String? forAssetKey(String? key) => key == null ? null : byAssetKey[key];
+
   /// All 26 assets, in catalogue order.
   static const List<String> all = [
     boneInWings,

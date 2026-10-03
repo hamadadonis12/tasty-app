@@ -3,6 +3,7 @@ import 'package:customer/domain/models/order_models.dart';
 import 'package:customer/features/checkout/checkout_controller.dart';
 import 'package:customer/features/checkout/idempotency_key.dart';
 import 'package:customer/features/checkout/menu_bridge.dart';
+import 'package:customer/domain/repositories/customer_repositories.dart';
 import 'package:customer/features/session/customer_session.dart';
 import 'package:customer/state/cart_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,15 +20,35 @@ void main() {
   late CustomerSession session;
   late CheckoutController checkout;
 
+  /// Add an item the way the menu screen does - carrying the backend ids,
+  /// because that is what an order is placed against.
+  void addBurger({int quantity = 1}) {
+    CartController.instance.setRestaurant(
+      id: 'r-burger',
+      name: 'Burger Lab',
+      branchId: 'branch-burger',
+      assetKey: 'burger-lab',
+    );
+
+    CartController.instance.add(
+      CartItem(
+        id: FakeBackend.burger.id,
+        menuItemId: FakeBackend.burger.id,
+        assetKey: FakeBackend.burger.assetKey,
+        name: FakeBackend.burger.name,
+        price: FakeBackend.burger.priceCentimes / 100,
+        image: '',
+        quantity: quantity,
+      ),
+    );
+  }
+
   setUp(() async {
     backend = FakeBackend();
     session = await signedInSession(backend);
 
     CartController.instance.clear();
-    CartController.instance.setRestaurant(id: 'burger-lab', name: 'Burger Lab');
-    CartController.instance.add(
-      const CartItem(id: 'bl-1', name: 'Cheese Burger EK', price: 12.5, image: ''),
-    );
+    addBurger();
 
     checkout = CheckoutController(session: session);
   });
@@ -99,7 +120,13 @@ void main() {
     test('an item the branch no longer has stops the order rather than '
         'dropping it', () async {
       CartController.instance.add(
-        const CartItem(id: 'x', name: 'Something delisted', price: 5, image: ''),
+        const CartItem(
+          id: 'item-gone',
+          menuItemId: 'item-gone',
+          name: 'Something delisted',
+          price: 5,
+          image: '',
+        ),
       );
 
       await checkout.prepare();
@@ -179,9 +206,7 @@ void main() {
       await checkout.prepare();
       final first = checkout.idempotencyKey;
 
-      CartController.instance.add(
-        const CartItem(id: 'bl-1', name: 'Cheese Burger EK', price: 12.5, image: ''),
-      );
+      addBurger();
       await checkout.prepare();
 
       // Two burgers is a different order from one, and must not be absorbed
@@ -254,6 +279,101 @@ void main() {
       expect(checkout.failure!.changes.single['item'], 'Cheese Burger EK');
       // Nothing was cleared: the customer still has the cart they need to fix.
       expect(CartController.instance.items, isNotEmpty);
+    });
+  });
+
+  group('the key stands for one intention', () {
+    test('changing the delivery address mints a new key', () async {
+      await checkout.prepare();
+      final first = checkout.idempotencyKey;
+
+      final second = await session.addAddress(
+        const AddressDraft(
+          address: '8 Boulevard du 30 Juin',
+          lat: -4.317,
+          lng: 15.301,
+          label: 'Work',
+        ),
+      );
+      await session.selectAddress(second.valueOrNull!.id);
+
+      await checkout.prepare();
+
+      // The same food to a different street is not the order the first key
+      // stood for.
+      expect(checkout.idempotencyKey, isNot(first));
+    });
+
+    test('changing the delivery note mints a new key', () async {
+      await checkout.prepare();
+      final first = checkout.idempotencyKey;
+
+      checkout.setDeliveryInstructions('Blue gate, ask for the concierge');
+      await checkout.prepare();
+
+      expect(checkout.idempotencyKey, isNot(first));
+    });
+
+    test('retyping the same note with stray whitespace keeps the key',
+        () async {
+      checkout.setDeliveryInstructions('Blue gate');
+      await checkout.prepare();
+      final first = checkout.idempotencyKey;
+
+      checkout.setDeliveryInstructions('  Blue   gate  ');
+      await checkout.prepare();
+
+      // Otherwise a trailing space turns a retry into a second order.
+      expect(checkout.idempotencyKey, first);
+    });
+
+    test("the address's saved note is what the driver is sent", () async {
+      await session.addAddress(
+        const AddressDraft(
+          address: '8 Boulevard du 30 Juin',
+          lat: -4.317,
+          lng: 15.301,
+          label: 'Work',
+          instructions: 'Second floor, blue door',
+        ),
+      );
+
+      await checkout.prepare();
+      expect(await checkout.place(), isTrue);
+
+      expect(backend.lastDeliveryInstructions, 'Second floor, blue door');
+    });
+
+    test('a note typed at checkout replaces the saved one', () async {
+      await session.addAddress(
+        const AddressDraft(
+          address: '8 Boulevard du 30 Juin',
+          lat: -4.317,
+          lng: 15.301,
+          label: 'Work',
+          instructions: 'Second floor, blue door',
+        ),
+      );
+
+      checkout.setDeliveryInstructions('Leave with the guard tonight');
+      await checkout.prepare();
+      expect(await checkout.place(), isTrue);
+
+      expect(backend.lastDeliveryInstructions, 'Leave with the guard tonight');
+    });
+
+    test('a lost response retried after no change reuses the same key',
+        () async {
+      await checkout.prepare();
+      final key = checkout.idempotencyKey;
+
+      backend.loseNextResponse = true;
+      await checkout.place();
+
+      expect(await checkout.place(), isTrue);
+
+      expect(backend.lastIdempotencyKey, key);
+      expect(backend.orders, hasLength(1));
     });
   });
 
