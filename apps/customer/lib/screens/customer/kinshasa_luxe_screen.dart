@@ -30,7 +30,7 @@ class KinshasaLuxeScreen extends StatelessWidget {
                   Image.network(
                     'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=1400&q=85',
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) =>
+                    errorBuilder: (_, _, _) =>
                         Container(color: scheme.surfaceContainer),
                   ),
                   DecoratedBox(

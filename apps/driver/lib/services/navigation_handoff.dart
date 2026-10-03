@@ -88,8 +88,7 @@ class ExternalUrlOpener implements UrlOpener {
   const ExternalUrlOpener();
 
   @override
-  Future<bool> open(Uri url) =>
-      launchUrl(url, mode: LaunchMode.externalApplication);
+  Future<bool> open(Uri url) => launchUrl(url, mode: LaunchMode.externalApplication);
 }
 
 enum NavigationHandoffOutcome {
@@ -124,8 +123,7 @@ class NavigationHandoffResult {
 /// touch them, and nothing here cancels them. The real limit is the operating
 /// system: see [backgroundLimitation].
 class NavigationHandoff {
-  const NavigationHandoff({UrlOpener opener = const ExternalUrlOpener()})
-    : _opener = opener;
+  const NavigationHandoff({UrlOpener opener = const ExternalUrlOpener()}) : _opener = opener;
 
   final UrlOpener _opener;
 
@@ -144,25 +142,19 @@ class NavigationHandoff {
 
   Future<NavigationHandoffResult> start(ActiveDelivery? delivery) async {
     if (delivery == null) {
-      return const NavigationHandoffResult(
-        NavigationHandoffOutcome.noDestination,
-      );
+      return const NavigationHandoffResult(NavigationHandoffOutcome.noDestination);
     }
 
     final target = navigationTargetFor(delivery);
 
     if (target == null) {
-      return const NavigationHandoffResult(
-        NavigationHandoffOutcome.noDestination,
-      );
+      return const NavigationHandoffResult(NavigationHandoffOutcome.noDestination);
     }
 
     final opened = await _opener.open(target.googleMapsUri);
 
     return NavigationHandoffResult(
-      opened
-          ? NavigationHandoffOutcome.opened
-          : NavigationHandoffOutcome.couldNotOpen,
+      opened ? NavigationHandoffOutcome.opened : NavigationHandoffOutcome.couldNotOpen,
       target: target,
     );
   }

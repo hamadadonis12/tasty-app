@@ -33,7 +33,7 @@ class TransactionHistoryScreen extends StatelessWidget {
           return ListView.separated(
             padding: const EdgeInsets.all(TastySpacing.marginPage),
             itemCount: txs.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 4),
+            separatorBuilder: (_, _) => const SizedBox(height: 4),
             itemBuilder: (_, i) {
               final t = txs[i];
               return Padding(

@@ -146,7 +146,7 @@ class _ScheduleOrderScreenState extends State<ScheduleOrderScreen> {
                             child: ListView.separated(
                               scrollDirection: Axis.horizontal,
                               itemCount: _days.length,
-                              separatorBuilder: (_, __) =>
+                              separatorBuilder: (_, _) =>
                                   const SizedBox(width: 6),
                               itemBuilder: (_, i) => _dayPill(i),
                             ),

@@ -226,10 +226,11 @@ class _Item extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final icon = IconData(
-      event.iconCodePoint,
-      fontFamily: event.iconFontFamily,
-    );
+    // Not const, and cannot be: the code point and the font family are
+    // whatever the event carried. The analyzer suggests a constant because it
+    // sees only the shape of the call.
+    // ignore: non_const_argument_for_const_parameter
+    final icon = IconData(event.iconCodePoint, fontFamily: event.iconFontFamily);
     final isOrder = event.isOrderEvent;
     return Container(
       decoration: BoxDecoration(

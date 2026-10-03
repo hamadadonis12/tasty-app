@@ -34,7 +34,7 @@ class OwnerController extends ChangeNotifier {
         // A silent default would let two different owners share one
         // preference key on a shared device.
         assert(
-          accountId.length > 0,
+          accountId.isNotEmpty,
           'accountId must be explicit — a persisted controller cannot be '
           'created without one.',
         );

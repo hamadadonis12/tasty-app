@@ -7,7 +7,6 @@ import 'package:customer/screens/customer/splash_screen_2.dart';
 import 'package:customer/state/cart_controller.dart';
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '_fake_network_images.dart';

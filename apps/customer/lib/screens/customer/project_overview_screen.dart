@@ -42,7 +42,7 @@ class ProjectOverviewScreen extends StatelessWidget {
                           child: Image.network(
                             'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=1400&q=85',
                             fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) =>
+                            errorBuilder: (_, _, _) =>
                                 Container(color: scheme.surfaceContainer),
                           ),
                         ),

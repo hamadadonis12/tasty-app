@@ -223,7 +223,7 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
                   background: TastyFoodImage(path: 
                     _item.image,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) =>
+                    errorBuilder: (_, _, _) =>
                         Container(color: scheme.surfaceContainer),
                   ),
                 ),

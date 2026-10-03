@@ -78,7 +78,7 @@ class _ProofOfDeliveryScreenState extends State<ProofOfDeliveryScreen> {
                       Image.network(
                         'https://images.unsplash.com/photo-1607853202273-797f1c22a38e?w=900&q=80',
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) =>
+                        errorBuilder: (_, _, _) =>
                             Container(color: Colors.grey.shade900),
                       ),
                       Positioned(

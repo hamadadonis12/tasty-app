@@ -472,7 +472,7 @@ class _PromoStories extends StatelessWidget {
             ),
           );
         },
-        separatorBuilder: (_, __) =>
+        separatorBuilder: (_, _) =>
             const SizedBox(width: TastySpacing.gutterCard),
         itemCount: _items.length,
       ),
@@ -582,7 +582,7 @@ class _HomeFilterChips extends StatelessWidget {
           horizontal: TastySpacing.marginPage,
         ),
         itemCount: _filters.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (context, i) => ActionChip(
           label: Text(_filters[i]),
           labelStyle: text.labelLarge?.copyWith(color: scheme.onSurface),
@@ -1549,7 +1549,7 @@ class _GlassPanel extends StatelessWidget {
   }
 }
 
-Widget _imageFallback(BuildContext _, Object __, StackTrace? ___) => Container(
+Widget _imageFallback(BuildContext _, Object _, StackTrace? _) => Container(
   color: const Color(0xFFE5E2E1),
   child: const Icon(Icons.broken_image_outlined, color: Color(0xFF877462)),
 );

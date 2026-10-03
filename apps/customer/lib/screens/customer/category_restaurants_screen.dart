@@ -88,7 +88,7 @@ class CategoryRestaurantsScreen extends StatelessWidget {
           : ListView.separated(
               padding: const EdgeInsets.all(TastySpacing.marginPage),
               itemCount: matches.length + 1,
-              separatorBuilder: (_, __) =>
+              separatorBuilder: (_, _) =>
                   const SizedBox(height: TastySpacing.stackMd),
               itemBuilder: (_, i) {
                 if (i == 0) {
@@ -151,7 +151,7 @@ class _RestaurantTile extends StatelessWidget {
                       TastyFoodImage(path: 
                         restaurant.heroImage,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) =>
+                        errorBuilder: (_, _, _) =>
                             Container(color: scheme.surfaceContainer),
                       ),
                       Positioned(

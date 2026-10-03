@@ -66,7 +66,7 @@ class _RestaurantsTab extends StatelessWidget {
     return ListView.separated(
       padding: const EdgeInsets.all(TastySpacing.marginPage),
       itemBuilder: (_, i) => _items[i],
-      separatorBuilder: (_, __) =>
+      separatorBuilder: (_, _) =>
           const SizedBox(height: TastySpacing.gutterCard),
       itemCount: _items.length,
     );
@@ -101,7 +101,7 @@ class _FavRestaurant extends StatelessWidget {
               child: TastyFoodImage(path: 
                 image,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) =>
+                errorBuilder: (_, _, _) =>
                     Container(color: scheme.surfaceContainer),
               ),
             ),
@@ -189,7 +189,7 @@ class _DishesTab extends StatelessWidget {
                   child: TastyFoodImage(path: 
                     d.$3,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) =>
+                    errorBuilder: (_, _, _) =>
                         Container(color: scheme.surfaceContainer),
                   ),
                 ),

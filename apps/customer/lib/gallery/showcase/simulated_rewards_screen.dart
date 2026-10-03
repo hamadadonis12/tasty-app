@@ -551,7 +551,6 @@ class _Reward extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final disabled = redeemed || !canAfford;
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(10),
@@ -571,7 +570,7 @@ class _Reward extends StatelessWidget {
               child: TastyFoodImage(path: 
                 data.image,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) =>
+                errorBuilder: (_, _, _) =>
                     Container(color: scheme.surfaceContainer),
               ),
             ),

@@ -68,11 +68,7 @@ void main() {
 
     test('nowhere, once the delivery is over', () {
       for (final stage in ['delivered', 'cancelled', 'reassigned']) {
-        expect(
-          navigationTargetFor(deliveryFixture(stage: stage)),
-          isNull,
-          reason: stage,
-        );
+        expect(navigationTargetFor(deliveryFixture(stage: stage)), isNull, reason: stage);
       }
     });
   });
@@ -125,27 +121,23 @@ void main() {
   });
 
   group('on the delivery screen', () {
-  /// Bring the navigate button into view.
-  ///
-  /// It sits in the scrolling list beside the address it opens, and a long
-  /// customer block can push it past the bottom of a 390x844 screen - where
-  /// the list has not built it yet, so it is genuinely absent from the tree
-  /// rather than merely off screen.
-  Future<void> scrollToNavigate(WidgetTester tester) => tester.scrollUntilVisible(
-    find.byKey(const Key('delivery-navigate')),
-    220,
-    scrollable: find.byType(Scrollable).first,
-  );
+    /// Bring the navigate button into view.
+    ///
+    /// It sits in the scrolling list beside the address it opens, and a long
+    /// customer block can push it past the bottom of a 390x844 screen - where
+    /// the list has not built it yet, so it is genuinely absent from the tree
+    /// rather than merely off screen.
+    Future<void> scrollToNavigate(WidgetTester tester) => tester.scrollUntilVisible(
+      find.byKey(const Key('delivery-navigate')),
+      220,
+      scrollable: find.byType(Scrollable).first,
+    );
 
     testWidgets('offers the restaurant before pickup', (tester) async {
       final session = buildSession(FakeDriverRepository());
       final delivery = deliveryFixture(stage: 'toRestaurant');
 
-      await mount(
-        tester,
-        DeliveryScreen(delivery: delivery),
-        session: session,
-      );
+      await mount(tester, DeliveryScreen(delivery: delivery), session: session);
 
       await scrollToNavigate(tester);
 
@@ -264,10 +256,7 @@ void main() {
       // The phone suspended this isolate while the driver was in Google Maps,
       // so the server's last fix is however old the absence was. Dispatch
       // skips a stale driver, which looks like the app being broken.
-      expect(
-        repository.calls.where((c) => c.startsWith('location:')),
-        hasLength(1),
-      );
+      expect(repository.calls.where((c) => c.startsWith('location:')), hasLength(1));
     });
   });
 }

@@ -27,7 +27,7 @@ import 'package:integration_test/integration_test.dart';
 /// what was exercised.
 ///
 /// Expects the order placed by customer_journey_test.dart. Run:
-///   flutter test integration_test/customer_delivery_test.dart -d <sim> \
+///   flutter test integration_test/customer_delivery_test.dart -d `<sim>` \
 ///     --dart-define=API_BASE_URL=http://127.0.0.1:8000/api/v1
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();

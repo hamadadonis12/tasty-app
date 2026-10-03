@@ -98,7 +98,7 @@ class OrderDetailsScreen extends StatelessWidget {
                 child: TastyFoodImage(path: 
                   order.image,
                   fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) =>
+                  errorBuilder: (_, _, _) =>
                       Container(color: scheme.surfaceContainer),
                 ),
               ),

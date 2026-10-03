@@ -1,6 +1,5 @@
 import 'package:customer/gallery/screen_catalog.dart';
 import 'package:design_tokens/design_tokens.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

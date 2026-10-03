@@ -135,7 +135,7 @@ class _Lane extends StatelessWidget {
         Expanded(
           child: ListView.separated(
             itemBuilder: (_, i) => cards[i],
-            separatorBuilder: (_, __) => const SizedBox(height: 12),
+            separatorBuilder: (_, _) => const SizedBox(height: 12),
             itemCount: cards.length,
           ),
         ),

@@ -145,7 +145,7 @@ class _Column extends StatelessWidget {
         Expanded(
           child: ListView.separated(
             itemBuilder: (_, i) => orders[i],
-            separatorBuilder: (_, __) => const SizedBox(height: 12),
+            separatorBuilder: (_, _) => const SizedBox(height: 12),
             itemCount: orders.length,
           ),
         ),

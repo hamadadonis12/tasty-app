@@ -93,7 +93,7 @@ class ExploreTastyLifeScreen extends StatelessWidget {
             ),
             sliver: SliverList.separated(
               itemBuilder: (_, i) => _EditorialCard(item: _stories[i]),
-              separatorBuilder: (_, __) =>
+              separatorBuilder: (_, _) =>
                   const SizedBox(height: TastySpacing.gutterCard),
               itemCount: _stories.length,
             ),
@@ -306,7 +306,7 @@ class _EditorialCard extends StatelessWidget {
   }
 }
 
-Widget _imageFallback(BuildContext _, Object __, StackTrace? ___) => Container(
+Widget _imageFallback(BuildContext _, Object _, StackTrace? _) => Container(
   color: const Color(0xFFE5E2E1),
   child: const Icon(Icons.broken_image_outlined, color: Color(0xFF877462)),
 );

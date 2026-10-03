@@ -152,11 +152,7 @@ class DeliveryScreen extends StatelessWidget {
                 ),
               ),
 
-              _StageAction(
-                delivery: delivery,
-                session: session,
-                navigation: navigation,
-              ),
+              _StageAction(delivery: delivery, session: session, navigation: navigation),
             ],
           ),
         ),
@@ -276,11 +272,7 @@ class _DropoffCard extends StatelessWidget {
 /// verified customer code can complete a delivery. There is no button
 /// anywhere that marks one delivered.
 class _StageAction extends StatelessWidget {
-  const _StageAction({
-    required this.delivery,
-    required this.session,
-    required this.navigation,
-  });
+  const _StageAction({required this.delivery, required this.session, required this.navigation});
 
   final ActiveDelivery delivery;
   final DriverSession session;
@@ -416,11 +408,7 @@ class _NavigateAction extends StatelessWidget {
           child: Text(
             NavigationHandoff.backgroundLimitation,
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 11,
-              color: TastyColors.brandMute,
-              height: 1.35,
-            ),
+            style: TextStyle(fontSize: 11, color: TastyColors.brandMute, height: 1.35),
           ),
         ),
       ],

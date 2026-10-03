@@ -32,7 +32,7 @@ import 'package:integration_test/integration_test.dart';
 ///
 /// Run with:
 ///   flutter test integration_test/customer_journey_test.dart \
-///     -d <simulator-id> \
+///     -d `<simulator-id>` \
 ///     --dart-define=API_BASE_URL=http://127.0.0.1:8000/api/v1 \
 ///     --dart-define=CUSTOMER_SHOW_SIMULATED_OTP=true
 void main() {
@@ -352,6 +352,10 @@ void main() {
     // The gate a guest meets at checkout. Shown here, open, rather than
     // described - the cart surviving it is proven by the widget journey tests.
     final gateNavigator = tester.state<NavigatorState>(find.byType(Navigator).first);
+    // The gate is opened and closed within this frame; there is no async gap
+    // to invalidate the context, and a `mounted` check on a test navigator
+    // would be checking the harness rather than the app.
+    // ignore: use_build_context_synchronously
     unawaited(showAuthGate(gateNavigator.context, session: session));
     await settle(tester, 20);
     await shot(tester, '06-auth-gate');

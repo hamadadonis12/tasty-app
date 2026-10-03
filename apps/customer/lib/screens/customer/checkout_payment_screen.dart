@@ -1,4 +1,3 @@
-import 'dart:ui';
 
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
@@ -253,7 +252,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                       PageRouteBuilder(
                         opaque: false,
                         barrierColor: Colors.black.withValues(alpha: 0.55),
-                        pageBuilder: (_, __, ___) =>
+                        pageBuilder: (_, _, _) =>
                             const ScheduleOrderScreen(),
                       ),
                     );
@@ -373,7 +372,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                 const Divider(height: 16),
                 ListenableBuilder(
                   listenable: CartController.instance,
-                  builder: (_, __) {
+                  builder: (_, _) {
                     final items = CartController.instance.items;
                     return Column(
                       children: [
@@ -535,7 +534,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                       )
                     : ListenableBuilder(
                         listenable: CartController.instance,
-                        builder: (_, __) => Row(
+                        builder: (_, _) => Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Icon(
@@ -620,7 +619,7 @@ class _AddressCard extends StatelessWidget {
                   child: TastyFoodImage(path: 
                     'assets/restaurants/sandwich-au-chimichurri.jpg',
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => DecoratedBox(
+                    errorBuilder: (_, _, _) => DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           colors: [

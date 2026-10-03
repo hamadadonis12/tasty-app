@@ -31,7 +31,7 @@ class CartScreen extends StatelessWidget {
         actions: [
           ListenableBuilder(
             listenable: cart,
-            builder: (_, __) => cart.items.isEmpty
+            builder: (_, _) => cart.items.isEmpty
                 ? const SizedBox.shrink()
                 : TextButton(
                     onPressed: () {
@@ -45,7 +45,7 @@ class CartScreen extends StatelessWidget {
       ),
       body: ListenableBuilder(
         listenable: cart,
-        builder: (_, __) {
+        builder: (_, _) {
           if (cart.items.isEmpty) {
             return _EmptyState();
           }
@@ -60,14 +60,14 @@ class CartScreen extends StatelessWidget {
               140,
             ),
             itemCount: cart.items.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 10),
+            separatorBuilder: (_, _) => const SizedBox(height: 10),
             itemBuilder: (_, i) => _LineRow(index: i, item: cart.items[i]),
           );
         },
       ),
       bottomNavigationBar: ListenableBuilder(
         listenable: cart,
-        builder: (_, __) {
+        builder: (_, _) {
           if (cart.items.isEmpty) return const SizedBox.shrink();
           return GlassBar(
             child: SafeArea(
@@ -150,7 +150,7 @@ class _LineRow extends StatelessWidget {
               child: TastyFoodImage(path: 
                 item.image,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) =>
+                errorBuilder: (_, _, _) =>
                     Container(color: scheme.surfaceContainer),
               ),
             ),

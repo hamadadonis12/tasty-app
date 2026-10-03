@@ -108,7 +108,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
       body: Stack(
         children: [
           NestedScrollView(
-            headerSliverBuilder: (_, __) => [
+            headerSliverBuilder: (_, _) => [
               SliverAppBar(
                 pinned: true,
                 expandedHeight: 280,
@@ -133,7 +133,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                       TastyFoodImage(
                         path: _r.heroImage,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) =>
+                        errorBuilder: (_, _, _) =>
                             Container(color: scheme.surfaceContainer),
                       ),
                       const DecoratedBox(
@@ -272,7 +272,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
             bottom: 24 + MediaQuery.viewPaddingOf(context).bottom,
             child: ListenableBuilder(
               listenable: CartController.instance,
-              builder: (_, __) {
+              builder: (_, _) {
                 final cart = CartController.instance;
                 final empty = cart.itemCount == 0;
                 return Material(
@@ -701,7 +701,7 @@ class _CategoryBarState extends State<_CategoryBar> {
                       right: TastySpacing.marginPage,
                     ),
                     itemCount: widget.categories.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 8),
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
                     itemBuilder: (context, i) {
                       final selected = i == widget.activeIndex;
                       return Center(
@@ -1150,7 +1150,7 @@ class _MenuItemTile extends StatelessWidget {
                         child: TastyFoodImage(
                           path: item.image,
                           fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) =>
+                          errorBuilder: (_, _, _) =>
                               Container(color: scheme.surfaceContainer),
                         ),
                       ),
