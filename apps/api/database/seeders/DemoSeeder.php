@@ -196,65 +196,69 @@ final class DemoSeeder extends Seeder
      * They are placeholders until the restaurants supply real pricing - the
      * same caveat the app's catalogue carries.
      *
-     * @return array<string, array<string, array<string, int>>>
+     * Each item is [price in centimes, asset key]. The asset key is the handle
+     * the app hangs its bundled photograph on - a stable identifier rather
+     * than the display name, which gets edited and translated.
+     *
+     * @return array<string, array<string, array<string, array{0: int, 1: string}>>>
      */
     private function catalogue(): array
     {
         return [
             'burger-lab' => [
                 'Burgers' => [
-                    'Cheese Burger EK' => 3375000,
-                    'Cheese Burger' => 2565000,
-                    'Swiss Mushroom Burger' => 3645000,
-                    'Crispy Chicken Burger' => 3105000,
+                    'Cheese Burger EK' => [3375000, 'bl-cheese-burger-ek'],
+                    'Cheese Burger' => [2565000, 'bl-cheese-burger'],
+                    'Swiss Mushroom Burger' => [3645000, 'bl-swiss-mushroom-burger'],
+                    'Crispy Chicken Burger' => [3105000, 'bl-crispy-chicken-burger'],
                 ],
                 'Wings' => [
-                    'Bone-in Wings' => 2835000,
-                    'Boneless Wings' => 2430000,
+                    'Bone-in Wings' => [2835000, 'bl-bone-in-wings'],
+                    'Boneless Wings' => [2430000, 'bl-boneless-wings'],
                 ],
                 'Salads' => [
-                    'Buffalo Chicken Salad' => 2700000,
+                    'Buffalo Chicken Salad' => [2700000, 'bl-buffalo-chicken-salad'],
                 ],
             ],
             'shawarmama' => [
                 'Platters' => [
-                    'Plateau mix shawarma' => 5940000,
-                    'Shawarma de bœuf sur son lit de riz' => 4320000,
-                    'Poulet grillé avec du riz' => 4050000,
+                    'Plateau mix shawarma' => [5940000, 'sm-plateau-mix-shawarma'],
+                    'Shawarma de bœuf sur son lit de riz' => [4320000, 'sm-shawarma-boeuf-riz'],
+                    'Poulet grillé avec du riz' => [4050000, 'sm-poulet-grille-riz'],
                 ],
                 'Sandwiches' => [
-                    'Sandwich shawarma poulet' => 2025000,
-                    'Sandwich au chimichurri' => 3240000,
-                    'Tacos à la viande' => 2970000,
-                    'Tartine halloumi' => 2295000,
+                    'Sandwich shawarma poulet' => [2025000, 'sm-sandwich-shawarma-poulet'],
+                    'Sandwich au chimichurri' => [3240000, 'sm-sandwich-chimichurri'],
+                    'Tacos à la viande' => [2970000, 'sm-tacos-a-la-viande'],
+                    'Tartine halloumi' => [2295000, 'sm-tartine-halloumi'],
                 ],
                 'Salads' => [
-                    'Salade de saumon' => 3375000,
+                    'Salade de saumon' => [3375000, 'sm-salade-de-saumon'],
                 ],
             ],
             'nice-cream' => [
                 'Desserts' => [
-                    'Tacos glacés' => 2160000,
-                    'Spéciale aux pistaches' => 2025000,
+                    'Tacos glacés' => [2160000, 'nc-tacos-glaces'],
+                    'Spéciale aux pistaches' => [2025000, 'nc-speciale-aux-pistaches'],
                 ],
             ],
             'chocolate-sarayi' => [
                 'Crepes' => [
-                    'Crêpe au chocolat' => 2025000,
-                    'Crêpe fettuccine crunch' => 2835000,
-                    'Crêpe roulée aux spéculoos' => 2430000,
+                    'Crêpe au chocolat' => [2025000, 'cs-crepe-au-chocolat'],
+                    'Crêpe fettuccine crunch' => [2835000, 'cs-crepe-fettuccine-crunch'],
+                    'Crêpe roulée aux spéculoos' => [2430000, 'cs-crepe-roulee-speculoos'],
                 ],
                 'Waffles' => [
-                    'Gaufre aux spéculoos' => 2295000,
-                    'Gaufre spéciale' => 2565000,
-                    'Gaufres aux Oreos' => 2430000,
+                    'Gaufre aux spéculoos' => [2295000, 'cs-gaufre-aux-speculoos'],
+                    'Gaufre spéciale' => [2565000, 'cs-gaufre-speciale'],
+                    'Gaufres aux Oreos' => [2430000, 'cs-gaufres-aux-oreos'],
                 ],
                 'Pancakes' => [
-                    'Pancake Crunch' => 2565000,
+                    'Pancake Crunch' => [2565000, 'cs-pancake-crunch'],
                 ],
                 'Bakery' => [
-                    'Pain au chocolat' => 945000,
-                    'Saint honoré' => 1755000,
+                    'Pain au chocolat' => [945000, 'cs-pain-au-chocolat'],
+                    'Saint honoré' => [1755000, 'cs-saint-honore'],
                 ],
             ],
         ];
@@ -279,12 +283,13 @@ final class DemoSeeder extends Seeder
 
             $itemPosition = 0;
 
-            foreach ($items as $itemName => $price) {
+            foreach ($items as $itemName => [$price, $assetKey]) {
                 $item = MenuItem::updateOrCreate(
                     ['menu_category_id' => $category->id, 'name' => $itemName],
                     [
                         'description' => "{$itemName} — {$restaurant->name}",
                         'price_centimes' => $price,
+                        'asset_key' => $assetKey,
                         'position' => $itemPosition++,
                     ],
                 );

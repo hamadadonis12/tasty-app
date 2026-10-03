@@ -233,6 +233,17 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('cart', fn (Request $request) => Limit::perMinute(60)
             ->by($request->user()?->id ?: $request->ip()));
 
+        /*
+         * Asking for a handover code.
+         *
+         * Each call rotates it, so an unbounded loop could invalidate the code
+         * a driver was just read out, over and over. Generous enough for a
+         * customer whose app restarted, tight enough that it cannot be used
+         * to keep a delivery from ever completing.
+         */
+        RateLimiter::for('handover-issue', fn (Request $request) => Limit::perMinute(5)
+            ->by($request->user()?->id ?: $request->ip()));
+
         RateLimiter::for('api', fn (Request $request) => Limit::perMinute(120)
             ->by($request->user()?->id ?: $request->ip()));
     }

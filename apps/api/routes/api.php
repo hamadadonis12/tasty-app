@@ -14,6 +14,7 @@ use App\Http\Api\V1\Auth\LoginController;
 use App\Http\Api\V1\Customer\AddressController as CustomerAddressController;
 use App\Http\Api\V1\Customer\AuthController as CustomerAuthController;
 use App\Http\Api\V1\Customer\DiscoveryController as CustomerDiscoveryController;
+use App\Http\Api\V1\Customer\HandoverCodeController as CustomerHandoverCodeController;
 use App\Http\Api\V1\Customer\LoyaltyController as CustomerLoyaltyController;
 use App\Http\Api\V1\Customer\OrderController as CustomerOrderController;
 use App\Http\Api\V1\Driver\DriverDeliveryController;
@@ -181,6 +182,20 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->whereUuid('order')->name('orders.show');
         Route::get('orders/{order}/tracking', [CustomerOrderController::class, 'tracking'])
             ->whereUuid('order')->name('orders.tracking');
+
+        /*
+         * The handover code, for the customer's own live delivery.
+         *
+         * The only endpoint that returns one in plaintext, and it returns it
+         * only to the customer whose order it is. Rate-limited because each
+         * call rotates the code: without a limit, a loop could invalidate a
+         * code faster than a driver could type the one they were just given.
+         */
+        Route::get('orders/{order}/handover-code', [CustomerHandoverCodeController::class, 'show'])
+            ->whereUuid('order')->name('orders.handover-code.show');
+        Route::post('orders/{order}/handover-code', [CustomerHandoverCodeController::class, 'store'])
+            ->whereUuid('order')->middleware('throttle:handover-issue')
+            ->name('orders.handover-code.store');
 
         Route::get('loyalty', [CustomerLoyaltyController::class, 'show'])->name('loyalty');
         Route::get('loyalty/ledger', [CustomerLoyaltyController::class, 'ledger'])->name('loyalty.ledger');

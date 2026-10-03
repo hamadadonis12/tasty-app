@@ -3,7 +3,7 @@
     "info": {
         "title": "TastyLife API",
         "version": "1.0.0",
-        "description": "The TastyLife operations API.\n\nFour audiences share one surface: the Customer app, the Driver mobile app, the\nRestaurant Owner portal and the TastyLife Admin portal. Authorization is\nenforced here, on every request - a client hiding a control is a courtesy,\nnever a boundary.\n\n## Authentication\n\nPortals authenticate with a Sanctum session cookie; the mobile apps send\n`device_name` on login and receive a bearer token. Customers sign in with a\none-time code sent by SMS rather than a password. Suspension is checked on\nevery authenticated request rather than only at sign-in, so a suspended account\nloses access immediately and the presented credential is revoked.\n\n## Envelopes\n\nSuccess is `{data, meta}`. Failure is always\n`{error: {code, message, details, request_id}}`. Clients branch on `code`,\nnever on `message`: the codes are stable, the messages are end-user text and\nmay be reworded or translated. Internal exception text, SQL and stack traces\nnever reach a response.\n\n## Identifiers\n\nEvery resource is addressed by a UUID. Sequential row ids are not exposed, so\na caller who can see one record cannot walk to the next.\n\n## Idempotency\n\nSend `Idempotency-Key` on writes that must be safe to retry - accept, decline,\nstage changes, order stages, status changes and promotion mutations. It is\n**required** on `POST /customer/orders`: a retried order creation without a key\nis a second order, so a request that arrives without one is refused rather than\nquietly accepted. The key is scoped to the authenticated account, so two people\ngenerating the same key never collide. A retry\nwith the same key and body replays the original response and is marked with an\n`Idempotent-Replay: true` header. The same key with a different body is a\nclient bug rather than a retry and is rejected with `IDEMPOTENCY_KEY_REUSED`.\n\n## Ordering\n\n`POST /customer/cart/validate` is advisory. It prices a cart from the current\nmenu so the checkout screen has something to draw, and it says so in its own\n`meta.advisory`. It is already stale by the time it is rendered, so\n`POST /customer/orders` repeats every check - coverage, opening hours,\navailability, stock, prices, the delivery fee and the points being spent -\ninside the transaction that writes the order. Nothing a client sends about\nmoney is believed: totals, fees and discounts in a request are ignored.\n\nRefusals are named rather than lumped together, so an app can say what happened\nand offer the right next step: `OUTSIDE_DELIVERY_AREA`, `BRANCH_CLOSED`,\n`ITEM_UNAVAILABLE`, `PRICE_CHANGED`, `MODIFIER_SELECTION_INVALID`,\n`INSUFFICIENT_LOYALTY_POINTS`, `ORDER_ALREADY_ACTIVE` and\n`IDEMPOTENCY_KEY_REUSED`.\n\nAn invalid set of options is explained rather than corrected. An unknown or\ndeleted modifier, one belonging to a different item, the same one sent twice,\na required group left empty, or too few or too many choices from one group each\ncome back as a `changes` entry naming the item and the group, and the cart\ncannot be ordered until the customer resolves it. Nothing is silently dropped\nor substituted: that would mean sending someone food they did not choose at a\nprice they were never shown.\n\nA customer may have one order in flight at a time; a second is refused with\n`ORDER_ALREADY_ACTIVE`, which carries the live order so the app can offer to\nopen it. This is a v1 product rule rather than a safety constraint - the\nCustomer app has a single tracking surface - and it is enforced in one place so\nit can be relaxed without touching anything else.\n\nPoints are earned only once an order has been confirmed delivered by the\nbackend, never at checkout, and never more than once per order.\n\n## Delivery fees are a demo placeholder\n\n`delivery_fee_centimes` is computed from H3 hexagon ring distance between the\nbranch and the address, multiplied by a configured rate. It is **not** road\ndistance, travel time or a quote from a routing provider - it ignores the\nriver, one-way streets and traffic, so a branch across the water can price the\nsame as one down the road. Responses carry\n`delivery_fee_basis: \"h3_grid_rings_demo_placeholder\"` so no client can present\nit as a fare. Replace it with a real routing or pricing provider before anyone\nis charged one of these numbers.\n\n## Realtime\n\n`GET /events?since={cursor}` is the polling fallback and the contract every\nclient relies on; a socket is a latency optimisation, not a second source of\ntruth. Events name a resource and carry identifiers - never the resource\nitself - so a client refetches on receipt. That is what makes reconnection\nauthoritative: nothing can sit on state that stopped being true while it was\ndisconnected.\n\n## What is deliberately absent\n\nThere is no endpoint by which a driver creates or assigns an offer to\nthemselves, no endpoint by which a restaurant browses or chooses drivers, and\nno endpoint that returns a customer's handover code to the device verifying\nit. Those absences are the design."
+        "description": "The TastyLife operations API.\n\nFour audiences share one surface: the Customer app, the Driver mobile app, the\nRestaurant Owner portal and the TastyLife Admin portal. Authorization is\nenforced here, on every request - a client hiding a control is a courtesy,\nnever a boundary.\n\n## Authentication\n\nPortals authenticate with a Sanctum session cookie; the mobile apps send\n`device_name` on login and receive a bearer token. Customers sign in with a\none-time code sent by SMS rather than a password. Suspension is checked on\nevery authenticated request rather than only at sign-in, so a suspended account\nloses access immediately and the presented credential is revoked.\n\n## Envelopes\n\nSuccess is `{data, meta}`. Failure is always\n`{error: {code, message, details, request_id}}`. Clients branch on `code`,\nnever on `message`: the codes are stable, the messages are end-user text and\nmay be reworded or translated. Internal exception text, SQL and stack traces\nnever reach a response.\n\n## Identifiers\n\nEvery resource is addressed by a UUID. Sequential row ids are not exposed, so\na caller who can see one record cannot walk to the next.\n\n## Idempotency\n\nSend `Idempotency-Key` on writes that must be safe to retry - accept, decline,\nstage changes, order stages, status changes and promotion mutations. It is\n**required** on `POST /customer/orders`: a retried order creation without a key\nis a second order, so a request that arrives without one is refused rather than\nquietly accepted. The key is scoped to the authenticated account, so two people\ngenerating the same key never collide. A retry\nwith the same key and body replays the original response and is marked with an\n`Idempotent-Replay: true` header. The same key with a different body is a\nclient bug rather than a retry and is rejected with `IDEMPOTENCY_KEY_REUSED`.\n\n## Ordering\n\n`POST /customer/cart/validate` is advisory. It prices a cart from the current\nmenu so the checkout screen has something to draw, and it says so in its own\n`meta.advisory`. It is already stale by the time it is rendered, so\n`POST /customer/orders` repeats every check - coverage, opening hours,\navailability, stock, prices, the delivery fee and the points being spent -\ninside the transaction that writes the order. Nothing a client sends about\nmoney is believed: totals, fees and discounts in a request are ignored.\n\nRefusals are named rather than lumped together, so an app can say what happened\nand offer the right next step: `OUTSIDE_DELIVERY_AREA`, `BRANCH_CLOSED`,\n`ITEM_UNAVAILABLE`, `PRICE_CHANGED`, `MODIFIER_SELECTION_INVALID`,\n`INSUFFICIENT_LOYALTY_POINTS`, `ORDER_ALREADY_ACTIVE` and\n`IDEMPOTENCY_KEY_REUSED`.\n\nAn invalid set of options is explained rather than corrected. An unknown or\ndeleted modifier, one belonging to a different item, the same one sent twice,\na required group left empty, or too few or too many choices from one group each\ncome back as a `changes` entry naming the item and the group, and the cart\ncannot be ordered until the customer resolves it. Nothing is silently dropped\nor substituted: that would mean sending someone food they did not choose at a\nprice they were never shown.\n\nA customer may have one order in flight at a time; a second is refused with\n`ORDER_ALREADY_ACTIVE`, which carries the live order so the app can offer to\nopen it. This is a v1 product rule rather than a safety constraint - the\nCustomer app has a single tracking surface - and it is enforced in one place so\nit can be relaxed without touching anything else.\n\nPoints are earned only once an order has been confirmed delivered by the\nbackend, never at checkout, and never more than once per order.\n\n## Delivery fees are a demo placeholder\n\n`delivery_fee_centimes` is computed from H3 hexagon ring distance between the\nbranch and the address, multiplied by a configured rate. It is **not** road\ndistance, travel time or a quote from a routing provider - it ignores the\nriver, one-way streets and traffic, so a branch across the water can price the\nsame as one down the road. Responses carry\n`delivery_fee_basis: \"h3_grid_rings_demo_placeholder\"` so no client can present\nit as a fare. Replace it with a real routing or pricing provider before anyone\nis charged one of these numbers.\n\n## The handover code\n\nOne endpoint returns a handover code in plaintext:\n`POST /customer/orders/{order}/handover-code`, and only to the customer whose\norder it is. Each call rotates the code and invalidates the previous one; only\nthe Argon2id hash is stored, and the request is audited without the digits.\n\nThe driver's app never receives it. It submits what the customer read out and\nthe server decides - the device doing the verifying does not hold the answer,\nwhich was exactly the weakness of the hard-coded PIN this replaced. The code\nappears in no tracking response, no order response, no driver endpoint and no\naudit entry, and `GET` on the same path reports only whether one can be issued\nyet.\n\n## Realtime\n\n`GET /events?since={cursor}` is the polling fallback and the contract every\nclient relies on; a socket is a latency optimisation, not a second source of\ntruth. Events name a resource and carry identifiers - never the resource\nitself - so a client refetches on receipt. That is what makes reconnection\nauthoritative: nothing can sit on state that stopped being true while it was\ndisconnected.\n\n## What is deliberately absent\n\nThere is no endpoint by which a driver creates or assigns an offer to\nthemselves, no endpoint by which a restaurant browses or chooses drivers, and\nno endpoint that returns a customer's handover code to the device verifying\nit. Those absences are the design."
     },
     "servers": [
         {
@@ -3797,6 +3797,13 @@
                                                                                         "name": {
                                                                                             "type": "string"
                                                                                         },
+                                                                                        "asset_key": {
+                                                                                            "type": [
+                                                                                                "string",
+                                                                                                "null"
+                                                                                            ],
+                                                                                            "description": "The handle the app hangs bundled artwork on. A\nstable identifier, because a display name gets\nedited and translated and the picture would\nsilently disappear with it."
+                                                                                        },
                                                                                         "description": {
                                                                                             "type": [
                                                                                                 "string",
@@ -3881,6 +3888,7 @@
                                                                                     "required": [
                                                                                         "id",
                                                                                         "name",
+                                                                                        "asset_key",
                                                                                         "description",
                                                                                         "price_centimes",
                                                                                         "image_url",
@@ -7772,6 +7780,210 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/customer/orders/{order}/handover-code": {
+            "get": {
+                "operationId": "customer.orders.handover-code.show",
+                "description": "So the tracking screen can render an honest waiting state rather than\nasking for a credential it is not going to display.",
+                "summary": "Whether a code can be shown yet, without issuing one",
+                "tags": [
+                    "HandoverCode"
+                ],
+                "parameters": [
+                    {
+                        "name": "order",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "available": {
+                                                                    "type": "string"
+                                                                },
+                                                                "delivery_stage": {
+                                                                    "type": "string"
+                                                                },
+                                                                "reason": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "Deliberately absent: the code, its hash, and whether one has\nbeen issued before.",
+                                                                    "enum": [
+                                                                        "Your code appears once a driver has collected your order.",
+                                                                        null
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "available",
+                                                                "delivery_stage",
+                                                                "reason"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "post": {
+                "operationId": "customer.orders.handover-code.store",
+                "summary": "Issue or rotate the code for the customer's own live delivery",
+                "tags": [
+                    "HandoverCode"
+                ],
+                "parameters": [
+                    {
+                        "name": "order",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "code": {
+                                                                    "type": "string",
+                                                                    "description": "Returned once, to this customer. It is not stored anywhere in\nplaintext and no other endpoint will return it."
+                                                                },
+                                                                "expires_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "attempts_remaining": {
+                                                                    "type": [
+                                                                        "integer",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "delivery_stage": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "code",
+                                                                "expires_at",
+                                                                "attempts_remaining",
+                                                                "delivery_stage"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"

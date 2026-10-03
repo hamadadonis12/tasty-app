@@ -132,6 +132,11 @@ final class DiscoveryController extends Controller
                         return [
                             'id' => $item->public_id,
                             'name' => $item->name,
+                            // The handle the app hangs bundled artwork on. A
+                            // stable identifier, because a display name gets
+                            // edited and translated and the picture would
+                            // silently disappear with it.
+                            'asset_key' => $item->asset_key,
                             'description' => $item->description,
                             'price_centimes' => $item->price_centimes,
                             'image_url' => $item->image_path === null

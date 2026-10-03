@@ -201,8 +201,29 @@ final class OpenApiDocumentTest extends TestCase
             );
         }
 
+        /*
+         * The committed document must not carry the demo route either.
+         *
+         * Checked against the admin demo path specifically rather than the
+         * string "handover-code": the customer's own
+         * POST /customer/orders/{order}/handover-code is a real, permanent
+         * endpoint, and banning the substring would have made adding it look
+         * like a leak.
+         */
         $committed = json_decode((string) file_get_contents(base_path('api.json')), true);
-        $this->assertStringNotContainsString('handover-code', json_encode($committed['paths'] ?? []));
+
+        foreach (array_keys($committed['paths'] ?? []) as $path) {
+            $this->assertStringNotContainsString(
+                '/demo/',
+                $path,
+                "The committed document advertises a demo-only endpoint: {$path}",
+            );
+        }
+
+        $this->assertArrayNotHasKey(
+            '/admin/demo/handover-code/{delivery}',
+            $committed['paths'] ?? [],
+        );
     }
 
     #[Test]

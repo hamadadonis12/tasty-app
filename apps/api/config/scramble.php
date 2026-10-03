@@ -101,6 +101,20 @@ same as one down the road. Responses carry
 it as a fare. Replace it with a real routing or pricing provider before anyone
 is charged one of these numbers.
 
+## The handover code
+
+One endpoint returns a handover code in plaintext:
+`POST /customer/orders/{order}/handover-code`, and only to the customer whose
+order it is. Each call rotates the code and invalidates the previous one; only
+the Argon2id hash is stored, and the request is audited without the digits.
+
+The driver's app never receives it. It submits what the customer read out and
+the server decides - the device doing the verifying does not hold the answer,
+which was exactly the weakness of the hard-coded PIN this replaced. The code
+appears in no tracking response, no order response, no driver endpoint and no
+audit entry, and `GET` on the same path reports only whether one can be issued
+yet.
+
 ## Realtime
 
 `GET /events?since={cursor}` is the polling fallback and the contract every
