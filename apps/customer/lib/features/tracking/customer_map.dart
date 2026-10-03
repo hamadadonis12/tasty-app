@@ -1,5 +1,6 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../session/customer_services.dart';
 
@@ -22,9 +23,38 @@ class MapMarker {
   final double lng;
   final String label;
   final MapMarkerKind kind;
+
+  @override
+  bool operator ==(Object other) =>
+      other is MapMarker &&
+      other.id == id &&
+      other.lat == lat &&
+      other.lng == lng &&
+      other.kind == kind;
+
+  @override
+  int get hashCode => Object.hash(id, lat, lng, kind);
 }
 
-enum MapMarkerKind { pickup, dropoff, driver }
+enum MapMarkerKind {
+  pickup,
+  dropoff,
+  driver;
+
+  /// Read aloud by a screen reader, and shown when a marker is tapped.
+  String get role => switch (this) {
+        MapMarkerKind.pickup => 'Restaurant',
+        MapMarkerKind.dropoff => 'Your address',
+        MapMarkerKind.driver => 'Your driver',
+      };
+
+  /// Distinct hues, so the three are told apart without reading a label.
+  double get hue => switch (this) {
+        MapMarkerKind.pickup => BitmapDescriptor.hueOrange,
+        MapMarkerKind.dropoff => BitmapDescriptor.hueAzure,
+        MapMarkerKind.driver => BitmapDescriptor.hueGreen,
+      };
+}
 
 /// The map on the tracking screen.
 ///
@@ -32,11 +62,12 @@ enum MapMarkerKind { pickup, dropoff, driver }
 /// reasons. The journey has to work in a build with no Maps key - and most
 /// builds have none, because the key is not committed - so there has to be a
 /// fallback that says so rather than a grey rectangle that looks like a bug.
-/// And a map is the one surface where inventing data is most tempting: a
-/// smooth animation between two stale positions, a drawn route, a
-/// traffic-based arrival time. None of that is available here, because none of
-/// it comes from the backend.
-class CustomerMap extends StatelessWidget {
+///
+/// And a map is the surface where inventing data is most tempting: a smooth
+/// animation between two stale positions, a drawn route, a traffic-based
+/// arrival time. None of that is here. The markers are backend coordinates,
+/// the camera frames the ones that exist, and there is no polyline at all.
+class CustomerMap extends StatefulWidget {
   const CustomerMap({
     super.key,
     required this.markers,
@@ -47,36 +78,8 @@ class CustomerMap extends StatelessWidget {
   final List<MapMarker> markers;
   final double height;
 
-  /// For tests and previews, so the fallback can be exercised either way.
+  /// For tests and previews, so both paths can be exercised.
   final bool? configuredOverride;
-
-  bool get _configured =>
-      configuredOverride ?? CustomerServices.instance.config.googleMapsConfigured;
-
-  @override
-  Widget build(BuildContext context) {
-    if (!_configured) {
-      return _Unavailable(key: const Key('map-unavailable'), height: height);
-    }
-
-    /*
-     * The real map goes here, behind the same contract.
-     *
-     * Deliberately not wired to google_maps_flutter yet: the plugin needs a
-     * key in native configuration on both platforms, and claiming a map works
-     * before it has rendered on a device with a valid key would be the one
-     * thing this class exists to prevent. The markers it would draw - and the
-     * bounds it would frame - are already decided here, from backend
-     * coordinates only.
-     *
-     * See docs/demo/google-maps-setup.md.
-     */
-    return _Placeholder(
-      key: const Key('map-pending-implementation'),
-      height: height,
-      markers: markers,
-    );
-  }
 
   /// The camera frame, from the markers that actually exist.
   ///
@@ -100,6 +103,138 @@ class CustomerMap extends StatelessWidget {
     }
 
     return (south: south, west: west, north: north, east: east);
+  }
+
+  /// Google Maps markers from backend coordinates.
+  static Set<Marker> markersFor(List<MapMarker> markers) {
+    return {
+      for (final marker in markers)
+        Marker(
+          markerId: MarkerId(marker.id),
+          position: LatLng(marker.lat, marker.lng),
+          icon: BitmapDescriptor.defaultMarkerWithHue(marker.kind.hue),
+          // Both the role and the name, so a screen reader and a tapped
+          // marker each say which of the three this is.
+          infoWindow: InfoWindow(title: marker.kind.role, snippet: marker.label),
+        ),
+    };
+  }
+
+  @override
+  State<CustomerMap> createState() => _CustomerMapState();
+}
+
+class _CustomerMapState extends State<CustomerMap> {
+  GoogleMapController? _controller;
+  List<MapMarker> _framed = const [];
+
+  bool get _configured =>
+      widget.configuredOverride ?? CustomerServices.instance.config.googleMapsConfigured;
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(CustomerMap oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    // Re-frame only when a real position actually moved. Re-framing on every
+    // rebuild would make the camera twitch while nothing had changed.
+    if (!_sameMarkers(oldWidget.markers, widget.markers)) _frame();
+  }
+
+  static bool _sameMarkers(List<MapMarker> a, List<MapMarker> b) {
+    if (a.length != b.length) return false;
+
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+
+    return true;
+  }
+
+  Future<void> _frame() async {
+    final controller = _controller;
+    final bounds = CustomerMap.boundsFor(widget.markers);
+
+    if (controller == null || bounds == null) return;
+    if (_sameMarkers(_framed, widget.markers)) return;
+
+    _framed = List.of(widget.markers);
+
+    // A single marker has no area to fit, so the camera centres on it instead
+    // of being asked to frame a zero-size box.
+    if (widget.markers.length == 1) {
+      await controller.animateCamera(
+        CameraUpdate.newLatLngZoom(
+          LatLng(widget.markers.single.lat, widget.markers.single.lng),
+          15,
+        ),
+      );
+      return;
+    }
+
+    await controller.animateCamera(
+      CameraUpdate.newLatLngBounds(
+        LatLngBounds(
+          southwest: LatLng(bounds.south, bounds.west),
+          northeast: LatLng(bounds.north, bounds.east),
+        ),
+        48,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_configured) {
+      return _Unavailable(key: const Key('map-unavailable'), height: widget.height);
+    }
+
+    final bounds = CustomerMap.boundsFor(widget.markers);
+
+    return ClipRRect(
+      borderRadius: TastyRadii.xxlRadius,
+      child: SizedBox(
+        key: const Key('map-google'),
+        height: widget.height,
+        child: Semantics(
+          container: true,
+          label: widget.markers.isEmpty
+              ? 'Map with no locations to show yet'
+              : 'Map showing ${widget.markers.map((m) => m.kind.role).join(', ')}',
+          child: GoogleMap(
+            initialCameraPosition: CameraPosition(
+              // Opens on something real or on nothing: with no markers the
+              // camera has nowhere honest to point, so it sits at zero zoom
+              // rather than pretending to know the customer's city.
+              target: bounds == null
+                  ? const LatLng(0, 0)
+                  : LatLng(
+                      (bounds.south + bounds.north) / 2,
+                      (bounds.west + bounds.east) / 2,
+                    ),
+              zoom: bounds == null ? 1 : 13,
+            ),
+            markers: CustomerMap.markersFor(widget.markers),
+            // Deliberately empty. A route between two points is a guess about
+            // which streets a driver will take, and this app has no routing
+            // provider to ask.
+            polylines: const {},
+            myLocationEnabled: false,
+            myLocationButtonEnabled: false,
+            zoomControlsEnabled: false,
+            onMapCreated: (controller) {
+              _controller = controller;
+              _frame();
+            },
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -147,46 +282,6 @@ class _Unavailable extends StatelessWidget {
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// What a keyed build shows until the Maps plugin is wired in.
-class _Placeholder extends StatelessWidget {
-  const _Placeholder({super.key, required this.height, required this.markers});
-
-  final double height;
-  final List<MapMarker> markers;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-
-    return Container(
-      height: height,
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest,
-        borderRadius: TastyRadii.xxlRadius,
-      ),
-      child: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.place_outlined, color: scheme.primary),
-            const SizedBox(height: TastySpacing.stackSm),
-            Text(
-              '${markers.length} live ${markers.length == 1 ? 'point' : 'points'}',
-              style: text.labelLarge,
-            ),
-            for (final marker in markers)
-              Text(
-                marker.label,
-                style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-              ),
-          ],
         ),
       ),
     );

@@ -19,6 +19,15 @@
         android:label="TastyLife"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- The Google Maps key, substituted from android/local.properties at
+             build time. Empty in a build that has none, in which case the app
+             renders its honest "map unavailable" fallback rather than the grey
+             watermarked rectangle a keyless Maps view produces.
+             See docs/demo/google-maps-setup.md. -->
+        <meta-data
+            android:name="com.google.android.geo.API_KEY"
+            android:value="${googleMapsApiKey}"/>
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

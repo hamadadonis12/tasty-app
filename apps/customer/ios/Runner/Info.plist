@@ -2,6 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- Substituted from ios/Flutter/Maps.xcconfig, which is not committed.
+	     Empty or unsubstituted in a build with no key, in which case
+	     AppDelegate does not initialise the Maps SDK and the app renders its
+	     honest map fallback. See docs/demo/google-maps-setup.md. -->
+	<key>GoogleMapsApiKey</key>
+	<string>$(GOOGLE_MAPS_API_KEY)</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>TastyLife uses your location to show which restaurants deliver to you and to follow your order on the map. We only ask while you are using the app.</string>
 	<key>NSMicrophoneUsageDescription</key>

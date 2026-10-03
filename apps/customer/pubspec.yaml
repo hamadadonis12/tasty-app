@@ -53,9 +53,17 @@ dependencies:
   flutter_secure_storage: ^11.2.0
   # "Use my location" for guest discovery. Never stored to an account.
   geolocator: ^14.1.1
+  # The tracking map. The API key lives in native configuration that is not
+  # committed; a build without one renders the honest fallback instead.
+  # See docs/demo/google-maps-setup.md.
+  google_maps_flutter: ^2.14.0
 
 dev_dependencies:
   flutter_test:
+    sdk: flutter
+  # Drives the real app on a simulator against the live local backend.
+  # See integration_test/customer_journey_test.dart.
+  integration_test:
     sdk: flutter
 
   # The "flutter_lints" package below contains a set of recommended lints to

@@ -1,5 +1,8 @@
-# Uncomment this line to define a global platform for your project
-# platform :ios, '13.0'
+# iOS 14 is the floor the Google Maps plugin requires
+# (google_maps_flutter_ios). Declared here rather than left to CocoaPods'
+# default, which picks 13.0 and then fails the build with a message about a
+# plugin rather than about the deployment target.
+platform :ios, '14.0'
 
 # CocoaPods analytics sends network stats synchronously affecting flutter build latency.
 ENV['COCOAPODS_DISABLE_STATS'] = 'true'
