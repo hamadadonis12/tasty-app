@@ -1,19 +1,36 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+/*
+ * Tailwind 4.
+ *
+ * This file used `@tailwind base/components/utilities` and a `tailwind.config.ts`,
+ * which is Tailwind 3's arrangement. Against the Tailwind 4 that is actually
+ * installed, those directives produce nothing: the build succeeded, the pages
+ * rendered, every class name was present in the HTML and none of them meant
+ * anything. It took a screenshot to notice - a portal verified only by reading
+ * its text looks exactly the same either way.
+ */
+@import "tailwindcss";
 
-:root {
-  --brand: #F39C2B;
-  --ink: #0A0A0A;
-  --paper: #FBF8EF;
-  --success: #4CAF50;
-  --warning: #FFC107;
-  --danger: #F44336;
-  --info: #2196F3;
+/*
+ * The palette. In Tailwind 4 a `--color-*` custom property *is* the theme
+ * entry: defining `--color-paper` here is what makes `bg-paper` exist.
+ */
+@theme {
+  --color-brand: #f39c2b;
+  --color-ink: #0a0a0a;
+  --color-paper: #fbf8ef;
+  --color-success: #4caf50;
+  --color-warning: #ffc107;
+  --color-danger: #f44336;
+  --color-info: #2196f3;
+
+  /* No webfont: a portal used in a kitchen should not wait on a download, and
+     every platform this runs on has a good interface face already. */
+  --font-sans:
+    system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
 body {
-  color: var(--ink);
-  background: var(--paper);
-  font-family: var(--font-inter), sans-serif;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
 }
