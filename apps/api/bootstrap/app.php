@@ -42,6 +42,22 @@ return Application::configure(basePath: dirname(__DIR__))
             EnsureFrontendRequestsAreStateful::class,
         ]);
 
+        /*
+         * An API never redirects a guest to a login page.
+         *
+         * Laravel's default sends an unauthenticated request to the `login`
+         * route, which an API-only application does not have - so the request
+         * died with RouteNotFoundException and left as a 500 saying
+         * "Something went wrong" instead of a 401 saying "sign in". It only
+         * showed when the caller omitted `Accept: application/json`, which is
+         * exactly what a browser address bar, a webhook and a misconfigured
+         * client all do.
+         *
+         * Returning null keeps the AuthenticationException, which the renderer
+         * below turns into a 401 in the usual envelope.
+         */
+        $middleware->redirectGuestsTo(fn () => null);
+
         $middleware->alias([
             'active' => EnsureAccountIsActive::class,
             'driver' => ResolvesDriver::class,

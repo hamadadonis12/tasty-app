@@ -183,4 +183,41 @@ final class AuthenticationTest extends TestCase
             ->assertJsonPath('error.code', 'VALIDATION_FAILED')
             ->assertJsonStructure(['error' => ['details' => ['identifier', 'password']]]);
     }
+
+    #[Test]
+    public function an_unauthenticated_request_is_a_401_even_without_an_accept_header(): void
+    {
+        /*
+         * Laravel's default sends a guest to the `login` route, which an
+         * API-only application does not have - so the request died with
+         * RouteNotFoundException and left as a 500 saying "Something went
+         * wrong" instead of a 401 saying "sign in".
+         *
+         * It only showed when the caller omitted `Accept: application/json`,
+         * which is exactly what a browser address bar, a webhook and a
+         * misconfigured client all do.
+         */
+        $response = $this->call('GET', '/api/v1/customer/me');
+
+        $response->assertStatus(401);
+        $this->assertSame('UNAUTHENTICATED', $response->json('error.code'));
+    }
+
+    #[Test]
+    public function every_protected_surface_refuses_a_guest_the_same_way(): void
+    {
+        $this->seedRoles();
+
+        foreach ([
+            '/api/v1/customer/me',
+            '/api/v1/driver/profile',
+            '/api/v1/owner/restaurants',
+            '/api/v1/admin/dashboard',
+        ] as $path) {
+            $response = $this->call('GET', $path);
+
+            $this->assertSame(401, $response->getStatusCode(), $path);
+            $this->assertSame('UNAUTHENTICATED', $response->json('error.code'), $path);
+        }
+    }
 }
