@@ -41,18 +41,22 @@ class _CustomerRewardsScreenState extends State<CustomerRewardsScreen> {
         listenable: Listenable.merge([rewards, CustomerServices.instance.session]),
         builder: (context, _) {
           if (rewards.isGuest) {
-            return Padding(
+            // Scrollable, because at 320px and 2.0 text scaling the card is
+            // taller than the screen.
+            return ListView(
               padding: const EdgeInsets.all(TastySpacing.marginPage),
-              child: SignInInvitation(
+              children: [
+                SignInInvitation(
                 key: const Key('rewards-guest'),
                 icon: Icons.card_giftcard_outlined,
                 headline: 'Sign in to earn points',
                 detail: 'You collect points on every delivered order, and can '
                     'spend them on your next one.',
-                onSignIn: () async {
-                  if (await showAuthGate(context)) await rewards.load();
-                },
-              ),
+                  onSignIn: () async {
+                    if (await showAuthGate(context)) await rewards.load();
+                  },
+                ),
+              ],
             );
           }
 
@@ -63,9 +67,9 @@ class _CustomerRewardsScreenState extends State<CustomerRewardsScreen> {
           }
 
           if (balance == null) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(TastySpacing.marginPage),
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(TastySpacing.marginPage),
+              child: Center(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [

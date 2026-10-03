@@ -61,18 +61,23 @@ class _CustomerOrderHistoryScreenState extends State<CustomerOrderHistoryScreen>
         listenable: Listenable.merge([orders, CustomerServices.instance.session]),
         builder: (context, _) {
           if (orders.isGuest) {
-            return Padding(
+            // Scrollable: at 320px and 2.0 text scaling the invitation is
+            // taller than the viewport, and a card that cannot be read is
+            // worse than one that scrolls.
+            return ListView(
               padding: const EdgeInsets.all(TastySpacing.marginPage),
-              child: SignInInvitation(
+              children: [
+                SignInInvitation(
                 key: const Key('history-guest'),
                 icon: Icons.receipt_long_outlined,
                 headline: 'Your orders live with your account',
                 detail: 'Sign in to see what you have ordered before, follow a '
                     'delivery and collect points.',
-                onSignIn: () async {
-                  if (await showAuthGate(context)) await orders.load();
-                },
-              ),
+                  onSignIn: () async {
+                    if (await showAuthGate(context)) await orders.load();
+                  },
+                ),
+              ],
             );
           }
 
@@ -262,9 +267,11 @@ class _Message extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
 
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(TastySpacing.marginPage),
+    // Centred when it fits, scrollable when it does not - which it does not at
+    // 320px with 2.0 text scaling.
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(TastySpacing.marginPage),
+      child: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [

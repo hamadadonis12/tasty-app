@@ -40,9 +40,17 @@ class DemoMode {
   ///
   /// Nothing about payment reaches the backend: there is no charge, no stored
   /// method and no amount beyond what the server itself quoted.
-  static const String paymentNotice =
-      'No money changes hands. Payment selection is a demo control — nothing '
-      'is charged, and no card or mobile-money account is stored.';
+  /// Short on purpose.
+  ///
+  /// This sits in the checkout bottom bar, beside the Confirm button, where
+  /// there is room for one line - at 320px with 2.0 text scaling a third line
+  /// pushes the button off the screen. The fuller wording is
+  /// [paymentDetail], shown where there is space for it.
+  static const String paymentNotice = 'Demo payment — nothing is charged.';
+
+  static const String paymentDetail =
+      'Payment selection is a demo control. No money changes hands, and no '
+      'card or mobile-money account is stored.';
 
   /// Delivery pricing.
   static const String deliveryFeeNotice =

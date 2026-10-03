@@ -112,12 +112,14 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
         title: const Text('Your order'),
       ),
       body: !session.isAuthenticated
-          ? const Padding(
-              padding: EdgeInsets.all(TastySpacing.marginPage),
-              child: SignInInvitation(
-                headline: 'Sign in to follow an order',
-                detail: 'Your orders live with your account, not on this device.',
-              ),
+          ? ListView(
+              padding: const EdgeInsets.all(TastySpacing.marginPage),
+              children: const [
+                SignInInvitation(
+                  headline: 'Sign in to follow an order',
+                  detail: 'Your orders live with your account, not on this device.',
+                ),
+              ],
             )
           : _body(context),
     );
@@ -125,9 +127,9 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
 
   Widget _body(BuildContext context) {
     if (!_tracking.hasOrder) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(TastySpacing.marginPage),
+      return SingleChildScrollView(
+        padding: const EdgeInsets.all(TastySpacing.marginPage),
+        child: Center(
           child: _tracking.isLoading
               ? const CircularProgressIndicator()
               : Text(

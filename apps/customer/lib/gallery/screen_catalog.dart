@@ -26,6 +26,9 @@ import '../screens/customer/login_verification_screen.dart';
 import 'showcase/simulated_rewards_screen.dart';
 import '../screens/customer/my_favorites_screen.dart';
 import '../screens/customer/notifications_screen.dart';
+import '../features/orders/order_history_screen.dart';
+import '../features/rewards/rewards_screen.dart';
+import '../features/tracking/live_tracking_screen.dart';
 import 'showcase/simulated_order_history_screen.dart';
 import '../screens/customer/order_pickup_verification_screen.dart';
 import '../screens/customer/permissions_onboarding_screen.dart';
@@ -134,6 +137,13 @@ final List<ScreenEntry> screenCatalog = [
       builder: (_) => const CheckoutPaymentScreen()),
   ScreenEntry(slug: 'live_order_tracking', title: 'Live Order Tracking',
       surface: AppSurface.customer, status: ScreenStatus.live,
+      builder: (_) => const LiveTrackingScreen()),
+  // The simulated tracker, kept so the design of its stages can be reviewed.
+  // Developer-only: a customer never reaches it, and it is excluded from the
+  // production matrix because it is not production.
+  ScreenEntry(developerOnly: true, slug: 'simulated_order_tracking',
+      title: 'Live Order Tracking (simulated)',
+      surface: AppSurface.customer, status: ScreenStatus.live,
       builder: (_) => const LiveOrderTrackingScreen()),
   ScreenEntry(slug: 'order_pickup_verification', title: 'Order Pickup Verification',
       surface: AppSurface.customer, status: ScreenStatus.live,
@@ -143,8 +153,16 @@ final List<ScreenEntry> screenCatalog = [
       builder: (_) => const ProofOfDeliveryScreen()),
   ScreenEntry(slug: 'order_history_reorder', title: 'Order History + Reorder',
       surface: AppSurface.customer, status: ScreenStatus.live,
+      builder: (_) => const CustomerOrderHistoryScreen()),
+  ScreenEntry(developerOnly: true, slug: 'simulated_order_history',
+      title: 'Order History (simulated)',
+      surface: AppSurface.customer, status: ScreenStatus.live,
       builder: (_) => const OrderHistoryScreen()),
   ScreenEntry(slug: 'loyalty_rewards_hub', title: 'Loyalty & Rewards Hub',
+      surface: AppSurface.customer, status: ScreenStatus.live,
+      builder: (_) => const CustomerRewardsScreen()),
+  ScreenEntry(developerOnly: true, slug: 'simulated_loyalty_rewards',
+      title: 'Loyalty & Rewards (simulated)',
       surface: AppSurface.customer, status: ScreenStatus.live,
       builder: (_) => const LoyaltyRewardsScreen()),
   ScreenEntry(slug: 'wallet_payments', title: 'Wallet & Payments',
