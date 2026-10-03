@@ -1,0 +1,307 @@
+import 'package:design_tokens/design_tokens.dart';
+import 'package:flutter/material.dart';
+
+import '../../domain/models/order_models.dart';
+import '../auth/auth_gate.dart';
+import '../auth/sign_in_invitation.dart';
+import '../session/customer_services.dart';
+import '../tracking/live_tracking_screen.dart';
+import 'order_receipt_screen.dart';
+
+/// Every order this customer has placed, as the backend recorded it.
+///
+/// The screen it replaces shipped three seeded past orders that every install
+/// displayed as though they belonged to whoever was holding the phone. A guest
+/// now sees an invitation to sign in, because an order history is the clearest
+/// possible claim about an account - and inventing one is the clearest
+/// possible way to make the rest of the app untrustworthy.
+class CustomerOrderHistoryScreen extends StatefulWidget {
+  const CustomerOrderHistoryScreen({super.key});
+
+  @override
+  State<CustomerOrderHistoryScreen> createState() => _CustomerOrderHistoryScreenState();
+}
+
+class _CustomerOrderHistoryScreenState extends State<CustomerOrderHistoryScreen> {
+  final _scroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    CustomerServices.instance.orders.load();
+    _scroll.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _scroll.removeListener(_onScroll);
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scroll.hasClients) return;
+
+    // One screen's warning, so the next page is there by the time the list
+    // reaches it.
+    if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 400) {
+      CustomerServices.instance.orders.loadMore();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final orders = CustomerServices.instance.orders;
+
+    return Scaffold(
+      backgroundColor: scheme.surface,
+      appBar: AppBar(title: const Text('Your orders')),
+      body: ListenableBuilder(
+        listenable: Listenable.merge([orders, CustomerServices.instance.session]),
+        builder: (context, _) {
+          if (orders.isGuest) {
+            return Padding(
+              padding: const EdgeInsets.all(TastySpacing.marginPage),
+              child: SignInInvitation(
+                key: const Key('history-guest'),
+                icon: Icons.receipt_long_outlined,
+                headline: 'Your orders live with your account',
+                detail: 'Sign in to see what you have ordered before, follow a '
+                    'delivery and collect points.',
+                onSignIn: () async {
+                  if (await showAuthGate(context)) await orders.load();
+                },
+              ),
+            );
+          }
+
+          if (orders.orders.isEmpty && orders.isLoading) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          if (orders.failure != null && orders.orders.isEmpty) {
+            return _Message(
+              key: const Key('history-failed'),
+              headline: 'We could not load your orders',
+              detail: orders.failure!.message,
+              action: 'Try again',
+              onAction: orders.load,
+            );
+          }
+
+          if (orders.orders.isEmpty) {
+            return const _Message(
+              key: Key('history-empty'),
+              headline: 'No orders yet',
+              detail: 'When you order something, it will show up here.',
+            );
+          }
+
+          return RefreshIndicator(
+            onRefresh: orders.load,
+            child: ListView(
+              controller: _scroll,
+              padding: const EdgeInsets.all(TastySpacing.marginPage),
+              children: [
+                if (orders.active.isNotEmpty) ...[
+                  _heading(context, 'On its way'),
+                  for (final order in orders.active)
+                    _OrderCard(
+                      order: order,
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => LiveTrackingScreen(orderId: order.id),
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: TastySpacing.stackMd),
+                ],
+                if (orders.past.isNotEmpty) ...[
+                  _heading(context, 'Past orders'),
+                  for (final order in orders.past)
+                    _OrderCard(
+                      order: order,
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => OrderReceiptScreen(orderId: order.id),
+                        ),
+                      ),
+                    ),
+                ],
+                if (orders.isLoading)
+                  const Padding(
+                    padding: EdgeInsets.all(TastySpacing.stackMd),
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _heading(BuildContext context, String label) => Padding(
+        padding: const EdgeInsets.only(bottom: TastySpacing.stackSm),
+        child: Text(label, style: Theme.of(context).textTheme.titleMedium),
+      );
+}
+
+class _OrderCard extends StatelessWidget {
+  const _OrderCard({required this.order, required this.onTap});
+
+  final CustomerOrder order;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: TastySpacing.gutterCard),
+      child: Material(
+        color: scheme.surfaceContainerLowest,
+        borderRadius: TastyRadii.xxlRadius,
+        child: InkWell(
+          borderRadius: TastyRadii.xxlRadius,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(TastySpacing.gutterCard),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        // The restaurant's name as it was when the order was
+                        // placed, from the order's own snapshot.
+                        order.restaurant ?? 'Your order',
+                        style: text.titleMedium,
+                      ),
+                    ),
+                    Text(order.reference, style: text.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    )),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${order.itemCount} ${order.itemCount == 1 ? 'item' : 'items'} · '
+                      '${_money(order.totalCentimes)}',
+                  style: text.bodyMedium,
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: order.isActive
+                            ? scheme.primaryContainer
+                            : scheme.surfaceContainerHighest,
+                        borderRadius: TastyRadii.fullRadius,
+                      ),
+                      child: Text(
+                        // The backend's status, not a stage this app decided.
+                        _statusLabel(order.status),
+                        style: text.labelSmall?.copyWith(
+                          color: order.isActive
+                              ? scheme.onPrimaryContainer
+                              : scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    if (order.placedAt != null)
+                      Text(
+                        _date(order.placedAt!),
+                        style: text.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  static String _statusLabel(String status) => switch (status) {
+        'placed' => 'Sent to the restaurant',
+        'accepted' => 'Accepted',
+        'preparing' => 'Being prepared',
+        'ready' => 'Ready',
+        'dispatched' => 'With a driver',
+        'picked_up' => 'On the way',
+        'delivered' => 'Delivered',
+        'cancelled' => 'Cancelled',
+        _ => status,
+      };
+}
+
+class _Message extends StatelessWidget {
+  const _Message({
+    super.key,
+    required this.headline,
+    required this.detail,
+    this.action,
+    this.onAction,
+  });
+
+  final String headline;
+  final String detail;
+  final String? action;
+  final Future<void> Function()? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(TastySpacing.marginPage),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(headline, style: text.titleMedium, textAlign: TextAlign.center),
+            const SizedBox(height: TastySpacing.stackSm),
+            Text(
+              detail,
+              style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              textAlign: TextAlign.center,
+            ),
+            if (action != null) ...[
+              const SizedBox(height: TastySpacing.stackMd),
+              FilledButton(
+                onPressed: onAction == null ? null : () => onAction!(),
+                style: FilledButton.styleFrom(minimumSize: const Size(200, 48)),
+                child: Text(action!),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+String _money(int centimes) {
+  final francs = centimes ~/ 100;
+  final digits = francs.toString();
+  final buffer = StringBuffer();
+
+  for (var i = 0; i < digits.length; i++) {
+    if (i > 0 && (digits.length - i) % 3 == 0) buffer.write(' ');
+    buffer.write(digits[i]);
+  }
+
+  return '$buffer FC';
+}
+
+String _date(DateTime at) =>
+    '${at.day.toString().padLeft(2, '0')}/${at.month.toString().padLeft(2, '0')}';

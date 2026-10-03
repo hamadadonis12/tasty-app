@@ -8,10 +8,18 @@ import 'package:flutter/services.dart';
 
 import '../../services/receipt_pdf.dart';
 import '../../state/cart_controller.dart';
-import 'cart_screen.dart';
+import '../../screens/customer/cart_screen.dart';
 import '../../features/tracking/live_tracking_screen.dart';
-import 'order_details_screen.dart';
+import '../../screens/customer/order_details_screen.dart';
 
+/// The simulated order history, kept for the component gallery.
+///
+/// This screen shipped three seeded past orders that every install displayed
+/// as though they belonged to whoever was holding the phone, and it read its
+/// live order from a device-side simulation. Both are the backend's now; a
+/// customer never reaches this file.
+///
+/// See lib/features/orders/order_history_screen.dart for the real one.
 /// `order_history_reorder` — past orders grouped by status with one-tap
 /// reorder. Top tabs (Completed / Cancelled / Drafts), cards with
 /// restaurant header + items + total + big Reorder CTA.

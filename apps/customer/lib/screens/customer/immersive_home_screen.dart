@@ -23,7 +23,7 @@ import 'explore_tastylife_screen.dart';
 import 'find_my_craving_screen.dart';
 import 'kinshasa_luxe_screen.dart';
 import '../../features/tracking/live_tracking_screen.dart';
-import 'loyalty_rewards_screen.dart';
+import '../../features/rewards/rewards_screen.dart';
 import 'restaurant_detail_screen.dart';
 import 'smart_search_screen.dart';
 
@@ -71,7 +71,7 @@ class ImmersiveHomeScreen extends StatelessWidget {
           SliverToBoxAdapter(
             child: _LoyaltyProgressCard(
               onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const LoyaltyRewardsScreen()),
+                MaterialPageRoute(builder: (_) => const CustomerRewardsScreen()),
               ),
             ),
           ),

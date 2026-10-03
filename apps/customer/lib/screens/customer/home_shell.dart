@@ -8,7 +8,7 @@ import 'immersive_home_screen.dart';
 import '../../domain/models/order_models.dart';
 import '../../features/session/customer_services.dart';
 import '../../features/tracking/live_tracking_screen.dart';
-import 'order_history_screen.dart';
+import '../../features/orders/order_history_screen.dart';
 import 'smart_search_screen.dart';
 
 /// Four-tab production shell that owns the bottom nav.
@@ -35,7 +35,7 @@ class _HomeShellState extends State<HomeShell> {
   static const _tabs = <Widget>[
     ImmersiveHomeScreen(hideBottomNav: true),
     SmartSearchScreen(),
-    OrderHistoryScreen(),
+    CustomerOrderHistoryScreen(),
     AccountProfileScreen(),
   ];
 

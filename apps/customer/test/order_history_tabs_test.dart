@@ -1,4 +1,4 @@
-import 'package:customer/screens/customer/order_history_screen.dart';
+import 'package:customer/gallery/showcase/simulated_order_history_screen.dart';
 import 'package:customer/state/cart_controller.dart';
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';

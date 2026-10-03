@@ -1,11 +1,13 @@
 import 'package:customer/models/restaurant.dart';
 import 'package:customer/screens/customer/account_profile_screen.dart';
 import 'package:customer/screens/customer/home_shell.dart';
-import 'package:customer/screens/customer/order_history_screen.dart';
+import 'package:customer/features/orders/order_history_screen.dart';
 import 'package:customer/screens/customer/restaurant_detail_screen.dart';
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/fake_backend.dart';
 
 import '_fake_network_images.dart';
 
@@ -89,6 +91,13 @@ void main() {
   });
 
   group('order history back button', () {
+    setUp(() async {
+      // The history screen reads the customer's orders from the backend.
+      await signedInSession(FakeBackend());
+    });
+
+    tearDown(teardownFakeBackend);
+
     testWidgets('pushed from Account, it offers a way back', (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 844));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -112,7 +121,7 @@ void main() {
       await tester.tap(entry.first);
       await tester.pumpAndSettle();
 
-      expect(find.byType(OrderHistoryScreen), findsOneWidget);
+      expect(find.byType(CustomerOrderHistoryScreen), findsOneWidget);
       final back = find.byType(BackButton);
       expect(
         back,
@@ -122,7 +131,7 @@ void main() {
 
       await tester.tap(back);
       await tester.pumpAndSettle();
-      expect(find.byType(OrderHistoryScreen), findsNothing);
+      expect(find.byType(CustomerOrderHistoryScreen), findsNothing);
       expect(find.byType(AccountProfileScreen), findsOneWidget);
     });
 
@@ -139,7 +148,7 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 400));
 
-      expect(find.byType(OrderHistoryScreen), findsOneWidget);
+      expect(find.byType(CustomerOrderHistoryScreen), findsOneWidget);
       expect(
         find.byType(BackButton),
         findsNothing,

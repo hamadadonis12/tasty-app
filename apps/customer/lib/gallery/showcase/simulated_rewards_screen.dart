@@ -5,11 +5,18 @@ import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
 
 import '../../state/cart_controller.dart';
-import 'notifications_screen.dart';
+import '../../screens/customer/notifications_screen.dart';
 
 /// `loyalty_rewards_hub` — Gold member tier card, perks grid, available
 /// rewards list, refer-and-earn footer.
 ///
+/// The simulated rewards screen, kept for the component gallery.
+///
+/// It added points at checkout and computed its own tiers, so the number on
+/// screen could disagree with the ledger meant to explain it. Points are the
+/// backend's now, awarded when a delivery is confirmed.
+///
+/// See lib/features/rewards/rewards_screen.dart for the real one.
 /// All interactive elements are wired to real state on [CartController]
 /// (loyalty points, redeemed rewards, applied discount). Redeeming a
 /// reward debits points and adds a credit to the next checkout.

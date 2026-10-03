@@ -615,6 +615,12 @@ class FakeOrderingRepository implements OrderingRepository {
   Future<Result<Paged<CustomerOrder>>> history({int page = 1, int perPage = 20}) async {
     backend.calls.add('history');
 
+    final failure = backend.nextFailure;
+    if (failure != null) {
+      backend.nextFailure = null;
+      return Failure(failure);
+    }
+
     return Success(
       Paged(items: List.of(backend.orders.reversed), page: page, perPage: perPage,
           total: backend.orders.length),

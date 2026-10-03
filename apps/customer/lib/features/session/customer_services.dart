@@ -4,6 +4,8 @@ import '../../data/api_customer_repositories.dart';
 import '../../data/token_store.dart';
 import '../../services/location_provider.dart';
 import '../catalogue/catalogue_controller.dart';
+import '../orders/orders_controller.dart';
+import '../rewards/rewards_controller.dart';
 import 'customer_session.dart';
 
 /// Everything the app needs wired together, in one place.
@@ -59,6 +61,16 @@ class CustomerServices {
 
   CatalogueController? _catalogue;
 
+  /// The customer's own order history, from the backend.
+  OrdersController get orders => _orders ??= OrdersController(session: session);
+
+  OrdersController? _orders;
+
+  /// Points, and the ledger that explains them.
+  RewardsController get rewards => _rewards ??= RewardsController(session: session);
+
+  RewardsController? _rewards;
+
   static CustomerServices? _instance;
 
   static CustomerServices get instance => _instance ??= CustomerServices.production();
@@ -68,6 +80,8 @@ class CustomerServices {
 
   static void reset() {
     _instance?._catalogue?.dispose();
+    _instance?._orders?.dispose();
+    _instance?._rewards?.dispose();
     _instance?.client?.close();
     _instance = null;
   }

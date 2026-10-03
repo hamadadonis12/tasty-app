@@ -13,10 +13,10 @@ import 'help_support_screen.dart';
 import 'kinshasa_luxe_screen.dart';
 import 'language_settings_screen.dart';
 import 'legal_screen.dart';
-import 'loyalty_rewards_screen.dart';
+import '../../features/rewards/rewards_screen.dart';
 import 'my_favorites_screen.dart';
 import 'notifications_screen.dart';
-import 'order_history_screen.dart';
+import '../../features/orders/order_history_screen.dart';
 import 'profile_photo_picker.dart';
 import 'settings_screen.dart';
 import 'wallet_payments_screen.dart';
@@ -223,7 +223,7 @@ class AccountProfileScreen extends StatelessWidget {
             _Tile(
               icon: Icons.receipt_long_outlined,
               title: 'Order history',
-              onTap: () => _push(context, const OrderHistoryScreen()),
+              onTap: () => _push(context, const CustomerOrderHistoryScreen()),
             ),
             _Tile(
               icon: Icons.favorite_border,
@@ -240,7 +240,7 @@ class AccountProfileScreen extends StatelessWidget {
               icon: Icons.workspace_premium_outlined,
               title: 'Loyalty & Rewards',
               value: 'Gold',
-              onTap: () => _push(context, const LoyaltyRewardsScreen()),
+              onTap: () => _push(context, const CustomerRewardsScreen()),
             ),
             _Tile(
               icon: Icons.diamond_outlined,
