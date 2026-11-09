@@ -33,6 +33,8 @@ final class CustomerOrderResource
             'branch' => $order->branch_name ?? $order->branch?->name,
             'item_count' => $order->items->sum('quantity'),
             'total_centimes' => $order->total_centimes,
+
+            'currency' => $order->currency ?? 'CDF',
             'placed_at' => $order->placed_at?->toIso8601String(),
             'delivered_at' => $order->delivered_at?->toIso8601String(),
             'is_active' => ! $order->status->isTerminal(),
@@ -65,6 +67,8 @@ final class CustomerOrderResource
                 'discount_centimes' => $order->discount_centimes ?? 0,
                 'loyalty_points_redeemed' => $order->loyalty_points_redeemed ?? 0,
                 'total_centimes' => $order->total_centimes,
+
+                'currency' => $order->currency ?? 'CDF',
             ],
 
             'cancelled_at' => $order->cancelled_at?->toIso8601String(),

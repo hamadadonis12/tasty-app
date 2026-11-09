@@ -158,7 +158,8 @@ final class OrderRecordsSurviveDeletionTest extends TestCase
     #[Test]
     public function a_branch_cannot_be_deleted_out_from_under_its_orders(): void
     {
-        $this->assertCannotDelete(fn () => $this->branch->delete(), 'branch');
+        // The database refuses a hard delete outright...
+        $this->assertCannotDelete(fn () => $this->branch->forceDelete(), 'branch');
     }
 
     #[Test]
@@ -166,7 +167,23 @@ final class OrderRecordsSurviveDeletionTest extends TestCase
     {
         // branches still cascade from restaurants, so this is the indirect
         // route to the same damage - and it has to be blocked as well.
-        $this->assertCannotDelete(fn () => $this->restaurant->delete(), 'restaurant');
+        $this->assertCannotDelete(fn () => $this->restaurant->forceDelete(), 'restaurant');
+    }
+
+    #[Test]
+    public function an_ordinary_delete_hides_the_branch_and_keeps_its_history(): void
+    {
+        // ...and an ordinary delete is a soft one: the branch disappears from
+        // browsing and lookups, while every order still knows where it came
+        // from.
+        $this->branch->delete();
+
+        $this->assertSoftDeleted($this->branch);
+        $this->assertNull(Branch::find($this->branch->id));
+
+        $order = $this->order->fresh();
+        $this->assertNotNull($order);
+        $this->assertSame($this->branch->id, $order->branch->id);
     }
 
     #[Test]

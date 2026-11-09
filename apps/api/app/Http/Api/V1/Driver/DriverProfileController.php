@@ -77,25 +77,51 @@ final class DriverProfileController extends Controller
             $recordedAt = now();
         }
 
-        $location = DB::transaction(function () use ($driver, $validated, $recordedAt): DriverLocation {
-            $location = DriverLocation::create([
+        $attributes = [
+            'lat' => $validated['lat'],
+            'lng' => $validated['lng'],
+            // Derived server-side. The cell decides which orders a driver is
+            // considered for, so it is never taken from the client.
+            'h3_cell' => app(H3Index::class)->latLngToCell(
+                (float) $validated['lat'],
+                (float) $validated['lng'],
+                (int) config('dispatch.h3.resolution'),
+            ),
+            'accuracy_m' => $validated['accuracy_m'] ?? null,
+            'recorded_at' => $recordedAt,
+        ];
+
+        $location = DB::transaction(function () use ($driver, $attributes, $recordedAt): DriverLocation {
+            // Every fix is history, in the day-partitioned table.
+            DB::table('driver_location_history')->insert($attributes + [
                 'driver_id' => $driver->id,
-                'lat' => $validated['lat'],
-                'lng' => $validated['lng'],
-                // Derived server-side. The cell decides which orders a driver
-                // is considered for, so it is never taken from the client.
-                'h3_cell' => app(H3Index::class)->latLngToCell(
-                    (float) $validated['lat'],
-                    (float) $validated['lng'],
-                    (int) config('dispatch.h3.resolution'),
-                ),
-                'accuracy_m' => $validated['accuracy_m'] ?? null,
-                'recorded_at' => $recordedAt,
+                'created_at' => now(),
             ]);
 
-            $driver->forceFill(['current_location_id' => $location->id])->save();
+            $current = DriverLocation::whereKey($driver->current_location_id)->lockForUpdate()->first();
 
-            return $location;
+            if ($current === null) {
+                $current = DriverLocation::create($attributes + ['driver_id' => $driver->id]);
+                $driver->forceFill(['current_location_id' => $current->id])->save();
+
+                return $current;
+            }
+
+            /*
+             * Only forwards in time.
+             *
+             * A phone that lost signal sends its buffered fixes late, oldest
+             * first. Each used to become the driver's "current" position, so a
+             * reconnecting rider jumped back to where they were ten minutes
+             * ago - and dispatch offered them orders near a place they had
+             * left. Late fixes are still kept as history; they just do not
+             * overwrite a newer one.
+             */
+            if ($recordedAt->gte($current->recorded_at)) {
+                $current->update($attributes);
+            }
+
+            return $current;
         });
 
         return ApiResponse::data([

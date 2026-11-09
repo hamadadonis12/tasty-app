@@ -181,6 +181,9 @@ final class OrderPlacement
                 // to be able to run on the same connection.
                 $order = DB::transaction(fn (): Order => Order::create([
                     'branch_id' => $branch->id,
+                    // Fixed with the order: a restaurant that later changes
+                    // the currency it prices in cannot relabel this one.
+                    'currency' => $branch->restaurant->currency ?? 'CDF',
                     'customer_id' => $customer->id,
                     'customer_address_id' => $address->id,
                     'idempotency_key' => $idempotencyKey,

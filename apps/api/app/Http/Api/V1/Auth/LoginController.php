@@ -34,7 +34,9 @@ final class LoginController extends Controller
         ]);
 
         $user = User::query()
-            ->where('email', $credentials['identifier'])
+            // Case-insensitive: addresses are stored lowercase, and somebody
+            // typing "Didier@" at sign-in is still Didier.
+            ->where('email', mb_strtolower(trim($credentials['identifier'])))
             ->orWhere('phone', $credentials['identifier'])
             ->first();
 

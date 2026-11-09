@@ -28,7 +28,7 @@ class MenuItemModifierGroup extends Model
 
     public function item(): BelongsTo
     {
-        return $this->belongsTo(MenuItem::class, 'menu_item_id');
+        return $this->belongsTo(MenuItem::class, 'menu_item_id')->withTrashed();
     }
 
     public function modifiers(): HasMany

@@ -111,6 +111,12 @@ final class RestaurantController extends Controller
     {
         $this->requirePermission($request, Permission::AdminOwnerManage);
 
+        // Lowercased before the uniqueness check, which compares exactly; the
+
+        // database compares lower(email), so "Didier@" must be caught here.
+
+        $request->merge(['email' => mb_strtolower(trim((string) $request->input('email')))]);
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:190', 'unique:users,email'],

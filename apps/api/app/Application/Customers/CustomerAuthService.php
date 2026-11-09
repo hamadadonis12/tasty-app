@@ -163,7 +163,7 @@ final class CustomerAuthService
         return DB::transaction(function () use ($pending, $phone, $deviceName): array {
             // Re-checked inside the transaction: the address could have been
             // claimed between the code being sent and being verified.
-            if (Customer::where('phone', $phone->e164)->orWhere('email', $pending->email)->exists()) {
+            if (Customer::where('phone', $phone->e164)->orWhereRaw('lower(email) = ?', [mb_strtolower((string) $pending->email)])->exists()) {
                 throw DomainException::of(ErrorCode::ValidationFailed, [
                     'phone' => ['This number already has an account. Sign in instead.'],
                 ]);

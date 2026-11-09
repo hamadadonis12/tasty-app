@@ -11133,6 +11133,9 @@
                                                                 "total_centimes": {
                                                                     "type": "integer"
                                                                 },
+                                                                "currency": {
+                                                                    "type": "string"
+                                                                },
                                                                 "item_count": {
                                                                     "type": "string"
                                                                 },
@@ -11256,6 +11259,7 @@
                                                                 "ready_at",
                                                                 "delivered_at",
                                                                 "total_centimes",
+                                                                "currency",
                                                                 "item_count",
                                                                 "customer_name",
                                                                 "available_stages",
@@ -11424,6 +11428,9 @@
                                                                 "total_centimes": {
                                                                     "type": "integer"
                                                                 },
+                                                                "currency": {
+                                                                    "type": "string"
+                                                                },
                                                                 "item_count": {
                                                                     "type": "string"
                                                                 },
@@ -11547,6 +11554,7 @@
                                                                 "ready_at",
                                                                 "delivered_at",
                                                                 "total_centimes",
+                                                                "currency",
                                                                 "item_count",
                                                                 "customer_name",
                                                                 "available_stages",
@@ -14435,6 +14443,9 @@
                             "null"
                         ],
                         "items": {}
+                    },
+                    "currency": {
+                        "type": "string"
                     }
                 },
                 "required": [
@@ -14462,7 +14473,8 @@
                     "discount_centimes",
                     "restaurant_name",
                     "branch_name",
-                    "address_snapshot"
+                    "address_snapshot",
+                    "currency"
                 ],
                 "title": "Order"
             },

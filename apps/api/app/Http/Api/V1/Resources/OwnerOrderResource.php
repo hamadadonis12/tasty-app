@@ -31,6 +31,8 @@ final class OwnerOrderResource
             'ready_at' => $order->ready_at?->toIso8601String(),
             'delivered_at' => $order->delivered_at?->toIso8601String(),
             'total_centimes' => $order->total_centimes,
+
+            'currency' => $order->currency ?? 'CDF',
             'item_count' => $order->items->sum('quantity'),
             'customer_name' => $order->customer->name,
 

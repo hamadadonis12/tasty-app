@@ -33,3 +33,9 @@ Schedule::command('sanctum:prune-expired --hours=24')->daily()->withoutOverlappi
  * history. Each model states its own retention in prunable().
  */
 Schedule::command('model:prune')->daily()->withoutOverlapping();
+
+/*
+ * Position history is partitioned by day. Run often enough that tomorrow's
+ * partition always exists before midnight, and expired days are dropped whole.
+ */
+Schedule::command('locations:partitions')->hourly()->withoutOverlapping();

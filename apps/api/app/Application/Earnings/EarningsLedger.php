@@ -36,6 +36,7 @@ final class EarningsLedger
                 'driver_id' => $delivery->driver_id,
                 'delivery_id' => $delivery->id,
                 'amount_centimes' => $delivery->payout_centimes,
+                'currency' => $delivery->order?->currency ?? 'CDF',
                 'breakdown' => [
                     'base_centimes' => 150000,
                     'distance_centimes' => max(0, $delivery->payout_centimes - 150000),
