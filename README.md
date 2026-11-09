@@ -74,6 +74,12 @@ cd apps/api && php artisan migrate:fresh --seed --seeder=DemoSeeder
 #    explains why.
 php -d ffi.enable=1 artisan serve
 
+#    ...and, in two more terminals, the queue worker and the scheduler.
+#    Ready orders are dispatched by the worker; offers expire and stranded
+#    orders are retried by the scheduler. Without them nothing moves on its own.
+php -d ffi.enable=1 artisan queue:work
+php -d ffi.enable=1 artisan schedule:work
+
 # 3. The portals, each in its own terminal
 cd apps/owner && pnpm dev           # http://127.0.0.1:3001
 cd apps/admin && pnpm dev           # http://127.0.0.1:3002
@@ -151,22 +157,24 @@ out and the server decides.
 
 These are limitations of this build, not things that happen to be untested.
 
-- **No payments.** Nothing charges anybody. There is no payment provider, and
-  the totals are arithmetic.
+- **No real payment, SMS, push or call-masking provider is connected.** The
+  code for each exists and is tested against faked provider APIs — Africa's
+  Talking SMS, FCM push, a mobile-money payment module with signed webhooks —
+  but no accounts exist, so nothing has been sent or charged for real. Local
+  builds use simulated senders and a simulated payment gateway; anywhere else
+  they refuse rather than pretend. See `docs/demo/sms-provider.md` and
+  `docs/demo/payments.md`. Drivers are never given a customer's own number.
 - **No road routing.** Distances and ETAs come from H3 hexagon distance with a
   detour factor. They are a placeholder and are wrong wherever the traffic is.
   Nothing in the apps describes them as route estimates.
-- **No push notifications.** The apps poll a durable, cursor-based event feed.
-  A deployment would need APNs and FCM.
 - **No background location.** The Driver app reports its position while it is
   in the foreground. Neither platform keeps that running once the app is
   suspended, and this build declares no background-location entitlement — so
   while a rider is in Google Maps their position may stop updating. The app
   says so on the screen, and sends a new position the moment it comes back.
-- **No SMS provider.** One-time codes are simulated and echoed by local builds.
-- **Dispatch does not start itself.** When a kitchen marks an order ready, an
-  operator sends it out from the Admin console. That queue is
-  `/admin/orders/awaiting-dispatch`.
+- **Lingala and Kikongo are drafts.** French and English are complete across
+  the API, portals and apps; the Lingala (and the API's Kikongo) phrases were
+  written without a native speaker and fall back to French where missing.
 - **One active order per customer.** A product rule for this version, enforced
   by the backend, and documented so it can be relaxed later.
 - **`packages/design-tokens` has one failing test.** Its theme asks
@@ -174,9 +182,6 @@ These are limitations of this build, not things that happen to be untested.
   building the theme throws. The fix is to bundle the two typefaces in the
   package, which also means a customer's first launch on a bad connection shows
   the intended font instead of a fallback.
-- **Four deprecation notices in the Customer app**, for Flutter's `Radio` API
-  being replaced by `RadioGroup`. Left as notices rather than rewriting
-  accepted screens.
 
 ## Repository
 
