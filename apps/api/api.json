@@ -2570,6 +2570,30 @@
                 }
             }
         },
+        "/broadcasting/auth": {
+            "post": {
+                "operationId": "broadcasting.auth",
+                "summary": "Authenticate the request for channel access",
+                "tags": [
+                    "Broadcast"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/admin/dashboard": {
             "get": {
                 "operationId": "admin.dashboard",
@@ -7419,13 +7443,19 @@
                                                                     "type": "integer",
                                                                     "description": "Told by the server rather than hard-coded in three clients.",
                                                                     "const": 3
+                                                                },
+                                                                "channels": {
+                                                                    "type": "array",
+                                                                    "description": "The WebSocket channels this account may join, when pushing is\non. Named by the server so a client never constructs one - it\nholds public ids only, and could not anyway - and each is still\nauthorised again when the socket subscribes.",
+                                                                    "items": {}
                                                                 }
                                                             },
                                                             "required": [
                                                                 "events",
                                                                 "cursor",
                                                                 "has_more",
-                                                                "poll_after_seconds"
+                                                                "poll_after_seconds",
+                                                                "channels"
                                                             ]
                                                         }
                                                     ]
@@ -7483,12 +7513,21 @@
                                                                 },
                                                                 "has_more": {
                                                                     "type": "boolean"
+                                                                },
+                                                                "channels": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "minItems": 0,
+                                                                    "maxItems": 0
                                                                 }
                                                             },
                                                             "required": [
                                                                 "events",
                                                                 "cursor",
-                                                                "has_more"
+                                                                "has_more",
+                                                                "channels"
                                                             ]
                                                         }
                                                     ]

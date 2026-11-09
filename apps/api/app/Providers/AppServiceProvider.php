@@ -16,6 +16,7 @@ use App\Infrastructure\Dispatch\H3GridRouteEstimator;
 use App\Infrastructure\Dispatch\UnavailableH3Index;
 use App\Infrastructure\Providers\NullPhoneMasker;
 use App\Infrastructure\Realtime\RedisRealtimeTransport;
+use App\Infrastructure\Realtime\ReverbRealtimeTransport;
 use App\Infrastructure\Sms\LoggingSmsSender;
 use App\Infrastructure\Sms\UnconfiguredSmsSender;
 use App\Models\Branch;
@@ -82,7 +83,11 @@ class AppServiceProvider extends ServiceProvider
          * Redis pub/sub for latency; the durable realtime_events rows are
          * what make the polling fallback complete on its own.
          */
-        $this->app->singleton(RealtimeTransport::class, fn (): RealtimeTransport => new RedisRealtimeTransport);
+        $this->app->singleton(RealtimeTransport::class, fn (): RealtimeTransport => match (config('realtime.transport')) {
+            // Pushes to WebSocket clients. Requires the reverb service.
+            'reverb' => new ReverbRealtimeTransport,
+            default => new RedisRealtimeTransport,
+        });
 
         /*
          * SMS, chosen by environment rather than by configuration.

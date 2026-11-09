@@ -78,6 +78,15 @@ services:
       OWNER_PORTAL_URL: ${OWNER_PORTAL_URL:-http://127.0.0.1:3001}
       ADMIN_PORTAL_URL: ${ADMIN_PORTAL_URL:-http://127.0.0.1:3002}
       # The migration job runs before anything is ready to dispatch.
+      REALTIME_TRANSPORT: ${REALTIME_TRANSPORT:-reverb}
+      BROADCAST_CONNECTION: ${BROADCAST_CONNECTION:-reverb}
+      REVERB_APP_ID: ${REVERB_APP_ID:-tastylife}
+      REVERB_APP_KEY: ${REVERB_APP_KEY:?Set REVERB_APP_KEY}
+      REVERB_APP_SECRET: ${REVERB_APP_SECRET:?Set REVERB_APP_SECRET}
+      # Where the API sends pushes: the reverb service, inside the network.
+      REVERB_HOST: reverb
+      REVERB_PORT: 8085
+      REVERB_SCHEME: http
       SKIP_DISPATCH_CHECK: "true"
     # Migrations, then the roles a fresh database needs. db:seed runs only
     # RolesAndPermissionsSeeder; it is idempotent, so running it every deploy
@@ -131,6 +140,20 @@ services:
       <<: *api-env
       SKIP_DISPATCH_CHECK: "false"
     command: ["php", "artisan", "queue:work", "--sleep=1", "--tries=25", "--max-time=3600"]
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # Pushes realtime events to WebSocket clients. Clients still poll the event
+  # feed as well; a dropped socket costs latency, never an event.
+  reverb:
+    image: tastylife-api:local
+    environment:
+      <<: *api-env
+    command: ["php", "artisan", "reverb:start", "--host=0.0.0.0", "--port=8085"]
+    ports:
+      - "8085:8085"
     restart: unless-stopped
     depends_on:
       migrate:

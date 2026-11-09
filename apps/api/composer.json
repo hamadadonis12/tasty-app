@@ -13,6 +13,7 @@
         "dedoc/scramble": "^0.13.45",
         "foysal50x/h3-php": "^1.1",
         "laravel/framework": "^13.8",
+        "laravel/reverb": "^1.12",
         "laravel/sanctum": "^4.3",
         "laravel/tinker": "^3.0",
         "predis/predis": "^3.6",

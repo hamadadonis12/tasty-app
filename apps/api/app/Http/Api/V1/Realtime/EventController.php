@@ -4,17 +4,12 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Realtime;
 
-use App\Application\Restaurants\RestaurantAccess;
+use App\Application\Realtime\RealtimeAudiences;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
-use App\Models\Customer;
-use App\Models\Driver;
 use App\Models\RealtimeEvent;
-use App\Models\RestaurantUser;
-use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 
 /**
  * The polling fallback.
@@ -30,7 +25,7 @@ use Illuminate\Support\Facades\Cache;
  */
 final class EventController extends Controller
 {
-    public function __construct(private readonly RestaurantAccess $access) {}
+    public function __construct(private readonly RealtimeAudiences $audiences) {}
 
     public function __invoke(Request $request): JsonResponse
     {
@@ -41,21 +36,9 @@ final class EventController extends Controller
 
         $user = $request->user();
 
-        /*
-         * Who this account may hear, remembered for a minute.
-         *
-         * Working it out is four or five queries, and every open app asks
-         * every three seconds - so it was the bulk of the polling cost. A
-         * minute means a member of staff added to a branch starts hearing it
-         * within a minute, and one removed may hear identifiers - never data,
-         * events carry none - for up to a minute. Both are acceptable for
-         * notifications that only ever say "refetch".
-         */
-        $audiences = Cache::remember(
-            "realtime:audiences:{$user->id}",
-            60,
-            fn (): array => $this->audiencesFor($user),
-        );
+        // Shared with the WebSocket channel authorisation, so the two ways of
+        // hearing an event can never disagree about who may hear it.
+        $audiences = $this->audiences->for($user);
 
         $since = (int) ($validated['since'] ?? 0);
         $limit = (int) ($validated['limit'] ?? 100);
@@ -79,7 +62,7 @@ final class EventController extends Controller
         }
 
         if ($audiences === []) {
-            return ApiResponse::data(['events' => [], 'cursor' => $since, 'has_more' => false]);
+            return ApiResponse::data(['events' => [], 'cursor' => $since, 'has_more' => false, 'channels' => []]);
         }
 
         $query = RealtimeEvent::query()->where('id', '>', $since)->where(function ($outer) use ($audiences): void {
@@ -139,38 +122,16 @@ final class EventController extends Controller
 
             // Told by the server rather than hard-coded in three clients.
             'poll_after_seconds' => 3,
+
+            /*
+             * The WebSocket channels this account may join, when pushing is
+             * on. Named by the server so a client never constructs one - it
+             * holds public ids only, and could not anyway - and each is still
+             * authorised again when the socket subscribes.
+             */
+            'channels' => config('realtime.transport') === 'reverb'
+                ? array_map(fn (array $a): string => "private-{$a[0]}.{$a[1]}", $audiences)
+                : [],
         ]);
-    }
-
-    /**
-     * What this account is entitled to hear.
-     *
-     * @return array<int, array{0: string, 1: int}>
-     */
-    private function audiencesFor(User $user): array
-    {
-        $audiences = [['user', $user->id]];
-
-        $driver = Driver::where('user_id', $user->id)->first();
-
-        if ($driver !== null) {
-            $audiences[] = ['driver', $driver->id];
-        }
-
-        $customer = Customer::where('user_id', $user->id)->first();
-
-        if ($customer !== null) {
-            $audiences[] = ['customer', $customer->id];
-        }
-
-        foreach (RestaurantUser::where('user_id', $user->id)->pluck('restaurant_id') as $restaurantId) {
-            $audiences[] = ['restaurant', (int) $restaurantId];
-        }
-
-        foreach ($this->access->branchesFor($user)->pluck('id') as $branchId) {
-            $audiences[] = ['branch', (int) $branchId];
-        }
-
-        return $audiences;
     }
 }

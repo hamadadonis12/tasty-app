@@ -31,6 +31,7 @@ use App\Http\Api\V1\Owner\RestaurantController as OwnerRestaurantController;
 use App\Http\Api\V1\Owner\StaffController as OwnerStaffController;
 use App\Http\Api\V1\Realtime\EventController;
 use App\Http\Api\V1\System\HealthController;
+use Illuminate\Broadcasting\BroadcastController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -121,6 +122,17 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
      * client cannot ask for a channel it is not entitled to.
      */
     Route::get('events', EventController::class)->name('events');
+
+    /*
+     * WebSocket channel authorisation.
+     *
+     * A socket client asks here before joining a private channel, carrying the
+     * same bearer token as every other call. The answer comes from
+     * routes/channels.php, which applies the same audience rules as the feed
+     * above - so a socket can never hear what polling would not have shown.
+     */
+    Route::post('broadcasting/auth', [BroadcastController::class, 'authenticate'])
+        ->name('broadcasting.auth');
 
     /*
      * Driver.
