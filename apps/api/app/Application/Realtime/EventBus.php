@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Realtime;
 
+use App\Application\Notifications\PushNotifier;
 use App\Domain\Providers\RealtimeTransport;
 use App\Models\Branch;
 use App\Models\Delivery;
@@ -46,7 +47,10 @@ final class EventBus
 
     public const RESTAURANT_AVAILABILITY_CHANGED = 'restaurant.availability_changed';
 
-    public function __construct(private readonly RealtimeTransport $transport) {}
+    public function __construct(
+        private readonly RealtimeTransport $transport,
+        private readonly PushNotifier $push,
+    ) {}
 
     /**
      * @param  array<int, array{0: string, 1: int}>  $audiences  [type, id] pairs
@@ -111,6 +115,8 @@ final class EventBus
             'expires_at' => $delivery->offers()->where('driver_id', $driver->id)
                 ->latest('id')->first()?->expires_at?->toIso8601String(),
         ], [['driver', $driver->id]]);
+
+        $this->push->offerCreated($driver, $delivery);
     }
 
     public function offerTaken(Driver $loser, Delivery $delivery): void
@@ -157,6 +163,8 @@ final class EventBus
             'from' => $from,
             'to' => $to,
         ], $audiences);
+
+        $this->push->orderChanged($order, $to);
     }
 
     public function restaurantAvailabilityChanged(Branch $branch): void

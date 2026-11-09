@@ -12,8 +12,16 @@ on a physical handset.
 
 | Environment | Sender | Behaviour |
 |---|---|---|
+| Any, with `SMS_DRIVER=africastalking` and credentials | `AfricasTalkingSmsSender` | Sends for real. Reports delivery only when Africa's Talking accepts the message (status 100–102); otherwise throws so the queued job retries. |
 | `local`, `testing` | `LoggingSmsSender` | Records that a message *would* have been sent. Reports `delivered: false`, `simulated: true`. |
 | Anything else | `UnconfiguredSmsSender` | **Throws.** `PROVIDER_NOT_CONFIGURED`, and no code is stored. |
+
+The Africa's Talking adapter is written and tested against a faked API
+(`tests/Feature/Customers/AfricasTalkingSmsTest.php`). It has not yet sent a
+message to a real handset, because no account credentials exist for this
+project. `AFRICASTALKING_SANDBOX=true` points it at the sandbox, which delivers
+only to Africa's Talking's simulator — a good first check once an account
+exists.
 
 The choice is made by environment in `AppServiceProvider`, not by a
 configuration flag. A flag is exactly the kind of thing that gets copied
@@ -45,10 +53,11 @@ TWILIO_ACCOUNT_SID=
 TWILIO_AUTH_TOKEN=
 TWILIO_FROM_NUMBER=
 
-# Africa's Talking — the usual choice for DR Congo
+# Africa's Talking — the usual choice for DR Congo (SMS_DRIVER=africastalking)
 AFRICASTALKING_USERNAME=
 AFRICASTALKING_API_KEY=
 AFRICASTALKING_SENDER_ID=
+AFRICASTALKING_SANDBOX=false
 ```
 
 To add an adapter:

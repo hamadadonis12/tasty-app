@@ -222,7 +222,7 @@ final class TranslationTest extends TestCase
             $tokens = token_get_all((string) file_get_contents($file->getPathname()));
 
             foreach ($tokens as $i => $token) {
-                if (! is_array($token) || $token[0] !== T_STRING || ! in_array($token[1], ['__', 'trans_choice'], true)) {
+                if (! is_array($token) || $token[0] !== T_STRING || ! in_array($token[1], ['__', 'trans_choice', 'translatable'], true)) {
                     continue;
                 }
 

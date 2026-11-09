@@ -8,6 +8,7 @@ use App\Application\Customers\CatalogueCache;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Providers\H3Index;
 use App\Domain\Providers\PhoneMasker;
+use App\Domain\Providers\PushSender;
 use App\Domain\Providers\RealtimeTransport;
 use App\Domain\Providers\RouteEstimator;
 use App\Domain\Providers\SmsSender;
@@ -15,8 +16,11 @@ use App\Infrastructure\Dispatch\FfiH3Index;
 use App\Infrastructure\Dispatch\H3GridRouteEstimator;
 use App\Infrastructure\Dispatch\UnavailableH3Index;
 use App\Infrastructure\Providers\NullPhoneMasker;
+use App\Infrastructure\Push\FcmPushSender;
+use App\Infrastructure\Push\LoggingPushSender;
 use App\Infrastructure\Realtime\RedisRealtimeTransport;
 use App\Infrastructure\Realtime\ReverbRealtimeTransport;
+use App\Infrastructure\Sms\AfricasTalkingSmsSender;
 use App\Infrastructure\Sms\LoggingSmsSender;
 use App\Infrastructure\Sms\UnconfiguredSmsSender;
 use App\Infrastructure\Translation\FallbackJsonLoader;
@@ -93,6 +97,18 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(PhoneMasker::class, fn (): PhoneMasker => new NullPhoneMasker);
 
         /*
+         * Push, through FCM when a service account is configured. Without one
+         * notifications are logged rather than sent - in every environment,
+         * because unlike a sign-in code nothing depends on a push arriving:
+         * the realtime feed carries the same events.
+         */
+        $this->app->singleton(PushSender::class, function (): PushSender {
+            $fcm = FcmPushSender::fromConfig();
+
+            return $fcm->isConfigured() ? $fcm : new LoggingPushSender;
+        });
+
+        /*
          * Redis pub/sub for latency; the durable realtime_events rows are
          * what make the polling fallback complete on its own.
          */
@@ -116,11 +132,20 @@ class AppServiceProvider extends ServiceProvider
          * which is loud and recoverable; the alternative is issuing codes
          * nobody receives, which is neither.
          *
-         * When a real provider is chosen this becomes a third branch selected
-         * on SMS_DRIVER, and the credentials live in apps/api/.env - see
-         * docs/demo/sms-provider.md for the variable names.
+         * A real provider is chosen with SMS_DRIVER and takes precedence in
+         * every environment; credentials live in apps/api/.env - see
+         * docs/demo/sms-provider.md. A driver named but missing credentials
+         * falls through to the same refusal as no driver at all.
          */
         $this->app->singleton(SmsSender::class, function (): SmsSender {
+            if (config('services.sms.driver') === 'africastalking') {
+                $sender = AfricasTalkingSmsSender::fromConfig();
+
+                if ($sender->isConfigured()) {
+                    return $sender;
+                }
+            }
+
             if (app()->environment(['local', 'testing'])) {
                 return new LoggingSmsSender;
             }

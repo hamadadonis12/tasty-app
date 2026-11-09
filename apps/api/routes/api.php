@@ -19,6 +19,7 @@ use App\Http\Api\V1\Customer\DiscoveryController as CustomerDiscoveryController;
 use App\Http\Api\V1\Customer\HandoverCodeController as CustomerHandoverCodeController;
 use App\Http\Api\V1\Customer\LoyaltyController as CustomerLoyaltyController;
 use App\Http\Api\V1\Customer\OrderController as CustomerOrderController;
+use App\Http\Api\V1\Devices\DeviceController;
 use App\Http\Api\V1\Driver\DriverDeliveryController;
 use App\Http\Api\V1\Driver\DriverEarningsController;
 use App\Http\Api\V1\Driver\DriverOfferController;
@@ -135,6 +136,12 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         ->name('broadcasting.auth');
 
     /*
+     * Push notifications: an app install says where it can be reached.
+     */
+    Route::post('devices', [DeviceController::class, 'store'])->name('devices.store');
+    Route::delete('devices', [DeviceController::class, 'destroy'])->name('devices.destroy');
+
+    /*
      * Driver.
      *
      * Every route here works from the authenticated user's own driver record,
@@ -194,6 +201,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
     Route::prefix('customer')->name('customer.')->group(function (): void {
         Route::get('me', [CustomerAuthController::class, 'me'])->name('me');
         Route::post('logout', [CustomerAuthController::class, 'logout'])->name('logout');
+        Route::delete('account', [CustomerAuthController::class, 'destroy'])
+            ->middleware('throttle:password')->name('account.destroy');
 
         Route::get('addresses', [CustomerAddressController::class, 'index'])->name('addresses.index');
         Route::post('addresses', [CustomerAddressController::class, 'store'])

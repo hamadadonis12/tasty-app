@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Customer;
 
+use App\Application\Customers\AccountDeletion;
 use App\Application\Customers\CustomerAuthService;
 use App\Application\Customers\LoyaltyLedger;
 use App\Http\Api\V1\Resources\CustomerResource;
@@ -127,6 +128,22 @@ final class AuthController extends Controller
         // Only this device's token. Signing out on a phone should not sign the
         // customer out of a tablet they left at home.
         $request->user()?->currentAccessToken()?->delete();
+
+        return ApiResponse::noContent();
+    }
+
+    /**
+     * Delete my account.
+     *
+     * Asks for `confirm: true` so a stray request cannot do it; the app puts
+     * that behind its own confirmation. Refused with ORDER_ALREADY_ACTIVE
+     * while an order is on its way.
+     */
+    public function destroy(Request $request, AccountDeletion $deletion): JsonResponse
+    {
+        $request->validate(['confirm' => ['required', 'accepted']]);
+
+        $deletion->delete($this->customer($request), $request->user());
 
         return ApiResponse::noContent();
     }

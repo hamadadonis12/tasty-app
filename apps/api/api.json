@@ -1722,6 +1722,44 @@
                 }
             }
         },
+        "/customer/account": {
+            "delete": {
+                "operationId": "customer.account.destroy",
+                "description": "Asks for `confirm: true` so a stray request cannot do it; the app puts\nthat behind its own confirmation. Refused with ORDER_ALREADY_ACTIVE\nwhile an order is on its way.",
+                "summary": "Delete my account",
+                "tags": [
+                    "Auth"
+                ],
+                "parameters": [
+                    {
+                        "name": "confirm",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "enum": [
+                                "yes",
+                                "on",
+                                "1",
+                                1,
+                                "true",
+                                true
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/owner/branches/{branch}/dashboard": {
             "get": {
                 "operationId": "owner.branches.dashboard",
@@ -3411,6 +3449,147 @@
                 }
             }
         },
+        "/devices": {
+            "post": {
+                "operationId": "devices.store",
+                "tags": [
+                    "Device"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "token": {
+                                        "type": "string",
+                                        "maxLength": 4096
+                                    },
+                                    "platform": {
+                                        "type": "string",
+                                        "enum": [
+                                            "ios",
+                                            "android",
+                                            "web"
+                                        ]
+                                    },
+                                    "app": {
+                                        "type": "string",
+                                        "enum": [
+                                            "customer",
+                                            "driver"
+                                        ]
+                                    }
+                                },
+                                "required": [
+                                    "token",
+                                    "platform",
+                                    "app"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "registered": {
+                                                                    "type": "boolean"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "registered"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "devices.destroy",
+                "tags": [
+                    "Device"
+                ],
+                "parameters": [
+                    {
+                        "name": "token",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 4096
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/customer/serviceability": {
             "get": {
                 "operationId": "customer.serviceability",
@@ -4802,6 +4981,42 @@
                                                                                             "type": [
                                                                                                 "string",
                                                                                                 "null"
+                                                                                            ],
+                                                                                            "description": "A proxy number, never the customer's own. With no masking provider configured this is null and `call`\nsays why, so the app shows calling as unavailable instead of\nhanding a driver a stranger's personal number."
+                                                                                        },
+                                                                                        "call": {
+                                                                                            "anyOf": [
+                                                                                                {
+                                                                                                    "type": "object",
+                                                                                                    "properties": {
+                                                                                                        "available": {
+                                                                                                            "type": "boolean"
+                                                                                                        },
+                                                                                                        "method": {
+                                                                                                            "type": "string"
+                                                                                                        }
+                                                                                                    },
+                                                                                                    "required": [
+                                                                                                        "available",
+                                                                                                        "method"
+                                                                                                    ]
+                                                                                                },
+                                                                                                {
+                                                                                                    "type": "object",
+                                                                                                    "properties": {
+                                                                                                        "available": {
+                                                                                                            "type": "boolean"
+                                                                                                        },
+                                                                                                        "reason": {
+                                                                                                            "type": "string",
+                                                                                                            "const": "masking_not_configured"
+                                                                                                        }
+                                                                                                    },
+                                                                                                    "required": [
+                                                                                                        "available",
+                                                                                                        "reason"
+                                                                                                    ]
+                                                                                                }
                                                                                             ]
                                                                                         }
                                                                                     },
@@ -4811,7 +5026,8 @@
                                                                                         "instructions",
                                                                                         "lat",
                                                                                         "lng",
-                                                                                        "phone"
+                                                                                        "phone",
+                                                                                        "call"
                                                                                     ]
                                                                                 },
                                                                                 {
@@ -5201,6 +5417,42 @@
                                                                                     "type": [
                                                                                         "string",
                                                                                         "null"
+                                                                                    ],
+                                                                                    "description": "A proxy number, never the customer's own. With no masking provider configured this is null and `call`\nsays why, so the app shows calling as unavailable instead of\nhanding a driver a stranger's personal number."
+                                                                                },
+                                                                                "call": {
+                                                                                    "anyOf": [
+                                                                                        {
+                                                                                            "type": "object",
+                                                                                            "properties": {
+                                                                                                "available": {
+                                                                                                    "type": "boolean"
+                                                                                                },
+                                                                                                "method": {
+                                                                                                    "type": "string"
+                                                                                                }
+                                                                                            },
+                                                                                            "required": [
+                                                                                                "available",
+                                                                                                "method"
+                                                                                            ]
+                                                                                        },
+                                                                                        {
+                                                                                            "type": "object",
+                                                                                            "properties": {
+                                                                                                "available": {
+                                                                                                    "type": "boolean"
+                                                                                                },
+                                                                                                "reason": {
+                                                                                                    "type": "string",
+                                                                                                    "const": "masking_not_configured"
+                                                                                                }
+                                                                                            },
+                                                                                            "required": [
+                                                                                                "available",
+                                                                                                "reason"
+                                                                                            ]
+                                                                                        }
                                                                                     ]
                                                                                 }
                                                                             },
@@ -5210,7 +5462,8 @@
                                                                                 "instructions",
                                                                                 "lat",
                                                                                 "lng",
-                                                                                "phone"
+                                                                                "phone",
+                                                                                "call"
                                                                             ]
                                                                         },
                                                                         {
@@ -5534,6 +5787,42 @@
                                                                                             "type": [
                                                                                                 "string",
                                                                                                 "null"
+                                                                                            ],
+                                                                                            "description": "A proxy number, never the customer's own. With no masking provider configured this is null and `call`\nsays why, so the app shows calling as unavailable instead of\nhanding a driver a stranger's personal number."
+                                                                                        },
+                                                                                        "call": {
+                                                                                            "anyOf": [
+                                                                                                {
+                                                                                                    "type": "object",
+                                                                                                    "properties": {
+                                                                                                        "available": {
+                                                                                                            "type": "boolean"
+                                                                                                        },
+                                                                                                        "method": {
+                                                                                                            "type": "string"
+                                                                                                        }
+                                                                                                    },
+                                                                                                    "required": [
+                                                                                                        "available",
+                                                                                                        "method"
+                                                                                                    ]
+                                                                                                },
+                                                                                                {
+                                                                                                    "type": "object",
+                                                                                                    "properties": {
+                                                                                                        "available": {
+                                                                                                            "type": "boolean"
+                                                                                                        },
+                                                                                                        "reason": {
+                                                                                                            "type": "string",
+                                                                                                            "const": "masking_not_configured"
+                                                                                                        }
+                                                                                                    },
+                                                                                                    "required": [
+                                                                                                        "available",
+                                                                                                        "reason"
+                                                                                                    ]
+                                                                                                }
                                                                                             ]
                                                                                         }
                                                                                     },
@@ -5543,7 +5832,8 @@
                                                                                         "instructions",
                                                                                         "lat",
                                                                                         "lng",
-                                                                                        "phone"
+                                                                                        "phone",
+                                                                                        "call"
                                                                                     ]
                                                                                 },
                                                                                 {
@@ -6513,6 +6803,42 @@
                                                                                     "type": [
                                                                                         "string",
                                                                                         "null"
+                                                                                    ],
+                                                                                    "description": "A proxy number, never the customer's own. With no masking provider configured this is null and `call`\nsays why, so the app shows calling as unavailable instead of\nhanding a driver a stranger's personal number."
+                                                                                },
+                                                                                "call": {
+                                                                                    "anyOf": [
+                                                                                        {
+                                                                                            "type": "object",
+                                                                                            "properties": {
+                                                                                                "available": {
+                                                                                                    "type": "boolean"
+                                                                                                },
+                                                                                                "method": {
+                                                                                                    "type": "string"
+                                                                                                }
+                                                                                            },
+                                                                                            "required": [
+                                                                                                "available",
+                                                                                                "method"
+                                                                                            ]
+                                                                                        },
+                                                                                        {
+                                                                                            "type": "object",
+                                                                                            "properties": {
+                                                                                                "available": {
+                                                                                                    "type": "boolean"
+                                                                                                },
+                                                                                                "reason": {
+                                                                                                    "type": "string",
+                                                                                                    "const": "masking_not_configured"
+                                                                                                }
+                                                                                            },
+                                                                                            "required": [
+                                                                                                "available",
+                                                                                                "reason"
+                                                                                            ]
+                                                                                        }
                                                                                     ]
                                                                                 }
                                                                             },
@@ -6522,7 +6848,8 @@
                                                                                 "instructions",
                                                                                 "lat",
                                                                                 "lng",
-                                                                                "phone"
+                                                                                "phone",
+                                                                                "call"
                                                                             ]
                                                                         },
                                                                         {
@@ -7892,7 +8219,7 @@
                                                                                 "null"
                                                                             ],
                                                                             "enum": [
-                                                                                "TastyLife administrator",
+                                                                                "Administrateur TastyLife",
                                                                                 "Propri\u00e9taire du restaurant",
                                                                                 "Personnel du restaurant",
                                                                                 "Livreur",
@@ -8045,7 +8372,7 @@
                                                                                 "null"
                                                                             ],
                                                                             "enum": [
-                                                                                "TastyLife administrator",
+                                                                                "Administrateur TastyLife",
                                                                                 "Propri\u00e9taire du restaurant",
                                                                                 "Personnel du restaurant",
                                                                                 "Livreur",
@@ -8497,7 +8824,7 @@
                                                                                             "type": "string",
                                                                                             "enum": [
                                                                                                 "Disponible",
-                                                                                                "Out of stock until next opening",
+                                                                                                "\u00c9puis\u00e9 jusqu\u2019\u00e0 la prochaine ouverture",
                                                                                                 "Masqu\u00e9"
                                                                                             ]
                                                                                         },
@@ -9006,7 +9333,7 @@
                                                                     "type": "string",
                                                                     "enum": [
                                                                         "Disponible",
-                                                                        "Out of stock until next opening",
+                                                                        "\u00c9puis\u00e9 jusqu\u2019\u00e0 la prochaine ouverture",
                                                                         "Masqu\u00e9"
                                                                     ]
                                                                 },
@@ -9254,7 +9581,7 @@
                                                                     "type": "string",
                                                                     "enum": [
                                                                         "Disponible",
-                                                                        "Out of stock until next opening",
+                                                                        "\u00c9puis\u00e9 jusqu\u2019\u00e0 la prochaine ouverture",
                                                                         "Masqu\u00e9"
                                                                     ]
                                                                 },
@@ -9489,7 +9816,7 @@
                                                                     "type": "string",
                                                                     "enum": [
                                                                         "Disponible",
-                                                                        "Out of stock until next opening",
+                                                                        "\u00c9puis\u00e9 jusqu\u2019\u00e0 la prochaine ouverture",
                                                                         "Masqu\u00e9"
                                                                     ]
                                                                 },
@@ -9841,7 +10168,7 @@
                                                                     "type": "string",
                                                                     "enum": [
                                                                         "Disponible",
-                                                                        "Out of stock until next opening",
+                                                                        "\u00c9puis\u00e9 jusqu\u2019\u00e0 la prochaine ouverture",
                                                                         "Masqu\u00e9"
                                                                     ]
                                                                 },
@@ -12112,9 +12439,9 @@
                                                                 "placement_label": {
                                                                     "type": "string",
                                                                     "enum": [
-                                                                        "Explore \u2014 featured row",
-                                                                        "Explore \u2014 top banner",
-                                                                        "Explore \u2014 collection"
+                                                                        "Explorer \u2014 rang\u00e9e \u00e0 la une",
+                                                                        "Explorer \u2014 banni\u00e8re du haut",
+                                                                        "Explorer \u2014 collection"
                                                                     ]
                                                                 },
                                                                 "priority": {
@@ -12457,9 +12784,9 @@
                                                                 "placement_label": {
                                                                     "type": "string",
                                                                     "enum": [
-                                                                        "Explore \u2014 featured row",
-                                                                        "Explore \u2014 top banner",
-                                                                        "Explore \u2014 collection"
+                                                                        "Explorer \u2014 rang\u00e9e \u00e0 la une",
+                                                                        "Explorer \u2014 banni\u00e8re du haut",
+                                                                        "Explorer \u2014 collection"
                                                                     ]
                                                                 },
                                                                 "priority": {
@@ -12666,9 +12993,9 @@
                                                                 "placement_label": {
                                                                     "type": "string",
                                                                     "enum": [
-                                                                        "Explore \u2014 featured row",
-                                                                        "Explore \u2014 top banner",
-                                                                        "Explore \u2014 collection"
+                                                                        "Explorer \u2014 rang\u00e9e \u00e0 la une",
+                                                                        "Explorer \u2014 banni\u00e8re du haut",
+                                                                        "Explorer \u2014 collection"
                                                                     ]
                                                                 },
                                                                 "priority": {

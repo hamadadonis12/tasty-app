@@ -10,6 +10,7 @@ use App\Application\Dispatch\OfferAcceptance;
 use App\Application\Handover\HandoverService;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Providers\H3Index;
+use App\Domain\Providers\PhoneMasker;
 use App\Models\Branch;
 use App\Models\Delivery;
 use App\Models\Driver;
@@ -181,6 +182,48 @@ final class ProtectedFieldExposureTest extends TestCase
             $this->assertStringNotContainsString('secret-identity-document', $body, "A document path appeared in {$path}");
             $this->assertStringNotContainsString('driver_documents', $body);
         }
+    }
+
+    #[Test]
+    public function the_customers_own_phone_number_never_reaches_the_driver(): void
+    {
+        $this->order->customer->forceFill(['phone' => '+243811234567'])->save();
+
+        foreach ($this->driverResponseBodies() as $path => $body) {
+            $this->assertStringNotContainsString('811234567', $body, "The customer's number appeared in {$path}");
+        }
+
+        $dropoff = $this->getJson('/api/v1/driver/delivery/current')->json('data.delivery.dropoff');
+        $this->assertNull($dropoff['phone']);
+        $this->assertSame(['available' => false, 'reason' => 'masking_not_configured'], $dropoff['call']);
+    }
+
+    #[Test]
+    public function with_a_masking_provider_the_driver_gets_a_proxy_number(): void
+    {
+        $this->app->instance(PhoneMasker::class, new class implements PhoneMasker
+        {
+            public function maskedNumberFor(string $callerReference, string $recipientReference): array
+            {
+                return ['number' => '+243900000999', 'expires_at' => null, 'simulated' => false, 'configured' => true];
+            }
+
+            public function isConfigured(): bool
+            {
+                return true;
+            }
+
+            public function name(): string
+            {
+                return 'proxy';
+            }
+        });
+
+        $this->actingAs($this->driver->user);
+        $dropoff = $this->getJson('/api/v1/driver/delivery/current')->json('data.delivery.dropoff');
+
+        $this->assertSame('+243900000999', $dropoff['phone']);
+        $this->assertTrue($dropoff['call']['available']);
     }
 
     #[Test]

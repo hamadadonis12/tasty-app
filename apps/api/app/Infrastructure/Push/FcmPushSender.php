@@ -1,0 +1,133 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Infrastructure\Push;
+
+use App\Domain\Providers\PushSender;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use RuntimeException;
+
+/**
+ * Push through Firebase Cloud Messaging's HTTP v1 API.
+ *
+ * Authenticates as a Google service account: a JWT signed with the account's
+ * private key is exchanged for an access token, which is cached until shortly
+ * before it expires. Configured with FCM_CREDENTIALS, the path to the
+ * service-account JSON file downloaded from the Firebase console; the file is
+ * a secret and never committed.
+ *
+ * A token FCM reports as unregistered is returned as such so the caller can
+ * delete it. Any other failure throws, so the queued job retries.
+ */
+final class FcmPushSender implements PushSender
+{
+    private const SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
+
+    /**
+     * @param  array{project_id?: string, client_email?: string, private_key?: string, token_uri?: string}  $credentials
+     */
+    public function __construct(private readonly array $credentials) {}
+
+    public static function fromConfig(): self
+    {
+        $path = (string) config('services.fcm.credentials');
+        $json = $path !== '' && is_readable($path) ? json_decode((string) file_get_contents($path), true) : null;
+
+        return new self(is_array($json) ? $json : []);
+    }
+
+    public function send(string $token, string $title, string $body, array $data = []): array
+    {
+        $response = Http::withToken($this->accessToken())
+            ->acceptJson()
+            ->timeout(10)
+            ->post("https://fcm.googleapis.com/v1/projects/{$this->credentials['project_id']}/messages:send", [
+                'message' => [
+                    'token' => $token,
+                    'notification' => ['title' => $title, 'body' => $body],
+                    // FCM data values must be strings.
+                    'data' => array_map('strval', $data),
+                    'android' => ['priority' => 'high'],
+                    'apns' => ['headers' => ['apns-priority' => '10']],
+                ],
+            ]);
+
+        if ($response->successful()) {
+            return [
+                'delivered' => true,
+                'simulated' => false,
+                'unregistered' => false,
+                'provider' => $this->name(),
+                'reference' => $response->json('name'),
+            ];
+        }
+
+        $errorCode = (string) collect($response->json('error.details') ?? [])
+            ->firstWhere('@type', 'type.googleapis.com/google.firebase.fcm.v1.FcmError')['errorCode'] ?? '';
+
+        if ($response->status() === 404 || $errorCode === 'UNREGISTERED') {
+            return [
+                'delivered' => false,
+                'simulated' => false,
+                'unregistered' => true,
+                'provider' => $this->name(),
+                'reference' => null,
+            ];
+        }
+
+        throw new RuntimeException("FCM refused the notification (HTTP {$response->status()} {$errorCode}).");
+    }
+
+    public function isConfigured(): bool
+    {
+        return isset($this->credentials['project_id'], $this->credentials['client_email'], $this->credentials['private_key']);
+    }
+
+    public function name(): string
+    {
+        return 'fcm';
+    }
+
+    private function accessToken(): string
+    {
+        return Cache::remember('fcm.access_token.'.md5($this->credentials['client_email']), 3000, function (): string {
+            $tokenUri = $this->credentials['token_uri'] ?? 'https://oauth2.googleapis.com/token';
+
+            $response = Http::asForm()->timeout(10)->post($tokenUri, [
+                'grant_type' => 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+                'assertion' => $this->signedAssertion($tokenUri),
+            ]);
+
+            if (! $response->successful() || ! is_string($response->json('access_token'))) {
+                throw new RuntimeException("Google refused the FCM service account (HTTP {$response->status()}).");
+            }
+
+            return $response->json('access_token');
+        });
+    }
+
+    private function signedAssertion(string $audience): string
+    {
+        $now = time();
+        $encode = static fn (string $raw): string => rtrim(strtr(base64_encode($raw), '+/', '-_'), '=');
+
+        $unsigned = $encode((string) json_encode(['alg' => 'RS256', 'typ' => 'JWT']))
+            .'.'.$encode((string) json_encode([
+                'iss' => $this->credentials['client_email'],
+                'scope' => self::SCOPE,
+                'aud' => $audience,
+                'iat' => $now,
+                'exp' => $now + 3600,
+            ]));
+
+        $key = openssl_pkey_get_private($this->credentials['private_key']);
+
+        if ($key === false || ! openssl_sign($unsigned, $signature, $key, OPENSSL_ALGO_SHA256)) {
+            throw new RuntimeException('The FCM service account private key could not be used.');
+        }
+
+        return $unsigned.'.'.$encode($signature);
+    }
+}

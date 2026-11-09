@@ -35,6 +35,31 @@ return [
         ],
     ],
 
+    /*
+     * SMS. SMS_DRIVER=africastalking sends real messages; anything else keeps
+     * the simulated sender in local and testing and refuses elsewhere. See
+     * docs/demo/sms-provider.md.
+     */
+    'sms' => [
+        'driver' => env('SMS_DRIVER', 'log'),
+    ],
+
+    'africastalking' => [
+        'username' => env('AFRICASTALKING_USERNAME', ''),
+        'api_key' => env('AFRICASTALKING_API_KEY', ''),
+        'sender_id' => env('AFRICASTALKING_SENDER_ID'),
+        'sandbox' => (bool) env('AFRICASTALKING_SANDBOX', false),
+    ],
+
+    /*
+     * Push. FCM_CREDENTIALS is the path to a Firebase service-account JSON
+     * file; without it notifications are logged, not sent, and the apps rely
+     * on the realtime feed alone.
+     */
+    'fcm' => [
+        'credentials' => env('FCM_CREDENTIALS', ''),
+    ],
+
     'rate_limits' => [
         'discovery_per_minute' => (int) env('RATE_LIMIT_DISCOVERY_PER_MINUTE', 120),
     ],

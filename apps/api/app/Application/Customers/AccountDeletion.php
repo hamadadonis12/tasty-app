@@ -1,0 +1,92 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\Customers;
+
+use App\Application\Audit\AuditLogger;
+use App\Domain\Shared\ErrorCode;
+use App\Domain\Shared\Exceptions\DomainException;
+use App\Models\Customer;
+use App\Models\DeviceToken;
+use App\Models\Order;
+use App\Models\OtpCode;
+use App\Models\PendingRegistration;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+
+/**
+ * A customer deleting their own account.
+ *
+ * Everything that identifies them goes: name, phone, email, saved addresses,
+ * sign-in codes, push registrations and every session. What stays is the
+ * record that orders happened - restaurants and drivers were paid for them,
+ * and the accounts must still add up - attached to a customer row that no
+ * longer says who it was.
+ *
+ * The account cannot be used again: its sessions are revoked, its password is
+ * one nobody knows, and it is suspended so a token minted in a race is
+ * refused on its next request. The phone number and email are free for a new
+ * account straight away.
+ *
+ * Refused while an order is on its way: the driver needs the address and the
+ * customer needs the handover code until it arrives.
+ */
+final class AccountDeletion
+{
+    public function __construct(private readonly AuditLogger $audit) {}
+
+    public function delete(Customer $customer, User $user): void
+    {
+        DB::transaction(function () use ($customer, $user): void {
+            $customer = Customer::whereKey($customer->id)->lockForUpdate()->firstOrFail();
+
+            $inFlight = Order::where('customer_id', $customer->id)
+                ->whereNotIn('status', ['delivered', 'cancelled'])
+                ->exists();
+
+            if ($inFlight) {
+                throw DomainException::of(
+                    ErrorCode::OrderAlreadyActive,
+                    message: __('Your account can be deleted once your current order has been delivered or cancelled.'),
+                );
+            }
+
+            $phones = array_filter([$customer->phone, $user->phone]);
+
+            // Orders keep their rows; customer_address_id is set to null.
+            $customer->addresses()->delete();
+
+            $customer->forceFill([
+                'name' => 'Deleted customer',
+                'first_name' => null,
+                'last_name' => null,
+                'email' => null,
+                'phone' => null,
+                'phone_verified_at' => null,
+                'default_address_id' => null,
+            ])->save();
+
+            OtpCode::whereIn('phone', $phones)->delete();
+            PendingRegistration::whereIn('phone', $phones)->delete();
+            DeviceToken::where('user_id', $user->id)->delete();
+            $user->tokens()->delete();
+
+            $user->forceFill([
+                'name' => 'Deleted customer',
+                'email' => 'deleted-'.$user->public_id.'@deleted.invalid',
+                'phone' => null,
+                'password' => Hash::make(Str::random(64)),
+                'remember_token' => null,
+            ])->save();
+
+            $user->suspend('Account deleted by the customer');
+
+            // Who and when, never what was removed: the trail must not become
+            // the copy of the personal data the deletion was meant to erase.
+            $this->audit->record('customer.account_deleted', $customer, $user);
+        });
+    }
+}

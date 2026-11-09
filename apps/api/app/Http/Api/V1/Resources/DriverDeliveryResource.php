@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Resources;
 
+use App\Domain\Providers\PhoneMasker;
 use App\Models\Delivery;
 
 /**
@@ -59,7 +60,15 @@ final class DriverDeliveryResource
                 'instructions' => $address->instructions,
                 'lat' => $address->lat,
                 'lng' => $address->lng,
-                'phone' => $order->customer->phone,
+                /*
+                 * A proxy number, never the customer's own.
+                 *
+                 * With no masking provider configured this is null and `call`
+                 * says why, so the app shows calling as unavailable instead of
+                 * handing a driver a stranger's personal number.
+                 */
+                'phone' => self::maskedCustomerNumber($delivery),
+                'call' => self::callAvailability(),
             ] : [
                 'area' => $address->label ?? __('Customer address'),
                 'grid_distance' => $delivery->dropoff_grid_distance,
@@ -83,5 +92,31 @@ final class DriverDeliveryResource
                 'locked' => (bool) $delivery->handoverCode?->isLocked(),
             ],
         ];
+    }
+
+    private static function maskedCustomerNumber(Delivery $delivery): ?string
+    {
+        $masker = app(PhoneMasker::class);
+
+        if (! $masker->isConfigured() || $delivery->driver === null) {
+            return null;
+        }
+
+        return $masker->maskedNumberFor(
+            'driver:'.$delivery->driver->public_id,
+            'customer:'.$delivery->order->customer->public_id,
+        )['number'];
+    }
+
+    /**
+     * @return array{available: bool, reason?: string, method?: string}
+     */
+    private static function callAvailability(): array
+    {
+        $masker = app(PhoneMasker::class);
+
+        return $masker->isConfigured()
+            ? ['available' => true, 'method' => $masker->name()]
+            : ['available' => false, 'reason' => 'masking_not_configured'];
     }
 }

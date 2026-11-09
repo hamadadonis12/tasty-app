@@ -27,8 +27,8 @@ class DomainException extends RuntimeException
         parent::__construct($message ?? $errorCode->message());
     }
 
-    public static function of(ErrorCode $errorCode, array $details = []): static
+    public static function of(ErrorCode $errorCode, array $details = [], ?string $message = null): static
     {
-        return new static($errorCode, $details);
+        return new static($errorCode, $details, $message);
     }
 }

@@ -1,0 +1,31 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/**
+ * An app install that can receive push notifications.
+ *
+ * The token itself is a credential for sending to that phone, so it is never
+ * returned by the API once registered.
+ */
+final class DeviceToken extends Model
+{
+    protected $fillable = ['user_id', 'token', 'platform', 'app', 'locale', 'last_seen_at'];
+
+    protected $hidden = ['token'];
+
+    protected function casts(): array
+    {
+        return ['last_seen_at' => 'datetime'];
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+}
