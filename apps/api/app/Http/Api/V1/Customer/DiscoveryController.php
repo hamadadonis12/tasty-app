@@ -6,6 +6,7 @@ namespace App\Http\Api\V1\Customer;
 
 use App\Application\Customers\CatalogueCache;
 use App\Application\Customers\ServiceabilityService;
+use App\Application\Menus\MenuImages;
 use App\Domain\Menus\Availability;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
@@ -167,8 +168,7 @@ final class DiscoveryController extends Controller
                             'asset_key' => $item->asset_key,
                             'description' => $item->description,
                             'price_centimes' => $item->price_centimes,
-                            'image_url' => $item->image_path === null
-                                ? null : asset('storage/'.$item->image_path),
+                            'image_url' => MenuImages::url($item->image_path),
                             'available' => $setting === null ? true : $setting->isOrderable(),
                             'availability' => ($setting?->availability ?? Availability::Available)->value,
                             'out_of_stock_until' => $setting?->out_of_stock_until?->toIso8601String(),

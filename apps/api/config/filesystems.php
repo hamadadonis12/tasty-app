@@ -47,6 +47,47 @@ return [
             'report' => false,
         ],
 
+        /*
+         * Menu photographs: public, served to every customer browsing.
+         *
+         * `public` locally. In production MENU_IMAGE_DISK=s3_public points it
+         * at a bucket - the container's own disk is replaced on every
+         * redeploy, which took every uploaded photo with it.
+         */
+        'menu_images' => [
+            'driver' => env('MENU_IMAGE_DISK', 'public') === 's3_public' ? 's3' : 'local',
+            'root' => env('MENU_IMAGE_DISK', 'public') === 's3_public' ? null : storage_path('app/public'),
+            'url' => env('MENU_IMAGE_DISK', 'public') === 's3_public'
+                ? env('MENU_IMAGE_URL', env('AWS_URL'))
+                : rtrim(env('APP_URL', 'http://localhost'), '/').'/storage',
+            'visibility' => 'public',
+            'key' => env('AWS_ACCESS_KEY_ID'),
+            'secret' => env('AWS_SECRET_ACCESS_KEY'),
+            'region' => env('AWS_DEFAULT_REGION'),
+            'bucket' => env('MENU_IMAGE_BUCKET', env('AWS_BUCKET')),
+            'endpoint' => env('AWS_ENDPOINT'),
+            'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
+            'throw' => true,
+        ],
+
+        /*
+         * Driver identity documents: private, never served from a public URL.
+         * A separate bucket in production (DOCUMENTS_DISK=s3_private), so a
+         * misconfigured public bucket policy cannot expose them.
+         */
+        'documents' => [
+            'driver' => env('DOCUMENTS_DISK', 'local') === 's3_private' ? 's3' : 'local',
+            'root' => env('DOCUMENTS_DISK', 'local') === 's3_private' ? null : storage_path('app/private/documents'),
+            'visibility' => 'private',
+            'key' => env('AWS_ACCESS_KEY_ID'),
+            'secret' => env('AWS_SECRET_ACCESS_KEY'),
+            'region' => env('AWS_DEFAULT_REGION'),
+            'bucket' => env('DOCUMENTS_BUCKET'),
+            'endpoint' => env('AWS_ENDPOINT'),
+            'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
+            'throw' => true,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

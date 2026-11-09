@@ -1,0 +1,105 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\Menus;
+
+use App\Domain\Shared\ErrorCode;
+use App\Domain\Shared\Exceptions\DomainException;
+use App\Models\MenuItem;
+use GdImage;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+
+/**
+ * Menu photographs, cleaned before anybody sees them.
+ *
+ * A phone photograph carries EXIF metadata - the camera, the time, and very
+ * often the GPS position it was taken at, which for a kitchen photographed by
+ * its owner can be their home. Uploads were stored byte for byte and served to
+ * every customer. They are now decoded and re-encoded: that keeps the pixels
+ * and drops every block of metadata, and it also neutralises a file that only
+ * claims to be an image, because whatever it really is will not survive
+ * becoming a JPEG.
+ *
+ * Done inline rather than in a queued job, so the URL the owner gets back is
+ * the final image rather than a placeholder that changes later. A 5 MB photo
+ * takes a fraction of a second.
+ */
+final class MenuImages
+{
+    /** Longest edge. A phone screen never shows more, and it bounds storage. */
+    private const MAX_EDGE = 1600;
+
+    public function replace(MenuItem $item, UploadedFile $upload): string
+    {
+        $image = $this->decode($upload);
+        $image = $this->fitWithin($image, self::MAX_EDGE);
+
+        ob_start();
+        imagejpeg($image, null, 85);
+        $bytes = (string) ob_get_clean();
+        imagedestroy($image);
+
+        // A fresh name every time, so a CDN can cache an image forever: a new
+        // photo is a new URL, never the same URL with different content.
+        $path = 'menu-items/'.$item->public_id.'/'.Str::random(16).'.jpg';
+        $disk = Storage::disk('menu_images');
+
+        $disk->put($path, $bytes, ['visibility' => 'public', 'ContentType' => 'image/jpeg']);
+
+        // The old file is removed once the new one is safely written. It used
+        // to stay forever, so every replaced photo was storage nobody could
+        // reach and nobody would ever clean up.
+        $previous = $item->image_path;
+        $item->forceFill(['image_path' => $path])->save();
+
+        if ($previous !== null && $previous !== $path) {
+            $disk->delete($previous);
+        }
+
+        return $path;
+    }
+
+    public static function url(?string $path): ?string
+    {
+        return $path === null ? null : Storage::disk('menu_images')->url($path);
+    }
+
+    private function decode(UploadedFile $upload): GdImage
+    {
+        $image = @imagecreatefromstring((string) file_get_contents($upload->getRealPath()));
+
+        if ($image === false) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'image' => [__('That file could not be read as a photograph.')],
+            ]);
+        }
+
+        // PNG and WebP may carry transparency. Flatten onto white rather than
+        // the black a JPEG would otherwise give it.
+        $flat = imagecreatetruecolor(imagesx($image), imagesy($image));
+        imagefill($flat, 0, 0, imagecolorallocate($flat, 255, 255, 255));
+        imagecopy($flat, $image, 0, 0, 0, 0, imagesx($image), imagesy($image));
+        imagedestroy($image);
+
+        return $flat;
+    }
+
+    private function fitWithin(GdImage $image, int $max): GdImage
+    {
+        $width = imagesx($image);
+        $height = imagesy($image);
+
+        if ($width <= $max && $height <= $max) {
+            return $image;
+        }
+
+        $scale = $max / max($width, $height);
+        $resized = imagescale($image, (int) round($width * $scale), (int) round($height * $scale));
+        imagedestroy($image);
+
+        return $resized;
+    }
+}

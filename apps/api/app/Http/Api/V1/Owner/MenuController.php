@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Api\V1\Owner;
 
 use App\Application\Menus\AvailabilityService;
+use App\Application\Menus\MenuImages;
 use App\Application\Restaurants\BranchSchedule;
 use App\Domain\Accounts\Permission;
 use App\Domain\Menus\Availability;
@@ -163,9 +164,8 @@ final class MenuController extends Controller
         $this->authorizeMenu($request, $model);
 
         $record = $this->itemFor($model, $item);
-        $path = $request->file('image')->store('menu-items', 'public');
 
-        $record->forceFill(['image_path' => $path])->save();
+        app(MenuImages::class)->replace($record, $request->file('image'));
 
         return ApiResponse::data($this->item($record->fresh(), $model));
     }
@@ -250,7 +250,7 @@ final class MenuController extends Controller
             'name' => $item->name,
             'description' => $item->description,
             'price_centimes' => $item->price_centimes,
-            'image_url' => $item->image_path === null ? null : asset('storage/'.$item->image_path),
+            'image_url' => MenuImages::url($item->image_path),
             'position' => $item->position,
 
             'availability' => $setting?->availability->value ?? Availability::Available->value,

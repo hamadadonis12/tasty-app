@@ -8569,10 +8569,7 @@
                                                                                             "type": "integer"
                                                                                         },
                                                                                         "image_url": {
-                                                                                            "type": [
-                                                                                                "string",
-                                                                                                "null"
-                                                                                            ]
+                                                                                            "type": "null"
                                                                                         },
                                                                                         "position": {
                                                                                             "type": "integer"
@@ -9081,10 +9078,7 @@
                                                                     "type": "integer"
                                                                 },
                                                                 "image_url": {
-                                                                    "type": [
-                                                                        "string",
-                                                                        "null"
-                                                                    ]
+                                                                    "type": "null"
                                                                 },
                                                                 "position": {
                                                                     "type": "integer"
@@ -9332,10 +9326,7 @@
                                                                     "type": "integer"
                                                                 },
                                                                 "image_url": {
-                                                                    "type": [
-                                                                        "string",
-                                                                        "null"
-                                                                    ]
+                                                                    "type": "null"
                                                                 },
                                                                 "position": {
                                                                     "type": "integer"
@@ -9570,10 +9561,7 @@
                                                                     "type": "integer"
                                                                 },
                                                                 "image_url": {
-                                                                    "type": [
-                                                                        "string",
-                                                                        "null"
-                                                                    ]
+                                                                    "type": "null"
                                                                 },
                                                                 "position": {
                                                                     "type": "integer"
@@ -9925,10 +9913,7 @@
                                                                     "type": "integer"
                                                                 },
                                                                 "image_url": {
-                                                                    "type": [
-                                                                        "string",
-                                                                        "null"
-                                                                    ]
+                                                                    "type": "null"
                                                                 },
                                                                 "position": {
                                                                     "type": "integer"

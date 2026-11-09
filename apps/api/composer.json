@@ -16,6 +16,7 @@
         "laravel/reverb": "^1.12",
         "laravel/sanctum": "^4.3",
         "laravel/tinker": "^3.0",
+        "league/flysystem-aws-s3-v3": "^3.35",
         "predis/predis": "^3.6",
         "spatie/laravel-permission": "^8.3"
     },
