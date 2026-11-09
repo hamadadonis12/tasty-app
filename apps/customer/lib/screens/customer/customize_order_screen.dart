@@ -155,24 +155,30 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
             activeColor: scheme.primary,
           )
       else
-        for (var i = 0; i < grp.options.length; i++)
-          RadioListTile<int>(
-            value: i,
-            groupValue: sel.isEmpty ? -1 : sel.first,
-            onChanged: (v) {
-              HapticFeedback.selectionClick();
-              setState(
-                () => sel
-                  ..clear()
-                  ..add(v ?? 0),
-              );
-            },
-            title: Text(grp.options[i].name),
-            secondary: Text(_deltaLabel(grp.options[i].priceDelta)),
-            contentPadding: EdgeInsets.zero,
-            controlAffinity: ListTileControlAffinity.leading,
-            activeColor: scheme.primary,
+        RadioGroup<int>(
+          groupValue: sel.isEmpty ? -1 : sel.first,
+          onChanged: (v) {
+            HapticFeedback.selectionClick();
+            setState(
+              () => sel
+                ..clear()
+                ..add(v ?? 0),
+            );
+          },
+          child: Column(
+            children: [
+              for (var i = 0; i < grp.options.length; i++)
+                RadioListTile<int>(
+                  value: i,
+                  title: Text(grp.options[i].name),
+                  secondary: Text(_deltaLabel(grp.options[i].priceDelta)),
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  activeColor: scheme.primary,
+                ),
+            ],
           ),
+        ),
     ];
   }
 

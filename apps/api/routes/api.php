@@ -37,6 +37,7 @@ use App\Http\Api\V1\Owner\StaffController as OwnerStaffController;
 use App\Http\Api\V1\Payments\PaymentWebhookController;
 use App\Http\Api\V1\Realtime\EventController;
 use App\Http\Api\V1\System\HealthController;
+use App\Http\Api\V1\System\MetricsController;
 use Illuminate\Broadcasting\BroadcastController;
 use Illuminate\Support\Facades\Route;
 
@@ -58,6 +59,9 @@ Route::get('health', HealthController::class)->name('health');
  */
 Route::get('health/live', [HealthController::class, 'live'])->name('health.live');
 Route::get('health/ready', HealthController::class)->name('health.ready');
+
+// Prometheus scrape target, behind METRICS_TOKEN. See config/monitoring.php.
+Route::get('system/metrics', MetricsController::class)->name('system.metrics');
 
 Route::post('auth/login', [LoginController::class, 'store'])
     ->middleware('throttle:login')

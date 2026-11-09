@@ -74,6 +74,27 @@ return [
             'replace_placeholders' => true,
         ],
 
+        /*
+         * Where ops:monitor raises alerts: Slack when LOG_SLACK_WEBHOOK_URL is
+         * set, and always the alerts log file, so an alert is never lost
+         * because Slack was down.
+         */
+        'alerts' => [
+            'driver' => 'stack',
+            'channels' => array_values(array_filter([
+                'alerts_file',
+                env('LOG_SLACK_WEBHOOK_URL') ? 'slack' : null,
+            ])),
+            'ignore_exceptions' => true,
+        ],
+
+        'alerts_file' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/alerts.log'),
+            'level' => 'warning',
+            'days' => 30,
+        ],
+
         'slack' => [
             'driver' => 'slack',
             'url' => env('LOG_SLACK_WEBHOOK_URL'),

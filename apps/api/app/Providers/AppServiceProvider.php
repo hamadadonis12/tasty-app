@@ -384,7 +384,9 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('handover-issue', fn (Request $request) => Limit::perMinute(5)
             ->by($request->user()?->id ?: $request->ip()));
 
-        RateLimiter::for('api', fn (Request $request) => Limit::perMinute(120)
+        // Every API request, per account or per IP for guests. Configurable so
+        // a staging target can be load-tested from one machine.
+        RateLimiter::for('api', fn (Request $request) => Limit::perMinute((int) config('services.rate_limits.api_per_minute'))
             ->by($request->user()?->id ?: $request->ip()));
     }
 

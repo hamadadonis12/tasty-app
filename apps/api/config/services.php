@@ -62,6 +62,7 @@ return [
 
     'rate_limits' => [
         'discovery_per_minute' => (int) env('RATE_LIMIT_DISCOVERY_PER_MINUTE', 120),
+        'api_per_minute' => (int) env('RATE_LIMIT_API_PER_MINUTE', 120),
     ],
 
     /*

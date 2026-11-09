@@ -1,0 +1,17 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+    - phpstan-baseline.neon
+
+parameters:
+    paths:
+        - app
+        - config
+        - database
+        - routes
+
+    # Level 5: types of arguments and return values are checked. Findings
+    # that predate Larastan are in phpstan-baseline.neon; new code may not
+    # add to it. Raise the level once the baseline is worked down.
+    level: 5
+
+    tmpDir: storage/framework/cache/phpstan

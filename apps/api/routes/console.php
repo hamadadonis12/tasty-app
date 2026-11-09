@@ -39,3 +39,9 @@ Schedule::command('model:prune')->daily()->withoutOverlapping();
  * partition always exists before midnight, and expired days are dropped whole.
  */
 Schedule::command('locations:partitions')->hourly()->withoutOverlapping();
+
+/*
+ * Alerts: error rate, slow responses, stranded orders, failed jobs. See
+ * config/monitoring.php for the thresholds.
+ */
+Schedule::command('ops:monitor')->everyMinute()->withoutOverlapping();

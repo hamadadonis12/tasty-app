@@ -95,18 +95,24 @@ class _AddPaymentMethodScreenState extends State<AddPaymentMethodScreen> {
           children: [
             Text(tr('Method type'), style: text.titleSmall),
             const SizedBox(height: TastySpacing.stackSm),
-            for (final kind in _MethodKind.values)
-              RadioListTile<_MethodKind>(
-                value: kind,
-                groupValue: _kind,
-                onChanged: (v) {
-                  HapticFeedback.selectionClick();
-                  setState(() => _kind = v!);
-                },
-                secondary: Icon(kind.icon, color: scheme.primary),
-                title: Text(kind.label),
-                contentPadding: EdgeInsets.zero,
+            RadioGroup<_MethodKind>(
+              groupValue: _kind,
+              onChanged: (v) {
+                HapticFeedback.selectionClick();
+                setState(() => _kind = v!);
+              },
+              child: Column(
+                children: [
+                  for (final kind in _MethodKind.values)
+                    RadioListTile<_MethodKind>(
+                      value: kind,
+                      secondary: Icon(kind.icon, color: scheme.primary),
+                      title: Text(kind.label),
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                ],
               ),
+            ),
             if (_kind.needsNumber) ...[
               const SizedBox(height: TastySpacing.stackMd),
               TextFormField(

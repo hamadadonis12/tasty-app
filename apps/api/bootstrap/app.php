@@ -9,6 +9,7 @@ use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\EnforcesIdempotency;
 use App\Http\Middleware\EnsureAccountIsActive;
+use App\Http\Middleware\RecordRequestMetrics;
 use App\Http\Middleware\RequireTwoFactorForAdmins;
 use App\Http\Middleware\ResolvesDriver;
 use App\Http\Middleware\ResolvesOptionalCustomer;
@@ -25,6 +26,7 @@ use Illuminate\Session\TokenMismatchException;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
+use Sentry\Laravel\Integration;
 use Spatie\Permission\Exceptions\UnauthorizedException;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
@@ -47,6 +49,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->api(prepend: [
+            RecordRequestMetrics::class,
             AssignRequestId::class,
             SetLocale::class,
             EnsureFrontendRequestsAreStateful::class,
@@ -114,6 +117,10 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Unhandled exceptions to Sentry, when SENTRY_LARAVEL_DSN is set.
+        // Without a DSN this does nothing.
+        Integration::handles($exceptions);
+
         /*
          * One renderer for the whole API.
          *
