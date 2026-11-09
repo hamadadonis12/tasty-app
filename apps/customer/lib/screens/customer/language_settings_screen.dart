@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../state/app_state.dart';
+import '../../l10n/tr.dart';
 
 /// `language_settings` — working language picker for the launch markets
 /// (Français / English / Lingála). Persists the choice in [AppState] so the
@@ -19,7 +20,7 @@ class LanguageSettingsScreen extends StatelessWidget {
       backgroundColor: scheme.surface,
       appBar: AppBar(
         leading: const BackButton(),
-        title: const Text('Language'),
+        title: Text(tr('Language')),
       ),
       body: ListenableBuilder(
         listenable: AppState.instance,
@@ -28,7 +29,7 @@ class LanguageSettingsScreen extends StatelessWidget {
           return ListView(
             padding: const EdgeInsets.all(TastySpacing.marginPage),
             children: [
-              Text('Choose your language', style: text.titleSmall),
+              Text(tr('Choose your language'), style: text.titleSmall),
               const SizedBox(height: TastySpacing.stackSm),
               for (final lang in AppLanguage.values)
                 _LanguageOption(
@@ -39,7 +40,7 @@ class LanguageSettingsScreen extends StatelessWidget {
                     AppState.instance.setLanguage(lang);
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text('Language set to ${lang.label}'),
+                        content: Text(tr('Language set to {langLabel}', {'langLabel': lang.label})),
                         behavior: SnackBarBehavior.floating,
                         duration: const Duration(seconds: 2),
                       ),

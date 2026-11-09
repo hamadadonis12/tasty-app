@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../state/app_state.dart';
+import '../../l10n/tr.dart';
 
 /// `edit_profile` — real, editable Personal Information form. Reads the
 /// current profile from [AppState], lets the customer change name, email and
@@ -50,8 +51,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     HapticFeedback.mediumImpact();
     Navigator.of(context).pop();
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Profile updated'),
+      SnackBar(
+        content: Text(tr('Profile updated')),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -64,7 +65,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       backgroundColor: scheme.surface,
       appBar: AppBar(
         leading: const BackButton(),
-        title: const Text('Personal information'),
+        title: Text(tr('Personal information')),
       ),
       body: Form(
         key: _formKey,
@@ -73,32 +74,32 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           children: [
             _Field(
               controller: _name,
-              label: 'Full name',
+              label: tr('Full name'),
               icon: Icons.person_outline,
               textCapitalization: TextCapitalization.words,
               validator: (v) =>
-                  (v == null || v.trim().isEmpty) ? 'Enter your name' : null,
+                  (v == null || v.trim().isEmpty) ? tr('Enter your name') : null,
             ),
             _Field(
               controller: _email,
-              label: 'Email',
+              label: tr('Email'),
               icon: Icons.email_outlined,
               keyboardType: TextInputType.emailAddress,
               validator: (v) {
-                if (v == null || v.trim().isEmpty) return 'Enter your email';
+                if (v == null || v.trim().isEmpty) return tr('Enter your email');
                 final ok = RegExp(
                   r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
                 ).hasMatch(v.trim());
-                return ok ? null : 'Enter a valid email';
+                return ok ? null : tr('Enter a valid email');
               },
             ),
             _Field(
               controller: _phone,
-              label: 'Phone number',
+              label: tr('Phone number'),
               icon: Icons.phone_outlined,
               keyboardType: TextInputType.phone,
               validator: (v) => (v == null || v.trim().length < 8)
-                  ? 'Enter a valid phone number'
+                  ? tr('Enter a valid phone number')
                   : null,
             ),
             const SizedBox(height: TastySpacing.sectionGap),
@@ -107,7 +108,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               child: FilledButton.icon(
                 onPressed: _save,
                 icon: const Icon(Icons.check),
-                label: const Text('Save changes'),
+                label: Text(tr('Save changes')),
                 style: FilledButton.styleFrom(
                   backgroundColor: scheme.primary,
                   foregroundColor: scheme.onPrimary,

@@ -7,6 +7,7 @@ import 'add_money_screen.dart';
 import 'add_payment_method_screen.dart';
 import 'send_credit_screen.dart';
 import 'transaction_history_screen.dart';
+import '../../l10n/tr.dart';
 
 /// `wallet_payments` — TastyLife balance + payment methods + recent
 /// transactions list. Localized to Kinshasa: Orange Money, Airtel Money,
@@ -43,7 +44,7 @@ class _WalletPaymentsScreenState extends State<WalletPaymentsScreen> {
       backgroundColor: scheme.surface,
       appBar: AppBar(
         leading: const BackButton(),
-        title: const Text('Wallet'),
+        title: Text(tr('Wallet')),
         actions: [
           IconButton(
             icon: const Icon(Icons.history),
@@ -77,7 +78,7 @@ class _WalletPaymentsScreenState extends State<WalletPaymentsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'TASTY CREDIT',
+                      tr('TASTY CREDIT'),
                       style: text.labelMedium?.copyWith(
                         color: Colors.white.withValues(alpha: 0.85),
                         letterSpacing: 1.6,
@@ -100,7 +101,7 @@ class _WalletPaymentsScreenState extends State<WalletPaymentsScreen> {
                         Expanded(
                           child: FilledButton.icon(
                             icon: const Icon(Icons.add),
-                            label: const Text('Top Up'),
+                            label: Text(tr('Top Up')),
                             style: FilledButton.styleFrom(
                               backgroundColor: Colors.white,
                               foregroundColor: scheme.primary,
@@ -112,8 +113,8 @@ class _WalletPaymentsScreenState extends State<WalletPaymentsScreen> {
                         Expanded(
                           child: OutlinedButton.icon(
                             icon: const Icon(Icons.send, color: Colors.white),
-                            label: const Text(
-                              'Send',
+                            label: Text(
+                              tr('Send'),
                               style: TextStyle(color: Colors.white),
                             ),
                             style: OutlinedButton.styleFrom(
@@ -130,7 +131,7 @@ class _WalletPaymentsScreenState extends State<WalletPaymentsScreen> {
                 ),
               ),
               const SizedBox(height: TastySpacing.sectionGap),
-              Text('Payment methods', style: text.titleSmall),
+              Text(tr('Payment methods'), style: text.titleSmall),
               const SizedBox(height: TastySpacing.stackSm),
               for (var i = 0; i < methods.length; i++)
                 _Method(
@@ -146,16 +147,16 @@ class _WalletPaymentsScreenState extends State<WalletPaymentsScreen> {
               TextButton.icon(
                 onPressed: () => _push(const AddPaymentMethodScreen()),
                 icon: const Icon(Icons.add),
-                label: const Text('Add new method'),
+                label: Text(tr('Add new method')),
               ),
               const SizedBox(height: TastySpacing.sectionGap),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Recent transactions', style: text.titleSmall),
+                  Text(tr('Recent transactions'), style: text.titleSmall),
                   TextButton(
                     onPressed: () => _push(const TransactionHistoryScreen()),
-                    child: const Text('See all'),
+                    child: Text(tr('See all')),
                   ),
                 ],
               ),

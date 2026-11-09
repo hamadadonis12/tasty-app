@@ -9,6 +9,7 @@ import '../../domain/repositories/customer_repositories.dart';
 import '../session/customer_services.dart';
 import '../session/customer_session.dart';
 import 'phone_number.dart';
+import '../../l10n/tr.dart';
 
 /// Where the customer is in the sign-in flow.
 enum _Step { choose, signInPhone, signInCode, signUpDetails, signUpCode, signUpAddress }
@@ -121,7 +122,7 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
         final phone = PhoneNumber.tryParse(_phone.text);
 
         if (phone == null) {
-          setState(() => _error = 'Enter your mobile number, for example 089 123 4567.');
+          setState(() => _error = tr('Enter your mobile number, for example 089 123 4567.'));
           return;
         }
 
@@ -167,17 +168,17 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
         final phone = PhoneNumber.tryParse(_phone.text);
 
         if (phone == null) {
-          setState(() => _error = 'Enter your mobile number, for example 089 123 4567.');
+          setState(() => _error = tr('Enter your mobile number, for example 089 123 4567.'));
           return;
         }
 
         if (_firstName.text.trim().isEmpty || _lastName.text.trim().isEmpty) {
-          setState(() => _error = 'Tell us your name so the driver knows who to ask for.');
+          setState(() => _error = tr('Tell us your name so the driver knows who to ask for.'));
           return;
         }
 
         if (!_email.text.contains('@')) {
-          setState(() => _error = 'Enter an email address we can send receipts to.');
+          setState(() => _error = tr('Enter an email address we can send receipts to.'));
           return;
         }
 
@@ -242,12 +243,12 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
         final point = _session.deliveryPoint;
 
         if (point == null) {
-          setState(() => _error = 'Choose your location first so we know where to deliver.');
+          setState(() => _error = tr('Choose your location first so we know where to deliver.'));
           return;
         }
 
         if (_addressLine.text.trim().isEmpty) {
-          setState(() => _error = 'Enter a street or landmark.');
+          setState(() => _error = tr('Enter a street or landmark.'));
           return;
         }
 
@@ -314,75 +315,75 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
   }
 
   String get _title => switch (_step) {
-        _Step.choose => 'Almost there',
-        _Step.signInPhone => 'Sign in',
-        _Step.signInCode || _Step.signUpCode => 'Enter your code',
-        _Step.signUpDetails => 'Create your account',
-        _Step.signUpAddress => 'Where should we deliver?',
+        _Step.choose => tr('Almost there'),
+        _Step.signInPhone => tr('Sign in'),
+        _Step.signInCode || _Step.signUpCode => tr('Enter your code'),
+        _Step.signUpDetails => tr('Create your account'),
+        _Step.signUpAddress => tr('Where should we deliver?'),
       };
 
   String get _subtitle => switch (_step) {
         // Said plainly: the cart is not going anywhere.
-        _Step.choose => 'Sign in to place this order. Your cart is saved.',
-        _Step.signInPhone => 'We will text you a code.',
+        _Step.choose => tr('Sign in to place this order. Your cart is saved.'),
+        _Step.signInPhone => tr('We will text you a code.'),
         _Step.signInCode || _Step.signUpCode =>
-          'Sent to ${PhoneNumber.tryParse(_phone.text)?.formatted ?? _phone.text}.',
-        _Step.signUpDetails => 'So we know who is ordering and where to bring it.',
-        _Step.signUpAddress => 'The driver needs a street and a landmark.',
+          tr('Sent to {text}.', {'text': PhoneNumber.tryParse(_phone.text)?.formatted ?? _phone.text}),
+        _Step.signUpDetails => tr('So we know who is ordering and where to bring it.'),
+        _Step.signUpAddress => tr('The driver needs a street and a landmark.'),
       };
 
   List<Widget> _body() => switch (_step) {
         _Step.choose => [
-            _primary('Sign in', () async => setState(() => _step = _Step.signInPhone)),
+            _primary(tr('Sign in'), () async => setState(() => _step = _Step.signInPhone)),
             const SizedBox(height: TastySpacing.stackSm),
             OutlinedButton(
               style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
               onPressed: () => setState(() => _step = _Step.signUpDetails),
-              child: const Text('Create account'),
+              child: Text(tr('Create account')),
             ),
             const SizedBox(height: TastySpacing.stackSm),
             TextButton(
               key: const Key('auth-gate-close'),
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Not now'),
+              child: Text(tr('Not now')),
             ),
           ],
         _Step.signInPhone => [
-            _field(_phone, 'Mobile number', keyboard: TextInputType.phone, key: 'auth-phone'),
+            _field(_phone, tr('Mobile number'), keyboard: TextInputType.phone, key: 'auth-phone'),
             const SizedBox(height: TastySpacing.stackMd),
-            _primary('Send code', _requestSignInCode),
-            _switchTo('New to TastyLife?', 'Create account', _Step.signUpDetails),
+            _primary(tr('Send code'), _requestSignInCode),
+            _switchTo(tr('New to TastyLife?'), tr('Create account'), _Step.signUpDetails),
           ],
         _Step.signInCode => [..._codeBody(_verifySignIn, _requestSignInCode)],
         _Step.signUpCode => [..._codeBody(_verifySignUp, _requestSignUpCode)],
         _Step.signUpDetails => [
-            _field(_firstName, 'First name', key: 'auth-first-name'),
+            _field(_firstName, tr('First name'), key: 'auth-first-name'),
             const SizedBox(height: TastySpacing.stackSm),
-            _field(_lastName, 'Last name', key: 'auth-last-name'),
+            _field(_lastName, tr('Last name'), key: 'auth-last-name'),
             const SizedBox(height: TastySpacing.stackSm),
-            _field(_email, 'Email', keyboard: TextInputType.emailAddress, key: 'auth-email'),
+            _field(_email, tr('Email'), keyboard: TextInputType.emailAddress, key: 'auth-email'),
             const SizedBox(height: TastySpacing.stackSm),
-            _field(_phone, 'Mobile number', keyboard: TextInputType.phone, key: 'auth-phone'),
+            _field(_phone, tr('Mobile number'), keyboard: TextInputType.phone, key: 'auth-phone'),
             const SizedBox(height: TastySpacing.stackSm),
-            _field(_addressLine, 'Street or landmark', key: 'auth-address'),
+            _field(_addressLine, tr('Street or landmark'), key: 'auth-address'),
             const SizedBox(height: TastySpacing.stackSm),
-            _field(_commune, 'Commune or neighbourhood (optional)', key: 'auth-commune'),
+            _field(_commune, tr('Commune or neighbourhood (optional)'), key: 'auth-commune'),
             const SizedBox(height: TastySpacing.stackSm),
-            _field(_building, 'Building (optional)', key: 'auth-building'),
+            _field(_building, tr('Building (optional)'), key: 'auth-building'),
             const SizedBox(height: TastySpacing.stackSm),
-            _field(_floor, 'Floor or unit (optional)', key: 'auth-floor'),
+            _field(_floor, tr('Floor or unit (optional)'), key: 'auth-floor'),
             const SizedBox(height: TastySpacing.stackSm),
-            _field(_landmark, 'Delivery notes (optional)', key: 'auth-landmark'),
+            _field(_landmark, tr('Delivery notes (optional)'), key: 'auth-landmark'),
             const SizedBox(height: TastySpacing.stackMd),
-            _primary('Send code', _requestSignUpCode),
-            _switchTo('Already have an account?', 'Sign in', _Step.signInPhone),
+            _primary(tr('Send code'), _requestSignUpCode),
+            _switchTo(tr('Already have an account?'), tr('Sign in'), _Step.signInPhone),
           ],
         _Step.signUpAddress => [
-            _field(_addressLine, 'Street or landmark', key: 'auth-address'),
+            _field(_addressLine, tr('Street or landmark'), key: 'auth-address'),
             const SizedBox(height: TastySpacing.stackSm),
-            _field(_commune, 'Commune or neighbourhood (optional)', key: 'auth-commune'),
+            _field(_commune, tr('Commune or neighbourhood (optional)'), key: 'auth-commune'),
             const SizedBox(height: TastySpacing.stackMd),
-            _primary('Save address', _saveAddress),
+            _primary(tr('Save address'), _saveAddress),
           ],
       };
 
@@ -391,21 +392,21 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
 
     return [
       if (challenge != null && challenge.simulated) _simulatedNotice(challenge),
-      _field(_code, 'Six-digit code', keyboard: TextInputType.number, key: 'auth-code'),
+      _field(_code, tr('Six-digit code'), keyboard: TextInputType.number, key: 'auth-code'),
       const SizedBox(height: TastySpacing.stackMd),
-      _primary('Verify', verify),
+      _primary(tr('Verify'), verify),
       const SizedBox(height: TastySpacing.stackSm),
       TextButton(
         key: const Key('auth-resend'),
         // Disabled until the backend's own cooldown has passed, rather than
         // letting somebody tap into a rate limit.
         onPressed: _busy || _resendIn > 0 ? null : () { resend(); },
-        child: Text(_resendIn > 0 ? 'Resend in ${_resendIn}s' : 'Resend code'),
+        child: Text(_resendIn > 0 ? tr('Resend in {_resendIn}s', {'_resendIn': _resendIn}) : tr('Resend code')),
       ),
       TextButton(
         key: const Key('auth-gate-close'),
         onPressed: () => Navigator.of(context).pop(false),
-        child: const Text('Not now'),
+        child: Text(tr('Not now')),
       ),
     ];
   }
@@ -430,7 +431,7 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
       child: Column(
         children: [
           Text(
-            'Simulated — no SMS was sent',
+            tr('Simulated — no SMS was sent'),
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
                   color: TastyColors.onWarningContainer,
                   fontWeight: FontWeight.w700,
@@ -446,7 +447,7 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
             )
           else
             Text(
-              'No SMS provider is configured for this build.',
+              tr('No SMS provider is configured for this build.'),
               style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
               textAlign: TextAlign.center,
             ),

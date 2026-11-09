@@ -8,6 +8,7 @@ import '../auth/sign_in_invitation.dart';
 import '../session/customer_services.dart';
 import 'customer_map.dart';
 import 'tracking_controller.dart';
+import '../../l10n/tr.dart';
 
 /// Following a real order.
 ///
@@ -133,15 +134,15 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       backgroundColor: scheme.surface,
       appBar: AppBar(
         leading: const BackButton(),
-        title: const Text('Your order'),
+        title: Text(tr('Your order')),
       ),
       body: !session.isAuthenticated
           ? ListView(
               padding: const EdgeInsets.all(TastySpacing.marginPage),
-              children: const [
+              children: [
                 SignInInvitation(
-                  headline: 'Sign in to follow an order',
-                  detail: 'Your orders live with your account, not on this device.',
+                  headline: tr('Sign in to follow an order'),
+                  detail: tr('Your orders live with your account, not on this device.'),
                 ),
               ],
             )
@@ -157,7 +158,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
           child: _tracking.isLoading
               ? const CircularProgressIndicator()
               : Text(
-                  'Nothing on its way right now.',
+                  tr('Nothing on its way right now.'),
                   key: const Key('tracking-no-order'),
                   style: Theme.of(context).textTheme.bodyLarge,
                 ),
@@ -204,7 +205,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
           id: 'pickup',
           lat: t.pickupLat!,
           lng: t.pickupLng!,
-          label: t.pickupRestaurant ?? 'Restaurant',
+          label: t.pickupRestaurant ?? tr('Restaurant'),
           kind: MapMarkerKind.pickup,
         ),
       );
@@ -216,7 +217,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
           id: 'dropoff',
           lat: t.dropoffLat!,
           lng: t.dropoffLng!,
-          label: t.dropoffAddress ?? 'Your address',
+          label: t.dropoffAddress ?? tr('Your address'),
           kind: MapMarkerKind.dropoff,
         ),
       );
@@ -232,7 +233,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
           id: 'driver',
           lat: driver.lat,
           lng: driver.lng,
-          label: _tracking.driverFirstName ?? 'Your driver',
+          label: _tracking.driverFirstName ?? tr('Your driver'),
           kind: MapMarkerKind.driver,
         ),
       );
@@ -260,7 +261,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
             child: Text(
               // The backend's reference, which is the one the restaurant and
               // the driver can both look up.
-              'Order ${order.reference} is with the restaurant',
+              tr('Order {reference} is with the restaurant', {'reference': order.reference}),
               style: Theme.of(context)
                   .textTheme
                   .bodyMedium
@@ -298,7 +299,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
             const SizedBox(height: TastySpacing.stackSm),
             Text(
               // Only when the backend gave one. No local arithmetic.
-              'Arriving around ${_time(_tracking.arrivingAt!)}',
+              tr('Arriving around {arrivingAt}', {'arrivingAt': _time(_tracking.arrivingAt!)}),
               style: text.bodyMedium,
             ),
           ],
@@ -371,12 +372,12 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
             IconButton(
               icon: const Icon(Icons.call_outlined),
               onPressed: () {},
-              tooltip: 'Call your driver',
+              tooltip: tr('Call your driver'),
             )
           else
             // No proxy provider, so no number. Never the driver's own.
             Tooltip(
-              message: 'Calling is unavailable in this build',
+              message: tr('Calling is unavailable in this build'),
               child: Icon(Icons.phone_disabled_outlined, color: scheme.onSurfaceVariant),
             ),
         ],
@@ -401,7 +402,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Your handover code', style: text.titleMedium),
+          Text(tr('Your handover code'), style: text.titleMedium),
           const SizedBox(height: TastySpacing.stackSm),
           if (code != null)
             SelectableText(
@@ -414,7 +415,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
               // An honest waiting state. No number before there is a delivery
               // to hand anything over for.
               _handoverState?.reason ??
-                  'Your code appears once a driver has collected your order.',
+                  tr('Your code appears once a driver has collected your order.'),
               key: const Key('tracking-handover-waiting'),
               style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
             )
@@ -425,14 +426,13 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                 key: const Key('tracking-handover-issue'),
                 onPressed: _issuing ? null : _issueHandover,
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                child: Text(_issuing ? 'Getting your code…' : 'Show my code'),
+                child: Text(_issuing ? tr('Getting your code…') : tr('Show my code')),
               ),
             ),
           if (code != null) ...[
             const SizedBox(height: TastySpacing.stackSm),
             Text(
-              'Read this out to your driver. Asking again gives you a new code '
-                  'and stops this one working.',
+              tr('Read this out to your driver. Asking again gives you a new code and stops this one working.'),
               style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
             ),
             TextButton(
@@ -443,7 +443,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                       HapticFeedback.selectionClick();
                       _issueHandover();
                     },
-              child: const Text('Get a new code'),
+              child: Text(tr('Get a new code')),
             ),
           ],
         ],
@@ -466,7 +466,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(order.restaurant ?? 'Your order', style: text.titleMedium),
+          Text(order.restaurant ?? tr('Your order'), style: text.titleMedium),
           const SizedBox(height: TastySpacing.stackSm),
           for (final line in order.items)
             Padding(
@@ -480,18 +480,17 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
             ),
           if (totals != null) ...[
             const Divider(height: TastySpacing.stackMd * 1.5),
-            _row(context, 'Subtotal', _money(totals.subtotalCentimes)),
-            _row(context, 'Delivery', _money(totals.deliveryFeeCentimes)),
+            _row(context, tr('Subtotal'), _money(totals.subtotalCentimes)),
+            _row(context, tr('Delivery'), _money(totals.deliveryFeeCentimes)),
             if (totals.discountCentimes > 0)
-              _row(context, 'Points discount', '−${_money(totals.discountCentimes)}'),
+              _row(context, tr('Points discount'), '−${_money(totals.discountCentimes)}'),
             const SizedBox(height: TastySpacing.stackSm),
-            _row(context, 'Total', _money(totals.totalCentimes), emphasis: true),
+            _row(context, tr('Total'), _money(totals.totalCentimes), emphasis: true),
             if (totals.deliveryFeeIsPlaceholder) ...[
               const SizedBox(height: TastySpacing.stackSm),
               Text(
                 // Said where somebody reads the number, not only in the docs.
-                'Delivery pricing is a demo placeholder based on hexagonal grid '
-                    'distance, not road distance or travel time.',
+                tr('Delivery pricing is a demo placeholder based on hexagonal grid distance, not road distance or travel time.'),
                 key: const Key('tracking-fee-basis'),
                 style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
               ),

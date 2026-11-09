@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../state/app_state.dart';
+import '../../l10n/tr.dart';
 
 /// `appearance_settings` — working light / dark / system theme switcher.
 /// Writes [AppState.themeMode]; the root [MaterialApp] listens and re-themes
@@ -18,7 +19,7 @@ class AppearanceSettingsScreen extends StatelessWidget {
       backgroundColor: scheme.surface,
       appBar: AppBar(
         leading: const BackButton(),
-        title: const Text('Appearance'),
+        title: Text(tr('Appearance')),
       ),
       body: ListenableBuilder(
         listenable: AppState.instance,
@@ -27,7 +28,7 @@ class AppearanceSettingsScreen extends StatelessWidget {
           return ListView(
             padding: const EdgeInsets.all(TastySpacing.marginPage),
             children: [
-              Text('Theme', style: text.titleSmall),
+              Text(tr('Theme'), style: text.titleSmall),
               const SizedBox(height: TastySpacing.stackSm),
               for (final mode in ThemeMode.values)
                 _ThemeOption(
@@ -59,15 +60,15 @@ class _ThemeOption extends StatelessWidget {
   (IconData, String, String) get _meta => switch (mode) {
     ThemeMode.system => (
       Icons.brightness_auto,
-      'System default',
-      'Follow your device setting',
+      tr('System default'),
+      tr('Follow your device setting'),
     ),
     ThemeMode.light => (
       Icons.light_mode,
-      'Light',
-      'Always use the light theme',
+      tr('Light'),
+      tr('Always use the light theme'),
     ),
-    ThemeMode.dark => (Icons.dark_mode, 'Dark', 'Always use the dark theme'),
+    ThemeMode.dark => (Icons.dark_mode, tr('Dark'), tr('Always use the dark theme')),
   };
 
   @override

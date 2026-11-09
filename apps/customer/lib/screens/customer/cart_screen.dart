@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../../state/cart_controller.dart';
 import 'checkout_payment_screen.dart';
+import '../../l10n/tr.dart';
 
 /// Cart bag — listing every line in [CartController], stepper to adjust,
 /// swipe / icon to remove. Sticky "Checkout · subtotal" CTA at the bottom.
@@ -27,7 +28,7 @@ class CartScreen extends StatelessWidget {
       extendBodyBehindAppBar: true,
       appBar: GlassAppBar(
         leading: const BackButton(),
-        title: const Text('Your bag'),
+        title: Text(tr('Your bag')),
         actions: [
           ListenableBuilder(
             listenable: cart,
@@ -38,7 +39,7 @@ class CartScreen extends StatelessWidget {
                       HapticFeedback.lightImpact();
                       cart.clear();
                     },
-                    child: const Text('Clear'),
+                    child: Text(tr('Clear')),
                   ),
           ),
         ],
@@ -92,7 +93,7 @@ class CartScreen extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
-                        'Checkout',
+                        tr('Checkout'),
                         style: text.titleSmall?.copyWith(color: Colors.white),
                       ),
                       const SizedBox(width: 8),
@@ -249,13 +250,13 @@ class _EmptyState extends StatelessWidget {
             ),
             const SizedBox(height: TastySpacing.stackLg),
             Text(
-              'Your bag is empty',
+              tr('Your bag is empty'),
               style: text.headlineSmall,
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
             Text(
-              'Browse restaurants and tap a dish to add it here.',
+              tr('Browse restaurants and tap a dish to add it here.'),
               style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
               textAlign: TextAlign.center,
             ),
@@ -263,7 +264,7 @@ class _EmptyState extends StatelessWidget {
             FilledButton.icon(
               onPressed: () => Navigator.of(context).maybePop(),
               icon: const Icon(Icons.explore_outlined),
-              label: const Text('Browse restaurants'),
+              label: Text(tr('Browse restaurants')),
               style: FilledButton.styleFrom(
                 backgroundColor: TastyColors.brandOrange,
                 foregroundColor: TastyColors.brandInk,

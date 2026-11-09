@@ -12,6 +12,7 @@ import 'edit_profile_screen.dart';
 import 'language_settings_screen.dart';
 import 'legal_screen.dart';
 import 'notifications_screen.dart';
+import '../../l10n/tr.dart';
 
 /// `settings` — real settings hub reachable from the account app-bar gear.
 /// Aggregates profile, preferences (language, appearance), notification
@@ -41,7 +42,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       backgroundColor: scheme.surface,
       // Content scrolls behind the glass bar so it has live pixels to blur.
       extendBodyBehindAppBar: true,
-      appBar: const GlassAppBar(leading: BackButton(), title: Text('Settings')),
+      appBar: GlassAppBar(leading: BackButton(), title: Text(tr('Settings'))),
       body: ListenableBuilder(
         listenable: AppState.instance,
         builder: (context, _) {
@@ -58,7 +59,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _Card([
                 _NavTile(
                   icon: Icons.person_outline,
-                  title: 'Personal information',
+                  title: tr('Personal information'),
                   value: s.name,
                   onTap: () => _push(const EditProfileScreen()),
                 ),
@@ -67,13 +68,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _Card([
                 _NavTile(
                   icon: Icons.language,
-                  title: 'Language',
+                  title: tr('Language'),
                   value: s.language.label,
                   onTap: () => _push(const LanguageSettingsScreen()),
                 ),
                 _NavTile(
                   icon: Icons.dark_mode_outlined,
-                  title: 'Appearance',
+                  title: tr('Appearance'),
                   value: s.themeModeLabel,
                   onTap: () => _push(const AppearanceSettingsScreen()),
                 ),
@@ -82,28 +83,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _Card([
                 _SwitchTile(
                   icon: Icons.notifications_active_outlined,
-                  title: 'Push notifications',
-                  subtitle: 'Order updates and offers',
+                  title: tr('Push notifications'),
+                  subtitle: tr('Order updates and offers'),
                   value: _pushEnabled,
                   onChanged: (v) => setState(() => _pushEnabled = v),
                 ),
                 _SwitchTile(
                   icon: Icons.mail_outline,
-                  title: 'Email promotions',
-                  subtitle: 'Weekly deals and news',
+                  title: tr('Email promotions'),
+                  subtitle: tr('Weekly deals and news'),
                   value: _emailPromos,
                   onChanged: (v) => setState(() => _emailPromos = v),
                 ),
                 _SwitchTile(
                   icon: Icons.volume_up_outlined,
-                  title: 'In-app sounds',
-                  subtitle: 'Play a sound on order events',
+                  title: tr('In-app sounds'),
+                  subtitle: tr('Play a sound on order events'),
                   value: _orderSounds,
                   onChanged: (v) => setState(() => _orderSounds = v),
                 ),
                 _NavTile(
                   icon: Icons.tune,
-                  title: 'Notification center',
+                  title: tr('Notification center'),
                   onTap: () => _push(const NotificationsScreen()),
                 ),
               ]),
@@ -112,8 +113,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _NavTile(
                   key: const Key('settings-reset-demo'),
                   icon: Icons.restart_alt,
-                  title: 'Reset demo',
-                  value: 'Start over',
+                  title: tr('Reset demo'),
+                  value: tr('Start over'),
                   onTap: () => _confirmReset(context),
                 ),
               ]),
@@ -121,19 +122,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _Card([
                 _NavTile(
                   icon: Icons.gavel,
-                  title: 'Legal & terms',
+                  title: tr('Legal & terms'),
                   onTap: () => _push(const LegalScreen()),
                 ),
-                const _NavTile(
+                _NavTile(
                   icon: Icons.info_outline,
-                  title: 'App version',
+                  title: tr('App version'),
                   value: '2.4.0',
                 ),
               ]),
               const SizedBox(height: TastySpacing.stackLg),
               Center(
                 child: Text(
-                  'TastyLife · Made in Kinshasa',
+                  tr('TastyLife · Made in Kinshasa'),
                   style: text.bodySmall?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
@@ -154,21 +155,19 @@ Future<void> _confirmReset(BuildContext context) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: const Text('Reset demo?'),
-      content: const Text(
-        'Clears the cart, any order in progress, order history, '
-        'notifications, loyalty points and your saved preferences, then '
-        'returns to the first-run state. Nothing leaves this device.',
+      title: Text(tr('Reset demo?')),
+      content: Text(
+        tr('Clears the cart, any order in progress, order history, notifications, loyalty points and your saved preferences, then returns to the first-run state. Nothing leaves this device.'),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(false),
-          child: const Text('Cancel'),
+          child: Text(tr('Cancel')),
         ),
         FilledButton(
           key: const Key('settings-reset-confirm'),
           onPressed: () => Navigator.of(ctx).pop(true),
-          child: const Text('Reset'),
+          child: Text(tr('Reset')),
         ),
       ],
     ),
@@ -185,8 +184,8 @@ Future<void> _confirmReset(BuildContext context) async {
   demoRestartSignal.value++;
 
   messenger.showSnackBar(
-    const SnackBar(
-      content: Text('Demo reset — starting again from the beginning.'),
+    SnackBar(
+      content: Text(tr('Demo reset — starting again from the beginning.')),
       behavior: SnackBarBehavior.floating,
     ),
   );

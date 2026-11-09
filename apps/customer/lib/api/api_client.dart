@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import '../data/token_store.dart';
 import 'api_error.dart';
 import 'result.dart';
+import '../l10n/tr.dart';
 
 /// The only place this app talks to the network.
 ///
@@ -64,6 +65,9 @@ class ApiClient {
     final headers = <String, String>{
       'Accept': 'application/json',
       'Content-Type': 'application/json',
+      // The server's own messages - a refused code, a closed restaurant -
+      // come back in the language on screen.
+      'Accept-Language': AppLocale.active,
       if (token != null) 'Authorization': 'Bearer $token',
       'Idempotency-Key': ?idempotencyKey,
     };
@@ -77,10 +81,10 @@ class ApiClient {
 
       return _decode(response);
     } on TimeoutException {
-      return const Failure(
+      return Failure(
         ApiFailure(
           code: ApiErrorCode.network,
-          message: 'That took too long. Check your connection and try again.',
+          message: tr('That took too long. Check your connection and try again.'),
         ),
       );
     } catch (_) {
@@ -90,10 +94,10 @@ class ApiClient {
        * deliberately not surfaced; nobody can act on a SocketException, and
        * showing one is how internal detail leaks onto a user-facing screen.
        */
-      return const Failure(
+      return Failure(
         ApiFailure(
           code: ApiErrorCode.network,
-          message: 'No connection. Check your signal and try again.',
+          message: tr('No connection. Check your signal and try again.'),
         ),
       );
     }
@@ -118,10 +122,10 @@ class ApiClient {
         // A 200 carrying something that is not our envelope means we are
         // talking to something that is not our API - a captive portal, a
         // misconfigured proxy. Treated as no answer rather than as success.
-        return const Failure(
+        return Failure(
           ApiFailure(
             code: ApiErrorCode.network,
-            message: 'We could not read the response. Please try again.',
+            message: tr('We could not read the response. Please try again.'),
           ),
         );
       }
@@ -137,7 +141,7 @@ class ApiClient {
     return Failure(
       ApiFailure(
         code: code,
-        message: error?['message'] as String? ?? 'Something went wrong. Please try again.',
+        message: error?['message'] as String? ?? tr('Something went wrong. Please try again.'),
         details: (error?['details'] as Map<String, dynamic>?) ?? const {},
         status: response.statusCode,
       ),

@@ -7,6 +7,7 @@ import '../auth/sign_in_invitation.dart';
 import '../session/customer_services.dart';
 import '../tracking/live_tracking_screen.dart';
 import 'order_receipt_screen.dart';
+import '../../l10n/tr.dart';
 
 /// Every order this customer has placed, as the backend recorded it.
 ///
@@ -56,7 +57,7 @@ class _CustomerOrderHistoryScreenState extends State<CustomerOrderHistoryScreen>
 
     return Scaffold(
       backgroundColor: scheme.surface,
-      appBar: AppBar(title: const Text('Your orders')),
+      appBar: AppBar(title: Text(tr('Your orders'))),
       body: ListenableBuilder(
         listenable: Listenable.merge([orders, CustomerServices.instance.session]),
         builder: (context, _) {
@@ -70,9 +71,8 @@ class _CustomerOrderHistoryScreenState extends State<CustomerOrderHistoryScreen>
                 SignInInvitation(
                 key: const Key('history-guest'),
                 icon: Icons.receipt_long_outlined,
-                headline: 'Your orders live with your account',
-                detail: 'Sign in to see what you have ordered before, follow a '
-                    'delivery and collect points.',
+                headline: tr('Your orders live with your account'),
+                detail: tr('Sign in to see what you have ordered before, follow a delivery and collect points.'),
                   onSignIn: () async {
                     if (await showAuthGate(context)) await orders.load();
                   },
@@ -88,18 +88,18 @@ class _CustomerOrderHistoryScreenState extends State<CustomerOrderHistoryScreen>
           if (orders.failure != null && orders.orders.isEmpty) {
             return _Message(
               key: const Key('history-failed'),
-              headline: 'We could not load your orders',
+              headline: tr('We could not load your orders'),
               detail: orders.failure!.message,
-              action: 'Try again',
+              action: tr('Try again'),
               onAction: orders.load,
             );
           }
 
           if (orders.orders.isEmpty) {
-            return const _Message(
+            return _Message(
               key: Key('history-empty'),
-              headline: 'No orders yet',
-              detail: 'When you order something, it will show up here.',
+              headline: tr('No orders yet'),
+              detail: tr('When you order something, it will show up here.'),
             );
           }
 
@@ -110,7 +110,7 @@ class _CustomerOrderHistoryScreenState extends State<CustomerOrderHistoryScreen>
               padding: const EdgeInsets.all(TastySpacing.marginPage),
               children: [
                 if (orders.active.isNotEmpty) ...[
-                  _heading(context, 'On its way'),
+                  _heading(context, tr('On its way')),
                   for (final order in orders.active)
                     _OrderCard(
                       order: order,
@@ -123,7 +123,7 @@ class _CustomerOrderHistoryScreenState extends State<CustomerOrderHistoryScreen>
                   const SizedBox(height: TastySpacing.stackMd),
                 ],
                 if (orders.past.isNotEmpty) ...[
-                  _heading(context, 'Past orders'),
+                  _heading(context, tr('Past orders')),
                   for (final order in orders.past)
                     _OrderCard(
                       order: order,
@@ -183,7 +183,7 @@ class _OrderCard extends StatelessWidget {
                       child: Text(
                         // The restaurant's name as it was when the order was
                         // placed, from the order's own snapshot.
-                        order.restaurant ?? 'Your order',
+                        order.restaurant ?? tr('Your order'),
                         style: text.titleMedium,
                       ),
                     ),
@@ -236,14 +236,14 @@ class _OrderCard extends StatelessWidget {
   }
 
   static String _statusLabel(String status) => switch (status) {
-        'placed' => 'Sent to the restaurant',
-        'accepted' => 'Accepted',
-        'preparing' => 'Being prepared',
-        'ready' => 'Ready',
-        'dispatched' => 'With a driver',
-        'picked_up' => 'On the way',
-        'delivered' => 'Delivered',
-        'cancelled' => 'Cancelled',
+        'placed' => tr('Sent to the restaurant'),
+        'accepted' => tr('Accepted'),
+        'preparing' => tr('Being prepared'),
+        'ready' => tr('Ready'),
+        'dispatched' => tr('With a driver'),
+        'picked_up' => tr('On the way'),
+        'delivered' => tr('Delivered'),
+        'cancelled' => tr('Cancelled'),
         _ => status,
       };
 }

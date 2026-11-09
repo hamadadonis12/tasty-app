@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import '../../models/restaurant.dart';
 import 'restaurant_detail_screen.dart';
+import '../../l10n/tr.dart';
 
 /// `find_my_craving` — HungerStation-style mood-driven AI discovery
 /// (PRD US-C18 / FR-C-017). The customer picks one or more mood tags,
@@ -53,8 +54,8 @@ class _FindMyCravingScreenState extends State<FindMyCravingScreen> {
           _Recommendation(
             restaurant: r,
             reason: _selected.isEmpty
-                ? 'Top rated in ${r.district} · ${r.etaRange}'
-                : 'Matches your ${matches.join(", ")} mood · ${r.etaRange}',
+                ? tr('Top rated in {district} · {etaRange}', {'district': r.district, 'etaRange': r.etaRange})
+                : tr('Matches your {moods} mood · {etaRange}', {'moods': matches.join(', '), 'etaRange': r.etaRange}),
           ),
         );
       }
@@ -74,7 +75,7 @@ class _FindMyCravingScreenState extends State<FindMyCravingScreen> {
       backgroundColor: scheme.surface,
       appBar: AppBar(
         leading: const BackButton(),
-        title: const Text('Find My Craving'),
+        title: Text(tr('Find My Craving')),
         centerTitle: true,
       ),
       body: ListView(
@@ -102,7 +103,7 @@ class _FindMyCravingScreenState extends State<FindMyCravingScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Not sure what to eat?',
+                        tr('Not sure what to eat?'),
                         style: text.titleMedium?.copyWith(
                           color: scheme.onPrimaryContainer,
                           fontWeight: FontWeight.bold,
@@ -110,7 +111,7 @@ class _FindMyCravingScreenState extends State<FindMyCravingScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Pick a few moods and our AI will surface what fits you tonight.',
+                        tr('Pick a few moods and our AI will surface what fits you tonight.'),
                         style: text.bodySmall?.copyWith(
                           color: scheme.onPrimaryContainer,
                         ),
@@ -123,7 +124,7 @@ class _FindMyCravingScreenState extends State<FindMyCravingScreen> {
           ),
           const SizedBox(height: TastySpacing.sectionGap),
 
-          Text("What's your mood?", style: text.titleSmall),
+          Text(tr("What's your mood?"), style: text.titleSmall),
           const SizedBox(height: TastySpacing.stackSm),
           Wrap(
             spacing: 8,
@@ -151,7 +152,7 @@ class _FindMyCravingScreenState extends State<FindMyCravingScreen> {
           FilledButton.icon(
             onPressed: _findCraving,
             icon: const Icon(Icons.auto_awesome),
-            label: const Text('Find my craving'),
+            label: Text(tr('Find my craving')),
             style: FilledButton.styleFrom(
               minimumSize: const Size.fromHeight(52),
             ),
@@ -160,7 +161,7 @@ class _FindMyCravingScreenState extends State<FindMyCravingScreen> {
 
           if (_searched) ...[
             Text(
-              _recs.isEmpty ? 'No matches yet' : 'Hand-picked for you',
+              _recs.isEmpty ? tr('No matches yet') : tr('Hand-picked for you'),
               style: text.titleMedium,
             ),
             const SizedBox(height: TastySpacing.stackSm),
@@ -169,7 +170,7 @@ class _FindMyCravingScreenState extends State<FindMyCravingScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 24),
                 child: Center(
                   child: Text(
-                    'Try selecting different moods.',
+                    tr('Try selecting different moods.'),
                     style: text.bodyMedium?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),

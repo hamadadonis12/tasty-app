@@ -2,6 +2,7 @@ import 'dart:ui' show Color;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import '../l10n/tr.dart';
 
 /// Lock-screen / notification-shade tracking for the in-flight order.
 ///
@@ -30,9 +31,9 @@ class LiveOrderNotification {
   static final LiveOrderNotification instance = LiveOrderNotification._();
 
   static const _channelId = 'live_order_tracking';
-  static const _channelName = 'Live order tracking';
-  static const _channelDescription =
-      'Shows your order progress on the lock screen until it is delivered.';
+  static String get _channelName => tr('Live order tracking');
+  static String get _channelDescription =>
+      tr('Shows your order progress on the lock screen until it is delivered.');
 
   /// Fixed id so every stage update *replaces* the same notification instead
   /// of stacking a new one per stage.
@@ -83,7 +84,7 @@ class LiveOrderNotification {
       final android = _plugin.resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
       await android?.createNotificationChannel(
-        const AndroidNotificationChannel(
+        AndroidNotificationChannel(
           _channelId,
           _channelName,
           description: _channelDescription,
@@ -148,7 +149,7 @@ class LiveOrderNotification {
     if (!_ready || !_permitted) return;
 
     final pct = (progress.clamp(0.0, 1.0) * 100).round();
-    final status = onTime ? 'On time' : 'Delayed';
+    final status = onTime ? tr('On time') : tr('Delayed');
     final body = '$etaWindow · $status\n$driverName · $driverVehicle';
 
     final androidDetails = AndroidNotificationDetails(
@@ -177,10 +178,10 @@ class LiveOrderNotification {
         contentTitle: headline,
         summaryText: restaurantName,
       ),
-      actions: const <AndroidNotificationAction>[
+      actions: <AndroidNotificationAction>[
         AndroidNotificationAction(
           trackPayload,
-          'Track order',
+          tr('Track order'),
           showsUserInterface: true,
           cancelNotification: false,
         ),

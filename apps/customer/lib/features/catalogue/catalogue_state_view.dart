@@ -5,6 +5,7 @@ import '../session/customer_services.dart';
 import '../session/customer_session.dart';
 import '../../services/location_provider.dart';
 import 'catalogue_controller.dart';
+import '../../l10n/tr.dart';
 
 /// What Home shows when there is no list to show.
 ///
@@ -33,11 +34,11 @@ class CatalogueStateView extends StatelessWidget {
       return _Message(
         key: const Key('catalogue-needs-location'),
         icon: Icons.my_location,
-        headline: 'Where are we delivering?',
+        headline: tr('Where are we delivering?'),
         detail: session.locationProblem == null
-            ? 'Choose a location and we will show you who delivers there.'
+            ? tr('Choose a location and we will show you who delivers there.')
             : _locationProblemDetail(session.locationProblem!),
-        action: session.isLocating ? null : 'Use my location',
+        action: session.isLocating ? null : tr('Use my location'),
         onAction: session.isLocating ? null : () => session.useCurrentLocation(),
       );
     }
@@ -54,11 +55,11 @@ class CatalogueStateView extends StatelessWidget {
       return _Message(
         key: const Key('catalogue-failed'),
         icon: Icons.wifi_off,
-        headline: 'We could not load restaurants',
+        headline: tr('We could not load restaurants'),
         // The backend's own sentence. "Could not load" and "nobody delivers
         // here" must never be mistaken for each other.
-        detail: catalogue.failure?.message ?? 'Check your connection and try again.',
-        action: 'Try again',
+        detail: catalogue.failure?.message ?? tr('Check your connection and try again.'),
+        action: tr('Try again'),
         onAction: catalogue.refresh,
       );
     }
@@ -66,10 +67,10 @@ class CatalogueStateView extends StatelessWidget {
     return _Message(
       key: const Key('catalogue-outside-coverage'),
       icon: Icons.location_off,
-      headline: 'Nobody delivers here yet',
+      headline: tr('Nobody delivers here yet'),
       detail: 'We are not in ${catalogue.hasLocation ? 'this area' : 'your area'} yet. '
           'Try another location, or check back soon.',
-      action: 'Choose another location',
+      action: tr('Choose another location'),
       onAction: () => CustomerServices.instance.session.useCurrentLocation(),
     );
   }
@@ -77,19 +78,15 @@ class CatalogueStateView extends StatelessWidget {
   /// Each refusal gets the step that can actually fix it.
   static String _locationProblemDetail(LocationProblem problem) => switch (problem) {
         LocationProblem.denied =>
-          'We need your location to show who delivers nearby. You can allow it, '
-              'or type your address instead.',
+          tr('We need your location to show who delivers nearby. You can allow it, or type your address instead.'),
         LocationProblem.deniedForever =>
-          'Location is turned off for TastyLife. Turn it on in Settings, or '
-              'type your address instead.',
+          tr('Location is turned off for TastyLife. Turn it on in Settings, or type your address instead.'),
         LocationProblem.servicesDisabled =>
-          'Location services are switched off on this device. Turn them on, or '
-              'type your address instead.',
+          tr('Location services are switched off on this device. Turn them on, or type your address instead.'),
         LocationProblem.timedOut =>
-          'We could not get a fix. Try again, or type your address instead.',
+          tr('We could not get a fix. Try again, or type your address instead.'),
         LocationProblem.unavailable =>
-          'We could not place you precisely enough to deliver to. Type your '
-              'address instead.',
+          tr('We could not place you precisely enough to deliver to. Type your address instead.'),
       };
 }
 

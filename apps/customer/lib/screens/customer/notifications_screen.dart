@@ -2,6 +2,7 @@ import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
 import '../../state/cart_controller.dart';
+import '../../l10n/tr.dart';
 
 /// `notifications_updates` — live log of every notification the user has
 /// received, grouped by date (Today / This Week / Earlier).
@@ -23,8 +24,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   void _markAllRead(List<String> ids) {
     setState(() => _readIds.addAll(ids));
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('All notifications marked as read'),
+      SnackBar(
+        content: Text(tr('All notifications marked as read')),
         behavior: SnackBarBehavior.floating,
         duration: Duration(seconds: 2),
       ),
@@ -39,8 +40,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       backgroundColor: scheme.surface,
       appBar: AppBar(
         leading: const BackButton(),
-        title: const Text(
-          'Notifications',
+        title: Text(
+          tr('Notifications'),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
@@ -59,13 +60,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 return IconButton(
                   onPressed: markAll,
                   icon: const Icon(Icons.done_all),
-                  tooltip: 'Mark all read',
+                  tooltip: tr('Mark all read'),
                 );
               }
               return TextButton(
                 onPressed: markAll,
                 child: Text(
-                  'Mark all read',
+                  tr('Mark all read'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: text.labelMedium,
@@ -115,7 +116,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               if (todayItems.isEmpty)
                 _EmptyNote(
                   text:
-                      'No new notifications today.\nPlace an order to get live updates here.',
+                      tr('No new notifications today.\nPlace an order to get live updates here.'),
                 )
               else
                 for (final n in todayItems)
@@ -128,7 +129,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     ),
                   ),
               if (weekItems.isNotEmpty) ...[
-                _SectionLabel('THIS WEEK'),
+                _SectionLabel(tr('THIS WEEK')),
                 for (final n in weekItems)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
@@ -296,12 +297,12 @@ class _Item extends StatelessWidget {
 
   static String _formatRelativeTime(DateTime ts) {
     final diff = DateTime.now().difference(ts);
-    if (diff.inSeconds < 60) return 'Just now';
-    if (diff.inMinutes < 60) return '${diff.inMinutes} min ago';
-    if (diff.inHours < 24) return '${diff.inHours} h ago';
-    if (diff.inDays < 7) return '${diff.inDays} d ago';
+    if (diff.inSeconds < 60) return tr('Just now');
+    if (diff.inMinutes < 60) return tr('{inMinutes} min ago', {'inMinutes': diff.inMinutes});
+    if (diff.inHours < 24) return tr('{inHours} h ago', {'inHours': diff.inHours});
+    if (diff.inDays < 7) return tr('{inDays} d ago', {'inDays': diff.inDays});
     final weeks = (diff.inDays / 7).floor();
-    if (weeks < 4) return '${weeks}w ago';
-    return '${(diff.inDays / 30).floor()}mo ago';
+    if (weeks < 4) return tr('{weeks}w ago', {'weeks': weeks});
+    return tr('{floor}mo ago', {'floor': (diff.inDays / 30).floor()});
   }
 }

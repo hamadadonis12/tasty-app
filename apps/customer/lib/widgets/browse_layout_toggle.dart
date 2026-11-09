@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../state/app_state.dart';
+import '../l10n/tr.dart';
 
 /// Card / list switch for a browsing surface.
 ///
@@ -66,12 +67,12 @@ class BrowseLayoutToggle extends StatelessWidget {
               option(
                 RestaurantListLayout.card,
                 Icons.crop_square_rounded,
-                'Card view',
+                tr('Card view'),
               ),
               option(
                 RestaurantListLayout.list,
                 Icons.format_list_bulleted_rounded,
-                'List view',
+                tr('List view'),
               ),
             ],
           ),

@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import '../../models/restaurant.dart';
 import '../../state/cart_controller.dart';
 import 'restaurant_detail_screen.dart';
+import '../../l10n/tr.dart';
 
 /// Lightweight "all restaurants in category X" screen. Used by the home
 /// category circles so a customer who taps "Shawarma" lands on a real list
@@ -69,13 +70,13 @@ class CategoryRestaurantsScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: TastySpacing.stackMd),
                     Text(
-                      'No restaurants matched "$categoryLabel"',
+                      tr('No restaurants matched "{categoryLabel}"', {'categoryLabel': categoryLabel}),
                       textAlign: TextAlign.center,
                       style: text.titleMedium,
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Try a different category from the home screen.',
+                      tr('Try a different category from the home screen.'),
                       textAlign: TextAlign.center,
                       style: text.bodySmall?.copyWith(
                         color: scheme.onSurfaceVariant,
@@ -97,7 +98,7 @@ class CategoryRestaurantsScreen extends StatelessWidget {
                       bottom: TastySpacing.stackSm,
                     ),
                     child: Text(
-                      '${matches.length} restaurants serve $categoryLabel near you',
+                      tr('{matchesLength} restaurants serve {categoryLabel} near you', {'matchesLength': matches.length, 'categoryLabel': categoryLabel}),
                       style: text.bodyMedium?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../domain/models/order_models.dart';
 import '../session/customer_services.dart';
+import '../../l10n/tr.dart';
 
 /// One order, as the server recorded it.
 ///
@@ -52,7 +53,7 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
 
     return Scaffold(
       backgroundColor: scheme.surface,
-      appBar: AppBar(title: Text(order?.reference ?? 'Receipt')),
+      appBar: AppBar(title: Text(order?.reference ?? tr('Receipt'))),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : order == null
@@ -60,7 +61,7 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                   child: Padding(
                     padding: const EdgeInsets.all(TastySpacing.marginPage),
                     child: Text(
-                      'We could not load this receipt.',
+                      tr('We could not load this receipt.'),
                       key: const Key('receipt-failed'),
                       style: text.bodyLarge,
                     ),
@@ -69,7 +70,7 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
               : ListView(
                   padding: const EdgeInsets.all(TastySpacing.marginPage),
                   children: [
-                    Text(order.restaurant ?? 'Your order', style: text.headlineSmall),
+                    Text(order.restaurant ?? tr('Your order'), style: text.headlineSmall),
                     if (order.branch != null)
                       Text(
                         order.branch!,
@@ -77,7 +78,7 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                       ),
                     const SizedBox(height: TastySpacing.gutterCard),
                     if (order.addressLine != null) ...[
-                      Text('Delivered to', style: text.labelMedium),
+                      Text(tr('Delivered to'), style: text.labelMedium),
                       Text(order.addressLine!, style: text.bodyMedium),
                       if (order.address?['instructions'] != null)
                         Text(
@@ -86,7 +87,7 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                         ),
                       const SizedBox(height: TastySpacing.gutterCard),
                     ],
-                    Text('Items', style: text.labelMedium),
+                    Text(tr('Items'), style: text.labelMedium),
                     const SizedBox(height: TastySpacing.stackSm),
                     for (final line in order.items) ...[
                       Row(
@@ -117,22 +118,20 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                     ],
                     if (order.totals != null) ...[
                       const Divider(height: TastySpacing.stackLg),
-                      _row(context, 'Subtotal', _money(order.totals!.subtotalCentimes)),
-                      _row(context, 'Delivery', _money(order.totals!.deliveryFeeCentimes)),
+                      _row(context, tr('Subtotal'), _money(order.totals!.subtotalCentimes)),
+                      _row(context, tr('Delivery'), _money(order.totals!.deliveryFeeCentimes)),
                       if (order.totals!.loyaltyPointsRedeemed > 0)
                         _row(
                           context,
-                          '${order.totals!.loyaltyPointsRedeemed} points',
+                          tr('{loyaltyPointsRedeemed} points', {'loyaltyPointsRedeemed': order.totals!.loyaltyPointsRedeemed}),
                           '−${_money(order.totals!.discountCentimes)}',
                         ),
                       const SizedBox(height: TastySpacing.stackSm),
-                      _row(context, 'Total', _money(order.totals!.totalCentimes), emphasis: true),
+                      _row(context, tr('Total'), _money(order.totals!.totalCentimes), emphasis: true),
                       if (order.totals!.deliveryFeeIsPlaceholder) ...[
                         const SizedBox(height: TastySpacing.stackSm),
                         Text(
-                          'Delivery pricing is a demo placeholder based on '
-                              'hexagonal grid distance, not road distance or '
-                              'travel time.',
+                          tr('Delivery pricing is a demo placeholder based on hexagonal grid distance, not road distance or travel time.'),
                           key: const Key('receipt-fee-basis'),
                           style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                         ),
@@ -141,7 +140,7 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                     if (order.cancellationReason != null) ...[
                       const SizedBox(height: TastySpacing.gutterCard),
                       Text(
-                        'Cancelled: ${order.cancellationReason}',
+                        tr('Cancelled: {cancellationReason}', {'cancellationReason': order.cancellationReason}),
                         style: text.bodyMedium?.copyWith(color: scheme.error),
                       ),
                     ],

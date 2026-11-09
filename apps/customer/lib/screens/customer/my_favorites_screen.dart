@@ -5,6 +5,7 @@ import '../../widgets/demo_mode.dart';
 
 import '../../widgets/tasty_brand_logos.dart';
 import '../../widgets/tasty_food_image.dart';
+import '../../l10n/tr.dart';
 
 /// `my_favorites` — saved restaurants + saved dishes tabs.
 class MyFavoritesScreen extends StatelessWidget {
@@ -17,11 +18,11 @@ class MyFavoritesScreen extends StatelessWidget {
       child: Scaffold(
         appBar: AppBar(
           leading: const BackButton(),
-          title: const Text('My Favorites'),
-          bottom: const TabBar(
+          title: Text(tr('My Favorites')),
+          bottom: TabBar(
             tabs: [
-              Tab(text: 'Restaurants'),
-              Tab(text: 'Dishes'),
+              Tab(text: tr('Restaurants')),
+              Tab(text: tr('Dishes')),
             ],
           ),
         ),
@@ -125,10 +126,10 @@ class _FavRestaurant extends StatelessWidget {
           ),
           const SizedBox(width: 4),
           IconButton(
-            tooltip: 'Remove from favourites',
+            tooltip: tr('Remove from favourites'),
             icon: Icon(Icons.favorite, color: scheme.primary),
             onPressed: () =>
-                DemoMode.explain(context, 'Editing favourites'),
+                DemoMode.explain(context, tr('Editing favourites')),
           ),
           const SizedBox(width: 8),
         ],

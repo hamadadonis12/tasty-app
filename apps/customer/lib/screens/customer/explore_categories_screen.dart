@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 
 import 'restaurant_detail_screen.dart';
 import 'smart_search_screen.dart';
+import '../../l10n/tr.dart';
 
 /// `explore_categories` from the Stitch reference.
 ///
@@ -82,7 +83,7 @@ class ExploreCategoriesScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: scheme.surface,
       appBar: AppBar(
-        title: const Text('Explore'),
+        title: Text(tr('Explore')),
         leading: const BackButton(),
         actions: [
           IconButton(
@@ -116,7 +117,7 @@ class ExploreCategoriesScreen extends StatelessWidget {
                 runSpacing: TastySpacing.stackSm,
                 children: [
                   Text(
-                    'Browse 41 cuisines from Kinshasa & Brazzaville',
+                    tr('Browse 41 cuisines from Kinshasa & Brazzaville'),
                     style: text.bodyMedium?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
@@ -242,7 +243,7 @@ class _CategoryRow extends StatelessWidget {
                                 borderRadius: TastyRadii.fullRadius,
                               ),
                               child: Text(
-                                'Trending',
+                                tr('Trending'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: text.labelSmall?.copyWith(
@@ -356,7 +357,7 @@ class _CategoryItem extends StatelessWidget {
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          'Trending',
+                          tr('Trending'),
                           style: text.labelSmall?.copyWith(
                             color: scheme.onPrimaryContainer,
                             fontWeight: FontWeight.w700,

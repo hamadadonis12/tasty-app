@@ -6,6 +6,7 @@ import '../domain/models/customer_models.dart';
 import '../domain/models/order_models.dart';
 import '../domain/repositories/customer_repositories.dart';
 import 'token_store.dart';
+import '../l10n/tr.dart';
 
 /// Shared plumbing: pull `data` out of the envelope and map it.
 ///
@@ -131,8 +132,8 @@ class ApiAuthRepository with _Envelope implements AuthRepository {
     final token = await _tokens.read();
 
     if (token == null || token.isEmpty) {
-      return const Failure(
-        ApiFailure(code: ApiErrorCode.unauthenticated, message: 'Not signed in.'),
+      return Failure(
+        ApiFailure(code: ApiErrorCode.unauthenticated, message: tr('Not signed in.')),
       );
     }
 

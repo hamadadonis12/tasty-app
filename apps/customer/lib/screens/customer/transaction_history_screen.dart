@@ -2,6 +2,7 @@ import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
 import '../../state/app_state.dart';
+import '../../l10n/tr.dart';
 
 /// `transaction_history` — full wallet ledger, newest first, driven by
 /// [AppState.transactions] so top-ups and transfers appear here live.
@@ -16,7 +17,7 @@ class TransactionHistoryScreen extends StatelessWidget {
       backgroundColor: scheme.surface,
       appBar: AppBar(
         leading: const BackButton(),
-        title: const Text('Transaction history'),
+        title: Text(tr('Transaction history')),
       ),
       body: ListenableBuilder(
         listenable: AppState.instance,
@@ -25,7 +26,7 @@ class TransactionHistoryScreen extends StatelessWidget {
           if (txs.isEmpty) {
             return Center(
               child: Text(
-                'No transactions yet',
+                tr('No transactions yet'),
                 style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
               ),
             );

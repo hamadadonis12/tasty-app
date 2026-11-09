@@ -4,6 +4,7 @@ import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
 import '../../widgets/tasty_brand_logos.dart';
+import '../../l10n/tr.dart';
 
 /// `tastylife_splash_screen_1` — the first boot screen.
 ///
@@ -106,7 +107,7 @@ class _SplashScreen1State extends State<SplashScreen1> {
                     widget.onSkip!.call();
                   },
                   child: Text(
-                    'Skip →',
+                    tr('Skip →'),
                     style: text.labelLarge?.copyWith(
                       color: scheme.onSurfaceVariant,
                       fontWeight: FontWeight.w700,

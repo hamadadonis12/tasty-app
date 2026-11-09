@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../state/cart_controller.dart';
+import '../../l10n/tr.dart';
 
 /// `AppCoupons` from the v2 design — Offers & coupons wallet.
 ///
@@ -83,16 +84,16 @@ class _CouponWalletScreenState extends State<CouponWalletScreen> {
   void _applyCode(String raw) {
     final code = raw.trim().toUpperCase();
     if (code.isEmpty) {
-      _toast('Enter a code first.');
+      _toast(tr('Enter a code first.'));
       return;
     }
     final amount = _validCodes[code];
     if (amount == null) {
-      _toast('Code "$code" is not valid or has expired.');
+      _toast(tr('Code "{code}" is not valid or has expired.', {'code': code}));
       return;
     }
     CartController.instance.applyDiscount(amount);
-    _toast('Promo $code applied · -\$${amount.toStringAsFixed(2)}');
+    _toast(tr('Promo {code} applied · -\${amount}', {'code': code, 'amount': amount.toStringAsFixed(2)}));
     _codeCtrl.clear();
     HapticFeedback.mediumImpact();
   }
@@ -115,7 +116,7 @@ class _CouponWalletScreenState extends State<CouponWalletScreen> {
       backgroundColor: scheme.surface,
       appBar: AppBar(
         leading: const BackButton(),
-        title: const Text('Offers & coupons'),
+        title: Text(tr('Offers & coupons')),
       ),
       body: ListenableBuilder(
         listenable: CartController.instance,
@@ -185,8 +186,8 @@ class _CouponWalletScreenState extends State<CouponWalletScreen> {
                         minimumSize: Size.zero,
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
-                      child: const Text(
-                        'Apply',
+                      child: Text(
+                        tr('Apply'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -221,7 +222,7 @@ class _CouponWalletScreenState extends State<CouponWalletScreen> {
                         const SizedBox(width: 6),
                         Flexible(
                           child: Text(
-                            'Loyalty Balance: 12,450 pts',
+                            tr('Loyalty Balance: 12,450 pts'),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: text.titleMedium?.copyWith(
@@ -234,7 +235,7 @@ class _CouponWalletScreenState extends State<CouponWalletScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Redeem points for instant discounts on your checkout:',
+                      tr('Redeem points for instant discounts on your checkout:'),
                       style: text.bodySmall?.copyWith(
                         color: TastyColors.brandInk.withValues(alpha: 0.8),
                       ),
@@ -242,19 +243,19 @@ class _CouponWalletScreenState extends State<CouponWalletScreen> {
                     const SizedBox(height: 12),
                     _buildPointsOption(
                       context,
-                      '1,000 pts for \$5.00 Off',
+                      tr('1,000 pts for \$5.00 Off'),
                       5.0,
                     ),
                     const SizedBox(height: 8),
                     _buildPointsOption(
                       context,
-                      '2,000 pts for \$10.00 Off',
+                      tr('2,000 pts for \$10.00 Off'),
                       10.0,
                     ),
                     const SizedBox(height: 8),
                     _buildPointsOption(
                       context,
-                      '3,000 pts for \$15.00 Off',
+                      tr('3,000 pts for \$15.00 Off'),
                       15.0,
                     ),
                   ],
@@ -306,7 +307,7 @@ class _CouponWalletScreenState extends State<CouponWalletScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 32),
                   child: Center(
                     child: Text(
-                      'No "$_activeFilter" offers right now.',
+                      tr('No "{_activeFilter}" offers right now.', {'_activeFilter': _activeFilter}),
                       style: text.bodyMedium?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
@@ -350,14 +351,14 @@ class _CouponWalletScreenState extends State<CouponWalletScreen> {
               if (isApplied) {
                 CartController.instance.applyDiscount(0.0);
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Points discount removed.')),
+                  SnackBar(content: Text(tr('Points discount removed.'))),
                 );
               } else {
                 CartController.instance.applyDiscount(amount);
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(
-                      'Loyalty discount of \$${amount.toStringAsFixed(2)} applied successfully!',
+                      tr('Loyalty discount of \${amount} applied successfully!', {'amount': amount.toStringAsFixed(2)}),
                     ),
                   ),
                 );
@@ -369,7 +370,7 @@ class _CouponWalletScreenState extends State<CouponWalletScreen> {
               minimumSize: const Size(80, 28),
               padding: const EdgeInsets.symmetric(horizontal: 10),
             ),
-            child: Text(isApplied ? 'Applied' : 'Redeem'),
+            child: Text(isApplied ? tr('Applied') : tr('Redeem')),
           ),
         ],
       ),
@@ -435,7 +436,7 @@ class _HeroCoupon extends StatelessWidget {
                   borderRadius: TastyRadii.fullRadius,
                 ),
                 child: Text(
-                  '🔥 Hand-picked for you',
+                  tr('🔥 Hand-picked for you'),
                   style: text.labelSmall?.copyWith(
                     color: TastyColors.brandInk,
                     fontWeight: FontWeight.w800,
@@ -445,7 +446,7 @@ class _HeroCoupon extends StatelessWidget {
               const SizedBox(height: 10),
               Text.rich(
                 TextSpan(
-                  text: '30% off ',
+                  text: tr('30% off '),
                   style: text.displaySmall?.copyWith(
                     color: Colors.white,
                     fontWeight: FontWeight.w800,
@@ -463,7 +464,7 @@ class _HeroCoupon extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                'Up to 8 000 FC · on any order above 20 000 FC',
+                tr('Up to 8 000 FC · on any order above 20 000 FC'),
                 style: text.labelMedium?.copyWith(
                   color: Colors.white.withValues(alpha: 0.65),
                 ),
@@ -481,7 +482,7 @@ class _HeroCoupon extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'EXPIRES · SUN 31 MAY',
+                          tr('EXPIRES · SUN 31 MAY'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: text.labelSmall?.copyWith(
@@ -518,7 +519,7 @@ class _HeroCoupon extends StatelessWidget {
                       minimumSize: const Size(110, 40),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
-                    child: const Text('Use now →'),
+                    child: Text(tr('Use now →')),
                   ),
                 ],
               ),
@@ -674,14 +675,14 @@ class _OfferRow extends StatelessWidget {
             onPressed: () {
               HapticFeedback.lightImpact();
               Clipboard.setData(ClipboardData(text: data.code));
-              onCopy('Code ${data.code} copied to clipboard');
+              onCopy(tr('Code {code} copied to clipboard', {'code': data.code}));
             },
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               minimumSize: Size.zero,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
-            child: const Text('Copy'),
+            child: Text(tr('Copy')),
           ),
         ],
       ),

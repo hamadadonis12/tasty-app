@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../domain/repositories/customer_repositories.dart';
 import '../features/session/customer_session.dart';
+import '../l10n/tr.dart';
 
 /// 1 USD ≈ 2 700 CDF — mirrors [kUsdToCdf] in cart_controller. Kept local so
 /// the wallet can format Franc amounts without importing the cart.
@@ -34,9 +36,9 @@ extension AppLanguageX on AppLanguage {
       };
 
   String get nativeSubtitle => switch (this) {
-        AppLanguage.francais => 'French',
-        AppLanguage.english => 'English',
-        AppLanguage.lingala => 'Lingala',
+        AppLanguage.francais => tr('French'),
+        AppLanguage.english => tr('English'),
+        AppLanguage.lingala => tr('Lingala'),
       };
 
   String get flag => switch (this) {
@@ -44,6 +46,16 @@ extension AppLanguageX on AppLanguage {
         AppLanguage.english => '🇬🇧',
         AppLanguage.lingala => '🇨🇩',
       };
+
+  /// What [tr] and the API's Accept-Language header use.
+  String get code => switch (this) {
+        AppLanguage.francais => 'fr',
+        AppLanguage.english => 'en',
+        AppLanguage.lingala => 'ln',
+      };
+
+  static AppLanguage? fromCode(String? code) =>
+      AppLanguage.values.where((l) => l.code == code).firstOrNull;
 }
 
 /// How the restaurant list is presented. The customer picks; the choice
@@ -160,7 +172,7 @@ class AppState extends ChangeNotifier {
 
   /// Null for a guest. Screens show "Sign in to earn points" rather than a
   /// tier nobody was awarded.
-  String? get memberTier => isAuthenticated ? 'TastyLife member' : null;
+  String? get memberTier => isAuthenticated ? tr('TastyLife member') : null;
 
   /// Local file path of a photo the customer picked (image_picker).
   String? _avatarFilePath;
@@ -262,7 +274,7 @@ class AppState extends ChangeNotifier {
 
   /// What the header shows. "Choose delivery location" is not a placeholder
   /// address - it is the action the customer still has to take.
-  String get addressLabel => deliveryPoint?.label ?? 'Choose delivery location';
+  String get addressLabel => deliveryPoint?.label ?? tr('Choose delivery location');
 
   String get addressLine => deliveryPoint?.line ?? '';
 
@@ -330,7 +342,7 @@ class AppState extends ChangeNotifier {
     _restaurantLayout = RestaurantListLayout.list;
     // Identity and addresses are the session's, not this class's - "Reset
     // demo" restarts the launch rather than inventing a customer.
-    _language = AppLanguage.francais;
+    setLanguage(AppLanguage.francais);
     _themeMode = ThemeMode.system;
 
     // Wallet, top-ups, payment methods and transactions
@@ -354,14 +366,43 @@ class AppState extends ChangeNotifier {
   ThemeMode get themeMode => _themeMode;
 
   String get themeModeLabel => switch (_themeMode) {
-        ThemeMode.system => 'System',
-        ThemeMode.light => 'Light',
-        ThemeMode.dark => 'Dark',
+        ThemeMode.system => tr('System'),
+        ThemeMode.light => tr('Light'),
+        ThemeMode.dark => tr('Dark'),
       };
 
+  /// Changes every screen's language, and the server's, and remembers it.
   void setLanguage(AppLanguage l) {
     _language = l;
+    AppLocale.languageCode = l.code;
     notifyListeners();
+    unawaited(_writeLanguage(l));
+  }
+
+  static const _languageKey = 'tastylife.language';
+
+  /// Reads the saved choice. Called once at launch, before the first frame,
+  /// so a customer who chose English never sees French flash first.
+  Future<void> restoreLanguage({SharedPreferencesAsync? prefs}) async {
+    try {
+      final saved = await (prefs ?? SharedPreferencesAsync()).getString(_languageKey);
+      final language = AppLanguageX.fromCode(saved);
+      if (language == null) return;
+      _language = language;
+      AppLocale.languageCode = language.code;
+      notifyListeners();
+    } catch (e) {
+      // No preference store (a widget test, an unsupported platform): French.
+      debugPrint('Language preference unreadable, using French: $e');
+    }
+  }
+
+  Future<void> _writeLanguage(AppLanguage l) async {
+    try {
+      await SharedPreferencesAsync().setString(_languageKey, l.code);
+    } catch (e) {
+      debugPrint('Language preference not saved: $e');
+    }
   }
 
   void setThemeMode(ThemeMode m) {

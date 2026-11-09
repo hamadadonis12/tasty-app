@@ -9,6 +9,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
 import '../../models/menu_item.dart';
 import '../../models/restaurant.dart';
 import '../../state/cart_controller.dart';
+import '../../l10n/tr.dart';
 
 /// `customize_your_order` — bottom-sheet-style product detail.
 ///
@@ -90,9 +91,9 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
       d == 0 ? '+ \$0.00' : '+ \$${d.toStringAsFixed(2)}';
 
   String _groupHint(ModifierGroup g) {
-    if (!g.multiSelect) return 'Select 1 option';
-    if (g.maxSelect != null) return 'Choose up to ${g.maxSelect}';
-    return 'Add as many as you like';
+    if (!g.multiSelect) return tr('Select 1 option');
+    if (g.maxSelect != null) return tr('Choose up to {maxSelect}', {'maxSelect': g.maxSelect});
+    return tr('Add as many as you like');
   }
 
   /// Builds one modifier group: a header + hint + either radio rows
@@ -116,7 +117,7 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
               borderRadius: TastyRadii.fullRadius,
             ),
             child: Text(
-              isRequired ? 'Required' : 'Optional',
+              isRequired ? tr('Required') : tr('Optional'),
               style: text.labelSmall?.copyWith(
                 color: isRequired ? scheme.onPrimary : scheme.onSurfaceVariant,
               ),
@@ -263,7 +264,7 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
                     if (widget.restaurantName != null) ...[
                       const SizedBox(height: 4),
                       Text(
-                        'from ${widget.restaurantName}',
+                        tr('from {restaurantName}', {'restaurantName': widget.restaurantName}),
                         style: text.labelMedium?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),
@@ -293,7 +294,7 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                'No options to customize for this dish.',
+                                tr('No options to customize for this dish.'),
                                 style: text.bodySmall,
                               ),
                             ),
@@ -399,7 +400,7 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
                           children: [
                             Flexible(
                               child: Text(
-                                'Add to Cart  ·  \$${total.toStringAsFixed(2)}',
+                                tr('Add to Cart  ·  \${amount}', {'amount': total.toStringAsFixed(2)}),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: text.titleSmall?.copyWith(

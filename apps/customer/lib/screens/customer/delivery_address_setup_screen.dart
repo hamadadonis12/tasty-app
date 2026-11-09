@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../../state/app_state.dart';
 import '../../widgets/tasty_density.dart';
+import '../../l10n/tr.dart';
 
 /// `delivery_address_setup` — map background + bottom sheet with search,
 /// Current Location, Saved Places, Confirm CTA.
@@ -73,9 +74,8 @@ class _DeliveryAddressSetupScreenState
     if (!mounted) return;
     if (!removed) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Keep at least one address — an order has to go '
-              'somewhere.'),
+        SnackBar(
+          content: Text(tr('Keep at least one address — an order has to go somewhere.')),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -95,8 +95,8 @@ class _DeliveryAddressSetupScreenState
     final line = _search.text.trim();
     if (line.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Enter a street or landmark first.'),
+        SnackBar(
+          content: Text(tr('Enter a street or landmark first.')),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -116,9 +116,9 @@ class _DeliveryAddressSetupScreenState
         if (!mounted) return;
         if (!saved) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
+            SnackBar(
               content: Text(
-                'Choose your location first so we know where to deliver.',
+                tr('Choose your location first so we know where to deliver.'),
               ),
               behavior: SnackBarBehavior.floating,
             ),
@@ -138,8 +138,8 @@ class _DeliveryAddressSetupScreenState
 
       if (!saved) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('We could not save that change. Please try again.'),
+          SnackBar(
+            content: Text(tr('We could not save that change. Please try again.')),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -245,7 +245,7 @@ class _DeliveryAddressSetupScreenState
                           horizontal: 16,
                           vertical: 8,
                         ),
-                        child: Text('Skip', style: text.labelLarge),
+                        child: Text(tr('Skip'), style: text.labelLarge),
                       ),
                     ),
                   ),
@@ -286,13 +286,13 @@ class _DeliveryAddressSetupScreenState
                       ),
                       const SizedBox(height: TastySpacing.stackMd),
                       Text(
-                        'Set Delivery Address',
+                        tr('Set Delivery Address'),
                         textAlign: TextAlign.center,
                         style: text.titleLarge,
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Move the map or search for a specific landmark.',
+                        tr('Move the map or search for a specific landmark.'),
                         textAlign: TextAlign.center,
                         style: text.bodyMedium?.copyWith(
                           color: scheme.onSurfaceVariant,
@@ -305,7 +305,7 @@ class _DeliveryAddressSetupScreenState
                         onSubmitted: (_) => _confirm(),
                         decoration: InputDecoration(
                           prefixIcon: Icon(Icons.search, color: scheme.primary),
-                          hintText: 'Search for your street or landmark',
+                          hintText: tr('Search for your street or landmark'),
                         ),
                       ),
                       const SizedBox(height: TastySpacing.stackSm),
@@ -319,8 +319,8 @@ class _DeliveryAddressSetupScreenState
                             Icons.bookmark_outline,
                             color: scheme.primary,
                           ),
-                          hintText: 'Name this address',
-                          labelText: 'Label',
+                          hintText: tr('Name this address'),
+                          labelText: tr('Label'),
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -341,8 +341,8 @@ class _DeliveryAddressSetupScreenState
                       const SizedBox(height: TastySpacing.stackMd),
                       _AddressOption(
                         icon: Icons.my_location,
-                        title: 'Current Location',
-                        sub: 'Using GPS coordinates',
+                        title: tr('Current Location'),
+                        sub: tr('Using GPS coordinates'),
                         onTap: () {
                           HapticFeedback.selectionClick();
                           // No geocoding yet; fill the field with the detected
@@ -360,8 +360,8 @@ class _DeliveryAddressSetupScreenState
                         ),
                         child: Text(
                           _editingId == null
-                              ? 'Save & deliver here'
-                              : 'Update & deliver here',
+                              ? tr('Save & deliver here')
+                              : tr('Update & deliver here'),
                         ),
                       ),
                       const SizedBox(height: TastySpacing.stackMd),
@@ -384,13 +384,13 @@ class _DeliveryAddressSetupScreenState
                                 spacing: 8,
                                 children: [
                                   Text(
-                                    'Saved addresses (${saved.length})',
+                                    tr('Saved addresses ({savedLength})', {'savedLength': saved.length}),
                                     style: text.titleSmall,
                                   ),
                                   TextButton.icon(
                                     onPressed: _startNew,
                                     icon: const Icon(Icons.add, size: 18),
-                                    label: const Text('Add another'),
+                                    label: Text(tr('Add another')),
                                   ),
                                 ],
                               ),
@@ -481,14 +481,14 @@ class _SavedAddressRow extends StatelessWidget {
                 );
                 final actions = [
                   IconButton(
-                    tooltip: 'Edit ${address.label}',
+                    tooltip: tr('Edit {addressLabel}', {'addressLabel': address.label}),
                     icon: const Icon(Icons.edit_outlined, size: 20),
                     onPressed: onEdit,
                   ),
                   IconButton(
                     tooltip: canDelete
-                        ? 'Delete ${address.label}'
-                        : 'Keep at least one address',
+                        ? tr('Delete {addressLabel}', {'addressLabel': address.label})
+                        : tr('Keep at least one address'),
                     icon: const Icon(Icons.delete_outline, size: 20),
                     onPressed: canDelete ? onDelete : null,
                   ),
@@ -525,7 +525,7 @@ class _SavedAddressRow extends StatelessWidget {
                             // the type grew.
                             Flexible(
                               child: Text(
-                                '· editing',
+                                tr('· editing'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: text.labelSmall?.copyWith(

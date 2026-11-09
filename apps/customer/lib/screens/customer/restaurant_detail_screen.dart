@@ -14,6 +14,7 @@ import '../../models/restaurant.dart';
 import '../../state/cart_controller.dart';
 import 'cart_screen.dart';
 import 'customize_order_screen.dart';
+import '../../l10n/tr.dart';
 
 /// `restaurant_detail` — parallax hero → sticky tab bar (Menu / Reviews /
 /// Info) → menu list / reviews list / info panel → sticky bottom bag pill.
@@ -212,13 +213,13 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                           ),
                           _StatPill(
                             icon: Icons.account_balance_wallet_outlined,
-                            label: '\$${_r.deliveryFee.toStringAsFixed(2)} fee',
+                            label: tr('\${amount} fee', {'amount': _r.deliveryFee.toStringAsFixed(2)}),
                             sub: '',
                           ),
                           _StatPill(
                             icon: Icons.delivery_dining,
                             label:
-                                'Free delivery over \$${_r.freeDeliveryMinimum.toStringAsFixed(0)}',
+                                tr('Free delivery over \${amount}', {'amount': _r.freeDeliveryMinimum.toStringAsFixed(0)}),
                             sub: '',
                             highlight: true,
                           ),
@@ -236,10 +237,10 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                     child: TabBar(
                       controller: _tabs,
                       isScrollable: true,
-                      tabs: const [
-                        Tab(text: 'Menu'),
-                        Tab(text: 'Reviews'),
-                        Tab(text: 'Info'),
+                      tabs: [
+                        Tab(text: tr('Menu')),
+                        Tab(text: tr('Reviews')),
+                        Tab(text: tr('Info')),
                       ],
                     ),
                   ),
@@ -330,7 +331,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                           // must always stay readable in the cart bar.
                           Expanded(
                             child: Text(
-                              empty ? 'Your bag is empty' : 'View bag',
+                              empty ? tr('Your bag is empty') : tr('View bag'),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: text.titleSmall?.copyWith(
@@ -394,7 +395,7 @@ class _MenuListState extends State<_MenuList> {
     super.initState();
     // Group items into sections, preserving first-seen category order.
     for (final item in widget.restaurant.menu) {
-      final cat = item.category.isEmpty ? 'Menu' : item.category;
+      final cat = item.category.isEmpty ? tr('Menu') : item.category;
       (_byCategory[cat] ??= <MenuItem>[]).add(item);
       if (!_order.contains(cat)) _order.add(cat);
     }
@@ -490,7 +491,7 @@ class _MenuListState extends State<_MenuList> {
                 ),
               ),
               const SizedBox(height: 14),
-              Text('Categories', style: text.titleLarge),
+              Text(tr('Categories'), style: text.titleLarge),
               const SizedBox(height: TastySpacing.stackSm),
               Flexible(
                 child: ListView.builder(
@@ -690,7 +691,7 @@ class _CategoryBarState extends State<_CategoryBar> {
                 IconButton(
                   icon: const Icon(Icons.menu),
                   color: scheme.onSurface,
-                  tooltip: 'All categories',
+                  tooltip: tr('All categories'),
                   onPressed: widget.onMenuTap,
                 ),
                 Expanded(
@@ -822,7 +823,7 @@ class _ReviewsList extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${restaurant.reviewCount} reviews · last 30 days',
+                      tr('{reviewCount} reviews · last 30 days', {'reviewCount': restaurant.reviewCount}),
                       style: text.labelMedium,
                     ),
                   ],
@@ -889,28 +890,28 @@ class _InfoPanel extends StatelessWidget {
       children: [
         _InfoTile(
           icon: Icons.location_on_outlined,
-          title: 'Address',
-          body: '${restaurant.district}, Kinshasa',
+          title: tr('Address'),
+          body: tr('{district}, Kinshasa', {'district': restaurant.district}),
         ),
         _InfoTile(
           icon: Icons.access_time,
-          title: 'Opening hours',
-          body: 'Mon–Sun · 11:00 – 23:00\nLast order 22:30',
+          title: tr('Opening hours'),
+          body: tr('Mon–Sun · 11:00 – 23:00\nLast order 22:30'),
         ),
         _InfoTile(
           icon: Icons.call_outlined,
-          title: 'Contact',
+          title: tr('Contact'),
           body: '+243 89 *** **${restaurant.id.hashCode.abs() % 100}',
         ),
         _InfoTile(
           icon: Icons.local_dining,
-          title: 'Cuisine',
+          title: tr('Cuisine'),
           body: restaurant.cuisine,
         ),
         _InfoTile(
           icon: Icons.health_and_safety,
-          title: 'Health & hygiene',
-          body: 'Audited 12 days ago · Grade A',
+          title: tr('Health & hygiene'),
+          body: tr('Audited 12 days ago · Grade A'),
         ),
       ],
     );

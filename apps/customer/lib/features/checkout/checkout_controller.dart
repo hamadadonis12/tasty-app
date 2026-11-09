@@ -6,6 +6,7 @@ import '../../domain/models/order_models.dart';
 import '../../features/session/customer_session.dart';
 import '../../state/cart_controller.dart';
 import 'idempotency_key.dart';
+import '../../l10n/tr.dart';
 
 /// Where checkout has got to.
 enum CheckoutStage {
@@ -103,9 +104,9 @@ class CheckoutController extends ChangeNotifier {
 
     if (point == null) {
       return _fail(
-        const ApiFailure(
+        ApiFailure(
           code: ApiErrorCode.validationFailed,
-          message: 'Choose where to deliver before checking out.',
+          message: tr('Choose where to deliver before checking out.'),
         ),
       );
     }
@@ -114,9 +115,9 @@ class CheckoutController extends ChangeNotifier {
 
     if (branchId == null || _cart.items.isEmpty) {
       return _fail(
-        const ApiFailure(
+        ApiFailure(
           code: ApiErrorCode.validationFailed,
-          message: 'Your cart is empty.',
+          message: tr('Your cart is empty.'),
         ),
       );
     }
@@ -220,9 +221,9 @@ class CheckoutController extends ChangeNotifier {
 
     if (point!.addressId == null) {
       return _failAndReturn(
-        const ApiFailure(
+        ApiFailure(
           code: ApiErrorCode.validationFailed,
-          message: 'Save this address to your account so the driver can find you.',
+          message: tr('Save this address to your account so the driver can find you.'),
         ),
       );
     }

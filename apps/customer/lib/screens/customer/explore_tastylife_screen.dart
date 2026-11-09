@@ -2,6 +2,7 @@ import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
 import '../../widgets/demo_mode.dart';
+import '../../l10n/tr.dart';
 
 /// `explore_tastylife` — the editorial feed.
 ///
@@ -28,9 +29,9 @@ class ExploreTastyLifeScreen extends StatelessWidget {
             title: const Text('TastyLife'),
             actions: [
               IconButton(
-                tooltip: 'Save article',
+                tooltip: tr('Save article'),
                 onPressed: () =>
-                    DemoMode.explain(context, 'Saving articles'),
+                    DemoMode.explain(context, tr('Saving articles')),
                 icon: const Icon(Icons.bookmark_border),
               ),
               const SizedBox(width: 4),
@@ -48,7 +49,7 @@ class ExploreTastyLifeScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'THE ISSUE · MAY 22',
+                    tr('THE ISSUE · MAY 22'),
                     style: text.labelMedium?.copyWith(
                       color: scheme.primary,
                       letterSpacing: 1.6,
@@ -57,13 +58,12 @@ class ExploreTastyLifeScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Eat Like a Local',
+                    tr('Eat Like a Local'),
                     style: text.displaySmall?.copyWith(height: 1.05),
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'A weekly editorial guide to Kinshasa\'s living kitchens — '
-                    'the people, dishes, and corners worth your hunger.',
+                    tr("A weekly editorial guide to Kinshasa's living kitchens — the people, dishes, and corners worth your hunger."),
                     style: text.bodyLarge?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
@@ -81,7 +81,7 @@ class ExploreTastyLifeScreen extends StatelessWidget {
               horizontal: TastySpacing.marginPage,
             ),
             sliver: SliverToBoxAdapter(
-              child: Text('Chef stories this week', style: text.titleMedium),
+              child: Text(tr('Chef stories this week'), style: text.titleMedium),
             ),
           ),
           const SliverToBoxAdapter(
@@ -142,7 +142,7 @@ class _FeatureStory extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'THE FEATURE',
+                    tr('THE FEATURE'),
                     style: text.labelSmall?.copyWith(
                       color: scheme.primary,
                       letterSpacing: 1.4,
@@ -151,14 +151,12 @@ class _FeatureStory extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'How Chocolate Sarayi re-invented Plateau mix shawarma',
+                    tr('How Chocolate Sarayi re-invented Plateau mix shawarma'),
                     style: text.headlineSmall,
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Twenty-three years behind a clay pot in Lingwala. We spent '
-                    'an evening following her recipe — and the diaspora who fly '
-                    'home for it.',
+                    tr('Twenty-three years behind a clay pot in Lingwala. We spent an evening following her recipe — and the diaspora who fly home for it.'),
                     style: text.bodyMedium?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
@@ -175,7 +173,7 @@ class _FeatureStory extends StatelessWidget {
                       const SizedBox(width: 8),
                       Flexible(
                         child: Text(
-                          'by Paul-Henri',
+                          tr('by Paul-Henri'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: text.labelMedium,
@@ -190,7 +188,7 @@ class _FeatureStory extends StatelessWidget {
                       const SizedBox(width: 4),
                       Flexible(
                         child: Text(
-                          '6 min read',
+                          tr('6 min read'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: text.labelMedium,
@@ -215,19 +213,19 @@ class _EditorialItem {
   final String image;
 }
 
-const _stories = <_EditorialItem>[
+final _stories = <_EditorialItem>[
   _EditorialItem(
-    'A late-night ride through Bandalungwa',
-    'STREET FOOD',
+    tr('A late-night ride through Bandalungwa'),
+    tr('STREET FOOD'),
     'https://images.unsplash.com/photo-1551183053-bf91a1d81141?w=800&q=80',
   ),
   _EditorialItem(
-    'The five plantain dishes every diaspora orders',
+    tr('The five plantain dishes every diaspora orders'),
     'STAPLES',
     'https://images.unsplash.com/photo-1604908177453-7462950a6a3b?w=800&q=80',
   ),
   _EditorialItem(
-    'Where Brazzaville chefs eat on their day off',
+    tr('Where Brazzaville chefs eat on their day off'),
     'PROFILES',
     'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=800&q=80',
   ),
@@ -293,7 +291,7 @@ class _EditorialCard extends StatelessWidget {
                         color: scheme.onSurfaceVariant,
                       ),
                       const SizedBox(width: 4),
-                      Text('4 min read', style: text.labelSmall),
+                      Text(tr('4 min read'), style: text.labelSmall),
                     ],
                   ),
                 ],

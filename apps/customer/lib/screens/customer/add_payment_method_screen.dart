@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../state/app_state.dart';
+import '../../l10n/tr.dart';
 
 /// `add_payment_method` — add a real payment method to the wallet. Supports
 /// the local rails (Orange Money, Airtel Money, card, cash). The new method
@@ -20,8 +21,8 @@ extension on _MethodKind {
   String get label => switch (this) {
     _MethodKind.orangeMoney => 'Orange Money',
     _MethodKind.airtelMoney => 'Airtel Money',
-    _MethodKind.card => 'Card',
-    _MethodKind.cash => 'Cash on delivery',
+    _MethodKind.card => tr('Card'),
+    _MethodKind.cash => tr('Cash on delivery'),
   };
 
   IconData get icon => switch (this) {
@@ -54,7 +55,7 @@ class _AddPaymentMethodScreenState extends State<AddPaymentMethodScreen> {
     final raw = _number.text.trim();
     final String sub;
     if (!_kind.needsNumber) {
-      sub = 'Pay the driver';
+      sub = tr('Pay the driver');
     } else if (_kind.isCard) {
       final last4 = raw.length >= 4 ? raw.substring(raw.length - 4) : raw;
       sub = '•••• $last4';
@@ -71,7 +72,7 @@ class _AddPaymentMethodScreenState extends State<AddPaymentMethodScreen> {
     Navigator.of(context).pop();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('${_kind.label} added'),
+        content: Text(tr('{_kindLabel} added', {'_kindLabel': _kind.label})),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -85,14 +86,14 @@ class _AddPaymentMethodScreenState extends State<AddPaymentMethodScreen> {
       backgroundColor: scheme.surface,
       appBar: AppBar(
         leading: const BackButton(),
-        title: const Text('Add payment method'),
+        title: Text(tr('Add payment method')),
       ),
       body: Form(
         key: _formKey,
         child: ListView(
           padding: const EdgeInsets.all(TastySpacing.marginPage),
           children: [
-            Text('Method type', style: text.titleSmall),
+            Text(tr('Method type'), style: text.titleSmall),
             const SizedBox(height: TastySpacing.stackSm),
             for (final kind in _MethodKind.values)
               RadioListTile<_MethodKind>(
@@ -114,16 +115,16 @@ class _AddPaymentMethodScreenState extends State<AddPaymentMethodScreen> {
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 decoration: InputDecoration(
                   labelText: _kind.isCard
-                      ? 'Card number'
-                      : 'Mobile money number',
+                      ? tr('Card number')
+                      : tr('Mobile money number'),
                   prefixIcon: Icon(_kind.icon),
                 ),
                 validator: (v) {
                   final s = v?.trim() ?? '';
                   if (_kind.isCard) {
-                    return s.length < 12 ? 'Enter a valid card number' : null;
+                    return s.length < 12 ? tr('Enter a valid card number') : null;
                   }
-                  return s.length < 8 ? 'Enter a valid number' : null;
+                  return s.length < 8 ? tr('Enter a valid number') : null;
                 },
               ),
             ],
@@ -133,7 +134,7 @@ class _AddPaymentMethodScreenState extends State<AddPaymentMethodScreen> {
               child: FilledButton.icon(
                 onPressed: _save,
                 icon: const Icon(Icons.add),
-                label: const Text('Add method'),
+                label: Text(tr('Add method')),
                 style: FilledButton.styleFrom(
                   backgroundColor: scheme.primary,
                   foregroundColor: scheme.onPrimary,

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../state/app_state.dart';
+import '../../l10n/tr.dart';
 
 /// `send_credit` — transfer TastyLife credit to another user by phone. Real:
 /// validates the amount against the wallet balance, deducts on success, and
@@ -39,8 +40,8 @@ class _SendCreditScreenState extends State<SendCreditScreen> {
     if (!ok) {
       HapticFeedback.heavyImpact();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Not enough balance for this transfer'),
+        SnackBar(
+          content: Text(tr('Not enough balance for this transfer')),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -50,7 +51,7 @@ class _SendCreditScreenState extends State<SendCreditScreen> {
     Navigator.of(context).pop();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Sent ${formatFc(fc)} to ${_recipient.text.trim()}'),
+        content: Text(tr('Sent {formatFc} to {trim}', {'formatFc': formatFc(fc), 'trim': _recipient.text.trim()})),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -64,7 +65,7 @@ class _SendCreditScreenState extends State<SendCreditScreen> {
       backgroundColor: scheme.surface,
       appBar: AppBar(
         leading: const BackButton(),
-        title: const Text('Send credit'),
+        title: Text(tr('Send credit')),
       ),
       body: ListenableBuilder(
         listenable: AppState.instance,
@@ -85,7 +86,7 @@ class _SendCreditScreenState extends State<SendCreditScreen> {
                     children: [
                       Icon(Icons.account_balance_wallet, color: scheme.primary),
                       const SizedBox(width: 12),
-                      Text('Available balance', style: text.bodyMedium),
+                      Text(tr('Available balance'), style: text.bodyMedium),
                       const Spacer(),
                       Text(
                         formatFc(balance),
@@ -100,13 +101,13 @@ class _SendCreditScreenState extends State<SendCreditScreen> {
                 TextFormField(
                   controller: _recipient,
                   keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    labelText: "Recipient's phone",
+                  decoration: InputDecoration(
+                    labelText: tr("Recipient's phone"),
                     prefixIcon: Icon(Icons.person_outline),
                     hintText: '+243 …',
                   ),
                   validator: (v) => (v == null || v.trim().length < 8)
-                      ? 'Enter a valid phone number'
+                      ? tr('Enter a valid phone number')
                       : null,
                 ),
                 const SizedBox(height: TastySpacing.stackMd),
@@ -114,14 +115,14 @@ class _SendCreditScreenState extends State<SendCreditScreen> {
                   controller: _amount,
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: const InputDecoration(
-                    labelText: 'Amount (FC)',
+                  decoration: InputDecoration(
+                    labelText: tr('Amount (FC)'),
                     prefixIcon: Icon(Icons.payments_outlined),
                   ),
                   validator: (v) {
                     final n = int.tryParse(v?.trim() ?? '');
-                    if (n == null || n <= 0) return 'Enter an amount';
-                    if (n > balance) return 'Amount exceeds your balance';
+                    if (n == null || n <= 0) return tr('Enter an amount');
+                    if (n > balance) return tr('Amount exceeds your balance');
                     return null;
                   },
                 ),
@@ -142,7 +143,7 @@ class _SendCreditScreenState extends State<SendCreditScreen> {
                   child: FilledButton.icon(
                     onPressed: _send,
                     icon: const Icon(Icons.send),
-                    label: const Text('Send credit'),
+                    label: Text(tr('Send credit')),
                     style: FilledButton.styleFrom(
                       backgroundColor: scheme.primary,
                       foregroundColor: scheme.onPrimary,

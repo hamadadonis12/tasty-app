@@ -10,6 +10,7 @@ import '../../features/session/customer_services.dart';
 import '../../features/tracking/live_tracking_screen.dart';
 import '../../features/orders/order_history_screen.dart';
 import 'smart_search_screen.dart';
+import '../../l10n/tr.dart';
 
 /// Four-tab production shell that owns the bottom nav.
 ///
@@ -79,26 +80,26 @@ class _HomeShellState extends State<HomeShell> {
               HapticFeedback.selectionClick();
               setState(() => _index = i);
             },
-            tabs: const [
+            tabs: [
               GlassTab(
                 icon: Icon(Icons.home_outlined),
                 activeIcon: Icon(Icons.home),
-                label: 'Home',
+                label: tr('Home'),
               ),
               GlassTab(
                 icon: Icon(Icons.explore_outlined),
                 activeIcon: Icon(Icons.explore),
-                label: 'Discover',
+                label: tr('Discover'),
               ),
               GlassTab(
                 icon: Icon(Icons.receipt_long_outlined),
                 activeIcon: Icon(Icons.receipt_long),
-                label: 'Orders',
+                label: tr('Orders'),
               ),
               GlassTab(
                 icon: Icon(Icons.person_outline),
                 activeIcon: Icon(Icons.person),
-                label: 'Profile',
+                label: tr('Profile'),
               ),
             ],
           ),
@@ -125,11 +126,11 @@ class _ActiveOrderBar extends StatelessWidget {
 
     final label = switch (order.status) {
       'placed' => 'Sent to ${order.restaurant ?? 'the restaurant'}',
-      'accepted' || 'preparing' => 'Your order is being prepared',
-      'ready' => 'Ready, waiting for a driver',
-      'dispatched' => 'A driver is collecting your order',
-      'picked_up' => 'On the way to you',
-      _ => 'Tap to follow your order',
+      'accepted' || 'preparing' => tr('Your order is being prepared'),
+      'ready' => tr('Ready, waiting for a driver'),
+      'dispatched' => tr('A driver is collecting your order'),
+      'picked_up' => tr('On the way to you'),
+      _ => tr('Tap to follow your order'),
     };
 
     final icon = switch (order.status) {

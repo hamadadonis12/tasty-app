@@ -26,6 +26,7 @@ import '../../features/tracking/live_tracking_screen.dart';
 import '../../features/rewards/rewards_screen.dart';
 import 'restaurant_detail_screen.dart';
 import 'smart_search_screen.dart';
+import '../../l10n/tr.dart';
 
 /// `immersive_home_experience` from the Stitch reference.
 ///
@@ -105,7 +106,7 @@ class ImmersiveHomeScreen extends StatelessWidget {
           ),
           SliverToBoxAdapter(
             child: _SectionHeader(
-              title: 'Trending in Kinshasa',
+              title: tr('Trending in Kinshasa'),
               onSeeAll: () => Navigator.of(context).push(
                 MaterialPageRoute(
                   builder: (_) => const ExploreCategoriesScreen(),
@@ -158,7 +159,7 @@ class ImmersiveHomeScreen extends StatelessWidget {
                 return Column(
                   children: [
                     _SectionHeader(
-                      title: 'Order Again',
+                      title: tr('Order Again'),
                       onSeeAll: () => Navigator.of(context).push(
                         MaterialPageRoute(
                           builder: (_) => const ExploreCategoriesScreen(),
@@ -178,7 +179,7 @@ class ImmersiveHomeScreen extends StatelessWidget {
           ),
           SliverToBoxAdapter(
             child: _SectionHeader(
-              title: 'All Restaurants',
+              title: tr('All Restaurants'),
               trailing: const BrowseLayoutToggle(),
               onSeeAll: () => Navigator.of(context).push(
                 MaterialPageRoute(
@@ -310,8 +311,7 @@ class _CinematicHero extends StatelessWidget {
                     if (!compact) ...[
                       const SizedBox(height: 6),
                       Text(
-                        'Discover the finest culinary experiences in Kinshasa '
-                        'tonight.',
+                        tr('Discover the finest culinary experiences in Kinshasa tonight.'),
                         style: text.bodyMedium?.copyWith(
                           color: Colors.white.withValues(alpha: 0.9),
                         ),
@@ -334,7 +334,7 @@ class _CinematicHero extends StatelessWidget {
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                'Search burgers, shawarma, crêpes…',
+                                tr('Search burgers, shawarma, crêpes…'),
                                 style: text.bodyMedium?.copyWith(
                                   color: scheme.onSurface.withValues(
                                     alpha: 0.65,
@@ -510,7 +510,7 @@ class _SectionHeader extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            'See All',
+            tr('See All'),
             style: text.labelMedium?.copyWith(color: scheme.primary),
           ),
           Icon(Icons.chevron_right, color: scheme.primary, size: 18),
@@ -666,14 +666,14 @@ class _LoyaltyProgressCard extends StatelessWidget {
                             const SizedBox(width: 8),
                             Flexible(
                               child: Text(
-                                'Gold member',
+                                tr('Gold member'),
                                 style: text.titleSmall,
                               ),
                             ),
                           ],
                         );
                         final points = Text(
-                          '$pts pts',
+                          tr('{pts} pts', {'pts': pts}),
                           style: text.titleSmall?.copyWith(
                             color: scheme.primary,
                           ),
@@ -707,7 +707,7 @@ class _LoyaltyProgressCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      '${cart.pointsToNextTier} points to Platinum',
+                      tr('{pointsToNextTier} points to Platinum', {'pointsToNextTier': cart.pointsToNextTier}),
                       style: text.labelMedium?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
@@ -1185,7 +1185,7 @@ class _FindMyCravingCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Find My Craving',
+                        tr('Find My Craving'),
                         style: text.titleMedium?.copyWith(
                           color: scheme.onPrimary,
                           fontWeight: FontWeight.w800,
@@ -1193,7 +1193,7 @@ class _FindMyCravingCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'AI picks 5 dishes that match your mood right now.',
+                        tr('AI picks 5 dishes that match your mood right now.'),
                         style: text.bodySmall?.copyWith(
                           color: scheme.onPrimary.withValues(alpha: 0.85),
                         ),
@@ -1279,8 +1279,8 @@ class _RestaurantCard extends StatelessWidget {
                                 SnackBar(
                                   content: Text(
                                     fav
-                                        ? 'Removed $name from favourites'
-                                        : 'Added $name to favourites',
+                                        ? tr('Removed {name} from favourites', {'name': name})
+                                        : tr('Added {name} to favourites', {'name': name}),
                                   ),
                                   behavior: SnackBarBehavior.floating,
                                   duration: const Duration(seconds: 2),
@@ -1442,7 +1442,7 @@ class _OrderAgainRow extends StatelessWidget {
                 backgroundColor: scheme.primaryContainer,
                 foregroundColor: scheme.onPrimaryContainer,
               ),
-              child: const Text('Reorder'),
+              child: Text(tr('Reorder')),
             );
 
             if (compact) {
@@ -1493,27 +1493,27 @@ class _HomeBottomNav extends StatelessWidget {
       // gallery); inside the app HomeShell owns navigation. Explain rather
       // than sit dead.
       onDestinationSelected: (_) =>
-          DemoMode.explain(context, 'Tab navigation from this preview'),
-      destinations: const [
+          DemoMode.explain(context, tr('Tab navigation from this preview')),
+      destinations: [
         NavigationDestination(
           icon: Icon(Icons.home_outlined),
           selectedIcon: Icon(Icons.home),
-          label: 'Home',
+          label: tr('Home'),
         ),
         NavigationDestination(
           icon: Icon(Icons.explore_outlined),
           selectedIcon: Icon(Icons.explore),
-          label: 'Discover',
+          label: tr('Discover'),
         ),
         NavigationDestination(
           icon: Icon(Icons.receipt_long_outlined),
           selectedIcon: Icon(Icons.receipt_long),
-          label: 'Orders',
+          label: tr('Orders'),
         ),
         NavigationDestination(
           icon: Icon(Icons.person_outline),
           selectedIcon: Icon(Icons.person),
-          label: 'Profile',
+          label: tr('Profile'),
         ),
       ],
     );
@@ -1606,14 +1606,14 @@ class _EditorialBanner extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Eat Like a Local',
+                          tr('Eat Like a Local'),
                           style: text.titleMedium?.copyWith(
                             fontWeight: FontWeight.w800,
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Weekly editorial guide to Kinshasa\'s living kitchens.',
+                          tr("Weekly editorial guide to Kinshasa's living kitchens."),
                           style: text.bodySmall?.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),
@@ -1687,11 +1687,11 @@ class _LuxeBanner extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Try 30 days free →',
+                        tr('Try 30 days free →'),
                         style: text.titleMedium?.copyWith(color: Colors.white),
                       ),
                       Text(
-                        'Priority queue, chef\'s tables, 24/7 concierge.',
+                        tr("Priority queue, chef's tables, 24/7 concierge."),
                         style: text.bodySmall?.copyWith(
                           color: Colors.white.withValues(alpha: 0.65),
                         ),

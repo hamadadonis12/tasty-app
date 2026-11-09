@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../auth/auth_gate.dart';
 import '../auth/sign_in_invitation.dart';
 import '../session/customer_services.dart';
+import '../../l10n/tr.dart';
 
 /// Points, and the ledger that explains them.
 ///
@@ -36,7 +37,7 @@ class _CustomerRewardsScreenState extends State<CustomerRewardsScreen> {
 
     return Scaffold(
       backgroundColor: scheme.surface,
-      appBar: AppBar(title: const Text('Rewards')),
+      appBar: AppBar(title: Text(tr('Rewards'))),
       body: ListenableBuilder(
         listenable: Listenable.merge([rewards, CustomerServices.instance.session]),
         builder: (context, _) {
@@ -49,9 +50,8 @@ class _CustomerRewardsScreenState extends State<CustomerRewardsScreen> {
                 SignInInvitation(
                 key: const Key('rewards-guest'),
                 icon: Icons.card_giftcard_outlined,
-                headline: 'Sign in to earn points',
-                detail: 'You collect points on every delivered order, and can '
-                    'spend them on your next one.',
+                headline: tr('Sign in to earn points'),
+                detail: tr('You collect points on every delivered order, and can spend them on your next one.'),
                   onSignIn: () async {
                     if (await showAuthGate(context)) await rewards.load();
                   },
@@ -74,20 +74,20 @@ class _CustomerRewardsScreenState extends State<CustomerRewardsScreen> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
-                      'We could not load your points',
+                      tr('We could not load your points'),
                       key: const Key('rewards-failed'),
                       style: text.titleMedium,
                     ),
                     const SizedBox(height: TastySpacing.stackSm),
                     Text(
-                      rewards.failure?.message ?? 'Please try again.',
+                      rewards.failure?.message ?? tr('Please try again.'),
                       style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: TastySpacing.stackMd),
                     FilledButton(
                       onPressed: rewards.load,
-                      child: const Text('Try again'),
+                      child: Text(tr('Try again')),
                     ),
                   ],
                 ),
@@ -125,20 +125,20 @@ class _CustomerRewardsScreenState extends State<CustomerRewardsScreen> {
                       Text(
                         // What they are worth, from the server's own rate, so
                         // the app does not carry a second copy of it.
-                        'Worth ${_money(balance.valueCentimes)} off your next order',
+                        tr('Worth {valueCentimes} off your next order', {'valueCentimes': _money(balance.valueCentimes)}),
                         style: text.bodySmall?.copyWith(color: scheme.onPrimaryContainer),
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(height: TastySpacing.gutterCard),
-                Text('How you earned them', style: text.titleMedium),
+                Text(tr('How you earned them'), style: text.titleMedium),
                 const SizedBox(height: TastySpacing.stackSm),
                 if (rewards.entries.isEmpty)
                   Text(
                     // Honest: points arrive when a delivery is confirmed, not
                     // when an order is placed.
-                    'Points appear here once an order has been delivered.',
+                    tr('Points appear here once an order has been delivered.'),
                     key: const Key('rewards-empty-ledger'),
                     style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                   )
@@ -176,7 +176,7 @@ class _CustomerRewardsScreenState extends State<CustomerRewardsScreen> {
                     padding: const EdgeInsets.only(top: TastySpacing.stackMd),
                     child: OutlinedButton(
                       onPressed: rewards.loadMore,
-                      child: const Text('Show more'),
+                      child: Text(tr('Show more')),
                     ),
                   ),
               ],
@@ -188,11 +188,11 @@ class _CustomerRewardsScreenState extends State<CustomerRewardsScreen> {
   }
 
   static String _reason(String reason) => switch (reason) {
-        'earned' => 'Earned on a delivered order',
-        'redeemed' => 'Spent on an order',
-        'reversed' => 'Returned from a cancelled order',
-        'adjustment' => 'Adjusted by TastyLife',
-        'bonus' => 'Bonus',
+        'earned' => tr('Earned on a delivered order'),
+        'redeemed' => tr('Spent on an order'),
+        'reversed' => tr('Returned from a cancelled order'),
+        'adjustment' => tr('Adjusted by TastyLife'),
+        'bonus' => tr('Bonus'),
         _ => reason,
       };
 

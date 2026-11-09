@@ -1,5 +1,6 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
+import '../l10n/tr.dart';
 
 /// Honest labelling for a demo build.
 ///
@@ -31,10 +32,8 @@ class DemoMode {
   /// The code is real - the backend generates it, hashes it with Argon2id and
   /// checks the attempts - but no SMS provider is configured, so nothing
   /// arrives on a handset. Production fails closed rather than revealing one.
-  static const String otpNotice =
-      'No SMS provider is configured, so no text message is sent. The code is '
-      'real and checked by the server; it is shown on screen only in local '
-      'builds.';
+  static String get otpNotice =>
+      tr('No SMS provider is configured, so no text message is sent. The code is real and checked by the server; it is shown on screen only in local builds.');
 
   /// Payment.
   ///
@@ -46,48 +45,42 @@ class DemoMode {
   /// there is room for one line - at 320px with 2.0 text scaling a third line
   /// pushes the button off the screen. The fuller wording is
   /// [paymentDetail], shown where there is space for it.
-  static const String paymentNotice = 'Demo payment — nothing is charged.';
+  static String get paymentNotice => tr('Demo payment — nothing is charged.');
 
-  static const String paymentDetail =
-      'Payment selection is a demo control. No money changes hands, and no '
-      'card or mobile-money account is stored.';
+  static String get paymentDetail =>
+      tr('Payment selection is a demo control. No money changes hands, and no card or mobile-money account is stored.');
 
   /// Delivery pricing.
-  static const String deliveryFeeNotice =
-      'Delivery pricing is a demo placeholder based on hexagonal grid '
-      'distance, not road distance or travel time.';
+  static String get deliveryFeeNotice =>
+      tr('Delivery pricing is a demo placeholder based on hexagonal grid distance, not road distance or travel time.');
 
   /// The handover code.
   ///
   /// Genuinely server-issued now: minted on request for the customer's own
   /// live delivery, stored only as a hash, and rotated whenever it is asked
   /// for again.
-  static const String handoverNotice =
-      'Your code comes from the server and changes each time you ask for a '
-      'new one. Read it to your driver — their app never receives it.';
+  static String get handoverNotice =>
+      tr('Your code comes from the server and changes each time you ask for a new one. Read it to your driver — their app never receives it.');
 
   /// Tracking.
-  static const String trackingNotice =
-      'Status, driver and position come from TastyLife. Where there is no '
-      'update yet, nothing is shown rather than estimated.';
+  static String get trackingNotice =>
+      tr('Status, driver and position come from TastyLife. Where there is no update yet, nothing is shown rather than estimated.');
 
   /// Calling the driver.
-  static const String maskedCallNotice =
-      'Calling is unavailable: no number-masking provider is configured, and '
-      "we will not show a driver's personal number.";
+  static String get maskedCallNotice =>
+      tr("Calling is unavailable: no number-masking provider is configured, and we will not show a driver's personal number.");
 
   /// The map.
-  static const String mapNotice =
-      'Map unavailable in this build — no Google Maps key is configured. The '
-      'order status beside it is live.';
+  static String get mapNotice =>
+      tr('Map unavailable in this build — no Google Maps key is configured. The order status beside it is live.');
 
   /// Android.
-  static const String androidNotice =
-      'Android has not been built or tested for this release.';
+  static String get androidNotice =>
+      tr('Android has not been built or tested for this release.');
 
   /// Shown where a control depends on a backend that does not exist yet.
   static String unavailable(String what) =>
-      '$what needs the backend, which is not part of this demo.';
+      tr('{what} needs the backend, which is not part of this demo.', {'what': what});
 
   /// A one-line inline notice. Use inside a page, near the control it
   /// describes.

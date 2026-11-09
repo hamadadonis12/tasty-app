@@ -1,5 +1,6 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
+import '../../l10n/tr.dart';
 
 /// What a guest sees where account information would be.
 ///
@@ -73,7 +74,7 @@ class SignInInvitation extends StatelessWidget {
                   onPressed: onSignIn,
                   // 44px minimum, so the control is reachable with a thumb.
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                  child: const Text('Sign in'),
+                  child: Text(tr('Sign in')),
                 ),
               ),
             ],

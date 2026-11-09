@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../state/app_state.dart';
+import '../../l10n/tr.dart';
 
 /// Avatar shown wherever the profile photo appears. Prefers a locally picked
 /// photo (file), then a chosen/curated network avatar.
@@ -49,8 +50,8 @@ Future<void> _pickPhoto(BuildContext sheetCtx, ImageSource source) async {
     AppState.instance.setAvatarFile(file.path);
     if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
     messenger.showSnackBar(
-      const SnackBar(
-        content: Text('Profile photo updated'),
+      SnackBar(
+        content: Text(tr('Profile photo updated')),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -59,8 +60,8 @@ Future<void> _pickPhoto(BuildContext sheetCtx, ImageSource source) async {
       SnackBar(
         content: Text(
           source == ImageSource.camera
-              ? "Couldn't open the camera. Check app permissions."
-              : "Couldn't open your photos. Check app permissions.",
+              ? tr("Couldn't open the camera. Check app permissions.")
+              : tr("Couldn't open your photos. Check app permissions."),
         ),
         behavior: SnackBarBehavior.floating,
       ),
@@ -104,7 +105,7 @@ Future<void> showProfilePhotoPicker(BuildContext context) async {
                 ),
               ),
               const SizedBox(height: 14),
-              Text('Change your photo', style: text.titleLarge),
+              Text(tr('Change your photo'), style: text.titleLarge),
               const SizedBox(height: TastySpacing.stackMd),
 
               // ── Upload from the phone ──
@@ -113,7 +114,7 @@ Future<void> showProfilePhotoPicker(BuildContext context) async {
                   Expanded(
                     child: _PhotoSourceButton(
                       icon: Icons.photo_camera_outlined,
-                      label: 'Take photo',
+                      label: tr('Take photo'),
                       onTap: () => _pickPhoto(sheetCtx, ImageSource.camera),
                     ),
                   ),
@@ -121,7 +122,7 @@ Future<void> showProfilePhotoPicker(BuildContext context) async {
                   Expanded(
                     child: _PhotoSourceButton(
                       icon: Icons.photo_library_outlined,
-                      label: 'Choose from gallery',
+                      label: tr('Choose from gallery'),
                       onTap: () => _pickPhoto(sheetCtx, ImageSource.gallery),
                     ),
                   ),
@@ -130,7 +131,7 @@ Future<void> showProfilePhotoPicker(BuildContext context) async {
 
               const SizedBox(height: TastySpacing.sectionGap),
               Text(
-                'Or pick an avatar',
+                tr('Or pick an avatar'),
                 style: text.labelLarge?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
@@ -195,7 +196,7 @@ Future<void> showProfilePhotoPicker(BuildContext context) async {
                       },
                       icon: Icon(Icons.delete_outline, color: scheme.error),
                       label: Text(
-                        'Remove photo',
+                        tr('Remove photo'),
                         style: TextStyle(color: scheme.error),
                       ),
                     ),

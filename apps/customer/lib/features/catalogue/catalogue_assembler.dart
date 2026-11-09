@@ -3,6 +3,7 @@ import '../../models/menu_item.dart';
 import '../../models/restaurant.dart';
 import '../../widgets/tasty_food_image.dart';
 import '../checkout/menu_bridge.dart';
+import '../../l10n/tr.dart';
 
 /// Backend records, in the shape the screens already render.
 ///
@@ -112,8 +113,8 @@ class CatalogueAssembler {
 
   static String _availabilityNote(MenuItemDto item) {
     return switch (item.availability) {
-      'out_of_stock_until_open' => 'Sold out until the restaurant next opens',
-      _ => 'Not available right now',
+      'out_of_stock_until_open' => tr('Sold out until the restaurant next opens'),
+      _ => tr('Not available right now'),
     };
   }
 

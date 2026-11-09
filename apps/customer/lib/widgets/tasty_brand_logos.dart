@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/tr.dart';
 
 /// Every official brand logo bundled with the customer app.
 ///
@@ -162,7 +163,7 @@ class RestaurantLogoBadge extends StatelessWidget {
     return BrandLogo(
       asset: asset,
       size: size,
-      semanticLabel: '$restaurantName logo',
+      semanticLabel: tr('{restaurantName} logo', {'restaurantName': restaurantName}),
     );
   }
 }

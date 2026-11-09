@@ -9,6 +9,7 @@ import '../../models/menu_item.dart';
 import '../../models/restaurant.dart';
 import '../../state/cart_controller.dart';
 import 'restaurant_detail_screen.dart';
+import '../../l10n/tr.dart';
 
 /// `smart_search_experience` — global search across dishes + restaurants.
 ///
@@ -66,7 +67,7 @@ class _SmartSearchScreenState extends State<SmartSearchScreen> {
           setState(() => _listening = false);
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Voice search unavailable: ${e.errorMsg}'),
+              content: Text(tr('Voice search unavailable: {errorMsg}', {'errorMsg': e.errorMsg})),
               behavior: SnackBarBehavior.floating,
             ),
           );
@@ -77,8 +78,8 @@ class _SmartSearchScreenState extends State<SmartSearchScreen> {
     if (!_speechAvailable) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Microphone or speech recognition is not available'),
+        SnackBar(
+          content: Text(tr('Microphone or speech recognition is not available')),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -146,8 +147,8 @@ class _SmartSearchScreenState extends State<SmartSearchScreen> {
           autofocus: true,
           textInputAction: TextInputAction.search,
           onSubmitted: _commitSearch,
-          decoration: const InputDecoration(
-            hintText: 'Burgers, shawarma, crêpes, Burger Lab…',
+          decoration: InputDecoration(
+            hintText: tr('Burgers, shawarma, crêpes, Burger Lab…'),
             border: InputBorder.none,
           ),
         ),
@@ -155,7 +156,7 @@ class _SmartSearchScreenState extends State<SmartSearchScreen> {
           if (_query.isNotEmpty)
             IconButton(
               icon: const Icon(Icons.close),
-              tooltip: 'Clear',
+              tooltip: tr('Clear'),
               onPressed: () {
                 HapticFeedback.selectionClick();
                 _ctrl.clear();
@@ -167,7 +168,7 @@ class _SmartSearchScreenState extends State<SmartSearchScreen> {
                 _listening ? Icons.mic : Icons.mic_none,
                 color: _listening ? scheme.primary : null,
               ),
-              tooltip: _listening ? 'Listening…' : 'Voice search',
+              tooltip: _listening ? tr('Listening…') : tr('Voice search'),
               onPressed: _toggleVoiceSearch,
             ),
           const SizedBox(width: 4),
@@ -226,7 +227,7 @@ class _IdleState extends StatelessWidget {
           padding: const EdgeInsets.all(TastySpacing.marginPage),
           children: [
             // Dietary filters
-            Text('Dietary preferences', style: text.titleSmall),
+            Text(tr('Dietary preferences'), style: text.titleSmall),
             const SizedBox(height: TastySpacing.stackSm),
             Wrap(
               spacing: 8,
@@ -248,7 +249,7 @@ class _IdleState extends StatelessWidget {
             // Recent searches
             Row(
               children: [
-                Text('Recent', style: text.titleSmall),
+                Text(tr('Recent'), style: text.titleSmall),
                 const Spacer(),
                 if (stored.isNotEmpty)
                   TextButton(
@@ -258,16 +259,16 @@ class _IdleState extends StatelessWidget {
                       // self-curates over time. This button is a visible
                       // affordance even if it just shows a confirmation.
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
+                        SnackBar(
                           content: Text(
-                            'Recent searches refresh as you search',
+                            tr('Recent searches refresh as you search'),
                           ),
                           behavior: SnackBarBehavior.floating,
                           duration: Duration(seconds: 2),
                         ),
                       );
                     },
-                    child: Text('Manage', style: text.labelMedium),
+                    child: Text(tr('Manage'), style: text.labelMedium),
                   ),
               ],
             ),
@@ -288,7 +289,7 @@ class _IdleState extends StatelessWidget {
               ],
             ),
             const SizedBox(height: TastySpacing.sectionGap),
-            Text('Search by mood', style: text.titleSmall),
+            Text(tr('Search by mood'), style: text.titleSmall),
             const SizedBox(height: TastySpacing.stackMd),
             GridView.count(
               shrinkWrap: true,
@@ -486,10 +487,10 @@ class _NoResults extends StatelessWidget {
               ),
             ),
             const SizedBox(height: TastySpacing.stackLg),
-            Text('No matches', style: text.headlineSmall),
+            Text(tr('No matches'), style: text.headlineSmall),
             const SizedBox(height: 6),
             Text(
-              'Try a different cuisine, restaurant, or dish name.',
+              tr('Try a different cuisine, restaurant, or dish name.'),
               textAlign: TextAlign.center,
               style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
             ),
@@ -509,5 +510,5 @@ class _SearchHit {
   String get title => dish?.name ?? restaurant.name;
   String get subtitle => dish == null
       ? '${restaurant.cuisine} · ${restaurant.district} · ${restaurant.etaRange}'
-      : 'from ${restaurant.name} · ${restaurant.district}';
+      : tr('from {restaurantName} · {district}', {'restaurantName': restaurant.name, 'district': restaurant.district});
 }

@@ -32,6 +32,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  # Flutter's own widgets in French; see lib/l10n/tr.dart.
+  flutter_localizations:
+    sdk: flutter
   design_tokens:
     path: ../../packages/design-tokens
   cupertino_icons: ^1.0.8

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../widgets/demo_mode.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
     show GlassIconButton;
+import '../../l10n/tr.dart';
 
 /// `kinshasa_luxe_delivery` — premium tier showcase / value prop screen.
 ///
@@ -92,19 +93,18 @@ class KinshasaLuxeScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'Dining like a regular,\neverywhere in Kinshasa.',
+                      tr('Dining like a regular,\neverywhere in Kinshasa.'),
                       style: text.displaySmall?.copyWith(height: 1.05),
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      'Skip queues, unlock private chef tables, and ride with our '
-                      'top drivers — for the price of two dinners a month.',
+                      tr('Skip queues, unlock private chef tables, and ride with our top drivers — for the price of two dinners a month.'),
                       style: text.bodyLarge?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
                     ),
                     const SizedBox(height: TastySpacing.sectionGap),
-                    Text('Perks', style: text.titleMedium),
+                    Text(tr('Perks'), style: text.titleMedium),
                     const SizedBox(height: TastySpacing.stackMd),
                   ],
                 ),
@@ -123,36 +123,36 @@ class KinshasaLuxeScreen extends StatelessWidget {
                 // A fixed ratio cannot grow with the text scale.
                 mainAxisExtent: MediaQuery.textScalerOf(context).scale(190),
               ),
-              delegate: SliverChildListDelegate.fixed(const [
+              delegate: SliverChildListDelegate.fixed([
                 _Perk(
                   icon: Icons.bolt,
-                  title: 'Priority queue',
-                  sub: 'You\'re always first in line',
+                  title: tr('Priority queue'),
+                  sub: tr("You're always first in line"),
                 ),
                 _Perk(
                   icon: Icons.diamond,
-                  title: 'Chef\'s table',
-                  sub: 'Private menus and tastings',
+                  title: tr("Chef's table"),
+                  sub: tr('Private menus and tastings'),
                 ),
                 _Perk(
                   icon: Icons.delivery_dining,
-                  title: 'Top-rated drivers',
-                  sub: '4.9+ rated only',
+                  title: tr('Top-rated drivers'),
+                  sub: tr('4.9+ rated only'),
                 ),
                 _Perk(
                   icon: Icons.local_offer,
-                  title: '−15% every order',
-                  sub: 'On every restaurant',
+                  title: tr('−15% every order'),
+                  sub: tr('On every restaurant'),
                 ),
                 _Perk(
                   icon: Icons.event_available,
-                  title: 'Pop-up events',
-                  sub: 'Invite-only nights',
+                  title: tr('Pop-up events'),
+                  sub: tr('Invite-only nights'),
                 ),
                 _Perk(
                   icon: Icons.headset_mic,
-                  title: '24/7 concierge',
-                  sub: 'Direct line to ops',
+                  title: tr('24/7 concierge'),
+                  sub: tr('Direct line to ops'),
                 ),
               ]),
             ),
@@ -175,14 +175,14 @@ class KinshasaLuxeScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Try 30 days free',
+                          tr('Try 30 days free'),
                           style: text.titleMedium?.copyWith(
                             color: Colors.white,
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Then 32 000 FC / month · cancel anytime',
+                          tr('Then 32 000 FC / month · cancel anytime'),
                           style: text.bodySmall?.copyWith(
                             color: Colors.white.withValues(alpha: 0.85),
                           ),
@@ -192,13 +192,13 @@ class KinshasaLuxeScreen extends StatelessWidget {
                           width: double.infinity,
                           child: FilledButton(
                             onPressed: () =>
-                                DemoMode.explain(context, 'Subscriptions'),
+                                DemoMode.explain(context, tr('Subscriptions')),
                             style: FilledButton.styleFrom(
                               backgroundColor: Colors.white,
                               foregroundColor: scheme.primary,
                               padding: const EdgeInsets.symmetric(vertical: 14),
                             ),
-                            child: const Text('Start free trial'),
+                            child: Text(tr('Start free trial')),
                           ),
                         ),
                       ],
@@ -207,8 +207,8 @@ class KinshasaLuxeScreen extends StatelessWidget {
                   const SizedBox(height: 10),
                   TextButton(
                     onPressed: () =>
-                        DemoMode.explain(context, 'Plan details'),
-                    child: const Text('See full plan details'),
+                        DemoMode.explain(context, tr('Plan details')),
+                    child: Text(tr('See full plan details')),
                   ),
                 ],
               ),

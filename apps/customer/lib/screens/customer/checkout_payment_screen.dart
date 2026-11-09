@@ -17,6 +17,7 @@ import 'cart_screen.dart';
 import 'coupon_wallet_screen.dart';
 import 'delivery_address_setup_screen.dart';
 import 'schedule_order_screen.dart';
+import '../../l10n/tr.dart';
 
 /// `checkout_payment` — finalise the order.
 ///
@@ -45,8 +46,8 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
 
   static const _delivery = 2.00;
   static const _service = 0.50;
-  static const _tipOptions = <(String, double)>[
-    ('No tip', 0.0),
+  static List<(String, double)> get _tipOptions => <(String, double)>[
+    (tr('No tip'), 0.0),
     ('\$1', 1.0),
     ('\$2', 2.0),
     ('\$3', 3.0),
@@ -139,7 +140,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
       setState(() {
         _placing = false;
         _placeError = _checkout.failure?.message ??
-            'Something in your order changed. Please review it and try again.';
+            tr('Something in your order changed. Please review it and try again.');
       });
       return;
     }
@@ -148,7 +149,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
       setState(() {
         _placing = false;
         _placeError = _checkout.failure?.message ??
-            'We could not place your order. Please try again.';
+            tr('We could not place your order. Please try again.');
       });
       return;
     }
@@ -173,8 +174,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
         setState(() {
           _placing = false;
           _placeError = _checkout.failure?.message ??
-              'We could not place your order. Check your connection and tap '
-                  'Confirm Order to try again.';
+              tr('We could not place your order. Check your connection and tap Confirm Order to try again.');
         });
         return;
       }
@@ -206,7 +206,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
       backgroundColor: scheme.surface,
       appBar: AppBar(
         leading: const BackButton(),
-        title: const Text('Checkout'),
+        title: Text(tr('Checkout')),
         centerTitle: true,
       ),
       body: ListView(
@@ -217,12 +217,12 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
           120,
         ),
         children: [
-          _SectionHeader(icon: Icons.location_on, label: 'Delivery Address'),
+          _SectionHeader(icon: Icons.location_on, label: tr('Delivery Address')),
           const SizedBox(height: TastySpacing.stackSm),
           _AddressCard(controller: _instructionsCtrl),
           const SizedBox(height: TastySpacing.sectionGap),
 
-          _SectionHeader(icon: Icons.schedule, label: 'Delivery Time'),
+          _SectionHeader(icon: Icons.schedule, label: tr('Delivery Time')),
           const SizedBox(height: TastySpacing.stackSm),
           Row(
             children: [
@@ -242,8 +242,8 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
               Expanded(
                 child: _TimeChoice(
                   icon: Icons.calendar_today,
-                  title: 'Schedule',
-                  sub: 'Pick a time',
+                  title: tr('Schedule'),
+                  sub: tr('Pick a time'),
                   selected: !_asap,
                   onTap: () async {
                     HapticFeedback.selectionClick();
@@ -266,7 +266,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
           // Tip the driver
           _SectionHeader(
             icon: Icons.volunteer_activism,
-            label: 'Tip Your Driver',
+            label: tr('Tip Your Driver'),
           ),
           const SizedBox(height: TastySpacing.stackSm),
           SingleChildScrollView(
@@ -320,15 +320,15 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                     Icons.no_meeting_room,
                     color: Theme.of(context).colorScheme.primary,
                   ),
-                  title: const Text('Contactless delivery'),
-                  subtitle: const Text('Driver leaves your order at the door'),
+                  title: Text(tr('Contactless delivery')),
+                  subtitle: Text(tr('Driver leaves your order at the door')),
                 ),
               ),
             ),
           ),
           const SizedBox(height: TastySpacing.sectionGap),
 
-          _SectionHeader(icon: Icons.credit_card, label: 'Payment Method'),
+          _SectionHeader(icon: Icons.credit_card, label: tr('Payment Method')),
           const SizedBox(height: TastySpacing.stackSm),
           for (final (i, m) in _methods.indexed)
             Padding(
@@ -356,7 +356,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
               children: [
                 Row(
                   children: [
-                    Text('Order Summary', style: text.titleMedium),
+                    Text(tr('Order Summary'), style: text.titleMedium),
                     const Spacer(),
                     TextButton(
                       onPressed: () {
@@ -365,7 +365,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                           MaterialPageRoute(builder: (_) => const CartScreen()),
                         );
                       },
-                      child: const Text('Edit'),
+                      child: Text(tr('Edit')),
                     ),
                   ],
                 ),
@@ -384,29 +384,29 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                           ),
                         const Divider(height: 16),
                         _SummaryRow(
-                          label: 'Subtotal',
+                          label: tr('Subtotal'),
                           value: '\$${_subtotal.toStringAsFixed(2)}',
                           sub: formatCdf(_subtotal),
                         ),
                         _SummaryRow(
-                          label: 'Delivery Fee',
+                          label: tr('Delivery Fee'),
                           value: '\$${_delivery.toStringAsFixed(2)}',
                           sub: formatCdf(_delivery),
                         ),
                         _SummaryRow(
-                          label: 'Service Fee',
+                          label: tr('Service Fee'),
                           value: '\$${_service.toStringAsFixed(2)}',
                           sub: formatCdf(_service),
                         ),
                         if (_tip > 0)
                           _SummaryRow(
-                            label: 'Driver Tip',
+                            label: tr('Driver Tip'),
                             value: '\$${_tip.toStringAsFixed(2)}',
                             sub: formatCdf(_tip),
                           ),
                         if (CartController.instance.discount > 0)
                           _SummaryRow(
-                            label: 'Loyalty Discount',
+                            label: tr('Loyalty Discount'),
                             value:
                                 '-\$${CartController.instance.discount.toStringAsFixed(2)}',
                             color: TastyColors.success,
@@ -416,7 +416,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
                             Expanded(
-                              child: Text('Total', style: text.titleLarge),
+                              child: Text(tr('Total'), style: text.titleLarge),
                             ),
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.end,
@@ -468,7 +468,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'Apply promo code',
+                            tr('Apply promo code'),
                             style: text.bodyMedium?.copyWith(
                               color: scheme.primary,
                             ),
@@ -545,7 +545,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                             const SizedBox(width: 8),
                             Flexible(
                               child: Text(
-                                'Confirm Order  ·  \$${_total.toStringAsFixed(2)}',
+                                tr('Confirm Order  ·  \${amount}', {'amount': _total.toStringAsFixed(2)}),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: text.titleSmall?.copyWith(
@@ -662,7 +662,7 @@ class _AddressCard extends StatelessWidget {
                         horizontal: 12,
                         vertical: 6,
                       ),
-                      child: Text('Edit', style: text.labelMedium),
+                      child: Text(tr('Edit'), style: text.labelMedium),
                     ),
                   ),
                 ),
@@ -707,7 +707,7 @@ class _AddressCard extends StatelessWidget {
                 Text('Gombe, Kinshasa', style: text.bodyMedium),
                 const SizedBox(height: TastySpacing.stackMd),
                 Text(
-                  'Delivery Instructions (Optional)',
+                  tr('Delivery Instructions (Optional)'),
                   style: text.labelMedium?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
@@ -715,8 +715,8 @@ class _AddressCard extends StatelessWidget {
                 const SizedBox(height: 6),
                 TextField(
                   controller: controller,
-                  decoration: const InputDecoration(
-                    hintText: 'e.g. Ring the bell twice',
+                  decoration: InputDecoration(
+                    hintText: tr('e.g. Ring the bell twice'),
                     isDense: true,
                   ),
                 ),

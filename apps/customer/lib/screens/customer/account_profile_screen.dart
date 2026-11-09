@@ -20,21 +20,22 @@ import '../../features/orders/order_history_screen.dart';
 import 'profile_photo_picker.dart';
 import 'settings_screen.dart';
 import 'wallet_payments_screen.dart';
+import '../../l10n/tr.dart';
 
 void _confirmLogout(BuildContext context) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: const Text('Log out?'),
-      content: const Text('You will need to sign in again to place orders.'),
+      title: Text(tr('Log out?')),
+      content: Text(tr('You will need to sign in again to place orders.')),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(ctx, false),
-          child: const Text('Cancel'),
+          child: Text(tr('Cancel')),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(ctx, true),
-          child: const Text('Log out'),
+          child: Text(tr('Log out')),
         ),
       ],
     ),
@@ -42,8 +43,8 @@ void _confirmLogout(BuildContext context) async {
   if (ok == true && context.mounted) {
     Navigator.of(context).popUntil((route) => route.isFirst);
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Logged out (demo) — onboarding flow would restart here'),
+      SnackBar(
+        content: Text(tr('Logged out (demo) — onboarding flow would restart here')),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -63,7 +64,7 @@ class AccountProfileScreen extends StatelessWidget {
       backgroundColor: scheme.surface,
       appBar: AppBar(
         leading: const BackButton(),
-        title: const Text('Account'),
+        title: Text(tr('Account')),
         actions: [
           IconButton(
             icon: const Icon(Icons.settings_outlined),
@@ -84,9 +85,8 @@ class AccountProfileScreen extends StatelessWidget {
                 : Padding(
                     padding: const EdgeInsets.only(bottom: TastySpacing.stackMd),
                     child: SignInInvitation(
-                      headline: 'You are browsing as a guest',
-                      detail: 'Sign in to save addresses, track orders and '
-                          'collect points on what you order.',
+                      headline: tr('You are browsing as a guest'),
+                      detail: tr('Sign in to save addresses, track orders and collect points on what you order.'),
                       onSignIn: () => showAuthGate(ctx),
                     ),
                   ),
@@ -132,7 +132,7 @@ class AccountProfileScreen extends StatelessWidget {
                   builder: (ctx, _) => Text(
                     AppState.instance.isAuthenticated
                         ? AppState.instance.name
-                        : 'Browsing as a guest',
+                        : tr('Browsing as a guest'),
                     style: text.titleLarge,
                   ),
                 ),
@@ -147,7 +147,7 @@ class AccountProfileScreen extends StatelessWidget {
                     borderRadius: TastyRadii.fullRadius,
                   ),
                   child: Text(
-                    AppState.instance.memberTier ?? 'No account yet',
+                    AppState.instance.memberTier ?? tr('No account yet'),
                     style: text.labelSmall?.copyWith(
                       color: TastyColors.onWarningContainer,
                       fontWeight: FontWeight.w700,
@@ -177,19 +177,19 @@ class AccountProfileScreen extends StatelessWidget {
                         Expanded(
                           child: _Stat(
                             value: '${cart.pastOrders.length}',
-                            label: 'Orders',
+                            label: tr('Orders'),
                           ),
                         ),
                         Expanded(
                           child: _Stat(
                             value: fmt(cart.loyaltyPoints),
-                            label: 'Points',
+                            label: tr('Points'),
                           ),
                         ),
                         Expanded(
                           child: _Stat(
                             value: '${cart.favoriteCount}',
-                            label: 'Favorites',
+                            label: tr('Favorites'),
                           ),
                         ),
                       ],
@@ -203,18 +203,18 @@ class AccountProfileScreen extends StatelessWidget {
           _Group('ACCOUNT', [
             _Tile(
               icon: Icons.person_outline,
-              title: 'Personal information',
+              title: tr('Personal information'),
               onTap: () => _push(context, const EditProfileScreen()),
             ),
             _Tile(
               icon: Icons.location_on_outlined,
-              title: 'Saved addresses',
+              title: tr('Saved addresses'),
               value: '3',
               onTap: () => _push(context, const DeliveryAddressSetupScreen()),
             ),
             _Tile(
               icon: Icons.account_balance_wallet_outlined,
-              title: 'Payment methods',
+              title: tr('Payment methods'),
               value: 'Orange Money',
               onTap: () => _push(context, const WalletPaymentsScreen()),
             ),
@@ -222,30 +222,30 @@ class AccountProfileScreen extends StatelessWidget {
           _Group('ACTIVITY', [
             _Tile(
               icon: Icons.receipt_long_outlined,
-              title: 'Order history',
+              title: tr('Order history'),
               onTap: () => _push(context, const CustomerOrderHistoryScreen()),
             ),
             _Tile(
               icon: Icons.favorite_border,
-              title: 'My favorites',
+              title: tr('My favorites'),
               onTap: () => _push(context, const MyFavoritesScreen()),
             ),
             _Tile(
               icon: Icons.local_offer_outlined,
-              title: 'Promotions',
-              value: '3 active',
+              title: tr('Promotions'),
+              value: tr('3 active'),
               onTap: () => _push(context, const CouponWalletScreen()),
             ),
             _Tile(
               icon: Icons.workspace_premium_outlined,
-              title: 'Loyalty & Rewards',
-              value: 'Gold',
+              title: tr('Loyalty & Rewards'),
+              value: tr('Gold'),
               onTap: () => _push(context, const CustomerRewardsScreen()),
             ),
             _Tile(
               icon: Icons.diamond_outlined,
               title: 'TastyLife Luxe',
-              value: 'Try free',
+              value: tr('Try free'),
               onTap: () => _push(context, const KinshasaLuxeScreen()),
             ),
           ]),
@@ -254,7 +254,7 @@ class AccountProfileScreen extends StatelessWidget {
               listenable: AppState.instance,
               builder: (context, _) => _Tile(
                 icon: Icons.language,
-                title: 'Language',
+                title: tr('Language'),
                 value: AppState.instance.language.label,
                 onTap: () => _push(context, const LanguageSettingsScreen()),
               ),
@@ -263,31 +263,31 @@ class AccountProfileScreen extends StatelessWidget {
               listenable: AppState.instance,
               builder: (context, _) => _Tile(
                 icon: Icons.dark_mode_outlined,
-                title: 'Appearance',
+                title: tr('Appearance'),
                 value: AppState.instance.themeModeLabel,
                 onTap: () => _push(context, const AppearanceSettingsScreen()),
               ),
             ),
             _Tile(
               icon: Icons.notifications_outlined,
-              title: 'Notifications',
+              title: tr('Notifications'),
               onTap: () => _push(context, const NotificationsScreen()),
             ),
           ]),
           _Group('OTHER', [
             _Tile(
               icon: Icons.help_outline,
-              title: 'Help & support',
+              title: tr('Help & support'),
               onTap: () => _push(context, const HelpSupportScreen()),
             ),
             _Tile(
               icon: Icons.gavel,
-              title: 'Legal',
+              title: tr('Legal'),
               onTap: () => _push(context, const LegalScreen()),
             ),
             _Tile(
               icon: Icons.logout,
-              title: 'Log out',
+              title: tr('Log out'),
               danger: true,
               onTap: () => _confirmLogout(context),
             ),

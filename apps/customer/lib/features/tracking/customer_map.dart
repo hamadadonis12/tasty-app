@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../session/customer_services.dart';
+import '../../l10n/tr.dart';
 
 /// One thing to draw on the map.
 ///
@@ -43,9 +44,9 @@ enum MapMarkerKind {
 
   /// Read aloud by a screen reader, and shown when a marker is tapped.
   String get role => switch (this) {
-        MapMarkerKind.pickup => 'Restaurant',
-        MapMarkerKind.dropoff => 'Your address',
-        MapMarkerKind.driver => 'Your driver',
+        MapMarkerKind.pickup => tr('Restaurant'),
+        MapMarkerKind.dropoff => tr('Your address'),
+        MapMarkerKind.driver => tr('Your driver'),
       };
 
   /// Distinct hues, so the three are told apart without reading a label.
@@ -204,7 +205,7 @@ class _CustomerMapState extends State<CustomerMap> {
         child: Semantics(
           container: true,
           label: widget.markers.isEmpty
-              ? 'Map with no locations to show yet'
+              ? tr('Map with no locations to show yet')
               : 'Map showing ${widget.markers.map((m) => m.kind.role).join(', ')}',
           child: GoogleMap(
             initialCameraPosition: CameraPosition(
@@ -250,7 +251,7 @@ class _Unavailable extends StatelessWidget {
 
     return Semantics(
       container: true,
-      label: 'Map unavailable in this build. The status timeline below is live.',
+      label: tr('Map unavailable in this build. The status timeline below is live.'),
       child: Container(
         height: height,
         decoration: BoxDecoration(
@@ -266,7 +267,7 @@ class _Unavailable extends StatelessWidget {
                 Icon(Icons.map_outlined, size: 28, color: scheme.onSurfaceVariant),
                 const SizedBox(height: TastySpacing.stackSm),
                 Text(
-                  'Map unavailable in this build',
+                  tr('Map unavailable in this build'),
                   style: text.titleSmall,
                   textAlign: TextAlign.center,
                 ),
@@ -274,8 +275,7 @@ class _Unavailable extends StatelessWidget {
                 Text(
                   // Said plainly, so nobody reads a missing map as a missing
                   // order. The facts below it are live either way.
-                  'No Google Maps key is configured. Your order status below is '
-                      'live from TastyLife.',
+                  tr('No Google Maps key is configured. Your order status below is live from TastyLife.'),
                   style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                   textAlign: TextAlign.center,
                 ),

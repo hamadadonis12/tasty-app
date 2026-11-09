@@ -8,6 +8,7 @@ import '../screens/customer/wallet_payments_screen.dart';
 import '../state/app_state.dart';
 import '../state/cart_controller.dart';
 import 'tasty_density.dart';
+import '../l10n/tr.dart';
 
 /// Toters-style app header: a tinted bar with the active delivery location on
 /// the left and quick access to the cart and wallet on the right.
@@ -265,7 +266,7 @@ class _CartsButton extends StatelessWidget {
           button: true,
           label: count > 0
               ? 'Cart, $count item${count == 1 ? '' : 's'}'
-              : 'Cart, empty',
+              : tr('Cart, empty'),
           child: InkWell(
             borderRadius: TastyRadii.mdRadius,
             onTap: onTap,
@@ -326,7 +327,7 @@ class _CartsButton extends StatelessWidget {
                     if (showLabel) ...[
                       const SizedBox(height: 2),
                       Text(
-                        'Cart',
+                        tr('Cart'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: text.labelMedium?.copyWith(
@@ -366,8 +367,8 @@ class _WalletPill extends StatelessWidget {
         return Semantics(
           button: true,
           label: showBalance
-              ? 'Wallet and points, balance ${formatFc(balance)}'
-              : 'Wallet and points',
+              ? tr('Wallet and points, balance {formatFc}', {'formatFc': formatFc(balance)})
+              : tr('Wallet and points'),
           child: Material(
             color: scheme.surfaceContainerLowest,
             borderRadius: TastyRadii.lgRadius,

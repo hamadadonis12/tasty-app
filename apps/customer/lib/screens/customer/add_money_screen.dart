@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../state/app_state.dart';
+import '../../l10n/tr.dart';
 
 /// `add_money` — full-screen wallet top-up.
 ///
@@ -59,7 +60,7 @@ class _AddMoneyScreenState extends State<AddMoneyScreen> {
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            'Exceeds your monthly limit (${formatFc(remaining)} left)',
+            tr('Exceeds your monthly limit ({formatFc} left)', {'formatFc': formatFc(remaining)}),
           ),
           behavior: SnackBarBehavior.floating,
         ),
@@ -73,7 +74,7 @@ class _AddMoneyScreenState extends State<AddMoneyScreen> {
     Navigator.of(context).pop();
     messenger.showSnackBar(
       SnackBar(
-        content: Text('Added ${formatFc(amount)} via ${widget.method}'),
+        content: Text(tr('Added {formatFc} via {method}', {'formatFc': formatFc(amount), 'method': widget.method})),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -97,7 +98,7 @@ class _AddMoneyScreenState extends State<AddMoneyScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Add money',
+                tr('Add money'),
                 style: text.headlineMedium?.copyWith(
                   fontWeight: FontWeight.w800,
                 ),
@@ -112,7 +113,7 @@ class _AddMoneyScreenState extends State<AddMoneyScreen> {
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 style: text.titleMedium,
                 decoration: InputDecoration(
-                  hintText: 'Enter Amount',
+                  hintText: tr('Enter Amount'),
                   filled: true,
                   fillColor: scheme.surface,
                   contentPadding: const EdgeInsets.symmetric(
@@ -166,7 +167,7 @@ class _AddMoneyScreenState extends State<AddMoneyScreen> {
                 builder: (context, _) => Row(
                   children: [
                     Text(
-                      'Monthly Remaining Limit',
+                      tr('Monthly Remaining Limit'),
                       style: text.bodyLarge?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
@@ -198,7 +199,7 @@ class _AddMoneyScreenState extends State<AddMoneyScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 18),
                   ),
                   child: Text(
-                    'ADD MONEY',
+                    tr('ADD MONEY'),
                     style: text.titleMedium?.copyWith(
                       color: Colors.white,
                       fontWeight: FontWeight.w700,

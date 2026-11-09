@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../../api/api_error.dart';
 import '../../domain/models/order_models.dart';
 import '../session/customer_session.dart';
+import '../../l10n/tr.dart';
 
 /// Following a real order.
 ///
@@ -131,15 +132,15 @@ class TrackingController extends ChangeNotifier with WidgetsBindingObserver {
     if (t?.stageLabel != null) return t!.stageLabel!;
 
     return switch (_order?.status) {
-      'placed' => 'Sent to the restaurant',
-      'accepted' => 'The restaurant is preparing your order',
-      'preparing' => 'Being prepared',
-      'ready' => 'Ready, waiting for a driver',
-      'dispatched' => 'A driver is on the way to collect it',
-      'picked_up' => 'On the way to you',
-      'delivered' => 'Delivered',
-      'cancelled' => 'Cancelled',
-      _ => 'Following your order',
+      'placed' => tr('Sent to the restaurant'),
+      'accepted' => tr('The restaurant is preparing your order'),
+      'preparing' => tr('Being prepared'),
+      'ready' => tr('Ready, waiting for a driver'),
+      'dispatched' => tr('A driver is on the way to collect it'),
+      'picked_up' => tr('On the way to you'),
+      'delivered' => tr('Delivered'),
+      'cancelled' => tr('Cancelled'),
+      _ => tr('Following your order'),
     };
   }
 

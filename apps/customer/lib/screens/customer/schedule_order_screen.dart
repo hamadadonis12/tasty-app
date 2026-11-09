@@ -1,6 +1,7 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../l10n/tr.dart';
 
 /// `AppSchedule` from the v2 design — modal sheet for scheduling an order.
 ///
@@ -86,7 +87,7 @@ class _ScheduleOrderScreenState extends State<ScheduleOrderScreen> {
                           children: [
                             Expanded(
                               child: Text(
-                                'When do you want it?',
+                                tr('When do you want it?'),
                                 style: text.titleLarge,
                               ),
                             ),
@@ -114,8 +115,8 @@ class _ScheduleOrderScreenState extends State<ScheduleOrderScreen> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: _modeCard(
-                                title: 'Schedule',
-                                sub: 'Pick date & time',
+                                title: tr('Schedule'),
+                                sub: tr('Pick date & time'),
                                 icon: Icons.schedule,
                                 selected: !_asap,
                                 onTap: () {
@@ -129,7 +130,7 @@ class _ScheduleOrderScreenState extends State<ScheduleOrderScreen> {
                         if (!_asap) ...[
                           const SizedBox(height: 16),
                           Text(
-                            'SELECT DAY',
+                            tr('SELECT DAY'),
                             style: text.labelSmall?.copyWith(
                               color: scheme.onSurfaceVariant,
                               letterSpacing: 1.0,
@@ -153,7 +154,7 @@ class _ScheduleOrderScreenState extends State<ScheduleOrderScreen> {
                           ),
                           const SizedBox(height: 14),
                           Text(
-                            'TIME SLOT · ${_days[_day].$1.toUpperCase()} ${_days[_day].$2}',
+                            tr('TIME SLOT · {toUpperCase} {2}', {'toUpperCase': _days[_day].$1.toUpperCase(), '2': _days[_day].$2}),
                             style: text.labelSmall?.copyWith(
                               color: scheme.onSurfaceVariant,
                               letterSpacing: 1.0,
@@ -198,7 +199,7 @@ class _ScheduleOrderScreenState extends State<ScheduleOrderScreen> {
                             ),
                             child: Text(
                               _asap
-                                  ? 'Order ASAP'
+                                  ? tr('Order ASAP')
                                   : 'Schedule for ${_days[_day].$1} · ${_slots[_slot].$1.split(' – ').first}',
                             ),
                           ),
@@ -377,7 +378,7 @@ class _ScheduleOrderScreenState extends State<ScheduleOrderScreen> {
                 ),
                 if (state == _SlotState.peak)
                   Text(
-                    '⚡ peak',
+                    tr('⚡ peak'),
                     style: text.labelSmall?.copyWith(
                       color: TastyColors.brandOrangeDeep,
                       fontWeight: FontWeight.w700,
@@ -392,7 +393,7 @@ class _ScheduleOrderScreenState extends State<ScheduleOrderScreen> {
                   )
                 else if (isSelected)
                   Text(
-                    'Selected',
+                    tr('Selected'),
                     style: text.labelSmall?.copyWith(
                       color: TastyColors.brandInk,
                       fontWeight: FontWeight.w800,
