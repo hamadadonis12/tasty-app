@@ -128,4 +128,22 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Two-factor sign-in
+    |--------------------------------------------------------------------------
+    |
+    | Whether administrators must have two-factor turned on to use the admin
+    | console. On by default everywhere but local and testing, where the
+    | demo and its scripts sign in with a password alone.
+    |
+    */
+
+    'two_factor' => [
+        'required_for_admins' => (bool) env(
+            'TWO_FACTOR_REQUIRED_FOR_ADMINS',
+            ! in_array(env('APP_ENV', 'production'), ['local', 'testing'], true),
+        ),
+    ],
+
 ];

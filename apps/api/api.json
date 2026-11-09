@@ -8879,6 +8879,13 @@
                                                                         "permissions": {
                                                                             "type": "array",
                                                                             "items": {}
+                                                                        },
+                                                                        "two_factor_enabled": {
+                                                                            "type": "boolean"
+                                                                        },
+                                                                        "two_factor_required": {
+                                                                            "type": "string",
+                                                                            "description": "True when this account may not use the admin console until it\nturns two-factor on, so the console can send them to set it up."
                                                                         }
                                                                     },
                                                                     "required": [
@@ -8888,7 +8895,215 @@
                                                                         "phone",
                                                                         "role",
                                                                         "role_label",
-                                                                        "permissions"
+                                                                        "permissions",
+                                                                        "two_factor_enabled",
+                                                                        "two_factor_required"
+                                                                    ]
+                                                                },
+                                                                "token": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "user",
+                                                                "token"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "string"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "two_factor_required": {
+                                                                    "type": "boolean"
+                                                                },
+                                                                "challenge": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "two_factor_required",
+                                                                "challenge"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                },
+                "security": [
+                    {}
+                ]
+            }
+        },
+        "/auth/login/two-factor": {
+            "post": {
+                "operationId": "auth.login.two-factor",
+                "summary": "The second step of a two-factor sign-in",
+                "tags": [
+                    "Login"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "challenge": {
+                                        "type": "string",
+                                        "maxLength": 64
+                                    },
+                                    "code": {
+                                        "type": "string",
+                                        "maxLength": 32
+                                    }
+                                },
+                                "required": [
+                                    "challenge",
+                                    "code"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "user": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "id": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "name": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "email": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "phone": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "role": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "role_label": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ],
+                                                                            "enum": [
+                                                                                "Administrateur TastyLife",
+                                                                                "Propri\u00e9taire du restaurant",
+                                                                                "Personnel du restaurant",
+                                                                                "Livreur",
+                                                                                "Client",
+                                                                                null
+                                                                            ]
+                                                                        },
+                                                                        "permissions": {
+                                                                            "type": "array",
+                                                                            "items": {}
+                                                                        },
+                                                                        "two_factor_enabled": {
+                                                                            "type": "boolean"
+                                                                        },
+                                                                        "two_factor_required": {
+                                                                            "type": "string",
+                                                                            "description": "True when this account may not use the admin console until it\nturns two-factor on, so the console can send them to set it up."
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "id",
+                                                                        "name",
+                                                                        "email",
+                                                                        "phone",
+                                                                        "role",
+                                                                        "role_label",
+                                                                        "permissions",
+                                                                        "two_factor_enabled",
+                                                                        "two_factor_required"
                                                                     ]
                                                                 },
                                                                 "token": {
@@ -9032,6 +9247,13 @@
                                                                         "permissions": {
                                                                             "type": "array",
                                                                             "items": {}
+                                                                        },
+                                                                        "two_factor_enabled": {
+                                                                            "type": "boolean"
+                                                                        },
+                                                                        "two_factor_required": {
+                                                                            "type": "string",
+                                                                            "description": "True when this account may not use the admin console until it\nturns two-factor on, so the console can send them to set it up."
                                                                         }
                                                                     },
                                                                     "required": [
@@ -9041,7 +9263,9 @@
                                                                         "phone",
                                                                         "role",
                                                                         "role_label",
-                                                                        "permissions"
+                                                                        "permissions",
+                                                                        "two_factor_enabled",
+                                                                        "two_factor_required"
                                                                     ]
                                                                 }
                                                             },
@@ -15528,6 +15752,225 @@
                 "responses": {
                     "204": {
                         "description": "No content"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/auth/two-factor": {
+            "post": {
+                "operationId": "auth.two-factor.store",
+                "summary": "Step one: a secret to add to the authenticator app",
+                "tags": [
+                    "TwoFactor"
+                ],
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "secret": {
+                                                                    "type": "string"
+                                                                },
+                                                                "otpauth_uri": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "secret",
+                                                                "otpauth_uri"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "auth.two-factor.destroy",
+                "tags": [
+                    "TwoFactor"
+                ],
+                "parameters": [
+                    {
+                        "name": "password",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "code",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 32
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/auth/two-factor/confirm": {
+            "post": {
+                "operationId": "auth.two-factor.confirm",
+                "summary": "Step two: a code from the app proves it was added",
+                "tags": [
+                    "TwoFactor"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "code": {
+                                        "type": "string",
+                                        "maxLength": 12
+                                    }
+                                },
+                                "required": [
+                                    "code"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "enabled": {
+                                                                    "type": "boolean"
+                                                                },
+                                                                "recovery_codes": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "string"
+                                                                    }
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "enabled",
+                                                                "recovery_codes"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"

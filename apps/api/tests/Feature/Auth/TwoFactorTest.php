@@ -1,0 +1,193 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Auth;
+
+use App\Application\Accounts\Totp;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
+
+final class TwoFactorTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seedRoles();
+    }
+
+    private function admin(): User
+    {
+        return User::factory()->admin()->create(['email' => 'ops@tastylife.test', 'password' => 'correct-horse-battery']);
+    }
+
+    /** Turn two-factor on through the API; returns [secret, recovery codes]. */
+    private function enable(User $user): array
+    {
+        $secret = $this->actingAs($user)->postJson('/api/v1/auth/two-factor')->assertCreated()->json('data.secret');
+
+        $codes = $this->actingAs($user)->postJson('/api/v1/auth/two-factor/confirm', [
+            'code' => Totp::at($secret, Totp::currentStep()),
+        ])->assertOk()->json('data.recovery_codes');
+
+        $this->app['auth']->forgetGuards();
+
+        return [$secret, $codes];
+    }
+
+    private function login()
+    {
+        return $this->postJson('/api/v1/auth/login', [
+            'identifier' => 'ops@tastylife.test', 'password' => 'correct-horse-battery', 'device_name' => 'admin-console',
+        ]);
+    }
+
+    #[Test]
+    public function the_implementation_matches_the_rfc_6238_test_vectors(): void
+    {
+        // RFC 6238 appendix B, SHA-1 key "12345678901234567890", six digits.
+        $secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
+
+        $this->assertSame('287082', Totp::at($secret, Totp::currentStep(59)));
+        $this->assertSame('081804', Totp::at($secret, Totp::currentStep(1111111109)));
+        $this->assertSame('050471', Totp::at($secret, Totp::currentStep(1111111111)));
+        $this->assertSame('005924', Totp::at($secret, Totp::currentStep(1234567890)));
+        $this->assertSame('279037', Totp::at($secret, Totp::currentStep(2000000000)));
+    }
+
+    #[Test]
+    public function setup_gives_a_secret_the_authenticator_app_can_read(): void
+    {
+        $response = $this->actingAs($this->admin())->postJson('/api/v1/auth/two-factor')->assertCreated();
+
+        $this->assertMatchesRegularExpression('/^[A-Z2-7]{32}$/', $response->json('data.secret'));
+        $this->assertStringStartsWith('otpauth://totp/TastyLife%3Aops%40tastylife.test?secret=', $response->json('data.otpauth_uri'));
+    }
+
+    #[Test]
+    public function it_is_not_on_until_a_code_confirms_it(): void
+    {
+        $user = $this->admin();
+        $this->actingAs($user)->postJson('/api/v1/auth/two-factor')->assertCreated();
+        $this->actingAs($user)->postJson('/api/v1/auth/two-factor/confirm', ['code' => '000000'])->assertStatus(422);
+        $this->app['auth']->forgetGuards();
+
+        // An abandoned setup does not lock anyone out.
+        $this->login()->assertOk()->assertJsonStructure(['data' => ['token']]);
+    }
+
+    #[Test]
+    public function the_secret_is_encrypted_at_rest_and_never_returned_afterwards(): void
+    {
+        $user = $this->admin();
+        [$secret] = $this->enable($user);
+
+        $raw = \DB::table('users')->where('id', $user->id)->value('two_factor_secret');
+        $this->assertStringNotContainsString($secret, (string) $raw);
+        $this->assertArrayNotHasKey('two_factor_secret', $user->fresh()->toArray());
+        $this->actingAs($user->fresh())->getJson('/api/v1/auth/me')->assertJsonPath('data.user.two_factor_enabled', true);
+    }
+
+    #[Test]
+    public function with_it_on_a_password_alone_earns_a_challenge_not_a_token(): void
+    {
+        [$secret] = $this->enable($this->admin());
+
+        $first = $this->login()->assertOk()->assertJsonPath('data.two_factor_required', true)->assertJsonMissingPath('data.token');
+
+        $this->travel(31)->seconds();
+
+        $this->postJson('/api/v1/auth/login/two-factor', [
+            'challenge' => $first->json('data.challenge'),
+            'code' => Totp::at($secret, Totp::currentStep()),
+        ])->assertOk()->assertJsonStructure(['data' => ['token', 'user']]);
+    }
+
+    #[Test]
+    public function a_code_cannot_be_used_twice(): void
+    {
+        $user = $this->admin();
+        [$secret] = $this->enable($user);
+        $this->travel(31)->seconds();
+        $code = Totp::at($secret, Totp::currentStep());
+
+        $this->postJson('/api/v1/auth/login/two-factor', ['challenge' => $this->login()->json('data.challenge'), 'code' => $code])->assertOk();
+        $this->postJson('/api/v1/auth/login/two-factor', ['challenge' => $this->login()->json('data.challenge'), 'code' => $code])->assertStatus(422);
+    }
+
+    #[Test]
+    public function five_wrong_codes_send_you_back_to_the_password(): void
+    {
+        [$secret] = $this->enable($this->admin());
+        $challenge = $this->login()->json('data.challenge');
+
+        foreach (range(1, 5) as $_) {
+            $this->postJson('/api/v1/auth/login/two-factor', ['challenge' => $challenge, 'code' => '000000'])->assertStatus(422);
+        }
+
+        // Past the per-minute sign-in limit, so only the challenge rule is in play.
+        $this->travel(61)->seconds();
+
+        $this->postJson('/api/v1/auth/login/two-factor', ['challenge' => $challenge, 'code' => Totp::at($secret, Totp::currentStep())])
+            ->assertUnauthorized();
+    }
+
+    #[Test]
+    public function a_recovery_code_works_once(): void
+    {
+        [, $codes] = $this->enable($this->admin());
+        $this->assertCount(8, $codes);
+
+        $this->postJson('/api/v1/auth/login/two-factor', ['challenge' => $this->login()->json('data.challenge'), 'code' => $codes[0]])->assertOk();
+        $this->postJson('/api/v1/auth/login/two-factor', ['challenge' => $this->login()->json('data.challenge'), 'code' => $codes[0]])->assertStatus(422);
+    }
+
+    #[Test]
+    public function turning_it_off_needs_the_password_and_a_code(): void
+    {
+        $user = $this->admin();
+        [$secret] = $this->enable($user);
+        $this->travel(31)->seconds();
+
+        $this->actingAs($user)->deleteJson('/api/v1/auth/two-factor', ['password' => 'wrong', 'code' => Totp::at($secret, Totp::currentStep())])->assertStatus(422);
+        $this->actingAs($user)->deleteJson('/api/v1/auth/two-factor', ['password' => 'correct-horse-battery', 'code' => Totp::at($secret, Totp::currentStep())])->assertNoContent();
+
+        $this->assertFalse($user->fresh()->hasTwoFactor());
+    }
+
+    #[Test]
+    public function when_required_an_admin_without_it_can_only_set_it_up(): void
+    {
+        config(['auth.two_factor.required_for_admins' => true]);
+        $user = $this->admin();
+
+        $this->actingAs($user)->getJson('/api/v1/admin/dashboard')
+            ->assertForbidden()->assertJsonPath('error.code', 'TWO_FACTOR_REQUIRED');
+
+        $this->enable($user);
+
+        $this->actingAs($user->fresh())->getJson('/api/v1/admin/dashboard')->assertOk();
+    }
+
+    #[Test]
+    public function the_requirement_is_on_by_default_outside_local_and_testing(): void
+    {
+        $config = require config_path('auth.php');
+        $this->assertFalse($config['two_factor']['required_for_admins'], 'testing should default to off');
+
+        putenv('APP_ENV=production');
+        $_ENV['APP_ENV'] = $_SERVER['APP_ENV'] = 'production';
+
+        try {
+            $config = require config_path('auth.php');
+            $this->assertTrue($config['two_factor']['required_for_admins']);
+        } finally {
+            putenv('APP_ENV=testing');
+            $_ENV['APP_ENV'] = $_SERVER['APP_ENV'] = 'testing';
+        }
+    }
+}

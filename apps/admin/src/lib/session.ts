@@ -15,10 +15,12 @@ import type { AdminUser } from "./types";
  * localStorage is one XSS away from doing all of that under somebody else's
  * name, and the audit trail would name the administrator, not the attacker.
  */
-export async function signIn(
-  _state: { error: string | null },
-  formData: FormData,
-): Promise<{ error: string | null }> {
+export type SignInState = { error: string | null; needsCode?: boolean };
+
+/** Holds the two-factor challenge between the password and the code. */
+const CHALLENGE_COOKIE = "tastylife_admin_2fa";
+
+export async function signIn(_state: SignInState, formData: FormData): Promise<SignInState> {
   const identifier = String(formData.get("identifier") ?? "").trim();
   const password = String(formData.get("password") ?? "");
 
@@ -29,13 +31,33 @@ export async function signIn(
   let token: string;
 
   try {
-    const result = await api<{ token: string; user: AdminUser }>("/auth/login", {
-      method: "POST",
-      body: { identifier, password, device_name: "admin-console" },
-      token: "",
-    });
+    const result = await api<{ token?: string; user?: AdminUser; two_factor_required?: boolean; challenge?: string }>(
+      "/auth/login",
+      {
+        method: "POST",
+        body: { identifier, password, device_name: "admin-console" },
+        token: "",
+      },
+    );
 
-    token = result.token;
+    /*
+     * Two-factor is on: the password earned a challenge, not a session. It
+     * waits in an httpOnly cookie for five minutes - the same lifetime the
+     * server gives it - while the page asks for the code.
+     */
+    if (result.two_factor_required && result.challenge) {
+      (await cookies()).set(CHALLENGE_COOKIE, result.challenge, {
+        httpOnly: true,
+        sameSite: "strict",
+        path: "/login",
+        secure: process.env.NODE_ENV === "production",
+        maxAge: 300,
+      });
+
+      return { error: null, needsCode: true };
+    }
+
+    token = result.token ?? "";
   } catch (error) {
     if (error instanceof ApiError) {
       // The backend's own sentence: it already separates a wrong password from
@@ -46,6 +68,55 @@ export async function signIn(
     return { error: (await getT())("login.unreachable", { url: API_BASE_URL }) };
   }
 
+  await startSession(token);
+  redirect("/");
+}
+
+/** The second step: a code from the authenticator app, or a recovery code. */
+export async function answerTwoFactor(_state: SignInState, formData: FormData): Promise<SignInState> {
+  const t = await getT();
+  const code = String(formData.get("code") ?? "").trim();
+  const store = await cookies();
+  const challenge = store.get(CHALLENGE_COOKIE)?.value;
+
+  if (!challenge) {
+    redirect("/login?expired=1");
+  }
+
+  if (code === "") {
+    return { error: t("login.enterCode"), needsCode: true };
+  }
+
+  let token: string;
+
+  try {
+    const result = await api<{ token: string }>("/auth/login/two-factor", {
+      method: "POST",
+      body: { challenge, code },
+      token: "",
+    });
+    token = result.token;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      // An expired or exhausted challenge means starting from the password,
+      // on a fresh page so nothing of the old attempt lingers.
+      if (error.code === "UNAUTHENTICATED") {
+        store.delete({ name: CHALLENGE_COOKIE, path: "/login" });
+        redirect("/login?expired=1");
+      }
+      const detail = (error.details.code as string[] | undefined)?.[0];
+      return { error: detail ?? error.message, needsCode: true };
+    }
+
+    return { error: t("login.unreachable", { url: API_BASE_URL }), needsCode: true };
+  }
+
+  store.delete({ name: CHALLENGE_COOKIE, path: "/login" });
+  await startSession(token);
+  redirect("/");
+}
+
+async function startSession(token: string): Promise<void> {
   const store = await cookies();
 
   store.set(SESSION_COOKIE, token, {
@@ -59,8 +130,6 @@ export async function signIn(
     // powers, so an unattended machine stops being signed in sooner.
     maxAge: 60 * 60 * 4,
   });
-
-  redirect("/");
 }
 
 export async function signOut(): Promise<void> {

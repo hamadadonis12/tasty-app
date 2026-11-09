@@ -13,6 +13,7 @@ use App\Http\Api\V1\Admin\PromotionController as AdminPromotionController;
 use App\Http\Api\V1\Admin\RestaurantController as AdminRestaurantController;
 use App\Http\Api\V1\Auth\LoginController;
 use App\Http\Api\V1\Auth\PasswordController;
+use App\Http\Api\V1\Auth\TwoFactorController;
 use App\Http\Api\V1\Customer\AddressController as CustomerAddressController;
 use App\Http\Api\V1\Customer\AuthController as CustomerAuthController;
 use App\Http\Api\V1\Customer\DiscoveryController as CustomerDiscoveryController;
@@ -61,6 +62,11 @@ Route::get('health/ready', HealthController::class)->name('health.ready');
 Route::post('auth/login', [LoginController::class, 'store'])
     ->middleware('throttle:login')
     ->name('auth.login');
+
+// The second step for an account with two-factor turned on.
+Route::post('auth/login/two-factor', [LoginController::class, 'answerTwoFactor'])
+    ->middleware('throttle:login')
+    ->name('auth.login.two-factor');
 
 /*
  * Setting a password: from an invitation an owner or staff member was sent,
@@ -136,6 +142,12 @@ Route::post('payments/webhooks/{provider}', PaymentWebhookController::class)
 Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
     Route::post('auth/logout', [LoginController::class, 'destroy'])->name('auth.logout');
     Route::get('auth/me', [LoginController::class, 'me'])->name('auth.me');
+
+    Route::post('auth/two-factor', [TwoFactorController::class, 'store'])->name('auth.two-factor.store');
+    Route::post('auth/two-factor/confirm', [TwoFactorController::class, 'confirm'])
+        ->middleware('throttle:account-actions')->name('auth.two-factor.confirm');
+    Route::delete('auth/two-factor', [TwoFactorController::class, 'destroy'])
+        ->middleware('throttle:account-actions')->name('auth.two-factor.destroy');
 
     /*
      * The realtime polling fallback.
@@ -358,7 +370,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
      * is simply one holding a narrower set; anyone holding none of them is
      * refused by the first check they reach.
      */
-    Route::prefix('admin')->name('admin.')->group(function (): void {
+    Route::prefix('admin')->name('admin.')->middleware('admin-two-factor')->group(function (): void {
         Route::get('dashboard', AdminDashboardController::class)->name('dashboard');
 
         Route::get('restaurants', [AdminRestaurantController::class, 'index'])->name('restaurants.index');

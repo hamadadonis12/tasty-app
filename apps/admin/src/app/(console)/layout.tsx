@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { SignOutButton } from "@/components/sign-out-button";
@@ -27,6 +28,13 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
 
   const user = await currentUser();
 
+  // Closed until two-factor is on, when the server requires it. The API
+  // refuses these pages regardless; this sends the person where they can fix
+  // it instead of to a wall of errors.
+  if (user?.two_factor_required && !user.two_factor_enabled) {
+    redirect("/security");
+  }
+
   return (
     <div className="min-h-screen">
       <header className="border-b border-black/10 bg-white">
@@ -49,6 +57,9 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
                 {user.name} · {user.role_label}
               </span>
             )}
+            <Link href="/security" className="text-black/70 hover:text-black">
+              {t("security.title")}
+            </Link>
             <LanguageSwitcher />
             <SignOutButton />
           </div>

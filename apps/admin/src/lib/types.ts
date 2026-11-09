@@ -214,4 +214,7 @@ export type AdminUser = {
   role: string;
   role_label: string;
   permissions: string[];
+  two_factor_enabled?: boolean;
+  /** This console is closed to the account until two-factor is on. */
+  two_factor_required?: boolean;
 };

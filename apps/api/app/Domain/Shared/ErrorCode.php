@@ -18,6 +18,7 @@ enum ErrorCode: string
     case AccountSuspended = 'ACCOUNT_SUSPENDED';
     case Forbidden = 'FORBIDDEN';
     case KycNotApproved = 'KYC_NOT_APPROVED';
+    case TwoFactorRequired = 'TWO_FACTOR_REQUIRED';
     case NotFound = 'NOT_FOUND';
     case MethodNotAllowed = 'METHOD_NOT_ALLOWED';
     case ValidationFailed = 'VALIDATION_FAILED';
@@ -58,7 +59,7 @@ enum ErrorCode: string
     {
         return match ($this) {
             self::Unauthenticated, self::SessionExpired, self::AccountSuspended => 401,
-            self::Forbidden, self::KycNotApproved, self::BranchNotAccessible => 403,
+            self::Forbidden, self::KycNotApproved, self::TwoFactorRequired, self::BranchNotAccessible => 403,
             self::NotFound => 404,
             self::MethodNotAllowed => 405,
             self::ValidationFailed,
@@ -102,6 +103,7 @@ enum ErrorCode: string
             self::AccountSuspended => __('This account has been suspended. Contact TastyLife support.'),
             self::Forbidden => __('You do not have access to this.'),
             self::KycNotApproved => __('Your account is still being verified.'),
+            self::TwoFactorRequired => __('Turn on two-factor sign-in to use the admin console.'),
             self::NotFound => __('We could not find that.'),
             self::MethodNotAllowed => __('That action is not available here.'),
             self::ValidationFailed => __('Please check the highlighted fields.'),

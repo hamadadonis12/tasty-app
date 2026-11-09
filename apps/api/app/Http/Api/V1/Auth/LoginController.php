@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Auth;
 
+use App\Application\Accounts\TwoFactor;
 use App\Application\Audit\AuditLogger;
+use App\Domain\Accounts\Role;
 use App\Domain\Shared\ErrorCode;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
@@ -15,7 +17,10 @@ use Illuminate\Support\Facades\Hash;
 
 final class LoginController extends Controller
 {
-    public function __construct(private readonly AuditLogger $audit) {}
+    public function __construct(
+        private readonly AuditLogger $audit,
+        private readonly TwoFactor $twoFactor,
+    ) {}
 
     /**
      * Sign in by email or phone.
@@ -52,16 +57,50 @@ final class LoginController extends Controller
             return ApiResponse::error(ErrorCode::AccountSuspended, ['reason' => $user->suspended_reason]);
         }
 
+        /*
+         * Two-factor: the password alone earns a challenge, not a session.
+         * The credentials are issued by answerTwoFactor() once a code from
+         * the authenticator app, or a recovery code, comes back.
+         */
+        if ($user->hasTwoFactor()) {
+            $this->audit->record('auth.login.two_factor_challenged', $user, $user);
+
+            return ApiResponse::data([
+                'two_factor_required' => true,
+                'challenge' => $this->twoFactor->challenge($user, (string) ($credentials['device_name'] ?? '')),
+            ]);
+        }
+
+        return $this->issue($request, $user, $credentials['device_name'] ?? null);
+    }
+
+    /**
+     * The second step of a two-factor sign-in.
+     */
+    public function answerTwoFactor(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'challenge' => ['required', 'string', 'max:64'],
+            'code' => ['required', 'string', 'max:32'],
+        ]);
+
+        ['user' => $user, 'device' => $device] = $this->twoFactor->answer($validated['challenge'], $validated['code']);
+
+        return $this->issue($request, $user, $device === '' ? null : $device);
+    }
+
+    private function issue(Request $request, User $user, ?string $deviceName): JsonResponse
+    {
         $user->forceFill(['last_login_at' => now()])->save();
         $this->audit->record('auth.login', $user, $user);
 
         $payload = ['user' => $this->profile($user)];
 
-        if (! empty($credentials['device_name'])) {
+        if (! empty($deviceName)) {
             // Driver app: one live token per device. Re-issuing replaces the
             // previous one so a lost handset cannot keep a working credential.
-            $user->tokens()->where('name', $credentials['device_name'])->delete();
-            $payload['token'] = $user->createToken($credentials['device_name'])->plainTextToken;
+            $user->tokens()->where('name', $deviceName)->delete();
+            $payload['token'] = $user->createToken($deviceName)->plainTextToken;
         } elseif ($request->hasSession()) {
             auth('web')->login($user, remember: false);
             // Rotate the id so a session fixed before sign-in cannot be reused.
@@ -110,6 +149,11 @@ final class LoginController extends Controller
             'role' => $user->primaryRole()?->value,
             'role_label' => $user->primaryRole()?->label(),
             'permissions' => $user->getAllPermissions()->pluck('name')->values(),
+            'two_factor_enabled' => $user->hasTwoFactor(),
+            // True when this account may not use the admin console until it
+            // turns two-factor on, so the console can send them to set it up.
+            'two_factor_required' => (bool) config('auth.two_factor.required_for_admins')
+                && $user->hasRole(Role::TastyLifeAdmin->value),
         ];
     }
 }
