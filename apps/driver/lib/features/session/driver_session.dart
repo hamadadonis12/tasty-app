@@ -9,6 +9,7 @@ import '../../domain/models/driver_models.dart';
 import '../../domain/repositories/driver_repository.dart';
 import '../../services/location_service.dart';
 import '../../services/realtime_synchroniser.dart';
+import '../../app/locale_controller.dart';
 
 enum AuthState { unknown, signedOut, signedIn, sessionExpired }
 
@@ -345,7 +346,7 @@ class DriverSession extends ChangeNotifier {
     if (live.length == _offers.length) return;
 
     _offers = live;
-    _banner = 'That offer expired.';
+    _banner = LocaleController.strings().offerExpired;
     notifyListeners();
   }
 

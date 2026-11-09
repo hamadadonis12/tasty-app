@@ -1,3 +1,4 @@
+import 'package:driver/app/locale_controller.dart';
 import 'dart:async';
 
 import 'package:driver/app/app_config.dart';
@@ -26,6 +27,9 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: LocaleController.supported,
+          localizationsDelegates: LocaleController.delegates,
           home: Scaffold(
             body: OfferCountdown(
               expiresAt: now.add(const Duration(seconds: 30)),
@@ -46,6 +50,9 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: LocaleController.supported,
+          localizationsDelegates: LocaleController.delegates,
           home: Scaffold(
             body: OfferCountdown(
               // Already past.
@@ -73,6 +80,9 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: LocaleController.supported,
+          localizationsDelegates: LocaleController.delegates,
           home: Scaffold(
             body: OfferCountdown(expiresAt: expiry, clock: () => now, onExpired: () {}),
           ),

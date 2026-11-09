@@ -1,3 +1,5 @@
+import '../../app/locale_controller.dart';
+
 /// The backend-controlled delivery lifecycle.
 ///
 /// These mirror the API's values exactly. The app renders whichever one the
@@ -76,7 +78,7 @@ class DriverVehicle {
 
   factory DriverVehicle.fromJson(Map<String, dynamic> json) => DriverVehicle(
     type: json['type'] as String? ?? 'moto',
-    label: json['label'] as String? ?? 'Vehicle',
+    label: json['label'] as String? ?? LocaleController.strings().vehicle,
     plate: json['plate'] as String?,
   );
 }
@@ -220,7 +222,7 @@ class DispatchOffer {
           DateTime.tryParse(json['expires_at'] as String? ?? '')?.toUtc() ?? DateTime.now().toUtc(),
       payoutCentimes: json['payout_centimes'] as int? ?? 0,
       pickup: OfferPickup.fromJson(json['pickup'] as Map<String, dynamic>? ?? const {}),
-      dropoffArea: dropoff['area'] as String? ?? 'Customer address',
+      dropoffArea: dropoff['area'] as String? ?? LocaleController.strings().customerAddress,
       dropoffGridDistance: dropoff['grid_distance'] as int?,
       dropoffEtaAt: DateTime.tryParse(dropoff['eta_at'] as String? ?? ''),
       orderReference: order['reference'] as String?,

@@ -5,13 +5,16 @@ import 'package:provider/provider.dart';
 import '../features/earnings/earnings_screen.dart';
 import '../features/session/driver_session.dart';
 import '../features/shell/driver_shell.dart';
+import '../l10n/app_localizations.dart';
 import 'app_config.dart';
+import 'locale_controller.dart';
 
 class DriverApp extends StatefulWidget {
-  const DriverApp({super.key, required this.session, required this.config});
+  const DriverApp({super.key, required this.session, required this.config, required this.locale});
 
   final DriverSession session;
   final AppConfig config;
+  final LocaleController locale;
 
   @override
   State<DriverApp> createState() => _DriverAppState();
@@ -64,14 +67,23 @@ class _DriverAppState extends State<DriverApp> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider<DriverSession>.value(
-      value: widget.session,
-      child: MaterialApp(
-        title: 'TastyLife Driver',
-        theme: TastyTheme.defaultTheme,
-        debugShowCheckedModeBanner: false,
-        home: const DriverShell(),
-        routes: {'/earnings': (_) => const EarningsScreen()},
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider<DriverSession>.value(value: widget.session),
+        ChangeNotifierProvider<LocaleController>.value(value: widget.locale),
+      ],
+      child: ListenableBuilder(
+        listenable: widget.locale,
+        builder: (context, _) => MaterialApp(
+          onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
+          theme: TastyTheme.defaultTheme,
+          debugShowCheckedModeBanner: false,
+          locale: widget.locale.locale,
+          supportedLocales: LocaleController.supported,
+          localizationsDelegates: LocaleController.delegates,
+          home: const DriverShell(),
+          routes: {'/earnings': (_) => const EarningsScreen()},
+        ),
       ),
     );
   }

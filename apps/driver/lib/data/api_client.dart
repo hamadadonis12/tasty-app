@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../app/locale_controller.dart';
+
 import '../core/api_error.dart';
 import '../core/result.dart';
 import 'token_store.dart';
@@ -57,6 +59,9 @@ class ApiClient {
 
     final headers = <String, String>{
       'Accept': 'application/json',
+      // The server answers in the driver's language, so a refused code or an
+      // expired offer reads in the same language as the screen around it.
+      'Accept-Language': LocaleController.current?.languageCode ?? 'fr',
       'Content-Type': 'application/json',
       if (token != null) 'Authorization': 'Bearer $token',
       'Idempotency-Key': ?idempotencyKey,
@@ -72,11 +77,8 @@ class ApiClient {
 
       return _decode(response);
     } on TimeoutException {
-      return const Failure(
-        ApiFailure(
-          code: ApiErrorCode.network,
-          message: 'The connection timed out. Check your signal and try again.',
-        ),
+      return Failure(
+        ApiFailure(code: ApiErrorCode.network, message: LocaleController.strings().networkTimeout),
       );
     } catch (_) {
       /*
@@ -86,8 +88,8 @@ class ApiClient {
        * SocketException, and showing one is how internal detail leaks into a
        * user-facing screen.
        */
-      return const Failure(
-        ApiFailure(code: ApiErrorCode.network, message: 'No connection. We will keep trying.'),
+      return Failure(
+        ApiFailure(code: ApiErrorCode.network, message: LocaleController.strings().networkOffline),
       );
     }
   }
@@ -120,7 +122,7 @@ class ApiClient {
         code: code,
         // The backend writes these for the person reading them; re-wording here
         // would mean maintaining two voices for the same failure.
-        message: error?['message'] as String? ?? 'Something went wrong. Please try again.',
+        message: error?['message'] as String? ?? LocaleController.strings().networkError,
         details: (error?['details'] as Map<String, dynamic>?) ?? const {},
         status: response.statusCode,
       ),

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../domain/models/delivery_models.dart';
 import '../../ui/driver_ui.dart';
 import '../session/driver_session.dart';
+import '../../l10n/app_localizations.dart';
 
 /// Earnings and delivery history.
 ///
@@ -37,6 +38,7 @@ class _EarningsScreenState extends State<EarningsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
     final session = context.watch<DriverSession>();
     final earnings = session.earnings;
 
@@ -45,7 +47,7 @@ class _EarningsScreenState extends State<EarningsScreen> {
       appBar: AppBar(
         backgroundColor: TastyColors.paper,
         elevation: 0,
-        title: const Text('Earnings', style: TextStyle(fontWeight: FontWeight.w700)),
+        title: Text(l.earnings, style: TextStyle(fontWeight: FontWeight.w700)),
       ),
       body: SafeArea(
         child: RefreshIndicator(
@@ -54,9 +56,9 @@ class _EarningsScreenState extends State<EarningsScreen> {
             padding: const EdgeInsets.all(DriverMetrics.pagePadding),
             children: [
               SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(value: 'today', label: Text('Today')),
-                  ButtonSegment(value: 'week', label: Text('This week')),
+                segments: [
+                  ButtonSegment(value: 'today', label: Text(l.today)),
+                  ButtonSegment(value: 'week', label: Text(l.thisWeek)),
                 ],
                 selected: {_period},
                 onSelectionChanged: (selection) {
@@ -76,8 +78,8 @@ class _EarningsScreenState extends State<EarningsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Total earned',
+                    Text(
+                      l.totalEarned,
                       style: TextStyle(fontSize: 12, color: TastyColors.brandMuteSoft),
                     ),
                     const SizedBox(height: 6),
@@ -101,8 +103,8 @@ class _EarningsScreenState extends State<EarningsScreen> {
               const SizedBox(height: 24),
               Semantics(
                 header: true,
-                child: const Text(
-                  'Recent deliveries',
+                child: Text(
+                  l.recentDeliveries,
                   style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
                 ),
               ),
@@ -114,10 +116,10 @@ class _EarningsScreenState extends State<EarningsScreen> {
                   child: Center(child: CircularProgressIndicator()),
                 )
               else if (session.history.isEmpty)
-                const DriverPlaceholder(
+                DriverPlaceholder(
                   icon: Icons.inbox_outlined,
-                  title: 'No deliveries yet',
-                  body: 'Completed deliveries will appear here.',
+                  title: l.noDeliveriesYet,
+                  body: l.completedDeliveriesAppear,
                 )
               else
                 for (final entry in session.history) _HistoryTile(entry: entry),
@@ -138,8 +140,7 @@ class _HistoryTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       label:
-          '${entry.restaurant}, ${entry.stageLabel}'
-          '${entry.payoutCentimes != null ? ', ${formatCdf(entry.payoutCentimes!)}' : ''}',
+          '${entry.restaurant}, ${entry.stageLabel}${entry.payoutCentimes != null ? ', ${formatCdf(entry.payoutCentimes!)}' : ''}',
       excludeSemantics: true,
       child: Container(
         margin: const EdgeInsets.only(bottom: 10),

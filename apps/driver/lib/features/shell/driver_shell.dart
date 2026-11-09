@@ -9,6 +9,7 @@ import '../dashboard/dashboard_screen.dart';
 import '../delivery/delivery_screen.dart';
 import '../offers/offer_screen.dart';
 import '../session/driver_session.dart';
+import '../../l10n/app_localizations.dart';
 
 /// Chooses the screen from the state the server reported.
 ///
@@ -72,6 +73,7 @@ class _SessionExpired extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
     final session = context.watch<DriverSession>();
 
     return Scaffold(
@@ -79,13 +81,13 @@ class _SessionExpired extends StatelessWidget {
       body: SafeArea(
         child: DriverPlaceholder(
           icon: Icons.lock_outline,
-          title: 'Your session has ended',
-          body: session.banner ?? 'Please sign in again to continue.',
+          title: l.sessionEnded,
+          body: session.banner ?? l.signInAgain,
           action: SizedBox(
             width: 220,
             child: DriverPrimaryAction(
               key: const Key('session-expired-signin'),
-              label: 'Sign in',
+              label: l.signIn,
               onPressed: session.signOut,
             ),
           ),

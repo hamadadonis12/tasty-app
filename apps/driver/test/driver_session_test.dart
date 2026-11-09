@@ -1,16 +1,27 @@
 import 'package:driver/app/app_config.dart';
+import 'package:driver/app/locale_controller.dart';
 import 'package:driver/core/api_error.dart';
 import 'package:driver/core/result.dart';
 import 'package:driver/domain/models/delivery_models.dart';
 import 'package:driver/domain/models/driver_models.dart';
 import 'package:driver/features/session/driver_session.dart';
 import 'package:driver/services/location_service.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_repository.dart';
 import 'support/fixtures.dart';
 
 void main() {
+  // Messages the session writes itself follow the chosen language; these
+  // tests read them in English.
+  setUpAll(
+    () => LocaleController(
+      store: MemoryLanguageStore('en'),
+      initial: const Locale('en'),
+    ),
+  );
+
   late FakeDriverRepository repository;
   late DriverSession session;
   late FakeLocationService location;
@@ -54,7 +65,10 @@ void main() {
 
     test('no usable token lands on sign-in rather than an error', () async {
       repository.profileResult = const Failure(
-        ApiFailure(code: ApiErrorCode.unauthenticated, message: 'Please sign in to continue.'),
+        ApiFailure(
+          code: ApiErrorCode.unauthenticated,
+          message: 'Please sign in to continue.',
+        ),
       );
 
       await session.restore();
@@ -65,23 +79,26 @@ void main() {
       expect(session.banner, isNull);
     });
 
-    test('restoring refetches the authoritative state, not just the profile', () async {
-      repository.profileResult = Success(profileFixture());
-      repository.activityResult = Success(
-        activityFixture(
-          stage: 'toRestaurant',
-          delivery: deliveryFixture(stage: 'toRestaurant'),
-        ),
-      );
+    test(
+      'restoring refetches the authoritative state, not just the profile',
+      () async {
+        repository.profileResult = Success(profileFixture());
+        repository.activityResult = Success(
+          activityFixture(
+            stage: 'toRestaurant',
+            delivery: deliveryFixture(stage: 'toRestaurant'),
+          ),
+        );
 
-      await session.restore();
+        await session.restore();
 
-      // An app reopened mid-delivery must come back to the delivery, not to an
-      // availability toggle.
-      expect(session.stage, DeliveryStage.toRestaurant);
-      expect(session.delivery, isNotNull);
-      expect(repository.calls, contains('activity'));
-    });
+        // An app reopened mid-delivery must come back to the delivery, not to an
+        // availability toggle.
+        expect(session.stage, DeliveryStage.toRestaurant);
+        expect(session.delivery, isNotNull);
+        expect(repository.calls, contains('activity'));
+      },
+    );
   });
 
   group('sign in and out', () {
@@ -89,7 +106,10 @@ void main() {
       repository.loginResult = Success(profileFixture());
       repository.profileResult = Success(profileFixture());
 
-      final ok = await session.signIn(identifier: '+243900000001', password: 'secret');
+      final ok = await session.signIn(
+        identifier: '+243900000001',
+        password: 'secret',
+      );
 
       expect(ok, isTrue);
       expect(session.authState, AuthState.signedIn);
@@ -110,9 +130,13 @@ void main() {
 
       await fresh.signIn(identifier: '+243900000001', password: 'secret');
 
-      final before = repository.calls.where((c) => c.startsWith('location:')).length;
+      final before = repository.calls
+          .where((c) => c.startsWith('location:'))
+          .length;
       await Future<void>.delayed(const Duration(milliseconds: 80));
-      final after = repository.calls.where((c) => c.startsWith('location:')).length;
+      final after = repository.calls
+          .where((c) => c.startsWith('location:'))
+          .length;
 
       // Restore and sign-in are two ways into the same state, and the heartbeat
       // was only wired to one of them - so a driver who signed in fresh went
@@ -123,21 +147,24 @@ void main() {
       await fresh.setOnline(false);
     });
 
-    test('a refused sign-in shows the backend message and stays signed out', () async {
-      repository.loginResult = const Failure(
-        ApiFailure(
-          code: ApiErrorCode.unauthenticated,
-          message: 'Those details do not match our records.',
-        ),
-      );
+    test(
+      'a refused sign-in shows the backend message and stays signed out',
+      () async {
+        repository.loginResult = const Failure(
+          ApiFailure(
+            code: ApiErrorCode.unauthenticated,
+            message: 'Those details do not match our records.',
+          ),
+        );
 
-      final ok = await session.signIn(identifier: 'wrong', password: 'wrong');
+        final ok = await session.signIn(identifier: 'wrong', password: 'wrong');
 
-      expect(ok, isFalse);
-      expect(session.authState, isNot(AuthState.signedIn));
-      // The server's wording, not a second version invented here.
-      expect(session.banner, 'Those details do not match our records.');
-    });
+        expect(ok, isFalse);
+        expect(session.authState, isNot(AuthState.signedIn));
+        // The server's wording, not a second version invented here.
+        expect(session.banner, 'Those details do not match our records.');
+      },
+    );
 
     test('signing out clears everything the driver was looking at', () async {
       repository.profileResult = Success(profileFixture());
@@ -158,7 +185,8 @@ void main() {
       repository.advanceResult = const Failure(
         ApiFailure(
           code: ApiErrorCode.accountSuspended,
-          message: 'This account has been suspended. Contact TastyLife support.',
+          message:
+              'This account has been suspended. Contact TastyLife support.',
         ),
       );
       repository.activityResult = Success(
@@ -175,7 +203,9 @@ void main() {
 
   group('kyc', () {
     test('an unapproved driver cannot work', () async {
-      repository.profileResult = Success(profileFixture(kyc: 'pending', online: false));
+      repository.profileResult = Success(
+        profileFixture(kyc: 'pending', online: false),
+      );
 
       await session.restore();
 
@@ -202,7 +232,9 @@ void main() {
 
       await session.setOnline(true);
 
-      final locationIndex = repository.calls.indexWhere((c) => c.startsWith('location:'));
+      final locationIndex = repository.calls.indexWhere(
+        (c) => c.startsWith('location:'),
+      );
       final availabilityIndex = repository.calls.indexOf('availability:true');
 
       // Otherwise the driver is marked available with a stale fix and is
@@ -237,11 +269,15 @@ void main() {
       await heartbeat.restore();
       await heartbeat.setOnline(true);
 
-      final before = repository.calls.where((c) => c.startsWith('location:')).length;
+      final before = repository.calls
+          .where((c) => c.startsWith('location:'))
+          .length;
 
       await Future<void>.delayed(const Duration(milliseconds: 80));
 
-      final after = repository.calls.where((c) => c.startsWith('location:')).length;
+      final after = repository.calls
+          .where((c) => c.startsWith('location:'))
+          .length;
 
       /*
        * Found by running the app, not by a unit test.
@@ -276,26 +312,34 @@ void main() {
       repository.profileResult = Success(profileFixture(online: false));
       await heartbeat.setOnline(false);
 
-      final afterOffline = repository.calls.where((c) => c.startsWith('location:')).length;
+      final afterOffline = repository.calls
+          .where((c) => c.startsWith('location:'))
+          .length;
       await Future<void>.delayed(const Duration(milliseconds: 80));
 
       // Collecting a position from someone who is off shift would be tracking
       // them for no operational reason.
-      expect(repository.calls.where((c) => c.startsWith('location:')).length, afterOffline);
-    });
-
-    test('a refusal leaves the driver where the server says they are', () async {
-      repository.profileResult = const Failure(
-        ApiFailure(
-          code: ApiErrorCode.kycNotApproved,
-          message: 'Your account is still being verified.',
-        ),
+      expect(
+        repository.calls.where((c) => c.startsWith('location:')).length,
+        afterOffline,
       );
-
-      await session.setOnline(true);
-
-      expect(session.banner, 'Your account is still being verified.');
     });
+
+    test(
+      'a refusal leaves the driver where the server says they are',
+      () async {
+        repository.profileResult = const Failure(
+          ApiFailure(
+            code: ApiErrorCode.kycNotApproved,
+            message: 'Your account is still being verified.',
+          ),
+        );
+
+        await session.setOnline(true);
+
+        expect(session.banner, 'Your account is still being verified.');
+      },
+    );
   });
 
   group('offers', () {
@@ -323,7 +367,10 @@ void main() {
       expect(remaining.inSeconds, closeTo(30, 2));
       expect(offer.hasExpired(DateTime.now().toUtc()), isFalse);
       // The phone cannot move it: there is no setter, and the value is final.
-      expect(offer.hasExpired(offer.expiresAt.add(const Duration(seconds: 1))), isTrue);
+      expect(
+        offer.hasExpired(offer.expiresAt.add(const Duration(seconds: 1))),
+        isTrue,
+      );
     });
 
     test('accepting assigns the delivery from the response', () async {
@@ -363,7 +410,10 @@ void main() {
       final offer = session.pendingOffer!;
 
       // Both started before either completes - a genuine double tap.
-      await Future.wait([session.acceptOffer(offer), session.acceptOffer(offer)]);
+      await Future.wait([
+        session.acceptOffer(offer),
+        session.acceptOffer(offer),
+      ]);
 
       expect(
         repository.calls.where((c) => c.startsWith('accept:')),
@@ -372,36 +422,42 @@ void main() {
       );
     });
 
-    test('losing the race returns the driver to idle with the reason', () async {
-      repository.offersResult = Success([offerFixture()]);
-      await session.refreshOffers();
+    test(
+      'losing the race returns the driver to idle with the reason',
+      () async {
+        repository.offersResult = Success([offerFixture()]);
+        await session.refreshOffers();
 
-      repository.acceptResult = const Failure(
-        ApiFailure(
-          code: ApiErrorCode.offerTakenByAnotherDriver,
-          message: 'Another driver took this order.',
-        ),
-      );
-      repository.activityResult = Success(activityFixture(stage: 'idle'));
-      // The server would no longer be offering it, and the refresh is the
-      // point: the app asks rather than assuming.
-      repository.offersResult = const Success(<DispatchOffer>[]);
+        repository.acceptResult = const Failure(
+          ApiFailure(
+            code: ApiErrorCode.offerTakenByAnotherDriver,
+            message: 'Another driver took this order.',
+          ),
+        );
+        repository.activityResult = Success(activityFixture(stage: 'idle'));
+        // The server would no longer be offering it, and the refresh is the
+        // point: the app asks rather than assuming.
+        repository.offersResult = const Success(<DispatchOffer>[]);
 
-      final ok = await session.acceptOffer(session.pendingOffer!);
+        final ok = await session.acceptOffer(session.pendingOffer!);
 
-      expect(ok, isFalse);
-      expect(session.banner, 'Another driver took this order.');
-      // The card goes away rather than sitting there un-acceptable.
-      expect(session.offers, isEmpty);
-      expect(session.delivery, isNull);
-    });
+        expect(ok, isFalse);
+        expect(session.banner, 'Another driver took this order.');
+        // The card goes away rather than sitting there un-acceptable.
+        expect(session.offers, isEmpty);
+        expect(session.delivery, isNull);
+      },
+    );
 
     test('an expired offer is refused and cleared', () async {
       repository.offersResult = Success([offerFixture()]);
       await session.refreshOffers();
 
       repository.acceptResult = const Failure(
-        ApiFailure(code: ApiErrorCode.offerExpired, message: 'This offer has expired.'),
+        ApiFailure(
+          code: ApiErrorCode.offerExpired,
+          message: 'This offer has expired.',
+        ),
       );
       repository.offersResult = const Success(<DispatchOffer>[]);
 
@@ -429,22 +485,28 @@ void main() {
       expect(session.delivery, isNull);
     });
 
-    test('accepting with no connection fails without assigning anything', () async {
-      repository.offersResult = Success([offerFixture()]);
-      await session.refreshOffers();
+    test(
+      'accepting with no connection fails without assigning anything',
+      () async {
+        repository.offersResult = Success([offerFixture()]);
+        await session.refreshOffers();
 
-      repository.acceptResult = const Failure(
-        ApiFailure(code: ApiErrorCode.network, message: 'No connection. We will keep trying.'),
-      );
+        repository.acceptResult = const Failure(
+          ApiFailure(
+            code: ApiErrorCode.network,
+            message: 'No connection. We will keep trying.',
+          ),
+        );
 
-      final ok = await session.acceptOffer(session.pendingOffer!);
+        final ok = await session.acceptOffer(session.pendingOffer!);
 
-      expect(ok, isFalse);
-      // Crucially the offer is *kept*: a dropped connection is not the offer
-      // being taken, and the driver may still get it when signal returns.
-      expect(session.offers, hasLength(1));
-      expect(session.delivery, isNull);
-    });
+        expect(ok, isFalse);
+        // Crucially the offer is *kept*: a dropped connection is not the offer
+        // being taken, and the driver may still get it when signal returns.
+        expect(session.offers, hasLength(1));
+        expect(session.delivery, isNull);
+      },
+    );
 
     test('declining removes the offer', () async {
       repository.offersResult = Success([offerFixture()]);
@@ -459,7 +521,9 @@ void main() {
     });
 
     test('an offer past its deadline is dropped locally', () async {
-      repository.offersResult = Success([offerFixture(expiresIn: const Duration(seconds: -1))]);
+      repository.offersResult = Success([
+        offerFixture(expiresIn: const Duration(seconds: -1)),
+      ]);
       await session.refreshOffers();
 
       session.dropExpiredOffers();
@@ -491,46 +555,61 @@ void main() {
       ];
 
       for (final (from, to) in path) {
-        repository.advanceResult = Success(deliveryFixture(stage: to.wireValue));
+        repository.advanceResult = Success(
+          deliveryFixture(stage: to.wireValue),
+        );
 
         final ok = await session.advance(to);
 
-        expect(ok, isTrue, reason: 'Could not advance from $from to ${to.wireValue}');
+        expect(
+          ok,
+          isTrue,
+          reason: 'Could not advance from $from to ${to.wireValue}',
+        );
         expect(session.stage, to);
       }
     });
 
-    test('the backend refusing an illegal move leaves the stage alone', () async {
-      repository.advanceResult = const Failure(
-        ApiFailure(
-          code: ApiErrorCode.invalidStageTransition,
-          message: 'That step is not available yet.',
-          details: {
-            'from': 'assigned',
-            'to': 'arrived',
-            'allowed': ['toRestaurant'],
-          },
-        ),
-      );
+    test(
+      'the backend refusing an illegal move leaves the stage alone',
+      () async {
+        repository.advanceResult = const Failure(
+          ApiFailure(
+            code: ApiErrorCode.invalidStageTransition,
+            message: 'That step is not available yet.',
+            details: {
+              'from': 'assigned',
+              'to': 'arrived',
+              'allowed': ['toRestaurant'],
+            },
+          ),
+        );
 
-      final ok = await session.advance(DeliveryStage.arrived);
+        final ok = await session.advance(DeliveryStage.arrived);
 
-      expect(ok, isFalse);
-      expect(session.banner, 'That step is not available yet.');
-      // And the app re-reads rather than guessing what the truth now is.
-      expect(repository.calls.where((c) => c == 'activity').length, greaterThan(1));
-    });
+        expect(ok, isFalse);
+        expect(session.banner, 'That step is not available yet.');
+        // And the app re-reads rather than guessing what the truth now is.
+        expect(
+          repository.calls.where((c) => c == 'activity').length,
+          greaterThan(1),
+        );
+      },
+    );
 
-    test('the customer address appears only once the order is collected', () async {
-      expect(session.delivery!.dropoff, isNull);
-      expect(session.delivery!.dropoffArea, 'Kintambo');
+    test(
+      'the customer address appears only once the order is collected',
+      () async {
+        expect(session.delivery!.dropoff, isNull);
+        expect(session.delivery!.dropoffArea, 'Kintambo');
 
-      repository.advanceResult = Success(deliveryFixture(stage: 'pickedUp'));
-      await session.advance(DeliveryStage.pickedUp);
+        repository.advanceResult = Success(deliveryFixture(stage: 'pickedUp'));
+        await session.advance(DeliveryStage.pickedUp);
 
-      expect(session.delivery!.dropoff, isNotNull);
-      expect(session.delivery!.dropoff!.address, contains('Kintambo'));
-    });
+        expect(session.delivery!.dropoff, isNotNull);
+        expect(session.delivery!.dropoff!.address, contains('Kintambo'));
+      },
+    );
 
     test('an administrator cancelling is picked up on refresh', () async {
       repository.activityResult = Success(activityFixture(stage: 'idle'));
@@ -544,7 +623,9 @@ void main() {
     });
 
     test('a reassignment shows as no active delivery', () async {
-      repository.activityResult = Success(activityFixture(stage: 'idle', delivery: null));
+      repository.activityResult = Success(
+        activityFixture(stage: 'idle', delivery: null),
+      );
 
       await session.reconnect();
 
@@ -578,7 +659,12 @@ void main() {
     test('completion refreshes earnings from the ledger', () async {
       repository.handoverResult = Success(deliveryFixture(stage: 'delivered'));
       repository.earningsResult = const Success(
-        EarningsSummary(period: 'today', totalCentimes: 250000, deliveryCount: 1, entries: []),
+        EarningsSummary(
+          period: 'today',
+          totalCentimes: 250000,
+          deliveryCount: 1,
+          entries: [],
+        ),
       );
 
       await session.submitHandoverCode('4821');
@@ -590,22 +676,25 @@ void main() {
       expect(session.earnings?.deliveryCount, 1);
     });
 
-    test('a wrong code reports the attempts left and does not complete', () async {
-      repository.handoverResult = const Failure(
-        ApiFailure(
-          code: ApiErrorCode.handoverCodeInvalid,
-          message: 'That code is not correct.',
-          details: {'attempts_remaining': 4},
-        ),
-      );
+    test(
+      'a wrong code reports the attempts left and does not complete',
+      () async {
+        repository.handoverResult = const Failure(
+          ApiFailure(
+            code: ApiErrorCode.handoverCodeInvalid,
+            message: 'That code is not correct.',
+            details: {'attempts_remaining': 4},
+          ),
+        );
 
-      final ok = await session.submitHandoverCode('0000');
+        final ok = await session.submitHandoverCode('0000');
 
-      expect(ok, isFalse);
-      expect(session.banner, 'That code is not correct.');
-      expect(session.lastFailure?.attemptsRemaining, 4);
-      expect(session.stage, DeliveryStage.arrived);
-    });
+        expect(ok, isFalse);
+        expect(session.banner, 'That code is not correct.');
+        expect(session.lastFailure?.attemptsRemaining, 4);
+        expect(session.stage, DeliveryStage.arrived);
+      },
+    );
 
     test('a locked delivery refuses and re-reads the state', () async {
       repository.handoverResult = const Failure(
@@ -617,7 +706,11 @@ void main() {
       repository.activityResult = Success(
         activityFixture(
           stage: 'arrived',
-          delivery: deliveryFixture(stage: 'arrived', attemptsRemaining: 0, locked: true),
+          delivery: deliveryFixture(
+            stage: 'arrived',
+            attemptsRemaining: 0,
+            locked: true,
+          ),
         ),
       );
 
@@ -647,7 +740,12 @@ void main() {
 
     test('earnings come from the backend ledger', () async {
       repository.earningsResult = const Success(
-        EarningsSummary(period: 'today', totalCentimes: 470000, deliveryCount: 2, entries: []),
+        EarningsSummary(
+          period: 'today',
+          totalCentimes: 470000,
+          deliveryCount: 2,
+          entries: [],
+        ),
       );
 
       await session.refreshEarnings();

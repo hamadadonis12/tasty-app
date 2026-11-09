@@ -5,6 +5,7 @@ import '../domain/models/driver_models.dart';
 import '../domain/repositories/driver_repository.dart';
 import 'api_client.dart';
 import 'token_store.dart';
+import '../app/locale_controller.dart';
 
 /// The repository, over /api/v1.
 ///
@@ -43,10 +44,10 @@ class ApiDriverRepository implements DriverRepository {
     final token = data['token'] as String?;
 
     if (token == null) {
-      return const Failure<DriverProfile>(
+      return Failure<DriverProfile>(
         ApiFailure(
           code: ApiErrorCode.serverError,
-          message: 'Sign-in did not return a session. Please try again.',
+          message: LocaleController.strings().signInNoSession,
         ),
       );
     }

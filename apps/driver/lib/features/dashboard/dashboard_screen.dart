@@ -7,6 +7,8 @@ import '../../services/location_service.dart';
 import '../../services/realtime_synchroniser.dart';
 import '../../ui/driver_ui.dart';
 import '../session/driver_session.dart';
+import '../../l10n/app_localizations.dart';
+import '../../app/locale_controller.dart';
 
 /// The screen a driver sees when they are not on a delivery.
 ///
@@ -19,6 +21,7 @@ class DriverDashboardScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
     final session = context.watch<DriverSession>();
     final profile = session.profile;
 
@@ -27,10 +30,11 @@ class DriverDashboardScreen extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: TastyColors.paper,
         elevation: 0,
-        title: const Text('TastyLife Driver', style: TextStyle(fontWeight: FontWeight.w700)),
+        title: Text(l.appTitle, style: const TextStyle(fontWeight: FontWeight.w700)),
         actions: [
+          const _LanguageMenu(),
           IconButton(
-            tooltip: 'Earnings',
+            tooltip: l.earnings,
             constraints: const BoxConstraints(
               minWidth: DriverMetrics.minTouchTarget,
               minHeight: DriverMetrics.minTouchTarget,
@@ -39,7 +43,7 @@ class DriverDashboardScreen extends StatelessWidget {
             onPressed: () => Navigator.of(context).pushNamed('/earnings'),
           ),
           IconButton(
-            tooltip: 'Sign out',
+            tooltip: l.signOut,
             constraints: const BoxConstraints(
               minWidth: DriverMetrics.minTouchTarget,
               minHeight: DriverMetrics.minTouchTarget,
@@ -57,12 +61,7 @@ class DriverDashboardScreen extends StatelessWidget {
             children: [
               if (session.syncStatus == SyncStatus.retrying ||
                   session.syncStatus == SyncStatus.offline) ...[
-                const DriverBanner(
-                  message:
-                      'You are offline. We will keep trying, and refresh everything '
-                      'from the server as soon as you are back.',
-                  tone: BannerTone.warning,
-                ),
+                DriverBanner(message: l.offlineBanner, tone: BannerTone.warning),
                 const SizedBox(height: 16),
               ],
 
@@ -96,10 +95,11 @@ class _Greeting extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
     return Semantics(
       header: true,
       child: Text(
-        name.isEmpty ? 'Welcome' : 'Hello, ${name.split(' ').first}',
+        name.isEmpty ? l.welcome : l.hello(name.split(' ').first),
         style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, height: 1.2),
       ),
     );
@@ -118,6 +118,7 @@ class _KycBlocked extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
     final pending = profile.kycStatus == KycStatus.pending;
 
     return Container(
@@ -141,7 +142,7 @@ class _KycBlocked extends StatelessWidget {
                 child: Semantics(
                   header: true,
                   child: Text(
-                    pending ? 'Verification in progress' : 'Account on hold',
+                    pending ? l.verificationInProgress : l.accountOnHold,
                     style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
                   ),
                 ),
@@ -151,10 +152,7 @@ class _KycBlocked extends StatelessWidget {
           const SizedBox(height: 10),
           Text(profile.kycMessage, style: const TextStyle(height: 1.4)),
           const SizedBox(height: 14),
-          const Text(
-            'You cannot go online until this is resolved.',
-            style: TextStyle(fontSize: 12, color: TastyColors.brandMute),
-          ),
+          Text(l.cannotGoOnline, style: TextStyle(fontSize: 12, color: TastyColors.brandMute)),
         ],
       ),
     );
@@ -168,6 +166,7 @@ class _AvailabilityCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
     final online = session.isOnline;
 
     return Container(
@@ -194,7 +193,7 @@ class _AvailabilityCard extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  online ? 'Online — waiting for an order' : 'Offline',
+                  online ? l.statusOnlineWaiting : l.statusOffline,
                   style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
                 ),
               ),
@@ -202,15 +201,13 @@ class _AvailabilityCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            online
-                ? 'You will be offered orders near you. Keep the app open.'
-                : 'Go online to start receiving orders.',
+            online ? l.onlineHint : l.offlineHint,
             style: const TextStyle(color: TastyColors.brandMute, height: 1.4),
           ),
           const SizedBox(height: 18),
           DriverPrimaryAction(
             key: const Key('availability-toggle'),
-            label: online ? 'Go offline' : 'Go online',
+            label: online ? l.goOffline : l.goOnline,
             icon: online ? Icons.pause_circle_outline : Icons.play_circle_outline,
             busy: session.isBusy,
             onPressed: () => session.setOnline(!online),
@@ -233,41 +230,42 @@ class _LocationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
     final reading = session.location;
     final serverSaysFresh = session.hasFreshLocation;
 
     final (icon, title, body, tone) = switch (reading?.availability) {
       LocationAvailability.permissionDenied => (
         Icons.location_disabled,
-        'Location permission needed',
-        'TastyLife needs your location to offer you nearby orders.',
+        l.locationPermissionNeeded,
+        l.locationPermissionNeededDetail,
         BannerTone.warning,
       ),
       LocationAvailability.permissionDeniedForever => (
         Icons.location_disabled,
-        'Location permission blocked',
-        'Open Settings and allow location for TastyLife Driver.',
+        l.locationBlocked,
+        l.locationBlockedDetail,
         BannerTone.error,
       ),
       LocationAvailability.serviceDisabled => (
         Icons.gps_off,
-        'Location is switched off',
-        'Turn on location services to receive orders.',
+        l.locationOff,
+        l.locationOffDetail,
         BannerTone.error,
       ),
       LocationAvailability.unavailable => (
         Icons.location_searching,
-        'Looking for your location',
-        'We could not get a position. Move somewhere with a clearer view of the sky.',
+        l.locationSearching,
+        l.locationSearchingDetail,
         BannerTone.warning,
       ),
       _ when !serverSaysFresh => (
         Icons.location_searching,
-        'Location is out of date',
-        'Your last position is too old to receive orders. Refresh to send a new one.',
+        l.locationStale,
+        l.locationStaleDetail,
         BannerTone.warning,
       ),
-      _ => (Icons.my_location, 'Location is up to date', '', BannerTone.info),
+      _ => (Icons.my_location, l.locationFresh, '', BannerTone.info),
     };
 
     final needsAttention = tone != BannerTone.info;
@@ -318,20 +316,47 @@ class _LocationCard extends StatelessWidget {
            */
           if (session.isUsingSimulatedLocation) ...[
             const SizedBox(height: 12),
-            const SimulatedEstimateNote(
-              detail: 'Development build: using a fixed Kinshasa location, not this device.',
-            ),
+            SimulatedEstimateNote(detail: l.simulatedLocation),
           ],
 
           if (needsAttention) ...[
             const SizedBox(height: 14),
             DriverSecondaryAction(
-              label: 'Refresh location',
+              label: l.refreshLocation,
               onPressed: session.isBusy ? null : session.updateLocation,
             ),
           ],
         ],
       ),
+    );
+  }
+}
+
+/// The three languages, each named in itself.
+///
+/// The choice is stored on the phone and sent with every request, so the
+/// server's own messages follow it too.
+class _LanguageMenu extends StatelessWidget {
+  const _LanguageMenu();
+
+  @override
+  Widget build(BuildContext context) {
+    final locale = context.watch<LocaleController>();
+
+    return PopupMenuButton<Locale>(
+      key: const Key('language-menu'),
+      tooltip: AppLocalizations.of(context).language,
+      icon: const Icon(Icons.translate),
+      initialValue: locale.locale,
+      onSelected: locale.choose,
+      itemBuilder: (context) => [
+        for (final option in LocaleController.supported)
+          CheckedPopupMenuItem<Locale>(
+            value: option,
+            checked: option == locale.locale,
+            child: Text(LocaleController.nativeName(option)),
+          ),
+      ],
     );
   }
 }

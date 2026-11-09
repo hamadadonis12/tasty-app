@@ -9,6 +9,7 @@ import '../../services/realtime_synchroniser.dart';
 import '../../ui/driver_ui.dart';
 import '../handover/handover_sheet.dart';
 import '../session/driver_session.dart';
+import '../../l10n/app_localizations.dart';
 
 /// The active delivery.
 ///
@@ -31,6 +32,7 @@ class DeliveryScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
     final session = context.watch<DriverSession>();
 
     // Navigation sits beside the address it opens, inside the scrolling list:
@@ -49,7 +51,7 @@ class DeliveryScreen extends StatelessWidget {
           elevation: 0,
           automaticallyImplyLeading: false,
           title: Text(
-            delivery.orderReference ?? 'Delivery',
+            delivery.orderReference ?? l.delivery,
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
         ),
@@ -62,12 +64,7 @@ class DeliveryScreen extends StatelessWidget {
                   children: [
                     if (session.syncStatus == SyncStatus.retrying ||
                         session.syncStatus == SyncStatus.offline) ...[
-                      const DriverBanner(
-                        message:
-                            'You are offline. Your delivery is safe — we will refresh it '
-                            'from the server when you reconnect.',
-                        tone: BannerTone.warning,
-                      ),
+                      DriverBanner(message: l.offlineDeliverySafe, tone: BannerTone.warning),
                       const SizedBox(height: 14),
                     ],
 
@@ -84,23 +81,23 @@ class DeliveryScreen extends StatelessWidget {
                     const SizedBox(height: 18),
 
                     _Card(
-                      title: 'Pick up',
+                      title: l.pickUp,
                       children: [
                         DriverDetailRow(
                           icon: Icons.storefront_outlined,
-                          label: 'Restaurant',
+                          label: l.restaurant,
                           value: '${delivery.pickup.title} — ${delivery.pickup.subtitle}',
                         ),
                         if (delivery.pickup.address != null)
                           DriverDetailRow(
                             icon: Icons.place_outlined,
-                            label: 'Address',
+                            label: l.address,
                             value: delivery.pickup.address!,
                           ),
                         if (delivery.pickupEtaAt != null) ...[
                           DriverDetailRow(
                             icon: Icons.schedule,
-                            label: 'Estimated arrival',
+                            label: l.estimatedArrival,
                             value: _formatTime(delivery.pickupEtaAt!),
                           ),
                           const SizedBox(height: 4),
@@ -125,13 +122,13 @@ class DeliveryScreen extends StatelessWidget {
                     if (delivery.orderLines.isNotEmpty) ...[
                       const SizedBox(height: 14),
                       _Card(
-                        title: 'Order',
+                        title: l.order,
                         children: [
                           for (final line in delivery.orderLines)
                             DriverDetailRow(
                               icon: Icons.check_box_outline_blank,
                               label: '${line.quantity} × ${line.name}',
-                              value: line.notes ?? 'No special instructions',
+                              value: line.notes ?? l.noInstructions,
                             ),
                         ],
                       ),
@@ -139,11 +136,11 @@ class DeliveryScreen extends StatelessWidget {
 
                     const SizedBox(height: 14),
                     _Card(
-                      title: 'You earn',
+                      title: l.youEarn,
                       children: [
                         DriverDetailRow(
                           icon: Icons.payments_outlined,
-                          label: 'On completion',
+                          label: l.onCompletion,
                           value: formatCdf(delivery.payoutCentimes),
                         ),
                       ],
@@ -175,6 +172,7 @@ class _StageHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
     return Semantics(
       header: true,
       liveRegion: true,
@@ -185,10 +183,7 @@ class _StageHeader extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Current step',
-              style: TextStyle(fontSize: 12, color: TastyColors.brandMuteSoft),
-            ),
+            Text(l.currentStep, style: TextStyle(fontSize: 12, color: TastyColors.brandMuteSoft)),
             const SizedBox(height: 6),
             Text(
               // The server's label, so the app and the operations console
@@ -220,20 +215,21 @@ class _DropoffCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
     final dropoff = delivery.dropoff;
 
     if (dropoff == null) {
       return _Card(
-        title: 'Deliver to',
+        title: l.deliverTo,
         children: [
           DriverDetailRow(
             icon: Icons.map_outlined,
-            label: 'Area',
-            value: delivery.dropoffArea ?? 'Customer address',
+            label: l.area,
+            value: delivery.dropoffArea ?? l.customerAddress,
           ),
           const SizedBox(height: 6),
-          const Text(
-            'The full address appears once you have collected the order.',
+          Text(
+            l.fullAddressLater,
             style: TextStyle(fontSize: 12, color: TastyColors.brandMute, height: 1.35),
           ),
         ],
@@ -241,20 +237,20 @@ class _DropoffCard extends StatelessWidget {
     }
 
     return _Card(
-      title: 'Deliver to',
+      title: l.deliverTo,
       children: [
-        DriverDetailRow(icon: Icons.person_outline, label: 'Customer', value: dropoff.title),
-        DriverDetailRow(icon: Icons.place_outlined, label: 'Address', value: dropoff.address ?? ''),
+        DriverDetailRow(icon: Icons.person_outline, label: l.customer, value: dropoff.title),
+        DriverDetailRow(icon: Icons.place_outlined, label: l.address, value: dropoff.address ?? ''),
         if (dropoff.instructions != null && dropoff.instructions!.isNotEmpty)
           DriverDetailRow(
             icon: Icons.sticky_note_2_outlined,
-            label: 'Instructions',
+            label: l.instructions,
             value: dropoff.instructions!,
           ),
         if (delivery.dropoffEtaAt != null) ...[
           DriverDetailRow(
             icon: Icons.schedule,
-            label: 'Estimated arrival',
+            label: l.estimatedArrival,
             value: DeliveryScreen._formatTime(delivery.dropoffEtaAt!),
           ),
           const SizedBox(height: 4),
@@ -280,6 +276,7 @@ class _StageAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
     final stage = delivery.stage;
     final next = delivery.nextStage;
     final label = delivery.primaryAction;
@@ -289,7 +286,7 @@ class _StageAction extends StatelessWidget {
     if (stage == DeliveryStage.arrived || stage == DeliveryStage.handover) {
       action = DriverPrimaryAction(
         key: const Key('delivery-handover'),
-        label: 'Enter the customer code',
+        label: l.enterCustomerCode,
         icon: Icons.pin_outlined,
         busy: session.isBusy,
         onPressed: delivery.handover.locked || session.isBusy
@@ -322,12 +319,7 @@ class _StageAction extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (delivery.handover.locked) ...[
-            const DriverBanner(
-              message:
-                  'Verification is locked after too many incorrect codes. '
-                  'Contact TastyLife operations to continue.',
-              tone: BannerTone.error,
-            ),
+            DriverBanner(message: l.verificationLocked, tone: BannerTone.error),
             const SizedBox(height: 10),
           ],
           action,
@@ -384,6 +376,7 @@ class _NavigateAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
     final target = navigationTargetFor(delivery);
 
     // No coordinates means nowhere to send anyone. A button that opens Google
@@ -398,17 +391,15 @@ class _NavigateAction extends StatelessWidget {
         const SizedBox(height: 4),
         DriverSecondaryAction(
           key: const Key('delivery-navigate'),
-          label: isPickup
-              ? 'Open the restaurant in Google Maps'
-              : 'Open the customer in Google Maps',
+          label: isPickup ? l.openRestaurantInMaps : l.openCustomerInMaps,
           onPressed: () => _open(context),
         ),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(4, 0, 4, 2),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 2),
           child: Text(
-            NavigationHandoff.backgroundLimitation,
+            AppLocalizations.of(context).navigationLimitation,
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 11, color: TastyColors.brandMute, height: 1.35),
+            style: const TextStyle(fontSize: 11, color: TastyColors.brandMute, height: 1.35),
           ),
         ),
       ],
@@ -416,6 +407,7 @@ class _NavigateAction extends StatelessWidget {
   }
 
   Future<void> _open(BuildContext context) async {
+    final l = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.maybeOf(context);
     final result = await navigation.start(delivery);
 
@@ -426,8 +418,8 @@ class _NavigateAction extends StatelessWidget {
       SnackBar(
         content: Text(
           result.outcome == NavigationHandoffOutcome.noDestination
-              ? 'There is no map location for this stop yet.'
-              : 'Google Maps could not be opened on this phone.',
+              ? l.noMapLocation
+              : l.mapsCouldNotOpen,
         ),
       ),
     );

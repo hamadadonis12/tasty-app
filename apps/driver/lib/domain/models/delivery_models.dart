@@ -1,4 +1,5 @@
 import 'driver_models.dart';
+import '../../app/locale_controller.dart';
 
 class DeliveryParty {
   const DeliveryParty({
@@ -139,7 +140,7 @@ class ActiveDelivery {
       ),
       dropoff: hasAddress
           ? DeliveryParty(
-              title: dropoff['name'] as String? ?? 'Customer',
+              title: dropoff['name'] as String? ?? LocaleController.strings().customer,
               subtitle: dropoff['address'] as String? ?? '',
               address: dropoff['address'] as String?,
               instructions: dropoff['instructions'] as String?,

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../../ui/driver_ui.dart';
 import '../session/driver_session.dart';
+import '../../l10n/app_localizations.dart';
 
 /// Ask the customer for their code and send it to the server.
 ///
@@ -82,6 +83,7 @@ class _HandoverSheetState extends State<HandoverSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
     final delivery = widget.session.delivery;
     final attemptsRemaining = delivery?.handover.attemptsRemaining;
     final locked = delivery?.handover.locked ?? false;
@@ -111,14 +113,14 @@ class _HandoverSheetState extends State<HandoverSheet> {
 
               Semantics(
                 header: true,
-                child: const Text(
-                  'Customer code',
+                child: Text(
+                  l.customerCode,
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
                 ),
               ),
               const SizedBox(height: 6),
-              const Text(
-                'Ask the customer to read out the code from their app, then enter it here.',
+              Text(
+                l.customerCodeIntro,
                 style: TextStyle(color: TastyColors.brandMute, height: 1.4),
               ),
               const SizedBox(height: 20),
@@ -162,7 +164,7 @@ class _HandoverSheetState extends State<HandoverSheet> {
                 Semantics(
                   liveRegion: true,
                   child: Text(
-                    attemptsRemaining == 1 ? '1 attempt left' : '$attemptsRemaining attempts left',
+                    l.attemptsLeft(attemptsRemaining),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 13,
@@ -176,13 +178,13 @@ class _HandoverSheetState extends State<HandoverSheet> {
               const SizedBox(height: 20),
               DriverPrimaryAction(
                 key: const Key('handover-submit'),
-                label: 'Confirm delivery',
+                label: l.confirmDelivery,
                 busy: _submitting || widget.session.isBusy,
                 onPressed: locked ? null : _submit,
               ),
               const SizedBox(height: 4),
               DriverSecondaryAction(
-                label: 'Not now',
+                label: l.notNow,
                 onPressed: _submitting ? null : () => Navigator.of(context).pop(),
               ),
             ],

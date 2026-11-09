@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../domain/models/driver_models.dart';
 import '../../ui/driver_ui.dart';
 import '../session/driver_session.dart';
+import '../../l10n/app_localizations.dart';
 
 /// A pending offer.
 ///
@@ -22,6 +23,7 @@ class OfferScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
     final session = context.watch<DriverSession>();
 
     return Scaffold(
@@ -38,8 +40,8 @@ class OfferScreen extends StatelessWidget {
                       Expanded(
                         child: Semantics(
                           header: true,
-                          child: const Text(
-                            'New order',
+                          child: Text(
+                            l.newOrder,
                             style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
                           ),
                         ),
@@ -63,8 +65,8 @@ class OfferScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'You earn',
+                        Text(
+                          l.youEarn,
                           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                         ),
                         const SizedBox(height: 4),
@@ -78,65 +80,61 @@ class OfferScreen extends StatelessWidget {
 
                   const SizedBox(height: 20),
                   _Section(
-                    title: 'Pick up',
+                    title: l.pickUp,
                     children: [
                       DriverDetailRow(
                         icon: Icons.storefront_outlined,
-                        label: 'Restaurant',
+                        label: l.restaurant,
                         value: '${offer.pickup.restaurant} — ${offer.pickup.branch}',
                       ),
                       DriverDetailRow(
                         icon: Icons.place_outlined,
-                        label: 'Address',
+                        label: l.address,
                         value: offer.pickup.address,
                       ),
                       if (offer.pickup.preparationMinutes != null)
                         DriverDetailRow(
                           icon: Icons.timer_outlined,
-                          label: 'Kitchen needs about',
-                          value: '${offer.pickup.preparationMinutes} min',
+                          label: l.kitchenNeedsAbout,
+                          value: l.minutes(offer.pickup.preparationMinutes!),
                         ),
                     ],
                   ),
 
                   const SizedBox(height: 16),
                   _Section(
-                    title: 'Deliver to',
+                    title: l.deliverTo,
                     children: [
                       DriverDetailRow(
                         icon: Icons.map_outlined,
-                        label: 'Area',
+                        label: l.area,
                         value: offer.dropoffArea,
                       ),
                       if (offer.dropoffGridDistance != null)
                         DriverDetailRow(
                           icon: Icons.straighten,
-                          label: 'Distance from the restaurant',
-                          value: '${offer.dropoffGridDistance} zones',
+                          label: l.distanceFromRestaurant,
+                          value: l.zones(offer.dropoffGridDistance!),
                         ),
                       const SizedBox(height: 6),
-                      const SimulatedEstimateNote(
-                        detail:
-                            'Distance and times are estimated from zones, not road routing. '
-                            'The full address appears once you collect the order.',
-                      ),
+                      SimulatedEstimateNote(detail: l.offerEstimateNote),
                     ],
                   ),
 
                   if (offer.itemCount != null) ...[
                     const SizedBox(height: 16),
                     _Section(
-                      title: 'Order',
+                      title: l.order,
                       children: [
                         DriverDetailRow(
                           icon: Icons.shopping_bag_outlined,
-                          label: 'Items',
+                          label: l.items,
                           value: '${offer.itemCount}',
                         ),
                         if (offer.orderReference != null)
                           DriverDetailRow(
                             icon: Icons.tag,
-                            label: 'Reference',
+                            label: l.reference,
                             value: offer.orderReference!,
                           ),
                       ],
@@ -164,7 +162,7 @@ class OfferScreen extends StatelessWidget {
                 children: [
                   DriverPrimaryAction(
                     key: const Key('offer-accept'),
-                    label: 'Accept order',
+                    label: l.acceptOrder,
                     busy: session.isBusy,
                     // Disabled while a request is in flight, which is what
                     // stops a double tap becoming two requests. The
@@ -174,7 +172,7 @@ class OfferScreen extends StatelessWidget {
                   const SizedBox(height: 4),
                   DriverSecondaryAction(
                     key: const Key('offer-decline'),
-                    label: 'Decline',
+                    label: l.decline,
                     onPressed: session.isBusy ? null : () => session.declineOffer(offer),
                   ),
                 ],

@@ -1,0 +1,706 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations_en.dart';
+import 'app_localizations_fr.dart';
+import 'app_localizations_ln.dart';
+
+// ignore_for_file: type=lint
+
+/// Callers can lookup localized strings with an instance of AppLocalizations
+/// returned by `AppLocalizations.of(context)`.
+///
+/// Applications need to include `AppLocalizations.delegate()` in their app's
+/// `localizationDelegates` list, and the locales they support in the app's
+/// `supportedLocales` list. For example:
+///
+/// ```dart
+/// import 'l10n/app_localizations.dart';
+///
+/// return MaterialApp(
+///   localizationsDelegates: AppLocalizations.localizationsDelegates,
+///   supportedLocales: AppLocalizations.supportedLocales,
+///   home: MyApplicationHome(),
+/// );
+/// ```
+///
+/// ## Update pubspec.yaml
+///
+/// Please make sure to update your pubspec.yaml to include the following
+/// packages:
+///
+/// ```yaml
+/// dependencies:
+///   # Internationalization support.
+///   flutter_localizations:
+///     sdk: flutter
+///   intl: any # Use the pinned version from flutter_localizations
+///
+///   # Rest of dependencies
+/// ```
+///
+/// ## iOS Applications
+///
+/// iOS applications define key application metadata, including supported
+/// locales, in an Info.plist file that is built into the application bundle.
+/// To configure the locales supported by your app, you’ll need to edit this
+/// file.
+///
+/// First, open your project’s ios/Runner.xcworkspace Xcode workspace file.
+/// Then, in the Project Navigator, open the Info.plist file under the Runner
+/// project’s Runner folder.
+///
+/// Next, select the Information Property List item, select Add Item from the
+/// Editor menu, then select Localizations from the pop-up menu.
+///
+/// Select and expand the newly-created Localizations item then, for each
+/// locale your application supports, add a new item and select the locale
+/// you wish to add from the pop-up menu in the Value field. This list should
+/// be consistent with the languages listed in the AppLocalizations.supportedLocales
+/// property.
+abstract class AppLocalizations {
+  AppLocalizations(String locale) : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+
+  final String localeName;
+
+  static AppLocalizations of(BuildContext context) {
+    return Localizations.of<AppLocalizations>(context, AppLocalizations)!;
+  }
+
+  static const LocalizationsDelegate<AppLocalizations> delegate = _AppLocalizationsDelegate();
+
+  /// A list of this localizations delegate along with the default localizations
+  /// delegates.
+  ///
+  /// Returns a list of localizations delegates containing this delegate along with
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
+  ///
+  /// Additional delegates can be added by appending to this list in
+  /// MaterialApp. This list does not have to be used at all if a custom list
+  /// of delegates is preferred or required.
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
+
+  /// A list of this localizations delegate's supported locales.
+  static const List<Locale> supportedLocales = <Locale>[Locale('en'), Locale('fr'), Locale('ln')];
+
+  /// TastyLife Driver
+  ///
+  /// In en, this message translates to:
+  /// **'TastyLife Driver'**
+  String get appTitle;
+
+  /// Something went wrong. Please try again.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Please try again.'**
+  String get networkError;
+
+  /// The connection timed out. Check your signal and try again.
+  ///
+  /// In en, this message translates to:
+  /// **'The connection timed out. Check your signal and try again.'**
+  String get networkTimeout;
+
+  /// No connection. We will keep trying.
+  ///
+  /// In en, this message translates to:
+  /// **'No connection. We will keep trying.'**
+  String get networkOffline;
+
+  /// Sign-in did not return a session. Please try again.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in did not return a session. Please try again.'**
+  String get signInNoSession;
+
+  /// Customer
+  ///
+  /// In en, this message translates to:
+  /// **'Customer'**
+  String get customer;
+
+  /// Customer address
+  ///
+  /// In en, this message translates to:
+  /// **'Customer address'**
+  String get customerAddress;
+
+  /// Vehicle
+  ///
+  /// In en, this message translates to:
+  /// **'Vehicle'**
+  String get vehicle;
+
+  /// Password
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get password;
+
+  /// Hide password
+  ///
+  /// In en, this message translates to:
+  /// **'Hide password'**
+  String get hidePassword;
+
+  /// Show password
+  ///
+  /// In en, this message translates to:
+  /// **'Show password'**
+  String get showPassword;
+
+  /// Enter your password
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your password'**
+  String get enterPassword;
+
+  /// Sign in
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get signIn;
+
+  /// Having trouble? Contact TastyLife operations.
+  ///
+  /// In en, this message translates to:
+  /// **'Having trouble? Contact TastyLife operations.'**
+  String get signInTrouble;
+
+  /// Sign in with the phone number registered with TastyLife.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with the phone number registered with TastyLife.'**
+  String get signInIntro;
+
+  /// Phone number
+  ///
+  /// In en, this message translates to:
+  /// **'Phone number'**
+  String get phoneNumber;
+
+  /// Enter your phone number
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your phone number'**
+  String get enterPhone;
+
+  /// Welcome
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome'**
+  String get welcome;
+
+  /// Hello, {name}
+  ///
+  /// In en, this message translates to:
+  /// **'Hello, {name}'**
+  String hello(String name);
+
+  /// Account on hold
+  ///
+  /// In en, this message translates to:
+  /// **'Account on hold'**
+  String get accountOnHold;
+
+  /// Verification in progress
+  ///
+  /// In en, this message translates to:
+  /// **'Verification in progress'**
+  String get verificationInProgress;
+
+  /// You cannot go online until this is resolved.
+  ///
+  /// In en, this message translates to:
+  /// **'You cannot go online until this is resolved.'**
+  String get cannotGoOnline;
+
+  /// Offline
+  ///
+  /// In en, this message translates to:
+  /// **'Offline'**
+  String get statusOffline;
+
+  /// Online — waiting for an order
+  ///
+  /// In en, this message translates to:
+  /// **'Online — waiting for an order'**
+  String get statusOnlineWaiting;
+
+  /// You will be offered orders near you. Keep the app open.
+  ///
+  /// In en, this message translates to:
+  /// **'You will be offered orders near you. Keep the app open.'**
+  String get onlineHint;
+
+  /// Go online to start receiving orders.
+  ///
+  /// In en, this message translates to:
+  /// **'Go online to start receiving orders.'**
+  String get offlineHint;
+
+  /// Go offline
+  ///
+  /// In en, this message translates to:
+  /// **'Go offline'**
+  String get goOffline;
+
+  /// Go online
+  ///
+  /// In en, this message translates to:
+  /// **'Go online'**
+  String get goOnline;
+
+  /// Location permission needed
+  ///
+  /// In en, this message translates to:
+  /// **'Location permission needed'**
+  String get locationPermissionNeeded;
+
+  /// TastyLife needs your location to offer you nearby orders.
+  ///
+  /// In en, this message translates to:
+  /// **'TastyLife needs your location to offer you nearby orders.'**
+  String get locationPermissionNeededDetail;
+
+  /// Location permission blocked
+  ///
+  /// In en, this message translates to:
+  /// **'Location permission blocked'**
+  String get locationBlocked;
+
+  /// Open Settings and allow location for TastyLife Driver.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Settings and allow location for TastyLife Driver.'**
+  String get locationBlockedDetail;
+
+  /// Location is switched off
+  ///
+  /// In en, this message translates to:
+  /// **'Location is switched off'**
+  String get locationOff;
+
+  /// Turn on location services to receive orders.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on location services to receive orders.'**
+  String get locationOffDetail;
+
+  /// Looking for your location
+  ///
+  /// In en, this message translates to:
+  /// **'Looking for your location'**
+  String get locationSearching;
+
+  /// We could not get a position. Move somewhere with a clearer view of the sky.
+  ///
+  /// In en, this message translates to:
+  /// **'We could not get a position. Move somewhere with a clearer view of the sky.'**
+  String get locationSearchingDetail;
+
+  /// Location is out of date
+  ///
+  /// In en, this message translates to:
+  /// **'Location is out of date'**
+  String get locationStale;
+
+  /// Your last position is too old to receive orders. Refresh to send a new one.
+  ///
+  /// In en, this message translates to:
+  /// **'Your last position is too old to receive orders. Refresh to send a new one.'**
+  String get locationStaleDetail;
+
+  /// Location is up to date
+  ///
+  /// In en, this message translates to:
+  /// **'Location is up to date'**
+  String get locationFresh;
+
+  /// Development build: using a fixed Kinshasa location, not this device.
+  ///
+  /// In en, this message translates to:
+  /// **'Development build: using a fixed Kinshasa location, not this device.'**
+  String get simulatedLocation;
+
+  /// Refresh location
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh location'**
+  String get refreshLocation;
+
+  /// Earnings
+  ///
+  /// In en, this message translates to:
+  /// **'Earnings'**
+  String get earnings;
+
+  /// Sign out
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get signOut;
+
+  /// You are offline. We will keep trying, and refresh everything from the server as soon as you are back.
+  ///
+  /// In en, this message translates to:
+  /// **'You are offline. We will keep trying, and refresh everything from the server as soon as you are back.'**
+  String get offlineBanner;
+
+  /// Estimated arrival
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated arrival'**
+  String get estimatedArrival;
+
+  /// Order
+  ///
+  /// In en, this message translates to:
+  /// **'Order'**
+  String get order;
+
+  /// No special instructions
+  ///
+  /// In en, this message translates to:
+  /// **'No special instructions'**
+  String get noInstructions;
+
+  /// You earn
+  ///
+  /// In en, this message translates to:
+  /// **'You earn'**
+  String get youEarn;
+
+  /// On completion
+  ///
+  /// In en, this message translates to:
+  /// **'On completion'**
+  String get onCompletion;
+
+  /// Current step
+  ///
+  /// In en, this message translates to:
+  /// **'Current step'**
+  String get currentStep;
+
+  /// Deliver to
+  ///
+  /// In en, this message translates to:
+  /// **'Deliver to'**
+  String get deliverTo;
+
+  /// Area
+  ///
+  /// In en, this message translates to:
+  /// **'Area'**
+  String get area;
+
+  /// The full address appears once you have collected the order.
+  ///
+  /// In en, this message translates to:
+  /// **'The full address appears once you have collected the order.'**
+  String get fullAddressLater;
+
+  /// Address
+  ///
+  /// In en, this message translates to:
+  /// **'Address'**
+  String get address;
+
+  /// Instructions
+  ///
+  /// In en, this message translates to:
+  /// **'Instructions'**
+  String get instructions;
+
+  /// Enter the customer code
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the customer code'**
+  String get enterCustomerCode;
+
+  /// Verification is locked after too many incorrect codes. Contact TastyLife operations to continue.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification is locked after too many incorrect codes. Contact TastyLife operations to continue.'**
+  String get verificationLocked;
+
+  /// Open the restaurant in Google Maps
+  ///
+  /// In en, this message translates to:
+  /// **'Open the restaurant in Google Maps'**
+  String get openRestaurantInMaps;
+
+  /// Open the customer in Google Maps
+  ///
+  /// In en, this message translates to:
+  /// **'Open the customer in Google Maps'**
+  String get openCustomerInMaps;
+
+  /// There is no map location for this stop yet.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no map location for this stop yet.'**
+  String get noMapLocation;
+
+  /// Google Maps could not be opened on this phone.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Maps could not be opened on this phone.'**
+  String get mapsCouldNotOpen;
+
+  /// Delivery
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery'**
+  String get delivery;
+
+  /// You are offline. Your delivery is safe — we will refresh it from the server when you reconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'You are offline. Your delivery is safe — we will refresh it from the server when you reconnect.'**
+  String get offlineDeliverySafe;
+
+  /// Pick up
+  ///
+  /// In en, this message translates to:
+  /// **'Pick up'**
+  String get pickUp;
+
+  /// Restaurant
+  ///
+  /// In en, this message translates to:
+  /// **'Restaurant'**
+  String get restaurant;
+
+  /// Recent deliveries
+  ///
+  /// In en, this message translates to:
+  /// **'Recent deliveries'**
+  String get recentDeliveries;
+
+  /// No deliveries yet
+  ///
+  /// In en, this message translates to:
+  /// **'No deliveries yet'**
+  String get noDeliveriesYet;
+
+  /// Completed deliveries will appear here.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed deliveries will appear here.'**
+  String get completedDeliveriesAppear;
+
+  /// Today
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get today;
+
+  /// This week
+  ///
+  /// In en, this message translates to:
+  /// **'This week'**
+  String get thisWeek;
+
+  /// Total earned
+  ///
+  /// In en, this message translates to:
+  /// **'Total earned'**
+  String get totalEarned;
+
+  /// Customer code
+  ///
+  /// In en, this message translates to:
+  /// **'Customer code'**
+  String get customerCode;
+
+  /// Ask the customer to read out the code from their app, then enter it here.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask the customer to read out the code from their app, then enter it here.'**
+  String get customerCodeIntro;
+
+  /// {count, plural, =1{1 attempt left} other{{count} attempts left}}
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 attempt left} other{{count} attempts left}}'**
+  String attemptsLeft(int count);
+
+  /// Confirm delivery
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm delivery'**
+  String get confirmDelivery;
+
+  /// Not now
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get notNow;
+
+  /// Distance from the restaurant
+  ///
+  /// In en, this message translates to:
+  /// **'Distance from the restaurant'**
+  String get distanceFromRestaurant;
+
+  /// {count, plural, =1{1 zone} other{{count} zones}}
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 zone} other{{count} zones}}'**
+  String zones(int count);
+
+  /// Distance and times are estimated from zones, not road routing. The full address appears once you collect the order.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance and times are estimated from zones, not road routing. The full address appears once you collect the order.'**
+  String get offerEstimateNote;
+
+  /// Items
+  ///
+  /// In en, this message translates to:
+  /// **'Items'**
+  String get items;
+
+  /// Reference
+  ///
+  /// In en, this message translates to:
+  /// **'Reference'**
+  String get reference;
+
+  /// Accept order
+  ///
+  /// In en, this message translates to:
+  /// **'Accept order'**
+  String get acceptOrder;
+
+  /// Decline
+  ///
+  /// In en, this message translates to:
+  /// **'Decline'**
+  String get decline;
+
+  /// New order
+  ///
+  /// In en, this message translates to:
+  /// **'New order'**
+  String get newOrder;
+
+  /// Kitchen needs about
+  ///
+  /// In en, this message translates to:
+  /// **'Kitchen needs about'**
+  String get kitchenNeedsAbout;
+
+  /// {count} min
+  ///
+  /// In en, this message translates to:
+  /// **'{count} min'**
+  String minutes(int count);
+
+  /// That offer expired.
+  ///
+  /// In en, this message translates to:
+  /// **'That offer expired.'**
+  String get offerExpired;
+
+  /// Your session has ended
+  ///
+  /// In en, this message translates to:
+  /// **'Your session has ended'**
+  String get sessionEnded;
+
+  /// Please sign in again to continue.
+  ///
+  /// In en, this message translates to:
+  /// **'Please sign in again to continue.'**
+  String get signInAgain;
+
+  /// TastyLife keeps your delivery open while you navigate. Your position may stop updating while you are in Google Maps — it is sent again as soon as you come back.
+  ///
+  /// In en, this message translates to:
+  /// **'TastyLife keeps your delivery open while you navigate. Your position may stop updating while you are in Google Maps — it is sent again as soon as you come back.'**
+  String get navigationLimitation;
+
+  /// Dismiss
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get dismiss;
+
+  /// {seconds} seconds left to respond
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} seconds left to respond'**
+  String secondsToRespond(int seconds);
+
+  /// Estimate only. {detail}
+  ///
+  /// In en, this message translates to:
+  /// **'Estimate only. {detail}'**
+  String estimateOnly(String detail);
+
+  /// Travel times are approximate, not road routing.
+  ///
+  /// In en, this message translates to:
+  /// **'Travel times are approximate, not road routing.'**
+  String get travelApproximate;
+
+  /// Estimated, not road routing.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated, not road routing.'**
+  String get estimatedNotRouting;
+
+  /// Language
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get language;
+}
+
+class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
+  const _AppLocalizationsDelegate();
+
+  @override
+  Future<AppLocalizations> load(Locale locale) {
+    return SynchronousFuture<AppLocalizations>(lookupAppLocalizations(locale));
+  }
+
+  @override
+  bool isSupported(Locale locale) => <String>['en', 'fr', 'ln'].contains(locale.languageCode);
+
+  @override
+  bool shouldReload(_AppLocalizationsDelegate old) => false;
+}
+
+AppLocalizations lookupAppLocalizations(Locale locale) {
+  // Lookup logic when only language code is specified.
+  switch (locale.languageCode) {
+    case 'en':
+      return AppLocalizationsEn();
+    case 'fr':
+      return AppLocalizationsFr();
+    case 'ln':
+      return AppLocalizationsLn();
+  }
+
+  throw FlutterError(
+    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
+}

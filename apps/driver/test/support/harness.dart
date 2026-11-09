@@ -4,8 +4,15 @@ import 'package:driver/services/location_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:driver/app/locale_controller.dart';
 
 import 'fake_repository.dart';
+
+/// A language controller that never touches the phone's storage.
+final testLocale = LocaleController(
+  store: MemoryLanguageStore('en'),
+  initial: const Locale('en'),
+);
 
 const testConfig = AppConfig(
   apiBaseUrl: 'http://test',
@@ -62,11 +69,22 @@ Future<void> mount(
   addTearDown(tester.view.reset);
 
   await tester.pumpWidget(
-    ChangeNotifierProvider<DriverSession>.value(
-      value: session,
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider<DriverSession>.value(value: session),
+        ChangeNotifierProvider<LocaleController>.value(value: testLocale),
+      ],
       child: MaterialApp(
+        // English, which the assertions in these tests are written in. The
+        // translations themselves are tested in l10n_test.dart.
+        locale: const Locale('en'),
+        supportedLocales: LocaleController.supported,
+        localizationsDelegates: LocaleController.delegates,
         home: MediaQuery(
-          data: MediaQueryData(size: size, textScaler: TextScaler.linear(textScale)),
+          data: MediaQueryData(
+            size: size,
+            textScaler: TextScaler.linear(textScale),
+          ),
           child: child,
         ),
       ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'app/app_config.dart';
 import 'app/driver_app.dart';
+import 'app/locale_controller.dart';
 import 'data/api_client.dart';
 import 'data/api_driver_repository.dart';
 import 'data/token_store.dart';
@@ -17,6 +18,11 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized();
 
   final config = AppConfig.fromEnvironment();
+
+  // Before anything talks to the API, so the first request already carries
+  // the driver's language.
+  final locale = LocaleController();
+  locale.restore();
   final tokenStore = SecureTokenStore();
 
   late final DriverSession session;
@@ -35,5 +41,5 @@ void main() {
     config: config,
   );
 
-  runApp(DriverApp(session: session, config: config));
+  runApp(DriverApp(session: session, config: config, locale: locale));
 }

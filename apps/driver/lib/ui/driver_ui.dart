@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
+import '../l10n/app_localizations.dart';
 
 /// Shared Driver widgets.
 ///
@@ -166,6 +167,7 @@ class DriverBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
     final (background, foreground) = switch (tone) {
       BannerTone.info => (TastyColors.brandOrangeTint, TastyColors.onPrimaryFixed),
       BannerTone.warning => (TastyColors.warningContainer, TastyColors.onWarningContainer),
@@ -189,7 +191,7 @@ class DriverBanner extends StatelessWidget {
                 onTap: onDismiss,
                 child: Semantics(
                   button: true,
-                  label: 'Dismiss',
+                  label: l.dismiss,
                   child: const SizedBox(
                     width: DriverMetrics.minTouchTarget,
                     height: DriverMetrics.minTouchTarget,
@@ -268,7 +270,7 @@ class _OfferCountdownState extends State<OfferCountdown> {
 
     return Semantics(
       liveRegion: true,
-      label: '$seconds seconds left to respond',
+      label: AppLocalizations.of(context).secondsToRespond(seconds),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
@@ -349,8 +351,9 @@ class SimulatedEstimateNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
     return Semantics(
-      label: 'Estimate only. ${detail ?? 'Travel times are approximate, not road routing.'}',
+      label: l.estimateOnly(detail ?? l.travelApproximate),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -358,7 +361,7 @@ class SimulatedEstimateNote extends StatelessWidget {
           const SizedBox(width: 6),
           Expanded(
             child: Text(
-              detail ?? 'Estimated, not road routing.',
+              detail ?? l.estimatedNotRouting,
               style: const TextStyle(fontSize: 12, color: TastyColors.brandMute, height: 1.3),
             ),
           ),

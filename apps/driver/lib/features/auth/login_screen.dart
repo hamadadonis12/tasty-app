@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../ui/driver_ui.dart';
 import '../session/driver_session.dart';
+import '../../l10n/app_localizations.dart';
 
 class DriverLoginScreen extends StatefulWidget {
   const DriverLoginScreen({super.key});
@@ -35,6 +36,7 @@ class _DriverLoginScreenState extends State<DriverLoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
     final session = context.watch<DriverSession>();
 
     return Scaffold(
@@ -61,14 +63,14 @@ class _DriverLoginScreenState extends State<DriverLoginScreen> {
                       const SizedBox(height: 12),
                       Semantics(
                         header: true,
-                        child: const Text(
-                          'TastyLife Driver',
+                        child: Text(
+                          l.appTitle,
                           style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, height: 1.2),
                         ),
                       ),
                       const SizedBox(height: 6),
-                      const Text(
-                        'Sign in with the phone number registered with TastyLife.',
+                      Text(
+                        l.signInIntro,
                         style: TextStyle(color: TastyColors.brandMute, height: 1.4),
                       ),
                       const SizedBox(height: 28),
@@ -88,14 +90,13 @@ class _DriverLoginScreenState extends State<DriverLoginScreen> {
                         keyboardType: TextInputType.phone,
                         textInputAction: TextInputAction.next,
                         autofillHints: const [AutofillHints.telephoneNumber],
-                        decoration: const InputDecoration(
-                          labelText: 'Phone number',
+                        decoration: InputDecoration(
+                          labelText: l.phoneNumber,
                           hintText: '+243…',
                           border: OutlineInputBorder(borderRadius: TastyRadii.mdRadius),
                         ),
-                        validator: (value) => (value == null || value.trim().isEmpty)
-                            ? 'Enter your phone number'
-                            : null,
+                        validator: (value) =>
+                            (value == null || value.trim().isEmpty) ? l.enterPhone : null,
                       ),
                       const SizedBox(height: 14),
 
@@ -106,7 +107,7 @@ class _DriverLoginScreenState extends State<DriverLoginScreen> {
                         textInputAction: TextInputAction.done,
                         onFieldSubmitted: (_) => _submit(session),
                         decoration: InputDecoration(
-                          labelText: 'Password',
+                          labelText: l.password,
                           border: const OutlineInputBorder(borderRadius: TastyRadii.mdRadius),
                           suffixIcon: IconButton(
                             // A real touch target, and it says what it does.
@@ -115,19 +116,19 @@ class _DriverLoginScreenState extends State<DriverLoginScreen> {
                               minWidth: DriverMetrics.minTouchTarget,
                               minHeight: DriverMetrics.minTouchTarget,
                             ),
-                            tooltip: _obscure ? 'Show password' : 'Hide password',
+                            tooltip: _obscure ? l.showPassword : l.hidePassword,
                             icon: Icon(_obscure ? Icons.visibility_off : Icons.visibility),
                             onPressed: () => setState(() => _obscure = !_obscure),
                           ),
                         ),
                         validator: (value) =>
-                            (value == null || value.isEmpty) ? 'Enter your password' : null,
+                            (value == null || value.isEmpty) ? l.enterPassword : null,
                       ),
 
                       const SizedBox(height: 28),
                       DriverPrimaryAction(
                         key: const Key('login-submit'),
-                        label: 'Sign in',
+                        label: l.signIn,
                         busy: session.isBusy,
                         onPressed: () => _submit(session),
                       ),
@@ -142,8 +143,8 @@ class _DriverLoginScreenState extends State<DriverLoginScreen> {
                        * matrix rather than by looking at it.
                        */
                       const SizedBox(height: 40),
-                      const Text(
-                        'Having trouble? Contact TastyLife operations.',
+                      Text(
+                        l.signInTrouble,
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 12, color: TastyColors.brandMute),
                       ),
