@@ -71,6 +71,18 @@ final class DemoSeeder extends Seeder
 
     public function run(): void
     {
+        /*
+         * The guard lives here as well as in `demo:seed`.
+         *
+         * `php artisan db:seed --class=DemoSeeder` calls this directly and
+         * never passes through the command - and it is the form the README
+         * documents. Without this, it would create accounts with a shared,
+         * published password on whatever database it was pointed at.
+         */
+        if (! app()->environment(['local', 'testing'])) {
+            throw new \RuntimeException('DemoSeeder only runs in local or testing environments. It creates accounts with a shared, documented password.');
+        }
+
         $this->call(RolesAndPermissionsSeeder::class);
 
         $password = (string) config('demo.password');

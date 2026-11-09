@@ -1,2 +1,0 @@
-packages/types
-packages/types/package.json

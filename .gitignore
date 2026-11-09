@@ -94,3 +94,8 @@ apps/api/node_modules/
 .claude/settings.local.json
 apps/api/.env
 apps/api/.phpunit.cache/
+
+# Local tool state, never committed.
+.gstack/
+*.pid
+out*.txt

@@ -1,19 +1,25 @@
 #!/bin/sh
-# Container start-up.
+# Container start-up, for every role this image plays.
 #
-# Migrations and the readiness check run before the server, so a container that
-# cannot dispatch refuses to start rather than accepting traffic and failing
-# one request at a time.
+# Migrations are NOT run here any more. Every container ran them on start, so
+# three web replicas and a worker raced each other to migrate the same
+# database. They now run once per deploy, in the `migrate` job, before any of
+# these start.
 set -e
 
-php artisan migrate --force
+# Cached here rather than at build time. Configuration depends on the
+# environment, and so do the routes - the demo endpoints exist only in local
+# and testing - so a cache baked into the image would carry the build
+# machine's settings into whatever runs it.
+php artisan config:cache >/dev/null
+php artisan route:cache >/dev/null
+php artisan event:cache >/dev/null
 
-if [ "${DEMO_SEED_ON_BOOT:-false}" = "true" ]; then
-    php artisan demo:seed
+# Non-zero stops the container. Dispatch without H3 is not a degraded service,
+# it is a broken one, and it must not look healthy. Skipped only for the
+# migration job, which must be able to run before anything else is ready.
+if [ "${SKIP_DISPATCH_CHECK:-false}" != "true" ]; then
+    php artisan dispatch:check
 fi
-
-# Non-zero here stops the container. That is intended: dispatch without H3 is
-# not a degraded service, it is a broken one, and it must not look healthy.
-php artisan dispatch:check
 
 exec "$@"

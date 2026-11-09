@@ -44,46 +44,112 @@ services:
       timeout: 5s
       retries: 10
 
-  api:
+  # --- The application: one image, five roles -----------------------------
+  #
+  # migrate runs once and exits; app, web, worker and scheduler start only
+  # after it succeeds. Before, every container migrated on start, so replicas
+  # raced each other against the same schema.
+
+  migrate:
     build:
       context: ./apps/api
-    container_name: tastylife-api
-    entrypoint: ["/app/docker-entrypoint.sh"]
-    command: ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000"]
-    environment:
-      APP_ENV: local
-      APP_DEBUG: "true"
-      APP_KEY: ${APP_KEY:-}
+      target: app
+    image: tastylife-api:local
+    environment: &api-env
+      APP_ENV: ${APP_ENV:-local}
+      APP_DEBUG: ${APP_DEBUG:-false}
+      APP_KEY: ${APP_KEY:?Set APP_KEY - generate one with php artisan key:generate --show}
+      LOG_CHANNEL: json
       DB_CONNECTION: pgsql
       DB_HOST: postgres
       DB_PORT: 5432
       DB_DATABASE: tastylife
       DB_USERNAME: tastylife
       DB_PASSWORD: tastylife_local_dev
-      # The schema stores naive UTC in timestamp columns, so a session on any
-      # other zone makes every now() comparison wrong by the offset.
       DB_TIMEZONE: UTC
       REDIS_CLIENT: predis
       REDIS_HOST: redis
-      # Built into the image at a known path rather than auto-detected.
+      CACHE_STORE: redis
+      QUEUE_CONNECTION: redis
+      SESSION_DRIVER: redis
       H3_LIBRARY_PATH: /usr/local/lib/libh3.so
-      DEMO_ENDPOINTS_ENABLED: "true"
-      DEMO_SEED_ON_BOOT: "${DEMO_SEED_ON_BOOT:-false}"
-    ports:
-      - "8000:8000"
+      DEMO_ENDPOINTS_ENABLED: ${DEMO_ENDPOINTS_ENABLED:-false}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      OWNER_PORTAL_URL: ${OWNER_PORTAL_URL:-http://127.0.0.1:3001}
+      ADMIN_PORTAL_URL: ${ADMIN_PORTAL_URL:-http://127.0.0.1:3002}
+      # The migration job runs before anything is ready to dispatch.
+      SKIP_DISPATCH_CHECK: "true"
+    # Migrations, then the roles a fresh database needs. db:seed runs only
+    # RolesAndPermissionsSeeder; it is idempotent, so running it every deploy
+    # is how a new permission reaches production.
+    command: ["sh", "-c", "php artisan migrate --force && php artisan db:seed --force"]
+    restart: "no"
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
+
+  app:
+    image: tastylife-api:local
+    environment:
+      <<: *api-env
+      SKIP_DISPATCH_CHECK: "false"
+    command: ["php-fpm"]
     healthcheck:
-      # Asks the application whether dispatch actually works, rather than
-      # whether a port is open.
+      # Asks the application whether it can dispatch, not whether a port is open.
       test: ["CMD", "php", "artisan", "dispatch:check"]
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 30s
+      start_period: 20s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    build:
+      context: ./apps/api
+      target: web
+    ports:
+      - "8000:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/v1/health/live"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    depends_on:
+      app:
+        condition: service_healthy
+
+  # Turns "the kitchen marked it ready" into a driver being offered the order,
+  # and sends SMS through a real provider. --max-time recycles the process
+  # hourly, so a slow leak cannot grow without bound.
+  worker:
+    image: tastylife-api:local
+    environment:
+      <<: *api-env
+      SKIP_DISPATCH_CHECK: "false"
+    command: ["php", "artisan", "queue:work", "--sleep=1", "--tries=25", "--max-time=3600"]
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # Exactly one of these. It sweeps lapsed offers every minute (without it an
+  # order whose offer expired is never offered to anyone else), retries orders
+  # nobody could take, reconciles promotions, prunes old rows and keeps the
+  # position-history partitions in step with the calendar.
+  scheduler:
+    image: tastylife-api:local
+    environment:
+      <<: *api-env
+      SKIP_DISPATCH_CHECK: "false"
+    command: ["php", "artisan", "schedule:work"]
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
 
 volumes:
   postgres-data:
