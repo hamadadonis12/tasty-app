@@ -38,7 +38,7 @@ final class MenuController extends Controller
      */
     public function index(Request $request, string $branch): JsonResponse
     {
-        $model = $this->branchFor($request, $branch);
+        $model = $this->authorizedBranchFor($request, $branch, 'view');
 
         $categories = MenuCategory::where('restaurant_id', $model->restaurant_id)
             ->with(['items.modifierGroups.modifiers', 'items.branchSettings' => fn ($q) => $q->where('branch_id', $model->id)])

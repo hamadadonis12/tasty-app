@@ -22,6 +22,23 @@ return [
      */
     'resend_cooldown_seconds' => (int) env('OTP_RESEND_COOLDOWN_SECONDS', 60),
 
+    /*
+     * How long a number stays locked after too many wrong codes.
+     *
+     * Without it the lock limited nothing: the next request simply issued a
+     * fresh code with a fresh set of guesses.
+     */
+    'lockout_minutes' => (int) env('OTP_LOCKOUT_MINUTES', 15),
+
+    /*
+     * Daily ceilings on sending, per number and per address.
+     *
+     * The per-minute limits stop a burst; they do not stop a script running
+     * all day, and every message is paid for. These are the bill's guard.
+     */
+    'daily_per_phone' => (int) env('OTP_DAILY_PER_PHONE', 10),
+    'daily_per_ip' => (int) env('OTP_DAILY_PER_IP', 200),
+
     'registration_ttl_minutes' => (int) env('OTP_REGISTRATION_TTL_MINUTES', 30),
 
     /*

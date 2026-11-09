@@ -9,6 +9,7 @@ use App\Domain\Accounts\Permission;
 use App\Domain\Drivers\KycStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Resources\AdminDriverResource;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
@@ -19,11 +20,13 @@ use Illuminate\Validation\Rule;
 
 final class DriverController extends Controller
 {
+    use RequiresPermission;
+
     public function __construct(private readonly KycService $kyc) {}
 
     public function index(Request $request): JsonResponse
     {
-        $this->require($request, Permission::AdminDriverView);
+        $this->requirePermission($request, Permission::AdminDriverView);
 
         $validated = $request->validate([
             'kyc_status' => ['nullable', Rule::in(array_map(fn ($s) => $s->value, KycStatus::cases()))],
@@ -54,7 +57,7 @@ final class DriverController extends Controller
 
     public function show(Request $request, string $driver): JsonResponse
     {
-        $this->require($request, Permission::AdminDriverView);
+        $this->requirePermission($request, Permission::AdminDriverView);
 
         $model = Driver::where('public_id', $driver)
             ->with(['user', 'vehicles', 'documents', 'kycEvents', 'currentLocation'])
@@ -68,7 +71,7 @@ final class DriverController extends Controller
      */
     public function decide(Request $request, string $driver): JsonResponse
     {
-        $this->require($request, Permission::AdminDriverKycDecide);
+        $this->requirePermission($request, Permission::AdminDriverKycDecide);
 
         $validated = $request->validate([
             'decision' => ['required', Rule::in(['approved', 'rejected', 'suspended', 'pending'])],
@@ -88,12 +91,5 @@ final class DriverController extends Controller
         return ApiResponse::data(
             AdminDriverResource::make($updated->load(['user', 'vehicles', 'documents', 'kycEvents']), $request->user(), detailed: true)
         );
-    }
-
-    private function require(Request $request, Permission $permission): void
-    {
-        if (! $request->user()->hasPermissionTo($permission->value)) {
-            throw DomainException::of(ErrorCode::Forbidden);
-        }
     }
 }

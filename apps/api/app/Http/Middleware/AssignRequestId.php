@@ -18,7 +18,18 @@ final class AssignRequestId
 {
     public function handle(Request $request, Closure $next): Response
     {
-        $id = $request->header('X-Request-Id') ?: (string) Str::uuid();
+        /*
+         * A caller's id is kept only if it looks like one.
+         *
+         * Accepted as-is, it went straight into log lines and response
+         * headers - a place to smuggle newlines into logs, or kilobytes of
+         * text into every line written for that request.
+         */
+        $offered = (string) $request->header('X-Request-Id', '');
+
+        $id = preg_match('/^[A-Za-z0-9-]{1,64}$/', $offered) === 1
+            ? $offered
+            : (string) Str::uuid();
         $request->attributes->set('request_id', $id);
 
         return tap($next($request), fn (Response $r) => $r->headers->set('X-Request-Id', $id));

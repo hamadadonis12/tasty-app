@@ -50,7 +50,15 @@ return [
     |
     */
 
-    'expiration' => null,
+    /*
+     * Thirty days, in minutes.
+     *
+     * Tokens never expired, so a phone sold or lost a year ago still carried
+     * a working session. Thirty days keeps a customer signed in through normal
+     * use while putting a ceiling on a forgotten one; expired rows are cleared
+     * daily by sanctum:prune-expired.
+     */
+    'expiration' => env('SANCTUM_TOKEN_EXPIRATION', 60 * 24 * 30),
 
     /*
     |--------------------------------------------------------------------------

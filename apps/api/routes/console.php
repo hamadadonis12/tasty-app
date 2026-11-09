@@ -21,3 +21,8 @@ Schedule::command('dispatch:sweep')->everyMinute()->withoutOverlapping();
  * what an administrator sees in the portal honest.
  */
 Schedule::command('promotions:reconcile')->everyFiveMinutes()->withoutOverlapping();
+
+/*
+ * Expired tokens are refused at once, but their rows stay until removed.
+ */
+Schedule::command('sanctum:prune-expired --hours=24')->daily()->withoutOverlapping();

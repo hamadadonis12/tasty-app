@@ -11,6 +11,7 @@ use App\Domain\Promotions\PromotionPlacement;
 use App\Domain\Promotions\PromotionState;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
@@ -22,6 +23,8 @@ use Illuminate\Validation\Rule;
 
 final class PromotionController extends Controller
 {
+    use RequiresPermission;
+
     public function __construct(
         private readonly PromotionService $promotions,
         private readonly ExploreRanking $ranking,
@@ -29,7 +32,7 @@ final class PromotionController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $this->require($request);
+        $this->requirePermission($request, Permission::AdminPromotionManage);
 
         $validated = $request->validate([
             'state' => ['nullable', Rule::in(array_map(fn ($s) => $s->value, PromotionState::cases()))],
@@ -50,7 +53,7 @@ final class PromotionController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        $this->require($request);
+        $this->requirePermission($request, Permission::AdminPromotionManage);
 
         $validated = $request->validate([
             'restaurant_id' => ['required', 'uuid'],
@@ -89,7 +92,7 @@ final class PromotionController extends Controller
 
     public function update(Request $request, string $promotion): JsonResponse
     {
-        $this->require($request);
+        $this->requirePermission($request, Permission::AdminPromotionManage);
 
         $validated = $request->validate([
             'placement' => ['sometimes', Rule::in(array_map(fn ($p) => $p->value, PromotionPlacement::cases()))],
@@ -105,7 +108,7 @@ final class PromotionController extends Controller
 
     public function changeState(Request $request, string $promotion): JsonResponse
     {
-        $this->require($request);
+        $this->requirePermission($request, Permission::AdminPromotionManage);
 
         $validated = $request->validate([
             'state' => ['required', Rule::in(['active', 'paused', 'stopped'])],
@@ -131,7 +134,7 @@ final class PromotionController extends Controller
      */
     public function preview(Request $request): JsonResponse
     {
-        $this->require($request);
+        $this->requirePermission($request, Permission::AdminPromotionManage);
 
         $validated = $request->validate([
             'placement' => ['nullable', Rule::in(array_map(fn ($p) => $p->value, PromotionPlacement::cases()))],
@@ -189,12 +192,5 @@ final class PromotionController extends Controller
             'updated_by' => $promotion->editor?->name,
             'created_at' => $promotion->created_at->toIso8601String(),
         ];
-    }
-
-    private function require(Request $request): void
-    {
-        if (! $request->user()->hasPermissionTo(Permission::AdminPromotionManage->value)) {
-            throw DomainException::of(ErrorCode::Forbidden);
-        }
     }
 }

@@ -98,35 +98,47 @@ final class CustomerAuthService
             ]);
         }
 
-        if (Customer::where('email', $attributes['email'])->exists()) {
+        if (Customer::whereRaw('lower(email) = ?', [mb_strtolower($attributes['email'])])->exists()) {
             throw DomainException::of(ErrorCode::ValidationFailed, [
                 'email' => ['This email is already in use.'],
             ]);
         }
 
-        return DB::transaction(function () use ($attributes, $phone, $ip): array {
+        $pending = DB::transaction(function () use ($attributes, $phone): PendingRegistration {
             // Any earlier attempt for this number is abandoned, so a half
             // finished signup does not compete with the new one.
             PendingRegistration::where('phone', $phone->e164)
                 ->whereNull('completed_at')
                 ->update(['expires_at' => now()]);
 
-            $pending = PendingRegistration::create([
+            return PendingRegistration::create([
                 'first_name' => $attributes['first_name'],
                 'last_name' => $attributes['last_name'],
-                'email' => $attributes['email'],
+                'email' => mb_strtolower($attributes['email']),
                 'phone' => $phone->e164,
                 'address' => $attributes['address'] ?? null,
                 'expires_at' => now()->addMinutes((int) config('otp.registration_ttl_minutes')),
             ]);
-
-            $result = $this->otp->issue($phone, OtpPurpose::Signup, $pending->id, $ip);
-
-            return $result + [
-                'registration_id' => $pending->public_id,
-                'phone' => $phone->masked(),
-            ];
         });
+
+        /*
+         * Outside the transaction above, so the code is sent only once the
+         * registration it belongs to is committed. If issuing is refused - a
+         * cooldown, a lockout - the registration is abandoned rather than left
+         * live without a code anyone could enter.
+         */
+        try {
+            $result = $this->otp->issue($phone, OtpPurpose::Signup, $pending->id, $ip);
+        } catch (\Throwable $e) {
+            $pending->forceFill(['expires_at' => now()])->save();
+
+            throw $e;
+        }
+
+        return $result + [
+            'registration_id' => $pending->public_id,
+            'phone' => $phone->masked(),
+        ];
     }
 
     /**
@@ -247,14 +259,38 @@ final class CustomerAuthService
         $user = $customer->user;
 
         if ($user === null) {
+            /*
+             * A customer account never takes over a staff account.
+             *
+             * `users.phone` and `users.email` are unique, so a driver or an
+             * owner signing up as a customer with their own number used to hit
+             * the constraint and get a 500. Linking the two accounts instead
+             * would be worse: whoever briefly controlled that SIM could sign
+             * in through the customer code flow and be handed a token for the
+             * staff account, skipping its password entirely.
+             *
+             * So the customer's login identity stays on `customers.phone`,
+             * which is what the code flow checks, and the shared `users` row
+             * claims the phone and the email only when nobody else holds them.
+             * Matching on email is never done at all - an email address is
+             * not something this flow has verified.
+             */
+            $phoneTaken = User::where('phone', $customer->phone)->exists();
+            $email = $customer->email !== null
+                && ! User::whereRaw('lower(email) = ?', [mb_strtolower($customer->email)])->exists()
+                    ? mb_strtolower($customer->email)
+                    : $customer->public_id.'@customers.tastylife.local';
+
             $user = User::create([
                 'name' => $customer->name,
-                'email' => $customer->email ?? ($customer->public_id.'@customers.tastylife.local'),
-                'phone' => $customer->phone,
+                'email' => $email,
+                'phone' => $phoneTaken ? null : $customer->phone,
                 // Never used: customers authenticate by SMS. A random secret
                 // means there is no password to guess or to leak.
                 'password' => Str::random(64),
-                'email_verified_at' => now(),
+                // Deliberately no email_verified_at. Nothing here verified the
+                // address - the code went to the phone - and recording it as
+                // verified would let a later feature trust it.
             ]);
 
             $user->assignRole(Role::Customer->value);

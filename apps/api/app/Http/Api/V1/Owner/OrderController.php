@@ -6,6 +6,7 @@ namespace App\Http\Api\V1\Owner;
 
 use App\Application\Orders\OrderStateMachine;
 use App\Application\Restaurants\RestaurantAccess;
+use App\Domain\Accounts\Permission;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
@@ -15,6 +16,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Order;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 final class OrderController extends Controller
@@ -40,9 +42,12 @@ final class OrderController extends Controller
             'sort' => ['nullable', Rule::in(['placed_at', '-placed_at', 'total_centimes', '-total_centimes'])],
         ]);
 
-        $branchIds = $branch === 'all'
-            ? $this->access->branchesFor($this->user($request))->pluck('id')
-            : collect([$this->branchFor($request, $branch)->id]);
+        if ($branch === 'all') {
+            $this->authorizeAggregate($request, Permission::OwnerOrderView);
+            $branchIds = $this->access->branchesFor($this->user($request))->pluck('id');
+        } else {
+            $branchIds = collect([$this->authorizedBranchFor($request, $branch, 'viewOrders')->id]);
+        }
 
         $sort = $validated['sort'] ?? '-placed_at';
         $column = ltrim($sort, '-');
@@ -63,7 +68,7 @@ final class OrderController extends Controller
 
     public function show(Request $request, string $order): JsonResponse
     {
-        return ApiResponse::data(OwnerOrderResource::make($this->orderFor($request, $order), detailed: true));
+        return ApiResponse::data(OwnerOrderResource::make($this->orderFor($request, $order, 'viewOrders'), detailed: true));
     }
 
     /**
@@ -84,7 +89,7 @@ final class OrderController extends Controller
             'reason' => ['nullable', 'string', 'max:500'],
         ]);
 
-        $model = $this->orderFor($request, $order);
+        $model = $this->orderFor($request, $order, 'stageOrders');
         $target = OrderStatus::from($validated['to_status']);
 
         if ($target === OrderStatus::Cancelled) {
@@ -107,7 +112,15 @@ final class OrderController extends Controller
         ));
     }
 
-    private function orderFor(Request $request, string $publicId): Order
+    /**
+     * An order the caller may act on in the given way.
+     *
+     * Membership of the branch is checked first and answered with not-found,
+     * so an order at someone else's restaurant is indistinguishable from one
+     * that does not exist. The ability is checked second and answered with
+     * forbidden: by then the caller can already see the branch.
+     */
+    private function orderFor(Request $request, string $publicId, string $ability): Order
     {
         $order = Order::where('public_id', $publicId)
             ->with(['items.modifiers', 'customer', 'address', 'branch', 'deliveries.driver.user', 'deliveries.driver.activeVehicle'])
@@ -116,6 +129,8 @@ final class OrderController extends Controller
         if ($order === null || ! $this->access->canAccessBranch($this->user($request), $order->branch)) {
             throw DomainException::of(ErrorCode::NotFound);
         }
+
+        Gate::forUser($this->user($request))->authorize($ability, $order->branch);
 
         return $order;
     }

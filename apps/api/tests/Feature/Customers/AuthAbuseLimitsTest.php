@@ -1,0 +1,246 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Customers;
+
+use App\Application\Customers\CustomerAuthService;
+use App\Application\Customers\OtpService;
+use App\Domain\Customers\OtpPurpose;
+use App\Domain\Customers\PhoneNumber;
+use App\Domain\Shared\Exceptions\DomainException;
+use App\Models\Customer;
+use App\Models\Driver;
+use App\Models\OtpCode;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
+
+/**
+ * The gaps between the limits.
+ *
+ * Each limit here existed and each could be walked around: a lockout that the
+ * next request undid, a per-number limit that counted "+243 85..." and
+ * "085..." as different people, no ceiling on a day's sending, tokens that
+ * lived forever, and a customer signup that crashed for anyone who already
+ * drove or cooked for TastyLife.
+ */
+final class AuthAbuseLimitsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private OtpService $otp;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seedRoles();
+        config(['otp.expose_in_responses' => true]);
+        $this->otp = app(OtpService::class);
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    private function lockOut(PhoneNumber $phone): void
+    {
+        $this->otp->issue($phone, OtpPurpose::Login);
+
+        for ($i = 0; $i < (int) config('otp.max_attempts'); $i++) {
+            try {
+                $this->otp->verify($phone, OtpPurpose::Login, '000000x');
+            } catch (DomainException) {
+                // Expected: every guess is wrong.
+            }
+        }
+    }
+
+    // --- Row 13 --------------------------------------------------------------
+
+    #[Test]
+    public function a_locked_number_cannot_ask_for_a_fresh_code_straight_away(): void
+    {
+        $phone = PhoneNumber::parse('+243850000001');
+        $this->lockOut($phone);
+
+        $this->assertNotNull(OtpCode::latest('id')->first()->locked_at);
+
+        try {
+            $this->otp->issue($phone, OtpPurpose::Login);
+            $this->fail('A locked number was issued a new code at once.');
+        } catch (DomainException $e) {
+            $this->assertSame('RATE_LIMITED', $e->errorCode->value);
+            $this->assertGreaterThan(60, $e->details['retry_after_seconds']);
+        }
+    }
+
+    #[Test]
+    public function the_lock_lifts_after_the_lockout_period(): void
+    {
+        $phone = PhoneNumber::parse('+243850000001');
+        $this->lockOut($phone);
+
+        Carbon::setTestNow(now()->addMinutes((int) config('otp.lockout_minutes') + 1));
+
+        $result = $this->otp->issue($phone, OtpPurpose::Login);
+
+        $this->assertNotNull($result['code']);
+    }
+
+    // --- Row 11 --------------------------------------------------------------
+
+    #[Test]
+    public function writing_a_number_differently_does_not_buy_more_requests(): void
+    {
+        $forms = ['+243850000001', '0850000001', '+243 850 000 001', '243850000001'];
+
+        $statuses = [];
+        foreach ($forms as $phone) {
+            $statuses[] = $this->postJson('/api/v1/customer/auth/login/request', ['phone' => $phone])->status();
+        }
+
+        // Three a minute per number, however it is written. The first may be
+        // refused by the cooldown rather than the limiter, but the fourth must
+        // be refused by the limiter.
+        $this->assertSame(429, $statuses[3], 'The fourth spelling of one number got through: '.json_encode($statuses));
+    }
+
+    // --- Row 12 --------------------------------------------------------------
+
+    #[Test]
+    public function a_number_has_a_daily_ceiling(): void
+    {
+        config(['otp.daily_per_phone' => 2]);
+
+        $codes = [];
+        for ($i = 0; $i < 3; $i++) {
+            // Far enough apart that neither the cooldown nor the per-minute
+            // limit is what refuses the third.
+            Carbon::setTestNow(now()->addMinutes(5));
+            $codes[] = $this->postJson('/api/v1/customer/auth/login/request', ['phone' => '+243850000001'])->status();
+        }
+
+        $this->assertSame(429, $codes[2], json_encode($codes));
+    }
+
+    // --- Row 15 and row 32 ---------------------------------------------------
+
+    #[Test]
+    public function a_driver_can_sign_up_as_a_customer_with_their_own_number(): void
+    {
+        $driver = Driver::factory()->create();
+        $driverUser = $driver->user;
+        $driverUser->forceFill(['phone' => '+243850000077'])->save();
+
+        $auth = app(CustomerAuthService::class);
+
+        $started = $auth->beginSignup([
+            'first_name' => 'Patrick', 'last_name' => 'Mulumba',
+            'email' => $driverUser->email, 'phone' => '+243850000077',
+        ]);
+
+        $result = $auth->verifySignup('+243850000077', $started['code'], 'phone');
+
+        $this->assertNotEmpty($result['token']);
+
+        $customerUser = $result['customer']->user;
+
+        // Two accounts, not one: the customer code flow must never hand out a
+        // token for the driver account.
+        $this->assertNotSame($driverUser->id, $customerUser->id);
+        $this->assertTrue($driverUser->fresh()->hasRole('driver'));
+        $this->assertFalse($driverUser->fresh()->hasRole('customer'));
+
+        // And it did not take the driver's phone or email on the shared table.
+        $this->assertNull($customerUser->phone);
+        $this->assertNotSame(mb_strtolower($driverUser->email), mb_strtolower($customerUser->email));
+
+        // The customer still signs in by that number.
+        $this->assertSame('+243850000077', $result['customer']->phone);
+    }
+
+    #[Test]
+    public function a_customer_email_is_not_recorded_as_verified(): void
+    {
+        $auth = app(CustomerAuthService::class);
+        $started = $auth->beginSignup([
+            'first_name' => 'Grace', 'last_name' => 'Ilunga',
+            'email' => 'Grace@Example.test', 'phone' => '+243850000010',
+        ]);
+
+        $result = $auth->verifySignup('+243850000010', $started['code'], 'phone');
+
+        $user = $result['customer']->user;
+
+        $this->assertNull($user->email_verified_at);
+        $this->assertSame('grace@example.test', $user->email);
+    }
+
+    // --- Row 14 --------------------------------------------------------------
+
+    #[Test]
+    public function a_token_stops_working_after_thirty_days(): void
+    {
+        $user = User::factory()->owner()->create();
+        $token = $user->createToken('portal')->plainTextToken;
+
+        $this->withToken($token)->getJson('/api/v1/auth/me')->assertOk();
+
+        Carbon::setTestNow(now()->addDays(31));
+        $this->app['auth']->forgetGuards();
+
+        $this->withToken($token)->getJson('/api/v1/auth/me')->assertStatus(401);
+    }
+
+    // --- Row 29 --------------------------------------------------------------
+
+    #[Test]
+    public function a_reasonable_request_id_is_kept(): void
+    {
+        $this->getJson('/api/v1/health', ['X-Request-Id' => 'trace-abc-123'])
+            ->assertHeader('X-Request-Id', 'trace-abc-123');
+    }
+
+    #[Test]
+    public function a_hostile_request_id_is_replaced(): void
+    {
+        foreach (["evil\nInjected: header", str_repeat('a', 65), 'semi;colon', '<script>'] as $offered) {
+            $response = $this->getJson('/api/v1/health', ['X-Request-Id' => $offered]);
+
+            $this->assertNotSame($offered, $response->headers->get('X-Request-Id'));
+            $this->assertMatchesRegularExpression('/^[0-9a-f-]{36}$/', (string) $response->headers->get('X-Request-Id'));
+        }
+    }
+
+    // --- Rows 8 and 9 --------------------------------------------------------
+
+    #[Test]
+    public function browsing_is_rate_limited_per_address(): void
+    {
+        config(['services.rate_limits.discovery_per_minute' => 3]);
+
+        $statuses = [];
+        for ($i = 0; $i < 4; $i++) {
+            $statuses[] = $this->getJson('/api/v1/customer/restaurants?lat=-4.33&lng=15.29')->status();
+        }
+
+        $this->assertSame(429, $statuses[3], json_encode($statuses));
+    }
+
+    #[Test]
+    public function the_general_limit_applies_to_routes_with_no_limit_of_their_own(): void
+    {
+        $this->actingAs(User::factory()->owner()->create());
+
+        $response = $this->getJson('/api/v1/auth/me');
+
+        // The api limiter is switched on: its headers are present on a route
+        // that declares no throttle of its own.
+        $response->assertHeader('X-RateLimit-Limit', 120);
+    }
+}

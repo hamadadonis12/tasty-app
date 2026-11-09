@@ -10,6 +10,7 @@ use App\Domain\Accounts\Permission;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
@@ -28,6 +29,8 @@ use Illuminate\Http\Request;
  */
 final class OrderController extends Controller
 {
+    use RequiresPermission;
+
     public function __construct(
         private readonly DispatchService $dispatch,
         private readonly AuditLogger $audit,
@@ -38,7 +41,7 @@ final class OrderController extends Controller
      */
     public function awaitingDispatch(Request $request): JsonResponse
     {
-        $this->require($request, Permission::AdminOrderView);
+        $this->requirePermission($request, Permission::AdminOrderView);
 
         $request->validate(['per_page' => ['nullable', 'integer', 'min:1', 'max:100']]);
 
@@ -76,7 +79,7 @@ final class OrderController extends Controller
      */
     public function dispatchOrder(Request $request, string $order): JsonResponse
     {
-        $this->require($request, Permission::AdminDeliveryIntervene);
+        $this->requirePermission($request, Permission::AdminDeliveryIntervene);
 
         $model = Order::where('public_id', $order)
             ->with('delivery')
@@ -104,12 +107,5 @@ final class OrderController extends Controller
             'stage_label' => $delivery->stage->label(),
             'offers' => $delivery->offers()->count(),
         ], status: 201);
-    }
-
-    private function require(Request $request, Permission $permission): void
-    {
-        if (! $request->user()->hasPermissionTo($permission->value)) {
-            throw DomainException::of(ErrorCode::Forbidden);
-        }
     }
 }

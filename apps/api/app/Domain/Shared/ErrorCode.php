@@ -44,6 +44,12 @@ enum ErrorCode: string
     case DispatchH3Unavailable = 'DISPATCH_H3_UNAVAILABLE';
     case ProviderNotConfigured = 'PROVIDER_NOT_CONFIGURED';
     case RateLimited = 'RATE_LIMITED';
+
+    // --- Transport-level refusals that used to surface as 500 ---------------
+    case CsrfTokenMismatch = 'CSRF_TOKEN_MISMATCH';
+    case PayloadTooLarge = 'PAYLOAD_TOO_LARGE';
+    case Maintenance = 'MAINTENANCE';
+
     case ServerError = 'SERVER_ERROR';
 
     public function httpStatus(): int
@@ -72,6 +78,9 @@ enum ErrorCode: string
             self::OrderAlreadyActive => 409,
             self::HandoverLocked => 423,
             self::RateLimited => 429,
+            self::CsrfTokenMismatch => 419,
+            self::PayloadTooLarge => 413,
+            self::Maintenance => 503,
             self::DispatchH3Unavailable, self::ProviderNotConfigured => 503,
             self::ServerError => 500,
         };
@@ -113,6 +122,9 @@ enum ErrorCode: string
             self::DispatchH3Unavailable => 'Dispatch is temporarily unavailable.',
             self::ProviderNotConfigured => 'This service is not available right now.',
             self::RateLimited => 'Too many attempts. Please wait and try again.',
+            self::CsrfTokenMismatch => 'This page has expired. Reload it and try again.',
+            self::PayloadTooLarge => 'That file is too large.',
+            self::Maintenance => 'TastyLife is being updated. Please try again in a few minutes.',
             self::ServerError => 'Something went wrong. Please try again.',
         };
     }

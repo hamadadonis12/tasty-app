@@ -35,4 +35,8 @@ return [
         ],
     ],
 
+    'rate_limits' => [
+        'discovery_per_minute' => (int) env('RATE_LIMIT_DISCOVERY_PER_MINUTE', 120),
+    ],
+
 ];

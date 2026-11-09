@@ -6,6 +6,7 @@ namespace App\Http\Api\V1\Owner;
 
 use App\Application\Restaurants\BranchSchedule;
 use App\Application\Restaurants\RestaurantAccess;
+use App\Domain\Accounts\Permission;
 use App\Domain\Orders\OrderStatus;
 use App\Http\Api\V1\Resources\BranchResource;
 use App\Http\Api\V1\Support\ApiResponse;
@@ -28,11 +29,27 @@ final class BranchController extends Controller
 
     public function dashboard(Request $request, string $branch): JsonResponse
     {
-        $branchIds = $branch === 'all'
-            ? $this->access->branchesFor($this->user($request))->pluck('id')
-            : collect([$this->branchFor($request, $branch)->id]);
+        if ($branch === 'all') {
+            $this->authorizeAggregate($request, Permission::OwnerBranchView);
+            $branches = $this->access->branchesFor($this->user($request));
+        } else {
+            $branches = collect([$this->authorizedBranchFor($request, $branch, 'view')]);
+        }
 
-        $today = now()->startOfDay();
+        $branchIds = $branches->pluck('id');
+
+        /*
+         * "Today" in the branch's own zone.
+         *
+         * Midnight UTC is one in the morning in Kinshasa, so an order delivered
+         * at half past midnight local time was counted as yesterday's revenue
+         * on a report that says "today". For the combined view the first
+         * branch's zone is used: every branch in this demo shares
+         * Africa/Kinshasa, and mixing zones in one "today" has no single right
+         * answer anyway.
+         */
+        $zone = $branches->first()?->timezone ?? config('app.business_timezone', 'Africa/Kinshasa');
+        $today = now($zone)->startOfDay()->utc();
 
         $counts = Order::query()
             ->whereIn('branch_id', $branchIds)
@@ -67,7 +84,7 @@ final class BranchController extends Controller
 
     public function hours(Request $request, string $branch): JsonResponse
     {
-        $model = $this->branchFor($request, $branch);
+        $model = $this->authorizedBranchFor($request, $branch, 'view');
 
         return ApiResponse::data([
             'timezone' => $model->timezone,
@@ -106,7 +123,7 @@ final class BranchController extends Controller
             'hours.*.closes_at' => ['required', 'date_format:H:i'],
         ]);
 
-        $model = $this->writableBranchFor($request, $branch);
+        $model = $this->authorizedBranchFor($request, $branch, 'manageHours');
 
         DB::transaction(function () use ($model, $validated): void {
             $model->hours()->delete();
@@ -134,7 +151,7 @@ final class BranchController extends Controller
             'ends_at' => ['nullable', 'date', 'after:starts_at'],
         ]);
 
-        $model = $this->writableBranchFor($request, $branch);
+        $model = $this->authorizedBranchFor($request, $branch, 'manageHours');
 
         $closure = BranchClosure::create([
             'branch_id' => $model->id,
@@ -152,7 +169,7 @@ final class BranchController extends Controller
 
     public function endClosure(Request $request, string $branch, string $closure): JsonResponse
     {
-        $model = $this->writableBranchFor($request, $branch);
+        $model = $this->authorizedBranchFor($request, $branch, 'manageHours');
 
         $record = BranchClosure::where('public_id', $closure)->where('branch_id', $model->id)->firstOrFail();
         $record->forceFill(['ends_at' => now()])->save();

@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Api\V1\Admin;
 
 use App\Domain\Accounts\Permission;
-use App\Domain\Shared\ErrorCode;
-use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
@@ -15,11 +14,11 @@ use Illuminate\Http\Request;
 
 final class AuditController extends Controller
 {
+    use RequiresPermission;
+
     public function __invoke(Request $request): JsonResponse
     {
-        if (! $request->user()->hasPermissionTo(Permission::AdminAuditView->value)) {
-            throw DomainException::of(ErrorCode::Forbidden);
-        }
+        $this->requirePermission($request, Permission::AdminAuditView);
 
         $validated = $request->validate([
             'action' => ['nullable', 'string', 'max:120'],

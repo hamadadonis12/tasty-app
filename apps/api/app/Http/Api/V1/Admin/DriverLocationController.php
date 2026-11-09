@@ -8,6 +8,7 @@ use App\Application\Audit\AuditLogger;
 use App\Domain\Accounts\Permission;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Driver;
@@ -28,12 +29,14 @@ use Illuminate\Http\Request;
  */
 final class DriverLocationController extends Controller
 {
+    use RequiresPermission;
+
     public function __construct(private readonly AuditLogger $audit) {}
 
     /** Every online driver's latest position. */
     public function index(Request $request): JsonResponse
     {
-        $this->requirePermission($request);
+        $this->requirePermission($request, Permission::AdminDriverLiveLocation);
 
         $drivers = Driver::where('availability', 'online')
             ->with(['user:id,name', 'currentLocation', 'activeVehicle'])
@@ -48,7 +51,7 @@ final class DriverLocationController extends Controller
 
     public function show(Request $request, string $driver): JsonResponse
     {
-        $this->requirePermission($request);
+        $this->requirePermission($request, Permission::AdminDriverLiveLocation);
 
         $model = Driver::where('public_id', $driver)
             ->with(['user:id,name', 'currentLocation', 'activeVehicle'])
@@ -82,12 +85,5 @@ final class DriverLocationController extends Controller
                 'age_seconds' => $location->recorded_at->diffInSeconds(now()),
             ],
         ];
-    }
-
-    private function requirePermission(Request $request): void
-    {
-        if (! $request->user()->hasPermissionTo(Permission::AdminDriverLiveLocation->value)) {
-            throw DomainException::of(ErrorCode::Forbidden);
-        }
     }
 }

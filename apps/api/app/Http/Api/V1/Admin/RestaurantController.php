@@ -11,6 +11,7 @@ use App\Domain\Accounts\Role;
 use App\Domain\Restaurants\RestaurantStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Restaurant;
@@ -24,6 +25,8 @@ use Illuminate\Validation\Rule;
 
 final class RestaurantController extends Controller
 {
+    use RequiresPermission;
+
     public function __construct(
         private readonly AuditLogger $audit,
         private readonly BranchSchedule $schedule,
@@ -31,7 +34,7 @@ final class RestaurantController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $this->require($request, Permission::AdminRestaurantManage);
+        $this->requirePermission($request, Permission::AdminRestaurantManage);
 
         $validated = $request->validate([
             'status' => ['nullable', Rule::in(array_map(fn ($s) => $s->value, RestaurantStatus::cases()))],
@@ -53,7 +56,7 @@ final class RestaurantController extends Controller
 
     public function show(Request $request, string $restaurant): JsonResponse
     {
-        $this->require($request, Permission::AdminRestaurantManage);
+        $this->requirePermission($request, Permission::AdminRestaurantManage);
 
         return ApiResponse::data($this->payload($this->find($restaurant), detailed: true));
     }
@@ -63,7 +66,7 @@ final class RestaurantController extends Controller
      */
     public function changeStatus(Request $request, string $restaurant): JsonResponse
     {
-        $this->require($request, Permission::AdminRestaurantStatus);
+        $this->requirePermission($request, Permission::AdminRestaurantStatus);
 
         $validated = $request->validate([
             'status' => ['required', Rule::in(array_map(fn ($s) => $s->value, RestaurantStatus::cases()))],
@@ -105,7 +108,7 @@ final class RestaurantController extends Controller
 
     public function storeOwner(Request $request): JsonResponse
     {
-        $this->require($request, Permission::AdminOwnerManage);
+        $this->requirePermission($request, Permission::AdminOwnerManage);
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
@@ -185,12 +188,5 @@ final class RestaurantController extends Controller
                 'suspended' => $m->user->isSuspended(),
             ])->values()->all(),
         ];
-    }
-
-    private function require(Request $request, Permission $permission): void
-    {
-        if (! $request->user()->hasPermissionTo($permission->value)) {
-            throw DomainException::of(ErrorCode::Forbidden);
-        }
     }
 }

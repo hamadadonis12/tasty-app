@@ -123,4 +123,10 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    /*
+     * The zone "today" is measured in when a report spans branches with no
+     * single zone of their own.
+     */
+    'business_timezone' => env('BUSINESS_TIMEZONE', 'Africa/Kinshasa'),
+
 ];

@@ -10,6 +10,7 @@ use App\Application\Handover\HandoverService;
 use App\Domain\Accounts\Permission;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Delivery;
@@ -41,6 +42,8 @@ use Illuminate\Http\Request;
  */
 final class DemoController extends Controller
 {
+    use RequiresPermission;
+
     public function __construct(
         private readonly HandoverService $handover,
         private readonly DispatchService $dispatch,
@@ -133,8 +136,6 @@ final class DemoController extends Controller
             throw DomainException::of(ErrorCode::NotFound);
         }
 
-        if (! $request->user()->hasPermissionTo(Permission::AdminDeliveryView->value)) {
-            throw DomainException::of(ErrorCode::Forbidden);
-        }
+        $this->requirePermission($request, Permission::AdminDeliveryView);
     }
 }

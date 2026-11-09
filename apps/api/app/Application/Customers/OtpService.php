@@ -44,7 +44,31 @@ final class OtpService
         ?int $pendingRegistrationId = null,
         ?string $ip = null,
     ): array {
-        return DB::transaction(function () use ($phone, $purpose, $pendingRegistrationId, $ip): array {
+        [$record, $code] = DB::transaction(function () use ($phone, $purpose, $pendingRegistrationId, $ip): array {
+            /*
+             * A locked code keeps the number locked.
+             *
+             * The cooldown below only looked at live codes, and a locked code
+             * is not live - so five wrong guesses locked the code and the very
+             * next request issued a fresh one, with five fresh guesses. The
+             * lockout limited nothing. Now a lock holds the number for a fixed
+             * period, whatever is asked for during it.
+             */
+            $locked = OtpCode::where('phone', $phone->e164)
+                ->where('purpose', $purpose)
+                ->whereNotNull('locked_at')
+                ->where('locked_at', '>', now()->subMinutes((int) config('otp.lockout_minutes')))
+                ->latest('locked_at')
+                ->first();
+
+            if ($locked !== null) {
+                $until = $locked->locked_at->copy()->addMinutes((int) config('otp.lockout_minutes'));
+
+                throw DomainException::of(ErrorCode::RateLimited, [
+                    'retry_after_seconds' => max(1, (int) ceil(now()->diffInSeconds($until, true))),
+                ], 'Too many incorrect codes. Please wait before asking for a new one.');
+            }
+
             $existing = $this->liveCodeFor($phone, $purpose);
 
             /*
@@ -79,6 +103,18 @@ final class OtpService
                 'ip_address' => $ip,
             ]);
 
+            return [$record, $code];
+        });
+
+        /*
+         * Sent after the commit, not inside it.
+         *
+         * Inside the transaction an SMS provider's round trip held the row
+         * locks for its whole duration - and if anything after the send rolled
+         * back, the customer received a code that had never been saved and
+         * could never be accepted.
+         */
+        try {
             $result = $this->sms->send(
                 $phone->e164,
                 sprintf(
@@ -87,20 +123,27 @@ final class OtpService
                     max(1, (int) round(((int) config('otp.ttl_seconds')) / 60)),
                 ),
             );
+        } catch (\Throwable $e) {
+            // A code nobody received must not stay live. Inside the old
+            // transaction a failed send rolled it back; now that the send
+            // follows the commit, the row is removed here instead.
+            $record->delete();
 
-            return [
-                // The honest answer, not "we've sent you a code" regardless.
-                'sent' => $result['delivered'],
-                'simulated' => $result['simulated'],
-                'provider' => $result['provider'],
-                'expires_at' => $record->expires_at->toIso8601String(),
-                'resend_after' => $record->created_at
-                    ->addSeconds((int) config('otp.resend_cooldown_seconds'))->toIso8601String(),
-                // Only where explicitly allowed, and never in production - see
-                // exposeCode().
-                'code' => $this->exposeCode() ? $code : null,
-            ];
-        });
+            throw $e;
+        }
+
+        return [
+            // The honest answer, not "we've sent you a code" regardless.
+            'sent' => $result['delivered'],
+            'simulated' => $result['simulated'],
+            'provider' => $result['provider'],
+            'expires_at' => $record->expires_at->toIso8601String(),
+            'resend_after' => $record->created_at
+                ->addSeconds((int) config('otp.resend_cooldown_seconds'))->toIso8601String(),
+            // Only where explicitly allowed, and never in production - see
+            // exposeCode().
+            'code' => $this->exposeCode() ? $code : null,
+        ];
     }
 
     /**

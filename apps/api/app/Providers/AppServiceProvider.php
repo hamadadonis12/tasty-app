@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Domain\Customers\PhoneNumber;
 use App\Domain\Providers\H3Index;
 use App\Domain\Providers\PhoneMasker;
 use App\Domain\Providers\RealtimeTransport;
@@ -193,8 +194,13 @@ class AppServiceProvider extends ServiceProvider
          * generous for a person and useless for a script.
          */
         RateLimiter::for('otp-request', fn (Request $request) => [
-            Limit::perMinute(3)->by('phone:'.$request->input('phone')),
+            Limit::perMinute(3)->by('phone:'.self::phoneKey($request)),
             Limit::perMinute(10)->by('ip:'.$request->ip()),
+
+            // The bill's guard. A script that stays under the per-minute
+            // limits all day still pays for every message it triggers.
+            Limit::perDay((int) config('otp.daily_per_phone'))->by('phone-day:'.self::phoneKey($request)),
+            Limit::perDay((int) config('otp.daily_per_ip'))->by('ip-day:'.$request->ip()),
         ]);
 
         /*
@@ -203,12 +209,25 @@ class AppServiceProvider extends ServiceProvider
          * many numbers.
          */
         RateLimiter::for('otp-verify', fn (Request $request) => [
-            Limit::perMinute(10)->by('phone:'.$request->input('phone')),
+            Limit::perMinute(10)->by('phone:'.self::phoneKey($request)),
             Limit::perMinute(30)->by('ip:'.$request->ip()),
         ]);
 
         RateLimiter::for('otp', fn (Request $request) => Limit::perMinute(3)
-            ->by($request->input('phone').'|'.$request->ip()));
+            ->by(self::phoneKey($request).'|'.$request->ip()));
+
+        /*
+         * Browsing, open to guests.
+         *
+         * Higher than the review's suggested 60 on purpose. Mobile networks in
+         * Kinshasa put many subscribers behind one carrier-grade NAT address,
+         * so a per-IP limit is really a per-neighbourhood limit; the menu and
+         * restaurant list are cached, so a generous ceiling costs little while
+         * still stopping a scraper.
+         */
+        RateLimiter::for('discovery', fn (Request $request) => Limit::perMinute(
+            (int) config('services.rate_limits.discovery_per_minute', 120)
+        )->by('discovery:'.$request->ip()));
 
         RateLimiter::for('location', fn (Request $request) => Limit::perMinute(60)
             ->by($request->user()?->id ?: $request->ip()));
@@ -246,5 +265,25 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('api', fn (Request $request) => Limit::perMinute(120)
             ->by($request->user()?->id ?: $request->ip()));
+    }
+
+    /**
+     * The phone number a request is about, written one way.
+     *
+     * Keyed on the raw input, "+243 812 345 678", "0812345678" and
+     * "+243812345678" were three different numbers to the limiter and one
+     * number to the SMS provider - so formatting a number three ways tripled
+     * the allowance. Unparseable input keeps its raw form: the request will be
+     * refused by validation anyway, and it must still count against something.
+     */
+    private static function phoneKey(Request $request): string
+    {
+        $raw = (string) $request->input('phone', '');
+
+        try {
+            return PhoneNumber::parse($raw)->e164;
+        } catch (\Throwable) {
+            return 'raw:'.$raw;
+        }
     }
 }

@@ -10,6 +10,7 @@ use App\Domain\Accounts\Permission;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Delivery;
@@ -21,6 +22,8 @@ use Illuminate\Validation\Rule;
 
 final class DeliveryController extends Controller
 {
+    use RequiresPermission;
+
     public function __construct(
         private readonly DeliveryStateMachine $stages,
         private readonly DispatchService $dispatch,
@@ -28,7 +31,7 @@ final class DeliveryController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $this->require($request, Permission::AdminDeliveryView);
+        $this->requirePermission($request, Permission::AdminDeliveryView);
 
         $validated = $request->validate([
             'stage' => ['nullable', Rule::in(array_map(fn ($s) => $s->value, DeliveryStage::cases()))],
@@ -58,7 +61,7 @@ final class DeliveryController extends Controller
 
     public function show(Request $request, string $delivery): JsonResponse
     {
-        $this->require($request, Permission::AdminDeliveryView);
+        $this->requirePermission($request, Permission::AdminDeliveryView);
 
         $model = $this->find($delivery);
 
@@ -111,7 +114,7 @@ final class DeliveryController extends Controller
 
     public function cancel(Request $request, string $delivery): JsonResponse
     {
-        $this->require($request, Permission::AdminDeliveryIntervene);
+        $this->requirePermission($request, Permission::AdminDeliveryIntervene);
 
         $validated = $request->validate([
             'reason' => ['required', 'string', 'min:3', 'max:500'],
@@ -127,7 +130,7 @@ final class DeliveryController extends Controller
      */
     public function reassign(Request $request, string $delivery): JsonResponse
     {
-        $this->require($request, Permission::AdminDeliveryIntervene);
+        $this->requirePermission($request, Permission::AdminDeliveryIntervene);
 
         $validated = $request->validate([
             'reason' => ['required', 'string', 'min:3', 'max:500'],
@@ -146,7 +149,7 @@ final class DeliveryController extends Controller
 
     public function offers(Request $request): JsonResponse
     {
-        $this->require($request, Permission::AdminDispatchView);
+        $this->requirePermission($request, Permission::AdminDispatchView);
 
         $request->validate(['per_page' => ['nullable', 'integer', 'min:1', 'max:100']]);
 
@@ -204,12 +207,5 @@ final class DeliveryController extends Controller
             'cancellation_reason' => $delivery->cancellation_reason,
             'updated_at' => $delivery->updated_at->toIso8601String(),
         ];
-    }
-
-    private function require(Request $request, Permission $permission): void
-    {
-        if (! $request->user()->hasPermissionTo($permission->value)) {
-            throw DomainException::of(ErrorCode::Forbidden);
-        }
     }
 }

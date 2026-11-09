@@ -8,8 +8,7 @@ use App\Domain\Accounts\Permission;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Promotions\PromotionState;
 use App\Domain\Restaurants\RestaurantStatus;
-use App\Domain\Shared\ErrorCode;
-use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Delivery;
@@ -25,11 +24,11 @@ use Illuminate\Http\Request;
 
 final class DashboardController extends Controller
 {
+    use RequiresPermission;
+
     public function __invoke(Request $request): JsonResponse
     {
-        if (! $request->user()->hasPermissionTo(Permission::AdminDashboardView->value)) {
-            throw DomainException::of(ErrorCode::Forbidden);
-        }
+        $this->requirePermission($request, Permission::AdminDashboardView);
 
         $today = now()->startOfDay();
         $liveStages = ['offerPending', 'assigned', 'toRestaurant', 'atRestaurant', 'pickedUp', 'toCustomer', 'arrived', 'handover'];

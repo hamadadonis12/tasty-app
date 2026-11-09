@@ -23,6 +23,23 @@ final class BranchPolicy
             && $this->access->canAccessBranch($user, $branch);
     }
 
+    /**
+     * Reading the branch's orders - customer names, totals, what was ordered.
+     *
+     * Separate from `view` because seeing that a branch exists and seeing who
+     * ordered what from it are different things, and a role may one day hold
+     * the first without the second.
+     */
+    public function viewOrders(User $user, Branch $branch): bool
+    {
+        if ($user->isAdmin()) {
+            return true;
+        }
+
+        return $user->hasPermissionTo(Permission::OwnerOrderView->value)
+            && $this->access->canAccessBranch($user, $branch);
+    }
+
     public function manageMenu(User $user, Branch $branch): bool
     {
         return $user->hasPermissionTo(Permission::OwnerMenuManage->value)

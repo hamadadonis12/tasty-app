@@ -17,13 +17,17 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\PostTooLargeException;
 use Illuminate\Http\Request;
+use Illuminate\Session\TokenMismatchException;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 use Spatie\Permission\Exceptions\UnauthorizedException;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
@@ -41,6 +45,39 @@ return Application::configure(basePath: dirname(__DIR__))
             AssignRequestId::class,
             EnsureFrontendRequestsAreStateful::class,
         ]);
+
+        /*
+         * The balancer's own address is not the client's.
+         *
+         * Behind a load balancer every request arrives from the balancer, so
+         * every limit keyed on IP was one limit for the whole country - ten
+         * login codes a minute, shared by everybody. TRUSTED_PROXIES lists the
+         * balancer's addresses or CIDR ranges; empty trusts nobody, which is
+         * right when clients reach the API directly. Never '*': that would let
+         * any client choose the IP the rate limiter sees.
+         *
+         * Read with env() because this runs before configuration is loaded.
+         * Under config:cache that still sees real environment variables, which
+         * is how a container is given it.
+         */
+        $proxies = array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) env('TRUSTED_PROXIES', '')),
+        )));
+
+        if ($proxies !== []) {
+            $middleware->trustProxies(at: $proxies);
+        }
+
+        /*
+         * The general limit, applied to every API route.
+         *
+         * Defined in AppServiceProvider and never switched on, so routes
+         * without their own throttle - most of the authenticated surface - had
+         * no limit at all. Routes with a tighter limit keep it; this is the
+         * floor beneath them.
+         */
+        $middleware->throttleApi('api');
 
         /*
          * An API never redirects a guest to a login page.
@@ -110,7 +147,15 @@ return Application::configure(basePath: dirname(__DIR__))
                  * the client and buried genuine failures in the logs.
                  */
                 $e instanceof AuthorizationException,
-                $e instanceof UnauthorizedException => ApiResponse::error(
+                $e instanceof UnauthorizedException,
+                /*
+                 * The framework converts a policy denial into this before any
+                 * renderer sees it, so matching AuthorizationException alone
+                 * caught nothing: every Gate::authorize() in the API answered
+                 * 500. It went unnoticed only because, until the owner
+                 * endpoints started using their policies, nothing called one.
+                 */
+                $e instanceof AccessDeniedHttpException => ApiResponse::error(
                     ErrorCode::Forbidden
                 ),
 
@@ -131,6 +176,29 @@ return Application::configure(basePath: dirname(__DIR__))
                  */
                 $e instanceof MethodNotAllowedHttpException => ApiResponse::error(
                     ErrorCode::MethodNotAllowed
+                ),
+
+                /*
+                 * Three refusals that are not server faults.
+                 *
+                 * An expired portal session (419), an oversized upload (413)
+                 * and maintenance mode (503) all fell through to the catch-all
+                 * and were reported as 500 - telling the client to retry
+                 * something that will fail the same way, and filling the error
+                 * log with entries that are not errors.
+                 */
+                $e instanceof TokenMismatchException,
+                $e instanceof HttpExceptionInterface && $e->getStatusCode() === 419 => ApiResponse::error(
+                    ErrorCode::CsrfTokenMismatch
+                ),
+
+                $e instanceof PostTooLargeException,
+                $e instanceof HttpExceptionInterface && $e->getStatusCode() === 413 => ApiResponse::error(
+                    ErrorCode::PayloadTooLarge
+                ),
+
+                $e instanceof HttpExceptionInterface && $e->getStatusCode() === 503 => ApiResponse::error(
+                    ErrorCode::Maintenance
                 ),
 
                 $e instanceof TooManyRequestsHttpException => ApiResponse::error(
