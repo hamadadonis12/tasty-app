@@ -5,12 +5,13 @@ import { useState, useTransition } from "react";
 import { saveItem, setAvailability, setInventory } from "@/lib/actions";
 import { ErrorPanel, Pill } from "@/components/ui";
 import type { MenuItem } from "@/lib/types";
+import { useT } from "@/components/i18n-provider";
 
 const AVAILABILITY = [
-  { value: "available", label: "Available" },
-  { value: "out_of_stock_until_open", label: "Sold out until next opening" },
-  { value: "hidden", label: "Hidden" },
-];
+  { value: "available", label: "menu.available" },
+  { value: "out_of_stock_until_open", label: "menu.soldOutUntilOpen" },
+  { value: "hidden", label: "menu.hidden" },
+] as const;
 
 /**
  * One dish, as this branch sells it.
@@ -22,6 +23,7 @@ const AVAILABILITY = [
  * half-finished keypress must not reach a customer's screen.
  */
 export function MenuItemRow({ branchId, item }: { branchId: string; item: MenuItem }) {
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -51,14 +53,14 @@ export function MenuItemRow({ branchId, item }: { branchId: string; item: MenuIt
     <div data-unsaved={dirty ? "true" : "false"} className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <input
-          aria-label={`Name of ${item.name}`}
+          aria-label={t("menu.nameOf", { item: item.name })}
           value={name}
           onChange={(event) => setName(event.target.value)}
           className="min-h-11 min-w-0 flex-1 rounded-xl border border-black/15 bg-white px-3 text-sm"
         />
 
         <label className="flex items-center gap-1 text-sm">
-          <span className="sr-only">Price in francs for {item.name}</span>
+          <span className="sr-only">{t("menu.priceOf", { item: item.name })}</span>
           <input
             inputMode="numeric"
             value={francs}
@@ -81,13 +83,13 @@ export function MenuItemRow({ branchId, item }: { branchId: string; item: MenuIt
           }
           className="min-h-11 rounded-xl bg-ink px-4 text-sm font-semibold text-white disabled:opacity-40"
         >
-          {pending ? "Saving…" : "Save"}
+          {pending ? t("common.saving") : t("common.save")}
         </button>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
         <label className="text-sm">
-          <span className="sr-only">Availability of {item.name}</span>
+          <span className="sr-only">{t("menu.availabilityOf", { item: item.name })}</span>
           <select
             value={item.availability}
             disabled={pending}
@@ -98,17 +100,17 @@ export function MenuItemRow({ branchId, item }: { branchId: string; item: MenuIt
           >
             {AVAILABILITY.map((option) => (
               <option key={option.value} value={option.value}>
-                {option.label}
+                {t(option.label)}
               </option>
             ))}
           </select>
         </label>
 
         <label className="flex items-center gap-1 text-sm">
-          <span className="text-black/60">Stock</span>
+          <span className="text-black/60">{t("menu.stock")}</span>
           <input
             inputMode="numeric"
-            placeholder="not counted"
+            placeholder={t("menu.notCounted")}
             value={stock}
             onChange={(event) => setStock(event.target.value.replace(/[^\d]/g, ""))}
             onBlur={() =>
@@ -125,27 +127,26 @@ export function MenuItemRow({ branchId, item }: { branchId: string; item: MenuIt
           />
         </label>
 
-        {item.is_low_stock && <Pill tone="warn">Low stock</Pill>}
-        {!item.is_orderable && <Pill tone="bad">Not orderable</Pill>}
+        {item.is_low_stock && <Pill tone="warn">{t("menu.lowStock")}</Pill>}
+        {!item.is_orderable && <Pill tone="bad">{t("menu.notOrderable")}</Pill>}
         {item.modifier_groups.length > 0 && (
           <Pill>
-            {item.modifier_groups.length} option group
-            {item.modifier_groups.length === 1 ? "" : "s"}
+            {t("menu.optionGroups", { count: item.modifier_groups.length })}
           </Pill>
         )}
       </div>
 
       {item.modifier_groups.length > 0 && (
         <details className="text-sm">
-          <summary className="cursor-pointer text-black/60">Options</summary>
+          <summary className="cursor-pointer text-black/60">{t("menu.options")}</summary>
           <ul className="mt-2 space-y-2">
             {item.modifier_groups.map((group) => (
               <li key={group.id}>
                 <p className="font-medium">
                   {group.name}{" "}
                   <span className="font-normal text-black/50">
-                    {group.required ? "required" : "optional"} · choose {group.min_select}–
-                    {group.max_select}
+                    {group.required ? t("menu.required") : t("menu.optional")} ·{" "}
+                    {t("menu.choose", { min: group.min_select, max: group.max_select })}
                   </span>
                 </p>
                 <p className="text-black/60">
@@ -155,18 +156,18 @@ export function MenuItemRow({ branchId, item }: { branchId: string; item: MenuIt
             ))}
           </ul>
           <p className="mt-2 text-xs text-black/50">
-            Option groups are edited by TastyLife in this demo.
+            {t("menu.optionsNote")}
           </p>
         </details>
       )}
 
       {saved && (
         <p role="status" className="text-sm text-emerald-800">
-          Saved.
+          {t("common.saved")}
         </p>
       )}
 
-      {error && <ErrorPanel title={`${item.name} did not save`} detail={error} />}
+      {error && <ErrorPanel title={t("menu.saveFailed", { item: item.name })} detail={error} />}
     </div>
   );
 }

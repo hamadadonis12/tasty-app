@@ -5,6 +5,8 @@ import { useState, useTransition } from "react";
 import { saveHours } from "@/lib/actions";
 import { ErrorPanel } from "@/components/ui";
 import { WEEKDAYS, type OpeningHour } from "@/lib/types";
+import { useT } from "@/components/i18n-provider";
+import type { MessageKey } from "@/lib/i18n/translate";
 
 /**
  * The week, behind one Save.
@@ -21,6 +23,8 @@ export function HoursEditor({ branchId, hours }: { branchId: string; hours: Open
     }),
   );
 
+  const t = useT();
+  const dayName = (weekday: number) => t(`weekday.${weekday}` as MessageKey);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -53,23 +57,23 @@ export function HoursEditor({ branchId, hours }: { branchId: string; hours: Open
       <ul className="space-y-2">
         {rows.map((row) => (
           <li key={row.weekday} className="flex flex-wrap items-center gap-2">
-            <span className="w-24 text-sm">{WEEKDAYS[row.weekday]}</span>
+            <span className="w-24 text-sm">{dayName(row.weekday)}</span>
             <input
               type="time"
-              aria-label={`${WEEKDAYS[row.weekday]} opens at`}
+              aria-label={t("hours.opensAt", { day: dayName(row.weekday) })}
               value={row.opens_at}
               onChange={(event) => update(row.weekday, "opens_at", event.target.value)}
               className="min-h-11 rounded-xl border border-black/15 bg-white px-3 text-sm"
             />
-            <span className="text-black/40">to</span>
+            <span className="text-black/40">{t("hours.to")}</span>
             <input
               type="time"
-              aria-label={`${WEEKDAYS[row.weekday]} closes at`}
+              aria-label={t("hours.closesAt", { day: dayName(row.weekday) })}
               value={row.closes_at}
               onChange={(event) => update(row.weekday, "closes_at", event.target.value)}
               className="min-h-11 rounded-xl border border-black/15 bg-white px-3 text-sm"
             />
-            {row.opens_at === "" && <span className="text-xs text-black/50">closed</span>}
+            {row.opens_at === "" && <span className="text-xs text-black/50">{t("hours.closed")}</span>}
           </li>
         ))}
       </ul>
@@ -81,16 +85,16 @@ export function HoursEditor({ branchId, hours }: { branchId: string; hours: Open
           onClick={save}
           className="min-h-11 rounded-xl bg-ink px-4 text-sm font-semibold text-white disabled:opacity-40"
         >
-          {pending ? "Saving…" : "Save hours"}
+          {pending ? t("common.saving") : t("hours.save")}
         </button>
         {saved && (
           <span role="status" className="text-sm text-emerald-800">
-            Hours saved.
+            {t("hours.saved")}
           </span>
         )}
       </div>
 
-      {error && <ErrorPanel title="Hours did not save" detail={error} />}
+      {error && <ErrorPanel title={t("hours.saveFailed")} detail={error} />}
     </div>
   );
 }

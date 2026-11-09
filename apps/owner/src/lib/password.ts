@@ -1,6 +1,7 @@
 "use server";
 
 import { ApiError, api } from "./api";
+import { getT } from "./i18n/server";
 
 export type PasswordState = { error: string | null; done: string | null };
 
@@ -17,7 +18,9 @@ export async function requestReset(
 ): Promise<PasswordState> {
   const email = String(formData.get("email") ?? "").trim();
 
-  if (email === "") return { error: "Enter your email address.", done: null };
+  const t = await getT();
+
+  if (email === "") return { error: t("forgot.enterEmail"), done: null };
 
   try {
     const result = await api<{ message: string }>("/auth/password/forgot", {
@@ -29,7 +32,7 @@ export async function requestReset(
     return { error: null, done: result.message };
   } catch (error) {
     return {
-      error: error instanceof ApiError ? error.message : "Could not reach TastyLife. Try again.",
+      error: error instanceof ApiError ? error.message : t("common.unreachable"),
       done: null,
     };
   }
@@ -48,8 +51,10 @@ export async function setPassword(
   const password = String(formData.get("password") ?? "");
   const confirmation = String(formData.get("password_confirmation") ?? "");
 
+  const t = await getT();
+
   if (password !== confirmation) {
-    return { error: "The two passwords do not match.", done: null };
+    return { error: t("setPassword.mismatch"), done: null };
   }
 
   try {
@@ -71,6 +76,6 @@ export async function setPassword(
       return { error: fields.length > 0 ? fields.join(" ") : error.message, done: null };
     }
 
-    return { error: "Could not reach TastyLife. Try again.", done: null };
+    return { error: t("common.unreachable"), done: null };
   }
 }

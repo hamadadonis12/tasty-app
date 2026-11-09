@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { closeBranch, endClosure } from "@/lib/actions";
 import { ErrorPanel, Pill } from "@/components/ui";
 import type { Closure } from "@/lib/types";
+import { useT } from "@/components/i18n-provider";
 
 const DURATIONS = [30, 60, 120];
 
@@ -22,6 +23,7 @@ export function ClosureControls({
   branchId: string;
   closures: Closure[];
 }) {
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [reason, setReason] = useState("");
@@ -30,11 +32,11 @@ export function ClosureControls({
 
   function close(minutes: number) {
     if (reason.trim() === "") {
-      setError("Say why you are closing. The customer is shown something.");
+      setError(t("closure.needReason"));
       return;
     }
 
-    if (!window.confirm(`Stop taking orders for ${minutes} minutes?`)) return;
+    if (!window.confirm(t("closure.confirm", { minutes }))) return;
 
     setError(null);
 
@@ -51,13 +53,13 @@ export function ClosureControls({
         <ul className="space-y-2">
           {active.map((closure) => (
             <li key={closure.id} className="flex flex-wrap items-center gap-2 text-sm">
-              <Pill tone="warn">Closed</Pill>
-              <span className="min-w-0 flex-1">{closure.reason ?? "No reason given"}</span>
+              <Pill tone="warn">{t("closure.closed")}</Pill>
+              <span className="min-w-0 flex-1">{closure.reason ?? t("closure.noReason")}</span>
               <button
                 type="button"
                 disabled={pending}
                 onClick={() => {
-                  if (!window.confirm("Start taking orders again?")) return;
+                  if (!window.confirm(t("closure.reopenConfirm"))) return;
                   startTransition(async () => {
                     const result = await endClosure(branchId, closure.id);
                     if (!result.ok) setError(result.message);
@@ -65,7 +67,7 @@ export function ClosureControls({
                 }}
                 className="min-h-11 rounded-xl border border-black/15 bg-white px-3 text-sm font-medium"
               >
-                Reopen now
+                {t("closure.reopen")}
               </button>
             </li>
           ))}
@@ -73,11 +75,11 @@ export function ClosureControls({
       )}
 
       <label className="block text-sm">
-        <span className="font-medium">Why are you closing?</span>
+        <span className="font-medium">{t("closure.why")}</span>
         <input
           value={reason}
           onChange={(event) => setReason(event.target.value)}
-          placeholder="Fryer is down"
+          placeholder={t("closure.placeholder")}
           className="mt-1 min-h-11 w-full rounded-xl border border-black/15 bg-white px-3 text-sm"
         />
       </label>
@@ -91,12 +93,12 @@ export function ClosureControls({
             onClick={() => close(minutes)}
             className="min-h-11 rounded-xl border border-black/15 bg-white px-4 text-sm font-medium disabled:opacity-60"
           >
-            {pending ? "Working…" : `Close for ${minutes} min`}
+            {pending ? t("common.working") : t("closure.closeFor", { minutes })}
           </button>
         ))}
       </div>
 
-      {error && <ErrorPanel title="Could not change the closure" detail={error} />}
+      {error && <ErrorPanel title={t("closure.failed")} detail={error} />}
     </div>
   );
 }

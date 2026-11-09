@@ -4,16 +4,18 @@ import { ApiError, api, money } from "@/lib/api";
 import { Card, Empty, ErrorPanel, Pill, ReadOnlyNotice, Stat } from "@/components/ui";
 import { ownedRestaurants, selectedBranch } from "@/lib/session";
 import type { Dashboard, OrderSummary } from "@/lib/types";
+import { getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
 /** What is happening in this kitchen right now. */
 export default async function DashboardPage() {
+  const t = await getT();
   const restaurants = await ownedRestaurants();
   const branch = await selectedBranch(restaurants);
 
   if (branch.id === "") {
-    return <Empty title="No branches yet" detail="Ask TastyLife to add one to your account." />;
+    return <Empty title={t("dashboard.noBranches")} detail={t("dashboard.noBranchesDetail")} />;
   }
 
   let dashboard: Dashboard;
@@ -27,7 +29,7 @@ export default async function DashboardPage() {
   } catch (error) {
     return (
       <ErrorPanel
-        title="Could not load the dashboard"
+        title={t("dashboard.loadFailed")}
         detail={
           error instanceof ApiError
             ? `${error.message} (${error.code}${
@@ -37,7 +39,7 @@ export default async function DashboardPage() {
                       .join("; ")}`
                   : ""
               })`
-            : "Unknown error."
+            : t("common.unknownError")
         }
       />
     );
@@ -56,20 +58,20 @@ export default async function DashboardPage() {
     <>
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">{branch.name}</h1>
-        {dashboard.read_only && <Pill tone="warn">Read-only</Pill>}
+        {dashboard.read_only && <Pill tone="warn">{t("common.readOnly")}</Pill>}
       </div>
 
-      {dashboard.read_only && <ReadOnlyNotice />}
+      {dashboard.read_only && <ReadOnlyNotice text={t("common.readOnlyNotice")} />}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Live orders" value={String(dashboard.live_orders)} />
-        <Stat label="Delivered today" value={String(dashboard.delivered_today)} />
-        <Stat label="Cancelled today" value={String(dashboard.cancelled_today)} />
-        <Stat label="Revenue today" value={money(dashboard.revenue_today_centimes)} />
+        <Stat label={t("dashboard.liveOrders")} value={String(dashboard.live_orders)} />
+        <Stat label={t("dashboard.deliveredToday")} value={String(dashboard.delivered_today)} />
+        <Stat label={t("dashboard.cancelledToday")} value={String(dashboard.cancelled_today)} />
+        <Stat label={t("dashboard.revenueToday")} value={money(dashboard.revenue_today_centimes)} />
       </div>
 
       {dashboard.alerts.length > 0 && (
-        <Card title="Needs attention">
+        <Card title={t("dashboard.needsAttention")}>
           <ul className="space-y-2">
             {dashboard.alerts.map((alert) => (
               <li key={alert.type} className="flex items-start gap-2 text-sm">
@@ -82,15 +84,15 @@ export default async function DashboardPage() {
       )}
 
       <Card
-        title="Live orders"
+        title={t("dashboard.liveOrders")}
         action={
           <Link href="/orders" className="text-sm font-medium underline">
-            All orders
+            {t("dashboard.allOrders")}
           </Link>
         }
       >
         {live.length === 0 ? (
-          <Empty title="Nothing cooking" detail="New orders appear here as customers place them." />
+          <Empty title={t("dashboard.nothingCooking")} detail={t("dashboard.nothingCookingDetail")} />
         ) : (
           <ul className="divide-y divide-black/10">
             {live.slice(0, 8).map((order) => (
@@ -100,8 +102,8 @@ export default async function DashboardPage() {
                     {order.reference}
                   </Link>
                   <p className="truncate text-sm text-black/60">
-                    {order.item_count} item{order.item_count === 1 ? "" : "s"} ·{" "}
-                    {money(order.total_centimes)}
+                    {t("common.items", { count: order.item_count })} ·{" "}
+                    {money(order.total_centimes, order.currency)}
                     {order.driver?.display_name ? ` · ${order.driver.display_name}` : ""}
                   </p>
                 </div>

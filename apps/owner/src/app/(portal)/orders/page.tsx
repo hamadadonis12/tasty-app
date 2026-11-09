@@ -4,14 +4,11 @@ import { ApiError, api, money, shortTime } from "@/lib/api";
 import { Card, Empty, ErrorPanel, Pill } from "@/components/ui";
 import { ownedRestaurants, selectedBranch } from "@/lib/session";
 import type { OrderSummary } from "@/lib/types";
+import { getLocale, getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
-const TABS = [
-  { key: "live", label: "Live" },
-  { key: "delivered", label: "Delivered" },
-  { key: "cancelled", label: "Cancelled" },
-];
+const TABS = ["live", "delivered", "cancelled"] as const;
 
 export default async function OrdersPage({
   searchParams,
@@ -19,6 +16,8 @@ export default async function OrdersPage({
   searchParams: Promise<{ status?: string }>;
 }) {
   const { status = "live" } = await searchParams;
+  const t = await getT();
+  const locale = await getLocale();
   const restaurants = await ownedRestaurants();
   const branch = await selectedBranch(restaurants);
 
@@ -40,34 +39,40 @@ export default async function OrdersPage({
   } catch (error) {
     return (
       <ErrorPanel
-        title="Could not load orders"
-        detail={error instanceof ApiError ? error.message : "Unknown error."}
+        title={t("orders.loadFailed")}
+        detail={error instanceof ApiError ? error.message : t("common.unknownError")}
       />
     );
   }
 
   return (
     <>
-      <h1 className="text-xl font-semibold">Orders · {branch.name}</h1>
+      <h1 className="text-xl font-semibold">{t("orders.title", { branch: branch.name })}</h1>
 
       <nav className="flex gap-2">
         {TABS.map((tab) => (
           <Link
-            key={tab.key}
-            href={`/orders?status=${tab.key}`}
-            aria-current={status === tab.key ? "page" : undefined}
+            key={tab}
+            href={`/orders?status=${tab}`}
+            aria-current={status === tab ? "page" : undefined}
             className={`min-h-11 rounded-xl px-3 py-2 text-sm font-medium ${
-              status === tab.key ? "bg-ink text-white" : "border border-black/15 bg-white"
+              status === tab ? "bg-ink text-white" : "border border-black/15 bg-white"
             }`}
           >
-            {tab.label}
+            {t(`orders.tab.${tab}`)}
           </Link>
         ))}
       </nav>
 
       <Card>
         {orders.length === 0 ? (
-          <Empty title={`No ${status} orders`} />
+          <Empty
+            title={t(
+              status === "delivered" || status === "cancelled"
+                ? `orders.empty.${status}`
+                : "orders.empty.live",
+            )}
+          />
         ) : (
           <ul className="divide-y divide-black/10">
             {orders.map((order) => (
@@ -76,8 +81,9 @@ export default async function OrdersPage({
                   <div className="min-w-0 flex-1">
                     <p className="font-medium underline">{order.reference}</p>
                     <p className="truncate text-sm text-black/60">
-                      {shortTime(order.placed_at)} · {order.item_count} item
-                      {order.item_count === 1 ? "" : "s"} · {money(order.total_centimes)}
+                      {shortTime(order.placed_at, locale)} ·{" "}
+                      {t("common.items", { count: order.item_count })} ·{" "}
+                      {money(order.total_centimes, order.currency)}
                       {order.branch ? ` · ${order.branch.name}` : ""}
                     </p>
                   </div>

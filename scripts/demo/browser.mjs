@@ -30,13 +30,17 @@ export class Browser {
   #pending = new Map();
   #sessionId;
 
-  static async launch({ width = 1440, height = 900 } = {}) {
+  /**
+   * `lang` sets the browser's Accept-Language, so a page that follows the
+   * browser's language can be driven in French or English on purpose.
+   */
+  static async launch({ width = 1440, height = 900, lang = "en-GB" } = {}) {
     const browser = new Browser();
-    await browser.#start(width, height);
+    await browser.#start(width, height, lang);
     return browser;
   }
 
-  async #start(width, height) {
+  async #start(width, height, lang) {
     const profile = await mkdtemp(join(tmpdir(), "tastylife-shots-"));
 
     this.#process = spawn(
@@ -46,6 +50,8 @@ export class Browser {
         "--remote-debugging-port=0",
         `--user-data-dir=${profile}`,
         `--window-size=${width},${height}`,
+        `--lang=${lang}`,
+        `--accept-lang=${lang}`,
         "--no-first-run",
         "--no-default-browser-check",
         "--disable-gpu",

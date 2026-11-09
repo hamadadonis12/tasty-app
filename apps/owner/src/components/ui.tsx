@@ -91,10 +91,10 @@ export function Empty({ title, detail }: { title: string; detail?: string }) {
  * The combined view is a read: an edit made there would have to pick a branch
  * on the customer's behalf, and the one it picked would be invisible.
  */
-export function ReadOnlyNotice() {
+export function ReadOnlyNotice({ text }: { text: string }) {
   return (
     <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-      You are looking at all branches together. Choose a single branch to make changes.
+      {text}
     </div>
   );
 }

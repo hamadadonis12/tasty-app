@@ -3,6 +3,7 @@ import { Card, Empty, ErrorPanel, ReadOnlyNotice } from "@/components/ui";
 import { MenuItemRow } from "@/components/menu-item-row";
 import { ownedRestaurants, selectedBranch } from "@/lib/session";
 import type { Menu } from "@/lib/types";
+import { getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -14,18 +15,16 @@ export const dynamic = "force-dynamic";
  * version of this page.
  */
 export default async function MenuPage() {
+  const t = await getT();
   const restaurants = await ownedRestaurants();
   const branch = await selectedBranch(restaurants);
 
   if (branch.isAll) {
     return (
       <>
-        <h1 className="text-xl font-semibold">Menu</h1>
-        <ReadOnlyNotice />
-        <Empty
-          title="Choose a branch"
-          detail="Prices, availability and stock belong to one branch at a time."
-        />
+        <h1 className="text-xl font-semibold">{t("menu.title")}</h1>
+        <ReadOnlyNotice text={t("common.readOnlyNotice")} />
+        <Empty title={t("common.chooseBranch")} detail={t("menu.allBranchesDetail")} />
       </>
     );
   }
@@ -37,17 +36,17 @@ export default async function MenuPage() {
   } catch (error) {
     return (
       <ErrorPanel
-        title="Could not load the menu"
-        detail={error instanceof ApiError ? error.message : "Unknown error."}
+        title={t("menu.loadFailed")}
+        detail={error instanceof ApiError ? error.message : t("common.unknownError")}
       />
     );
   }
 
   return (
     <>
-      <h1 className="text-xl font-semibold">Menu · {branch.name}</h1>
+      <h1 className="text-xl font-semibold">{t("menu.titleFor", { branch: branch.name })}</h1>
 
-      {menu.categories.length === 0 && <Empty title="No categories yet" />}
+      {menu.categories.length === 0 && <Empty title={t("menu.noCategories")} />}
 
       {menu.categories.map((category) => (
         <Card key={category.id} title={category.name}>

@@ -1,11 +1,15 @@
 import { ApiError, api, money } from "@/lib/api";
+import { shortDate } from "@/lib/format";
 import { Card, Empty, ErrorPanel, Stat } from "@/components/ui";
 import { ownedRestaurants, selectedBranch } from "@/lib/session";
 import type { Report } from "@/lib/types";
+import { getLocale, getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
 export default async function ReportsPage() {
+  const t = await getT();
+  const locale = await getLocale();
   const restaurants = await ownedRestaurants();
   const branch = await selectedBranch(restaurants);
 
@@ -16,37 +20,36 @@ export default async function ReportsPage() {
   } catch (error) {
     return (
       <ErrorPanel
-        title="Could not load reports"
-        detail={error instanceof ApiError ? error.message : "Unknown error."}
+        title={t("reports.loadFailed")}
+        detail={error instanceof ApiError ? error.message : t("common.unknownError")}
       />
     );
   }
 
   return (
     <>
-      <h1 className="text-xl font-semibold">Reports · {branch.name}</h1>
+      <h1 className="text-xl font-semibold">{t("reports.title", { branch: branch.name })}</h1>
       <p className="text-sm text-black/60">
-        {new Date(report.from).toLocaleDateString("en-GB")} —{" "}
-        {new Date(report.to).toLocaleDateString("en-GB")}
+        {shortDate(report.from, locale)} — {shortDate(report.to, locale)}
       </p>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Placed" value={String(report.orders_placed)} />
-        <Stat label="Delivered" value={String(report.orders_delivered)} />
-        <Stat label="Cancelled" value={String(report.orders_cancelled)} />
-        <Stat label="Revenue" value={money(report.revenue_centimes)} />
+        <Stat label={t("reports.placed")} value={String(report.orders_placed)} />
+        <Stat label={t("reports.delivered")} value={String(report.orders_delivered)} />
+        <Stat label={t("reports.cancelled")} value={String(report.orders_cancelled)} />
+        <Stat label={t("reports.revenue")} value={money(report.revenue_centimes)} />
       </div>
 
-      <Card title="By branch">
+      <Card title={t("reports.byBranch")}>
         {report.by_branch.length === 0 ? (
-          <Empty title="Nothing in this period" />
+          <Empty title={t("reports.nothing")} />
         ) : (
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-black/50">
-                <th className="py-2">Branch</th>
-                <th className="py-2 text-right">Orders</th>
-                <th className="py-2 text-right">Revenue</th>
+                <th className="py-2">{t("reports.branch")}</th>
+                <th className="py-2 text-right">{t("reports.orders")}</th>
+                <th className="py-2 text-right">{t("reports.revenue")}</th>
               </tr>
             </thead>
             <tbody>
@@ -63,7 +66,7 @@ export default async function ReportsPage() {
       </Card>
 
       <p className="text-xs text-black/50">
-        Average order {money(report.average_order_centimes)}. Revenue counts delivered orders only.
+        {t("reports.footnote", { amount: money(report.average_order_centimes) })}
       </p>
     </>
   );

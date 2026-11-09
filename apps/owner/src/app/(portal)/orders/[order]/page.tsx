@@ -4,11 +4,14 @@ import { ApiError, api, money, shortDateTime } from "@/lib/api";
 import { Card, ErrorPanel, Pill } from "@/components/ui";
 import { StageActions } from "@/components/stage-actions";
 import type { OrderDetail } from "@/lib/types";
+import { getLocale, getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
 export default async function OrderPage({ params }: { params: Promise<{ order: string }> }) {
   const { order: orderId } = await params;
+  const t = await getT();
+  const locale = await getLocale();
 
   let order: OrderDetail;
 
@@ -17,8 +20,8 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
   } catch (error) {
     return (
       <ErrorPanel
-        title="Could not load this order"
-        detail={error instanceof ApiError ? error.message : "Unknown error."}
+        title={t("order.loadFailed")}
+        detail={error instanceof ApiError ? error.message : t("common.unknownError")}
       />
     );
   }
@@ -26,7 +29,7 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
   return (
     <>
       <Link href="/orders" className="text-sm underline">
-        ← All orders
+        {t("order.back")}
       </Link>
 
       <div className="flex flex-wrap items-center gap-3">
@@ -42,7 +45,7 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
 
       <StageActions orderId={order.id} stages={order.available_stages} />
 
-      <Card title="Items">
+      <Card title={t("order.items")}>
         <ul className="divide-y divide-black/10">
           {order.items.map((line, index) => (
             <li key={index} className="py-2">
@@ -57,7 +60,7 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
                   )}
                   {line.notes && <p className="text-sm italic text-black/60">{line.notes}</p>}
                 </div>
-                <span className="tabular-nums">{money(line.line_total_centimes)}</span>
+                <span className="tabular-nums">{money(line.line_total_centimes, order.currency)}</span>
               </div>
             </li>
           ))}
@@ -65,49 +68,49 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
 
         <dl className="mt-3 space-y-1 border-t border-black/10 pt-3 text-sm">
           <div className="flex justify-between">
-            <dt>Subtotal</dt>
-            <dd className="tabular-nums">{money(order.subtotal_centimes)}</dd>
+            <dt>{t("order.subtotal")}</dt>
+            <dd className="tabular-nums">{money(order.subtotal_centimes, order.currency)}</dd>
           </div>
           <div className="flex justify-between">
-            <dt>Delivery</dt>
-            <dd className="tabular-nums">{money(order.delivery_fee_centimes)}</dd>
+            <dt>{t("order.deliveryFee")}</dt>
+            <dd className="tabular-nums">{money(order.delivery_fee_centimes, order.currency)}</dd>
           </div>
           <div className="flex justify-between font-semibold">
-            <dt>Total</dt>
-            <dd className="tabular-nums">{money(order.total_centimes)}</dd>
+            <dt>{t("order.total")}</dt>
+            <dd className="tabular-nums">{money(order.total_centimes, order.currency)}</dd>
           </div>
         </dl>
       </Card>
 
-      <Card title="Delivery">
+      <Card title={t("order.delivery")}>
         <dl className="space-y-2 text-sm">
           <div className="flex justify-between gap-3">
-            <dt className="text-black/60">Placed</dt>
-            <dd>{shortDateTime(order.placed_at)}</dd>
+            <dt className="text-black/60">{t("order.placed")}</dt>
+            <dd>{shortDateTime(order.placed_at, locale)}</dd>
           </div>
           <div className="flex justify-between gap-3">
-            <dt className="text-black/60">Ready</dt>
-            <dd>{shortDateTime(order.ready_at)}</dd>
+            <dt className="text-black/60">{t("order.ready")}</dt>
+            <dd>{shortDateTime(order.ready_at, locale)}</dd>
           </div>
           <div className="flex justify-between gap-3">
-            <dt className="text-black/60">Delivered</dt>
-            <dd>{shortDateTime(order.delivered_at)}</dd>
+            <dt className="text-black/60">{t("order.delivered")}</dt>
+            <dd>{shortDateTime(order.delivered_at, locale)}</dd>
           </div>
           <div className="flex justify-between gap-3">
-            <dt className="text-black/60">Driver</dt>
+            <dt className="text-black/60">{t("order.driver")}</dt>
             <dd>
               {order.driver?.display_name
                 ? `${order.driver.display_name}${
                     order.driver.vehicle_label ? ` · ${order.driver.vehicle_label}` : ""
                   }`
-                : "Not assigned yet"}
+                : t("order.driverNotAssigned")}
             </dd>
           </div>
         </dl>
 
         <p className="mt-3 text-xs text-black/50">
           {/* The driver's own number is never shown. */}
-          Calling the driver needs a number-masking provider, which this demo does not have.
+          {t("order.noMasking")}
         </p>
       </Card>
     </>

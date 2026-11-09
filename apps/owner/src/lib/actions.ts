@@ -4,19 +4,20 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 
 import { ApiError, api } from "./api";
+import { getT } from "./i18n/server";
 import { chooseBranch } from "./session";
 
 export type ActionResult = { ok: boolean; message: string | null };
 
 const OK: ActionResult = { ok: true, message: null };
 
-function failure(error: unknown): ActionResult {
+async function failure(error: unknown): Promise<ActionResult> {
   if (error instanceof ApiError) {
     const fields = Object.values(error.fieldErrors).flat();
     return { ok: false, message: fields[0] ?? error.message };
   }
 
-  return { ok: false, message: "Something went wrong. Please try again." };
+  return { ok: false, message: (await getT())("common.genericFailure") };
 }
 
 export async function switchBranch(branchId: string): Promise<void> {
@@ -32,11 +33,22 @@ export async function switchBranch(branchId: string): Promise<void> {
  * to the driver, is the server's decision - a portal that decided for itself
  * would let a branch mark food delivered that never left the counter.
  */
-export async function advanceOrder(orderId: string, toStatus: string): Promise<ActionResult> {
+/**
+ * Move an order to the next stage, or cancel it.
+ *
+ * A cancellation carries the reason the customer is told. The API has always
+ * required one, and the portal used to send none - so "Cancel order" failed
+ * every time it was pressed.
+ */
+export async function advanceOrder(
+  orderId: string,
+  toStatus: string,
+  reason?: string,
+): Promise<ActionResult> {
   try {
     await api(`/owner/orders/${orderId}/stage`, {
       method: "POST",
-      body: { to_status: toStatus },
+      body: reason === undefined ? { to_status: toStatus } : { to_status: toStatus, reason },
       idempotencyKey: randomUUID(),
     });
 
@@ -46,7 +58,7 @@ export async function advanceOrder(orderId: string, toStatus: string): Promise<A
 
     return OK;
   } catch (error) {
-    return failure(error);
+    return await failure(error);
   }
 }
 
@@ -71,7 +83,7 @@ export async function setAvailability(
 
     return OK;
   } catch (error) {
-    return failure(error);
+    return await failure(error);
   }
 }
 
@@ -91,7 +103,7 @@ export async function setInventory(
 
     return OK;
   } catch (error) {
-    return failure(error);
+    return await failure(error);
   }
 }
 
@@ -116,7 +128,7 @@ export async function saveItem(
 
     return OK;
   } catch (error) {
-    return failure(error);
+    return await failure(error);
   }
 }
 
@@ -135,7 +147,7 @@ export async function saveHours(
 
     return OK;
   } catch (error) {
-    return failure(error);
+    return await failure(error);
   }
 }
 
@@ -156,7 +168,7 @@ export async function closeBranch(
 
     return OK;
   } catch (error) {
-    return failure(error);
+    return await failure(error);
   }
 }
 
@@ -169,6 +181,6 @@ export async function endClosure(branchId: string, closureId: string): Promise<A
 
     return OK;
   } catch (error) {
-    return failure(error);
+    return await failure(error);
   }
 }

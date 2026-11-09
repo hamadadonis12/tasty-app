@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 
 import { switchBranch } from "@/lib/actions";
+import { useT } from "@/components/i18n-provider";
 
 type BranchOption = {
   id: string;
@@ -30,6 +31,7 @@ export function BranchSelector({
   branches: BranchOption[];
   selected: string;
 }) {
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const [value, setValue] = useState(selected);
 
@@ -38,7 +40,7 @@ export function BranchSelector({
 
     if (
       unsaved &&
-      !window.confirm("You have unsaved changes on this page. Switch branch and lose them?")
+      !window.confirm(t("branch.unsavedConfirm"))
     ) {
       return;
     }
@@ -49,7 +51,7 @@ export function BranchSelector({
 
   return (
     <label className="flex items-center gap-2 text-sm">
-      <span className="sr-only">Branch</span>
+      <span className="sr-only">{t("branch.label")}</span>
       <select
         value={value}
         disabled={pending}
@@ -59,12 +61,12 @@ export function BranchSelector({
         {branches.map((branch) => (
           <option key={branch.id} value={branch.id}>
             {branch.restaurant} · {branch.name}
-            {branch.is_open ? "" : " (closed)"}
+            {branch.is_open ? "" : t("branch.closedSuffix")}
           </option>
         ))}
-        {branches.length > 1 && <option value="all">All branches (read-only)</option>}
+        {branches.length > 1 && <option value="all">{t("branch.all")}</option>}
       </select>
-      {pending && <span className="text-xs text-black/50">Switching…</span>}
+      {pending && <span className="text-xs text-black/50">{t("branch.switching")}</span>}
     </label>
   );
 }

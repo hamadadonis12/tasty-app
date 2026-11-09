@@ -4,16 +4,18 @@ import { redirect } from "next/navigation";
 import { ApiError } from "@/lib/api";
 import { ErrorPanel } from "@/components/ui";
 import { BranchSelector } from "@/components/branch-selector";
+import { LanguageSwitcher } from "@/components/language-switcher";
 import { SignOutButton } from "@/components/sign-out-button";
 import { ownedRestaurants, requireSession, selectedBranch } from "@/lib/session";
+import { getT } from "@/lib/i18n/server";
 
 const NAV = [
-  { href: "/", label: "Dashboard" },
-  { href: "/orders", label: "Orders" },
-  { href: "/menu", label: "Menu" },
-  { href: "/hours", label: "Hours" },
-  { href: "/reports", label: "Reports" },
-];
+  { href: "/", label: "nav.dashboard" },
+  { href: "/orders", label: "nav.orders" },
+  { href: "/menu", label: "nav.menu" },
+  { href: "/hours", label: "nav.hours" },
+  { href: "/reports", label: "nav.reports" },
+] as const;
 
 /**
  * The portal shell: who is signed in, which branch they are working on, and
@@ -25,6 +27,7 @@ const NAV = [
  */
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
   await requireSession();
+  const t = await getT();
 
   let restaurants;
 
@@ -36,8 +39,8 @@ export default async function PortalLayout({ children }: { children: React.React
     return (
       <main className="mx-auto max-w-2xl p-6">
         <ErrorPanel
-          title="Could not load your restaurants"
-          detail={error instanceof ApiError ? error.message : "Unknown error."}
+          title={t("shell.loadRestaurantsFailed")}
+          detail={error instanceof ApiError ? error.message : t("common.unknownError")}
         />
       </main>
     );
@@ -61,6 +64,7 @@ export default async function PortalLayout({ children }: { children: React.React
           </span>
 
           <div className="ml-auto flex items-center gap-2">
+            <LanguageSwitcher />
             <BranchSelector branches={branches} selected={branch.id} />
             <SignOutButton />
           </div>
@@ -74,7 +78,7 @@ export default async function PortalLayout({ children }: { children: React.React
                   href={item.href}
                   className="inline-block rounded-lg px-3 py-2 text-sm font-medium hover:bg-black/5"
                 >
-                  {item.label}
+                  {t(item.label)}
                 </Link>
               </li>
             ))}

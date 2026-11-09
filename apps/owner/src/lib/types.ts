@@ -59,6 +59,8 @@ export type OrderSummary = {
   ready_at: string | null;
   delivered_at: string | null;
   total_centimes: number;
+  /** CDF or USD, from the order itself. Absent from older API builds. */
+  currency?: string;
   item_count: number;
   customer_name: string | null;
   /** The stages this order may move to. Rendered; never decided here. */
@@ -72,6 +74,8 @@ export type OrderLine = {
   quantity: number;
   unit_price_centimes: number;
   line_total_centimes: number;
+  /** CDF or USD, from the order itself. Absent from older API builds. */
+  currency?: string;
   notes: string | null;
   modifiers: { name: string; price_delta_centimes: number }[];
 };
@@ -79,6 +83,8 @@ export type OrderLine = {
 export type OrderDetail = OrderSummary & {
   items: OrderLine[];
   subtotal_centimes: number;
+  /** CDF or USD, from the order itself. Absent from older API builds. */
+  currency?: string;
   delivery_fee_centimes: number;
   events?: { from_status: string | null; to_status: string; occurred_at: string }[];
 };

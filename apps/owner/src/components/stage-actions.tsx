@@ -4,12 +4,14 @@ import { useState, useTransition } from "react";
 
 import { advanceOrder } from "@/lib/actions";
 import { ErrorPanel } from "@/components/ui";
+import { useT } from "@/components/i18n-provider";
+import type { MessageKey } from "@/lib/i18n/translate";
 
-const LABELS: Record<string, string> = {
-  accepted: "Accept order",
-  preparing: "Start preparing",
-  ready: "Mark ready for pickup",
-  cancelled: "Cancel order",
+const LABELS: Record<string, MessageKey> = {
+  accepted: "stage.accepted",
+  preparing: "stage.preparing",
+  ready: "stage.ready",
+  cancelled: "stage.cancelled",
 };
 
 /**
@@ -21,25 +23,33 @@ const LABELS: Record<string, string> = {
  * An order with no allowed stages renders nothing at all.
  */
 export function StageActions({ orderId, stages }: { orderId: string; stages: string[] }) {
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
 
   if (stages.length === 0) return null;
 
+  const label = (stage: string) => (LABELS[stage] ? t(LABELS[stage]) : stage);
+
   function move(stage: string) {
-    if (stage === "cancelled" && !window.confirm("Cancel this order? The customer is told.")) {
-      return;
+    let reason: string | undefined;
+
+    if (stage === "cancelled") {
+      // The customer is told why, so the API requires a reason.
+      const answer = window.prompt(t("stage.cancelReasonPrompt"));
+      if (answer === null || answer.trim() === "") return;
+      reason = answer.trim();
     }
 
     setError(null);
     setDone(null);
 
     startTransition(async () => {
-      const result = await advanceOrder(orderId, stage);
+      const result = await advanceOrder(orderId, stage, reason);
 
       if (result.ok) {
-        setDone(LABELS[stage] ?? stage);
+        setDone(label(stage));
       } else {
         // Kept on screen beside the button. A toast that vanishes is how
         // somebody believes an order was accepted when it was not.
@@ -63,18 +73,18 @@ export function StageActions({ orderId, stages }: { orderId: string; stages: str
                 : "bg-ink text-white"
             }`}
           >
-            {pending ? "Working…" : (LABELS[stage] ?? stage)}
+            {pending ? t("common.working") : label(stage)}
           </button>
         ))}
       </div>
 
       {done && (
         <p role="status" className="text-sm text-emerald-800">
-          {done} — saved.
+          {t("stage.saved", { action: done })}
         </p>
       )}
 
-      {error && <ErrorPanel title="That did not save" detail={error} />}
+      {error && <ErrorPanel title={t("stage.failed")} detail={error} />}
     </div>
   );
 }

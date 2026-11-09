@@ -4,19 +4,22 @@ import { HoursEditor } from "@/components/hours-editor";
 import { ClosureControls } from "@/components/closure-controls";
 import { ownedRestaurants, selectedBranch } from "@/lib/session";
 import type { Hours } from "@/lib/types";
+import { getLocale, getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
 export default async function HoursPage() {
+  const t = await getT();
+  const locale = await getLocale();
   const restaurants = await ownedRestaurants();
   const branch = await selectedBranch(restaurants);
 
   if (branch.isAll) {
     return (
       <>
-        <h1 className="text-xl font-semibold">Hours</h1>
-        <ReadOnlyNotice />
-        <Empty title="Choose a branch" detail="Opening hours belong to one branch." />
+        <h1 className="text-xl font-semibold">{t("hours.title")}</h1>
+        <ReadOnlyNotice text={t("common.readOnlyNotice")} />
+        <Empty title={t("common.chooseBranch")} detail={t("hours.allBranchesDetail")} />
       </>
     );
   }
@@ -28,8 +31,8 @@ export default async function HoursPage() {
   } catch (error) {
     return (
       <ErrorPanel
-        title="Could not load the hours"
-        detail={error instanceof ApiError ? error.message : "Unknown error."}
+        title={t("hours.loadFailed")}
+        detail={error instanceof ApiError ? error.message : t("common.unknownError")}
       />
     );
   }
@@ -37,22 +40,24 @@ export default async function HoursPage() {
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-semibold">Hours · {branch.name}</h1>
+        <h1 className="text-xl font-semibold">{t("hours.titleFor", { branch: branch.name })}</h1>
         <Pill tone={hours.is_open ? "good" : "warn"}>
-          {hours.is_open ? "Open now" : "Closed now"}
+          {hours.is_open ? t("hours.openNow") : t("hours.closedNow")}
         </Pill>
         <span className="text-sm text-black/50">{hours.timezone}</span>
       </div>
 
       {!hours.is_open && hours.next_opening_at && (
-        <p className="text-sm text-black/60">Opens again {shortDateTime(hours.next_opening_at)}.</p>
+        <p className="text-sm text-black/60">
+          {t("hours.opensAgain", { when: shortDateTime(hours.next_opening_at, locale) })}
+        </p>
       )}
 
-      <Card title="Weekly hours">
+      <Card title={t("hours.weekly")}>
         <HoursEditor branchId={branch.id} hours={hours.hours} />
       </Card>
 
-      <Card title="Close temporarily">
+      <Card title={t("hours.closeTemporarily")}>
         <ClosureControls branchId={branch.id} closures={hours.closures ?? []} />
       </Card>
     </>
