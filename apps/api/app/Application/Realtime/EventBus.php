@@ -10,6 +10,7 @@ use App\Models\Delivery;
 use App\Models\Driver;
 use App\Models\Order;
 use App\Models\RealtimeEvent;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Throwable;
@@ -77,15 +78,27 @@ final class EventBus
              * Guarded here rather than in each adapter so the guarantee holds
              * for every transport, including ones added later.
              */
-            try {
-                $this->transport->publish("{$audienceType}.{$audienceId}", $type, $payload + ['event_id' => $eventId]);
-            } catch (Throwable $e) {
-                Log::warning('Realtime push failed; the event is still durable and pollable.', [
-                    'type' => $type,
-                    'transport' => $this->transport->name(),
-                    'error' => $e->getMessage(),
-                ]);
-            }
+            /*
+             * Pushed after the commit, never before.
+             *
+             * The row above is written inside the caller's transaction and
+             * disappears with it on rollback; the push used to go out
+             * immediately. So an order that failed to save could still be
+             * announced to a restaurant over the socket - a notification for
+             * something that never happened. afterCommit runs at once when
+             * there is no transaction, and not at all when it rolls back.
+             */
+            DB::afterCommit(function () use ($audienceType, $audienceId, $type, $payload, $eventId): void {
+                try {
+                    $this->transport->publish("{$audienceType}.{$audienceId}", $type, $payload + ['event_id' => $eventId]);
+                } catch (Throwable $e) {
+                    Log::warning('Realtime push failed; the event is still durable and pollable.', [
+                        'type' => $type,
+                        'transport' => $this->transport->name(),
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            });
         }
     }
 

@@ -14,6 +14,7 @@ use App\Models\RestaurantUser;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * The polling fallback.
@@ -39,9 +40,43 @@ final class EventController extends Controller
         ]);
 
         $user = $request->user();
-        $audiences = $this->audiencesFor($user);
+
+        /*
+         * Who this account may hear, remembered for a minute.
+         *
+         * Working it out is four or five queries, and every open app asks
+         * every three seconds - so it was the bulk of the polling cost. A
+         * minute means a member of staff added to a branch starts hearing it
+         * within a minute, and one removed may hear identifiers - never data,
+         * events carry none - for up to a minute. Both are acceptable for
+         * notifications that only ever say "refetch".
+         */
+        $audiences = Cache::remember(
+            "realtime:audiences:{$user->id}",
+            60,
+            fn (): array => $this->audiencesFor($user),
+        );
+
         $since = (int) ($validated['since'] ?? 0);
         $limit = (int) ($validated['limit'] ?? 100);
+
+        /*
+         * A client with no cursor starts near now, not at the beginning.
+         *
+         * It used to be handed the oldest events first - a new install, or
+         * one whose stored cursor was lost, replayed an account's whole
+         * history page by page before reaching anything current. Events only
+         * ever say "refetch", and a client refetches on start, so history is
+         * worth nothing to it. The last five minutes are still delivered, to
+         * cover whatever changed between the client loading its state and
+         * making this first poll.
+         */
+        if ($since === 0) {
+            $since = (int) (RealtimeEvent::query()
+                ->where('created_at', '<', now()->subMinutes(5))
+                ->orderByDesc('id')
+                ->value('id') ?? 0);
+        }
 
         if ($audiences === []) {
             return ApiResponse::data(['events' => [], 'cursor' => $since, 'has_more' => false]);

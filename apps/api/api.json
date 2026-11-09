@@ -3577,84 +3577,7 @@
                                         {
                                             "type": "object",
                                             "properties": {
-                                                "data": {
-                                                    "anyOf": [
-                                                        {
-                                                            "type": "string"
-                                                        },
-                                                        {
-                                                            "type": "object",
-                                                            "properties": {
-                                                                "h3_cell": {
-                                                                    "type": "string"
-                                                                },
-                                                                "restaurants": {
-                                                                    "type": "array",
-                                                                    "items": {
-                                                                        "type": "object",
-                                                                        "properties": {
-                                                                            "id": {
-                                                                                "type": "string"
-                                                                            },
-                                                                            "branch_id": {
-                                                                                "type": "string"
-                                                                            },
-                                                                            "name": {
-                                                                                "type": "string"
-                                                                            },
-                                                                            "branch": {
-                                                                                "type": "string"
-                                                                            },
-                                                                            "slug": {
-                                                                                "type": "string"
-                                                                            },
-                                                                            "description": {
-                                                                                "type": "string"
-                                                                            },
-                                                                            "address": {
-                                                                                "type": "string"
-                                                                            },
-                                                                            "is_open": {
-                                                                                "type": "string"
-                                                                            },
-                                                                            "next_opening_at": {
-                                                                                "type": "string"
-                                                                            },
-                                                                            "orderable": {
-                                                                                "type": "string",
-                                                                                "description": "Coverage, opening hours and restaurant status, already\ncombined - the app renders this rather than deciding it."
-                                                                            },
-                                                                            "promoted": {
-                                                                                "type": "string"
-                                                                            },
-                                                                            "eta": {
-                                                                                "type": "string"
-                                                                            }
-                                                                        },
-                                                                        "required": [
-                                                                            "id",
-                                                                            "branch_id",
-                                                                            "name",
-                                                                            "branch",
-                                                                            "slug",
-                                                                            "description",
-                                                                            "address",
-                                                                            "is_open",
-                                                                            "next_opening_at",
-                                                                            "orderable",
-                                                                            "promoted",
-                                                                            "eta"
-                                                                        ]
-                                                                    }
-                                                                }
-                                                            },
-                                                            "required": [
-                                                                "h3_cell",
-                                                                "restaurants"
-                                                            ]
-                                                        }
-                                                    ]
-                                                },
+                                                "data": {},
                                                 "meta": {
                                                     "type": "array",
                                                     "items": {}
@@ -3722,200 +3645,7 @@
                                         {
                                             "type": "object",
                                             "properties": {
-                                                "data": {
-                                                    "anyOf": [
-                                                        {
-                                                            "type": "string"
-                                                        },
-                                                        {
-                                                            "type": "object",
-                                                            "properties": {
-                                                                "restaurant": {
-                                                                    "type": "object",
-                                                                    "properties": {
-                                                                        "id": {
-                                                                            "type": "string"
-                                                                        },
-                                                                        "name": {
-                                                                            "type": "string"
-                                                                        },
-                                                                        "description": {
-                                                                            "type": [
-                                                                                "string",
-                                                                                "null"
-                                                                            ]
-                                                                        }
-                                                                    },
-                                                                    "required": [
-                                                                        "id",
-                                                                        "name",
-                                                                        "description"
-                                                                    ]
-                                                                },
-                                                                "branch": {
-                                                                    "type": "object",
-                                                                    "properties": {
-                                                                        "id": {
-                                                                            "type": "string"
-                                                                        },
-                                                                        "name": {
-                                                                            "type": "string"
-                                                                        },
-                                                                        "address": {
-                                                                            "type": "string"
-                                                                        },
-                                                                        "preparation_minutes": {
-                                                                            "type": "integer"
-                                                                        }
-                                                                    },
-                                                                    "required": [
-                                                                        "id",
-                                                                        "name",
-                                                                        "address",
-                                                                        "preparation_minutes"
-                                                                    ]
-                                                                },
-                                                                "categories": {
-                                                                    "type": "array",
-                                                                    "items": {
-                                                                        "type": "object",
-                                                                        "properties": {
-                                                                            "id": {
-                                                                                "type": "string"
-                                                                            },
-                                                                            "name": {
-                                                                                "type": "string"
-                                                                            },
-                                                                            "items": {
-                                                                                "type": "array",
-                                                                                "items": {
-                                                                                    "type": "object",
-                                                                                    "properties": {
-                                                                                        "id": {
-                                                                                            "type": "string"
-                                                                                        },
-                                                                                        "name": {
-                                                                                            "type": "string"
-                                                                                        },
-                                                                                        "asset_key": {
-                                                                                            "type": [
-                                                                                                "string",
-                                                                                                "null"
-                                                                                            ],
-                                                                                            "description": "The handle the app hangs bundled artwork on. A\nstable identifier, because a display name gets\nedited and translated and the picture would\nsilently disappear with it."
-                                                                                        },
-                                                                                        "description": {
-                                                                                            "type": [
-                                                                                                "string",
-                                                                                                "null"
-                                                                                            ]
-                                                                                        },
-                                                                                        "price_centimes": {
-                                                                                            "type": "integer"
-                                                                                        },
-                                                                                        "image_url": {
-                                                                                            "type": [
-                                                                                                "string",
-                                                                                                "null"
-                                                                                            ]
-                                                                                        },
-                                                                                        "available": {
-                                                                                            "type": "boolean"
-                                                                                        },
-                                                                                        "availability": {
-                                                                                            "type": "string"
-                                                                                        },
-                                                                                        "out_of_stock_until": {
-                                                                                            "type": [
-                                                                                                "string",
-                                                                                                "null"
-                                                                                            ]
-                                                                                        },
-                                                                                        "modifier_groups": {
-                                                                                            "type": "array",
-                                                                                            "items": {
-                                                                                                "type": "object",
-                                                                                                "properties": {
-                                                                                                    "id": {
-                                                                                                        "type": "string"
-                                                                                                    },
-                                                                                                    "name": {
-                                                                                                        "type": "string"
-                                                                                                    },
-                                                                                                    "required": {
-                                                                                                        "type": "boolean"
-                                                                                                    },
-                                                                                                    "min_select": {
-                                                                                                        "type": "integer"
-                                                                                                    },
-                                                                                                    "max_select": {
-                                                                                                        "type": "integer"
-                                                                                                    },
-                                                                                                    "modifiers": {
-                                                                                                        "type": "array",
-                                                                                                        "items": {
-                                                                                                            "type": "object",
-                                                                                                            "properties": {
-                                                                                                                "id": {
-                                                                                                                    "type": "string"
-                                                                                                                },
-                                                                                                                "name": {
-                                                                                                                    "type": "string"
-                                                                                                                },
-                                                                                                                "price_delta_centimes": {
-                                                                                                                    "type": "integer"
-                                                                                                                }
-                                                                                                            },
-                                                                                                            "required": [
-                                                                                                                "id",
-                                                                                                                "name",
-                                                                                                                "price_delta_centimes"
-                                                                                                            ]
-                                                                                                        }
-                                                                                                    }
-                                                                                                },
-                                                                                                "required": [
-                                                                                                    "id",
-                                                                                                    "name",
-                                                                                                    "required",
-                                                                                                    "min_select",
-                                                                                                    "max_select",
-                                                                                                    "modifiers"
-                                                                                                ]
-                                                                                            }
-                                                                                        }
-                                                                                    },
-                                                                                    "required": [
-                                                                                        "id",
-                                                                                        "name",
-                                                                                        "asset_key",
-                                                                                        "description",
-                                                                                        "price_centimes",
-                                                                                        "image_url",
-                                                                                        "available",
-                                                                                        "availability",
-                                                                                        "out_of_stock_until",
-                                                                                        "modifier_groups"
-                                                                                    ]
-                                                                                }
-                                                                            }
-                                                                        },
-                                                                        "required": [
-                                                                            "id",
-                                                                            "name",
-                                                                            "items"
-                                                                        ]
-                                                                    }
-                                                                }
-                                                            },
-                                                            "required": [
-                                                                "restaurant",
-                                                                "branch",
-                                                                "categories"
-                                                            ]
-                                                        }
-                                                    ]
-                                                },
+                                                "data": {},
                                                 "meta": {
                                                     "type": "array",
                                                     "items": {}
@@ -7994,6 +7724,110 @@
         "/health": {
             "get": {
                 "operationId": "health",
+                "description": "Answers 503 when anything a request depends on is down, so a load\nbalancer stops sending traffic here instead of sending it to fail.",
+                "summary": "Readiness: may this instance take traffic?",
+                "tags": [
+                    "Health"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {}
+                ]
+            }
+        },
+        "/health/live": {
+            "get": {
+                "operationId": "health.live",
+                "description": "Deliberately checks nothing outside the process. A liveness probe that\nfails when the database is down makes an orchestrator restart every\nhealthy web container at once during a database outage, which turns one\nincident into two.",
+                "summary": "Liveness: is this process able to answer at all?",
+                "tags": [
+                    "Health"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "status": {
+                                                                    "type": "string",
+                                                                    "const": "alive"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "status"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {}
+                ]
+            }
+        },
+        "/health/ready": {
+            "get": {
+                "operationId": "health.ready",
+                "description": "Answers 503 when anything a request depends on is down, so a load\nbalancer stops sending traffic here instead of sending it to fail.",
+                "summary": "Readiness: may this instance take traffic?",
                 "tags": [
                     "Health"
                 ],

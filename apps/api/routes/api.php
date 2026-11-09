@@ -43,6 +43,14 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('health', HealthController::class)->name('health');
 
+/*
+ * Two probes for an orchestrator. `live` restarts a stuck process; `ready`
+ * takes an instance out of rotation while something it depends on is down.
+ * `health` above is the same as `ready`, kept because clients already use it.
+ */
+Route::get('health/live', [HealthController::class, 'live'])->name('health.live');
+Route::get('health/ready', HealthController::class)->name('health.ready');
+
 Route::post('auth/login', [LoginController::class, 'store'])
     ->middleware('throttle:login')
     ->name('auth.login');

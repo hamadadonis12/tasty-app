@@ -26,3 +26,10 @@ Schedule::command('promotions:reconcile')->everyFiveMinutes()->withoutOverlappin
  * Expired tokens are refused at once, but their rows stay until removed.
  */
 Schedule::command('sanctum:prune-expired --hours=24')->daily()->withoutOverlapping();
+
+/*
+ * Automatic clean-up of the tables that otherwise grow forever: realtime
+ * events, idempotency keys, one-time codes, abandoned signups and position
+ * history. Each model states its own retention in prunable().
+ */
+Schedule::command('model:prune')->daily()->withoutOverlapping();

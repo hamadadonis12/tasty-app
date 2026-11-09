@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Domain\Customers\OtpPurpose;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -16,6 +18,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 class OtpCode extends Model
 {
+    use MassPrunable;
+
     protected $guarded = [];
 
     protected $hidden = ['code_hash'];
@@ -46,5 +50,17 @@ class OtpCode extends Model
     public function attemptsRemaining(): int
     {
         return max(0, (int) config('otp.max_attempts') - $this->attempts);
+    }
+
+    /**
+     * One day.
+     *
+     * A code lives five minutes. Its row is kept a day for the lockout and
+     * for investigating abuse, then removed - it is a hash of a credential and
+     * a phone number, and there is no reason to hold either.
+     */
+    public function prunable(): Builder
+    {
+        return static::where('created_at', '<', now()->subDay());
     }
 }

@@ -6,6 +6,7 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -31,6 +32,15 @@ final class AssignRequestId
             ? $offered
             : (string) Str::uuid();
         $request->attributes->set('request_id', $id);
+
+        /*
+         * Every log line written while handling this request carries its id.
+         *
+         * Before, only the unhandled-exception line did - so a warning about
+         * a failed realtime push, or an audit write, could not be tied back to
+         * the request a user reported.
+         */
+        Log::shareContext(['request_id' => $id]);
 
         return tap($next($request), fn (Response $r) => $r->headers->set('X-Request-Id', $id));
     }

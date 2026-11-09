@@ -309,6 +309,28 @@ final class OrderPlacement
                     'updated_at' => now(),
                 ]);
 
+            /*
+             * The one stock change a guest's menu shows: the last one sold.
+             *
+             * A query-builder update fires no model event, so the cached menu
+             * would keep offering it for up to five minutes. Order placement
+             * would still refuse the order, but the customer should not be
+             * shown something that is gone. Only a sell-out invalidates -
+             * bumping on every sale would empty every cached menu on every
+             * order during a rush.
+             */
+            if ($updated > 0) {
+                $soldOut = DB::table('branch_menu_items')
+                    ->where('branch_id', $branch->id)
+                    ->where('menu_item_id', $line['_model_id'])
+                    ->where('stock_count', '<=', 0)
+                    ->exists();
+
+                if ($soldOut) {
+                    DB::afterCommit(fn () => app(CatalogueCache::class)->bump());
+                }
+            }
+
             if ($updated === 0) {
                 $short[] = [
                     'item_id' => $line['item_id'],

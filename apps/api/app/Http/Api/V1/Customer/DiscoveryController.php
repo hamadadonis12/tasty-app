@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Customer;
 
+use App\Application\Customers\CatalogueCache;
 use App\Application\Customers\ServiceabilityService;
 use App\Domain\Menus\Availability;
 use App\Domain\Shared\ErrorCode;
@@ -24,7 +25,10 @@ use Illuminate\Http\Request;
  */
 final class DiscoveryController extends Controller
 {
-    public function __construct(private readonly ServiceabilityService $serviceability) {}
+    public function __construct(
+        private readonly ServiceabilityService $serviceability,
+        private readonly CatalogueCache $cache,
+    ) {}
 
     /**
      * Can we deliver here at all?
@@ -44,11 +48,24 @@ final class DiscoveryController extends Controller
     public function restaurants(Request $request): JsonResponse
     {
         $validated = $this->coordinates($request);
+        $cell = $this->serviceability->cellFor($validated['lat'], $validated['lng']);
 
-        $results = $this->serviceability->serviceableBranches($validated['lat'], $validated['lng']);
+        // Keyed on the cell, not the point: everything in this answer -
+        // coverage, ranking, the grid ETA - is decided per cell, so every
+        // customer in the same hexagon gets the same list.
+        return ApiResponse::data($this->cache->remember(
+            "restaurants:{$cell}",
+            CatalogueCache::LISTING_SECONDS,
+            fn (): array => $this->restaurantsPayload($validated['lat'], $validated['lng'], $cell),
+        ));
+    }
 
-        return ApiResponse::data([
-            'h3_cell' => $this->serviceability->cellFor($validated['lat'], $validated['lng']),
+    private function restaurantsPayload(float $lat, float $lng, string $cell): array
+    {
+        $results = $this->serviceability->serviceableBranches($lat, $lng);
+
+        return [
+            'h3_cell' => $cell,
             'restaurants' => $results->map(fn (array $row): array => [
                 'id' => $row['branch']->restaurant->public_id,
                 'branch_id' => $row['branch']->public_id,
@@ -65,7 +82,7 @@ final class DiscoveryController extends Controller
                 'promoted' => $row['promoted'],
                 'eta' => $row['eta'],
             ])->values()->all(),
-        ]);
+        ];
     }
 
     /**
@@ -92,6 +109,17 @@ final class DiscoveryController extends Controller
             ], 'This restaurant does not deliver to the selected address.');
         }
 
+        // Coverage above is per customer and never cached; the menu below is
+        // per branch and is.
+        return ApiResponse::data($this->cache->remember(
+            "menu:{$model->id}",
+            CatalogueCache::MENU_SECONDS,
+            fn (): array => $this->menuPayload($model),
+        ));
+    }
+
+    private function menuPayload(Branch $model): array
+    {
         $categories = MenuCategory::where('restaurant_id', $model->restaurant_id)
             ->with([
                 'items.modifierGroups.modifiers',
@@ -100,7 +128,7 @@ final class DiscoveryController extends Controller
             ->orderBy('position')
             ->get();
 
-        return ApiResponse::data([
+        return [
             'restaurant' => [
                 'id' => $model->restaurant->public_id,
                 'name' => $model->restaurant->name,
@@ -159,7 +187,7 @@ final class DiscoveryController extends Controller
                         ];
                     })->values()->all(),
             ])->values()->all(),
-        ]);
+        ];
     }
 
     /**

@@ -37,11 +37,29 @@ return new class extends Migration
 
     public function down(): void
     {
+        /*
+         * Refuses rather than deleting.
+         *
+         * This used to `delete from orders where customer_address_id is null`
+         * so it could restore the NOT NULL constraint - which meant rolling
+         * back one migration destroyed every order whose address had since
+         * been removed: receipts, earnings, loyalty history, all of it. No
+         * schema change is worth that. If such orders exist the rollback
+         * stops and says so; if none do, the old constraint comes back.
+         */
+        $orphaned = DB::table('orders')->whereNull('customer_address_id')->count();
+
+        if ($orphaned > 0) {
+            throw new RuntimeException(
+                "{$orphaned} order(s) have no address because it was deleted. Rolling back would require "
+                .'deleting those orders, so this migration refuses. Resolve them by hand if a rollback is truly needed.'
+            );
+        }
+
         Schema::table('orders', function ($table): void {
             $table->dropForeign(['customer_address_id']);
         });
 
-        DB::statement('delete from orders where customer_address_id is null');
         DB::statement('alter table orders alter column customer_address_id set not null');
 
         Schema::table('orders', function ($table): void {

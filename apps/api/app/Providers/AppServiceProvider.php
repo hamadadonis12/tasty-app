@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Application\Customers\CatalogueCache;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Providers\H3Index;
 use App\Domain\Providers\PhoneMasker;
@@ -17,6 +18,18 @@ use App\Infrastructure\Providers\NullPhoneMasker;
 use App\Infrastructure\Realtime\RedisRealtimeTransport;
 use App\Infrastructure\Sms\LoggingSmsSender;
 use App\Infrastructure\Sms\UnconfiguredSmsSender;
+use App\Models\Branch;
+use App\Models\BranchClosure;
+use App\Models\BranchHour;
+use App\Models\BranchMenuItem;
+use App\Models\DeliveryZone;
+use App\Models\DeliveryZoneCell;
+use App\Models\MenuCategory;
+use App\Models\MenuItem;
+use App\Models\MenuItemModifier;
+use App\Models\MenuItemModifierGroup;
+use App\Models\Promotion;
+use App\Models\Restaurant;
 use Dedoc\Scramble\Scramble;
 use Dedoc\Scramble\Support\Generator\OpenApi;
 use Dedoc\Scramble\Support\Generator\Operation;
@@ -100,8 +113,39 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->invalidateCatalogueOnChange();
         $this->configureRateLimiting();
         $this->configureApiDocumentation();
+    }
+
+    /**
+     * Any write to something a guest browses makes cached answers stale.
+     *
+     * Listed by model rather than at each write site, so a new endpoint that
+     * edits a price cannot forget to invalidate - it would have to forget to
+     * use the model.
+     */
+    private function invalidateCatalogueOnChange(): void
+    {
+        $bump = fn () => app(CatalogueCache::class)->bump();
+
+        foreach ([
+            Restaurant::class,
+            Branch::class,
+            BranchHour::class,
+            BranchClosure::class,
+            BranchMenuItem::class,
+            MenuCategory::class,
+            MenuItem::class,
+            MenuItemModifierGroup::class,
+            MenuItemModifier::class,
+            Promotion::class,
+            DeliveryZone::class,
+            DeliveryZoneCell::class,
+        ] as $model) {
+            $model::saved($bump);
+            $model::deleted($bump);
+        }
     }
 
     /**

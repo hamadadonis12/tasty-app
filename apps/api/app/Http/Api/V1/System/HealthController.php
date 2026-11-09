@@ -10,6 +10,7 @@ use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Redis;
 use Throwable;
 
 /**
@@ -22,6 +23,12 @@ use Throwable;
  */
 final class HealthController extends Controller
 {
+    /**
+     * Readiness: may this instance take traffic?
+     *
+     * Answers 503 when anything a request depends on is down, so a load
+     * balancer stops sending traffic here instead of sending it to fail.
+     */
     public function __invoke(): JsonResponse
     {
         $h3 = app(H3Index::class);
@@ -30,12 +37,21 @@ final class HealthController extends Controller
 
         $databaseReady = $this->safely(fn (): bool => DB::connection()->getPdo() !== null);
 
-        $ready = $h3Ready && $databaseReady;
+        /*
+         * Redis too. It carries the cache, the queue, the rate limits and the
+         * realtime push - with it down, every rate-limited endpoint fails, so
+         * an instance that cannot reach it is not ready, whatever the
+         * database says.
+         */
+        $redisReady = $this->safely(fn (): bool => $this->redisAnswers());
+
+        $ready = $h3Ready && $databaseReady && $redisReady;
 
         return ApiResponse::data([
             'status' => $ready ? 'ready' : 'degraded',
             'dispatch_available' => $h3Ready,
             'database' => $databaseReady ? 'ok' : 'unavailable',
+            'redis' => $redisReady ? 'ok' : 'unavailable',
 
             /*
              * Named so no consumer can mistake a grid approximation for road
@@ -47,6 +63,27 @@ final class HealthController extends Controller
                     || app(RouteEstimator::class)->name() === 'h3-grid',
             ],
         ], status: $ready ? 200 : 503);
+    }
+
+    /**
+     * Liveness: is this process able to answer at all?
+     *
+     * Deliberately checks nothing outside the process. A liveness probe that
+     * fails when the database is down makes an orchestrator restart every
+     * healthy web container at once during a database outage, which turns one
+     * incident into two.
+     */
+    public function live(): JsonResponse
+    {
+        return ApiResponse::data(['status' => 'alive']);
+    }
+
+    private function redisAnswers(): bool
+    {
+        $pong = Redis::connection()->ping();
+
+        // predis answers with a Status object, phpredis with true or "+PONG".
+        return $pong === true || in_array(strtoupper(trim((string) $pong, '+')), ['PONG', 'OK'], true);
     }
 
     private function safely(callable $probe): bool
