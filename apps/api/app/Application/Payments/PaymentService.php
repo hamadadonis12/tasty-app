@@ -1,0 +1,212 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\Payments;
+
+use App\Application\Realtime\EventBus;
+use App\Domain\Customers\PhoneNumber;
+use App\Domain\Orders\OrderStatus;
+use App\Domain\Payments\PaymentGateway;
+use App\Domain\Payments\PaymentMethod;
+use App\Domain\Payments\PaymentStatus;
+use App\Domain\Shared\ErrorCode;
+use App\Domain\Shared\Exceptions\DomainException;
+use App\Models\Customer;
+use App\Models\Order;
+use App\Models\Payment;
+use App\Models\PaymentEvent;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Throwable;
+
+/**
+ * Taking payment for an order by mobile money.
+ *
+ * Nothing writes payments.status except this class, and every move is
+ * checked against PaymentStatus::allowedNext and recorded in payment_events in
+ * the same transaction. The only way to reach `succeeded` is a provider
+ * callback the gateway has authenticated.
+ *
+ * The provider is called outside any transaction. A slow network call
+ * holding a row lock would block every other request for that order, and if
+ * the call fails after the payment row was written, the row is moved to
+ * failed rather than left pending for ever.
+ */
+final class PaymentService
+{
+    public function __construct(
+        private readonly PaymentGateway $gateway,
+        private readonly EventBus $events,
+    ) {}
+
+    public function start(Order $order, Customer $customer, PaymentMethod $method, string $payerPhone): Payment
+    {
+        $payer = PhoneNumber::parse($payerPhone);
+
+        $payment = DB::transaction(function () use ($order, $customer, $method, $payer): Payment {
+            $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            if ($order->status === OrderStatus::Cancelled) {
+                throw DomainException::of(ErrorCode::PaymentNotPossible);
+            }
+
+            $live = Payment::where('order_id', $order->id)
+                ->whereIn('status', [PaymentStatus::Pending, PaymentStatus::Processing, PaymentStatus::Succeeded])
+                ->first();
+
+            if ($live?->status === PaymentStatus::Succeeded) {
+                throw DomainException::of(ErrorCode::PaymentAlreadyMade);
+            }
+
+            // A second tap while the first is still waiting on the phone is
+            // the same payment, not another charge.
+            if ($live !== null) {
+                return $live;
+            }
+
+            $payment = Payment::create([
+                'order_id' => $order->id,
+                'customer_id' => $customer->id,
+                'provider' => $this->gateway->name(),
+                'method' => $method,
+                'payer_last4' => substr($payer->e164, -4),
+                'amount_centimes' => $order->total_centimes,
+                'currency' => $order->currency ?? 'CDF',
+                'status' => PaymentStatus::Pending,
+            ]);
+
+            $this->record($payment, null, PaymentStatus::Pending, 'customer');
+
+            return $payment;
+        });
+
+        if ($payment->status !== PaymentStatus::Pending) {
+            return $payment;
+        }
+
+        try {
+            $result = $this->gateway->initiate($payment, $payer->e164);
+        } catch (DomainException $e) {
+            $this->move($payment, PaymentStatus::Failed, 'gateway', ['reason' => $e->errorCode->value]);
+
+            throw $e;
+        } catch (Throwable $e) {
+            Log::warning('Payment could not be started.', ['payment' => $payment->public_id, 'provider' => $this->gateway->name(), 'error' => $e->getMessage()]);
+            $this->move($payment, PaymentStatus::Failed, 'gateway', ['reason' => 'provider_error']);
+
+            throw DomainException::of(ErrorCode::ProviderNotConfigured, ['provider' => 'payments'], __('The payment could not be started. Please try again.'));
+        }
+
+        return $result['accepted']
+            ? $this->move($payment, PaymentStatus::Processing, 'gateway', [], ['provider_reference' => $result['reference']])
+            : $this->move($payment, PaymentStatus::Failed, 'gateway', ['reason' => $result['failure_reason']], [
+                'provider_reference' => $result['reference'],
+                'failure_reason' => $result['failure_reason'],
+            ]);
+    }
+
+    /**
+     * Apply a provider callback.
+     *
+     * Returns null when the callback is not genuine. Applying the same
+     * callback twice changes nothing the second time. A success arriving for
+     * a payment that was already cancelled or failed is not applied - it is
+     * recorded and logged loudly, because it means money may have moved for
+     * a payment the system gave up on, and a person has to reconcile it.
+     *
+     * @param  array<string, string>  $headers
+     */
+    public function applyCallback(string $provider, string $rawBody, array $headers): ?Payment
+    {
+        if ($provider !== $this->gateway->name()) {
+            return null;
+        }
+
+        $callback = $this->gateway->parseCallback($rawBody, $headers);
+
+        if ($callback === null) {
+            return null;
+        }
+
+        return DB::transaction(function () use ($provider, $callback): Payment {
+            $payment = Payment::where('provider', $provider)
+                ->where('provider_reference', $callback['reference'])
+                ->lockForUpdate()
+                ->first();
+
+            if ($payment === null) {
+                throw DomainException::of(ErrorCode::NotFound);
+            }
+
+            if ($payment->events()->where('provider_event_id', $callback['event_id'])->exists()) {
+                return $payment;
+            }
+
+            $to = $callback['outcome'] === 'succeeded' ? PaymentStatus::Succeeded : PaymentStatus::Failed;
+
+            if (! $payment->status->canTransitionTo($to)) {
+                $this->record($payment, $payment->status, $payment->status, 'provider', [
+                    'ignored_outcome' => $to->value,
+                    'reason' => $callback['reason'],
+                ], $callback['event_id']);
+
+                if ($to === PaymentStatus::Succeeded) {
+                    Log::critical('A provider reported success for a payment that had already ended. Reconcile by hand.', [
+                        'payment' => $payment->public_id,
+                        'status' => $payment->status->value,
+                        'provider' => $provider,
+                    ]);
+                }
+
+                return $payment;
+            }
+
+            return $this->move($payment, $to, 'provider', ['reason' => $callback['reason']], [
+                'failure_reason' => $to === PaymentStatus::Failed ? $callback['reason'] : null,
+                'succeeded_at' => $to === PaymentStatus::Succeeded ? now() : null,
+            ], $callback['event_id']);
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $details
+     * @param  array<string, mixed>  $attributes
+     */
+    private function move(Payment $payment, PaymentStatus $to, string $source, array $details = [], array $attributes = [], ?string $eventId = null): Payment
+    {
+        return DB::transaction(function () use ($payment, $to, $source, $details, $attributes, $eventId): Payment {
+            $payment = Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
+            $from = $payment->status;
+
+            if (! $from->canTransitionTo($to)) {
+                throw DomainException::of(ErrorCode::InvalidStageTransition, ['from' => $from->value, 'to' => $to->value]);
+            }
+
+            $payment->forceFill(['status' => $to] + array_filter($attributes, fn ($v) => $v !== null))->save();
+            $this->record($payment, $from, $to, $source, $details, $eventId);
+
+            $this->events->publish('payment.changed', [
+                'payment_id' => $payment->public_id,
+                'order_id' => $payment->order->public_id,
+                'status' => $to->value,
+            ], [['customer', $payment->customer_id]]);
+
+            return $payment;
+        });
+    }
+
+    /** @param  array<string, mixed>  $details */
+    private function record(Payment $payment, ?PaymentStatus $from, PaymentStatus $to, string $source, array $details = [], ?string $eventId = null): void
+    {
+        PaymentEvent::create([
+            'payment_id' => $payment->id,
+            'provider_event_id' => $eventId,
+            'from_status' => $from?->value,
+            'to_status' => $to->value,
+            'source' => $source,
+            'details' => array_filter($details, fn ($v) => $v !== null) ?: null,
+            'created_at' => now(),
+        ]);
+    }
+}

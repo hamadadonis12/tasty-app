@@ -19,17 +19,21 @@ use App\Http\Api\V1\Customer\DiscoveryController as CustomerDiscoveryController;
 use App\Http\Api\V1\Customer\HandoverCodeController as CustomerHandoverCodeController;
 use App\Http\Api\V1\Customer\LoyaltyController as CustomerLoyaltyController;
 use App\Http\Api\V1\Customer\OrderController as CustomerOrderController;
+use App\Http\Api\V1\Customer\PaymentController as CustomerPaymentController;
 use App\Http\Api\V1\Devices\DeviceController;
 use App\Http\Api\V1\Driver\DriverDeliveryController;
+use App\Http\Api\V1\Driver\DriverDocumentController;
 use App\Http\Api\V1\Driver\DriverEarningsController;
 use App\Http\Api\V1\Driver\DriverOfferController;
 use App\Http\Api\V1\Driver\DriverProfileController;
+use App\Http\Api\V1\Driver\DriverSignupController;
 use App\Http\Api\V1\Owner\BranchController as OwnerBranchController;
 use App\Http\Api\V1\Owner\MenuController as OwnerMenuController;
 use App\Http\Api\V1\Owner\OrderController as OwnerOrderController;
 use App\Http\Api\V1\Owner\ReportController as OwnerReportController;
 use App\Http\Api\V1\Owner\RestaurantController as OwnerRestaurantController;
 use App\Http\Api\V1\Owner\StaffController as OwnerStaffController;
+use App\Http\Api\V1\Payments\PaymentWebhookController;
 use App\Http\Api\V1\Realtime\EventController;
 use App\Http\Api\V1\System\HealthController;
 use Illuminate\Broadcasting\BroadcastController;
@@ -110,6 +114,25 @@ Route::prefix('customer')->name('customer.')->group(function (): void {
         ->middleware(['throttle:cart', 'optional-customer'])->name('cart.validate');
 });
 
+/*
+ * Applying to deliver.
+ *
+ * Open to anyone, behind the same limits as a customer signup because it
+ * sends an SMS. The account it creates is pending: it can sign in and upload
+ * documents, and cannot go online until an administrator approves it.
+ */
+Route::post('driver/signup', [DriverSignupController::class, 'begin'])
+    ->middleware('throttle:otp-request')->name('driver.signup');
+Route::post('driver/signup/verify', [DriverSignupController::class, 'verify'])
+    ->middleware('throttle:otp-verify')->name('driver.signup.verify');
+
+/*
+ * Payment providers report outcomes here, authenticated by the signature on
+ * the body rather than by a session.
+ */
+Route::post('payments/webhooks/{provider}', PaymentWebhookController::class)
+    ->where('provider', '[a-z_]+')->middleware('throttle:payment-webhooks')->name('payments.webhook');
+
 Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
     Route::post('auth/logout', [LoginController::class, 'destroy'])->name('auth.logout');
     Route::get('auth/me', [LoginController::class, 'me'])->name('auth.me');
@@ -186,6 +209,10 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::post('delivery/{delivery}/handover', [DriverDeliveryController::class, 'handover'])
             ->whereUuid('delivery')->middleware('throttle:handover')->name('delivery.handover');
 
+        Route::get('documents', [DriverDocumentController::class, 'index'])->name('documents.index');
+        Route::post('documents', [DriverDocumentController::class, 'store'])
+            ->middleware('throttle:account-actions')->name('documents.store');
+
         Route::get('earnings', [DriverEarningsController::class, 'index'])->name('earnings');
         Route::get('deliveries', [DriverEarningsController::class, 'history'])->name('deliveries');
     });
@@ -202,7 +229,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::get('me', [CustomerAuthController::class, 'me'])->name('me');
         Route::post('logout', [CustomerAuthController::class, 'logout'])->name('logout');
         Route::delete('account', [CustomerAuthController::class, 'destroy'])
-            ->middleware('throttle:password')->name('account.destroy');
+            ->middleware('throttle:account-actions')->name('account.destroy');
 
         Route::get('addresses', [CustomerAddressController::class, 'index'])->name('addresses.index');
         Route::post('addresses', [CustomerAddressController::class, 'store'])
@@ -243,6 +270,11 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::post('orders/{order}/handover-code', [CustomerHandoverCodeController::class, 'store'])
             ->whereUuid('order')->middleware('throttle:handover-issue')
             ->name('orders.handover-code.store');
+
+        Route::post('orders/{order}/payments', [CustomerPaymentController::class, 'store'])
+            ->whereUuid('order')->middleware('idempotency:required')->name('orders.payments.store');
+        Route::get('payments/{payment}', [CustomerPaymentController::class, 'show'])
+            ->whereUuid('payment')->name('payments.show');
 
         Route::get('loyalty', [CustomerLoyaltyController::class, 'show'])->name('loyalty');
         Route::get('loyalty/ledger', [CustomerLoyaltyController::class, 'ledger'])->name('loyalty.ledger');
@@ -339,6 +371,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::get('drivers', [AdminDriverController::class, 'index'])->name('drivers.index');
         Route::get('drivers/{driver}', [AdminDriverController::class, 'show'])
             ->whereUuid('driver')->name('drivers.show');
+        Route::get('drivers/{driver}/documents/{document}', [AdminDriverController::class, 'document'])
+            ->whereUuid('driver')->whereUuid('document')->name('drivers.documents.show');
         Route::post('drivers/{driver}/kyc', [AdminDriverController::class, 'decide'])
             ->whereUuid('driver')->middleware('idempotency')->name('drivers.kyc');
 

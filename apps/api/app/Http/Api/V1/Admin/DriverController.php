@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Admin;
 
+use App\Application\Drivers\DriverDocuments;
 use App\Application\Drivers\KycService;
 use App\Domain\Accounts\Permission;
 use App\Domain\Drivers\KycStatus;
@@ -14,9 +15,11 @@ use App\Http\Api\V1\Resources\AdminDriverResource;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Driver;
+use App\Models\DriverDocument;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class DriverController extends Controller
 {
@@ -91,5 +94,22 @@ final class DriverController extends Controller
         return ApiResponse::data(
             AdminDriverResource::make($updated->load(['user', 'vehicles', 'documents', 'kycEvents']), $request->user(), detailed: true)
         );
+    }
+
+    /**
+     * Open one identity document, for a reviewer.
+     *
+     * Behind the same permission as seeing that documents exist, and every
+     * opening is audited.
+     */
+    public function document(Request $request, string $driver, string $document, DriverDocuments $documents): StreamedResponse
+    {
+        $this->requirePermission($request, Permission::AdminDriverKycReview);
+
+        $model = DriverDocument::where('public_id', $document)
+            ->whereHas('driver', fn ($q) => $q->where('public_id', $driver))
+            ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+
+        return $documents->open($model, $request->user());
     }
 }

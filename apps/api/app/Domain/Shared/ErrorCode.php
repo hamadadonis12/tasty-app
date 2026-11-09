@@ -40,6 +40,8 @@ enum ErrorCode: string
     case PriceChanged = 'PRICE_CHANGED';
     case InsufficientLoyaltyPoints = 'INSUFFICIENT_LOYALTY_POINTS';
     case OrderAlreadyActive = 'ORDER_ALREADY_ACTIVE';
+    case PaymentAlreadyMade = 'PAYMENT_ALREADY_MADE';
+    case PaymentNotPossible = 'PAYMENT_NOT_POSSIBLE';
     case RestaurantSuspended = 'RESTAURANT_SUSPENDED';
     case DispatchH3Unavailable = 'DISPATCH_H3_UNAVAILABLE';
     case ProviderNotConfigured = 'PROVIDER_NOT_CONFIGURED';
@@ -75,7 +77,9 @@ enum ErrorCode: string
             self::BranchClosed,
             self::ItemUnavailable,
             self::PriceChanged,
-            self::OrderAlreadyActive => 409,
+            self::OrderAlreadyActive,
+            self::PaymentAlreadyMade,
+            self::PaymentNotPossible => 409,
             self::HandoverLocked => 423,
             self::RateLimited => 429,
             self::CsrfTokenMismatch => 419,
@@ -118,6 +122,8 @@ enum ErrorCode: string
             self::PriceChanged => __('Prices have changed since you added these items.'),
             self::InsufficientLoyaltyPoints => __('You do not have enough points for that.'),
             self::OrderAlreadyActive => __('You already have an order on the way.'),
+            self::PaymentAlreadyMade => __('This order has already been paid.'),
+            self::PaymentNotPossible => __('This order can no longer be paid for.'),
             self::RestaurantSuspended => __('This restaurant is suspended.'),
             self::DispatchH3Unavailable => __('Dispatch is temporarily unavailable.'),
             self::ProviderNotConfigured => __('This service is not available right now.'),

@@ -6,6 +6,7 @@ namespace App\Providers;
 
 use App\Application\Customers\CatalogueCache;
 use App\Domain\Customers\PhoneNumber;
+use App\Domain\Payments\PaymentGateway;
 use App\Domain\Providers\H3Index;
 use App\Domain\Providers\PhoneMasker;
 use App\Domain\Providers\PushSender;
@@ -15,6 +16,8 @@ use App\Domain\Providers\SmsSender;
 use App\Infrastructure\Dispatch\FfiH3Index;
 use App\Infrastructure\Dispatch\H3GridRouteEstimator;
 use App\Infrastructure\Dispatch\UnavailableH3Index;
+use App\Infrastructure\Payments\SimulatedPaymentGateway;
+use App\Infrastructure\Payments\UnconfiguredPaymentGateway;
 use App\Infrastructure\Providers\NullPhoneMasker;
 use App\Infrastructure\Push\FcmPushSender;
 use App\Infrastructure\Push\LoggingPushSender;
@@ -102,6 +105,18 @@ class AppServiceProvider extends ServiceProvider
          * because unlike a sign-in code nothing depends on a push arriving:
          * the realtime feed carries the same events.
          */
+        /*
+         * Payments, chosen like SMS: the simulated gateway only in local and
+         * testing, and anywhere else a refusal until a real one is added.
+         */
+        $this->app->singleton(PaymentGateway::class, function (): PaymentGateway {
+            if (config('payments.gateway') === 'simulated' && app()->environment(['local', 'testing'])) {
+                return SimulatedPaymentGateway::fromConfig();
+            }
+
+            return new UnconfiguredPaymentGateway;
+        });
+
         $this->app->singleton(PushSender::class, function (): PushSender {
             $fcm = FcmPushSender::fromConfig();
 
@@ -326,6 +341,14 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(5)->by('email:'.mb_strtolower((string) $request->input('email'))),
             Limit::perMinute(20)->by('ip:'.$request->ip()),
         ]);
+
+        // Uploads and irreversible account actions, per signed-in person.
+        RateLimiter::for('account-actions', fn (Request $request) => Limit::perMinute(10)
+            ->by('user:'.($request->user()?->id ?: $request->ip())));
+
+        // Providers retry in bursts; this only stops a flood from one source.
+        RateLimiter::for('payment-webhooks', fn (Request $request) => Limit::perMinute(300)
+            ->by('ip:'.$request->ip()));
 
         RateLimiter::for('location', fn (Request $request) => Limit::perMinute(60)
             ->by($request->user()?->id ?: $request->ip()));

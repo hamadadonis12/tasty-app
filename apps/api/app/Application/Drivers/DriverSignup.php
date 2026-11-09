@@ -1,0 +1,146 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\Drivers;
+
+use App\Application\Audit\AuditLogger;
+use App\Application\Customers\OtpService;
+use App\Domain\Accounts\Role;
+use App\Domain\Customers\OtpPurpose;
+use App\Domain\Customers\PhoneNumber;
+use App\Domain\Drivers\KycStatus;
+use App\Domain\Shared\ErrorCode;
+use App\Domain\Shared\Exceptions\DomainException;
+use App\Models\Driver;
+use App\Models\User;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+
+/**
+ * Someone applying to deliver for TastyLife.
+ *
+ * Two steps, like a customer's: the application is held while a code goes to
+ * the phone, and the account exists only once that code comes back. The new
+ * driver can sign in at once, but their KYC status is pending, so they cannot
+ * go online or receive an offer until an administrator has checked the
+ * documents they upload next.
+ *
+ * The password is hashed before it is held, so the pending application never
+ * contains it in a usable form.
+ */
+final class DriverSignup
+{
+    public function __construct(
+        private readonly OtpService $otp,
+        private readonly AuditLogger $audit,
+    ) {}
+
+    /**
+     * @param  array{name: string, phone: string, email?: ?string, password: string, vehicle: array{type: string, plate?: ?string, model?: ?string}}  $attributes
+     * @return array<string, mixed>
+     */
+    public function begin(array $attributes, ?string $ip = null): array
+    {
+        $phone = PhoneNumber::parse($attributes['phone']);
+
+        if (User::where('phone', $phone->e164)->exists()) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'phone' => [__('This number already has an account. Sign in instead.')],
+                'hint' => 'use_login',
+            ]);
+        }
+
+        $email = isset($attributes['email']) ? mb_strtolower(trim($attributes['email'])) : null;
+
+        if ($email !== null && User::where('email', $email)->exists()) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'email' => [__('This email is already in use.')],
+            ]);
+        }
+
+        $ttl = now()->addMinutes((int) config('otp.registration_ttl_minutes'));
+
+        Cache::put($this->key($phone), [
+            'name' => trim($attributes['name']),
+            'email' => $email,
+            'password_hash' => Hash::make($attributes['password']),
+            'vehicle' => $attributes['vehicle'],
+        ], $ttl);
+
+        try {
+            $result = $this->otp->issue($phone, OtpPurpose::DriverSignup, ip: $ip);
+        } catch (\Throwable $e) {
+            Cache::forget($this->key($phone));
+
+            throw $e;
+        }
+
+        return $result + ['phone' => $phone->masked()];
+    }
+
+    /**
+     * @return array{driver: Driver, token: string}
+     */
+    public function complete(string $phoneInput, string $code, string $deviceName): array
+    {
+        $phone = PhoneNumber::parse($phoneInput);
+        $this->otp->verify($phone, OtpPurpose::DriverSignup, $code);
+
+        $application = Cache::pull($this->key($phone));
+
+        if ($application === null) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'code' => [__('This application has expired. Please start again.')],
+            ]);
+        }
+
+        return DB::transaction(function () use ($application, $phone, $deviceName): array {
+            // Taken between the two steps: refuse rather than hit the unique
+            // constraint with a 500.
+            if (User::where('phone', $phone->e164)->lockForUpdate()->exists()) {
+                throw DomainException::of(ErrorCode::ValidationFailed, [
+                    'phone' => [__('This number already has an account. Sign in instead.')],
+                ]);
+            }
+
+            $user = User::forceCreate([
+                'name' => $application['name'],
+                // users.email is required; a driver who gave none signs in by
+                // phone and gets an address nobody can receive mail at.
+                'email' => $application['email'] ?? 'driver-'.Str::uuid().'@drivers.tastylife.invalid',
+                'phone' => $phone->e164,
+                'password' => $application['password_hash'],
+            ]);
+            $user->assignRole(Role::Driver->value);
+
+            $driver = Driver::create([
+                'user_id' => $user->id,
+                'managed_by' => 'tastylife',
+                'kyc_status' => KycStatus::Pending,
+                'availability' => 'offline',
+            ]);
+
+            $driver->vehicles()->create([
+                'type' => $application['vehicle']['type'],
+                'plate' => $application['vehicle']['plate'] ?? null,
+                'model' => $application['vehicle']['model'] ?? null,
+                'active' => true,
+            ]);
+
+            $this->audit->record('driver.signed_up', $driver, $user);
+
+            return [
+                'driver' => $driver->fresh(['user', 'vehicles']),
+                'token' => $user->createToken($deviceName)->plainTextToken,
+            ];
+        });
+    }
+
+    private function key(PhoneNumber $phone): string
+    {
+        return 'driver-signup:'.hash('sha256', $phone->e164);
+    }
+}

@@ -17,11 +17,14 @@ enum OtpPurpose: string
     case Login = 'login';
     case Signup = 'signup';
 
+    /** A driver applying to deliver. Separate so a customer code cannot finish it. */
+    case DriverSignup = 'driver_signup';
+
     public function smsTemplate(): string
     {
         return match ($this) {
             self::Login => __('Your TastyLife sign-in code is %s. It expires in %d minutes.'),
-            self::Signup => __('Your TastyLife verification code is %s. It expires in %d minutes.'),
+            self::Signup, self::DriverSignup => __('Your TastyLife verification code is %s. It expires in %d minutes.'),
         };
     }
 }

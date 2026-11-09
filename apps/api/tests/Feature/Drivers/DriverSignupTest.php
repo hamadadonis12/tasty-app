@@ -1,0 +1,209 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Drivers;
+
+use App\Domain\Accounts\Role;
+use App\Domain\Drivers\KycStatus;
+use App\Models\AuditLog;
+use App\Models\Driver;
+use App\Models\DriverDocument;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
+
+/**
+ * Applying to deliver, and sending identity papers for review.
+ */
+final class DriverSignupTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seedRoles();
+        config(['otp.expose_in_responses' => true]);
+        Storage::fake('documents');
+    }
+
+    private function apply(array $overrides = [])
+    {
+        return $this->postJson('/api/v1/driver/signup', array_merge([
+            'name' => 'Patrick Mbuyi',
+            'phone' => '0850000042',
+            'password' => 'a-long-password',
+            'password_confirmation' => 'a-long-password',
+            'vehicle' => ['type' => 'moto', 'plate' => '9821 AB/05'],
+        ], $overrides));
+    }
+
+    /** @return array{token: string, driver: Driver} */
+    private function signedUp(): array
+    {
+        $code = $this->apply()->assertStatus(202)->json('data.code');
+
+        $token = $this->postJson('/api/v1/driver/signup/verify', [
+            'phone' => '+243850000042', 'code' => $code, 'device_name' => 'driver-app',
+        ])->assertCreated()->json('data.token');
+
+        return ['token' => $token, 'driver' => Driver::sole()];
+    }
+
+    #[Test]
+    public function nothing_is_created_until_the_phone_is_verified(): void
+    {
+        $this->apply()->assertStatus(202)->assertJsonPath('data.phone', fn ($p) => ! str_contains($p, '850000042'));
+
+        $this->assertSame(0, User::count());
+    }
+
+    #[Test]
+    public function a_verified_application_is_a_pending_driver_who_can_sign_in(): void
+    {
+        ['token' => $token, 'driver' => $driver] = $this->signedUp();
+
+        $this->assertSame(KycStatus::Pending, $driver->kyc_status);
+        $this->assertTrue($driver->user->hasRole(Role::Driver->value));
+        $this->assertSame('+243850000042', $driver->user->phone);
+        $this->assertSame('moto', $driver->vehicles()->sole()->type->value);
+        $this->assertNotSame('a-long-password', $driver->user->password);
+
+        $this->withToken($token)->getJson('/api/v1/driver/profile')->assertOk();
+
+        // Their password works through the ordinary sign-in.
+        $this->postJson('/api/v1/auth/login', [
+            'identifier' => '+243850000042', 'password' => 'a-long-password', 'device_name' => 'driver-app',
+        ])->assertOk();
+    }
+
+    #[Test]
+    public function a_pending_driver_cannot_go_online(): void
+    {
+        ['token' => $token] = $this->signedUp();
+
+        $this->withToken($token)->postJson('/api/v1/driver/availability', ['online' => true])
+            ->assertStatus(403);
+    }
+
+    #[Test]
+    public function a_wrong_code_creates_nothing(): void
+    {
+        $this->apply()->assertStatus(202);
+
+        $this->postJson('/api/v1/driver/signup/verify', [
+            'phone' => '+243850000042', 'code' => '000000', 'device_name' => 'driver-app',
+        ])->assertStatus(422);
+
+        $this->assertSame(0, User::count());
+    }
+
+    #[Test]
+    public function a_customer_signup_code_cannot_finish_a_driver_application(): void
+    {
+        $this->apply()->assertStatus(202);
+        $customerCode = $this->postJson('/api/v1/customer/auth/signup', [
+            'first_name' => 'A', 'last_name' => 'B', 'email' => 'ab@example.test', 'phone' => '+243850000042',
+        ])->json('data.code');
+
+        $this->postJson('/api/v1/driver/signup/verify', [
+            'phone' => '+243850000042', 'code' => $customerCode, 'device_name' => 'driver-app',
+        ])->assertStatus(422);
+
+        $this->assertSame(0, Driver::count());
+    }
+
+    #[Test]
+    public function a_number_that_already_has_an_account_is_sent_to_sign_in(): void
+    {
+        User::factory()->driver()->create(['phone' => '+243850000042']);
+
+        $this->apply()->assertStatus(422)->assertJsonPath('error.details.hint', 'use_login');
+    }
+
+    #[Test]
+    public function documents_go_to_private_storage_under_a_random_name(): void
+    {
+        ['token' => $token, 'driver' => $driver] = $this->signedUp();
+
+        $this->withToken($token)->post('/api/v1/driver/documents', [
+            'type' => 'id_card',
+            'file' => UploadedFile::fake()->image('Patrick Mbuyi passport 12345.jpg'),
+        ], ['Accept' => 'application/json'])
+            ->assertCreated()
+            ->assertJsonPath('data.status', 'pending')
+            ->assertJsonMissingPath('data.file_path');
+
+        $document = DriverDocument::sole();
+        $this->assertStringStartsWith("drivers/{$driver->public_id}/", $document->file_path);
+        $this->assertStringNotContainsString('passport', $document->file_path);
+        Storage::disk('documents')->assertExists($document->file_path);
+    }
+
+    #[Test]
+    public function only_photos_and_pdfs_are_accepted(): void
+    {
+        ['token' => $token] = $this->signedUp();
+
+        $this->withToken($token)->post('/api/v1/driver/documents', [
+            'type' => 'licence',
+            'file' => UploadedFile::fake()->create('licence.html', 10, 'text/html'),
+        ], ['Accept' => 'application/json'])->assertStatus(422);
+
+        $this->assertSame(0, DriverDocument::count());
+    }
+
+    #[Test]
+    public function a_new_photo_supersedes_the_one_still_waiting(): void
+    {
+        ['token' => $token] = $this->signedUp();
+
+        foreach (['first.jpg', 'second.jpg'] as $name) {
+            $this->withToken($token)->post('/api/v1/driver/documents', [
+                'type' => 'licence', 'file' => UploadedFile::fake()->image($name),
+            ], ['Accept' => 'application/json'])->assertCreated();
+        }
+
+        $this->assertSame(['superseded', 'pending'], DriverDocument::orderBy('id')->pluck('status')->all());
+        $this->withToken($token)->getJson('/api/v1/driver/documents')->assertJsonCount(1, 'data');
+    }
+
+    #[Test]
+    public function an_approved_driver_changes_papers_through_support(): void
+    {
+        ['token' => $token, 'driver' => $driver] = $this->signedUp();
+        $driver->forceFill(['kyc_status' => KycStatus::Approved])->save();
+
+        $this->withToken($token)->post('/api/v1/driver/documents', [
+            'type' => 'photo', 'file' => UploadedFile::fake()->image('me.jpg'),
+        ], ['Accept' => 'application/json'])->assertForbidden();
+    }
+
+    #[Test]
+    public function a_reviewer_can_open_a_document_and_the_opening_is_audited(): void
+    {
+        ['token' => $token, 'driver' => $driver] = $this->signedUp();
+        $this->withToken($token)->post('/api/v1/driver/documents', [
+            'type' => 'id_card', 'file' => UploadedFile::fake()->image('card.jpg'),
+        ], ['Accept' => 'application/json'])->assertCreated();
+        $document = DriverDocument::sole();
+        $this->app['auth']->forgetGuards();
+
+        $url = "/api/v1/admin/drivers/{$driver->public_id}/documents/{$document->public_id}";
+
+        $dispatcher = User::factory()->create();
+        $dispatcher->givePermissionTo('admin.driver.view');
+        $this->actingAs($dispatcher)->get($url, ['Accept' => 'application/json'])->assertForbidden();
+
+        $reviewer = User::factory()->admin()->create();
+        $this->actingAs($reviewer)->get($url)
+            ->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private');
+
+        $this->assertSame(1, AuditLog::where('action', 'driver.document_viewed')->where('actor_id', $reviewer->id)->count());
+    }
+}

@@ -1,0 +1,226 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Payments;
+
+use App\Domain\Orders\OrderStatus;
+use App\Domain\Payments\PaymentGateway;
+use App\Infrastructure\Payments\SimulatedPaymentGateway;
+use App\Infrastructure\Payments\UnconfiguredPaymentGateway;
+use App\Infrastructure\Payments\WebhookSignature;
+use App\Models\Branch;
+use App\Models\Customer;
+use App\Models\Order;
+use App\Models\Payment;
+use App\Models\PaymentEvent;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
+
+/**
+ * Mobile-money payments, through the simulated gateway.
+ *
+ * The gateway is simulated; the state machine, the idempotency and the
+ * webhook verification are not, and are what these tests are about.
+ */
+final class PaymentTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $user;
+
+    private Order $order;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seedRoles();
+
+        $this->user = User::factory()->create();
+        $customer = Customer::factory()->create(['user_id' => $this->user->id]);
+        $this->order = Order::factory()->create([
+            'customer_id' => $customer->id,
+            'branch_id' => Branch::factory()->create()->id,
+            'status' => OrderStatus::Placed,
+            'total_centimes' => 1_250_000,
+        ]);
+    }
+
+    private function pay(?string $key = null)
+    {
+        return $this->actingAs($this->user)
+            ->withHeader('Idempotency-Key', $key ?? (string) Str::uuid())
+            ->postJson("/api/v1/customer/orders/{$this->order->public_id}/payments", [
+                'method' => 'orange_money',
+                'phone' => '0890001234',
+            ]);
+    }
+
+    private function providerSays(Payment $payment, string $outcome = 'succeeded', ?string $signature = null, ?string $eventId = null)
+    {
+        $body = json_encode([
+            'event_id' => $eventId ?? (string) Str::uuid(),
+            'reference' => $payment->provider_reference,
+            'outcome' => $outcome,
+        ]);
+
+        return $this->call('POST', '/api/v1/payments/webhooks/simulated', [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_ACCEPT' => 'application/json',
+            'HTTP_X_TASTYLIFE_SIGNATURE' => $signature ?? WebhookSignature::sign($body, (string) config('payments.simulated.webhook_secret')),
+        ], $body);
+    }
+
+    #[Test]
+    public function starting_a_payment_hands_it_to_the_provider_for_the_order_total(): void
+    {
+        $this->pay()
+            ->assertCreated()
+            ->assertJsonPath('data.status', 'processing')
+            ->assertJsonPath('data.amount_centimes', 1_250_000)
+            ->assertJsonPath('data.payer', '••••1234')
+            ->assertJsonPath('data.simulated', true);
+
+        $payment = Payment::sole();
+        $this->assertStringStartsWith('SIM-', $payment->provider_reference);
+        $this->assertSame(['pending', 'processing'], $payment->events()->orderBy('id')->pluck('to_status')->all());
+    }
+
+    #[Test]
+    public function the_full_number_is_never_kept(): void
+    {
+        $this->pay()->assertCreated();
+
+        $this->assertStringNotContainsString('890001234', json_encode(Payment::sole()->toArray()));
+    }
+
+    #[Test]
+    public function a_second_tap_is_the_same_payment(): void
+    {
+        $first = $this->pay()->json('data.id');
+        $second = $this->pay()->json('data.id');
+
+        $this->assertSame($first, $second);
+        $this->assertSame(1, Payment::count());
+    }
+
+    #[Test]
+    public function only_a_signed_callback_marks_it_paid(): void
+    {
+        $this->pay();
+        $payment = Payment::sole();
+
+        $this->providerSays($payment)->assertOk()->assertJsonPath('data.status', 'succeeded');
+
+        $this->assertSame('succeeded', $payment->fresh()->status->value);
+        $this->assertNotNull($payment->fresh()->succeeded_at);
+    }
+
+    #[Test]
+    public function a_forged_or_stale_callback_changes_nothing(): void
+    {
+        $this->pay();
+        $payment = Payment::sole();
+
+        $this->providerSays($payment, signature: 't='.time().',v1=forged')->assertUnauthorized();
+        $this->providerSays($payment, signature: WebhookSignature::sign('{}', 'wrong-secret'))->assertUnauthorized();
+
+        $body = json_encode(['event_id' => 'e', 'reference' => $payment->provider_reference, 'outcome' => 'succeeded']);
+        $old = WebhookSignature::sign($body, (string) config('payments.simulated.webhook_secret'), time() - 3600);
+        $this->providerSays($payment, signature: $old)->assertUnauthorized();
+
+        $this->assertSame('processing', $payment->fresh()->status->value);
+    }
+
+    #[Test]
+    public function the_same_callback_delivered_twice_is_applied_once(): void
+    {
+        $this->pay();
+        $payment = Payment::sole();
+
+        $this->providerSays($payment, eventId: 'evt-1')->assertOk();
+        $this->providerSays($payment, eventId: 'evt-1')->assertOk();
+
+        $this->assertSame(1, PaymentEvent::where('provider_event_id', 'evt-1')->count());
+    }
+
+    #[Test]
+    public function a_paid_order_cannot_be_paid_again(): void
+    {
+        $this->pay();
+        $this->providerSays(Payment::sole())->assertOk();
+
+        $this->pay()->assertStatus(409)->assertJsonPath('error.code', 'PAYMENT_ALREADY_MADE');
+    }
+
+    #[Test]
+    public function after_a_failure_the_customer_can_try_again(): void
+    {
+        $this->pay();
+        $this->providerSays(Payment::sole(), 'failed')->assertOk()->assertJsonPath('data.status', 'failed');
+
+        $this->pay()->assertCreated()->assertJsonPath('data.status', 'processing');
+        $this->assertSame(2, Payment::count());
+    }
+
+    #[Test]
+    public function success_reported_for_a_payment_that_already_failed_is_flagged_for_a_person(): void
+    {
+        Log::spy();
+        $this->pay();
+        $payment = Payment::sole();
+        $this->providerSays($payment, 'failed')->assertOk();
+
+        $this->providerSays($payment, 'succeeded')->assertOk();
+
+        $this->assertSame('failed', $payment->fresh()->status->value);
+        Log::shouldHaveReceived('critical')->once();
+    }
+
+    #[Test]
+    public function a_cancelled_order_cannot_be_paid_for(): void
+    {
+        $this->order->forceFill(['status' => OrderStatus::Cancelled])->save();
+
+        $this->pay()->assertStatus(409)->assertJsonPath('error.code', 'PAYMENT_NOT_POSSIBLE');
+    }
+
+    #[Test]
+    public function nobody_else_can_pay_for_or_see_the_payment(): void
+    {
+        $this->pay();
+        $stranger = User::factory()->create();
+        Customer::factory()->create(['user_id' => $stranger->id]);
+
+        $this->actingAs($stranger)->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson("/api/v1/customer/orders/{$this->order->public_id}/payments", ['method' => 'mpesa', 'phone' => '0890000000'])
+            ->assertNotFound();
+        $this->actingAs($stranger)->getJson('/api/v1/customer/payments/'.Payment::sole()->public_id)->assertNotFound();
+    }
+
+    #[Test]
+    public function the_simulate_command_answers_through_the_webhook_path(): void
+    {
+        $this->pay();
+        $payment = Payment::sole();
+
+        $this->artisan('payments:simulate', ['payment' => $payment->public_id])->assertSuccessful();
+
+        $this->assertSame('succeeded', $payment->fresh()->status->value);
+        $this->assertSame('provider', $payment->events()->latest('id')->first()->source);
+    }
+
+    #[Test]
+    public function outside_local_and_testing_payments_are_refused_until_a_real_gateway_exists(): void
+    {
+        app()->detectEnvironment(fn () => 'production');
+        app()->forgetInstance(PaymentGateway::class);
+
+        $this->assertInstanceOf(UnconfiguredPaymentGateway::class, app(PaymentGateway::class));
+        $this->assertNotInstanceOf(SimulatedPaymentGateway::class, app(PaymentGateway::class));
+    }
+}
