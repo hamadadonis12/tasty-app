@@ -71,6 +71,22 @@ return [
         ],
 
         /*
+         * The audit archive (audit:archive). Locally a private folder; in
+         * production a bucket the database's credentials cannot reach,
+         * ideally with object lock (AUDIT_ARCHIVE_DISK=s3_audit).
+         */
+        'audit_archive' => [
+            'driver' => env('AUDIT_ARCHIVE_DISK', 'local') === 's3_audit' ? 's3' : 'local',
+            'root' => env('AUDIT_ARCHIVE_DISK', 'local') === 's3_audit' ? null : storage_path('app/private/audit-archive'),
+            'visibility' => 'private',
+            'key' => env('AUDIT_ARCHIVE_ACCESS_KEY_ID'),
+            'secret' => env('AUDIT_ARCHIVE_SECRET_ACCESS_KEY'),
+            'region' => env('AWS_DEFAULT_REGION'),
+            'bucket' => env('AUDIT_ARCHIVE_BUCKET'),
+            'throw' => true,
+        ],
+
+        /*
          * Driver identity documents: private, never served from a public URL.
          * A separate bucket in production (DOCUMENTS_DISK=s3_private), so a
          * misconfigured public bucket policy cannot expose them.

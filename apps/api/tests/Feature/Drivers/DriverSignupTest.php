@@ -142,6 +142,9 @@ final class DriverSignupTest extends TestCase
         $this->assertStringStartsWith("drivers/{$driver->public_id}/", $document->file_path);
         $this->assertStringNotContainsString('passport', $document->file_path);
         Storage::disk('documents')->assertExists($document->file_path);
+
+        // Encrypted at rest: the stored bytes are not the JPEG.
+        $this->assertStringNotContainsString("\xFF\xD8\xFF", Storage::disk('documents')->get($document->file_path));
     }
 
     #[Test]
@@ -200,9 +203,13 @@ final class DriverSignupTest extends TestCase
         $this->actingAs($dispatcher)->get($url, ['Accept' => 'application/json'])->assertForbidden();
 
         $reviewer = User::factory()->admin()->create();
-        $this->actingAs($reviewer)->get($url)
+        $response = $this->actingAs($reviewer)->get($url)
             ->assertOk()
+            ->assertHeader('Content-Type', 'image/jpeg')
             ->assertHeader('Cache-Control', 'no-store, private');
+
+        // Decrypted for the reviewer: a real JPEG comes back.
+        $this->assertStringStartsWith("\xFF\xD8\xFF", $response->getContent());
 
         $this->assertSame(1, AuditLog::where('action', 'driver.document_viewed')->where('actor_id', $reviewer->id)->count());
     }

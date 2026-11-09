@@ -57,4 +57,23 @@ abstract class TestCase extends BaseTestCase
     {
         $this->app['auth']->forgetGuards();
     }
+
+    /**
+     * Let a truncating test clean up despite the audit trail's guard.
+     *
+     * audit_logs refuses TRUNCATE (see the append-only migration), and
+     * DatabaseTruncation empties every table between tests. The three tests
+     * that need real transactions call these from beforeTruncatingDatabase /
+     * afterTruncatingDatabase; as the table owner the test connection may
+     * switch that one trigger off for the cleanup and straight back on.
+     */
+    protected function allowAuditTruncation(): void
+    {
+        \DB::statement('alter table audit_logs disable trigger audit_logs_no_truncate');
+    }
+
+    protected function restoreAuditTruncationGuard(): void
+    {
+        \DB::statement('alter table audit_logs enable trigger audit_logs_no_truncate');
+    }
 }

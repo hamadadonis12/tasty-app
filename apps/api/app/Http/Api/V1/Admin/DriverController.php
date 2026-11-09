@@ -18,8 +18,8 @@ use App\Models\Driver;
 use App\Models\DriverDocument;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Validation\Rule;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class DriverController extends Controller
 {
@@ -102,7 +102,7 @@ final class DriverController extends Controller
      * Behind the same permission as seeing that documents exist, and every
      * opening is audited.
      */
-    public function document(Request $request, string $driver, string $document, DriverDocuments $documents): StreamedResponse
+    public function document(Request $request, string $driver, string $document, DriverDocuments $documents): Response
     {
         $this->requirePermission($request, Permission::AdminDriverKycReview);
 

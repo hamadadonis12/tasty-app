@@ -42,6 +42,16 @@ final class ConcurrentOrderCreationOverHttpTest extends TestCase
 {
     use DatabaseTruncation;
 
+    protected function beforeTruncatingDatabase(): void
+    {
+        $this->allowAuditTruncation();
+    }
+
+    protected function afterTruncatingDatabase(): void
+    {
+        $this->restoreAuditTruncationGuard();
+    }
+
     private const PORT = 8131;
 
     private const HOME = [-4.3167, 15.3000];
@@ -109,7 +119,9 @@ final class ConcurrentOrderCreationOverHttpTest extends TestCase
     {
         $this->stopServer();
 
+        $this->allowAuditTruncation();
         DB::statement('truncate table users, restaurants, delivery_zones restart identity cascade');
+        $this->restoreAuditTruncationGuard();
 
         parent::tearDown();
     }

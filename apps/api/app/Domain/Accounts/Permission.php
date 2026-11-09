@@ -63,6 +63,7 @@ enum Permission: string
     case AdminAuditView = 'admin.audit.view';
     case AdminReportView = 'admin.report.view';
     case AdminEarningsView = 'admin.earnings.view';
+    case AdminFeatureManage = 'admin.feature.manage';
 
     public function describe(): string
     {
@@ -94,6 +95,7 @@ enum Permission: string
             self::AdminAuditView => __('View audit and security logs'),
             self::AdminReportView => __('View operational and financial reporting'),
             self::AdminEarningsView => __('View the driver earnings ledger'),
+            self::AdminFeatureManage => __('Switch features on or off for everyone'),
         };
     }
 }

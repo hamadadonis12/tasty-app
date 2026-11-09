@@ -9,7 +9,9 @@ use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\EnforcesIdempotency;
 use App\Http\Middleware\EnsureAccountIsActive;
+use App\Http\Middleware\MarkDeprecated;
 use App\Http\Middleware\RecordRequestMetrics;
+use App\Http\Middleware\RequireFeature;
 use App\Http\Middleware\RequireTwoFactorForAdmins;
 use App\Http\Middleware\ResolvesDriver;
 use App\Http\Middleware\ResolvesOptionalCustomer;
@@ -108,6 +110,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'active' => EnsureAccountIsActive::class,
             'driver' => ResolvesDriver::class,
             'admin-two-factor' => RequireTwoFactorForAdmins::class,
+            'feature' => RequireFeature::class,
+            'deprecated' => MarkDeprecated::class,
             'idempotency' => EnforcesIdempotency::class,
             // Honours a bearer token on an endpoint that does not require
             // one, so a guest route can still answer a signed-in customer.

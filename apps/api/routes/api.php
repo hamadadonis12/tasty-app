@@ -8,6 +8,7 @@ use App\Http\Api\V1\Admin\DeliveryController as AdminDeliveryController;
 use App\Http\Api\V1\Admin\DemoController as AdminDemoController;
 use App\Http\Api\V1\Admin\DriverController as AdminDriverController;
 use App\Http\Api\V1\Admin\DriverLocationController as AdminDriverLocationController;
+use App\Http\Api\V1\Admin\FeatureController as AdminFeatureController;
 use App\Http\Api\V1\Admin\OrderController as AdminOrderController;
 use App\Http\Api\V1\Admin\PromotionController as AdminPromotionController;
 use App\Http\Api\V1\Admin\RestaurantController as AdminRestaurantController;
@@ -36,6 +37,7 @@ use App\Http\Api\V1\Owner\RestaurantController as OwnerRestaurantController;
 use App\Http\Api\V1\Owner\StaffController as OwnerStaffController;
 use App\Http\Api\V1\Payments\PaymentWebhookController;
 use App\Http\Api\V1\Realtime\EventController;
+use App\Http\Api\V1\System\AppVersionController;
 use App\Http\Api\V1\System\HealthController;
 use App\Http\Api\V1\System\MetricsController;
 use Illuminate\Broadcasting\BroadcastController;
@@ -62,6 +64,10 @@ Route::get('health/ready', HealthController::class)->name('health.ready');
 
 // Prometheus scrape target, behind METRICS_TOKEN. See config/monitoring.php.
 Route::get('system/metrics', MetricsController::class)->name('system.metrics');
+
+// Asked by the apps at launch: is this version still served?
+Route::get('app/version', AppVersionController::class)
+    ->middleware('throttle:discovery')->name('app.version');
 
 Route::post('auth/login', [LoginController::class, 'store'])
     ->middleware('throttle:login')
@@ -131,10 +137,12 @@ Route::prefix('customer')->name('customer.')->group(function (): void {
  * sends an SMS. The account it creates is pending: it can sign in and upload
  * documents, and cannot go online until an administrator approves it.
  */
-Route::post('driver/signup', [DriverSignupController::class, 'begin'])
-    ->middleware('throttle:otp-request')->name('driver.signup');
-Route::post('driver/signup/verify', [DriverSignupController::class, 'verify'])
-    ->middleware('throttle:otp-verify')->name('driver.signup.verify');
+Route::middleware('feature:driver-self-signup')->group(function (): void {
+    Route::post('driver/signup', [DriverSignupController::class, 'begin'])
+        ->middleware('throttle:otp-request')->name('driver.signup');
+    Route::post('driver/signup/verify', [DriverSignupController::class, 'verify'])
+        ->middleware('throttle:otp-verify')->name('driver.signup.verify');
+});
 
 /*
  * Payment providers report outcomes here, authenticated by the signature on
@@ -288,7 +296,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->name('orders.handover-code.store');
 
         Route::post('orders/{order}/payments', [CustomerPaymentController::class, 'store'])
-            ->whereUuid('order')->middleware('idempotency:required')->name('orders.payments.store');
+            ->whereUuid('order')->middleware(['feature:mobile-money-payments', 'idempotency:required'])
+            ->name('orders.payments.store');
         Route::get('payments/{payment}', [CustomerPaymentController::class, 'show'])
             ->whereUuid('payment')->name('payments.show');
 
@@ -436,6 +445,10 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->whereUuid('promotion')->middleware('idempotency')->name('promotions.state');
 
         Route::get('audit-logs', AdminAuditController::class)->name('audit-logs');
+
+        Route::get('features', [AdminFeatureController::class, 'index'])->name('features.index');
+        Route::put('features/{feature}', [AdminFeatureController::class, 'update'])
+            ->where('feature', '[a-z0-9-]+')->name('features.update');
 
         /*
          * Demo affordances, registered only in local and testing.

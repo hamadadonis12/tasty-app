@@ -45,3 +45,10 @@ Schedule::command('locations:partitions')->hourly()->withoutOverlapping();
  * config/monitoring.php for the thresholds.
  */
 Schedule::command('ops:monitor')->everyMinute()->withoutOverlapping();
+
+/*
+ * The audit trail: each day copied to the archive store after it ends, and
+ * rows past the retention period (and archived) removed monthly.
+ */
+Schedule::command('audit:archive')->dailyAt('00:30')->timezone('UTC')->withoutOverlapping();
+Schedule::command('audit:prune')->monthlyOn(1, '02:00')->timezone('UTC')->withoutOverlapping();

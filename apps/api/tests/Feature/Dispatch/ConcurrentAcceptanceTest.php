@@ -32,6 +32,16 @@ final class ConcurrentAcceptanceTest extends TestCase
 {
     use DatabaseTruncation;
 
+    protected function beforeTruncatingDatabase(): void
+    {
+        $this->allowAuditTruncation();
+    }
+
+    protected function afterTruncatingDatabase(): void
+    {
+        $this->restoreAuditTruncationGuard();
+    }
+
     /**
      * Leave the database as this class found it.
      *
@@ -43,7 +53,9 @@ final class ConcurrentAcceptanceTest extends TestCase
      */
     protected function tearDown(): void
     {
+        $this->allowAuditTruncation();
         DB::statement('truncate table users, restaurants, delivery_zones restart identity cascade');
+        $this->restoreAuditTruncationGuard();
 
         parent::tearDown();
     }

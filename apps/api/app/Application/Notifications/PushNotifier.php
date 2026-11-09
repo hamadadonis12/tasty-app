@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Application\Notifications;
 
+use App\Application\Features\FeatureFlags;
 use App\Domain\Orders\OrderStatus;
 use App\Jobs\SendPushNotification;
 use App\Models\Delivery;
 use App\Models\Driver;
 use App\Models\Order;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -25,6 +27,8 @@ use Illuminate\Support\Facades\DB;
  */
 final class PushNotifier
 {
+    public function __construct(private readonly FeatureFlags $flags) {}
+
     public function orderChanged(Order $order, string $to): void
     {
         $message = match ($to) {
@@ -78,6 +82,10 @@ final class PushNotifier
      */
     private function queue(int $userId, string $app, array $message, array $replace, array $data): void
     {
+        if (! $this->flags->active('push-notifications', User::find($userId))) {
+            return;
+        }
+
         DB::afterCommit(fn () => SendPushNotification::dispatch($userId, $app, $message[0], $message[1], $replace, $data));
     }
 }
