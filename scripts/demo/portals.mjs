@@ -199,44 +199,40 @@ async function prepareAndDispatch(browser, reference) {
 
   await shoot(browser, "admin-overview");
 
+  /*
+   * Dispatch starts on its own now.
+   *
+   * Marking the order ready queued a job, and the worker ran the H3 ring
+   * search - nobody in the console pressed anything. The administrator's part
+   * is to see it happen; the Dispatch button is still there for an order that
+   * is stuck, and the console lists those.
+   */
+  let offered = [];
+  for (let attempt = 0; attempt < 30 && offered.length === 0; attempt++) {
+    const recent = await apiAs("admin@tastylife.test", "/admin/dispatch/offers?per_page=10");
+    offered = (recent.data ?? []).filter((o) => o.order_reference === reference);
+    if (offered.length === 0) await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+
+  if (offered.length === 0) {
+    throw new Error(`${reference} was not dispatched automatically. Is the queue worker running?`);
+  }
+
   await browser.goto(`${ADMIN_URL}/deliveries`);
-  await browser.waitForText("Waiting for a driver");
+  await browser.waitForText(reference);
   await ledger.record({
     actor: "Admin",
     mechanism: MECHANISM.clicked,
-    what: `Saw ${reference} waiting for a driver - dispatch does not start on its own`,
+    what: `Saw ${reference} already offered to a driver - dispatch started itself when the kitchen marked it ready`,
     evidence: await lineContaining(browser, reference),
   });
 
-  await shoot(browser, "admin-awaiting-dispatch");
-
-  /*
-   * The button for this order, not the first one on the page.
-   *
-   * The seeded TL-DEMO01 is also sitting ready, so a click on "the Dispatch
-   * button" dispatched the seeded order and left the customer's where it was -
-   * and the chain then claimed a driver had taken an order nobody had sent.
-   */
-  await browser.click(`button[data-order="${reference}"]`);
-  await browser.waitForIdle(2000);
-  await ledger.record({
-    actor: "Admin",
-    mechanism: MECHANISM.clicked,
-    what: "Clicked Dispatch, which ran the real H3 ring search",
-    evidence: await lineContaining(browser, "Order"),
-  });
-
-  const offers = await apiAs("admin@tastylife.test", "/admin/dispatch/offers?per_page=5");
-  const offered = (offers.data ?? []).filter((o) => o.order_reference === reference);
-
-  if (offered.length === 0) {
-    throw new Error(`Dispatch produced no offer for ${reference}.`);
-  }
+  await shoot(browser, "admin-deliveries-live");
 
   await ledger.record({
     actor: "Backend",
     mechanism: MECHANISM.backend,
-    what: `Dispatch offered ${reference} to ${offered.length} driver(s), ranked`,
+    what: `The worker offered ${reference} to ${offered.length} driver(s), ranked by the H3 ring search`,
     evidence: offered
       .map((o) => `${o.driver} rank ${o.rank} score ${o.score} (${o.status})`)
       .join("; "),

@@ -62,6 +62,14 @@ for _ in $(seq 1 60); do
     sleep 0.5
 done
 
+# The worker and the scheduler, as a deployment runs them. The worker is what
+# turns "the kitchen marked it ready" into a driver being offered the order;
+# the scheduler sweeps lapsed offers and retries orders nobody could take.
+php -d ffi.enable=1 artisan queue:work --sleep=1 --tries=25 > /tmp/tastylife-e2e-worker.log 2>&1 &
+PIDS+=($!)
+php -d ffi.enable=1 artisan schedule:work > /tmp/tastylife-e2e-scheduler.log 2>&1 &
+PIDS+=($!)
+
 if ! curl -fsS "$TASTYLIFE_API_URL/health" | grep -q '"dispatch_available":true'; then
     echo "The served API cannot dispatch. H3 did not load in the serving process."
     curl -fsS "$TASTYLIFE_API_URL/health" || true

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Application\Dispatch;
 
 use App\Application\Realtime\EventBus;
+use App\Domain\Deliveries\DeliveryStage;
+use App\Models\Delivery;
 use App\Models\DispatchOffer;
 use Illuminate\Support\Facades\DB;
 
@@ -39,11 +41,11 @@ final class OfferSweeper
             ->with(['delivery.order.branch', 'driver'])
             ->get();
 
-        if ($lapsed->isEmpty()) {
-            return ['expired' => 0, 'redispatched' => 0];
-        }
+        $redispatched = $this->retryStarved();
 
-        $redispatched = 0;
+        if ($lapsed->isEmpty()) {
+            return ['expired' => 0, 'redispatched' => $redispatched];
+        }
 
         foreach ($lapsed as $offer) {
             DB::transaction(function () use ($offer): void {
@@ -71,5 +73,43 @@ final class OfferSweeper
         }
 
         return ['expired' => $lapsed->count(), 'redispatched' => $redispatched];
+    }
+
+    /**
+     * Deliveries waiting for a driver with nobody being asked.
+     *
+     * Dispatch that finds no driver creates the delivery anyway, with no
+     * offer - and this sweep only used to look at offers that lapsed, so such
+     * a delivery was never looked at again. The order sat ready, invisible to
+     * the admin queue because it had a delivery, until somebody noticed a
+     * customer complaining. Now it is asked about every minute, and offered
+     * to the first driver who comes online.
+     *
+     * Thirty seconds' grace, so this does not race the job that is already
+     * retrying a delivery it has just created.
+     */
+    private function retryStarved(): int
+    {
+        $starved = Delivery::query()
+            ->whereNull('driver_id')
+            ->whereNotIn('stage', [
+                DeliveryStage::Delivered->value,
+                DeliveryStage::Cancelled->value,
+                DeliveryStage::Reassigned->value,
+            ])
+            ->where('created_at', '<', now()->subSeconds(30))
+            ->whereDoesntHave('offers', fn ($q) => $q->where('status', 'offered')->where('expires_at', '>', now()))
+            ->with('order.branch')
+            ->get();
+
+        $count = 0;
+
+        foreach ($starved as $delivery) {
+            if ($this->dispatch->redispatch($delivery) !== null) {
+                $count++;
+            }
+        }
+
+        return $count;
     }
 }

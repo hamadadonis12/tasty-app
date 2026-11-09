@@ -120,4 +120,14 @@ return [
         'speed_kmh' => (float) env('ROUTE_ESTIMATOR_SPEED_KMH', 18),
         'detour_factor' => (float) env('ROUTE_ESTIMATOR_DETOUR_FACTOR', 1.4),
     ],
+
+    /*
+     * Start dispatch when the kitchen marks an order ready.
+     *
+     * Off only for a demo that wants an operator to press the button. With it
+     * off, a ready order waits in the admin console's "waiting for a driver"
+     * queue until somebody does.
+     */
+    'auto_dispatch' => (bool) env('DISPATCH_AUTO', true),
+
 ];

@@ -8,6 +8,7 @@ use App\Application\Realtime\EventBus;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Events\OrderBecameReady;
 use App\Models\Order;
 use App\Models\OrderEvent;
 use App\Models\User;
@@ -64,6 +65,12 @@ final class OrderStateMachine
             ]);
 
             $this->events->orderChanged($order, $from->value, $to->value);
+
+            // After the commit, by the event's own contract: a transition that
+            // rolls back must not start dispatch for an order still cooking.
+            if ($to === OrderStatus::Ready) {
+                OrderBecameReady::dispatch($order->id);
+            }
 
             return $order->fresh();
         });

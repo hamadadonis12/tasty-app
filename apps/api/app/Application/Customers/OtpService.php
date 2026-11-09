@@ -10,6 +10,7 @@ use App\Domain\Customers\PhoneNumber;
 use App\Domain\Providers\SmsSender;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Jobs\SendOtpSms;
 use App\Models\OtpCode;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -114,15 +115,39 @@ final class OtpService
          * back, the customer received a code that had never been saved and
          * could never be accepted.
          */
+        $message = sprintf(
+            $purpose->smsTemplate(),
+            $code,
+            max(1, (int) round(((int) config('otp.ttl_seconds')) / 60)),
+        );
+
+        /*
+         * A real provider is called from a worker, with retries; the response
+         * then says the message is queued rather than claiming it arrived.
+         *
+         * Anything else runs inline, on purpose. The simulated sender used
+         * locally must answer here so the demo can show the code, and an
+         * unconfigured production deployment must refuse here - before the
+         * customer is told anything - rather than accept the request and fail
+         * silently in a worker.
+         */
+        if ($this->sms->isConfigured()) {
+            SendOtpSms::dispatch($phone->e164, $message);
+
+            return [
+                'sent' => null,
+                'queued' => true,
+                'simulated' => false,
+                'provider' => $this->sms->name(),
+                'expires_at' => $record->expires_at->toIso8601String(),
+                'resend_after' => $record->created_at
+                    ->addSeconds((int) config('otp.resend_cooldown_seconds'))->toIso8601String(),
+                'code' => $this->exposeCode() ? $code : null,
+            ];
+        }
+
         try {
-            $result = $this->sms->send(
-                $phone->e164,
-                sprintf(
-                    $purpose->smsTemplate(),
-                    $code,
-                    max(1, (int) round(((int) config('otp.ttl_seconds')) / 60)),
-                ),
-            );
+            $result = $this->sms->send($phone->e164, $message);
         } catch (\Throwable $e) {
             // A code nobody received must not stay live. Inside the old
             // transaction a failed send rolled it back; now that the send
@@ -135,6 +160,7 @@ final class OtpService
         return [
             // The honest answer, not "we've sent you a code" regardless.
             'sent' => $result['delivered'],
+            'queued' => false,
             'simulated' => $result['simulated'],
             'provider' => $result['provider'],
             'expires_at' => $record->expires_at->toIso8601String(),

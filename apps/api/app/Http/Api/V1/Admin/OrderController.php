@@ -13,6 +13,7 @@ use App\Domain\Shared\Exceptions\DomainException;
 use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
+use App\Jobs\DispatchReadyOrder;
 use App\Models\Order;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -47,9 +48,22 @@ final class OrderController extends Controller
 
         $orders = Order::query()
             ->where('status', OrderStatus::Ready->value)
-            // `delivery` is deliberately the non-terminal one: an order whose
-            // only delivery was cancelled is waiting again, not finished.
-            ->whereDoesntHave('delivery')
+            /*
+             * Waiting means one of two things: no delivery yet, or a delivery
+             * nobody is being asked to take. The second used to be invisible
+             * here - dispatch had run, found no driver, and created the
+             * delivery anyway - so the one queue meant to catch stranded
+             * orders missed exactly those.
+             *
+             * `delivery` is the non-terminal one: an order whose only delivery
+             * was cancelled is waiting again.
+             */
+            ->where(fn ($q) => $q
+                ->whereDoesntHave('delivery')
+                ->orWhereHas('delivery', fn ($d) => $d
+                    ->whereNull('driver_id')
+                    ->whereDoesntHave('offers', fn ($o) => $o
+                        ->where('status', 'offered')->where('expires_at', '>', now()))))
             ->with(['branch.restaurant', 'customer'])
             ->orderBy('id')
             ->paginate(min((int) $request->integer('per_page', 25), 100));
@@ -91,13 +105,20 @@ final class OrderController extends Controller
             ]);
         }
 
-        if ($model->delivery !== null) {
+        if ($model->delivery !== null && ! DispatchReadyOrder::isStarved($model->delivery)) {
             throw DomainException::of(ErrorCode::InvalidStageTransition, [
-                'hint' => 'This order already has a delivery.',
+                'hint' => 'This order already has a delivery that a driver is taking or being offered.',
             ]);
         }
 
-        $delivery = $this->dispatch->dispatch($model);
+        // A starved delivery is offered again rather than duplicated: one
+        // order, one live delivery.
+        if ($model->delivery !== null) {
+            $this->dispatch->redispatch($model->delivery);
+            $delivery = $model->delivery->fresh();
+        } else {
+            $delivery = $this->dispatch->dispatch($model);
+        }
 
         $this->audit->record('order.dispatched', subject: $delivery, actor: $request->user());
 
