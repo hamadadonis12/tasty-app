@@ -19,6 +19,7 @@ use App\Infrastructure\Realtime\RedisRealtimeTransport;
 use App\Infrastructure\Realtime\ReverbRealtimeTransport;
 use App\Infrastructure\Sms\LoggingSmsSender;
 use App\Infrastructure\Sms\UnconfiguredSmsSender;
+use App\Infrastructure\Translation\FallbackJsonLoader;
 use App\Models\Branch;
 use App\Models\BranchClosure;
 use App\Models\BranchHour;
@@ -50,6 +51,18 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        /*
+         * Lingala and Kikongo fall back to French, not English. See the class.
+         *
+         * extend() rather than a fresh binding: the translation provider is
+         * deferred and binds its own loader when first needed, which would
+         * silently replace one bound here.
+         */
+        $this->app->extend('translation.loader', fn ($loader, $app) => new FallbackJsonLoader(
+            $app['files'],
+            [base_path('vendor/laravel/framework/src/Illuminate/Translation/lang'), $app['path.lang']],
+        ));
+
         $this->app->singleton(H3Index::class, function (): H3Index {
             $h3 = new FfiH3Index(
                 (int) config('dispatch.h3.resolution'),

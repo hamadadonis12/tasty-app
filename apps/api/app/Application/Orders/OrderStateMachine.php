@@ -93,7 +93,7 @@ final class OrderStateMachine
                     fn (OrderStatus $s): string => $s->value,
                     array_filter($order->status->allowedNext(), fn (OrderStatus $s): bool => $s->isKitchenOwned()),
                 )),
-                'hint' => 'This stage is controlled by dispatch, not the kitchen.',
+                'hint' => __('This stage is controlled by dispatch, not the kitchen.'),
             ]);
         }
 

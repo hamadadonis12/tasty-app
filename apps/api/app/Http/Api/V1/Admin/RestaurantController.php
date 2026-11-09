@@ -82,7 +82,14 @@ final class RestaurantController extends Controller
         // decision has to carry a recorded reason.
         if ($target->requiresReason() && $reason === '') {
             throw DomainException::of(ErrorCode::ValidationFailed, [
-                'reason' => ["A reason is required to {$target->value} a restaurant."],
+                // One sentence per status: splicing the status in read "a reason
+                // is required to suspended a restaurant", and could not be
+                // translated at all.
+                'reason' => [match ($target->value) {
+                    'suspended' => __('A reason is required to suspend a restaurant.'),
+                    'closed' => __('A reason is required to close a restaurant.'),
+                    default => __('A reason is required for this change.'),
+                }],
             ]);
         }
 

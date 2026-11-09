@@ -216,6 +216,9 @@ final class CartAndOrderTest extends TestCase
     #[Test]
     public function a_sold_out_item_is_reported_and_left_out(): void
     {
+        // Asserts the English wording; the API's default language is French.
+        app()->setLocale('en');
+
         app(AvailabilityService::class)
             ->set($this->branch, $this->burger, Availability::OutOfStockUntilOpen);
 

@@ -58,7 +58,7 @@ trait ResolvesOwnerBranch
     {
         if ($publicId === 'all') {
             throw DomainException::of(ErrorCode::BranchNotAccessible, [
-                'hint' => 'Combined reporting is read-only. Choose a single branch to make changes.',
+                'hint' => __('Combined reporting is read-only. Choose a single branch to make changes.'),
             ]);
         }
 

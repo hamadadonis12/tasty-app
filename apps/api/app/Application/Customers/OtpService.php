@@ -67,7 +67,7 @@ final class OtpService
 
                 throw DomainException::of(ErrorCode::RateLimited, [
                     'retry_after_seconds' => max(1, (int) ceil(now()->diffInSeconds($until, true))),
-                ], 'Too many incorrect codes. Please wait before asking for a new one.');
+                ], __('Too many incorrect codes. Please wait before asking for a new one.'));
             }
 
             $existing = $this->liveCodeFor($phone, $purpose);
@@ -85,7 +85,7 @@ final class OtpService
                 if ($elapsed < $cooldown) {
                     throw DomainException::of(ErrorCode::RateLimited, [
                         'retry_after_seconds' => (int) ceil($cooldown - $elapsed),
-                    ], 'Please wait a moment before asking for another code.');
+                    ], __('Please wait a moment before asking for another code.'));
                 }
 
                 // A new code replaces the old one rather than joining it, so
@@ -190,7 +190,7 @@ final class OtpService
 
             if ($record === null) {
                 return ['ok' => false, 'code' => ErrorCode::ValidationFailed, 'details' => [
-                    'code' => ['Ask for a new code.'],
+                    'code' => [__('Ask for a new code.')],
                 ]];
             }
 
@@ -200,7 +200,7 @@ final class OtpService
 
             if ($record->expires_at->isPast()) {
                 return ['ok' => false, 'code' => ErrorCode::ValidationFailed, 'details' => [
-                    'code' => ['That code has expired. Ask for a new one.'],
+                    'code' => [__('That code has expired. Ask for a new one.')],
                 ]];
             }
 
@@ -244,11 +244,11 @@ final class OtpService
             throw DomainException::of(
                 ErrorCode::RateLimited,
                 $outcome['details'],
-                'Too many incorrect codes. Ask for a new one in a few minutes.',
+                __('Too many incorrect codes. Ask for a new one in a few minutes.'),
             );
         }
 
-        throw DomainException::of($outcome['code'], $outcome['details'], 'That code is not correct.');
+        throw DomainException::of($outcome['code'], $outcome['details'], __('That code is not correct.'));
     }
 
     private function liveCodeFor(PhoneNumber $phone, OtpPurpose $purpose): ?OtpCode

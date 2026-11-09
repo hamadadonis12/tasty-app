@@ -73,7 +73,7 @@ final class PromotionController extends Controller
             $branch = Branch::where('public_id', $validated['branch_id'])
                 ->where('restaurant_id', $restaurant->id)
                 ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound, [
-                    'branch_id' => 'That branch does not belong to the chosen restaurant.',
+                    'branch_id' => __('That branch does not belong to the chosen restaurant.'),
                 ]));
             $branchId = $branch->id;
         }

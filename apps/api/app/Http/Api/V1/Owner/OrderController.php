@@ -97,7 +97,7 @@ final class OrderController extends Controller
 
             if ($reason === '') {
                 throw DomainException::of(ErrorCode::ValidationFailed, [
-                    'reason' => ['A reason is required to cancel an order.'],
+                    'reason' => [__('A reason is required to cancel an order.')],
                 ]);
             }
 

@@ -11,6 +11,7 @@ use App\Http\Middleware\EnforcesIdempotency;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\ResolvesDriver;
 use App\Http\Middleware\ResolvesOptionalCustomer;
+use App\Http\Middleware\SetLocale;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -46,6 +47,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->api(prepend: [
             AssignRequestId::class,
+            SetLocale::class,
             EnsureFrontendRequestsAreStateful::class,
         ]);
 

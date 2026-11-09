@@ -133,6 +133,9 @@ final class OrderStateMachineTest extends TestCase
     #[Test]
     public function the_kitchen_cannot_mark_an_order_picked_up_or_delivered(): void
     {
+        // Asserts the English wording; the API's default language is French.
+        app()->setLocale('en');
+
         $staff = User::factory()->staff()->create();
         $order = Order::factory()->status(OrderStatus::Dispatched)->create();
 

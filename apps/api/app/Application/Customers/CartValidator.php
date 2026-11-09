@@ -65,24 +65,24 @@ final class CartValidator
             throw DomainException::of(ErrorCode::OutsideDeliveryArea, [
                 'hint' => 'out_of_coverage',
                 'branch' => $branch->public_id,
-            ], 'This restaurant does not deliver to the selected address.');
+            ], __('This restaurant does not deliver to the selected address.'));
         }
 
         if (! $branch->restaurant->status->isOrderable() || $branch->status !== 'active') {
-            throw DomainException::of(ErrorCode::RestaurantSuspended, [], 'This restaurant is not taking orders.');
+            throw DomainException::of(ErrorCode::RestaurantSuspended, [], __('This restaurant is not taking orders.'));
         }
 
         if (! app(BranchSchedule::class)->isOpen($branch)) {
             $changes[] = [
                 'type' => 'branch_closed',
                 'item' => $branch->name,
-                'detail' => 'This branch is closed right now.',
+                'detail' => __('This branch is closed right now.'),
             ];
         }
 
         if ($lines === []) {
             throw DomainException::of(ErrorCode::ValidationFailed, [
-                'lines' => ['Your cart is empty.'],
+                'lines' => [__('Your cart is empty.')],
             ]);
         }
 
@@ -101,7 +101,7 @@ final class CartValidator
                 $changes[] = [
                     'type' => 'removed',
                     'item' => $line['item_id'],
-                    'detail' => 'This item is no longer on the menu.',
+                    'detail' => __('This item is no longer on the menu.'),
                 ];
 
                 continue;
@@ -116,8 +116,8 @@ final class CartValidator
                     'type' => $setting->availability === Availability::Hidden ? 'removed' : 'unavailable',
                     'item' => $item->name,
                     'detail' => $setting->availability === Availability::OutOfStockUntilOpen
-                        ? 'Sold out until the restaurant next opens.'
-                        : 'This item is not available right now.',
+                        ? __('Sold out until the restaurant next opens.')
+                        : __('This item is not available right now.'),
                 ];
 
                 continue;
@@ -138,7 +138,7 @@ final class CartValidator
                     'type' => 'quantity_reduced',
                     'item' => $item->name,
                     'detail' => $setting->stock_count === 0
-                        ? 'Sold out.'
+                        ? __('Sold out.')
                         : 'Only '.$setting->stock_count.' left.',
                     'available' => $setting->stock_count,
                 ];
@@ -188,7 +188,7 @@ final class CartValidator
 
         if ($priced === []) {
             throw DomainException::of(ErrorCode::ValidationFailed, [
-                'lines' => ['None of the items in your cart are available.'],
+                'lines' => [__('None of the items in your cart are available.')],
                 'changes' => $changes,
             ]);
         }
@@ -203,8 +203,8 @@ final class CartValidator
         if ($clientSubtotalCentimes !== null && $clientSubtotalCentimes !== $subtotal) {
             $changes[] = [
                 'type' => 'price_changed',
-                'item' => 'Order total',
-                'detail' => 'Prices have changed since you added these items.',
+                'item' => __('Order total'),
+                'detail' => __('Prices have changed since you added these items.'),
             ];
         }
 
@@ -276,7 +276,7 @@ final class CartValidator
                     'item' => $item->name,
                     'item_id' => $item->public_id,
                     'modifier_id' => $id,
-                    'detail' => 'One of the options chosen is not available for this item.',
+                    'detail' => __('One of the options chosen is not available for this item.'),
                 ];
 
                 continue;

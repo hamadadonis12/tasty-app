@@ -28,10 +28,10 @@ enum Role: string
     {
         return match ($this) {
             self::TastyLifeAdmin => 'TastyLife administrator',
-            self::RestaurantOwner => 'Restaurant owner',
-            self::RestaurantStaff => 'Restaurant staff',
-            self::Driver => 'Driver',
-            self::Customer => 'Customer',
+            self::RestaurantOwner => __('Restaurant owner'),
+            self::RestaurantStaff => __('Restaurant staff'),
+            self::Driver => __('Driver'),
+            self::Customer => __('Customer'),
         };
     }
 

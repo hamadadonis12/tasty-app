@@ -133,7 +133,7 @@ final class StaffController extends Controller
 
         if ($membership->role === 'owner') {
             throw DomainException::of(ErrorCode::Forbidden, [
-                'hint' => 'Owner access is managed by TastyLife administrators.',
+                'hint' => __('Owner access is managed by TastyLife administrators.'),
             ]);
         }
 
@@ -193,7 +193,7 @@ final class StaffController extends Controller
         $branches = Branch::whereIn('public_id', $publicIds)->where('restaurant_id', $restaurantId)->get();
 
         if ($branches->count() !== count(array_unique($publicIds))) {
-            throw DomainException::of(ErrorCode::NotFound, ['branch_ids' => 'One or more branches are not yours.']);
+            throw DomainException::of(ErrorCode::NotFound, ['branch_ids' => __('One or more branches are not yours.')]);
         }
 
         return $branches->pluck('id')->all();

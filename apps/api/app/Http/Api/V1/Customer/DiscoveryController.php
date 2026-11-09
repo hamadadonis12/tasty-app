@@ -107,7 +107,7 @@ final class DiscoveryController extends Controller
         if (! $this->serviceability->branchCovers($model, $validated['lat'], $validated['lng'])) {
             throw DomainException::of(ErrorCode::BranchNotAccessible, [
                 'hint' => 'out_of_coverage',
-            ], 'This restaurant does not deliver to the selected address.');
+            ], __('This restaurant does not deliver to the selected address.'));
         }
 
         // Coverage above is per customer and never cached; the menu below is

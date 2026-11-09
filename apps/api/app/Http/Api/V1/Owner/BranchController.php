@@ -4,16 +4,15 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Owner;
 
+use App\Application\Reporting\BranchDashboard;
 use App\Application\Restaurants\BranchSchedule;
 use App\Application\Restaurants\RestaurantAccess;
 use App\Domain\Accounts\Permission;
-use App\Domain\Orders\OrderStatus;
 use App\Http\Api\V1\Resources\BranchResource;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\BranchClosure;
 use App\Models\BranchHour;
-use App\Models\Order;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -36,49 +35,12 @@ final class BranchController extends Controller
             $branches = collect([$this->authorizedBranchFor($request, $branch, 'view')]);
         }
 
-        $branchIds = $branches->pluck('id');
-
-        /*
-         * "Today" in the branch's own zone.
-         *
-         * Midnight UTC is one in the morning in Kinshasa, so an order delivered
-         * at half past midnight local time was counted as yesterday's revenue
-         * on a report that says "today". For the combined view the first
-         * branch's zone is used: every branch in this demo shares
-         * Africa/Kinshasa, and mixing zones in one "today" has no single right
-         * answer anyway.
-         */
-        $zone = $branches->first()?->timezone ?? config('app.business_timezone', 'Africa/Kinshasa');
-        $today = now($zone)->startOfDay()->utc();
-
-        $counts = Order::query()
-            ->whereIn('branch_id', $branchIds)
-            ->selectRaw('status, count(*) as total')
-            ->groupBy('status')
-            ->pluck('total', 'status');
-
-        $live = Order::whereIn('branch_id', $branchIds)
-            ->whereIn('status', ['placed', 'accepted', 'preparing', 'ready', 'dispatched', 'picked_up'])
-            ->count();
-
         return ApiResponse::data([
             'scope' => $branch,
             // Aggregate scope is reporting only; the portal hides edit
             // controls and the write endpoints refuse it regardless.
             'read_only' => $branch === 'all',
-            'live_orders' => $live,
-            'orders_by_status' => $counts,
-            'revenue_today_centimes' => (int) Order::whereIn('branch_id', $branchIds)
-                ->where('status', OrderStatus::Delivered)
-                ->where('delivered_at', '>=', $today)
-                ->sum('total_centimes'),
-            'delivered_today' => Order::whereIn('branch_id', $branchIds)
-                ->where('status', OrderStatus::Delivered)
-                ->where('delivered_at', '>=', $today)->count(),
-            'cancelled_today' => Order::whereIn('branch_id', $branchIds)
-                ->where('status', OrderStatus::Cancelled)
-                ->where('cancelled_at', '>=', $today)->count(),
-            'alerts' => $this->alerts($branchIds),
+            ...app(BranchDashboard::class)->for($branches),
         ]);
     }
 
@@ -175,47 +137,5 @@ final class BranchController extends Controller
         $record->forceFill(['ends_at' => now()])->save();
 
         return ApiResponse::data(BranchResource::make($model->fresh()));
-    }
-
-    /**
-     * Things the branch should look at now.
-     */
-    private function alerts($branchIds): array
-    {
-        $alerts = [];
-
-        $stale = Order::whereIn('branch_id', $branchIds)
-            ->where('status', OrderStatus::Placed)
-            ->where('placed_at', '<', now()->subMinutes(10))
-            ->count();
-
-        if ($stale > 0) {
-            $alerts[] = ['type' => 'unaccepted_orders', 'count' => $stale,
-                'message' => "{$stale} order(s) placed more than 10 minutes ago and not yet accepted."];
-        }
-
-        $lowStock = DB::table('branch_menu_items')
-            ->whereIn('branch_id', $branchIds)
-            ->whereNotNull('stock_count')
-            ->whereNotNull('low_stock_threshold')
-            ->whereColumn('stock_count', '<=', 'low_stock_threshold')
-            ->count();
-
-        if ($lowStock > 0) {
-            $alerts[] = ['type' => 'low_stock', 'count' => $lowStock,
-                'message' => "{$lowStock} item(s) at or below their low-stock threshold."];
-        }
-
-        $waiting = Order::whereIn('branch_id', $branchIds)
-            ->where('status', OrderStatus::Ready)
-            ->where('ready_at', '<', now()->subMinutes(15))
-            ->count();
-
-        if ($waiting > 0) {
-            $alerts[] = ['type' => 'awaiting_driver', 'count' => $waiting,
-                'message' => "{$waiting} order(s) ready for more than 15 minutes without a driver."];
-        }
-
-        return $alerts;
     }
 }

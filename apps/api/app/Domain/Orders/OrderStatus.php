@@ -62,14 +62,14 @@ enum OrderStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::Placed => 'New',
-            self::Accepted => 'Accepted',
-            self::Preparing => 'Preparing',
-            self::Ready => 'Ready',
-            self::Dispatched => 'Driver assigned',
-            self::PickedUp => 'On the way',
-            self::Delivered => 'Delivered',
-            self::Cancelled => 'Cancelled',
+            self::Placed => __('New'),
+            self::Accepted => __('Accepted'),
+            self::Preparing => __('Preparing'),
+            self::Ready => __('Ready'),
+            self::Dispatched => __('Driver assigned'),
+            self::PickedUp => __('On the way'),
+            self::Delivered => __('Delivered'),
+            self::Cancelled => __('Cancelled'),
         };
     }
 }

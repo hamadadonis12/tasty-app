@@ -124,7 +124,7 @@ final class DeliveryStateMachine
 
         if ($reason === '') {
             throw DomainException::of(ErrorCode::ValidationFailed, [
-                'reason' => ['A reason is required to cancel a delivery.'],
+                'reason' => [__('A reason is required to cancel a delivery.')],
             ]);
         }
 
@@ -175,7 +175,7 @@ final class DeliveryStateMachine
 
         if ($reason === '') {
             throw DomainException::of(ErrorCode::ValidationFailed, [
-                'reason' => ['A reason is required to reassign a delivery.'],
+                'reason' => [__('A reason is required to reassign a delivery.')],
             ]);
         }
 

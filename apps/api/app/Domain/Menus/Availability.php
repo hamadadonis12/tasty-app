@@ -53,9 +53,9 @@ enum Availability: string
     public function label(): string
     {
         return match ($this) {
-            self::Available => 'Available',
+            self::Available => __('Available'),
             self::OutOfStockUntilOpen => 'Out of stock until next opening',
-            self::Hidden => 'Hidden',
+            self::Hidden => __('Hidden'),
         };
     }
 }

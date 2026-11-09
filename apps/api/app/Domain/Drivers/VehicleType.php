@@ -27,9 +27,9 @@ enum VehicleType: string
     public function label(): string
     {
         return match ($this) {
-            self::Moto => 'Motorbike',
-            self::Bicycle => 'Bicycle',
-            self::Car => 'Car',
+            self::Moto => __('Motorbike'),
+            self::Bicycle => __('Bicycle'),
+            self::Car => __('Car'),
         };
     }
 }

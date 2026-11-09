@@ -118,6 +118,9 @@ final class CustomerAuthTest extends TestCase
     #[Test]
     public function a_code_expires(): void
     {
+        // Asserts the English wording; the API's default language is French.
+        app()->setLocale('en');
+
         $phone = PhoneNumber::parse('+243850000001');
         $code = $this->otp->issue($phone, OtpPurpose::Login)['code'];
 

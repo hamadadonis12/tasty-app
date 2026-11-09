@@ -36,7 +36,14 @@ final class KycService
         // decision later.
         if ($to->requiresReason() && ($reason === null || $reason === '')) {
             throw DomainException::of(ErrorCode::ValidationFailed, [
-                'reason' => ["A reason is required to {$to->value} a driver."],
+                // One sentence per decision: splicing the status in read "a
+                // reason is required to rejected a driver", and could not be
+                // translated at all.
+                'reason' => [match ($to->value) {
+                    'rejected' => __('A reason is required to reject a driver.'),
+                    'suspended' => __('A reason is required to suspend a driver.'),
+                    default => __('A reason is required for this decision.'),
+                }],
             ]);
         }
 

@@ -99,7 +99,7 @@ final class LoyaltyLedger
     {
         if ($points <= 0) {
             throw DomainException::of(ErrorCode::ValidationFailed, [
-                'points' => ['Choose how many points to use.'],
+                'points' => [__('Choose how many points to use.')],
             ]);
         }
 
@@ -121,7 +121,7 @@ final class LoyaltyLedger
 
             if ($points > $balance) {
                 throw DomainException::of(ErrorCode::InsufficientLoyaltyPoints, [
-                    'points' => ["You have {$balance} points available."],
+                    'points' => [trans_choice('You have :count point available.|You have :count points available.', $balance)],
                     'available_points' => $balance,
                 ]);
             }

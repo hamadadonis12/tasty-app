@@ -40,7 +40,7 @@ final class EnforcesIdempotency
          */
         if (($key === null || $key === '') && $mode === 'required') {
             return ApiResponse::error(ErrorCode::ValidationFailed, [
-                'Idempotency-Key' => ['Send an Idempotency-Key header so this request is safe to retry.'],
+                'Idempotency-Key' => [__('Send an Idempotency-Key header so this request is safe to retry.')],
             ]);
         }
 
@@ -50,7 +50,7 @@ final class EnforcesIdempotency
 
         if (mb_strlen($key) > 191) {
             return ApiResponse::error(ErrorCode::ValidationFailed, [
-                'Idempotency-Key' => ['That key is too long.'],
+                'Idempotency-Key' => [__('That key is too long.')],
             ]);
         }
 

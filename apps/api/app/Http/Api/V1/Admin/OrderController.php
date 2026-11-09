@@ -107,7 +107,7 @@ final class OrderController extends Controller
 
         if ($model->delivery !== null && ! DispatchReadyOrder::isStarved($model->delivery)) {
             throw DomainException::of(ErrorCode::InvalidStageTransition, [
-                'hint' => 'This order already has a delivery that a driver is taking or being offered.',
+                'hint' => __('This order already has a delivery that a driver is taking or being offered.'),
             ]);
         }
 

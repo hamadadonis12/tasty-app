@@ -84,7 +84,7 @@ final class ReportController extends Controller
                 ->groupBy('cancellation_reason')
                 ->get()
                 ->map(fn ($row): array => [
-                    'reason' => $row->cancellation_reason ?? 'Not recorded',
+                    'reason' => $row->cancellation_reason ?? __('Not recorded'),
                     'count' => (int) $row->total,
                 ])->all(),
         ]);

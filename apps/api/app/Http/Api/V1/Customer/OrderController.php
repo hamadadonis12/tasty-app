@@ -87,7 +87,7 @@ final class OrderController extends Controller
         ], meta: [
             // Stated in the response, not only in the documentation.
             'advisory' => true,
-            'note' => 'Prices and availability are confirmed again when the order is placed.',
+            'note' => __('Prices and availability are confirmed again when the order is placed.'),
         ]);
     }
 

@@ -27,7 +27,7 @@ final class UnconfiguredSmsSender implements SmsSender
     {
         throw DomainException::of(ErrorCode::ProviderNotConfigured, [
             'provider' => 'sms',
-        ], 'We cannot send verification codes right now. Please try again later.');
+        ], __('We cannot send verification codes right now. Please try again later.'));
     }
 
     public function isConfigured(): bool

@@ -29,7 +29,7 @@ final class PhoneNumber
 
         if ($digits === '') {
             throw DomainException::of(ErrorCode::ValidationFailed, [
-                'phone' => ['Enter a mobile number.'],
+                'phone' => [__('Enter a mobile number.')],
             ]);
         }
 
@@ -54,7 +54,7 @@ final class PhoneNumber
         // never arrives is the only feedback the person gets.
         if (strlen($national) < 8 || strlen($national) > 15) {
             throw DomainException::of(ErrorCode::ValidationFailed, [
-                'phone' => ['That does not look like a mobile number.'],
+                'phone' => [__('That does not look like a mobile number.')],
             ]);
         }
 

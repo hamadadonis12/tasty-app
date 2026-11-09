@@ -73,7 +73,10 @@ final class PromotionService
 
             if (! $from->canTransitionTo($to)) {
                 throw DomainException::of(ErrorCode::ValidationFailed, [
-                    'state' => ["A {$from->value} promotion cannot become {$to->value}."],
+                    'state' => [__('A :from promotion cannot become :to.', [
+                        'from' => mb_strtolower($from->label()),
+                        'to' => mb_strtolower($to->label()),
+                    ])],
                     'allowed' => array_map(fn (PromotionState $s): string => $s->value, $from->allowedNext()),
                 ]);
             }

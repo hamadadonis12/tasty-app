@@ -1757,112 +1757,28 @@
                                                             "type": "object",
                                                             "properties": {
                                                                 "scope": {
-                                                                    "type": "string"
+                                                                    "anyOf": [
+                                                                        {
+                                                                            "type": "string"
+                                                                        },
+                                                                        {}
+                                                                    ]
                                                                 },
                                                                 "read_only": {
-                                                                    "type": "boolean",
-                                                                    "description": "Aggregate scope is reporting only; the portal hides edit\ncontrols and the write endpoints refuse it regardless."
-                                                                },
-                                                                "live_orders": {
-                                                                    "type": "integer",
-                                                                    "minimum": 0
-                                                                },
-                                                                "orders_by_status": {
-                                                                    "type": "array",
-                                                                    "items": {}
-                                                                },
-                                                                "revenue_today_centimes": {
-                                                                    "type": "integer"
-                                                                },
-                                                                "delivered_today": {
-                                                                    "type": "integer",
-                                                                    "minimum": 0
-                                                                },
-                                                                "cancelled_today": {
-                                                                    "type": "integer",
-                                                                    "minimum": 0
-                                                                },
-                                                                "alerts": {
-                                                                    "type": "array",
-                                                                    "items": {
-                                                                        "anyOf": [
-                                                                            {
-                                                                                "type": "object",
-                                                                                "properties": {
-                                                                                    "type": {
-                                                                                        "type": "string",
-                                                                                        "const": "unaccepted_orders"
-                                                                                    },
-                                                                                    "count": {
-                                                                                        "type": "integer",
-                                                                                        "minimum": 0
-                                                                                    },
-                                                                                    "message": {
-                                                                                        "type": "string"
-                                                                                    }
-                                                                                },
-                                                                                "required": [
-                                                                                    "type",
-                                                                                    "count",
-                                                                                    "message"
-                                                                                ]
-                                                                            },
-                                                                            {
-                                                                                "type": "object",
-                                                                                "properties": {
-                                                                                    "type": {
-                                                                                        "type": "string",
-                                                                                        "const": "low_stock"
-                                                                                    },
-                                                                                    "count": {
-                                                                                        "type": "integer",
-                                                                                        "minimum": 0
-                                                                                    },
-                                                                                    "message": {
-                                                                                        "type": "string"
-                                                                                    }
-                                                                                },
-                                                                                "required": [
-                                                                                    "type",
-                                                                                    "count",
-                                                                                    "message"
-                                                                                ]
-                                                                            },
-                                                                            {
-                                                                                "type": "object",
-                                                                                "properties": {
-                                                                                    "type": {
-                                                                                        "type": "string",
-                                                                                        "const": "awaiting_driver"
-                                                                                    },
-                                                                                    "count": {
-                                                                                        "type": "integer",
-                                                                                        "minimum": 0
-                                                                                    },
-                                                                                    "message": {
-                                                                                        "type": "string"
-                                                                                    }
-                                                                                },
-                                                                                "required": [
-                                                                                    "type",
-                                                                                    "count",
-                                                                                    "message"
-                                                                                ]
-                                                                            }
-                                                                        ]
-                                                                    }
+                                                                    "anyOf": [
+                                                                        {
+                                                                            "type": "boolean",
+                                                                            "description": "Aggregate scope is reporting only; the portal hides edit\ncontrols and the write endpoints refuse it regardless."
+                                                                        },
+                                                                        {}
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
                                                                 "scope",
-                                                                "read_only",
-                                                                "live_orders",
-                                                                "orders_by_status",
-                                                                "revenue_today_centimes",
-                                                                "delivered_today",
-                                                                "cancelled_today",
-                                                                "alerts"
-                                                            ]
+                                                                "read_only"
+                                                            ],
+                                                            "additionalProperties": {}
                                                         }
                                                     ]
                                                 },
@@ -3063,19 +2979,19 @@
                                                                 "stage_label": {
                                                                     "type": "string",
                                                                     "enum": [
-                                                                        "Offline",
-                                                                        "Waiting for an order",
-                                                                        "New order offered",
-                                                                        "Order assigned",
-                                                                        "Heading to the restaurant",
-                                                                        "At the restaurant",
-                                                                        "Order collected",
-                                                                        "Heading to the customer",
-                                                                        "At the customer",
-                                                                        "Confirming handover",
-                                                                        "Delivered",
-                                                                        "Cancelled",
-                                                                        "Reassigned"
+                                                                        "Hors ligne",
+                                                                        "En attente d\u2019une commande",
+                                                                        "Nouvelle commande propos\u00e9e",
+                                                                        "Commande attribu\u00e9e",
+                                                                        "En route vers le restaurant",
+                                                                        "Au restaurant",
+                                                                        "Commande r\u00e9cup\u00e9r\u00e9e",
+                                                                        "En route vers le client",
+                                                                        "Chez le client",
+                                                                        "Remise en cours de confirmation",
+                                                                        "Livr\u00e9e",
+                                                                        "Annul\u00e9e",
+                                                                        "R\u00e9attribu\u00e9e"
                                                                     ]
                                                                 },
                                                                 "order_reference": {
@@ -3287,19 +3203,19 @@
                                                                 "stage_label": {
                                                                     "type": "string",
                                                                     "enum": [
-                                                                        "Offline",
-                                                                        "Waiting for an order",
-                                                                        "New order offered",
-                                                                        "Order assigned",
-                                                                        "Heading to the restaurant",
-                                                                        "At the restaurant",
-                                                                        "Order collected",
-                                                                        "Heading to the customer",
-                                                                        "At the customer",
-                                                                        "Confirming handover",
-                                                                        "Delivered",
-                                                                        "Cancelled",
-                                                                        "Reassigned"
+                                                                        "Hors ligne",
+                                                                        "En attente d\u2019une commande",
+                                                                        "Nouvelle commande propos\u00e9e",
+                                                                        "Commande attribu\u00e9e",
+                                                                        "En route vers le restaurant",
+                                                                        "Au restaurant",
+                                                                        "Commande r\u00e9cup\u00e9r\u00e9e",
+                                                                        "En route vers le client",
+                                                                        "Chez le client",
+                                                                        "Remise en cours de confirmation",
+                                                                        "Livr\u00e9e",
+                                                                        "Annul\u00e9e",
+                                                                        "R\u00e9attribu\u00e9e"
                                                                     ]
                                                                 },
                                                                 "order_reference": {
@@ -4745,19 +4661,19 @@
                                                                 "stage_label": {
                                                                     "type": "string",
                                                                     "enum": [
-                                                                        "Offline",
-                                                                        "Waiting for an order",
-                                                                        "New order offered",
-                                                                        "Order assigned",
-                                                                        "Heading to the restaurant",
-                                                                        "At the restaurant",
-                                                                        "Order collected",
-                                                                        "Heading to the customer",
-                                                                        "At the customer",
-                                                                        "Confirming handover",
-                                                                        "Delivered",
-                                                                        "Cancelled",
-                                                                        "Reassigned"
+                                                                        "Hors ligne",
+                                                                        "En attente d\u2019une commande",
+                                                                        "Nouvelle commande propos\u00e9e",
+                                                                        "Commande attribu\u00e9e",
+                                                                        "En route vers le restaurant",
+                                                                        "Au restaurant",
+                                                                        "Commande r\u00e9cup\u00e9r\u00e9e",
+                                                                        "En route vers le client",
+                                                                        "Chez le client",
+                                                                        "Remise en cours de confirmation",
+                                                                        "Livr\u00e9e",
+                                                                        "Annul\u00e9e",
+                                                                        "R\u00e9attribu\u00e9e"
                                                                     ]
                                                                 },
                                                                 "delivery": {
@@ -4772,19 +4688,19 @@
                                                                         "stage_label": {
                                                                             "type": "string",
                                                                             "enum": [
-                                                                                "Offline",
-                                                                                "Waiting for an order",
-                                                                                "New order offered",
-                                                                                "Order assigned",
-                                                                                "Heading to the restaurant",
-                                                                                "At the restaurant",
-                                                                                "Order collected",
-                                                                                "Heading to the customer",
-                                                                                "At the customer",
-                                                                                "Confirming handover",
-                                                                                "Delivered",
-                                                                                "Cancelled",
-                                                                                "Reassigned"
+                                                                                "Hors ligne",
+                                                                                "En attente d\u2019une commande",
+                                                                                "Nouvelle commande propos\u00e9e",
+                                                                                "Commande attribu\u00e9e",
+                                                                                "En route vers le restaurant",
+                                                                                "Au restaurant",
+                                                                                "Commande r\u00e9cup\u00e9r\u00e9e",
+                                                                                "En route vers le client",
+                                                                                "Chez le client",
+                                                                                "Remise en cours de confirmation",
+                                                                                "Livr\u00e9e",
+                                                                                "Annul\u00e9e",
+                                                                                "R\u00e9attribu\u00e9e"
                                                                             ]
                                                                         },
                                                                         "primary_action": {
@@ -4794,12 +4710,12 @@
                                                                             ],
                                                                             "description": "One action per stage. The app renders this and nothing else as a\nfilled button, so a rider in traffic is never asked to choose.",
                                                                             "enum": [
-                                                                                "Start heading to the restaurant",
+                                                                                "Partir vers le restaurant",
                                                                                 "I've arrived at the restaurant",
                                                                                 "I've collected the order",
-                                                                                "Start heading to the customer",
+                                                                                "Partir vers le client",
                                                                                 "I've arrived at the customer",
-                                                                                "Enter the customer code",
+                                                                                "Saisir le code du client",
                                                                                 null
                                                                             ]
                                                                         },
@@ -5046,19 +4962,19 @@
                                                                 "stage_label": {
                                                                     "type": "string",
                                                                     "enum": [
-                                                                        "Offline",
-                                                                        "Waiting for an order",
-                                                                        "New order offered",
-                                                                        "Order assigned",
-                                                                        "Heading to the restaurant",
-                                                                        "At the restaurant",
-                                                                        "Order collected",
-                                                                        "Heading to the customer",
-                                                                        "At the customer",
-                                                                        "Confirming handover",
-                                                                        "Delivered",
-                                                                        "Cancelled",
-                                                                        "Reassigned"
+                                                                        "Hors ligne",
+                                                                        "En attente d\u2019une commande",
+                                                                        "Nouvelle commande propos\u00e9e",
+                                                                        "Commande attribu\u00e9e",
+                                                                        "En route vers le restaurant",
+                                                                        "Au restaurant",
+                                                                        "Commande r\u00e9cup\u00e9r\u00e9e",
+                                                                        "En route vers le client",
+                                                                        "Chez le client",
+                                                                        "Remise en cours de confirmation",
+                                                                        "Livr\u00e9e",
+                                                                        "Annul\u00e9e",
+                                                                        "R\u00e9attribu\u00e9e"
                                                                     ]
                                                                 },
                                                                 "delivery": {
@@ -5171,19 +5087,19 @@
                                                                 "stage_label": {
                                                                     "type": "string",
                                                                     "enum": [
-                                                                        "Offline",
-                                                                        "Waiting for an order",
-                                                                        "New order offered",
-                                                                        "Order assigned",
-                                                                        "Heading to the restaurant",
-                                                                        "At the restaurant",
-                                                                        "Order collected",
-                                                                        "Heading to the customer",
-                                                                        "At the customer",
-                                                                        "Confirming handover",
-                                                                        "Delivered",
-                                                                        "Cancelled",
-                                                                        "Reassigned"
+                                                                        "Hors ligne",
+                                                                        "En attente d\u2019une commande",
+                                                                        "Nouvelle commande propos\u00e9e",
+                                                                        "Commande attribu\u00e9e",
+                                                                        "En route vers le restaurant",
+                                                                        "Au restaurant",
+                                                                        "Commande r\u00e9cup\u00e9r\u00e9e",
+                                                                        "En route vers le client",
+                                                                        "Chez le client",
+                                                                        "Remise en cours de confirmation",
+                                                                        "Livr\u00e9e",
+                                                                        "Annul\u00e9e",
+                                                                        "R\u00e9attribu\u00e9e"
                                                                     ]
                                                                 },
                                                                 "primary_action": {
@@ -5193,12 +5109,12 @@
                                                                     ],
                                                                     "description": "One action per stage. The app renders this and nothing else as a\nfilled button, so a rider in traffic is never asked to choose.",
                                                                     "enum": [
-                                                                        "Start heading to the restaurant",
+                                                                        "Partir vers le restaurant",
                                                                         "I've arrived at the restaurant",
                                                                         "I've collected the order",
-                                                                        "Start heading to the customer",
+                                                                        "Partir vers le client",
                                                                         "I've arrived at the customer",
-                                                                        "Enter the customer code",
+                                                                        "Saisir le code du client",
                                                                         null
                                                                     ]
                                                                 },
@@ -5504,19 +5420,19 @@
                                                                         "stage_label": {
                                                                             "type": "string",
                                                                             "enum": [
-                                                                                "Offline",
-                                                                                "Waiting for an order",
-                                                                                "New order offered",
-                                                                                "Order assigned",
-                                                                                "Heading to the restaurant",
-                                                                                "At the restaurant",
-                                                                                "Order collected",
-                                                                                "Heading to the customer",
-                                                                                "At the customer",
-                                                                                "Confirming handover",
-                                                                                "Delivered",
-                                                                                "Cancelled",
-                                                                                "Reassigned"
+                                                                                "Hors ligne",
+                                                                                "En attente d\u2019une commande",
+                                                                                "Nouvelle commande propos\u00e9e",
+                                                                                "Commande attribu\u00e9e",
+                                                                                "En route vers le restaurant",
+                                                                                "Au restaurant",
+                                                                                "Commande r\u00e9cup\u00e9r\u00e9e",
+                                                                                "En route vers le client",
+                                                                                "Chez le client",
+                                                                                "Remise en cours de confirmation",
+                                                                                "Livr\u00e9e",
+                                                                                "Annul\u00e9e",
+                                                                                "R\u00e9attribu\u00e9e"
                                                                             ]
                                                                         },
                                                                         "primary_action": {
@@ -5526,12 +5442,12 @@
                                                                             ],
                                                                             "description": "One action per stage. The app renders this and nothing else as a\nfilled button, so a rider in traffic is never asked to choose.",
                                                                             "enum": [
-                                                                                "Start heading to the restaurant",
+                                                                                "Partir vers le restaurant",
                                                                                 "I've arrived at the restaurant",
                                                                                 "I've collected the order",
-                                                                                "Start heading to the customer",
+                                                                                "Partir vers le client",
                                                                                 "I've arrived at the customer",
-                                                                                "Enter the customer code",
+                                                                                "Saisir le code du client",
                                                                                 null
                                                                             ]
                                                                         },
@@ -6483,19 +6399,19 @@
                                                                 "stage_label": {
                                                                     "type": "string",
                                                                     "enum": [
-                                                                        "Offline",
-                                                                        "Waiting for an order",
-                                                                        "New order offered",
-                                                                        "Order assigned",
-                                                                        "Heading to the restaurant",
-                                                                        "At the restaurant",
-                                                                        "Order collected",
-                                                                        "Heading to the customer",
-                                                                        "At the customer",
-                                                                        "Confirming handover",
-                                                                        "Delivered",
-                                                                        "Cancelled",
-                                                                        "Reassigned"
+                                                                        "Hors ligne",
+                                                                        "En attente d\u2019une commande",
+                                                                        "Nouvelle commande propos\u00e9e",
+                                                                        "Commande attribu\u00e9e",
+                                                                        "En route vers le restaurant",
+                                                                        "Au restaurant",
+                                                                        "Commande r\u00e9cup\u00e9r\u00e9e",
+                                                                        "En route vers le client",
+                                                                        "Chez le client",
+                                                                        "Remise en cours de confirmation",
+                                                                        "Livr\u00e9e",
+                                                                        "Annul\u00e9e",
+                                                                        "R\u00e9attribu\u00e9e"
                                                                     ]
                                                                 },
                                                                 "primary_action": {
@@ -6505,12 +6421,12 @@
                                                                     ],
                                                                     "description": "One action per stage. The app renders this and nothing else as a\nfilled button, so a rider in traffic is never asked to choose.",
                                                                     "enum": [
-                                                                        "Start heading to the restaurant",
+                                                                        "Partir vers le restaurant",
                                                                         "I've arrived at the restaurant",
                                                                         "I've collected the order",
-                                                                        "Start heading to the customer",
+                                                                        "Partir vers le client",
                                                                         "I've arrived at the customer",
-                                                                        "Enter the customer code",
+                                                                        "Saisir le code du client",
                                                                         null
                                                                     ]
                                                                 },
@@ -6892,10 +6808,10 @@
                                                                             "type": "string",
                                                                             "description": "The driver-facing sentence, never the internal reason an\nadministrator recorded.",
                                                                             "enum": [
-                                                                                "Your documents are being checked. We will let you know as soon as this is done.",
-                                                                                "Your account is verified.",
-                                                                                "We could not verify your documents. Please contact TastyLife support.",
-                                                                                "Your account is on hold. Please contact TastyLife support."
+                                                                                "Vos documents sont en cours de v\u00e9rification. Nous vous pr\u00e9viendrons d\u00e8s que ce sera fait.",
+                                                                                "Votre compte est v\u00e9rifi\u00e9.",
+                                                                                "Nous n\u2019avons pas pu v\u00e9rifier vos documents. Contactez l\u2019assistance TastyLife.",
+                                                                                "Votre compte est suspendu. Contactez l\u2019assistance TastyLife."
                                                                             ]
                                                                         }
                                                                     },
@@ -6923,9 +6839,9 @@
                                                                         "label": {
                                                                             "type": "string",
                                                                             "enum": [
-                                                                                "Motorbike",
-                                                                                "Bicycle",
-                                                                                "Car"
+                                                                                "Moto",
+                                                                                "V\u00e9lo",
+                                                                                "Voiture"
                                                                             ]
                                                                         },
                                                                         "plate": {
@@ -7089,10 +7005,10 @@
                                                                             "type": "string",
                                                                             "description": "The driver-facing sentence, never the internal reason an\nadministrator recorded.",
                                                                             "enum": [
-                                                                                "Your documents are being checked. We will let you know as soon as this is done.",
-                                                                                "Your account is verified.",
-                                                                                "We could not verify your documents. Please contact TastyLife support.",
-                                                                                "Your account is on hold. Please contact TastyLife support."
+                                                                                "Vos documents sont en cours de v\u00e9rification. Nous vous pr\u00e9viendrons d\u00e8s que ce sera fait.",
+                                                                                "Votre compte est v\u00e9rifi\u00e9.",
+                                                                                "Nous n\u2019avons pas pu v\u00e9rifier vos documents. Contactez l\u2019assistance TastyLife.",
+                                                                                "Votre compte est suspendu. Contactez l\u2019assistance TastyLife."
                                                                             ]
                                                                         }
                                                                     },
@@ -7120,9 +7036,9 @@
                                                                         "label": {
                                                                             "type": "string",
                                                                             "enum": [
-                                                                                "Motorbike",
-                                                                                "Bicycle",
-                                                                                "Car"
+                                                                                "Moto",
+                                                                                "V\u00e9lo",
+                                                                                "Voiture"
                                                                             ]
                                                                         },
                                                                         "plate": {
@@ -7605,7 +7521,7 @@
                                                                     ],
                                                                     "description": "Deliberately absent: the code, its hash, and whether one has\nbeen issued before.",
                                                                     "enum": [
-                                                                        "Your code appears once a driver has collected your order.",
+                                                                        "Votre code appara\u00eetra d\u00e8s qu\u2019un livreur aura r\u00e9cup\u00e9r\u00e9 votre commande.",
                                                                         null
                                                                     ]
                                                                 }
@@ -7977,10 +7893,10 @@
                                                                             ],
                                                                             "enum": [
                                                                                 "TastyLife administrator",
-                                                                                "Restaurant owner",
-                                                                                "Restaurant staff",
-                                                                                "Driver",
-                                                                                "Customer",
+                                                                                "Propri\u00e9taire du restaurant",
+                                                                                "Personnel du restaurant",
+                                                                                "Livreur",
+                                                                                "Client",
                                                                                 null
                                                                             ]
                                                                         },
@@ -8130,10 +8046,10 @@
                                                                             ],
                                                                             "enum": [
                                                                                 "TastyLife administrator",
-                                                                                "Restaurant owner",
-                                                                                "Restaurant staff",
-                                                                                "Driver",
-                                                                                "Customer",
+                                                                                "Propri\u00e9taire du restaurant",
+                                                                                "Personnel du restaurant",
+                                                                                "Livreur",
+                                                                                "Client",
                                                                                 null
                                                                             ]
                                                                         },
@@ -8580,9 +8496,9 @@
                                                                                         "availability_label": {
                                                                                             "type": "string",
                                                                                             "enum": [
-                                                                                                "Available",
+                                                                                                "Disponible",
                                                                                                 "Out of stock until next opening",
-                                                                                                "Hidden"
+                                                                                                "Masqu\u00e9"
                                                                                             ]
                                                                                         },
                                                                                         "out_of_stock_until": {
@@ -9089,9 +9005,9 @@
                                                                 "availability_label": {
                                                                     "type": "string",
                                                                     "enum": [
-                                                                        "Available",
+                                                                        "Disponible",
                                                                         "Out of stock until next opening",
-                                                                        "Hidden"
+                                                                        "Masqu\u00e9"
                                                                     ]
                                                                 },
                                                                 "out_of_stock_until": {
@@ -9337,9 +9253,9 @@
                                                                 "availability_label": {
                                                                     "type": "string",
                                                                     "enum": [
-                                                                        "Available",
+                                                                        "Disponible",
                                                                         "Out of stock until next opening",
-                                                                        "Hidden"
+                                                                        "Masqu\u00e9"
                                                                     ]
                                                                 },
                                                                 "out_of_stock_until": {
@@ -9572,9 +9488,9 @@
                                                                 "availability_label": {
                                                                     "type": "string",
                                                                     "enum": [
-                                                                        "Available",
+                                                                        "Disponible",
                                                                         "Out of stock until next opening",
-                                                                        "Hidden"
+                                                                        "Masqu\u00e9"
                                                                     ]
                                                                 },
                                                                 "out_of_stock_until": {
@@ -9924,9 +9840,9 @@
                                                                 "availability_label": {
                                                                     "type": "string",
                                                                     "enum": [
-                                                                        "Available",
+                                                                        "Disponible",
                                                                         "Out of stock until next opening",
-                                                                        "Hidden"
+                                                                        "Masqu\u00e9"
                                                                     ]
                                                                 },
                                                                 "out_of_stock_until": {
@@ -10217,7 +10133,7 @@
                                                                                     },
                                                                                     "detail": {
                                                                                         "type": "string",
-                                                                                        "const": "This branch is closed right now."
+                                                                                        "const": "Cette succursale est ferm\u00e9e en ce moment."
                                                                                     }
                                                                                 },
                                                                                 "required": [
@@ -10238,7 +10154,7 @@
                                                                                     },
                                                                                     "detail": {
                                                                                         "type": "string",
-                                                                                        "const": "This item is no longer on the menu."
+                                                                                        "const": "Cet article n\u2019est plus au menu."
                                                                                     }
                                                                                 },
                                                                                 "required": [
@@ -10263,8 +10179,8 @@
                                                                                     "detail": {
                                                                                         "type": "string",
                                                                                         "enum": [
-                                                                                            "Sold out until the restaurant next opens.",
-                                                                                            "This item is not available right now."
+                                                                                            "\u00c9puis\u00e9 jusqu\u2019\u00e0 la prochaine ouverture du restaurant.",
+                                                                                            "Cet article n\u2019est pas disponible en ce moment."
                                                                                         ]
                                                                                     }
                                                                                 },
@@ -10292,7 +10208,7 @@
                                                                                             {
                                                                                                 "type": "string",
                                                                                                 "enum": [
-                                                                                                    "Sold out."
+                                                                                                    "\u00c9puis\u00e9."
                                                                                                 ]
                                                                                             }
                                                                                         ]
@@ -10323,11 +10239,11 @@
                                                                                     },
                                                                                     "item": {
                                                                                         "type": "string",
-                                                                                        "const": "Order total"
+                                                                                        "const": "Total de la commande"
                                                                                     },
                                                                                     "detail": {
                                                                                         "type": "string",
-                                                                                        "const": "Prices have changed since you added these items."
+                                                                                        "const": "Les prix ont chang\u00e9 depuis que vous avez ajout\u00e9 ces articles."
                                                                                     }
                                                                                 },
                                                                                 "required": [
@@ -11126,14 +11042,14 @@
                                                                 "status_label": {
                                                                     "type": "string",
                                                                     "enum": [
-                                                                        "New",
-                                                                        "Accepted",
-                                                                        "Preparing",
-                                                                        "Ready",
-                                                                        "Driver assigned",
-                                                                        "On the way",
-                                                                        "Delivered",
-                                                                        "Cancelled"
+                                                                        "Nouvelle",
+                                                                        "Accept\u00e9e",
+                                                                        "En pr\u00e9paration",
+                                                                        "Pr\u00eate",
+                                                                        "Livreur attribu\u00e9",
+                                                                        "En route",
+                                                                        "Livr\u00e9e",
+                                                                        "Annul\u00e9e"
                                                                     ]
                                                                 },
                                                                 "placed_at": {
@@ -11187,9 +11103,9 @@
                                                                         "vehicle_label": {
                                                                             "type": "string",
                                                                             "enum": [
-                                                                                "Motorbike",
-                                                                                "Bicycle",
-                                                                                "Car"
+                                                                                "Moto",
+                                                                                "V\u00e9lo",
+                                                                                "Voiture"
                                                                             ]
                                                                         },
                                                                         "vehicle_plate": {
@@ -11210,19 +11126,19 @@
                                                                         "stage_label": {
                                                                             "type": "string",
                                                                             "enum": [
-                                                                                "Offline",
-                                                                                "Waiting for an order",
-                                                                                "New order offered",
-                                                                                "Order assigned",
-                                                                                "Heading to the restaurant",
-                                                                                "At the restaurant",
-                                                                                "Order collected",
-                                                                                "Heading to the customer",
-                                                                                "At the customer",
-                                                                                "Confirming handover",
-                                                                                "Delivered",
-                                                                                "Cancelled",
-                                                                                "Reassigned"
+                                                                                "Hors ligne",
+                                                                                "En attente d\u2019une commande",
+                                                                                "Nouvelle commande propos\u00e9e",
+                                                                                "Commande attribu\u00e9e",
+                                                                                "En route vers le restaurant",
+                                                                                "Au restaurant",
+                                                                                "Commande r\u00e9cup\u00e9r\u00e9e",
+                                                                                "En route vers le client",
+                                                                                "Chez le client",
+                                                                                "Remise en cours de confirmation",
+                                                                                "Livr\u00e9e",
+                                                                                "Annul\u00e9e",
+                                                                                "R\u00e9attribu\u00e9e"
                                                                             ]
                                                                         },
                                                                         "contact": {
@@ -11421,14 +11337,14 @@
                                                                 "status_label": {
                                                                     "type": "string",
                                                                     "enum": [
-                                                                        "New",
-                                                                        "Accepted",
-                                                                        "Preparing",
-                                                                        "Ready",
-                                                                        "Driver assigned",
-                                                                        "On the way",
-                                                                        "Delivered",
-                                                                        "Cancelled"
+                                                                        "Nouvelle",
+                                                                        "Accept\u00e9e",
+                                                                        "En pr\u00e9paration",
+                                                                        "Pr\u00eate",
+                                                                        "Livreur attribu\u00e9",
+                                                                        "En route",
+                                                                        "Livr\u00e9e",
+                                                                        "Annul\u00e9e"
                                                                     ]
                                                                 },
                                                                 "placed_at": {
@@ -11482,9 +11398,9 @@
                                                                         "vehicle_label": {
                                                                             "type": "string",
                                                                             "enum": [
-                                                                                "Motorbike",
-                                                                                "Bicycle",
-                                                                                "Car"
+                                                                                "Moto",
+                                                                                "V\u00e9lo",
+                                                                                "Voiture"
                                                                             ]
                                                                         },
                                                                         "vehicle_plate": {
@@ -11505,19 +11421,19 @@
                                                                         "stage_label": {
                                                                             "type": "string",
                                                                             "enum": [
-                                                                                "Offline",
-                                                                                "Waiting for an order",
-                                                                                "New order offered",
-                                                                                "Order assigned",
-                                                                                "Heading to the restaurant",
-                                                                                "At the restaurant",
-                                                                                "Order collected",
-                                                                                "Heading to the customer",
-                                                                                "At the customer",
-                                                                                "Confirming handover",
-                                                                                "Delivered",
-                                                                                "Cancelled",
-                                                                                "Reassigned"
+                                                                                "Hors ligne",
+                                                                                "En attente d\u2019une commande",
+                                                                                "Nouvelle commande propos\u00e9e",
+                                                                                "Commande attribu\u00e9e",
+                                                                                "En route vers le restaurant",
+                                                                                "Au restaurant",
+                                                                                "Commande r\u00e9cup\u00e9r\u00e9e",
+                                                                                "En route vers le client",
+                                                                                "Chez le client",
+                                                                                "Remise en cours de confirmation",
+                                                                                "Livr\u00e9e",
+                                                                                "Annul\u00e9e",
+                                                                                "R\u00e9attribu\u00e9e"
                                                                             ]
                                                                         },
                                                                         "contact": {
@@ -11735,19 +11651,19 @@
                                                                 "stage_label": {
                                                                     "type": "string",
                                                                     "enum": [
-                                                                        "Offline",
-                                                                        "Waiting for an order",
-                                                                        "New order offered",
-                                                                        "Order assigned",
-                                                                        "Heading to the restaurant",
-                                                                        "At the restaurant",
-                                                                        "Order collected",
-                                                                        "Heading to the customer",
-                                                                        "At the customer",
-                                                                        "Confirming handover",
-                                                                        "Delivered",
-                                                                        "Cancelled",
-                                                                        "Reassigned"
+                                                                        "Hors ligne",
+                                                                        "En attente d\u2019une commande",
+                                                                        "Nouvelle commande propos\u00e9e",
+                                                                        "Commande attribu\u00e9e",
+                                                                        "En route vers le restaurant",
+                                                                        "Au restaurant",
+                                                                        "Commande r\u00e9cup\u00e9r\u00e9e",
+                                                                        "En route vers le client",
+                                                                        "Chez le client",
+                                                                        "Remise en cours de confirmation",
+                                                                        "Livr\u00e9e",
+                                                                        "Annul\u00e9e",
+                                                                        "R\u00e9attribu\u00e9e"
                                                                     ]
                                                                 },
                                                                 "offers": {
@@ -11850,7 +11766,7 @@
                                                             "properties": {
                                                                 "message": {
                                                                     "type": "string",
-                                                                    "const": "If that address has a TastyLife account, a reset link is on its way."
+                                                                    "const": "Si cette adresse correspond \u00e0 un compte TastyLife, un lien de r\u00e9initialisation est en route."
                                                                 }
                                                             },
                                                             "required": [
@@ -11961,7 +11877,7 @@
                                                             "properties": {
                                                                 "message": {
                                                                     "type": "string",
-                                                                    "const": "Your password is set. Sign in with it now."
+                                                                    "const": "Votre mot de passe est enregistr\u00e9. Connectez-vous avec d\u00e8s maintenant."
                                                                 }
                                                             },
                                                             "required": [
@@ -12210,11 +12126,11 @@
                                                                 "state_label": {
                                                                     "type": "string",
                                                                     "enum": [
-                                                                        "Scheduled",
+                                                                        "Programm\u00e9e",
                                                                         "Active",
-                                                                        "Paused",
-                                                                        "Stopped",
-                                                                        "Expired"
+                                                                        "En pause",
+                                                                        "Arr\u00eat\u00e9e",
+                                                                        "Expir\u00e9e"
                                                                     ]
                                                                 },
                                                                 "starts_at": {
@@ -12555,11 +12471,11 @@
                                                                 "state_label": {
                                                                     "type": "string",
                                                                     "enum": [
-                                                                        "Scheduled",
+                                                                        "Programm\u00e9e",
                                                                         "Active",
-                                                                        "Paused",
-                                                                        "Stopped",
-                                                                        "Expired"
+                                                                        "En pause",
+                                                                        "Arr\u00eat\u00e9e",
+                                                                        "Expir\u00e9e"
                                                                     ]
                                                                 },
                                                                 "starts_at": {
@@ -12764,11 +12680,11 @@
                                                                 "state_label": {
                                                                     "type": "string",
                                                                     "enum": [
-                                                                        "Scheduled",
+                                                                        "Programm\u00e9e",
                                                                         "Active",
-                                                                        "Paused",
-                                                                        "Stopped",
-                                                                        "Expired"
+                                                                        "En pause",
+                                                                        "Arr\u00eat\u00e9e",
+                                                                        "Expir\u00e9e"
                                                                     ]
                                                                 },
                                                                 "starts_at": {

@@ -56,11 +56,11 @@ enum PromotionState: string
     public function label(): string
     {
         return match ($this) {
-            self::Scheduled => 'Scheduled',
-            self::Active => 'Active',
-            self::Paused => 'Paused',
-            self::Stopped => 'Stopped',
-            self::Expired => 'Expired',
+            self::Scheduled => __('Scheduled'),
+            self::Active => __('Active'),
+            self::Paused => __('Paused'),
+            self::Stopped => __('Stopped'),
+            self::Expired => __('Expired'),
         };
     }
 }

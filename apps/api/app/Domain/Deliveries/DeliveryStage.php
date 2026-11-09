@@ -96,12 +96,12 @@ enum DeliveryStage: string
     public function primaryAction(): ?string
     {
         return match ($this) {
-            self::Assigned => 'Start heading to the restaurant',
+            self::Assigned => __('Start heading to the restaurant'),
             self::ToRestaurant => "I've arrived at the restaurant",
             self::AtRestaurant => "I've collected the order",
-            self::PickedUp => 'Start heading to the customer',
+            self::PickedUp => __('Start heading to the customer'),
             self::ToCustomer => "I've arrived at the customer",
-            self::Arrived => 'Enter the customer code',
+            self::Arrived => __('Enter the customer code'),
             default => null,
         };
     }
@@ -109,19 +109,19 @@ enum DeliveryStage: string
     public function label(): string
     {
         return match ($this) {
-            self::Offline => 'Offline',
-            self::Idle => 'Waiting for an order',
-            self::OfferPending => 'New order offered',
-            self::Assigned => 'Order assigned',
-            self::ToRestaurant => 'Heading to the restaurant',
-            self::AtRestaurant => 'At the restaurant',
-            self::PickedUp => 'Order collected',
-            self::ToCustomer => 'Heading to the customer',
-            self::Arrived => 'At the customer',
-            self::Handover => 'Confirming handover',
-            self::Delivered => 'Delivered',
-            self::Cancelled => 'Cancelled',
-            self::Reassigned => 'Reassigned',
+            self::Offline => __('Offline'),
+            self::Idle => __('Waiting for an order'),
+            self::OfferPending => __('New order offered'),
+            self::Assigned => __('Order assigned'),
+            self::ToRestaurant => __('Heading to the restaurant'),
+            self::AtRestaurant => __('At the restaurant'),
+            self::PickedUp => __('Order collected'),
+            self::ToCustomer => __('Heading to the customer'),
+            self::Arrived => __('At the customer'),
+            self::Handover => __('Confirming handover'),
+            self::Delivered => __('Delivered'),
+            self::Cancelled => __('Cancelled'),
+            self::Reassigned => __('Reassigned'),
         };
     }
 }

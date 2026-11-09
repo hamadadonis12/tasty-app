@@ -74,7 +74,7 @@ final class HandoverCodeController extends Controller
             throw DomainException::of(ErrorCode::InvalidStageTransition, [
                 'hint' => 'no_delivery_yet',
                 'stage' => $delivery?->stage->value,
-            ], 'Your code appears once a driver has collected your order.');
+            ], __('Your code appears once a driver has collected your order.'));
         }
 
         $code = $this->handover->issue($delivery);
@@ -130,7 +130,7 @@ final class HandoverCodeController extends Controller
             'delivery_stage' => $delivery?->stage->value,
             // Deliberately absent: the code, its hash, and whether one has
             // been issued before.
-            'reason' => $ready ? null : 'Your code appears once a driver has collected your order.',
+            'reason' => $ready ? null : __('Your code appears once a driver has collected your order.'),
         ]);
     }
 }

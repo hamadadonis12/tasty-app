@@ -71,7 +71,7 @@ final class CustomerAuthService
              */
             throw DomainException::of(ErrorCode::NotFound, [
                 'hint' => 'no_account',
-            ], 'There is no TastyLife account for this number yet.');
+            ], __('There is no TastyLife account for this number yet.'));
         }
 
         $token = $this->issueToken($customer, $deviceName);
@@ -93,14 +93,14 @@ final class CustomerAuthService
          */
         if (Customer::where('phone', $phone->e164)->exists()) {
             throw DomainException::of(ErrorCode::ValidationFailed, [
-                'phone' => ['This number already has an account. Sign in instead.'],
+                'phone' => [__('This number already has an account. Sign in instead.')],
                 'hint' => 'use_login',
             ]);
         }
 
         if (Customer::whereRaw('lower(email) = ?', [mb_strtolower($attributes['email'])])->exists()) {
             throw DomainException::of(ErrorCode::ValidationFailed, [
-                'email' => ['This email is already in use.'],
+                'email' => [__('This email is already in use.')],
             ]);
         }
 
@@ -156,7 +156,7 @@ final class CustomerAuthService
 
         if ($pending === null || ! $pending->isLive()) {
             throw DomainException::of(ErrorCode::ValidationFailed, [
-                'code' => ['This registration has expired. Please start again.'],
+                'code' => [__('This registration has expired. Please start again.')],
             ]);
         }
 
@@ -165,7 +165,7 @@ final class CustomerAuthService
             // claimed between the code being sent and being verified.
             if (Customer::where('phone', $phone->e164)->orWhereRaw('lower(email) = ?', [mb_strtolower((string) $pending->email)])->exists()) {
                 throw DomainException::of(ErrorCode::ValidationFailed, [
-                    'phone' => ['This number already has an account. Sign in instead.'],
+                    'phone' => [__('This number already has an account. Sign in instead.')],
                 ]);
             }
 

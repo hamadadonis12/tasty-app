@@ -148,7 +148,7 @@ final class OrderPlacement
                         'delivery_fee_centimes' => $validated['delivery_fee_centimes'],
                         'total_centimes' => $validated['total_centimes'],
                     ],
-                    'Some items changed. Please review your order before confirming.',
+                    __('Some items changed. Please review your order before confirming.'),
                 );
             }
 
@@ -162,7 +162,7 @@ final class OrderPlacement
 
                 if ($loyaltyPointsToRedeem > $balance) {
                     throw DomainException::of(ErrorCode::InsufficientLoyaltyPoints, [
-                        'points' => ["You have {$balance} points available."],
+                        'points' => [trans_choice('You have :count point available.|You have :count points available.', $balance)],
                         'available_points' => $balance,
                     ]);
                 }
@@ -351,7 +351,7 @@ final class OrderPlacement
             throw DomainException::of(ErrorCode::ItemUnavailable, [
                 'hint' => 'stock_changed',
                 'items' => $short,
-            ], 'Someone else took the last of something in your order.');
+            ], __('Someone else took the last of something in your order.'));
         }
     }
 

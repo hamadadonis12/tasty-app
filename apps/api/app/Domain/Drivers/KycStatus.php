@@ -26,10 +26,10 @@ enum KycStatus: string
     public function driverFacingMessage(): string
     {
         return match ($this) {
-            self::Pending => 'Your documents are being checked. We will let you know as soon as this is done.',
-            self::Approved => 'Your account is verified.',
-            self::Rejected => 'We could not verify your documents. Please contact TastyLife support.',
-            self::Suspended => 'Your account is on hold. Please contact TastyLife support.',
+            self::Pending => __('Your documents are being checked. We will let you know as soon as this is done.'),
+            self::Approved => __('Your account is verified.'),
+            self::Rejected => __('We could not verify your documents. Please contact TastyLife support.'),
+            self::Suspended => __('Your account is on hold. Please contact TastyLife support.'),
         };
     }
 }

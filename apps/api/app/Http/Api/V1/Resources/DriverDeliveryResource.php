@@ -61,7 +61,7 @@ final class DriverDeliveryResource
                 'lng' => $address->lng,
                 'phone' => $order->customer->phone,
             ] : [
-                'area' => $address->label ?? 'Customer address',
+                'area' => $address->label ?? __('Customer address'),
                 'grid_distance' => $delivery->dropoff_grid_distance,
             ],
 

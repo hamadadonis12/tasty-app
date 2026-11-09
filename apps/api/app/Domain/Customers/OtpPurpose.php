@@ -20,8 +20,8 @@ enum OtpPurpose: string
     public function smsTemplate(): string
     {
         return match ($this) {
-            self::Login => 'Your TastyLife sign-in code is %s. It expires in %d minutes.',
-            self::Signup => 'Your TastyLife verification code is %s. It expires in %d minutes.',
+            self::Login => __('Your TastyLife sign-in code is %s. It expires in %d minutes.'),
+            self::Signup => __('Your TastyLife verification code is %s. It expires in %d minutes.'),
         };
     }
 }

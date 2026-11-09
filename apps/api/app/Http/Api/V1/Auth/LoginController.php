@@ -43,7 +43,7 @@ final class LoginController extends Controller
         // One branch for "no such account" and "wrong password", so response
         // timing and content cannot be used to enumerate who has an account.
         if (! $user || ! Hash::check($credentials['password'], $user->password)) {
-            return ApiResponse::error(ErrorCode::Unauthenticated, [], 'Those details do not match our records.');
+            return ApiResponse::error(ErrorCode::Unauthenticated, [], __('Those details do not match our records.'));
         }
 
         if ($user->isSuspended()) {
@@ -71,7 +71,7 @@ final class LoginController extends Controller
             // rather than returning a success the caller cannot act on.
             return ApiResponse::error(
                 ErrorCode::ValidationFailed,
-                ['device_name' => ['Send device_name to sign in without a browser session.']],
+                ['device_name' => [__('Send device_name to sign in without a browser session.')]],
             );
         }
 
