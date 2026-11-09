@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Admin;
 
+use App\Application\Accounts\PasswordSetup;
 use App\Application\Audit\AuditLogger;
 use App\Application\Restaurants\BranchSchedule;
 use App\Domain\Accounts\Permission;
@@ -121,8 +122,9 @@ final class RestaurantController extends Controller
         $membership = DB::transaction(function () use ($validated, $restaurant, $request): RestaurantUser {
             $user = User::create([
                 'name' => $validated['name'],
-                'email' => $validated['email'],
-                // Unusable until a reset. No shared secret is minted here.
+                'email' => mb_strtolower($validated['email']),
+                // Unusable until the invitation is accepted. No shared
+                // secret is ever minted or sent.
                 'password' => Str::random(48),
             ]);
             $user->assignRole(Role::RestaurantOwner->value);
@@ -143,7 +145,15 @@ final class RestaurantController extends Controller
             return $membership;
         });
 
-        return ApiResponse::data(['id' => $membership->id], status: 201);
+        // After the commit, so a failed send never rolls back the account -
+        // and reported honestly, so the console does not say "invited" when
+        // nobody was. The owner can still use "forgot password" either way.
+        $invited = app(PasswordSetup::class)->invite($membership->user, $request->user());
+
+        return ApiResponse::data([
+            'id' => $membership->id,
+            'invitation_sent' => $invited,
+        ], status: 201);
     }
 
     private function find(string $publicId): Restaurant

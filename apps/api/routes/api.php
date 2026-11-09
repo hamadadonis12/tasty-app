@@ -12,6 +12,7 @@ use App\Http\Api\V1\Admin\OrderController as AdminOrderController;
 use App\Http\Api\V1\Admin\PromotionController as AdminPromotionController;
 use App\Http\Api\V1\Admin\RestaurantController as AdminRestaurantController;
 use App\Http\Api\V1\Auth\LoginController;
+use App\Http\Api\V1\Auth\PasswordController;
 use App\Http\Api\V1\Customer\AddressController as CustomerAddressController;
 use App\Http\Api\V1\Customer\AuthController as CustomerAuthController;
 use App\Http\Api\V1\Customer\DiscoveryController as CustomerDiscoveryController;
@@ -54,6 +55,16 @@ Route::get('health/ready', HealthController::class)->name('health.ready');
 Route::post('auth/login', [LoginController::class, 'store'])
     ->middleware('throttle:login')
     ->name('auth.login');
+
+/*
+ * Setting a password: from an invitation an owner or staff member was sent,
+ * or from a reset link they asked for. Owners and staff are created with a
+ * password nobody holds, so without these they could never sign in at all.
+ */
+Route::post('auth/password/forgot', [PasswordController::class, 'forgot'])
+    ->middleware('throttle:password')->name('auth.password.forgot');
+Route::post('auth/password/reset', [PasswordController::class, 'reset'])
+    ->middleware('throttle:password')->name('auth.password.reset');
 
 /*
  * Customer, unauthenticated.

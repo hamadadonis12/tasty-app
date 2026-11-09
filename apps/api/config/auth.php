@@ -99,6 +99,20 @@ return [
             'expire' => 60,
             'throttle' => 60,
         ],
+
+        /*
+         * Invitations for owners and staff created by somebody else.
+         *
+         * Three days rather than an hour: the person invited did not ask for
+         * this email and may not open it the same day. Their own table, so a
+         * reset request cannot overwrite an unopened invitation.
+         */
+        'invites' => [
+            'provider' => 'users',
+            'table' => 'account_invitation_tokens',
+            'expire' => 60 * 24 * 3,
+            'throttle' => 0,
+        ],
     ],
 
     /*

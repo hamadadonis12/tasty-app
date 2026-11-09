@@ -273,6 +273,17 @@ class AppServiceProvider extends ServiceProvider
             (int) config('services.rate_limits.discovery_per_minute', 120)
         )->by('discovery:'.$request->ip()));
 
+        /*
+         * Forgot and reset password.
+         *
+         * Per address and per IP: the first stops one inbox being flooded, the
+         * second stops one host guessing reset tokens across many accounts.
+         */
+        RateLimiter::for('password', fn (Request $request) => [
+            Limit::perMinute(5)->by('email:'.mb_strtolower((string) $request->input('email'))),
+            Limit::perMinute(20)->by('ip:'.$request->ip()),
+        ]);
+
         RateLimiter::for('location', fn (Request $request) => Limit::perMinute(60)
             ->by($request->user()?->id ?: $request->ip()));
 

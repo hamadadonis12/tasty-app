@@ -25,8 +25,9 @@ export function OwnerInvite({
   return (
     <Card title="Add an owner">
       <p className="text-sm text-black/60">
-        Creates an owner account for {restaurantName}. They sign in to the owner portal with the
-        password the backend issues.
+        Creates an owner account for {restaurantName} and emails them a link to choose their
+        password. The link lasts three days; after that they can use &ldquo;Forgot your
+        password?&rdquo;.
       </p>
 
       <form action={submit} className="mt-3 space-y-3">

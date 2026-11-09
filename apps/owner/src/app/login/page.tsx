@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 
 import { signIn } from "@/lib/session";
@@ -59,6 +60,10 @@ export default function LoginPage() {
           {pending ? "Signing in…" : "Sign in"}
         </button>
       </form>
+
+      <Link href="/forgot-password" className="mt-4 text-sm underline">
+        Forgot your password?
+      </Link>
 
       <p className="mt-8 text-xs text-black/50">
         Demo build. Sign-in is real and permissions are enforced by the server; nothing here

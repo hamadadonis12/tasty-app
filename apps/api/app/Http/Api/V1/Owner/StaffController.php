@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Owner;
 
+use App\Application\Accounts\PasswordSetup;
 use App\Application\Audit\AuditLogger;
 use App\Application\Restaurants\RestaurantAccess;
 use App\Domain\Accounts\Permission;
@@ -76,9 +77,10 @@ final class StaffController extends Controller
         $membership = DB::transaction(function () use ($validated, $model, $request): RestaurantUser {
             $user = User::create([
                 'name' => $validated['name'],
-                'email' => $validated['email'],
+                'email' => mb_strtolower($validated['email']),
                 // A random secret nobody holds. The account is unusable until
-                // it goes through a reset, so no shared password is minted here.
+                // the emailed invitation is accepted, so no shared password is
+                // ever minted or sent.
                 'password' => Str::random(48),
             ]);
 
@@ -104,7 +106,12 @@ final class StaffController extends Controller
             return $membership;
         });
 
-        return ApiResponse::data(['id' => $membership->id], status: 201);
+        $invited = app(PasswordSetup::class)->invite($membership->user, $request->user());
+
+        return ApiResponse::data([
+            'id' => $membership->id,
+            'invitation_sent' => $invited,
+        ], status: 201);
     }
 
     public function update(Request $request, string $restaurant, int $member): JsonResponse

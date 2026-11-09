@@ -39,4 +39,13 @@ return [
         'discovery_per_minute' => (int) env('RATE_LIMIT_DISCOVERY_PER_MINUTE', 120),
     ],
 
+    /*
+     * Where the portals live, so an email can link to the right page. A link
+     * built from the API's own URL would send an owner to a JSON endpoint.
+     */
+    'portals' => [
+        'owner_url' => rtrim((string) env('OWNER_PORTAL_URL', 'http://127.0.0.1:3001'), '/'),
+        'admin_url' => rtrim((string) env('ADMIN_PORTAL_URL', 'http://127.0.0.1:3002'), '/'),
+    ],
+
 ];

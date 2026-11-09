@@ -113,18 +113,29 @@ export async function createOwner(
     return { ok: false, message: "Name, email and restaurant are all required." };
   }
 
+  let invited: boolean;
+
   try {
-    await api("/admin/owners", {
+    const result = await api<{ invitation_sent: boolean }>("/admin/owners", {
       method: "POST",
       body: { name, email, restaurant_id: restaurantId },
     });
+
+    invited = result.invitation_sent;
   } catch (error) {
     return failure(error, "Could not create that owner.");
   }
 
   revalidatePath(`/restaurants/${restaurantId}`);
 
-  return { ok: true, message: `${name} can now sign in to the owner portal.` };
+  // The account exists either way. Whether they can get into it today depends
+  // on the email, so say which happened rather than claiming success.
+  return invited
+    ? { ok: true, message: `${name} has been emailed a link to set their password.` }
+    : {
+        ok: false,
+        message: `${name}'s account was created, but the invitation email could not be sent. They can use "Forgot your password?" on the sign-in page.`,
+      };
 }
 
 /**
