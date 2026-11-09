@@ -4,6 +4,7 @@ import { useActionState } from "react";
 
 import { createOwner } from "@/lib/actions";
 import { Card, ErrorPanel } from "./ui";
+import { useT } from "@/components/i18n-provider";
 
 /**
  * Giving somebody the keys to a restaurant.
@@ -20,14 +21,13 @@ export function OwnerInvite({
   restaurantId: string;
   restaurantName: string;
 }) {
+  const t = useT();
   const [state, submit, pending] = useActionState(createOwner, null);
 
   return (
-    <Card title="Add an owner">
+    <Card title={t("src_c_owner_invite.add_an_owner")}>
       <p className="text-sm text-black/60">
-        Creates an owner account for {restaurantName} and emails them a link to choose their
-        password. The link lasts three days; after that they can use &ldquo;Forgot your
-        password?&rdquo;.
+        {t("manual.ownerInviteIntro", { restaurant: restaurantName })}
       </p>
 
       <form action={submit} className="mt-3 space-y-3">
@@ -35,7 +35,7 @@ export function OwnerInvite({
 
         <div>
           <label htmlFor="owner-name" className="block text-sm font-medium">
-            Name
+            {t("src_c_owner_invite.name")}
           </label>
           <input
             id="owner-name"
@@ -47,7 +47,7 @@ export function OwnerInvite({
 
         <div>
           <label htmlFor="owner-email" className="block text-sm font-medium">
-            Email
+            {t("src_c_owner_invite.email")}
           </label>
           <input
             id="owner-email"
@@ -58,7 +58,7 @@ export function OwnerInvite({
           />
         </div>
 
-        {state && !state.ok && <ErrorPanel title="Not created" detail={state.message} />}
+        {state && !state.ok && <ErrorPanel title={t("src_c_owner_invite.not_created")} detail={state.message} />}
         {state?.ok && (
           <p role="status" className="text-sm font-medium text-emerald-800">
             {state.message}
@@ -70,7 +70,7 @@ export function OwnerInvite({
           disabled={pending}
           className="rounded-xl border border-black/20 px-4 py-2 text-sm font-semibold disabled:opacity-60"
         >
-          {pending ? "Creating…" : "Create owner"}
+          {pending ? t("src_c_owner_invite.creating") : t("src_c_owner_invite.create_owner")}
         </button>
       </form>
     </Card>

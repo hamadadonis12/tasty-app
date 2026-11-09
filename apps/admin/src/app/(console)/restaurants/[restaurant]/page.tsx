@@ -2,9 +2,11 @@ import Link from "next/link";
 
 import { OwnerInvite } from "@/components/owner-invite";
 import { RestaurantStatusForm } from "@/components/restaurant-status";
-import { Card, LoadFailure, Pill, Table } from "@/components/ui";
+import { Card, Pill, Table } from "@/components/ui";
+import { LoadFailure } from "@/components/load-failure";
 import { ApiError, api } from "@/lib/api";
 import type { Restaurant } from "@/lib/types";
+import { getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +15,7 @@ export default async function RestaurantPage({
 }: {
   params: Promise<{ restaurant: string }>;
 }) {
+  const t = await getT();
   const { restaurant: id } = await params;
 
   let restaurant: Restaurant;
@@ -22,8 +25,8 @@ export default async function RestaurantPage({
   } catch (error) {
     return (
       <LoadFailure
-        what="this restaurant"
-        detail={error instanceof ApiError ? error.message : "Unknown error."}
+        what={t("src_restaurants_restaurant_page.this_restaurant")}
+        detail={error instanceof ApiError ? error.message : t("src_page.unknown_error")}
       />
     );
   }
@@ -33,21 +36,21 @@ export default async function RestaurantPage({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <Link href="/restaurants" className="text-sm underline">
-            ← Restaurants
+            {t("src_restaurants_restaurant_page.restaurants")}
           </Link>
           <h1 className="text-xl font-semibold">{restaurant.name}</h1>
         </div>
         <Pill tone={restaurant.status === "active" ? "good" : "bad"}>{restaurant.status}</Pill>
       </div>
 
-      <Card title="Branches">
+      <Card title={t("src_restaurants_page.branches")}>
         <Table
           head={
             <tr>
-              <th className="py-2 pr-3">Branch</th>
-              <th className="py-2 pr-3">Address</th>
-              <th className="py-2 pr-3">Open now</th>
-              <th className="py-2 pr-3">Dispatch cell</th>
+              <th className="py-2 pr-3">{t("src_restaurants_restaurant_page.branch")}</th>
+              <th className="py-2 pr-3">{t("src_restaurants_restaurant_page.address")}</th>
+              <th className="py-2 pr-3">{t("src_restaurants_restaurant_page.open_now")}</th>
+              <th className="py-2 pr-3">{t("src_drivers_driver_page.dispatch_cell")}</th>
             </tr>
           }
         >
@@ -55,25 +58,25 @@ export default async function RestaurantPage({
             <tr key={branch.id}>
               <td className="py-2 pr-3 font-medium">{branch.name}</td>
               <td className="py-2 pr-3 text-black/70">{branch.address ?? "—"}</td>
-              <td className="py-2 pr-3">{branch.is_open ? "Yes" : "No"}</td>
+              <td className="py-2 pr-3">{branch.is_open ? t("src_restaurants_page.yes") : t("src_restaurants_page.no")}</td>
               <td className="py-2 pr-3 text-black/60">{branch.h3_cell ?? "—"}</td>
             </tr>
           ))}
         </Table>
       </Card>
 
-      <Card title="People">
+      <Card title={t("src_restaurants_restaurant_page.people")}>
         {restaurant.members.length === 0 ? (
           <p className="text-sm text-black/60">
-            Nobody can sign in to the owner portal for this restaurant yet.
+            {t("src_restaurants_restaurant_page.nobody_can_sign_in_to_the_owner_portal_f")}
           </p>
         ) : (
           <Table
             head={
               <tr>
-                <th className="py-2 pr-3">Name</th>
-                <th className="py-2 pr-3">Email</th>
-                <th className="py-2 pr-3">Role</th>
+                <th className="py-2 pr-3">{t("src_c_owner_invite.name")}</th>
+                <th className="py-2 pr-3">{t("src_c_owner_invite.email")}</th>
+                <th className="py-2 pr-3">{t("src_restaurants_restaurant_page.role")}</th>
               </tr>
             }
           >
@@ -84,7 +87,7 @@ export default async function RestaurantPage({
                 <td className="py-2 pr-3">
                   {member.role}
                   {member.suspended && (
-                    <span className="block text-xs text-red-800">Suspended</span>
+                    <span className="block text-xs text-red-800">{t("src_page.suspended")}</span>
                   )}
                 </td>
               </tr>

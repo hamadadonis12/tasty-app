@@ -1,10 +1,12 @@
 import Link from "next/link";
 
 import { DispatchButton } from "@/components/dispatch-button";
-import { Card, Empty, LoadFailure, Pill, Table } from "@/components/ui";
+import { Card, Empty, Pill, Table } from "@/components/ui";
+import { LoadFailure } from "@/components/load-failure";
 import { ApiError, apiPage, money, shortDateTime } from "@/lib/api";
 import { stageTone } from "@/lib/rules";
 import type { AwaitingDispatch, DeliveryRow } from "@/lib/types";
+import { getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +29,7 @@ export default async function DeliveriesPage({
 }: {
   searchParams: Promise<{ stage?: string; stuck?: string }>;
 }) {
+  const t = await getT();
   const filters = await searchParams;
 
   const query = new URLSearchParams({ per_page: "50" });
@@ -45,8 +48,8 @@ export default async function DeliveriesPage({
   } catch (error) {
     return (
       <LoadFailure
-        what="deliveries"
-        detail={error instanceof ApiError ? error.message : "Unknown error."}
+        what={t("src_deliveries_page.deliveries")}
+        detail={error instanceof ApiError ? error.message : t("src_page.unknown_error")}
       />
     );
   }
@@ -66,36 +69,37 @@ export default async function DeliveriesPage({
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">Deliveries</h1>
+        <h1 className="text-xl font-semibold">{t("src_layout.deliveries")}</h1>
         <p className="text-sm text-black/50">
-          {total === null ? `${deliveries.length} shown` : `${total} in total`}
+          {total === null
+            ? t("manual.shown", { count: deliveries.length })
+            : t("manual.inTotal", { count: total })}
         </p>
       </div>
 
-      <Card title="Waiting for a driver">
+      <Card title={t("src_page.waiting_for_a_driver")}>
         {waiting === null ? (
           <p className="text-sm text-black/60">
-            This queue could not be loaded. The delivery list below is unaffected.
+            {t("src_deliveries_page.this_queue_could_not_be_loaded_the_deliv")}
           </p>
         ) : waiting.length === 0 ? (
           <p className="text-sm text-black/60">
-            Nothing is sitting ready without a driver.
+            {t("src_deliveries_page.nothing_is_sitting_ready_without_a_drive")}
           </p>
         ) : (
           <>
             <p className="mb-3 text-sm text-black/60">
-              The kitchen has finished these and no driver is carrying them. Dispatch does not
-              start on its own, so they stay here until somebody sends them out.
+              {t("src_deliveries_page.the_kitchen_has_finished_these_and_no_dr")}
             </p>
 
             <Table
               head={
                 <tr>
-                  <th className="py-2 pr-3">Order</th>
-                  <th className="py-2 pr-3">Restaurant</th>
-                  <th className="py-2 pr-3">Total</th>
-                  <th className="py-2 pr-3">Ready for</th>
-                  <th className="py-2 pr-3">Send it out</th>
+                  <th className="py-2 pr-3">{t("src_deliveries_page.order")}</th>
+                  <th className="py-2 pr-3">{t("src_c_promotion_create.restaurant")}</th>
+                  <th className="py-2 pr-3">{t("src_deliveries_page.total")}</th>
+                  <th className="py-2 pr-3">{t("src_deliveries_page.ready_for")}</th>
+                  <th className="py-2 pr-3">{t("src_deliveries_page.send_it_out")}</th>
                 </tr>
               }
             >
@@ -112,7 +116,7 @@ export default async function DeliveriesPage({
                   <td className="py-2 pr-3 text-black/60">
                     {order.ready_for_seconds === null
                       ? "—"
-                      : `${Math.max(0, Math.round(order.ready_for_seconds / 60))} min`}
+                      : t("manual.minutes", { minutes: Math.max(0, Math.round(order.ready_for_seconds / 60)) })}
                   </td>
                   <td className="py-2 pr-3">
                     <DispatchButton orderId={order.id} reference={order.reference} />
@@ -130,21 +134,21 @@ export default async function DeliveriesPage({
             href="/deliveries"
             className={`rounded-full px-3 py-1 ${!filters.stage && filters.stuck !== "1" ? "bg-ink text-white" : "bg-black/5"}`}
           >
-            All
+            {t("src_deliveries_page.all")}
           </Link>
           <Link
             href="/deliveries?stuck=1"
             className={`rounded-full px-3 py-1 ${filters.stuck === "1" ? "bg-ink text-white" : "bg-black/5"}`}
           >
-            Not moving
+            {t("src_deliveries_page.not_moving")}
           </Link>
-          {["offerPending", "assigned", "toCustomer", "delivered", "cancelled"].map((stage) => (
+          {(["offerPending", "assigned", "toCustomer", "delivered", "cancelled"] as const).map((stage) => (
             <Link
               key={stage}
               href={`/deliveries?stage=${stage}`}
               className={`rounded-full px-3 py-1 ${filters.stage === stage ? "bg-ink text-white" : "bg-black/5"}`}
             >
-              {stage}
+              {t(`chip.${stage}`)}
             </Link>
           ))}
         </div>
@@ -153,19 +157,19 @@ export default async function DeliveriesPage({
       <Card>
         {deliveries.length === 0 ? (
           <Empty
-            title="No deliveries match this filter."
-            detail="That is the backend's answer, not a failed request."
+            title={t("src_deliveries_page.no_deliveries_match_this_filter")}
+            detail={t("src_deliveries_page.that_is_the_backend_s_answer_not_a_faile")}
           />
         ) : (
           <Table
             head={
               <tr>
-                <th className="py-2 pr-3">Order</th>
-                <th className="py-2 pr-3">Stage</th>
-                <th className="py-2 pr-3">Restaurant</th>
-                <th className="py-2 pr-3">Driver</th>
-                <th className="py-2 pr-3">Payout</th>
-                <th className="py-2 pr-3">Updated</th>
+                <th className="py-2 pr-3">{t("src_deliveries_page.order")}</th>
+                <th className="py-2 pr-3">{t("src_deliveries_page.stage")}</th>
+                <th className="py-2 pr-3">{t("src_c_promotion_create.restaurant")}</th>
+                <th className="py-2 pr-3">{t("src_drivers_page.driver")}</th>
+                <th className="py-2 pr-3">{t("src_deliveries_page.payout")}</th>
+                <th className="py-2 pr-3">{t("src_deliveries_page.updated")}</th>
               </tr>
             }
           >
@@ -187,7 +191,7 @@ export default async function DeliveriesPage({
                 </td>
                 <td className="py-2 pr-3">
                   {delivery.driver?.name ?? (
-                    <span className="text-black/50">Not assigned</span>
+                    <span className="text-black/50">{t("src_deliveries_page.not_assigned")}</span>
                   )}
                 </td>
                 <td className="py-2 pr-3 tabular-nums">{money(delivery.payout_centimes)}</td>

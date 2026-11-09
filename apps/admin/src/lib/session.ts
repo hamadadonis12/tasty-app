@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { ApiError, API_BASE_URL, SESSION_COOKIE, api } from "./api";
+import { getT } from "./i18n/server";
 import type { AdminUser } from "./types";
 
 /**
@@ -22,7 +23,7 @@ export async function signIn(
   const password = String(formData.get("password") ?? "");
 
   if (identifier === "" || password === "") {
-    return { error: "Enter your email and password." };
+    return { error: (await getT())("login.enterBoth") };
   }
 
   let token: string;
@@ -42,7 +43,7 @@ export async function signIn(
       return { error: error.message };
     }
 
-    return { error: `Could not reach the API at ${API_BASE_URL}.` };
+    return { error: (await getT())("login.unreachable", { url: API_BASE_URL }) };
   }
 
   const store = await cookies();

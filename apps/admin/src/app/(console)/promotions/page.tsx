@@ -1,8 +1,10 @@
 import { PromotionCreate } from "@/components/promotion-create";
 import { PromotionState } from "@/components/promotion-state";
-import { Card, Empty, LoadFailure, Pill, Table } from "@/components/ui";
+import { Card, Empty, Pill, Table } from "@/components/ui";
+import { LoadFailure } from "@/components/load-failure";
 import { ApiError, apiPage, shortDateTime } from "@/lib/api";
 import type { Promotion, RestaurantRow } from "@/lib/types";
+import { getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +16,7 @@ function tone(state: string) {
 }
 
 export default async function PromotionsPage() {
+  const t = await getT();
   let promotions: Promotion[];
 
   try {
@@ -21,8 +24,8 @@ export default async function PromotionsPage() {
   } catch (error) {
     return (
       <LoadFailure
-        what="promotions"
-        detail={error instanceof ApiError ? error.message : "Unknown error."}
+        what={t("src_promotions_page.promotions")}
+        detail={error instanceof ApiError ? error.message : t("src_page.unknown_error")}
       />
     );
   }
@@ -39,21 +42,21 @@ export default async function PromotionsPage() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold">Promotions</h1>
+      <h1 className="text-xl font-semibold">{t("src_layout.promotions")}</h1>
 
-      <Card title="Placed now">
+      <Card title={t("src_promotions_page.placed_now")}>
         {promotions.length === 0 ? (
-          <Empty title="Nothing is promoted." detail="The Explore screen shows its normal order." />
+          <Empty title={t("src_promotions_page.nothing_is_promoted")} detail={t("src_promotions_page.the_explore_screen_shows_its_normal_orde")} />
         ) : (
           <Table
             head={
               <tr>
-                <th className="py-2 pr-3">Restaurant</th>
-                <th className="py-2 pr-3">Placement</th>
-                <th className="py-2 pr-3">Priority</th>
-                <th className="py-2 pr-3">Window</th>
-                <th className="py-2 pr-3">State</th>
-                <th className="py-2 pr-3">Change</th>
+                <th className="py-2 pr-3">{t("src_c_promotion_create.restaurant")}</th>
+                <th className="py-2 pr-3">{t("src_c_promotion_create.placement")}</th>
+                <th className="py-2 pr-3">{t("src_c_promotion_create.priority")}</th>
+                <th className="py-2 pr-3">{t("src_promotions_page.window")}</th>
+                <th className="py-2 pr-3">{t("src_promotions_page.state")}</th>
+                <th className="py-2 pr-3">{t("src_promotions_page.change")}</th>
               </tr>
             }
           >
@@ -70,7 +73,7 @@ export default async function PromotionsPage() {
                 <td className="py-2 pr-3 text-black/60">
                   {shortDateTime(promotion.starts_at)} → {shortDateTime(promotion.ends_at)}
                   {!promotion.within_window && (
-                    <span className="block text-xs text-amber-800">Outside its window</span>
+                    <span className="block text-xs text-amber-800">{t("src_promotions_page.outside_its_window")}</span>
                   )}
                 </td>
                 <td className="py-2 pr-3">
@@ -85,8 +88,7 @@ export default async function PromotionsPage() {
         )}
 
         <p className="mt-3 text-xs text-black/50">
-          A promotion only changes where a restaurant appears on Explore. It never changes a price
-          and never hides a restaurant a customer searched for.
+          {t("src_promotions_page.a_promotion_only_changes_where_a_restaur")}
         </p>
       </Card>
 

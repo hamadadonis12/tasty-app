@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 
 import { ApiError, type ApiErrorCode } from "./errors";
+import { getLocale } from "./i18n/server";
 
 /**
  * The one place this portal talks to TastyLife.
@@ -52,6 +53,8 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
       method: options.method ?? "GET",
       headers: {
         Accept: "application/json",
+        // The API answers in this language, so its messages match the page.
+        "Accept-Language": await getLocale(),
         "Content-Type": "application/json",
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(options.idempotencyKey ? { "Idempotency-Key": options.idempotencyKey } : {}),
@@ -106,6 +109,7 @@ export async function apiPage<T>(
     method: options.method ?? "GET",
     headers: {
       Accept: "application/json",
+      "Accept-Language": await getLocale(),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     cache: "no-store",

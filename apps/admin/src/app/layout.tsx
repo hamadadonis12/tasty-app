@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 
+import { I18nProvider } from "@/components/i18n-provider";
+import { getLocale } from "@/lib/i18n/server";
+
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -7,10 +10,14 @@ export const metadata: Metadata = {
   description: "Dispatch, drivers, restaurants and the audit trail.",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const locale = await getLocale();
+
   return (
-    <html lang="en">
-      <body className="min-h-screen bg-paper text-ink antialiased">{children}</body>
+    <html lang={locale}>
+      <body className="min-h-screen bg-paper text-ink antialiased">
+        <I18nProvider locale={locale}>{children}</I18nProvider>
+      </body>
     </html>
   );
 }

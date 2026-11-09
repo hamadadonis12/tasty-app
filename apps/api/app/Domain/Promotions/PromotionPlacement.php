@@ -16,9 +16,9 @@ enum PromotionPlacement: string
     public function label(): string
     {
         return match ($this) {
-            self::ExploreFeatured => 'Explore — featured row',
-            self::ExploreBanner => 'Explore — top banner',
-            self::ExploreCollection => 'Explore — collection',
+            self::ExploreFeatured => __('Explore — featured row'),
+            self::ExploreBanner => __('Explore — top banner'),
+            self::ExploreCollection => __('Explore — collection'),
         };
     }
 }

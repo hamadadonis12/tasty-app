@@ -113,16 +113,3 @@ export function Table({
     </div>
   );
 }
-
-/**
- * What a page says when the API would not answer.
- *
- * Never an empty table. "No deliveries" and "the backend is unreachable" look
- * identical in a list, and the second one is the only one worth waking
- * somebody up for.
- */
-export function LoadFailure({ what, detail }: { what: string; detail: string }) {
-  return (
-    <ErrorPanel title={`Could not load ${what}.`} detail={detail} />
-  );
-}

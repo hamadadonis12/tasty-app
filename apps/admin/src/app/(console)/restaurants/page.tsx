@@ -1,8 +1,10 @@
 import Link from "next/link";
 
-import { Card, Empty, LoadFailure, Pill, Table } from "@/components/ui";
+import { Card, Empty, Pill, Table } from "@/components/ui";
+import { LoadFailure } from "@/components/load-failure";
 import { ApiError, apiPage } from "@/lib/api";
 import type { RestaurantRow, RestaurantStatus } from "@/lib/types";
+import { getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +19,7 @@ export default async function RestaurantsPage({
 }: {
   searchParams: Promise<{ status?: string }>;
 }) {
+  const t = await getT();
   const filters = await searchParams;
 
   const query = new URLSearchParams({ per_page: "50" });
@@ -29,15 +32,15 @@ export default async function RestaurantsPage({
   } catch (error) {
     return (
       <LoadFailure
-        what="restaurants"
-        detail={error instanceof ApiError ? error.message : "Unknown error."}
+        what={t("src_restaurants_page.restaurants")}
+        detail={error instanceof ApiError ? error.message : t("src_page.unknown_error")}
       />
     );
   }
 
   return (
     <>
-      <h1 className="text-xl font-semibold">Restaurants</h1>
+      <h1 className="text-xl font-semibold">{t("src_layout.restaurants")}</h1>
 
       <Card>
         <div className="flex flex-wrap gap-2 text-sm">
@@ -58,15 +61,15 @@ export default async function RestaurantsPage({
 
       <Card>
         {restaurants.length === 0 ? (
-          <Empty title="No restaurants match this filter." />
+          <Empty title={t("src_restaurants_page.no_restaurants_match_this_filter")} />
         ) : (
           <Table
             head={
               <tr>
-                <th className="py-2 pr-3">Restaurant</th>
-                <th className="py-2 pr-3">Status</th>
-                <th className="py-2 pr-3">Takes orders</th>
-                <th className="py-2 pr-3">Branches</th>
+                <th className="py-2 pr-3">{t("src_c_promotion_create.restaurant")}</th>
+                <th className="py-2 pr-3">{t("src_c_restaurant_status.status")}</th>
+                <th className="py-2 pr-3">{t("src_restaurants_page.takes_orders")}</th>
+                <th className="py-2 pr-3">{t("src_restaurants_page.branches")}</th>
               </tr>
             }
           >
@@ -85,7 +88,7 @@ export default async function RestaurantsPage({
                     </span>
                   )}
                 </td>
-                <td className="py-2 pr-3">{restaurant.is_orderable ? "Yes" : "No"}</td>
+                <td className="py-2 pr-3">{restaurant.is_orderable ? t("src_restaurants_page.yes") : t("src_restaurants_page.no")}</td>
                 <td className="py-2 pr-3 tabular-nums">{restaurant.branch_count}</td>
               </tr>
             ))}

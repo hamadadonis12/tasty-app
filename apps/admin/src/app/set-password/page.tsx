@@ -1,4 +1,5 @@
 import { SetPasswordForm } from "@/components/set-password-form";
+import { getT } from "@/lib/i18n/server";
 
 /**
  * Where an invitation or a reset email lands.
@@ -12,22 +13,23 @@ export default async function SetPasswordPage({
 }: {
   searchParams: Promise<{ token?: string; email?: string; kind?: string }>;
 }) {
+  const t = await getT();
   const { token = "", email = "", kind = "reset" } = await searchParams;
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">
       <h1 className="text-2xl font-semibold">
-        {kind === "invite" ? "Welcome to TastyLife" : "Choose a new password"}
+        {kind === "invite" ? t("src_set_password_page.welcome_to_tastylife") : t("src_set_password_page.choose_a_new_password")}
       </h1>
       <p className="mt-1 text-sm text-black/60">
         {kind === "invite"
-          ? "Choose the password you will use to sign in."
-          : "Every device signed in to your account will be signed out."}
+          ? t("src_set_password_page.choose_the_password_you_will_use_to_sign")
+          : t("src_set_password_page.every_device_signed_in_to_your_account_w")}
       </p>
 
       {token === "" || email === "" ? (
         <p className="mt-8 text-sm text-red-800">
-          This link is incomplete. Open it again from the email, or ask for a new one.
+          {t("src_set_password_page.this_link_is_incomplete_open_it_again_fr")}
         </p>
       ) : (
         <SetPasswordForm token={token} email={email} />

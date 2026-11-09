@@ -5,6 +5,7 @@ import { useActionState } from "react";
 
 import { signIn } from "@/lib/session";
 import { ErrorPanel } from "@/components/ui";
+import { useT } from "@/components/i18n-provider";
 
 /**
  * Sign in to the admin console.
@@ -14,17 +15,18 @@ import { ErrorPanel } from "@/components/ui";
  * httpOnly cookie.
  */
 export default function LoginPage() {
+  const t = useT();
   const [state, action, pending] = useActionState(signIn, { error: null });
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">
-      <h1 className="text-2xl font-semibold">TastyLife</h1>
-      <p className="mt-1 text-sm text-black/60">Admin console</p>
+      <h1 className="text-2xl font-semibold">{t("src_layout.tastylife")}</h1>
+      <p className="mt-1 text-sm text-black/60">{t("src_login_page.admin_console")}</p>
 
       <form action={action} className="mt-8 space-y-4">
         <div>
           <label htmlFor="identifier" className="block text-sm font-medium">
-            Email
+            {t("src_c_owner_invite.email")}
           </label>
           <input
             id="identifier"
@@ -38,7 +40,7 @@ export default function LoginPage() {
 
         <div>
           <label htmlFor="password" className="block text-sm font-medium">
-            Password
+            {t("src_login_page.password")}
           </label>
           <input
             id="password"
@@ -50,25 +52,23 @@ export default function LoginPage() {
           />
         </div>
 
-        {state.error && <ErrorPanel title="Could not sign in" detail={state.error} />}
+        {state.error && <ErrorPanel title={t("src_login_page.could_not_sign_in")} detail={state.error} />}
 
         <button
           type="submit"
           disabled={pending}
           className="w-full rounded-xl bg-ink px-4 py-3 text-base font-semibold text-white disabled:opacity-60"
         >
-          {pending ? "Signing in…" : "Sign in"}
+          {pending ? t("src_login_page.signing_in") : t("src_c_set_password_form.sign_in")}
         </button>
       </form>
 
       <Link href="/forgot-password" className="mt-4 text-sm underline">
-        Forgot your password?
+        {t("src_forgot_password_page.forgot_your_password")}
       </Link>
 
       <p className="mt-8 text-xs text-black/50">
-        Demo build. Sign-in is real and every permission is enforced by the server, not by this
-        page — an account without an administrator role is refused by the API whatever this
-        console shows.
+        {t("src_login_page.demo_build_sign_in_is_real_and_every_per")}
       </p>
     </main>
   );

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { ApiError, api } from "./api";
+import { getT } from "./i18n/server";
 
 /**
  * Everything this console can change.
@@ -37,17 +38,18 @@ export async function decideKyc(
   _state: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
+  const t = await getT();
   const driver = String(formData.get("driver") ?? "");
   const decision = String(formData.get("decision") ?? "");
   const reason = String(formData.get("reason") ?? "").trim();
 
   if (driver === "" || decision === "") {
-    return { ok: false, message: "Choose a decision." };
+    return { ok: false, message: t("action.chooseDecision") };
   }
 
   if (decision !== "approved" && reason === "") {
     // The backend requires one; asking here saves a round trip and says why.
-    return { ok: false, message: "Give a reason. The driver is told what it says." };
+    return { ok: false, message: t("action.kycReason") };
   }
 
   try {
@@ -56,13 +58,13 @@ export async function decideKyc(
       body: { decision, reason: reason === "" ? null : reason },
     });
   } catch (error) {
-    return failure(error, "Could not record that decision.");
+    return failure(error, t("action.kycFailed"));
   }
 
   revalidatePath("/drivers");
   revalidatePath(`/drivers/${driver}`);
 
-  return { ok: true, message: `Driver marked ${decision}.` };
+  return { ok: true, message: t("action.kycDone") };
 }
 
 /** Activate, suspend or return a restaurant to pending. */
@@ -70,18 +72,19 @@ export async function changeRestaurantStatus(
   _state: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
+  const t = await getT();
   const restaurant = String(formData.get("restaurant") ?? "");
   const status = String(formData.get("status") ?? "");
   const reason = String(formData.get("reason") ?? "").trim();
 
   if (restaurant === "" || status === "") {
-    return { ok: false, message: "Choose a status." };
+    return { ok: false, message: t("action.chooseStatus") };
   }
 
   if (status !== "active" && reason === "") {
     return {
       ok: false,
-      message: "Give a reason. Suspending a restaurant stops its orders immediately.",
+      message: t("action.statusReason"),
     };
   }
 
@@ -91,13 +94,13 @@ export async function changeRestaurantStatus(
       body: { status, reason: reason === "" ? null : reason },
     });
   } catch (error) {
-    return failure(error, "Could not change that status.");
+    return failure(error, t("action.statusFailed"));
   }
 
   revalidatePath("/restaurants");
   revalidatePath(`/restaurants/${restaurant}`);
 
-  return { ok: true, message: `Restaurant is now ${status}.` };
+  return { ok: true, message: t("action.statusDone") };
 }
 
 /** Invite an owner onto a restaurant. */
@@ -105,12 +108,13 @@ export async function createOwner(
   _state: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
+  const t = await getT();
   const name = String(formData.get("name") ?? "").trim();
   const email = String(formData.get("email") ?? "").trim();
   const restaurantId = String(formData.get("restaurant_id") ?? "");
 
   if (name === "" || email === "" || restaurantId === "") {
-    return { ok: false, message: "Name, email and restaurant are all required." };
+    return { ok: false, message: t("action.ownerFields") };
   }
 
   let invited: boolean;
@@ -123,7 +127,7 @@ export async function createOwner(
 
     invited = result.invitation_sent;
   } catch (error) {
-    return failure(error, "Could not create that owner.");
+    return failure(error, t("action.ownerFailed"));
   }
 
   revalidatePath(`/restaurants/${restaurantId}`);
@@ -131,10 +135,10 @@ export async function createOwner(
   // The account exists either way. Whether they can get into it today depends
   // on the email, so say which happened rather than claiming success.
   return invited
-    ? { ok: true, message: `${name} has been emailed a link to set their password.` }
+    ? { ok: true, message: t("action.ownerInvited", { name }) }
     : {
         ok: false,
-        message: `${name}'s account was created, but the invitation email could not be sent. They can use "Forgot your password?" on the sign-in page.`,
+        message: t("action.ownerNotEmailed", { name }),
       };
 }
 
@@ -149,23 +153,24 @@ export async function cancelDelivery(
   _state: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
+  const t = await getT();
   const delivery = String(formData.get("delivery") ?? "");
   const reason = String(formData.get("reason") ?? "").trim();
 
   if (reason.length < 3) {
-    return { ok: false, message: "Give a reason of at least three characters." };
+    return { ok: false, message: t("action.reasonLength") };
   }
 
   try {
     await api(`/admin/deliveries/${delivery}/cancel`, { method: "POST", body: { reason } });
   } catch (error) {
-    return failure(error, "Could not cancel that delivery.");
+    return failure(error, t("action.cancelFailed"));
   }
 
   revalidatePath("/deliveries");
   revalidatePath(`/deliveries/${delivery}`);
 
-  return { ok: true, message: "Delivery cancelled." };
+  return { ok: true, message: t("action.cancelDone") };
 }
 
 /** Take a delivery off its driver and put it back to dispatch. */
@@ -173,23 +178,24 @@ export async function reassignDelivery(
   _state: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
+  const t = await getT();
   const delivery = String(formData.get("delivery") ?? "");
   const reason = String(formData.get("reason") ?? "").trim();
 
   if (reason.length < 3) {
-    return { ok: false, message: "Give a reason of at least three characters." };
+    return { ok: false, message: t("action.reasonLength") };
   }
 
   try {
     await api(`/admin/deliveries/${delivery}/reassign`, { method: "POST", body: { reason } });
   } catch (error) {
-    return failure(error, "Could not reassign that delivery.");
+    return failure(error, t("action.reassignFailed"));
   }
 
   revalidatePath("/deliveries");
   revalidatePath(`/deliveries/${delivery}`);
 
-  return { ok: true, message: "Delivery returned to dispatch." };
+  return { ok: true, message: t("action.reassignDone") };
 }
 
 /** Pause, resume or stop a promotion. */
@@ -197,6 +203,7 @@ export async function changePromotionState(
   _state: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
+  const t = await getT();
   const promotion = String(formData.get("promotion") ?? "");
   const state = String(formData.get("state") ?? "");
   const reason = String(formData.get("reason") ?? "").trim();
@@ -207,12 +214,12 @@ export async function changePromotionState(
       body: { state, reason: reason === "" ? null : reason },
     });
   } catch (error) {
-    return failure(error, "Could not change that promotion.");
+    return failure(error, t("action.promotionFailed"));
   }
 
   revalidatePath("/promotions");
 
-  return { ok: true, message: `Promotion ${state}.` };
+  return { ok: true, message: t("action.promotionDone") };
 }
 
 /** Place a restaurant in a promoted slot. */
@@ -220,6 +227,7 @@ export async function createPromotion(
   _state: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
+  const t = await getT();
   const restaurantId = String(formData.get("restaurant_id") ?? "");
   const placement = String(formData.get("placement") ?? "");
   const priority = Number(formData.get("priority") ?? 0);
@@ -227,7 +235,7 @@ export async function createPromotion(
   const endsAt = String(formData.get("ends_at") ?? "").trim();
 
   if (restaurantId === "" || placement === "" || startsAt === "") {
-    return { ok: false, message: "Restaurant, placement and a start time are required." };
+    return { ok: false, message: t("action.promotionFields") };
   }
 
   try {
@@ -242,12 +250,12 @@ export async function createPromotion(
       },
     });
   } catch (error) {
-    return failure(error, "Could not create that promotion.");
+    return failure(error, t("action.promotionCreateFailed"));
   }
 
   revalidatePath("/promotions");
 
-  return { ok: true, message: "Promotion created." };
+  return { ok: true, message: t("action.promotionCreated") };
 }
 
 /**
@@ -261,10 +269,11 @@ export async function dispatchOrder(
   _state: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
+  const t = await getT();
   const order = String(formData.get("order") ?? "");
   const reference = String(formData.get("reference") ?? "this order");
 
-  if (order === "") return { ok: false, message: "No order to dispatch." };
+  if (order === "") return { ok: false, message: t("action.noOrder") };
 
   let offers: number;
 
@@ -275,7 +284,7 @@ export async function dispatchOrder(
 
     offers = result.offers;
   } catch (error) {
-    return failure(error, "Could not dispatch that order.");
+    return failure(error, t("action.dispatchFailed"));
   }
 
   /*
@@ -292,7 +301,7 @@ export async function dispatchOrder(
   if (offers === 0) {
     return {
       ok: false,
-      message: `Dispatch ran for ${reference} and found no driver to offer it to. Check who is online with a position fresh enough for dispatch.`,
+      message: t("action.dispatchNobody", { reference }),
     };
   }
 
@@ -301,6 +310,6 @@ export async function dispatchOrder(
 
   return {
     ok: true,
-    message: `${reference} offered to ${offers} driver${offers === 1 ? "" : "s"}.`,
+    message: t("action.dispatched", { reference, count: offers }),
   };
 }

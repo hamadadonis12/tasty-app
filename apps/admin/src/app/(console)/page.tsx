@@ -1,8 +1,10 @@
 import Link from "next/link";
 
-import { Card, LoadFailure, Pill, Stat, StatRow } from "@/components/ui";
+import { Card, Pill, Stat, StatRow } from "@/components/ui";
+import { LoadFailure } from "@/components/load-failure";
 import { ApiError, api, money } from "@/lib/api";
 import type { Dashboard } from "@/lib/types";
+import { getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +17,7 @@ export const dynamic = "force-dynamic";
  * a quiet afternoon.
  */
 export default async function OverviewPage() {
+  const t = await getT();
   let dashboard: Dashboard;
 
   try {
@@ -22,8 +25,8 @@ export default async function OverviewPage() {
   } catch (error) {
     return (
       <LoadFailure
-        what="the overview"
-        detail={error instanceof ApiError ? error.message : "Unknown error."}
+        what={t("src_page.the_overview")}
+        detail={error instanceof ApiError ? error.message : t("src_page.unknown_error")}
       />
     );
   }
@@ -33,109 +36,109 @@ export default async function OverviewPage() {
   return (
     <>
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">Overview</h1>
-        <p className="text-xs text-black/50">Every figure comes from the API.</p>
+        <h1 className="text-xl font-semibold">{t("src_layout.overview")}</h1>
+        <p className="text-xs text-black/50">{t("src_page.every_figure_comes_from_the_api")}</p>
       </div>
 
       <StatRow>
-        <Stat label="Live orders" value={String(orders.live)} />
-        <Stat label="Delivered today" value={String(orders.delivered_today)} />
-        <Stat label="Cancelled today" value={String(orders.cancelled_today)} />
+        <Stat label={t("src_page.live_orders")} value={String(orders.live)} />
+        <Stat label={t("src_page.delivered_today")} value={String(orders.delivered_today)} />
+        <Stat label={t("src_page.cancelled_today")} value={String(orders.cancelled_today)} />
         <Stat
-          label="Driver payouts today"
+          label={t("src_page.driver_payouts_today")}
           value={money(earnings.paid_today_centimes)}
-          hint={`${earnings.entries_today} entries`}
+          hint={t("manual.entries", { count: earnings.entries_today })}
         />
       </StatRow>
 
       <Card
-        title="Dispatch"
+        title={t("src_c_dispatch_button.dispatch")}
         action={
           <Link href="/deliveries" className="text-sm font-medium underline">
-            All deliveries
+            {t("src_page.all_deliveries")}
           </Link>
         }
       >
         <StatRow>
-          <Stat label="In flight" value={String(deliveries.in_flight)} />
+          <Stat label={t("src_page.in_flight")} value={String(deliveries.in_flight)} />
           <Stat
-            label="Stuck"
+            label={t("src_page.stuck")}
             value={String(deliveries.stuck)}
-            hint="No stage change for too long"
+            hint={t("src_page.no_stage_change_for_too_long")}
           />
           <Stat
-            label="Unassigned"
+            label={t("src_page.unassigned")}
             value={String(deliveries.unassigned)}
-            hint="Waiting for a driver"
+            hint={t("src_page.waiting_for_a_driver")}
           />
           <Stat
-            label="Acceptance rate"
+            label={t("src_page.acceptance_rate")}
             value={`${dispatch.acceptance_rate}%`}
-            hint={`${dispatch.accepted_today} of ${dispatch.offers_today} offers today`}
+            hint={t("manual.offersToday", { accepted: dispatch.accepted_today, offers: dispatch.offers_today })}
           />
         </StatRow>
 
         {(deliveries.stuck > 0 || deliveries.unassigned > 0) && (
           <p className="mt-3 text-sm">
-            <Pill tone="warn">Needs attention</Pill>{" "}
+            <Pill tone="warn">{t("src_page.needs_attention")}</Pill>{" "}
             <Link href="/deliveries?stuck=1" className="underline">
-              Open the ones that are not moving
+              {t("src_page.open_the_ones_that_are_not_moving")}
             </Link>
           </p>
         )}
 
         {dispatch.failed_attempts_today > 0 && (
           <p className="mt-2 text-sm text-black/70">
-            {dispatch.failed_attempts_today} dispatch attempts found nobody to offer to today.
+            {t("manual.failedAttempts", { count: dispatch.failed_attempts_today })}
           </p>
         )}
       </Card>
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card
-          title="Drivers"
+          title={t("src_layout.drivers")}
           action={
             <Link href="/drivers" className="text-sm font-medium underline">
-              Manage
+              {t("src_page.manage")}
             </Link>
           }
         >
           <StatRow>
-            <Stat label="Online" value={String(drivers.online)} />
-            <Stat label="Offline" value={String(drivers.offline)} />
-            <Stat label="Awaiting KYC" value={String(drivers.awaiting_kyc)} />
+            <Stat label={t("src_page.online")} value={String(drivers.online)} />
+            <Stat label={t("src_page.offline")} value={String(drivers.offline)} />
+            <Stat label={t("src_page.awaiting_kyc")} value={String(drivers.awaiting_kyc)} />
             <Stat
-              label="Stale location"
+              label={t("src_page.stale_location")}
               value={String(drivers.stale_location)}
-              hint="Invisible to dispatch"
+              hint={t("src_page.invisible_to_dispatch")}
             />
           </StatRow>
 
           {drivers.awaiting_kyc > 0 && (
             <p className="mt-3 text-sm">
               <Link href="/drivers?kyc_status=pending" className="underline">
-                {drivers.awaiting_kyc} waiting to be verified
+                {t("manual.waitingVerification", { count: drivers.awaiting_kyc })}
               </Link>
             </p>
           )}
         </Card>
 
         <Card
-          title="Restaurants and promotions"
+          title={t("src_page.restaurants_and_promotions")}
           action={
             <Link href="/restaurants" className="text-sm font-medium underline">
-              Manage
+              {t("src_page.manage")}
             </Link>
           }
         >
           <StatRow>
-            <Stat label="Active" value={String(restaurants.active)} />
-            <Stat label="Pending" value={String(restaurants.pending)} />
-            <Stat label="Suspended" value={String(restaurants.suspended)} />
+            <Stat label={t("src_page.active")} value={String(restaurants.active)} />
+            <Stat label={t("src_page.pending")} value={String(restaurants.pending)} />
+            <Stat label={t("src_page.suspended")} value={String(restaurants.suspended)} />
             <Stat
-              label="Promotions"
+              label={t("src_layout.promotions")}
               value={String(promotions.active)}
-              hint={`${promotions.scheduled} scheduled`}
+              hint={t("manual.scheduled", { count: promotions.scheduled })}
             />
           </StatRow>
         </Card>

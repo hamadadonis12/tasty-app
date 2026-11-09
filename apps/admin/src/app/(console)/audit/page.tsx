@@ -1,8 +1,10 @@
 import Link from "next/link";
 
-import { Card, Empty, LoadFailure, Table } from "@/components/ui";
+import { Card, Empty, Table } from "@/components/ui";
+import { LoadFailure } from "@/components/load-failure";
 import { ApiError, apiPage, shortDateTime } from "@/lib/api";
 import type { AuditEntry } from "@/lib/types";
+import { getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -14,15 +16,15 @@ export const dynamic = "force-dynamic";
  * list them and then fall behind when a fifth is added.
  */
 const COMMON = [
-  { prefix: "driver.kyc.", label: "Driver verification" },
-  { prefix: "restaurant.status.", label: "Restaurant status" },
-  { prefix: "restaurant.owner.", label: "Owner accounts" },
-  { prefix: "delivery.cancelled", label: "Cancellations" },
-  { prefix: "delivery.reassigned", label: "Reassignments" },
-  { prefix: "promotion.", label: "Promotions" },
-  { prefix: "customer.handover_code.", label: "Handover codes" },
-  { prefix: "auth.", label: "Sign-ins" },
-];
+  { prefix: "driver.kyc.", label: "src_audit_page.driver_verification" },
+  { prefix: "restaurant.status.", label: "src_audit_page.restaurant_status" },
+  { prefix: "restaurant.owner.", label: "src_audit_page.owner_accounts" },
+  { prefix: "delivery.cancelled", label: "src_audit_page.cancellations" },
+  { prefix: "delivery.reassigned", label: "src_audit_page.reassignments" },
+  { prefix: "promotion.", label: "src_layout.promotions" },
+  { prefix: "customer.handover_code.", label: "src_audit_page.handover_codes" },
+  { prefix: "auth.", label: "src_audit_page.sign_ins" },
+] as const;
 
 /**
  * Who did what.
@@ -37,6 +39,7 @@ export default async function AuditPage({
 }: {
   searchParams: Promise<{ action?: string; actor?: string }>;
 }) {
+  const t = await getT();
   const filters = await searchParams;
 
   const query = new URLSearchParams({ per_page: "100" });
@@ -50,15 +53,15 @@ export default async function AuditPage({
   } catch (error) {
     return (
       <LoadFailure
-        what="the audit trail"
-        detail={error instanceof ApiError ? error.message : "Unknown error."}
+        what={t("src_audit_page.the_audit_trail")}
+        detail={error instanceof ApiError ? error.message : t("src_page.unknown_error")}
       />
     );
   }
 
   return (
     <>
-      <h1 className="text-xl font-semibold">Audit</h1>
+      <h1 className="text-xl font-semibold">{t("src_layout.audit")}</h1>
 
       <Card>
         <div className="flex flex-wrap gap-2 text-sm">
@@ -66,7 +69,7 @@ export default async function AuditPage({
             href="/audit"
             className={`rounded-full px-3 py-1 ${!filters.action ? "bg-ink text-white" : "bg-black/5"}`}
           >
-            Everything
+            {t("src_audit_page.everything")}
           </Link>
           {COMMON.map((filter) => (
             <Link
@@ -74,7 +77,7 @@ export default async function AuditPage({
               href={`/audit?action=${encodeURIComponent(filter.prefix)}`}
               className={`rounded-full px-3 py-1 ${filters.action === filter.prefix ? "bg-ink text-white" : "bg-black/5"}`}
             >
-              {filter.label}
+              {t(filter.label)}
             </Link>
           ))}
         </div>
@@ -82,17 +85,17 @@ export default async function AuditPage({
 
       <Card>
         {entries.length === 0 ? (
-          <Empty title="Nothing recorded for this filter." />
+          <Empty title={t("src_audit_page.nothing_recorded_for_this_filter")} />
         ) : (
           <Table
             head={
               <tr>
-                <th className="py-2 pr-3">When</th>
-                <th className="py-2 pr-3">Action</th>
-                <th className="py-2 pr-3">Who</th>
-                <th className="py-2 pr-3">On</th>
-                <th className="py-2 pr-3">Reason</th>
-                <th className="py-2 pr-3">From</th>
+                <th className="py-2 pr-3">{t("src_audit_page.when")}</th>
+                <th className="py-2 pr-3">{t("src_audit_page.action")}</th>
+                <th className="py-2 pr-3">{t("src_audit_page.who")}</th>
+                <th className="py-2 pr-3">{t("src_audit_page.on")}</th>
+                <th className="py-2 pr-3">{t("src_c_delivery_controls.reason")}</th>
+                <th className="py-2 pr-3">{t("src_audit_page.from")}</th>
               </tr>
             }
           >
@@ -117,8 +120,7 @@ export default async function AuditPage({
         )}
 
         <p className="mt-3 text-xs text-black/50">
-          Handover codes are audited by the fact that one was issued, never by its digits. There
-          is no endpoint that returns a past code to this console.
+          {t("src_audit_page.handover_codes_are_audited_by_the_fact_t")}
         </p>
       </Card>
     </>

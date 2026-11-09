@@ -27,7 +27,10 @@ export function canIntervene(stage: string): boolean {
   return !isFinished(stage);
 }
 
-export type StateChange = { value: PromotionState; label: string };
+export type StateChange = {
+  value: PromotionState;
+  label: "move.pause" | "move.stop" | "move.resume" | "move.activate";
+};
 
 /**
  * The promotion states reachable from the current one.
@@ -40,18 +43,18 @@ export function promotionMoves(current: string): StateChange[] {
   switch (current) {
     case "active":
       return [
-        { value: "paused", label: "Pause" },
-        { value: "stopped", label: "Stop" },
+        { value: "paused", label: "move.pause" },
+        { value: "stopped", label: "move.stop" },
       ];
     case "paused":
       return [
-        { value: "active", label: "Resume" },
-        { value: "stopped", label: "Stop" },
+        { value: "active", label: "move.resume" },
+        { value: "stopped", label: "move.stop" },
       ];
     case "scheduled":
-      return [{ value: "stopped", label: "Stop" }];
+      return [{ value: "stopped", label: "move.stop" }];
     case "draft":
-      return [{ value: "active", label: "Activate" }];
+      return [{ value: "active", label: "move.activate" }];
     default:
       return [];
   }

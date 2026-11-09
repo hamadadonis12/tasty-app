@@ -54,7 +54,7 @@ enum Availability: string
     {
         return match ($this) {
             self::Available => __('Available'),
-            self::OutOfStockUntilOpen => 'Out of stock until next opening',
+            self::OutOfStockUntilOpen => __('Out of stock until next opening'),
             self::Hidden => __('Hidden'),
         };
     }

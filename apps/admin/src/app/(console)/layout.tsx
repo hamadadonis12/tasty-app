@@ -1,16 +1,18 @@
 import Link from "next/link";
 
+import { LanguageSwitcher } from "@/components/language-switcher";
 import { SignOutButton } from "@/components/sign-out-button";
 import { currentUser, requireSession } from "@/lib/session";
+import { getT } from "@/lib/i18n/server";
 
 const NAV = [
-  { href: "/", label: "Overview" },
-  { href: "/deliveries", label: "Deliveries" },
-  { href: "/drivers", label: "Drivers" },
-  { href: "/restaurants", label: "Restaurants" },
-  { href: "/promotions", label: "Promotions" },
-  { href: "/audit", label: "Audit" },
-];
+  { href: "/", label: "src_layout.overview" },
+  { href: "/deliveries", label: "src_layout.deliveries" },
+  { href: "/drivers", label: "src_layout.drivers" },
+  { href: "/restaurants", label: "src_layout.restaurants" },
+  { href: "/promotions", label: "src_layout.promotions" },
+  { href: "/audit", label: "src_layout.audit" },
+] as const;
 
 /**
  * The console shell.
@@ -20,6 +22,7 @@ const NAV = [
  * every request - this redirect is a convenience, not the control.
  */
 export default async function ConsoleLayout({ children }: { children: React.ReactNode }) {
+  const t = await getT();
   await requireSession();
 
   const user = await currentUser();
@@ -29,13 +32,13 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
       <header className="border-b border-black/10 bg-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
           <Link href="/" className="text-base font-semibold">
-            TastyLife <span className="font-normal text-black/50">admin</span>
+            {t("src_layout.tastylife")} <span className="font-normal text-black/50">{t("src_layout.admin")}</span>
           </Link>
 
           <nav className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
             {NAV.map((item) => (
               <Link key={item.href} href={item.href} className="text-black/70 hover:text-black">
-                {item.label}
+                {t(item.label)}
               </Link>
             ))}
           </nav>
@@ -46,6 +49,7 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
                 {user.name} · {user.role_label}
               </span>
             )}
+            <LanguageSwitcher />
             <SignOutButton />
           </div>
         </div>

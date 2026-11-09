@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 
 import { dispatchOrder } from "@/lib/actions";
+import { useT } from "@/components/i18n-provider";
 
 /**
  * Starting dispatch for one waiting order.
@@ -12,6 +13,7 @@ import { dispatchOrder } from "@/lib/actions";
  * an order that is still sitting on the counter.
  */
 export function DispatchButton({ orderId, reference }: { orderId: string; reference: string }) {
+  const t = useT();
   const [state, submit, pending] = useActionState(dispatchOrder, null);
 
   return (
@@ -26,10 +28,10 @@ export function DispatchButton({ orderId, reference }: { orderId: string; refere
         // several distinct buttons rather than three identical ones - which is
         // what let an automated check dispatch the wrong order entirely.
         data-order={reference}
-        aria-label={`Dispatch ${reference}`}
+        aria-label={t("manual.dispatchReference", { reference })}
         className="rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60"
       >
-        {pending ? "Dispatching…" : "Dispatch"}
+        {pending ? t("src_c_dispatch_button.dispatching") : t("src_c_dispatch_button.dispatch")}
       </button>
 
       {state && (

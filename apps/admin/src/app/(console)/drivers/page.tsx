@@ -1,8 +1,10 @@
 import Link from "next/link";
 
-import { Card, Empty, LoadFailure, Pill, Table } from "@/components/ui";
+import { Card, Empty, Pill, Table } from "@/components/ui";
+import { LoadFailure } from "@/components/load-failure";
 import { ApiError, ago, api, apiPage } from "@/lib/api";
 import type { DriverLocation, DriverRow, KycStatus } from "@/lib/types";
+import { getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +21,7 @@ export default async function DriversPage({
 }: {
   searchParams: Promise<{ kyc_status?: string; availability?: string }>;
 }) {
+  const t = await getT();
   const filters = await searchParams;
 
   const query = new URLSearchParams({ per_page: "50" });
@@ -34,8 +37,8 @@ export default async function DriversPage({
   } catch (error) {
     return (
       <LoadFailure
-        what="drivers"
-        detail={error instanceof ApiError ? error.message : "Unknown error."}
+        what={t("src_drivers_page.drivers")}
+        detail={error instanceof ApiError ? error.message : t("src_page.unknown_error")}
       />
     );
   }
@@ -51,7 +54,7 @@ export default async function DriversPage({
 
   return (
     <>
-      <h1 className="text-xl font-semibold">Drivers</h1>
+      <h1 className="text-xl font-semibold">{t("src_layout.drivers")}</h1>
 
       <Card>
         <div className="flex flex-wrap gap-2 text-sm">
@@ -70,18 +73,18 @@ export default async function DriversPage({
         </div>
       </Card>
 
-      <Card title="Roster">
+      <Card title={t("src_drivers_page.roster")}>
         {drivers.length === 0 ? (
-          <Empty title="No drivers match this filter." />
+          <Empty title={t("src_drivers_page.no_drivers_match_this_filter")} />
         ) : (
           <Table
             head={
               <tr>
-                <th className="py-2 pr-3">Driver</th>
-                <th className="py-2 pr-3">KYC</th>
-                <th className="py-2 pr-3">Availability</th>
-                <th className="py-2 pr-3">Last position</th>
-                <th className="py-2 pr-3">Vehicle</th>
+                <th className="py-2 pr-3">{t("src_drivers_page.driver")}</th>
+                <th className="py-2 pr-3">{t("src_drivers_page.kyc")}</th>
+                <th className="py-2 pr-3">{t("src_drivers_page.availability")}</th>
+                <th className="py-2 pr-3">{t("src_drivers_page.last_position")}</th>
+                <th className="py-2 pr-3">{t("src_drivers_page.vehicle")}</th>
               </tr>
             }
           >
@@ -97,16 +100,16 @@ export default async function DriversPage({
                   <Pill tone={kycTone(driver.kyc_status)}>{driver.kyc_status}</Pill>
                 </td>
                 <td className="py-2 pr-3">
-                  {driver.is_online ? "Online" : "Offline"}
+                  {driver.is_online ? t("src_page.online") : t("src_page.offline")}
                   {driver.suspended && (
-                    <span className="block text-xs text-red-800">Suspended</span>
+                    <span className="block text-xs text-red-800">{t("src_page.suspended")}</span>
                   )}
                 </td>
                 <td className="py-2 pr-3 text-black/60">
                   {driver.location?.recorded_at ? ago(driver.location.recorded_at) : "never"}
                   {driver.location && !driver.location.is_fresh && (
                     <span className="block text-xs text-amber-800">
-                      Too old for dispatch
+                      {t("src_drivers_page.too_old_for_dispatch")}
                     </span>
                   )}
                 </td>
@@ -122,25 +125,25 @@ export default async function DriversPage({
         )}
       </Card>
 
-      <Card title="Live positions">
+      <Card title={t("src_drivers_page.live_positions")}>
         {positions === null ? (
           <p className="text-sm text-black/60">
-            Live positions could not be loaded. The roster above is unaffected.
+            {t("src_drivers_page.live_positions_could_not_be_loaded_the_r")}
           </p>
         ) : positions.length === 0 ? (
           <Empty
-            title="Nobody is reporting a position."
-            detail="Dispatch searches by position, so it will find no one until a driver goes online."
+            title={t("src_drivers_page.nobody_is_reporting_a_position")}
+            detail={t("src_drivers_page.dispatch_searches_by_position_so_it_will")}
           />
         ) : (
           <>
             <Table
               head={
                 <tr>
-                  <th className="py-2 pr-3">Driver</th>
-                  <th className="py-2 pr-3">Coordinates</th>
-                  <th className="py-2 pr-3">Accuracy</th>
-                  <th className="py-2 pr-3">Age</th>
+                  <th className="py-2 pr-3">{t("src_drivers_page.driver")}</th>
+                  <th className="py-2 pr-3">{t("src_drivers_page.coordinates")}</th>
+                  <th className="py-2 pr-3">{t("src_drivers_page.accuracy")}</th>
+                  <th className="py-2 pr-3">{t("src_drivers_page.age")}</th>
                 </tr>
               }
             >
@@ -163,8 +166,7 @@ export default async function DriversPage({
             </Table>
 
             <p className="mt-3 text-xs text-black/50">
-              Coordinates, not a map. Drawing these on a tile layer would need a billed maps key,
-              and a fake map would be worse than a list.
+              {t("src_drivers_page.coordinates_not_a_map_drawing_these_on_a")}
             </p>
           </>
         )}

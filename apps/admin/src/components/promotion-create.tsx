@@ -5,32 +5,34 @@ import { useActionState } from "react";
 import { createPromotion } from "@/lib/actions";
 import { Card, ErrorPanel } from "./ui";
 import type { RestaurantRow } from "@/lib/types";
+import { useT } from "@/components/i18n-provider";
 
 const PLACEMENTS = [
-  { value: "explore_featured", label: "Explore — featured row" },
-  { value: "explore_banner", label: "Explore — top banner" },
-  { value: "explore_collection", label: "Explore — collection" },
-];
+  { value: "explore_featured", label: "src_c_promotion_create.explore_featured_row" },
+  { value: "explore_banner", label: "src_c_promotion_create.explore_top_banner" },
+  { value: "explore_collection", label: "src_c_promotion_create.explore_collection" },
+] as const;
 
 export function PromotionCreate({ restaurants }: { restaurants: RestaurantRow[] }) {
+  const t = useT();
   const [state, submit, pending] = useActionState(createPromotion, null);
 
   if (restaurants.length === 0) {
     return (
-      <Card title="Promote a restaurant">
+      <Card title={t("src_c_promotion_create.promote_a_restaurant")}>
         <p className="text-sm text-black/60">
-          The list of restaurants could not be loaded, so there is nothing to choose from.
+          {t("src_c_promotion_create.the_list_of_restaurants_could_not_be_loa")}
         </p>
       </Card>
     );
   }
 
   return (
-    <Card title="Promote a restaurant">
+    <Card title={t("src_c_promotion_create.promote_a_restaurant")}>
       <form action={submit} className="grid gap-3 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <label htmlFor="restaurant_id" className="block text-sm font-medium">
-            Restaurant
+            {t("src_c_promotion_create.restaurant")}
           </label>
           <select
             id="restaurant_id"
@@ -48,7 +50,7 @@ export function PromotionCreate({ restaurants }: { restaurants: RestaurantRow[] 
 
         <div>
           <label htmlFor="placement" className="block text-sm font-medium">
-            Placement
+            {t("src_c_promotion_create.placement")}
           </label>
           <select
             id="placement"
@@ -57,7 +59,7 @@ export function PromotionCreate({ restaurants }: { restaurants: RestaurantRow[] 
           >
             {PLACEMENTS.map((placement) => (
               <option key={placement.value} value={placement.value}>
-                {placement.label}
+                {t(placement.label)}
               </option>
             ))}
           </select>
@@ -65,7 +67,7 @@ export function PromotionCreate({ restaurants }: { restaurants: RestaurantRow[] 
 
         <div>
           <label htmlFor="priority" className="block text-sm font-medium">
-            Priority
+            {t("src_c_promotion_create.priority")}
           </label>
           <input
             id="priority"
@@ -80,7 +82,7 @@ export function PromotionCreate({ restaurants }: { restaurants: RestaurantRow[] 
 
         <div>
           <label htmlFor="starts_at" className="block text-sm font-medium">
-            Starts
+            {t("src_c_promotion_create.starts")}
           </label>
           <input
             id="starts_at"
@@ -93,7 +95,7 @@ export function PromotionCreate({ restaurants }: { restaurants: RestaurantRow[] 
 
         <div>
           <label htmlFor="ends_at" className="block text-sm font-medium">
-            Ends <span className="text-black/50">(optional)</span>
+            {t("src_c_promotion_create.ends")} <span className="text-black/50">{t("src_c_restaurant_status.optional")}</span>
           </label>
           <input
             id="ends_at"
@@ -105,7 +107,7 @@ export function PromotionCreate({ restaurants }: { restaurants: RestaurantRow[] 
 
         {state && !state.ok && (
           <div className="sm:col-span-2">
-            <ErrorPanel title="Not created" detail={state.message} />
+            <ErrorPanel title={t("src_c_owner_invite.not_created")} detail={state.message} />
           </div>
         )}
         {state?.ok && (
@@ -120,7 +122,7 @@ export function PromotionCreate({ restaurants }: { restaurants: RestaurantRow[] 
             disabled={pending}
             className="rounded-xl bg-ink px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
           >
-            {pending ? "Creating…" : "Create promotion"}
+            {pending ? t("src_c_owner_invite.creating") : t("src_c_promotion_create.create_promotion")}
           </button>
         </div>
       </form>

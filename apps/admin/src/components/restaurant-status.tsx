@@ -5,6 +5,7 @@ import { useActionState, useState } from "react";
 import { changeRestaurantStatus } from "@/lib/actions";
 import { statusNeedsReason } from "@/lib/rules";
 import { Card, ErrorPanel } from "./ui";
+import { useT } from "@/components/i18n-provider";
 
 /**
  * Turning a restaurant on or off.
@@ -20,17 +21,18 @@ export function RestaurantStatusForm({
   restaurantId: string;
   current: string;
 }) {
+  const t = useT();
   const [state, submit, pending] = useActionState(changeRestaurantStatus, null);
   const [status, setStatus] = useState(current);
 
   return (
-    <Card title="Status">
+    <Card title={t("src_c_restaurant_status.status")}>
       <form action={submit} className="space-y-3">
         <input type="hidden" name="restaurant" value={restaurantId} />
 
         <div>
           <label htmlFor="status" className="block text-sm font-medium">
-            Set status
+            {t("src_c_restaurant_status.set_status")}
           </label>
           <select
             id="status"
@@ -39,26 +41,26 @@ export function RestaurantStatusForm({
             onChange={(event) => setStatus(event.target.value)}
             className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-sm"
           >
-            <option value="active">Active — takes orders</option>
-            <option value="pending">Pending — not yet live</option>
-            <option value="suspended">Suspended — stops orders now</option>
+            <option value="active">{t("src_c_restaurant_status.active_takes_orders")}</option>
+            <option value="pending">{t("src_c_restaurant_status.pending_not_yet_live")}</option>
+            <option value="suspended">{t("src_c_restaurant_status.suspended_stops_orders_now")}</option>
           </select>
         </div>
 
         <div>
           <label htmlFor="status-reason" className="block text-sm font-medium">
-            Reason {statusNeedsReason(status) ? null : <span className="text-black/50">(optional)</span>}
+            Reason {statusNeedsReason(status) ? null : <span className="text-black/50">{t("src_c_restaurant_status.optional")}</span>}
           </label>
           <input
             id="status-reason"
             name="reason"
             required={statusNeedsReason(status)}
-            placeholder="Shown to the owner"
+            placeholder={t("src_c_restaurant_status.shown_to_the_owner")}
             className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-sm"
           />
         </div>
 
-        {state && !state.ok && <ErrorPanel title="Not changed" detail={state.message} />}
+        {state && !state.ok && <ErrorPanel title={t("src_c_restaurant_status.not_changed")} detail={state.message} />}
         {state?.ok && (
           <p role="status" className="text-sm font-medium text-emerald-800">
             {state.message}
@@ -72,7 +74,7 @@ export function RestaurantStatusForm({
             status === "suspended" ? "bg-red-700 text-white" : "bg-ink text-white"
           }`}
         >
-          {pending ? "Saving…" : status === current ? "No change" : `Set ${status}`}
+          {pending ? t("src_c_restaurant_status.saving") : status === current ? t("src_c_restaurant_status.no_change") : `Set ${status}`}
         </button>
       </form>
     </Card>

@@ -5,13 +5,14 @@ import { useActionState, useState } from "react";
 import { decideKyc } from "@/lib/actions";
 import { kycNeedsReason } from "@/lib/rules";
 import { Card, ErrorPanel } from "./ui";
+import { useT } from "@/components/i18n-provider";
 
 const DECISIONS = [
-  { value: "approved", label: "Approve", hint: "They can start accepting offers." },
-  { value: "rejected", label: "Reject", hint: "They cannot work. The reason is shown to them." },
-  { value: "suspended", label: "Suspend", hint: "Stops work now, reversible." },
-  { value: "pending", label: "Back to pending", hint: "Undoes a decision made in error." },
-];
+  { value: "approved", label: "src_c_kyc_decision.approve", hint: "src_c_kyc_decision.they_can_start_accepting_offers" },
+  { value: "rejected", label: "src_c_kyc_decision.reject", hint: "src_c_kyc_decision.they_cannot_work_the_reason_is_shown_to_" },
+  { value: "suspended", label: "src_c_kyc_decision.suspend", hint: "src_c_kyc_decision.stops_work_now_reversible" },
+  { value: "pending", label: "src_c_kyc_decision.back_to_pending", hint: "src_c_kyc_decision.undoes_a_decision_made_in_error" },
+] as const;
 
 /**
  * Deciding whether somebody may earn.
@@ -23,15 +24,16 @@ const DECISIONS = [
  * was actually recorded.
  */
 export function KycDecision({ driverId, current }: { driverId: string; current: string }) {
+  const t = useT();
   const [state, submit, pending] = useActionState(decideKyc, null);
   const [decision, setDecision] = useState("approved");
 
   const chosen = DECISIONS.find((option) => option.value === decision);
 
   return (
-    <Card title="Verification decision">
+    <Card title={t("src_c_kyc_decision.verification_decision")}>
       <p className="text-sm text-black/60">
-        Currently <span className="font-medium">{current}</span>.
+        {t("src_c_kyc_decision.currently")} <span className="font-medium">{current}</span>.
       </p>
 
       <form action={submit} className="mt-3 space-y-3">
@@ -39,7 +41,7 @@ export function KycDecision({ driverId, current }: { driverId: string; current: 
 
         <div>
           <label htmlFor="decision" className="block text-sm font-medium">
-            Decision
+            {t("src_c_kyc_decision.decision")}
           </label>
           <select
             id="decision"
@@ -50,27 +52,27 @@ export function KycDecision({ driverId, current }: { driverId: string; current: 
           >
             {DECISIONS.map((option) => (
               <option key={option.value} value={option.value}>
-                {option.label}
+                {t(option.label)}
               </option>
             ))}
           </select>
-          {chosen && <p className="mt-1 text-xs text-black/50">{chosen.hint}</p>}
+          {chosen && <p className="mt-1 text-xs text-black/50">{t(chosen.hint)}</p>}
         </div>
 
         <div>
           <label htmlFor="reason" className="block text-sm font-medium">
-            Reason {kycNeedsReason(decision) ? null : <span className="text-black/50">(optional)</span>}
+            Reason {kycNeedsReason(decision) ? null : <span className="text-black/50">{t("src_c_restaurant_status.optional")}</span>}
           </label>
           <input
             id="reason"
             name="reason"
             required={kycNeedsReason(decision)}
-            placeholder="Shown to the driver and kept in the audit trail"
+            placeholder={t("src_c_kyc_decision.shown_to_the_driver_and_kept_in_the_audi")}
             className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-sm"
           />
         </div>
 
-        {state && !state.ok && <ErrorPanel title="Not recorded" detail={state.message} />}
+        {state && !state.ok && <ErrorPanel title={t("src_c_kyc_decision.not_recorded")} detail={state.message} />}
         {state?.ok && (
           <p role="status" className="text-sm font-medium text-emerald-800">
             {state.message}
@@ -82,7 +84,7 @@ export function KycDecision({ driverId, current }: { driverId: string; current: 
           disabled={pending}
           className="rounded-xl bg-ink px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
         >
-          {pending ? "Recording…" : "Record decision"}
+          {pending ? t("src_c_kyc_decision.recording") : t("src_c_kyc_decision.record_decision")}
         </button>
       </form>
     </Card>
