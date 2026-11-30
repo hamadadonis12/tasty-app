@@ -6,7 +6,7 @@ import { getLocale } from "@/lib/i18n/server";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "TastyLife — Admin console",
+  title: "TastyLife Admin",
   description: "Dispatch, drivers, restaurants and the audit trail.",
 };
 

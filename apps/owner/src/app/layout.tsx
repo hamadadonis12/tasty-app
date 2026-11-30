@@ -6,7 +6,7 @@ import { getLocale } from "@/lib/i18n/server";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "TastyLife — Restaurant portal",
+  title: "TastyLife Restaurant Portal",
   description: "Orders, menu and hours for a TastyLife restaurant.",
 };
 

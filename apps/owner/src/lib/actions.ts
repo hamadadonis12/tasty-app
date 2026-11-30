@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache";
 
 import { ApiError, api } from "./api";
 import { getT } from "./i18n/server";
-import { chooseBranch } from "./session";
+import { chooseBranch, ownedRestaurants, selectedBranch } from "./session";
+import type { OrderSummary } from "./types";
 
 export type ActionResult = { ok: boolean; message: string | null };
 
@@ -182,5 +183,43 @@ export async function endClosure(branchId: string, closureId: string): Promise<A
     return OK;
   } catch (error) {
     return await failure(error);
+  }
+}
+
+/** A new order the kitchen has not accepted yet, as the live alert shows it. */
+export type PendingOrder = {
+  id: string;
+  reference: string;
+  item_count: number;
+  total_centimes: number;
+  currency?: string;
+};
+
+/**
+ * Orders waiting to be accepted at the branch on screen.
+ *
+ * Polled by the live alert every few seconds. `null` means the check itself
+ * failed (a network blip, an expired session) - the alert keeps what it last
+ * knew rather than announcing that every order vanished.
+ */
+export async function pendingOrders(): Promise<PendingOrder[] | null> {
+  try {
+    const branch = await selectedBranch(await ownedRestaurants());
+
+    if (branch.id === "") return [];
+
+    const orders = await api<OrderSummary[]>(
+      `/owner/branches/${branch.id}/orders?status=placed&sort=placed_at&per_page=50`,
+    );
+
+    return orders.map(({ id, reference, item_count, total_centimes, currency }) => ({
+      id,
+      reference,
+      item_count,
+      total_centimes,
+      currency,
+    }));
+  } catch {
+    return null;
   }
 }

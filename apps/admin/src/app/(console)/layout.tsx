@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { LiveRefresh } from "@/components/live-refresh";
 import { SignOutButton } from "@/components/sign-out-button";
 import { currentUser, requireSession } from "@/lib/session";
 import { getT } from "@/lib/i18n/server";
@@ -50,6 +51,8 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
               </Link>
             ))}
           </nav>
+
+          <LiveRefresh />
 
           <div className="ml-auto flex items-center gap-3 text-sm">
             {user && (

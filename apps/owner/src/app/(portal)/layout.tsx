@@ -5,6 +5,8 @@ import { ApiError } from "@/lib/api";
 import { ErrorPanel } from "@/components/ui";
 import { BranchSelector } from "@/components/branch-selector";
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { LiveOrderAlerts } from "@/components/live-order-alerts";
+import { SoundToggle } from "@/components/sound-toggle";
 import { SignOutButton } from "@/components/sign-out-button";
 import { ownedRestaurants, requireSession, selectedBranch } from "@/lib/session";
 import { getT } from "@/lib/i18n/server";
@@ -56,7 +58,7 @@ export default async function PortalLayout({ children }: { children: React.React
       <header className="sticky top-0 z-10 border-b border-black/10 bg-paper/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3">
           <Link href="/" className="text-lg font-semibold">
-            TastyLife
+            TastyLife <span className="font-normal text-black/50">{t("login.portal")}</span>
           </Link>
 
           <span className="hidden text-sm text-black/50 sm:inline">
@@ -66,6 +68,7 @@ export default async function PortalLayout({ children }: { children: React.React
           <div className="ml-auto flex items-center gap-2">
             <LanguageSwitcher />
             <BranchSelector branches={branches} selected={branch.id} />
+            <SoundToggle />
             <SignOutButton />
           </div>
         </div>
@@ -84,6 +87,8 @@ export default async function PortalLayout({ children }: { children: React.React
             ))}
           </ul>
         </nav>
+
+        <LiveOrderAlerts />
       </header>
 
       <main className="mx-auto max-w-6xl space-y-4 px-4 py-5">{children}</main>
