@@ -16,8 +16,8 @@ product claim.
 | API | [apps/api](apps/api) | Laravel 13, PostgreSQL 17, Redis. Orders, dispatch, deliveries, handover, loyalty, audit |
 | Customer | [apps/customer](apps/customer) | Flutter. Guest browsing, cart, checkout, tracking, history, rewards |
 | Driver | [apps/driver](apps/driver) | Flutter. Shifts, offers, delivery stages, handover, earnings |
-| Owner | [apps/owner](apps/owner) | Next.js. One branch's orders, menu, hours and takings |
-| Admin | [apps/admin](apps/admin) | Next.js. Dispatch, drivers, restaurants, promotions, audit |
+| TastyLife Restaurant Portal | [apps/owner](apps/owner) | Next.js. One branch's orders, menu, hours and takings |
+| TastyLife Admin | [apps/admin](apps/admin) | Next.js. Dispatch, drivers, restaurants, promotions, audit |
 | Design tokens | [packages/design-tokens](packages/design-tokens) | Shared Flutter theme |
 
 Every number and every button in the two portals comes from the API. There is
@@ -103,7 +103,7 @@ visibly a demo value and is set by `DEMO_PASSWORD`.
 
 | Role | Sign in with | Where |
 | --- | --- | --- |
-| TastyLife administrator | `admin@tastylife.test` | Admin console |
+| TastyLife administrator | `admin@tastylife.test` | TastyLife Admin |
 | Burger Lab owner | `owner@burgerlab.test` | Owner portal |
 | Burger Lab kitchen, Gombe only | `kitchen@burgerlab.test` | Owner portal |
 | Shawar'Mama owner | `owner@shawarmama.test` | Owner portal |

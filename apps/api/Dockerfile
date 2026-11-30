@@ -13,9 +13,9 @@
 # image digest as well is the job of the registry pipeline that builds this,
 # so a rebuild cannot silently pick up a different base.
 
-ARG PHP_VERSION=8.3
+ARG PHP_VERSION=8.4
 ARG DEBIAN_RELEASE=bookworm
-ARG H3_VERSION=4.2.1
+ARG H3_VERSION=4.5.0
 
 # ---------------------------------------------------------------------------
 # H3, built from source. Build tools stay in this stage and never reach the

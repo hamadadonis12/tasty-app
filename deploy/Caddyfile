@@ -1,0 +1,44 @@
+# Public entry point. Caddy obtains and renews HTTPS certificates by itself.
+# Only ports 80 and 443 reach this machine; every other service stays on the
+# private Docker network.
+
+(common) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}
+
+{$ADMIN_HOST} {
+	import common
+	header X-Frame-Options DENY
+	reverse_proxy admin:3000
+}
+
+{$RESTAURANT_HOST} {
+	import common
+	header X-Frame-Options DENY
+	reverse_proxy owner:3000
+}
+
+{$API_HOST} {
+	import common
+
+	# Menu photos, straight from the shared storage volume.
+	handle_path /storage/* {
+		root * /srv/storage/public
+		file_server
+	}
+
+	# Live updates for the customer and driver apps.
+	handle /app/* {
+		reverse_proxy reverb:8085
+	}
+
+	handle {
+		reverse_proxy web:8080
+	}
+}

@@ -99,3 +99,6 @@ apps/api/.phpunit.cache/
 .gstack/
 *.pid
 out*.txt
+
+# Server secrets for deploy/compose.yml
+deploy/.env

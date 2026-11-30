@@ -1,0 +1,225 @@
+# TastyLife on one server.
+#
+#   cd /opt/tastylife && docker compose -f deploy/compose.yml --env-file deploy/.env up -d --build
+#
+# Secrets come from deploy/.env, which lives only on the server (see
+# deploy/.env.example). Nothing but Caddy publishes a port: the database, Redis,
+# the API and both portals are reachable only on the private Docker network.
+
+name: tastylife
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-api-env: &api-env
+  APP_NAME: TastyLife
+  APP_ENV: production
+  APP_DEBUG: "false"
+  APP_KEY: ${APP_KEY:?Set APP_KEY}
+  APP_URL: https://${API_HOST}
+  APP_TIMEZONE: UTC
+  LOG_CHANNEL: json
+  LOG_LEVEL: info
+  DB_CONNECTION: pgsql
+  DB_HOST: postgres
+  DB_PORT: 5432
+  DB_DATABASE: tastylife
+  DB_USERNAME: tastylife
+  DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+  DB_TIMEZONE: UTC
+  REDIS_CLIENT: predis
+  REDIS_HOST: redis
+  REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+  CACHE_STORE: redis
+  QUEUE_CONNECTION: redis
+  SESSION_DRIVER: redis
+  SESSION_SECURE_COOKIE: "true"
+  FILESYSTEM_DISK: public
+  MENU_IMAGE_DISK: public
+  H3_LIBRARY_PATH: /usr/local/lib/libh3.so
+  TRUSTED_PROXIES: "*"
+  OWNER_PORTAL_URL: https://${RESTAURANT_HOST}
+  ADMIN_PORTAL_URL: https://${ADMIN_HOST}
+  FRONTEND_OWNER_URL: https://${RESTAURANT_HOST}
+  FRONTEND_ADMIN_URL: https://${ADMIN_HOST}
+  REALTIME_TRANSPORT: reverb
+  BROADCAST_CONNECTION: reverb
+  REVERB_APP_ID: tastylife
+  REVERB_APP_KEY: ${REVERB_APP_KEY:?Set REVERB_APP_KEY}
+  REVERB_APP_SECRET: ${REVERB_APP_SECRET:?Set REVERB_APP_SECRET}
+  REVERB_HOST: reverb
+  REVERB_PORT: 8085
+  REVERB_SCHEME: http
+  DEMO_PASSWORD: ${DEMO_PASSWORD:?Set DEMO_PASSWORD}
+  DEMO_ENDPOINTS_ENABLED: "false"
+  # Any 6-digit sign-in code works while no SMS provider is connected.
+  OTP_DEMO_ACCEPT_ANY_CODE: ${OTP_DEMO_ACCEPT_ANY_CODE:-false}
+  # How long a driver has to accept an offer before it moves on.
+  DISPATCH_OFFER_TTL_SECONDS: ${DISPATCH_OFFER_TTL_SECONDS:-120}
+  SKIP_DISPATCH_CHECK: "false"
+
+x-api: &api
+  image: tastylife-api:prod
+  logging: *logging
+  environment: *api-env
+  volumes:
+    - api-storage:/app/storage/app
+  restart: unless-stopped
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+
+services:
+  postgres:
+    logging: *logging
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_DB: tastylife
+      POSTGRES_USER: tastylife
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tastylife -d tastylife"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    logging: *logging
+    image: redis:8-bookworm
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD}"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    restart: unless-stopped
+
+  # Runs once per deploy: schema, then the roles and permissions.
+  migrate:
+    logging: *logging
+    build:
+      context: ../apps/api
+      target: app
+    image: tastylife-api:prod
+    environment:
+      <<: *api-env
+      SKIP_DISPATCH_CHECK: "true"
+    volumes:
+      - api-storage:/app/storage/app
+    command: ["sh", "-c", "php artisan migrate --force && php artisan db:seed --force"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  app:
+    <<: *api
+    command: ["php-fpm"]
+    healthcheck:
+      test: ["CMD", "php", "artisan", "dispatch:check"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  web:
+    logging: *logging
+    build:
+      context: ../apps/api
+      target: web
+    image: tastylife-api-web:prod
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/v1/health/live"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    depends_on:
+      app:
+        condition: service_healthy
+
+  worker:
+    <<: *api
+    command: ["php", "artisan", "queue:work", "--sleep=1", "--tries=25", "--max-time=3600"]
+
+  scheduler:
+    <<: *api
+    command: ["php", "artisan", "schedule:work"]
+
+  reverb:
+    <<: *api
+    environment:
+      <<: *api-env
+      SKIP_DISPATCH_CHECK: "true"
+    command: ["php", "artisan", "reverb:start", "--host=0.0.0.0", "--port=8085"]
+
+  owner:
+    logging: *logging
+    build:
+      context: ..
+      dockerfile: deploy/portal.Dockerfile
+      args:
+        APP: owner
+    image: tastylife-restaurant-portal:prod
+    environment:
+      TASTYLIFE_API_URL: http://web:8080/api/v1
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+
+  admin:
+    logging: *logging
+    build:
+      context: ..
+      dockerfile: deploy/portal.Dockerfile
+      args:
+        APP: admin
+    image: tastylife-admin:prod
+    environment:
+      TASTYLIFE_API_URL: http://web:8080/api/v1
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+
+  caddy:
+    logging: *logging
+    image: caddy:2.10
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      ADMIN_HOST: ${ADMIN_HOST:?Set ADMIN_HOST}
+      RESTAURANT_HOST: ${RESTAURANT_HOST:?Set RESTAURANT_HOST}
+      API_HOST: ${API_HOST:?Set API_HOST}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - api-storage:/srv/storage:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    restart: unless-stopped
+    depends_on:
+      - web
+      - owner
+      - admin
+
+volumes:
+  postgres-data:
+  redis-data:
+  api-storage:
+  caddy-data:
+  caddy-config:

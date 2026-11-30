@@ -45,7 +45,7 @@ jobs:
       - name: Build and install H3
         run: |
           set -euo pipefail
-          git clone --depth 1 --branch v4.2.1 https://github.com/uber/h3.git /tmp/h3
+          git clone --depth 1 --branch v4.5.0 https://github.com/uber/h3.git /tmp/h3
           cmake -S /tmp/h3 -B /tmp/h3/build \
             -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
             -DBUILD_TESTING=OFF -DENABLE_FORMAT=OFF -DENABLE_LINTING=OFF
@@ -55,7 +55,7 @@ jobs:
 
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.3'
+          php-version: '8.4'
           extensions: ffi, pdo_pgsql, pgsql, redis, zip, bcmath
           # Without this, FFI is permitted under CLI and blocked under every
           # web SAPI - which lets a green build ship an API that answers 503
@@ -87,6 +87,16 @@ jobs:
 
       - name: Formatting
         run: ./vendor/bin/pint --test
+
+      # Known advisories in any dependency fail the build. Abandoned packages
+      # are reported but do not.
+      - name: Dependency advisories
+        run: composer audit --abandoned=report
+
+      # Larastan at level 5. Findings that predate it are recorded in
+      # phpstan-baseline.neon; anything new fails here.
+      - name: Static analysis
+        run: ./vendor/bin/phpstan analyse --memory-limit=1G --no-progress
 
       - name: Migrations apply cleanly
         env:
@@ -148,20 +158,69 @@ jobs:
       - run: flutter analyze
       - run: flutter test
 
-  web:
-    name: Portals — lint and type-check
+  # The portals are a pnpm workspace with a committed lockfile. `npm ci`
+  # ignored it, so CI was installing whatever versions npm resolved that day.
+  admin:
+    name: Admin portal — lint, type-check, test, build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Admin portal
-        working-directory: apps/admin
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Dependency advisories
+        run: pnpm audit --prod --audit-level high
+      - working-directory: apps/admin
         run: |
-          npm ci || npm install
-          npx tsc --noEmit
-          npx eslint .
+          pnpm exec tsc --noEmit
+          pnpm exec eslint .
+          pnpm test
+          pnpm build
+
+  owner:
+    name: Owner portal — lint, type-check, test, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - working-directory: apps/owner
+        run: |
+          pnpm exec tsc --noEmit
+          pnpm exec eslint .
+          pnpm test
+          pnpm build
+
+  # The images the deployment runs. Built, not pushed: this proves the
+  # Dockerfile still builds from a clean checkout.
+  image:
+    name: API container images build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Application image (php-fpm)
+        uses: docker/build-push-action@v6
+        with:
+          context: apps/api
+          target: app
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Web image (nginx)
+        uses: docker/build-push-action@v6
+        with:
+          context: apps/api
+          target: web
+          push: false
+          cache-from: type=gha
 
   secrets:
     name: Secret scan
