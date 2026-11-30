@@ -94,10 +94,9 @@ Future<void> shareReceiptPdf(OrderHistoryItem order) async {
                 pw.Column(
                   crossAxisAlignment: pw.CrossAxisAlignment.end,
                   children: [
-                    pw.Text('\$${order.total.toStringAsFixed(2)}',
+                    pw.Text(_fmtFc(totalFc),
                         style: pw.TextStyle(
                             fontSize: 16, fontWeight: pw.FontWeight.bold, color: orange)),
-                    pw.Text(_fmtFc(totalFc), style: const pw.TextStyle(fontSize: 9, color: muted)),
                   ],
                 ),
               ],

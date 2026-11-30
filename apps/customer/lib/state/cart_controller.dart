@@ -256,23 +256,10 @@ class CartController extends ChangeNotifier {
     // Static marketing / system events seeded once. Order-stage events
     // are pushed live by [pushOrderEvent] as stages advance.
     final now = DateTime.now();
+    // No "Gold member" or "wallet top-up" events: they were claims about the
+    // reader's own account (a tier the API does not have, money in a wallet
+    // that does not exist), shown to every customer and every guest.
     _notifications.addAll([
-      NotificationEvent(
-        id: 'gold-member',
-        title: "You're now a Gold member",
-        subtitle: '50 orders unlocked free delivery for a month',
-        iconCodePoint: Icons.star_rounded.codePoint,
-        iconFontFamily: Icons.star_rounded.fontFamily,
-        timestamp: now.subtract(const Duration(days: 2)),
-      ),
-      NotificationEvent(
-        id: 'wallet-topup',
-        title: 'Wallet top-up of 25 000 FC',
-        subtitle: 'Orange Money · receipt sent',
-        iconCodePoint: Icons.payments.codePoint,
-        iconFontFamily: Icons.payments.fontFamily,
-        timestamp: now.subtract(const Duration(days: 3)),
-      ),
       NotificationEvent(
         id: 'nice-cream',
         title: 'New on TastyLife: N’ice Cream',

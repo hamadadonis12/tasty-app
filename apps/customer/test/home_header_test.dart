@@ -8,8 +8,9 @@ import 'package:flutter_test/flutter_test.dart';
 import '_fake_network_images.dart';
 import 'support/fake_backend.dart';
 
-/// The Home header: location on the left, cart then wallet pinned right, at
-/// every supported width and text scale.
+/// The Home header: location on the left, cart pinned right, at every
+/// supported width and text scale. There is no wallet chip: the API has no
+/// wallet, so any balance there would be invented.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -60,23 +61,21 @@ void main() {
     expect(find.byIcon(Icons.shopping_basket_outlined), findsNothing);
   });
 
-  testWidgets('cart and wallet sit right of the address, cart first', (
+  testWidgets('the cart sits right of the address, and there is no wallet', (
     tester,
   ) async {
     await pumpHeader(tester);
 
     final address = tester.getRect(find.text('Home'));
     final cart = tester.getRect(find.byIcon(Icons.shopping_cart_outlined));
-    final wallet = tester.getRect(
-      find.byIcon(Icons.account_balance_wallet_outlined),
-    );
 
-    // Both actions are to the right of the location block...
+    // The cart is to the right of the location block, pinned to the far
+    // right edge...
     expect(cart.left, greaterThan(address.right));
-    // ...cart comes before wallet...
-    expect(cart.right, lessThanOrEqualTo(wallet.left));
-    // ...and the group is pinned to the far right edge.
-    expect(wallet.right, greaterThan(390 * 0.75));
+    expect(cart.right, greaterThan(390 * 0.75));
+    // ...and no wallet chip shows a balance the API never gave.
+    expect(find.byIcon(Icons.account_balance_wallet_outlined), findsNothing);
+    expect(find.textContaining('45.8k'), findsNothing);
   });
 
   testWidgets('the action group is vertically centred on the location block', (
@@ -99,11 +98,7 @@ void main() {
         .dy;
 
     final cart = tester.getRect(find.byIcon(Icons.shopping_cart_outlined));
-    final wallet = tester.getRect(
-      find.byIcon(Icons.account_balance_wallet_outlined),
-    );
     expect((cart.center.dy - blockCentre).abs(), lessThan(12));
-    expect((wallet.center.dy - cart.center.dy).abs(), lessThan(12));
   });
 
   testWidgets('every header action meets the 44px minimum touch target', (
@@ -113,7 +108,7 @@ void main() {
       for (final width in [320.0, 390.0]) {
         await pumpHeader(tester, width: width, scale: scale);
 
-        for (final label in ['Cart', 'Wallet']) {
+        for (final label in ['Cart']) {
           final target = find.byWidgetPredicate(
             (w) =>
                 w is Semantics &&
@@ -155,14 +150,13 @@ void main() {
       reason: 'the place name must not be clipped at 320px / 2.0x',
     );
 
-    // The balance is not squeezed into a couple of characters: it is shown
-    // on the Wallet screen instead.
+    // No balance at all, squeezed or otherwise.
     expect(find.textContaining('45.8k'), findsNothing);
     expect(find.textContaining('…'), findsNothing);
     expect(find.text('Cart'), findsNothing, reason: 'icon-only in compact');
 
-    // Both actions are still present, labelled and reachable.
-    for (final label in ['Cart', 'Wallet']) {
+    // The cart is still present, labelled and reachable.
+    for (final label in ['Cart']) {
       final action = find.byWidgetPredicate(
         (w) =>
             w is Semantics && (w.properties.label?.startsWith(label) ?? false),
@@ -212,13 +206,13 @@ void main() {
         expect(line.maxLines, 1);
 
         // Actions stay inside the bar.
-        final wallet = tester.getRect(
-          find.byIcon(Icons.account_balance_wallet_outlined),
+        final cart = tester.getRect(
+          find.byIcon(Icons.shopping_cart_outlined),
         );
         expect(
-          wallet.right,
+          cart.right,
           lessThanOrEqualTo(width),
-          reason: 'wallet spilled past the right edge at ${width}px @$scale',
+          reason: 'cart spilled past the right edge at ${width}px @$scale',
         );
       }
     }

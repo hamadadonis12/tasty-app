@@ -34,6 +34,9 @@ class OrdersController extends ChangeNotifier {
 
   bool get isGuest => !_session.isAuthenticated;
 
+  /// How many orders the customer has in all, once the backend has said.
+  int? get total => _total;
+
   bool get hasMore => _total != null && _orders.length < _total!;
 
   /// Orders still on their way, newest first.

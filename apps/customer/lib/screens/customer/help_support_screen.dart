@@ -2,7 +2,9 @@ import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../state/cart_controller.dart';
+import '../../domain/models/order_models.dart';
+import '../../features/session/customer_services.dart';
+import '../../state/app_state.dart';
 import '../../l10n/tr.dart';
 
 /// `help_support` — search field, top FAQs, "Contact us" CTAs (chat,
@@ -29,6 +31,9 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
     _searchCtrl.addListener(
       () => setState(() => _query = _searchCtrl.text.trim().toLowerCase()),
     );
+    // The customer's own last order, from the backend - not a seeded one.
+    final orders = CustomerServices.instance.orders;
+    if (orders.orders.isEmpty && !orders.isLoading) orders.load();
   }
 
   @override
@@ -110,7 +115,9 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                         onPressed: () {
                           Clipboard.setData(ClipboardData(text: value));
                           Navigator.pop(ctx);
-                          _toast(tr('{label} copied to clipboard', {'label': label}));
+                          _toast(
+                            tr('{label} copied to clipboard', {'label': label}),
+                          );
                         },
                       ),
                   ],
@@ -119,8 +126,12 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
               const SizedBox(height: 16),
               Text(
                 label == 'Live chat'
-                    ? tr('Our agents respond in under 90 seconds on average. They speak French, English, and Lingala.')
-                    : tr('Available 24/7. Calls from DRC mobile networks are free.'),
+                    ? tr(
+                        'Our agents respond in under 90 seconds on average. They speak French, English, and Lingala.',
+                      )
+                    : tr(
+                        'Available 24/7. Calls from DRC mobile networks are free.',
+                      ),
                 style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
               ),
             ],
@@ -156,7 +167,9 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                 Text(tr("What's the issue?"), style: text.titleLarge),
                 const SizedBox(height: 4),
                 Text(
-                  tr('Pick a reason. Eligible refunds are processed in under 1 hour.'),
+                  tr(
+                    'Pick a reason. Eligible refunds are processed in under 1 hour.',
+                  ),
                   style: text.bodySmall?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
@@ -174,7 +187,9 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                     onTap: () {
                       Navigator.pop(ctx);
                       _toast(
-                        tr('Reported "{1}" — support will follow up in <1h', {'1': issue.$1}),
+                        tr('Reported "{1}" — support will follow up in <1h', {
+                          '1': issue.$1,
+                        }),
                       );
                     },
                   ),
@@ -190,9 +205,6 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final lastOrder = CartController.instance.pastOrders.isNotEmpty
-        ? CartController.instance.pastOrders.first
-        : null;
     return Scaffold(
       backgroundColor: scheme.surface,
       appBar: AppBar(
@@ -221,7 +233,10 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(tr("We're here, day & night."), style: text.titleSmall),
+                      Text(
+                        tr("We're here, day & night."),
+                        style: text.titleSmall,
+                      ),
                       Text(
                         tr('Average reply time: 90 seconds'),
                         style: text.bodySmall?.copyWith(
@@ -271,8 +286,11 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                   icon: Icons.call,
                   label: tr('Call us'),
                   sub: '+243 …',
-                  onTap: () =>
-                      _openChannel(tr('Call us'), '+243 89 700 5500', Icons.call),
+                  onTap: () => _openChannel(
+                    tr('Call us'),
+                    '+243 89 700 5500',
+                    Icons.call,
+                  ),
                 ),
               ),
               const SizedBox(width: 10),
@@ -293,51 +311,71 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
           const SizedBox(height: TastySpacing.sectionGap),
           Text(tr('Order issue?'), style: text.titleSmall),
           const SizedBox(height: TastySpacing.stackSm),
-          Container(
-            padding: const EdgeInsets.all(TastySpacing.stackMd),
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerLowest,
-              borderRadius: TastyRadii.xlRadius,
-              boxShadow: TastyShadows.ambient,
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.receipt_long, color: scheme.primary),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        lastOrder?.restaurantName ?? tr('No recent orders'),
-                        style: text.titleSmall,
-                      ),
-                      Text(
-                        lastOrder == null
-                            ? tr('Place an order first to report issues.')
-                            : '${lastOrder.itemsDescription.split(',').length} items · '
-                                  '\$${lastOrder.total.toStringAsFixed(2)} · Delivered',
-                        style: text.bodySmall,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
+          ListenableBuilder(
+            listenable: CustomerServices.instance.orders,
+            builder: (context, _) {
+              final orders = CustomerServices.instance.orders.orders;
+              final CustomerOrder? lastOrder = orders.isEmpty
+                  ? null
+                  : orders.first;
+              return Container(
+                padding: const EdgeInsets.all(TastySpacing.stackMd),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerLowest,
+                  borderRadius: TastyRadii.xlRadius,
+                  boxShadow: TastyShadows.ambient,
                 ),
-                TextButton(
-                  onPressed: lastOrder == null ? null : _openOrderIssueSheet,
-                  child: Text(tr('Get help')),
+                child: Row(
+                  children: [
+                    Icon(Icons.receipt_long, color: scheme.primary),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            lastOrder == null
+                                ? tr('No recent orders')
+                                : (lastOrder.restaurant ?? lastOrder.reference),
+                            style: text.titleSmall,
+                          ),
+                          Text(
+                            lastOrder == null
+                                ? tr('Place an order first to report issues.')
+                                : tr('{count} items · {total}', {
+                                    'count': lastOrder.itemCount,
+                                    'total': formatFc(
+                                      lastOrder.totalCentimes ~/ 100,
+                                    ),
+                                  }),
+                            style: text.bodySmall,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: lastOrder == null
+                          ? null
+                          : _openOrderIssueSheet,
+                      child: Text(tr('Get help')),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              );
+            },
           ),
           const SizedBox(height: TastySpacing.sectionGap),
           Text(
             _query.isEmpty
                 ? tr('Top FAQs')
                 : (_filteredFaqs.length == 1
-                    ? tr('1 match for "{query}"', {'query': _query})
-                    : tr('{count} matches for "{query}"', {'count': _filteredFaqs.length, 'query': _query})),
+                      ? tr('1 match for "{query}"', {'query': _query})
+                      : tr('{count} matches for "{query}"', {
+                          'count': _filteredFaqs.length,
+                          'query': _query,
+                        })),
             style: text.titleSmall,
           ),
           const SizedBox(height: TastySpacing.stackSm),
@@ -412,31 +450,35 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
 final _faqs = <(String, String)>[
   (
     tr('How do I track my order?'),
-    tr("Open Orders → Live Order Tracking. You'll see the driver pin and ETA in real time."),
+    tr(
+      "Open Orders → Live Order Tracking. You'll see the driver pin and ETA in real time.",
+    ),
   ),
   (
     tr('What if my order is late?'),
-    tr('Tap "Get help" on the order. We\'ll credit you on the spot if it\'s more than 15 min past ETA.'),
+    tr(
+      'Tap "Get help" on the order. We\'ll credit you on the spot if it\'s more than 15 min past ETA.',
+    ),
   ),
-  (
-    tr('Can I pay cash?'),
-    tr('Yes, choose "Cash on delivery" at checkout. Drivers carry change up to 50 000 FC.'),
-  ),
-  (
-    tr('How do I become a Gold member?'),
-    tr('Order 10 times in a month or refer 3 friends.'),
-  ),
+  // No "Can I pay cash?" or "Gold member" answers: the payments API takes
+  // mobile money only, and the loyalty API has no tiers.
   (
     tr('Which mobile-money services work?'),
-    tr('Airtel Money, Orange Money, and M-Pesa DRC are all supported at checkout.'),
+    tr(
+      'Airtel Money, Orange Money, and M-Pesa DRC are all supported at checkout.',
+    ),
   ),
   (
     tr('Can I schedule an order for later?'),
-    tr('Yes — pick "Schedule" instead of ASAP on the checkout screen. Slots are 30-min windows up to 7 days ahead.'),
+    tr(
+      'Yes — pick "Schedule" instead of ASAP on the checkout screen. Slots are 30-min windows up to 7 days ahead.',
+    ),
   ),
   (
     tr('How do refunds work?'),
-    tr('Eligible refunds are credited within 1 hour. They appear in your wallet and can be applied to your next order or withdrawn to mobile money.'),
+    tr(
+      'Eligible refunds are credited within 1 hour. They appear in your wallet and can be applied to your next order or withdrawn to mobile money.',
+    ),
   ),
 ];
 

@@ -93,7 +93,7 @@ class _CouponWalletScreenState extends State<CouponWalletScreen> {
       return;
     }
     CartController.instance.applyDiscount(amount);
-    _toast(tr('Promo {code} applied · -\${amount}', {'code': code, 'amount': amount.toStringAsFixed(2)}));
+    _toast(tr('Promo {code} applied', {'code': code}));
     _codeCtrl.clear();
     HapticFeedback.mediumImpact();
   }
@@ -197,72 +197,6 @@ class _CouponWalletScreenState extends State<CouponWalletScreen> {
               ),
               const SizedBox(height: 16),
 
-              // Loyalty Points Card (Deducts discounts on checkout!)
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [TastyColors.brandOrange, Colors.orangeAccent],
-                  ),
-                  borderRadius: TastyRadii.xlRadius,
-                  boxShadow: TastyShadows.glow,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.star,
-                          color: TastyColors.brandInk,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            tr('Loyalty Balance: 12,450 pts'),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: text.titleMedium?.copyWith(
-                              color: TastyColors.brandInk,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      tr('Redeem points for instant discounts on your checkout:'),
-                      style: text.bodySmall?.copyWith(
-                        color: TastyColors.brandInk.withValues(alpha: 0.8),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    _buildPointsOption(
-                      context,
-                      tr('1,000 pts for \$5.00 Off'),
-                      5.0,
-                    ),
-                    const SizedBox(height: 8),
-                    _buildPointsOption(
-                      context,
-                      tr('2,000 pts for \$10.00 Off'),
-                      10.0,
-                    ),
-                    const SizedBox(height: 8),
-                    _buildPointsOption(
-                      context,
-                      tr('3,000 pts for \$15.00 Off'),
-                      15.0,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-
               // Filter chips — pick one and the offer list filters live
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
@@ -317,62 +251,6 @@ class _CouponWalletScreenState extends State<CouponWalletScreen> {
             ],
           );
         },
-      ),
-    );
-  }
-
-  Widget _buildPointsOption(BuildContext context, String label, double amount) {
-    final isApplied = CartController.instance.discount == amount;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.95),
-        borderRadius: TastyRadii.mdRadius,
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                color: Colors.black,
-                fontSize: 13,
-              ),
-            ),
-          ),
-          const SizedBox(width: TastySpacing.stackSm),
-          FilledButton(
-            onPressed: () {
-              HapticFeedback.mediumImpact();
-              if (isApplied) {
-                CartController.instance.applyDiscount(0.0);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(tr('Points discount removed.'))),
-                );
-              } else {
-                CartController.instance.applyDiscount(amount);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      tr('Loyalty discount of \${amount} applied successfully!', {'amount': amount.toStringAsFixed(2)}),
-                    ),
-                  ),
-                );
-              }
-            },
-            style: FilledButton.styleFrom(
-              backgroundColor: isApplied ? Colors.grey : TastyColors.brandInk,
-              foregroundColor: Colors.white,
-              minimumSize: const Size(80, 28),
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-            ),
-            child: Text(isApplied ? tr('Applied') : tr('Redeem')),
-          ),
-        ],
       ),
     );
   }

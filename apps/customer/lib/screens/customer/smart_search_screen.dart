@@ -7,6 +7,7 @@ import '../../features/session/customer_services.dart';
 import '../../widgets/tasty_brand_logos.dart';
 import '../../models/menu_item.dart';
 import '../../models/restaurant.dart';
+import '../../state/app_state.dart';
 import '../../state/cart_controller.dart';
 import 'restaurant_detail_screen.dart';
 import '../../l10n/tr.dart';
@@ -447,7 +448,7 @@ class _ResultTile extends StatelessWidget {
                       )
                     else
                       Text(
-                        '\$${hit.dish!.price.toStringAsFixed(2)}',
+                        formatFc(hit.dish!.price.round()),
                         style: text.titleSmall?.copyWith(color: scheme.primary),
                       ),
                   ],

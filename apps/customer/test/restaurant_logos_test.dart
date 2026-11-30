@@ -223,7 +223,8 @@ void main() {
       });
     }
 
-    testWidgets('logo, favourite button and price tier never overlap', (
+    testWidgets('logo and favourite button never overlap, and no dollar '
+        'price tier is shown', (
       tester,
     ) async {
       final badge = badgeFor('burger-lab');
@@ -231,31 +232,10 @@ void main() {
 
       final badgeRect = tester.getRect(badge.first);
 
-      /*
-       * The price tier on the same card as that badge.
-       *
-       * Not simply the first one on screen: the list is ordered by the
-       * backend now - promoted storefronts lead - so the first "$$" belongs
-       * to whichever card happens to be top, and comparing it against another
-       * card's badge measures nothing.
-       */
-      final prices = find.text('\$\$').evaluate().toList();
-      expect(prices, isNotEmpty, reason: 'no price tier rendered');
-
-      final priceRect = prices
-          .map((e) => tester.getRect(find.byWidget(e.widget)))
-          .reduce(
-            (a, b) => (a.center.dy - badgeRect.center.dy).abs() <
-                    (b.center.dy - badgeRect.center.dy).abs()
-                ? a
-                : b,
-          );
-      expect(badgeRect.overlaps(priceRect), isFalse);
-      expect(
-        priceRect.left,
-        greaterThanOrEqualTo(badgeRect.right - 0.5),
-        reason: 'the price tier must sit after the logo, not across it',
-      );
+      // The API has no price tier, and the bundled "$" / "$$" marks read as
+      // US dollars in a franc market, so production cards show none.
+      expect(find.text('\$\$'), findsNothing);
+      expect(find.text('\$'), findsNothing);
 
       // The favourite heart lives on the photo, well clear of the badge.
       for (final heart in find.byIcon(Icons.favorite_border).evaluate()) {

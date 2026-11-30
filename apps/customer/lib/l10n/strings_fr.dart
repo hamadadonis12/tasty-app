@@ -150,8 +150,7 @@ const frenchStrings = <String, String>{
   'Your orders live with your account, not on this device.':
       'Vos commandes sont liées à votre compte, pas à cet appareil.',
   'Nothing on its way right now.': 'Rien en route pour le moment.',
-  'Order {reference} is with the restaurant':
-      'La commande {reference} est au restaurant',
+  'Order {reference} · {status}': 'Commande {reference} · {status}',
   'Arriving around {arrivingAt}': 'Arrivée vers {arrivingAt}',
   'Call your driver': 'Appeler votre livreur',
   'Calling is unavailable in this build':
@@ -178,8 +177,6 @@ const frenchStrings = <String, String>{
       'Vous devrez vous reconnecter pour commander.',
   'Cancel': 'Annuler',
   'Log out': 'Se déconnecter',
-  'Logged out (demo) — onboarding flow would restart here':
-      'Déconnecté (démo) — l\'accueil recommencerait ici',
   'Account': 'Compte',
   'You are browsing as a guest': 'Vous naviguez en tant qu\'invité',
   'Sign in to save addresses, track orders and collect points on what you order.':
@@ -195,9 +192,7 @@ const frenchStrings = <String, String>{
   'Order history': 'Historique des commandes',
   'My favorites': 'Mes favoris',
   'Promotions': 'Promotions',
-  '3 active': '3 actives',
   'Loyalty & Rewards': 'Fidélité et récompenses',
-  'Gold': 'Or',
   'Try free': 'Essai gratuit',
   'Language': 'Langue',
   'Appearance': 'Apparence',
@@ -242,7 +237,6 @@ const frenchStrings = <String, String>{
       'Essayez une autre catégorie depuis l\'accueil.',
   '{matchesLength} restaurants serve {categoryLabel} near you':
       '{matchesLength} restaurants servent {categoryLabel} près de vous',
-  'No tip': 'Sans pourboire',
   'Something in your order changed. Please review it and try again.':
       'Quelque chose a changé dans votre commande. Vérifiez-la et réessayez.',
   'We could not place your order. Please try again.':
@@ -253,7 +247,6 @@ const frenchStrings = <String, String>{
   'Delivery Time': 'Heure de livraison',
   'Schedule': 'Programmer',
   'Pick a time': 'Choisir une heure',
-  'Tip Your Driver': 'Pourboire du livreur',
   'Contactless delivery': 'Livraison sans contact',
   'Driver leaves your order at the door':
       'Le livreur dépose votre commande à la porte',
@@ -261,32 +254,17 @@ const frenchStrings = <String, String>{
   'Order Summary': 'Récapitulatif',
   'Edit': 'Modifier',
   'Delivery Fee': 'Frais de livraison',
-  'Service Fee': 'Frais de service',
-  'Driver Tip': 'Pourboire',
-  'Loyalty Discount': 'Réduction fidélité',
-  'Apply promo code': 'Appliquer un code promo',
-  'Confirm Order  ·  \${amount}': 'Confirmer la commande  ·  \${amount}',
+  'Confirm Order': 'Confirmer la commande',
+  'Confirm Order  ·  {amount}': 'Confirmer la commande  ·  {amount}',
   'Delivery Instructions (Optional)': 'Instructions de livraison (facultatif)',
   'e.g. Ring the bell twice': 'ex. Sonnez deux fois',
   'Enter a code first.': 'Entrez d\'abord un code.',
   'Code "{code}" is not valid or has expired.':
       'Le code « {code} » est invalide ou a expiré.',
-  'Promo {code} applied · -\${amount}': 'Promo {code} appliquée · -\${amount}',
   'Offers & coupons': 'Offres et coupons',
   'Apply': 'Appliquer',
-  'Loyalty Balance: 12,450 pts': 'Solde fidélité : 12 450 pts',
-  'Redeem points for instant discounts on your checkout:':
-      'Échangez vos points contre des réductions immédiates :',
-  '1,000 pts for \$5.00 Off': '1 000 pts pour 5,00 \$ de réduction',
-  '2,000 pts for \$10.00 Off': '2 000 pts pour 10,00 \$ de réduction',
-  '3,000 pts for \$15.00 Off': '3 000 pts pour 15,00 \$ de réduction',
   'No "{_activeFilter}" offers right now.':
       'Aucune offre « {_activeFilter} » pour le moment.',
-  'Points discount removed.': 'Réduction points retirée.',
-  'Loyalty discount of \${amount} applied successfully!':
-      'Réduction fidélité de \${amount} appliquée !',
-  'Applied': 'Appliquée',
-  'Redeem': 'Échanger',
   '🔥 Hand-picked for you': '🔥 Choisi pour vous',
   '30% off ': '-30 %',
   'Up to 8 000 FC · on any order above 20 000 FC':
@@ -303,7 +281,7 @@ const frenchStrings = <String, String>{
   'from {restaurantName}': 'de {restaurantName}',
   'No options to customize for this dish.':
       'Aucune option à personnaliser pour ce plat.',
-  'Add to Cart  ·  \${amount}': 'Ajouter au panier  ·  \${amount}',
+  'Add to Cart  ·  {amount}': 'Ajouter au panier  ·  {amount}',
   'Keep at least one address — an order has to go somewhere.':
       'Gardez au moins une adresse — une commande doit bien aller quelque part.',
   'Enter a street or landmark first.':
@@ -419,12 +397,6 @@ const frenchStrings = <String, String>{
   'What if my order is late?': 'Et si ma commande est en retard ?',
   'Tap "Get help" on the order. We\'ll credit you on the spot if it\'s more than 15 min past ETA.':
       'Touchez « Obtenir de l\'aide » sur la commande. Nous vous créditons sur-le-champ si elle a plus de 15 min de retard.',
-  'Can I pay cash?': 'Puis-je payer en espèces ?',
-  'Yes, choose "Cash on delivery" at checkout. Drivers carry change up to 50 000 FC.':
-      'Oui, choisissez « Paiement à la livraison ». Les livreurs ont de la monnaie jusqu\'à 50 000 FC.',
-  'How do I become a Gold member?': 'Comment devenir membre Or ?',
-  'Order 10 times in a month or refer 3 friends.':
-      'Commandez 10 fois dans le mois ou parrainez 3 amis.',
   'Which mobile-money services work?':
       'Quels services mobile money sont acceptés ?',
   'Airtel Money, Orange Money, and M-Pesa DRC are all supported at checkout.':
@@ -448,10 +420,7 @@ const frenchStrings = <String, String>{
       'Découvrez les meilleures tables de Kinshasa ce soir.',
   'Search burgers, shawarma, crêpes…': 'Burgers, shawarma, crêpes…',
   'See All': 'Tout voir',
-  'Gold member': 'Membre Or',
   '{pts} pts': '{pts} pts',
-  '{pointsToNextTier} points to Platinum':
-      'Encore {pointsToNextTier} points pour Platine',
   'AI picks 5 dishes that match your mood right now.':
       'L\'IA choisit 5 plats selon votre humeur du moment.',
   'Removed {name} from favourites': '{name} retiré des favoris',
@@ -532,25 +501,15 @@ const frenchStrings = <String, String>{
   'Choose from gallery': 'Choisir dans la galerie',
   'Or pick an avatar': 'Ou choisissez un avatar',
   'Remove photo': 'Supprimer la photo',
-  '\${amount} fee': '\${amount} de frais',
-  'Free delivery over \${amount}': 'Livraison gratuite dès \${amount}',
   'Menu': 'Menu',
   'Reviews': 'Avis',
   'Info': 'Infos',
   'View bag': 'Voir le sac',
   'Categories': 'Catégories',
   'All categories': 'Toutes les catégories',
-  '{reviewCount} reviews · last 30 days':
-      '{reviewCount} avis · 30 derniers jours',
   'Address': 'Adresse',
   '{district}, Kinshasa': '{district}, Kinshasa',
-  'Opening hours': 'Horaires',
-  'Mon–Sun · 11:00 – 23:00\nLast order 22:30':
-      'Lun–Dim · 11:00 – 23:00\nDernière commande 22:30',
-  'Contact': 'Contact',
   'Cuisine': 'Cuisine',
-  'Health & hygiene': 'Santé et hygiène',
-  'Audited 12 days ago · Grade A': 'Inspecté il y a 12 jours · Note A',
   'When do you want it?': 'Quand la voulez-vous ?',
   'Pick date & time': 'Choisir date et heure',
   'SELECT DAY': 'CHOISIR LE JOUR',
@@ -623,6 +582,16 @@ const frenchStrings = <String, String>{
   'English': 'Anglais',
   'Lingala': 'Lingala',
   'TastyLife member': 'Membre TastyLife',
+  'Good morning': 'Bonjour',
+  'Good afternoon': 'Bon après-midi',
+  'Good evening': 'Bonsoir',
+  '{count} items · {total}': '{count} articles · {total}',
+  'Promo {code} applied': 'Promo {code} appliquée',
+  'No reviews yet': 'Pas encore d\'avis',
+  'You are signed out.': 'Vous êtes déconnecté.',
+  '1 place': '1 adresse',
+  '{count} places': '{count} adresses',
+  '{greeting}, {name}': '{greeting}, {name}',
   'Choose delivery location': 'Choisir le lieu de livraison',
   'System': 'Système',
   'Card view': 'Vue en cartes',
@@ -648,7 +617,4 @@ const frenchStrings = <String, String>{
   '{restaurantName} logo': 'Logo de {restaurantName}',
   'Cart, empty': 'Panier, vide',
   'Cart': 'Panier',
-  'Wallet and points, balance {formatFc}':
-      'Portefeuille et points, solde {formatFc}',
-  'Wallet and points': 'Portefeuille et points',
 };

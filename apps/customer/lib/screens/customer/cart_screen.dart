@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
 
+import '../../state/app_state.dart';
 import '../../state/cart_controller.dart';
 import 'checkout_payment_screen.dart';
 import '../../l10n/tr.dart';
@@ -107,7 +108,7 @@ class CartScreen extends StatelessWidget {
                           borderRadius: TastyRadii.fullRadius,
                         ),
                         child: Text(
-                          '\$${cart.subtotal.toStringAsFixed(2)}',
+                          formatFc(cart.subtotal.round()),
                           style: text.titleSmall?.copyWith(
                             color: TastyColors.brandInk,
                           ),
@@ -171,7 +172,7 @@ class _LineRow extends StatelessWidget {
                   ),
                 const SizedBox(height: 4),
                 Text(
-                  '\$${item.lineTotal.toStringAsFixed(2)}',
+                  formatFc(item.lineTotal.round()),
                   style: text.titleSmall?.copyWith(color: scheme.primary),
                 ),
               ],

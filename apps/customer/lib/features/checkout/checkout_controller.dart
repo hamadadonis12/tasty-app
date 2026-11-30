@@ -73,6 +73,20 @@ class CheckoutController extends ChangeNotifier {
 
   List<CartChange> get changes => _quote?.changes ?? const [];
 
+  /// Why the server will not take this cart, one sentence per problem.
+  ///
+  /// The server writes each `detail` in the language the request asked for
+  /// (Accept-Language), so these are shown as they arrive. Empty when the
+  /// server gave no reason, and the screen falls back to a generic sentence.
+  List<String> get changeDetails {
+    final seen = <String>{};
+    return [
+      for (final change in changes)
+        if (change.detail.trim().isNotEmpty && seen.add(change.detail.trim()))
+          change.detail.trim(),
+    ];
+  }
+
   /// The line we could not match to anything on the branch's menu.
   String? get unresolvedItem => _unresolved;
 
@@ -471,6 +485,21 @@ class CheckoutController extends ChangeNotifier {
   String? get deliveryInstructions {
     final point = _session.deliveryPoint;
     return point == null ? _instructionsOverride : _normalisedInstructions(point);
+  }
+
+  /// The checkout screen asks for a price as it opens; a customer who leaves
+  /// before the answer arrives must not have it land on a disposed notifier.
+  bool _disposed = false;
+
+  @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 
   void _fail(ApiFailure failure) {

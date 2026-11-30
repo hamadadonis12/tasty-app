@@ -187,7 +187,7 @@ class OrderDetailsScreen extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '\$${it.lineTotal.toStringAsFixed(2)}',
+                  _fc(it.lineTotal),
                   style: text.bodyMedium,
                 ),
               ],
@@ -340,14 +340,8 @@ class OrderDetailsScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
-                  '\$${order.total.toStringAsFixed(2)}',
-                  style: text.titleLarge?.copyWith(color: scheme.primary),
-                ),
-                Text(
                   _fc(order.total),
-                  style: text.labelMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
+                  style: text.titleLarge?.copyWith(color: scheme.primary),
                 ),
               ],
             ),
@@ -371,7 +365,7 @@ class OrderDetailsScreen extends StatelessWidget {
           label,
           style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
         ),
-        Text('\$${amount.toStringAsFixed(2)}', style: text.bodyMedium),
+        Text(_fc(amount), style: text.bodyMedium),
       ],
     ),
   );

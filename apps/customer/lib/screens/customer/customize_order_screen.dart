@@ -8,6 +8,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
 
 import '../../models/menu_item.dart';
 import '../../models/restaurant.dart';
+import '../../state/app_state.dart';
 import '../../state/cart_controller.dart';
 import '../../l10n/tr.dart';
 
@@ -88,7 +89,7 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
   }
 
   String _deltaLabel(double d) =>
-      d == 0 ? '+ \$0.00' : '+ \$${d.toStringAsFixed(2)}';
+      '+ ${formatFc(d.round())}';
 
   String _groupHint(ModifierGroup g) {
     if (!g.multiSelect) return tr('Select 1 option');
@@ -257,7 +258,7 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
                         // row, so it flexes too rather than pushing off-screen.
                         Flexible(
                           child: Text(
-                            '\$${_item.price.toStringAsFixed(2)}',
+                            formatFc(_item.price.round()),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: text.headlineSmall?.copyWith(
@@ -406,7 +407,7 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
                           children: [
                             Flexible(
                               child: Text(
-                                tr('Add to Cart  ·  \${amount}', {'amount': total.toStringAsFixed(2)}),
+                                tr('Add to Cart  ·  {amount}', {'amount': formatFc(total.round())}),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: text.titleSmall?.copyWith(

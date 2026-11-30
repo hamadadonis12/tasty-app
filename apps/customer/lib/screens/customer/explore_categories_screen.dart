@@ -25,51 +25,43 @@ class ExploreCategoriesScreen extends StatelessWidget {
   static const _items = <_CategoryItem>[
     _CategoryItem(
       'Burgers',
-      '142 places',
       'assets/restaurants/cheese-burger.jpg',
       tag: 'burger',
       trending: true,
     ),
     _CategoryItem(
       'Shawarma',
-      '38 places',
       'assets/restaurants/plateau-mix-shawarma.jpg',
       tag: 'shawarma',
     ),
     _CategoryItem(
       'Congolese',
-      '96 places',
       'assets/restaurants/shawarma-de-boeuf-sur-son-lit-de-riz.jpg',
       tag: 'congolese',
       trending: true,
     ),
     _CategoryItem(
       'Pizza',
-      '210 places',
       'assets/restaurants/crispy-chicken-burger.jpg',
       tag: 'pizza',
     ),
     _CategoryItem(
       'Healthy',
-      '64 places',
       'assets/restaurants/buffalo-chicken-salad.jpg',
       tag: 'healthy',
     ),
     _CategoryItem(
       'Desserts',
-      '88 places',
       'assets/restaurants/tacos-glaces.jpg',
       tag: 'dessert',
     ),
     _CategoryItem(
       'Cafés',
-      '120 places',
       'assets/restaurants/pain-au-chocolat.jpg',
       tag: 'cafe',
     ),
     _CategoryItem(
       'Late Night',
-      '54 places',
       'assets/restaurants/crepe-au-chocolat.jpg',
       tag: 'comfort',
       trending: true,
@@ -280,16 +272,23 @@ class _CategoryRow extends StatelessWidget {
 class _CategoryItem extends StatelessWidget {
   const _CategoryItem(
     this.name,
-    this.subtitle,
     this.image, {
     required this.tag,
     this.trending = false,
   });
   final String name;
-  final String subtitle;
   final String image;
   final String tag;
   final bool trending;
+
+  /// How many of the restaurants that deliver here serve this cuisine,
+  /// counted from the catalogue rather than a fixed figure.
+  String get subtitle {
+    final count = CustomerServices.instance.catalogue.forTag(tag).length;
+    return count == 1
+        ? tr('1 place')
+        : tr('{count} places', {'count': count});
+  }
 
   /// Opens the cuisine. Filters the catalogue by tag; with no match it falls
   /// back to the first restaurant rather than always Shawar’Mama.

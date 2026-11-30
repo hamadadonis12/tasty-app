@@ -142,17 +142,17 @@ class _DishesTab extends StatelessWidget {
   static const _items = <(String, String, String)>[
     (
       'Plateau mix shawarma',
-      'Shawar’Mama · \$22.00',
+      'Shawar’Mama',
       'assets/restaurants/plateau-mix-shawarma.jpg',
     ),
     (
       'Swiss Mushroom Burger',
-      'Burger Lab · \$13.50',
+      'Burger Lab',
       'assets/restaurants/swiss-mushroom-burger.jpg',
     ),
     (
       'Tacos glacés',
-      'N’ice Cream · \$8.00',
+      'N’ice Cream',
       'assets/restaurants/tacos-glaces.jpg',
     ),
   ];

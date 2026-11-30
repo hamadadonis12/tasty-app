@@ -3,10 +3,9 @@ import 'package:flutter/material.dart';
 
 import '../../features/auth/auth_gate.dart';
 import '../../features/auth/sign_in_invitation.dart';
+import '../../features/session/customer_services.dart';
 import '../../state/app_state.dart';
-import '../../state/cart_controller.dart';
 import 'appearance_settings_screen.dart';
-import 'coupon_wallet_screen.dart';
 import 'delivery_address_setup_screen.dart';
 import 'edit_profile_screen.dart';
 import 'help_support_screen.dart';
@@ -14,12 +13,10 @@ import 'kinshasa_luxe_screen.dart';
 import 'language_settings_screen.dart';
 import 'legal_screen.dart';
 import '../../features/rewards/rewards_screen.dart';
-import 'my_favorites_screen.dart';
 import 'notifications_screen.dart';
 import '../../features/orders/order_history_screen.dart';
 import 'profile_photo_picker.dart';
 import 'settings_screen.dart';
-import 'wallet_payments_screen.dart';
 import '../../l10n/tr.dart';
 
 void _confirmLogout(BuildContext context) async {
@@ -41,10 +38,15 @@ void _confirmLogout(BuildContext context) async {
     ),
   );
   if (ok == true && context.mounted) {
+    // Actually signs out: revokes the token on the server and drops the
+    // session to a guest. It used to only show a "(demo)" message, leaving
+    // the customer signed in.
+    final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).popUntil((route) => route.isFirst);
-    ScaffoldMessenger.of(context).showSnackBar(
+    await CustomerServices.instance.session.logout();
+    messenger.showSnackBar(
       SnackBar(
-        content: Text(tr('Logged out (demo) — onboarding flow would restart here')),
+        content: Text(tr('You are signed out.')),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -154,48 +156,7 @@ class AccountProfileScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(height: TastySpacing.stackMd),
-                ListenableBuilder(
-                  listenable: CartController.instance,
-                  builder: (ctx, _) {
-                    final cart = CartController.instance;
-                    String fmt(int n) {
-                      final s = n.toString();
-                      final buf = StringBuffer();
-                      for (int i = 0; i < s.length; i++) {
-                        if (i > 0 && (s.length - i) % 3 == 0) buf.write(' ');
-                        buf.write(s[i]);
-                      }
-                      return buf.toString();
-                    }
-
-                    return Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        // Three fixed-width stats do not fit a 320px card at
-                        // a large text scale; let each take a third.
-                        Expanded(
-                          child: _Stat(
-                            value: '${cart.pastOrders.length}',
-                            label: tr('Orders'),
-                          ),
-                        ),
-                        Expanded(
-                          child: _Stat(
-                            value: fmt(cart.loyaltyPoints),
-                            label: tr('Points'),
-                          ),
-                        ),
-                        Expanded(
-                          child: _Stat(
-                            value: '${cart.favoriteCount}',
-                            label: tr('Favorites'),
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
+                const _AccountStats(),
               ],
             ),
           ),
@@ -206,18 +167,26 @@ class AccountProfileScreen extends StatelessWidget {
               title: tr('Personal information'),
               onTap: () => _push(context, const EditProfileScreen()),
             ),
-            _Tile(
-              icon: Icons.location_on_outlined,
-              title: tr('Saved addresses'),
-              value: '3',
-              onTap: () => _push(context, const DeliveryAddressSetupScreen()),
+            // The customer's own saved addresses, counted from the session.
+            ListenableBuilder(
+              listenable: AppState.instance,
+              builder: (context, _) {
+                final count = AppState.instance.isAuthenticated
+                    ? AppState.instance.addresses.length
+                    : 0;
+                return _Tile(
+                  icon: Icons.location_on_outlined,
+                  title: tr('Saved addresses'),
+                  value: count > 0 ? '$count' : null,
+                  onTap: () =>
+                      _push(context, const DeliveryAddressSetupScreen()),
+                );
+              },
             ),
-            _Tile(
-              icon: Icons.account_balance_wallet_outlined,
-              title: tr('Payment methods'),
-              value: 'Orange Money',
-              onTap: () => _push(context, const WalletPaymentsScreen()),
-            ),
+            // No "Payment methods" / wallet entry: the API has no wallet and
+            // no saved payment methods, so that screen could only show an
+            // invented balance and invented cards. The network is chosen at
+            // checkout.
           ]),
           _Group('ACTIVITY', [
             _Tile(
@@ -225,21 +194,12 @@ class AccountProfileScreen extends StatelessWidget {
               title: tr('Order history'),
               onTap: () => _push(context, const CustomerOrderHistoryScreen()),
             ),
-            _Tile(
-              icon: Icons.favorite_border,
-              title: tr('My favorites'),
-              onTap: () => _push(context, const MyFavoritesScreen()),
-            ),
-            _Tile(
-              icon: Icons.local_offer_outlined,
-              title: tr('Promotions'),
-              value: tr('3 active'),
-              onTap: () => _push(context, const CouponWalletScreen()),
-            ),
+            // No "My favorites" or "Promotions": the API has neither, and both
+            // screens were fixed lists - the same favourites and the same
+            // promo codes for every customer, codes the server never applies.
             _Tile(
               icon: Icons.workspace_premium_outlined,
               title: tr('Loyalty & Rewards'),
-              value: tr('Gold'),
               onTap: () => _push(context, const CustomerRewardsScreen()),
             ),
             _Tile(
@@ -383,6 +343,68 @@ class _Tile extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The signed-in customer's numbers, each from the backend: how many orders
+/// they have placed (order history) and their points (`GET /customer/loyalty`).
+/// A number the backend has not given is left out rather than shown as a
+/// guess, and a guest sees none.
+class _AccountStats extends StatefulWidget {
+  const _AccountStats();
+
+  @override
+  State<_AccountStats> createState() => _AccountStatsState();
+}
+
+class _AccountStatsState extends State<_AccountStats> {
+  @override
+  void initState() {
+    super.initState();
+    final orders = CustomerServices.instance.orders;
+    if (AppState.instance.isAuthenticated &&
+        orders.total == null &&
+        !orders.isLoading) {
+      orders.load();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        AppState.instance,
+        CustomerServices.instance.orders,
+      ]),
+      builder: (context, _) {
+        if (!AppState.instance.isAuthenticated) return const SizedBox.shrink();
+        final orderCount = CustomerServices.instance.orders.total;
+        final points = AppState.instance.session?.loyaltyBalance?.points;
+        if (orderCount == null && points == null) {
+          return const SizedBox.shrink();
+        }
+        return Padding(
+          padding: const EdgeInsets.only(top: TastySpacing.stackMd),
+          child: Row(
+            key: const Key('account-stats'),
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              if (orderCount != null)
+                Expanded(
+                  child: _Stat(value: '$orderCount', label: tr('Orders')),
+                ),
+              if (points != null)
+                Expanded(
+                  child: _Stat(
+                    value: formatFc(points).replaceAll(' FC', ''),
+                    label: tr('Points'),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

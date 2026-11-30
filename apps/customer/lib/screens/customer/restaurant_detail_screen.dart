@@ -11,6 +11,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
 import '../../features/session/customer_services.dart';
 import '../../models/menu_item.dart';
 import '../../models/restaurant.dart';
+import '../../state/app_state.dart';
 import '../../state/cart_controller.dart';
 import 'cart_screen.dart';
 import 'customize_order_screen.dart';
@@ -183,8 +184,11 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                                 Text(_r.name, style: text.titleLarge),
                                 const SizedBox(height: 4),
                                 Text(
-                                  '${_r.cuisine} · ${_r.district} · '
-                                  '${_r.priceLevel}',
+                                  [
+                                    _r.cuisine,
+                                    _r.district,
+                                    _r.priceLevel,
+                                  ].where((p) => p.isNotEmpty).join(' · '),
                                   style: text.bodyMedium?.copyWith(
                                     color: scheme.onSurfaceVariant,
                                   ),
@@ -211,18 +215,9 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                             label: _r.etaRange,
                             sub: '',
                           ),
-                          _StatPill(
-                            icon: Icons.account_balance_wallet_outlined,
-                            label: tr('\${amount} fee', {'amount': _r.deliveryFee.toStringAsFixed(2)}),
-                            sub: '',
-                          ),
-                          _StatPill(
-                            icon: Icons.delivery_dining,
-                            label:
-                                tr('Free delivery over \${amount}', {'amount': _r.freeDeliveryMinimum.toStringAsFixed(0)}),
-                            sub: '',
-                            highlight: true,
-                          ),
+                          // No delivery-fee or free-delivery pill: the
+                          // discovery API returns neither, and the fee is
+                          // priced by the server at checkout.
                         ],
                       ),
                     ],
@@ -345,7 +340,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                             transitionBuilder: (c, a) =>
                                 FadeTransition(opacity: a, child: c),
                             child: Text(
-                              '\$${cart.subtotal.toStringAsFixed(2)}',
+                              formatFc(cart.subtotal.round()),
                               key: ValueKey(cart.subtotal),
                               style: text.titleSmall?.copyWith(
                                 color: empty ? scheme.onSurface : Colors.white,
@@ -757,6 +752,9 @@ class _CategoryBarState extends State<_CategoryBar> {
   }
 }
 
+/// Reviews, of which there are none to show: the API has no reviews, and
+/// named reviewers with quotes would be invented people saying invented
+/// things.
 class _ReviewsList extends StatelessWidget {
   const _ReviewsList({required this.restaurant});
   final Restaurant restaurant;
@@ -764,25 +762,6 @@ class _ReviewsList extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final reviews = const [
-      (
-        'Merveille K.',
-        5,
-        'Le poulet moambe est exceptionnel — livré chaud en 18 min!',
-      ),
-      (
-        'Paul-Henri',
-        4,
-        'Solid portions. Sauce was rich. Could use more spice.',
-      ),
-      (
-        'Aïcha M.',
-        5,
-        'My go-to for Friday family dinners. Shawarma is always perfect.',
-      ),
-      ('David R.', 5, 'Driver was professional and food arrived bien chaud.'),
-      ('Sandrine T.', 4, 'Great food. Wish bissap came in a bigger bottle.'),
-    ];
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         TastySpacing.marginPage,
@@ -791,85 +770,14 @@ class _ReviewsList extends StatelessWidget {
         140,
       ),
       children: [
-        Container(
-          padding: const EdgeInsets.all(TastySpacing.gutterCard),
-          decoration: BoxDecoration(
-            color: scheme.surfaceContainerLowest,
-            borderRadius: TastyRadii.xlRadius,
-            boxShadow: TastyShadows.ambient,
-          ),
-          child: Row(
-            children: [
-              Text(
-                '${restaurant.rating}',
-                style: text.displaySmall?.copyWith(color: scheme.primary),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: List.generate(5, (i) {
-                        final filled = i < restaurant.rating.round();
-                        return Icon(
-                          filled
-                              ? Icons.star_rounded
-                              : Icons.star_border_rounded,
-                          color: scheme.primary,
-                          size: 18,
-                        );
-                      }),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      tr('{reviewCount} reviews · last 30 days', {'reviewCount': restaurant.reviewCount}),
-                      style: text.labelMedium,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+        Icon(Icons.reviews_outlined, size: 40, color: scheme.onSurfaceVariant),
+        const SizedBox(height: TastySpacing.stackSm),
+        Text(
+          tr('No reviews yet'),
+          key: const Key('restaurant-no-reviews'),
+          textAlign: TextAlign.center,
+          style: text.titleMedium,
         ),
-        const SizedBox(height: TastySpacing.gutterCard),
-        for (final r in reviews)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Container(
-              padding: const EdgeInsets.all(TastySpacing.stackMd),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerLowest,
-                borderRadius: TastyRadii.lgRadius,
-                boxShadow: TastyShadows.ambient,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Text(r.$1, style: text.titleSmall),
-                      const Spacer(),
-                      Row(
-                        children: List.generate(5, (i) {
-                          final filled = i < r.$2;
-                          return Icon(
-                            filled
-                                ? Icons.star_rounded
-                                : Icons.star_border_rounded,
-                            color: scheme.primary,
-                            size: 14,
-                          );
-                        }),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Text(r.$3, style: text.bodyMedium),
-                ],
-              ),
-            ),
-          ),
       ],
     );
   }
@@ -894,24 +802,9 @@ class _InfoPanel extends StatelessWidget {
           body: tr('{district}, Kinshasa', {'district': restaurant.district}),
         ),
         _InfoTile(
-          icon: Icons.access_time,
-          title: tr('Opening hours'),
-          body: tr('Mon–Sun · 11:00 – 23:00\nLast order 22:30'),
-        ),
-        _InfoTile(
-          icon: Icons.call_outlined,
-          title: tr('Contact'),
-          body: '+243 89 *** **${restaurant.id.hashCode.abs() % 100}',
-        ),
-        _InfoTile(
           icon: Icons.local_dining,
           title: tr('Cuisine'),
           body: restaurant.cuisine,
-        ),
-        _InfoTile(
-          icon: Icons.health_and_safety,
-          title: tr('Health & hygiene'),
-          body: tr('Audited 12 days ago · Grade A'),
         ),
       ],
     );
@@ -975,27 +868,18 @@ class _StatPill extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.sub,
-    this.highlight = false,
   });
   final IconData icon;
   final String label;
   final String sub;
 
-  /// When true the pill uses the success (green) palette — used for the
-  /// "free delivery" perk so it reads as a benefit, not a neutral stat.
-  final bool highlight;
-
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final bg = highlight
-        ? TastyColors.successContainer
-        : scheme.surfaceContainerLow;
-    final fg = highlight ? TastyColors.onSuccessContainer : scheme.primary;
-    final labelColor = highlight
-        ? TastyColors.onSuccessContainer
-        : scheme.onSurface;
+    final bg = scheme.surfaceContainerLow;
+    final fg = scheme.primary;
+    final labelColor = scheme.onSurface;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(color: bg, borderRadius: TastyRadii.fullRadius),
@@ -1129,7 +1013,7 @@ class _MenuItemTile extends StatelessWidget {
                         ),
                         const SizedBox(height: TastySpacing.stackMd),
                         Text(
-                          '\$${item.price.toStringAsFixed(2)}',
+                          formatFc(item.price.round()),
                           style: text.titleSmall?.copyWith(
                             color: scheme.primary,
                             fontWeight: FontWeight.w700,

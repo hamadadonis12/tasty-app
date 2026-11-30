@@ -53,9 +53,7 @@ class ImmersiveHomeScreen extends StatelessWidget {
           SliverToBoxAdapter(
             child: _CinematicHero(
               onEtaTap: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const LiveTrackingScreen(),
-                ),
+                MaterialPageRoute(builder: (_) => const LiveTrackingScreen()),
               ),
               onSearchTap: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const SmartSearchScreen()),
@@ -72,12 +70,11 @@ class ImmersiveHomeScreen extends StatelessWidget {
           SliverToBoxAdapter(
             child: _LoyaltyProgressCard(
               onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const CustomerRewardsScreen()),
+                MaterialPageRoute(
+                  builder: (_) => const CustomerRewardsScreen(),
+                ),
               ),
             ),
-          ),
-          const SliverToBoxAdapter(
-            child: SizedBox(height: TastySpacing.sectionGap),
           ),
           SliverToBoxAdapter(
             child: _FindMyCravingCard(
@@ -236,8 +233,8 @@ class _CinematicHero extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              TastyFoodImage(path: 
-                _bg,
+              TastyFoodImage(
+                path: _bg,
                 fit: BoxFit.cover,
                 errorBuilder: _imageFallback,
               ),
@@ -254,45 +251,54 @@ class _CinematicHero extends StatelessWidget {
                   ),
                 ),
               ),
-              // Live ETA pill, top-right
+              // Order pill, top-right - only while the customer has an order
+              // on its way. It used to read "15 min" for everybody, a guest
+              // included: an ETA for an order that did not exist.
               Positioned(
                 top: 16,
                 right: 16,
-                child: GestureDetector(
-                  onTap: onEtaTap,
-                  child: _GlassPanel(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 8,
-                    ),
-                    borderRadius: TastyRadii.fullRadius,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.pedal_bike,
-                          color: scheme.primaryContainer,
-                          size: 18,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          '15 min',
-                          style: text.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
+                child: ListenableBuilder(
+                  listenable: AppState.instance,
+                  builder: (context, _) =>
+                      AppState.instance.session?.activeOrder == null
+                      ? const SizedBox.shrink()
+                      : GestureDetector(
+                          key: const Key('home-active-order-pill'),
+                          onTap: onEtaTap,
+                          child: _GlassPanel(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                            borderRadius: TastyRadii.fullRadius,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.pedal_bike,
+                                  color: scheme.primaryContainer,
+                                  size: 18,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  tr('Track order'),
+                                  style: text.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Container(
+                                  width: 8,
+                                  height: 8,
+                                  decoration: BoxDecoration(
+                                    color: scheme.primaryContainer,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                        const SizedBox(width: 6),
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            color: scheme.primaryContainer,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
                 ),
               ),
               // Greeting + search at bottom
@@ -304,14 +310,26 @@ class _CinematicHero extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      'Good Evening, Merveille',
-                      style: text.titleLarge?.copyWith(color: Colors.white),
+                    // The signed-in customer's own first name, from the
+                    // session; a guest is greeted without one.
+                    ListenableBuilder(
+                      listenable: AppState.instance,
+                      builder: (context, _) => Text(
+                        homeGreeting(
+                          DateTime.now(),
+                          AppState.instance.isAuthenticated
+                              ? AppState.instance.firstName
+                              : '',
+                        ),
+                        style: text.titleLarge?.copyWith(color: Colors.white),
+                      ),
                     ),
                     if (!compact) ...[
                       const SizedBox(height: 6),
                       Text(
-                        tr('Discover the finest culinary experiences in Kinshasa tonight.'),
+                        tr(
+                          'Discover the finest culinary experiences in Kinshasa tonight.',
+                        ),
                         style: text.bodyMedium?.copyWith(
                           color: Colors.white.withValues(alpha: 0.9),
                         ),
@@ -457,8 +475,8 @@ class _PromoStories extends StatelessWidget {
                       child: SizedBox(
                         width: 72,
                         height: 72,
-                        child: TastyFoodImage(path: 
-                          p.image,
+                        child: TastyFoodImage(
+                          path: p.image,
                           fit: BoxFit.cover,
                           errorBuilder: _imageFallback,
                         ),
@@ -603,7 +621,12 @@ class _HomeFilterChips extends StatelessWidget {
   }
 }
 
-/// Gold-tier loyalty progress, reading live points from [CartController].
+/// The signed-in customer's points, as the backend counts them
+/// (`GET /customer/loyalty`, held on the session).
+///
+/// Nothing at all for a guest, or while the balance has not arrived: a tier
+/// and a points total shown to somebody without an account is a claim about
+/// an account they do not have. The API has no tiers, so none is shown.
 class _LoyaltyProgressCard extends StatelessWidget {
   const _LoyaltyProgressCard({required this.onTap});
   final VoidCallback onTap;
@@ -613,19 +636,22 @@ class _LoyaltyProgressCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     return ListenableBuilder(
-      listenable: CartController.instance,
+      listenable: AppState.instance,
       builder: (context, _) {
-        final cart = CartController.instance;
-        final pts = cart.loyaltyPoints;
-        final progress = (pts / CartController.loyaltyTierTarget).clamp(
-          0.0,
-          1.0,
-        );
+        final state = AppState.instance;
+        final balance = state.isAuthenticated
+            ? state.session?.loyaltyBalance
+            : null;
+        if (balance == null) return const SizedBox.shrink();
         return Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: TastySpacing.marginPage,
+          padding: const EdgeInsets.fromLTRB(
+            TastySpacing.marginPage,
+            0,
+            TastySpacing.marginPage,
+            TastySpacing.sectionGap,
           ),
           child: Material(
+            key: const Key('home-loyalty-card'),
             color: Colors.transparent,
             borderRadius: TastyRadii.xlRadius,
             child: InkWell(
@@ -647,8 +673,8 @@ class _LoyaltyProgressCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Tier and points move onto separate lines rather than
-                    // being clipped to "Go…" / "12…" at a large text scale.
+                    // Label and points move onto separate lines rather than
+                    // being clipped at a large text scale.
                     LayoutBuilder(
                       builder: (context, tier) {
                         final compact = isCompactLayout(
@@ -666,14 +692,14 @@ class _LoyaltyProgressCard extends StatelessWidget {
                             const SizedBox(width: 8),
                             Flexible(
                               child: Text(
-                                tr('Gold member'),
+                                tr('TastyLife member'),
                                 style: text.titleSmall,
                               ),
                             ),
                           ],
                         );
                         final points = Text(
-                          tr('{pts} pts', {'pts': pts}),
+                          tr('{pts} pts', {'pts': balance.points}),
                           style: text.titleSmall?.copyWith(
                             color: scheme.primary,
                           ),
@@ -682,7 +708,11 @@ class _LoyaltyProgressCard extends StatelessWidget {
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
-                            children: [label, const SizedBox(height: 2), points],
+                            children: [
+                              label,
+                              const SizedBox(height: 2),
+                              points,
+                            ],
                           );
                         }
                         return Row(
@@ -695,19 +725,11 @@ class _LoyaltyProgressCard extends StatelessWidget {
                         );
                       },
                     ),
-                    const SizedBox(height: 10),
-                    ClipRRect(
-                      borderRadius: TastyRadii.fullRadius,
-                      child: LinearProgressIndicator(
-                        value: progress,
-                        minHeight: 6,
-                        backgroundColor: scheme.surfaceContainerHigh,
-                        valueColor: AlwaysStoppedAnimation(scheme.primary),
-                      ),
-                    ),
                     const SizedBox(height: 8),
                     Text(
-                      tr('{pointsToNextTier} points to Platinum', {'pointsToNextTier': cart.pointsToNextTier}),
+                      tr('Worth {valueCentimes} off your next order', {
+                        'valueCentimes': formatFc(balance.valueCentimes ~/ 100),
+                      }),
                       style: text.labelMedium?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
@@ -896,8 +918,10 @@ class _RestaurantWideCard extends StatelessWidget {
                                 color: scheme.primary,
                               ),
                               const SizedBox(width: 4),
-                              Text('${restaurant.rating}',
-                                  style: text.labelMedium),
+                              Text(
+                                '${restaurant.rating}',
+                                style: text.labelMedium,
+                              ),
                               const SizedBox(width: TastySpacing.stackSm),
                               Flexible(
                                 child: Text(
@@ -960,10 +984,11 @@ class _RestaurantRow extends StatelessWidget {
           ),
           padding: const EdgeInsets.all(10),
           child: LayoutBuilder(
-            builder: (context, constraints) => isCompactLayout(
-              context,
-              constraints.maxWidth + TastySpacing.marginPage * 2,
-            )
+            builder: (context, constraints) =>
+                isCompactLayout(
+                  context,
+                  constraints.maxWidth + TastySpacing.marginPage * 2,
+                )
                 ? _stacked(context, scheme, text)
                 : _sideBySide(context, scheme, text),
           ),
@@ -993,11 +1018,7 @@ class _RestaurantRow extends StatelessWidget {
   );
 
   /// Photo | details | logo + price. The usual phone layout.
-  Widget _sideBySide(
-    BuildContext context,
-    ColorScheme scheme,
-    TextTheme text,
-  ) {
+  Widget _sideBySide(BuildContext context, ColorScheme scheme, TextTheme text) {
     return Row(
       children: [
         // The storefront leads with its own logo rather than a dish photo:
@@ -1017,9 +1038,7 @@ class _RestaurantRow extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 '${restaurant.cuisine} · ${restaurant.district}',
-                style: text.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
+                style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
               ),
               const SizedBox(height: 6),
               _stats(scheme, text),
@@ -1058,9 +1077,7 @@ class _RestaurantRow extends StatelessWidget {
             const SizedBox(width: 12),
             // Full width beside the mark, so the name is never broken
             // mid-word at a large text scale.
-            Expanded(
-              child: Text(restaurant.name, style: text.titleSmall),
-            ),
+            Expanded(child: Text(restaurant.name, style: text.titleSmall)),
           ],
         ),
         const SizedBox(height: 6),
@@ -1076,9 +1093,7 @@ class _RestaurantRow extends StatelessWidget {
             const SizedBox(width: TastySpacing.stackSm),
             Text(
               restaurant.priceLevel,
-              style: text.labelMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
+              style: text.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ],
         ),
@@ -1094,7 +1109,8 @@ class _TrendingRail extends StatelessWidget {
   ///
   /// Built from the backend's answer rather than a bundled list: a rail of
   /// restaurants that do not deliver to somebody is worse than an empty one.
-  List<Restaurant> get _restaurants => CustomerServices.instance.catalogue.restaurants;
+  List<Restaurant> get _restaurants =>
+      CustomerServices.instance.catalogue.restaurants;
 
   @override
   Widget build(BuildContext context) {
@@ -1248,8 +1264,8 @@ class _RestaurantCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  TastyFoodImage(path: 
-                    image,
+                  TastyFoodImage(
+                    path: image,
                     fit: BoxFit.cover,
                     errorBuilder: _imageFallback,
                   ),
@@ -1279,8 +1295,12 @@ class _RestaurantCard extends StatelessWidget {
                                 SnackBar(
                                   content: Text(
                                     fav
-                                        ? tr('Removed {name} from favourites', {'name': name})
-                                        : tr('Added {name} to favourites', {'name': name}),
+                                        ? tr('Removed {name} from favourites', {
+                                            'name': name,
+                                          })
+                                        : tr('Added {name} to favourites', {
+                                            'name': name,
+                                          }),
                                   ),
                                   behavior: SnackBarBehavior.floating,
                                   duration: const Duration(seconds: 2),
@@ -1432,7 +1452,8 @@ class _OrderAgainRow extends StatelessWidget {
 
                 Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) => RestaurantDetailScreen(restaurant: nearby.first),
+                    builder: (_) =>
+                        RestaurantDetailScreen(restaurant: nearby.first),
                   ),
                 );
               },
@@ -1583,8 +1604,8 @@ class _EditorialBanner extends StatelessWidget {
                   child: SizedBox(
                     width: 110,
                     height: 110,
-                    child: TastyFoodImage(path: 
-                      'assets/restaurants/cheese-burger-ek.jpg',
+                    child: TastyFoodImage(
+                      path: 'assets/restaurants/cheese-burger-ek.jpg',
                       fit: BoxFit.cover,
                       errorBuilder: _imageFallback,
                     ),
@@ -1613,7 +1634,9 @@ class _EditorialBanner extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          tr("Weekly editorial guide to Kinshasa's living kitchens."),
+                          tr(
+                            "Weekly editorial guide to Kinshasa's living kitchens.",
+                          ),
                           style: text.bodySmall?.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),
@@ -1710,4 +1733,23 @@ class _LuxeBanner extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The home hero's greeting for the time of day, with [firstName] when there
+/// is one. A guest has no name, so is greeted without one rather than by
+/// somebody else's.
+@visibleForTesting
+String homeGreeting(DateTime now, String firstName) {
+  // Late-night orders (before 5) are still the evening, not the morning.
+  final greeting = now.hour < 5
+      ? tr('Good evening')
+      : now.hour < 12
+      ? tr('Good morning')
+      : now.hour < 18
+      ? tr('Good afternoon')
+      : tr('Good evening');
+  final name = firstName.trim();
+  return name.isEmpty
+      ? greeting
+      : tr('{greeting}, {name}', {'greeting': greeting, 'name': name});
 }

@@ -43,7 +43,9 @@ class CatalogueAssembler {
       rating: local?.rating ?? 0,
       reviewCount: local?.reviewCount ?? 0,
       tags: local?.tags ?? const [],
-      priceLevel: local?.priceLevel ?? '',
+      // No price tier: the API has none, and the bundled "$" / "$$" marks
+      // read as US dollars in a franc market.
+      priceLevel: '',
 
       // The backend's estimate when it gave one; the delivery fee is quoted
       // at checkout and deliberately not guessed here.

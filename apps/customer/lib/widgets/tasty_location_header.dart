@@ -4,14 +4,16 @@ import 'package:flutter/services.dart';
 
 import '../screens/customer/cart_screen.dart';
 import '../screens/customer/delivery_address_setup_screen.dart';
-import '../screens/customer/wallet_payments_screen.dart';
 import '../state/app_state.dart';
 import '../state/cart_controller.dart';
 import 'tasty_density.dart';
 import '../l10n/tr.dart';
 
 /// Toters-style app header: a tinted bar with the active delivery location on
-/// the left and quick access to the cart and wallet on the right.
+/// the left and quick access to the cart on the right.
+///
+/// There is no wallet chip. The API has no wallet, so any balance shown here
+/// would be invented money - for a guest and a customer alike.
 ///
 /// Replaces the old home top bar (avatar + wordmark + cart + bell). It pulls
 /// the address from [AppState] and the cart count from [CartController], so it
@@ -19,11 +21,10 @@ import '../l10n/tr.dart';
 /// the top inset itself), so hosts should NOT wrap it in a top `SafeArea`.
 ///
 /// Two layouts:
-/// * **roomy** — one row: location left, cart + labelled wallet balance right.
+/// * **roomy** — one row: location left, labelled cart right.
 /// * **compact** (narrow bar, or a large text scale) — the place name gets a
 ///   full-width row of its own so it is never abbreviated, with the address
-///   and icon-only actions beneath it. The balance is not squeezed into a
-///   couple of characters; it is read on the Wallet screen instead.
+///   and an icon-only cart beneath it.
 class TastyLocationHeader extends StatelessWidget {
   const TastyLocationHeader({super.key});
 
@@ -43,13 +44,6 @@ class TastyLocationHeader extends StatelessWidget {
     Navigator.of(
       context,
     ).push(MaterialPageRoute(builder: (_) => const CartScreen()));
-  }
-
-  void _openWallet(BuildContext context) {
-    HapticFeedback.selectionClick();
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute(builder: (_) => const WalletPaymentsScreen()));
   }
 
   @override
@@ -106,7 +100,6 @@ class TastyLocationHeader extends StatelessWidget {
           child: _Actions(
             compact: false,
             onCart: () => _openCart(context),
-            onWallet: () => _openWallet(context),
           ),
         ),
       ],
@@ -139,8 +132,7 @@ class TastyLocationHeader extends StatelessWidget {
             _Actions(
               compact: true,
               onCart: () => _openCart(context),
-              onWallet: () => _openWallet(context),
-            ),
+              ),
           ],
         ),
       ],
@@ -216,29 +208,20 @@ class _AddressLine extends StatelessWidget {
   }
 }
 
-/// Cart then wallet, as a compact group. Both are at least 44x44 and carry
-/// their own semantic labels, so the icon-only form loses nothing for a
-/// screen-reader user.
+/// The header's actions: the cart, at least 44x44 and carrying its own
+/// semantic label, so the icon-only form loses nothing for a screen-reader
+/// user.
 class _Actions extends StatelessWidget {
-  const _Actions({
-    required this.compact,
-    required this.onCart,
-    required this.onWallet,
-  });
+  const _Actions({required this.compact, required this.onCart});
 
   final bool compact;
   final VoidCallback onCart;
-  final VoidCallback onWallet;
 
   @override
   Widget build(BuildContext context) {
     return Row(
       mainAxisSize: MainAxisSize.min,
-      children: [
-        _CartsButton(showLabel: !compact, onTap: onCart),
-        const SizedBox(width: TastySpacing.stackSm),
-        Flexible(child: _WalletPill(showBalance: !compact, onTap: onWallet)),
-      ],
+      children: [_CartsButton(showLabel: !compact, onTap: onCart)],
     );
   }
 }
@@ -343,85 +326,5 @@ class _CartsButton extends StatelessWidget {
         );
       },
     );
-  }
-}
-
-class _WalletPill extends StatelessWidget {
-  const _WalletPill({required this.onTap, this.showBalance = true});
-  final VoidCallback onTap;
-
-  /// Whether the balance is shown beside the icon. In the compact layout it
-  /// is not: there is only room for two or three characters, and a balance
-  /// truncated to "4…" is worse than no balance at all. It is read in full on
-  /// the Wallet screen this opens.
-  final bool showBalance;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    return ListenableBuilder(
-      listenable: AppState.instance,
-      builder: (context, _) {
-        final balance = AppState.instance.balanceFc;
-        return Semantics(
-          button: true,
-          label: showBalance
-              ? tr('Wallet and points, balance {formatFc}', {'formatFc': formatFc(balance)})
-              : tr('Wallet and points'),
-          child: Material(
-            color: scheme.surfaceContainerLowest,
-            borderRadius: TastyRadii.lgRadius,
-            child: InkWell(
-              borderRadius: TastyRadii.lgRadius,
-              onTap: onTap,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: showBalance ? 12 : 8,
-                    vertical: 10,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (showBalance) ...[
-                        Flexible(
-                          child: Text(
-                            _compactFc(balance),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: text.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                      ],
-                      Icon(
-                        Icons.account_balance_wallet_outlined,
-                        color: scheme.onSurface,
-                        size: 20,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  /// Compact Franc balance for the pill: `45 800` → `45.8k`, `1 200 000` → `1.2M`.
-  static String _compactFc(int fc) {
-    if (fc >= 1000000) {
-      return '${(fc / 1000000).toStringAsFixed(fc % 1000000 == 0 ? 0 : 1)}M';
-    }
-    if (fc >= 1000) {
-      return '${(fc / 1000).toStringAsFixed(fc % 1000 == 0 ? 0 : 1)}k';
-    }
-    return '$fc';
   }
 }

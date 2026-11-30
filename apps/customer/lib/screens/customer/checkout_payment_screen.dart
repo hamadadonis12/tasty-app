@@ -9,12 +9,12 @@ import '../../state/app_state.dart';
 import 'package:flutter/services.dart';
 
 import '../../features/auth/auth_gate.dart';
+import '../../domain/models/order_models.dart';
 import '../../features/checkout/checkout_controller.dart';
 import '../../features/session/customer_services.dart';
 import '../../features/tracking/live_tracking_screen.dart';
 import '../../state/cart_controller.dart';
 import 'cart_screen.dart';
-import 'coupon_wallet_screen.dart';
 import 'delivery_address_setup_screen.dart';
 import 'schedule_order_screen.dart';
 import '../../l10n/tr.dart';
@@ -22,8 +22,8 @@ import '../../l10n/tr.dart';
 /// `checkout_payment` — finalise the order.
 ///
 /// Delivery address card (with map preview + edit + instructions) →
-/// Delivery time (ASAP / Schedule) → Payment method (Orange Money,
-/// Airtel Money, Card, Cash on Delivery) → itemised summary → sticky
+/// Delivery time (ASAP / Schedule) → Payment method (M-Pesa, Orange Money,
+/// Airtel Money) → itemised summary → sticky
 /// Confirm Order CTA with the total embedded.
 class CheckoutPaymentScreen extends StatefulWidget {
   const CheckoutPaymentScreen({super.key});
@@ -35,7 +35,6 @@ class CheckoutPaymentScreen extends StatefulWidget {
 class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
   bool _asap = true;
   int _payment = 0;
-  double _tip = 0.0;
   bool _contactless = false;
 
   /// Placement state. [_placing] is the duplicate-tap guard: placing an order
@@ -44,24 +43,23 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
   String? _placeError;
   final _instructionsCtrl = TextEditingController();
 
-  static const _delivery = 2.00;
-  static const _service = 0.50;
-  static List<(String, double)> get _tipOptions => <(String, double)>[
-    (tr('No tip'), 0.0),
-    ('\$1', 1.0),
-    ('\$2', 2.0),
-    ('\$3', 3.0),
-    ('\$5', 5.0),
-  ];
+  /// Money on the server is integer centimes of CDF; shown as whole francs.
+  static String _fc(int centimes) => formatFc(centimes ~/ 100);
 
-  double get _subtotal => CartController.instance.subtotal;
-  double get _total =>
-      (_subtotal +
-              _delivery +
-              _service +
-              _tip -
-              CartController.instance.discount)
-          .clamp(0.0, double.infinity);
+  /// The server's price for this cart, once it has answered. Every amount on
+  /// this screen comes from here: there is no service fee, tip or local
+  /// discount on the server, so none is shown or added.
+  CartValidation? get _quote => _checkout.quote;
+
+  /// What the cart lines add up to before the server has answered. Cart
+  /// prices are francs as shown while browsing; never what is charged.
+  int get _localSubtotalCentimes =>
+      (CartController.instance.subtotal * 100).round();
+
+  /// Shown in place of an amount the server has not priced: an ellipsis while
+  /// it is being asked, a dash when it could not be.
+  String get _pending =>
+      _checkout.stage == CheckoutStage.failed ? '—' : '…';
 
   @override
   void initState() {
@@ -69,23 +67,25 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
     // If the user landed here directly (gallery preview), seed a couple of
     // line items so the summary isn't empty.
     CartController.instance.seedIfEmpty();
+    // Ask the server for the real price straight away - cart pricing is open
+    // to guests - so the totals shown are the totals charged.
+    _refreshQuote();
   }
 
+  void _refreshQuote() {
+    if (_placing) return;
+    _checkout.prepare();
+  }
+
+  /// The networks the payments API accepts (`PaymentMethod`: mpesa,
+  /// orange_money, airtel_money). No card and no cash: the API takes neither.
+  /// No account number is shown - the customer's number is asked for when a
+  /// payment is actually started, and inventing a masked one here would
+  /// suggest an account that was never linked.
   static const _methods = <_Method>[
-    _Method(
-      'Orange Money',
-      '+243 89 *** **45',
-      Icons.smartphone,
-      Color(0xFFFF8800),
-    ),
-    _Method(
-      'Airtel Money',
-      '+243 99 *** **12',
-      Icons.smartphone,
-      Color(0xFFE0282E),
-    ),
-    _Method('Card', 'Visa ending in 4242', Icons.credit_card, null),
-    _Method('Cash on Delivery', null, Icons.payments, null),
+    _Method('M-Pesa', null, Icons.smartphone, Color(0xFF00A650)),
+    _Method('Orange Money', null, Icons.smartphone, Color(0xFFFF8800)),
+    _Method('Airtel Money', null, Icons.smartphone, Color(0xFFE0282E)),
   ];
 
   @override
@@ -131,16 +131,28 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
       _placeError = null;
     });
 
+    // The note typed here goes with the order (the API's
+    // delivery_instructions); empty keeps the saved address's own note.
+    _checkout.setDeliveryInstructions(_instructionsCtrl.text);
+
     // Priced by the server, inside the transaction that will write the order.
     await _checkout.prepare();
 
     if (!mounted) return;
 
     if (_checkout.stage == CheckoutStage.needsReview) {
+      // The server says why - a closed branch, a required option not chosen -
+      // already in the customer's language. The generic sentence is only for
+      // a refusal that came without a reason.
+      final details = _checkout.changeDetails;
       setState(() {
         _placing = false;
         _placeError = _checkout.failure?.message ??
-            tr('Something in your order changed. Please review it and try again.');
+            (details.isEmpty
+                ? tr('Something in your order changed. Please review it and try again.')
+                : details.length == 1
+                    ? details.single
+                    : details.map((d) => '• $d').join('\n'));
       });
       return;
     }
@@ -263,31 +275,8 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
           ),
           const SizedBox(height: TastySpacing.sectionGap),
 
-          // Tip the driver
-          _SectionHeader(
-            icon: Icons.volunteer_activism,
-            label: tr('Tip Your Driver'),
-          ),
-          const SizedBox(height: TastySpacing.stackSm),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final (i, opt) in _tipOptions.indexed) ...[
-                  if (i > 0) const SizedBox(width: 8),
-                  _TipChip(
-                    label: opt.$1,
-                    selected: _tip == opt.$2,
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      setState(() => _tip = opt.$2);
-                    },
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: TastySpacing.sectionGap),
+          // No tip section: the order API has no tip field, so a tip chosen
+          // here would be shown in the total and never charged.
 
           // Contactless delivery
           // A ListTile paints its background and ink through its nearest
@@ -356,14 +345,17 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
               children: [
                 Row(
                   children: [
-                    Text(tr('Order Summary'), style: text.titleMedium),
-                    const Spacer(),
+                    Expanded(
+                      child: Text(tr('Order Summary'), style: text.titleMedium),
+                    ),
                     TextButton(
-                      onPressed: () {
+                      onPressed: () async {
                         HapticFeedback.selectionClick();
-                        Navigator.of(context).push(
+                        await Navigator.of(context).push(
                           MaterialPageRoute(builder: (_) => const CartScreen()),
                         );
+                        // The cart may have changed; price it again.
+                        if (mounted) _refreshQuote();
                       },
                       child: Text(tr('Edit')),
                     ),
@@ -371,46 +363,44 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                 ),
                 const Divider(height: 16),
                 ListenableBuilder(
-                  listenable: CartController.instance,
+                  listenable: Listenable.merge([
+                    CartController.instance,
+                    _checkout,
+                  ]),
                   builder: (_, _) {
+                    final quote = _quote;
                     final items = CartController.instance.items;
                     return Column(
                       children: [
-                        for (final it in items)
-                          _LineItem(
-                            qty: '${it.quantity}×',
-                            name: it.name,
-                            price: '\$${it.lineTotal.toStringAsFixed(2)}',
-                          ),
+                        // The server's priced lines once it has answered;
+                        // the cart's own lines until then.
+                        if (quote != null && quote.lines.isNotEmpty)
+                          for (final line in quote.lines)
+                            _LineItem(
+                              qty: '${line.quantity}×',
+                              name: line.name,
+                              price: _fc(line.lineTotalCentimes),
+                            )
+                        else
+                          for (final it in items)
+                            _LineItem(
+                              qty: '${it.quantity}×',
+                              name: it.name,
+                              price: _fc((it.lineTotal * 100).round()),
+                            ),
                         const Divider(height: 16),
                         _SummaryRow(
                           label: tr('Subtotal'),
-                          value: '\$${_subtotal.toStringAsFixed(2)}',
-                          sub: formatCdf(_subtotal),
+                          value: _fc(
+                            quote?.subtotalCentimes ?? _localSubtotalCentimes,
+                          ),
                         ),
                         _SummaryRow(
                           label: tr('Delivery Fee'),
-                          value: '\$${_delivery.toStringAsFixed(2)}',
-                          sub: formatCdf(_delivery),
+                          value: quote == null
+                              ? _pending
+                              : _fc(quote.deliveryFeeCentimes),
                         ),
-                        _SummaryRow(
-                          label: tr('Service Fee'),
-                          value: '\$${_service.toStringAsFixed(2)}',
-                          sub: formatCdf(_service),
-                        ),
-                        if (_tip > 0)
-                          _SummaryRow(
-                            label: tr('Driver Tip'),
-                            value: '\$${_tip.toStringAsFixed(2)}',
-                            sub: formatCdf(_tip),
-                          ),
-                        if (CartController.instance.discount > 0)
-                          _SummaryRow(
-                            label: tr('Loyalty Discount'),
-                            value:
-                                '-\$${CartController.instance.discount.toStringAsFixed(2)}',
-                            color: TastyColors.success,
-                          ),
                         const Divider(height: 16),
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.end,
@@ -418,70 +408,21 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                             Expanded(
                               child: Text(tr('Total'), style: text.titleLarge),
                             ),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(
-                                  '\$${_total.toStringAsFixed(2)}',
-                                  style: text.headlineSmall?.copyWith(
-                                    color: scheme.primary,
-                                  ),
-                                ),
-                                Text(
-                                  formatCdf(_total),
-                                  style: text.labelSmall?.copyWith(
-                                    color: scheme.onSurfaceVariant,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
-                                ),
-                              ],
+                            Text(
+                              quote == null ? _pending : _fc(quote.totalCentimes),
+                              key: const Key('checkout-total'),
+                              style: text.headlineSmall?.copyWith(
+                                color: scheme.primary,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
                             ),
                           ],
                         ),
                       ],
                     );
                   },
-                ),
-                const SizedBox(height: TastySpacing.stackSm),
-                // Promo code
-                InkWell(
-                  borderRadius: TastyRadii.smRadius,
-                  onTap: () {
-                    HapticFeedback.lightImpact();
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const CouponWalletScreen(),
-                      ),
-                    );
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.local_offer_outlined,
-                          color: scheme.primary,
-                          size: 18,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            tr('Apply promo code'),
-                            style: text.bodyMedium?.copyWith(
-                              color: scheme.primary,
-                            ),
-                          ),
-                        ),
-                        Icon(
-                          Icons.chevron_right,
-                          color: scheme.onSurfaceVariant,
-                          size: 18,
-                        ),
-                      ],
-                    ),
-                  ),
                 ),
               ],
             ),
@@ -533,7 +474,10 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : ListenableBuilder(
-                        listenable: CartController.instance,
+                        listenable: Listenable.merge([
+                          CartController.instance,
+                          _checkout,
+                        ]),
                         builder: (_, _) => Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
@@ -545,7 +489,11 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                             const SizedBox(width: 8),
                             Flexible(
                               child: Text(
-                                tr('Confirm Order  ·  \${amount}', {'amount': _total.toStringAsFixed(2)}),
+                                _quote == null
+                                    ? tr('Confirm Order')
+                                    : tr('Confirm Order  ·  {amount}', {
+                                        'amount': _fc(_quote!.totalCentimes),
+                                      }),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: text.titleSmall?.copyWith(
@@ -691,7 +639,7 @@ class _AddressCard extends StatelessWidget {
                           Icon(Icons.home, color: scheme.primary, size: 12),
                           const SizedBox(width: 4),
                           Text(
-                            'Home',
+                            AppState.instance.addressLabel,
                             style: text.labelSmall?.copyWith(
                               color: scheme.primary,
                               fontWeight: FontWeight.w700,
@@ -703,8 +651,9 @@ class _AddressCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 8),
+                // The chosen delivery point, as the session holds it. No
+                // fixed district line under it.
                 Text(AppState.instance.addressLine, style: text.titleSmall),
-                Text('Gombe, Kinshasa', style: text.bodyMedium),
                 const SizedBox(height: TastySpacing.stackMd),
                 Text(
                   tr('Delivery Instructions (Optional)'),
@@ -904,87 +853,20 @@ class _LineItem extends StatelessWidget {
 }
 
 class _SummaryRow extends StatelessWidget {
-  const _SummaryRow({
-    required this.label,
-    required this.value,
-    this.color,
-    this.sub,
-  });
+  const _SummaryRow({required this.label, required this.value});
   final String label;
   final String value;
-  final Color? color;
-
-  /// Optional secondary text (e.g. the CDF rendering of a USD amount).
-  final String? sub;
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    final style = color != null
-        ? text.bodyMedium?.copyWith(color: color, fontWeight: FontWeight.bold)
-        : text.bodyMedium;
+    final style = Theme.of(context).textTheme.bodyMedium;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Expanded(child: Text(label, style: style)),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(value, style: style),
-              if (sub != null)
-                Text(
-                  sub!,
-                  style: text.labelSmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-            ],
-          ),
+          Text(value, style: style),
         ],
-      ),
-    );
-  }
-}
-
-class _TipChip extends StatelessWidget {
-  const _TipChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    return Material(
-      color: selected ? scheme.primaryContainer : scheme.surfaceContainerLowest,
-      borderRadius: TastyRadii.fullRadius,
-      child: InkWell(
-        borderRadius: TastyRadii.fullRadius,
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-          decoration: BoxDecoration(
-            borderRadius: TastyRadii.fullRadius,
-            border: Border.all(
-              color: selected ? scheme.primary : scheme.outlineVariant,
-              width: selected ? 2 : 1,
-            ),
-          ),
-          child: Text(
-            label,
-            style: text.labelLarge?.copyWith(
-              color: selected ? scheme.onPrimaryContainer : scheme.onSurface,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
       ),
     );
   }

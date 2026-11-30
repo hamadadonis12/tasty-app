@@ -89,12 +89,6 @@ class _WalletPaymentsScreenState extends State<WalletPaymentsScreen> {
                       formatFc(s.balanceFc),
                       style: text.displaySmall?.copyWith(color: Colors.white),
                     ),
-                    Text(
-                      '≈ \$${s.balanceUsd.toStringAsFixed(2)}',
-                      style: text.bodyMedium?.copyWith(
-                        color: Colors.white.withValues(alpha: 0.8),
-                      ),
-                    ),
                     const SizedBox(height: TastySpacing.stackMd),
                     Row(
                       children: [

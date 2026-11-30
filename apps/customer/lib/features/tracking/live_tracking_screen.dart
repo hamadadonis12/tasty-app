@@ -242,8 +242,15 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     return markers;
   }
 
+  /// The confirmation shown after placing.
+  ///
+  /// It names the order and its current stage - the same label the status
+  /// card below shows, rebuilt on every tracking update. It used to say "is
+  /// with the restaurant" for ever, so once a driver had arrived the banner
+  /// and the card contradicted each other.
   Widget _placed(BuildContext context, CustomerOrder order) {
     final scheme = Theme.of(context).colorScheme;
+    final cancelled = _tracking.order?.status == 'cancelled';
 
     return Container(
       key: const Key('tracking-just-placed'),
@@ -255,13 +262,20 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
       ),
       child: Row(
         children: [
-          Icon(Icons.check_circle, color: scheme.onPrimaryContainer),
+          Icon(
+            cancelled ? Icons.cancel_outlined : Icons.check_circle,
+            color: scheme.onPrimaryContainer,
+          ),
           const SizedBox(width: TastySpacing.stackSm),
           Expanded(
             child: Text(
               // The backend's reference, which is the one the restaurant and
-              // the driver can both look up.
-              tr('Order {reference} is with the restaurant', {'reference': order.reference}),
+              // the driver can both look up, and the stage the card shows.
+              tr('Order {reference} · {status}', {
+                'reference': order.reference,
+                'status': _tracking.statusLabel,
+              }),
+              key: const Key('tracking-just-placed-text'),
               style: Theme.of(context)
                   .textTheme
                   .bodyMedium
