@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Orders;
 
+use App\Application\Customers\CatalogueCache;
 use App\Application\Realtime\EventBus;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\ErrorCode;
@@ -64,6 +65,12 @@ final class OrderStateMachine
                 'occurred_at' => now(),
             ]);
 
+            if ($to === OrderStatus::Cancelled) {
+                /** @var OrderStatus $previous cast by the model, see Order::casts() */
+                $previous = $from;
+                $this->returnStock($order, $previous);
+            }
+
             $this->events->orderChanged($order, $from->value, $to->value);
 
             // After the commit, by the event's own contract: a transition that
@@ -98,6 +105,52 @@ final class OrderStateMachine
         }
 
         return $this->transition($order, $to, $actor);
+    }
+
+    /**
+     * Put a cancelled order's portions back on its branch's shelf.
+     *
+     * Placement took them out of this branch's stock_count, and nothing else
+     * puts them back. Only before cooking starts: once the kitchen is
+     * preparing, the food is used whether or not it is delivered, so giving
+     * it back would leave the count higher than what is really on the shelf.
+     *
+     * Only the order's own branch is touched, and only rows that count stock
+     * (a null stock_count means the branch does not count that item). Runs
+     * inside the transition's transaction, so a cancellation that rolls back
+     * returns nothing.
+     */
+    private function returnStock(Order $order, OrderStatus $from): void
+    {
+        if (! in_array($from, [OrderStatus::Placed, OrderStatus::Accepted], true)) {
+            return;
+        }
+
+        $quantities = DB::table('order_items')
+            ->where('order_id', $order->id)
+            ->whereNotNull('menu_item_id')
+            ->groupBy('menu_item_id')
+            ->selectRaw('menu_item_id, sum(quantity) as quantity')
+            ->pluck('quantity', 'menu_item_id');
+
+        $returned = 0;
+
+        foreach ($quantities as $menuItemId => $quantity) {
+            $returned += DB::table('branch_menu_items')
+                ->where('branch_id', $order->branch_id)
+                ->where('menu_item_id', $menuItemId)
+                ->whereNotNull('stock_count')
+                ->update([
+                    'stock_count' => DB::raw('stock_count + '.(int) $quantity),
+                    'updated_at' => now(),
+                ]);
+        }
+
+        // A sold-out item may be orderable again; guests' cached menus must
+        // see that. After the commit, so a rolled-back cancel changes nothing.
+        if ($returned > 0) {
+            DB::afterCommit(fn () => app(CatalogueCache::class)->bump());
+        }
     }
 
     private function stampTimestamp(Order $order, OrderStatus $to, ?string $reason): void

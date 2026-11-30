@@ -14,6 +14,7 @@ use App\Jobs\SendOtpSms;
 use App\Models\OtpCode;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Issuing and checking one-time codes.
@@ -204,7 +205,7 @@ final class OtpService
                 ]];
             }
 
-            if (! Hash::check($submitted, $record->code_hash)) {
+            if (! $this->matches($submitted, $record, $phone)) {
                 $record->increment('attempts');
                 $record->refresh();
 
@@ -260,6 +261,30 @@ final class OtpService
             ->where('expires_at', '>', now())
             ->latest('id')
             ->first();
+    }
+
+    /**
+     * Whether the submitted code opens this record.
+     *
+     * In demo sign-in mode (config/otp.php) any code of the configured length
+     * does, because nobody could have received the real one. The mode only
+     * holds while no SMS provider is configured: a deployment that can send
+     * codes always checks them, so connecting a provider ends the demo
+     * behaviour without anyone having to remember the flag.
+     */
+    private function matches(string $submitted, OtpCode $record, PhoneNumber $phone): bool
+    {
+        if (config('otp.demo_accept_any_code') && ! $this->sms->isConfigured()) {
+            $accepted = preg_match('/^\d{'.(int) config('otp.length').'}$/', $submitted) === 1;
+
+            if ($accepted) {
+                Log::warning('Demo sign-in: code accepted without checking.', ['to' => $phone->masked()]);
+            }
+
+            return $accepted;
+        }
+
+        return Hash::check($submitted, $record->code_hash);
     }
 
     /**

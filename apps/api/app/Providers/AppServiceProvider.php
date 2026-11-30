@@ -161,7 +161,10 @@ class AppServiceProvider extends ServiceProvider
                 }
             }
 
-            if (app()->environment(['local', 'testing'])) {
+            // Demo sign-in (config/otp.php) has no way to deliver a code and
+            // does not need one; it is the one other place a code may go
+            // unsent without that being a fault.
+            if (app()->environment(['local', 'testing']) || config('otp.demo_accept_any_code')) {
                 return new LoggingSmsSender;
             }
 

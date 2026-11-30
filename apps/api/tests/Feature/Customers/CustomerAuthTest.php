@@ -8,6 +8,7 @@ use App\Application\Customers\CustomerAuthService;
 use App\Application\Customers\OtpService;
 use App\Domain\Customers\OtpPurpose;
 use App\Domain\Customers\PhoneNumber;
+use App\Domain\Providers\SmsSender;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Models\Customer;
 use App\Models\OtpCode;
@@ -16,6 +17,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -34,6 +36,13 @@ final class CustomerAuthTest extends TestCase
         config(['otp.expose_in_responses' => true]);
         $this->auth = app(CustomerAuthService::class);
         $this->otp = app(OtpService::class);
+    }
+
+    protected function tearDown(): void
+    {
+        // Several tests move the clock forward; none may leave it there.
+        Carbon::setTestNow();
+        parent::tearDown();
     }
 
     private function signupPayload(array $overrides = []): array
@@ -427,5 +436,99 @@ final class CustomerAuthTest extends TestCase
         $this->assertSame(1, $first['customer']->user->fresh()->tokens()->count());
 
         Carbon::setTestNow();
+    }
+
+    // --- Demo sign-in (no SMS provider) ----------------------------------------------
+
+    private function registered(): void
+    {
+        $begin = $this->auth->beginSignup($this->signupPayload());
+        $this->auth->verifySignup('+243850000001', $begin['code'], 'customer-app');
+        Carbon::setTestNow(now()->addMinutes(5));
+    }
+
+    private function wrongCodeFor(string $code): string
+    {
+        return $code === '123456' ? '654321' : '123456';
+    }
+
+    #[Test]
+    public function without_demo_mode_a_wrong_code_is_still_refused(): void
+    {
+        $this->registered();
+        $request = $this->auth->requestLoginCode('+243850000001');
+
+        $this->expectException(DomainException::class);
+        $this->auth->verifyLoginCode('+243850000001', $this->wrongCodeFor($request['code']), 'customer-app');
+    }
+
+    #[Test]
+    public function demo_mode_signs_in_with_any_six_digit_code(): void
+    {
+        config(['otp.demo_accept_any_code' => true]);
+        $this->registered();
+        $request = $this->auth->requestLoginCode('+243850000001');
+
+        $result = $this->auth->verifyLoginCode('+243850000001', $this->wrongCodeFor($request['code']), 'customer-app');
+
+        $this->assertSame('jerome@example.test', $result['customer']->email);
+        $this->assertNotEmpty($result['token']);
+        Carbon::setTestNow();
+    }
+
+    #[Test]
+    public function demo_mode_still_refuses_something_that_is_not_a_six_digit_code(): void
+    {
+        config(['otp.demo_accept_any_code' => true]);
+        $this->registered();
+        $this->auth->requestLoginCode('+243850000001');
+
+        $refused = 0;
+
+        foreach (['12345', '1234567', 'abcdef'] as $bad) {
+            try {
+                $this->auth->verifyLoginCode('+243850000001', $bad, 'customer-app');
+                $this->fail("[$bad] was accepted");
+            } catch (DomainException) {
+                $refused++;
+            }
+        }
+
+        $this->assertSame(3, $refused);
+        Carbon::setTestNow();
+    }
+
+    #[Test]
+    public function demo_mode_switches_itself_off_once_a_real_sms_provider_is_connected(): void
+    {
+        config(['otp.demo_accept_any_code' => true]);
+        $this->registered();
+
+        Queue::fake();
+        $this->app->instance(SmsSender::class, new class implements SmsSender
+        {
+            public function send(string $e164Phone, string $message): array
+            {
+                return ['delivered' => true, 'simulated' => false, 'provider' => 'test'];
+            }
+
+            public function isConfigured(): bool
+            {
+                return true;
+            }
+
+            public function name(): string
+            {
+                return 'test';
+            }
+        });
+        $this->app->forgetInstance(OtpService::class);
+        $this->app->forgetInstance(CustomerAuthService::class);
+        $auth = app(CustomerAuthService::class);
+
+        $request = $auth->requestLoginCode('+243850000001');
+
+        $this->expectException(DomainException::class);
+        $auth->verifyLoginCode('+243850000001', $this->wrongCodeFor($request['code']), 'customer-app');
     }
 }

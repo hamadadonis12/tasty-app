@@ -68,6 +68,19 @@ return [
     'offer_ttl_seconds' => (int) env('DISPATCH_OFFER_TTL_SECONDS', 45),
 
     /*
+     * A second chance after a missed offer.
+     *
+     * An offer that expires was missed, not refused - the phone was in a
+     * pocket, the rider was in traffic. Treating it like a decline meant that
+     * where only one driver was near, one missed buzz left the order waiting
+     * for an admin. The same driver is asked again once this long has passed
+     * since the miss, up to expired_retry_max_turns times in all. A decline is
+     * still final.
+     */
+    'expired_retry_after_seconds' => (int) env('DISPATCH_EXPIRED_RETRY_AFTER_SECONDS', 120),
+    'expired_retry_max_turns' => (int) env('DISPATCH_EXPIRED_RETRY_MAX_TURNS', 3),
+
+    /*
      * How many drivers are offered the same delivery at once.
      *
      * 1 is sequential best-first offering: the top-ranked driver gets first

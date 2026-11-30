@@ -5,10 +5,15 @@ declare(strict_types=1);
 namespace Tests\Feature\Orders;
 
 use App\Application\Orders\OrderStateMachine;
+use App\Domain\Menus\Availability;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Models\Branch;
+use App\Models\BranchMenuItem;
+use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\OrderEvent;
+use App\Models\OrderItem;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
@@ -214,5 +219,92 @@ final class OrderStateMachineTest extends TestCase
                 "{$status->value} dispatchability is wrong"
             );
         }
+    }
+
+    // --- Stock comes back on cancellation ---------------------------------------------
+
+    /**
+     * An order for 3 of a counted item at its own branch, with a second branch
+     * of the same restaurant counting the same item separately.
+     *
+     * @return array{0: Order, 1: BranchMenuItem, 2: BranchMenuItem}
+     */
+    private function orderTakingStock(int $left, int $ordered): array
+    {
+        $order = Order::factory()->create();
+        $item = MenuItem::factory()->create();
+        $otherBranch = Branch::factory()->create(['restaurant_id' => $order->branch->restaurant_id]);
+
+        $own = BranchMenuItem::create([
+            'branch_id' => $order->branch_id,
+            'menu_item_id' => $item->id,
+            'availability' => Availability::Available,
+            'stock_count' => $left,
+        ]);
+        $other = BranchMenuItem::create([
+            'branch_id' => $otherBranch->id,
+            'menu_item_id' => $item->id,
+            'availability' => Availability::Available,
+            'stock_count' => 40,
+        ]);
+
+        OrderItem::create([
+            'order_id' => $order->id,
+            'menu_item_id' => $item->id,
+            'name' => $item->name,
+            'unit_price_centimes' => $item->price_centimes,
+            'quantity' => $ordered,
+            'line_total_centimes' => $item->price_centimes * $ordered,
+        ]);
+
+        return [$order, $own, $other];
+    }
+
+    #[Test]
+    public function cancelling_before_cooking_returns_stock_to_the_orders_own_branch_only(): void
+    {
+        [$order, $own, $other] = $this->orderTakingStock(left: 0, ordered: 3);
+
+        $this->machine->transition($order, OrderStatus::Accepted);
+        $this->machine->transition($order->fresh(), OrderStatus::Cancelled, reason: 'Customer changed their mind');
+
+        $this->assertSame(3, $own->fresh()->stock_count);
+        // Same restaurant, different branch: its shelf is its own.
+        $this->assertSame(40, $other->fresh()->stock_count);
+    }
+
+    #[Test]
+    public function cancelling_after_cooking_started_keeps_the_stock_used(): void
+    {
+        [$order, $own] = $this->orderTakingStock(left: 2, ordered: 3);
+
+        $this->machine->transition($order, OrderStatus::Accepted);
+        $this->machine->transition($order->fresh(), OrderStatus::Preparing);
+        $this->machine->transition($order->fresh(), OrderStatus::Cancelled);
+
+        $this->assertSame(2, $own->fresh()->stock_count);
+    }
+
+    #[Test]
+    public function an_item_the_branch_does_not_count_stays_uncounted(): void
+    {
+        [$order, $own] = $this->orderTakingStock(left: 5, ordered: 2);
+        $own->update(['stock_count' => null]);
+
+        $this->machine->transition($order, OrderStatus::Cancelled);
+        $this->machine->transition($order->fresh(), OrderStatus::Cancelled);
+
+        $this->assertNull($own->fresh()->stock_count);
+    }
+
+    #[Test]
+    public function a_repeated_cancel_does_not_return_stock_twice(): void
+    {
+        [$order, $own] = $this->orderTakingStock(left: 1, ordered: 2);
+
+        $this->machine->transition($order, OrderStatus::Cancelled);
+        $this->machine->transition($order->fresh(), OrderStatus::Cancelled);
+
+        $this->assertSame(3, $own->fresh()->stock_count);
     }
 }

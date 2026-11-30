@@ -157,4 +157,71 @@ final class OfferSweeperTest extends TestCase
     {
         $this->assertSame(['expired' => 0, 'redispatched' => 0], $this->sweeper->sweep());
     }
+
+    // --- A missed offer is not a refusal --------------------------------------------
+
+    /** The only driver nearby, with an offer they let lapse a moment ago. */
+    private function missedBySoleDriver(): array
+    {
+        // Positions stay fresh while the clock is moved forward below.
+        config(['dispatch.location_ttl_seconds' => 3600]);
+
+        $driver = Driver::factory()->readyInGombe()->create();
+        $order = Order::factory()->ready()->create(['branch_id' => $this->branch->id]);
+        $delivery = app(DispatchService::class)->dispatch($order);
+        $delivery->offers()->sole()->forceFill(['expires_at' => now()->subSecond()])->save();
+        $this->sweeper->sweep();
+
+        return [$driver, $delivery];
+    }
+
+    #[Test]
+    public function the_only_driver_is_asked_again_after_a_missed_offer(): void
+    {
+        [$driver, $delivery] = $this->missedBySoleDriver();
+
+        // Straight after the miss: nobody to ask, so the order waits.
+        $this->assertSame(0, $delivery->offers()->where('status', 'offered')->count());
+
+        $this->travel(config('dispatch.expired_retry_after_seconds') + 5)->seconds();
+        $result = $this->sweeper->sweep();
+
+        $this->assertSame(1, $result['redispatched']);
+        $this->assertSame($driver->id, $delivery->offers()->where('status', 'offered')->sole()->driver_id);
+    }
+
+    #[Test]
+    public function a_driver_who_declined_is_not_asked_again(): void
+    {
+        [, $delivery] = $this->missedBySoleDriver();
+        $delivery->offers()->sole()->forceFill(['status' => 'declined'])->save();
+
+        $this->travel(config('dispatch.expired_retry_after_seconds') + 5)->seconds();
+        $this->sweeper->sweep();
+
+        $this->assertSame(0, $delivery->offers()->where('status', 'offered')->count());
+    }
+
+    #[Test]
+    public function a_driver_who_keeps_missing_is_eventually_left_to_the_admin(): void
+    {
+        [, $delivery] = $this->missedBySoleDriver();
+        $turns = (int) config('dispatch.expired_retry_max_turns');
+
+        for ($turn = 2; $turn <= $turns + 1; $turn++) {
+            $this->travel(config('dispatch.expired_retry_after_seconds') + 5)->seconds();
+            $this->sweeper->sweep();
+            $open = $delivery->offers()->where('status', 'offered')->first();
+
+            if ($turn <= $turns) {
+                $this->assertNotNull($open, "turn {$turn} should have been offered");
+                $open->forceFill(['expires_at' => now()->subSecond()])->save();
+                $this->sweeper->sweep();
+            } else {
+                $this->assertNull($open, 'offered beyond the limit');
+            }
+        }
+
+        $this->assertSame($turns, $delivery->offers()->where('status', 'expired')->count());
+    }
 }

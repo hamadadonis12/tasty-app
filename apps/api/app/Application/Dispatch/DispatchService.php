@@ -14,6 +14,7 @@ use App\Models\DispatchAttemptRejection;
 use App\Models\DispatchOffer;
 use App\Models\Driver;
 use App\Models\Order;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -160,14 +161,7 @@ final class DispatchService
     {
         $driver = $entry['driver'];
 
-        // Skip anyone who has already had their turn on this delivery, and
-        // anyone currently holding an open offer for it.
-        $alreadyInvolved = $delivery->offers()
-            ->where('driver_id', $driver->id)
-            ->whereIn('status', ['declined', 'expired', 'accepted', 'offered'])
-            ->exists();
-
-        if ($alreadyInvolved) {
+        if (! $this->mayBeOffered($delivery, $driver->id)) {
             return null;
         }
 
@@ -192,8 +186,43 @@ final class DispatchService
     }
 
     /**
-     * Re-offer after a decline or expiry, skipping anyone who has already had
-     * their turn.
+     * Whether this driver may be offered this delivery now.
+     *
+     * Never while they hold an open offer for it, never after they declined
+     * it (or took it). After a missed offer, yes - but only once the cooldown
+     * in config/dispatch.php has passed since the last miss, and only up to
+     * its limit of turns, so a phone that is switched off is not offered the
+     * same order for ever.
+     */
+    private function mayBeOffered(Delivery $delivery, int $driverId): bool
+    {
+        $offers = fn () => DispatchOffer::query()
+            ->where('delivery_id', $delivery->id)
+            ->where('driver_id', $driverId);
+
+        if ($offers()->whereIn('status', ['declined', 'accepted', 'offered'])->exists()) {
+            return false;
+        }
+
+        $missed = $offers()->where('status', 'expired')->count();
+
+        if ($missed === 0) {
+            return true;
+        }
+
+        if ($missed >= (int) config('dispatch.expired_retry_max_turns')) {
+            return false;
+        }
+
+        $lastMiss = $offers()->where('status', 'expired')->max('expires_at');
+
+        return $lastMiss !== null
+            && Carbon::parse($lastMiss)->lte(now()->subSeconds((int) config('dispatch.expired_retry_after_seconds')));
+    }
+
+    /**
+     * Re-offer after a decline or expiry: someone who has not had a turn, or
+     * someone whose missed offer has earned a second chance.
      */
     public function redispatch(Delivery $delivery): ?DispatchOffer
     {

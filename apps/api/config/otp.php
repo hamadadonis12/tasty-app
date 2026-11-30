@@ -50,4 +50,20 @@ return [
      * SMS provider and without a real handset.
      */
     'expose_in_responses' => (bool) env('OTP_EXPOSE_IN_RESPONSES', false),
+
+    /*
+     * Demo sign-in: any code of the right length is accepted.
+     *
+     * For a demonstration server with no SMS provider, where nobody can
+     * receive a code. A code is still requested and still expires, so the
+     * screens behave as they will in production; only the comparison is
+     * skipped. Every acceptance is logged as a warning.
+     *
+     * Off unless OTP_DEMO_ACCEPT_ANY_CODE=true is set, and ignored entirely
+     * once a real SMS provider is configured - a deployment that can send
+     * codes always checks them. Anyone who knows a customer's phone number can
+     * sign in as that customer while this is on: never on a server holding
+     * real customers.
+     */
+    'demo_accept_any_code' => (bool) env('OTP_DEMO_ACCEPT_ANY_CODE', false),
 ];
