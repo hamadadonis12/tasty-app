@@ -27,7 +27,6 @@ class ExploreCategoriesScreen extends StatelessWidget {
       'Burgers',
       'assets/restaurants/cheese-burger.jpg',
       tag: 'burger',
-      trending: true,
     ),
     _CategoryItem(
       'Shawarma',
@@ -38,7 +37,6 @@ class ExploreCategoriesScreen extends StatelessWidget {
       'Congolese',
       'assets/restaurants/shawarma-de-boeuf-sur-son-lit-de-riz.jpg',
       tag: 'congolese',
-      trending: true,
     ),
     _CategoryItem(
       'Pizza',
@@ -64,7 +62,6 @@ class ExploreCategoriesScreen extends StatelessWidget {
       'Late Night',
       'assets/restaurants/crepe-au-chocolat.jpg',
       tag: 'comfort',
-      trending: true,
     ),
   ];
 
@@ -109,7 +106,7 @@ class ExploreCategoriesScreen extends StatelessWidget {
                 runSpacing: TastySpacing.stackSm,
                 children: [
                   Text(
-                    tr('Browse 41 cuisines from Kinshasa & Brazzaville'),
+                    tr('Browse by cuisine'),
                     style: text.bodyMedium?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
@@ -220,32 +217,6 @@ class _CategoryRow extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        if (item.trending) ...[
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: scheme.primaryContainer.withValues(
-                                  alpha: 0.9,
-                                ),
-                                borderRadius: TastyRadii.fullRadius,
-                              ),
-                              child: Text(
-                                tr('Trending'),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: text.labelSmall?.copyWith(
-                                  color: scheme.onPrimaryContainer,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
                       ],
                     ),
                     const SizedBox(height: 2),
@@ -274,12 +245,10 @@ class _CategoryItem extends StatelessWidget {
     this.name,
     this.image, {
     required this.tag,
-    this.trending = false,
   });
   final String name;
   final String image;
   final String tag;
-  final bool trending;
 
   /// How many of the restaurants that deliver here serve this cuisine,
   /// counted from the catalogue rather than a fixed figure.
@@ -306,7 +275,6 @@ class _CategoryItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     return Material(
       color: Colors.transparent,
@@ -333,39 +301,8 @@ class _CategoryItem extends StatelessWidget {
                   ),
                 ),
               ),
-              if (trending)
-                Positioned(
-                  top: 12,
-                  left: 12,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: scheme.primaryContainer.withValues(alpha: 0.9),
-                      borderRadius: TastyRadii.fullRadius,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.local_fire_department,
-                          color: scheme.onPrimaryContainer,
-                          size: 14,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          tr('Trending'),
-                          style: text.labelSmall?.copyWith(
-                            color: scheme.onPrimaryContainer,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+              // No "Trending" badge: it was a fixed flag on three cuisines,
+              // not anything measured.
               Positioned(
                 left: 14,
                 right: 14,

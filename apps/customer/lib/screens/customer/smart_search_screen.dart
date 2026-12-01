@@ -191,20 +191,6 @@ class _SmartSearchScreenState extends State<SmartSearchScreen> {
 class _IdleState extends StatelessWidget {
   const _IdleState({required this.onChipTap});
   final ValueChanged<String> onChipTap;
-  static const _seededRecents = [
-    'Plateau mix shawarma',
-    'Shawarma',
-    'Pizza',
-    'Burger',
-    'Tacos glacés',
-  ];
-  static const _dietary = <(String, String)>[
-    ('Vegetarian', '🥬'),
-    ('Halal', '🌙'),
-    ('Gluten-free', '🌾'),
-    ('No peanuts', '🥜'),
-    ('Spicy', '🌶️'),
-  ];
   static const _moods = <(String, String)>[
     ('🌶️', 'Spicy'),
     ('🥗', 'Healthy'),
@@ -221,75 +207,34 @@ class _IdleState extends StatelessWidget {
     return ListenableBuilder(
       listenable: CartController.instance,
       builder: (context, _) {
-        final stored = CartController.instance.recentSearches;
-        final recents = stored.isEmpty ? _seededRecents : stored;
-        final activeFilters = CartController.instance.dietaryFilters;
+        // This device's own searches only - none invented for a new user.
+        final recents = CartController.instance.recentSearches;
         return ListView(
           padding: const EdgeInsets.all(TastySpacing.marginPage),
           children: [
-            // Dietary filters
-            Text(tr('Dietary preferences'), style: text.titleSmall),
-            const SizedBox(height: TastySpacing.stackSm),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final d in _dietary)
-                  FilterChip(
-                    label: Text('${d.$2} ${d.$1}'),
-                    selected: activeFilters.contains(d.$1),
-                    onSelected: (_) {
-                      HapticFeedback.selectionClick();
-                      CartController.instance.toggleDietary(d.$1);
-                    },
-                  ),
-              ],
-            ),
-            const SizedBox(height: TastySpacing.sectionGap),
-
+            // No dietary chips: the menu API carries no dietary data, so
+            // they filtered nothing.
             // Recent searches
-            Row(
-              children: [
-                Text(tr('Recent'), style: text.titleSmall),
-                const Spacer(),
-                if (stored.isNotEmpty)
-                  TextButton(
-                    onPressed: () {
-                      // Clearing is one-shot; we don't expose a clear method,
-                      // but tapping each chip pushes it forward, so the list
-                      // self-curates over time. This button is a visible
-                      // affordance even if it just shows a confirmation.
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            tr('Recent searches refresh as you search'),
-                          ),
-                          behavior: SnackBarBehavior.floating,
-                          duration: Duration(seconds: 2),
-                        ),
-                      );
-                    },
-                    child: Text(tr('Manage'), style: text.labelMedium),
-                  ),
-              ],
-            ),
-            const SizedBox(height: TastySpacing.stackSm),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final r in recents)
-                  ActionChip(
-                    label: Text(r),
-                    avatar: const Icon(Icons.history, size: 16),
-                    onPressed: () {
-                      HapticFeedback.selectionClick();
-                      onChipTap(r);
-                    },
-                  ),
-              ],
-            ),
-            const SizedBox(height: TastySpacing.sectionGap),
+            if (recents.isNotEmpty) ...[
+              Text(tr('Recent'), style: text.titleSmall),
+              const SizedBox(height: TastySpacing.stackSm),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final r in recents)
+                    ActionChip(
+                      label: Text(r),
+                      avatar: const Icon(Icons.history, size: 16),
+                      onPressed: () {
+                        HapticFeedback.selectionClick();
+                        onChipTap(r);
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: TastySpacing.sectionGap),
+            ],
             Text(tr('Search by mood'), style: text.titleSmall),
             const SizedBox(height: TastySpacing.stackMd),
             GridView.count(
@@ -428,7 +373,7 @@ class _ResultTile extends StatelessWidget {
                       size: 36,
                     ),
                     const SizedBox(height: 4),
-                    if (isRestaurant)
+                    if (isRestaurant && hit.restaurant.hasRating)
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -446,7 +391,7 @@ class _ResultTile extends StatelessWidget {
                           ),
                         ],
                       )
-                    else
+                    else if (!isRestaurant)
                       Text(
                         formatFc(hit.dish!.price.round()),
                         style: text.titleSmall?.copyWith(color: scheme.primary),

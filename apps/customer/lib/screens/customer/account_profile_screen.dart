@@ -9,7 +9,6 @@ import 'appearance_settings_screen.dart';
 import 'delivery_address_setup_screen.dart';
 import 'edit_profile_screen.dart';
 import 'help_support_screen.dart';
-import 'kinshasa_luxe_screen.dart';
 import 'language_settings_screen.dart';
 import 'legal_screen.dart';
 import '../../features/rewards/rewards_screen.dart';
@@ -201,12 +200,6 @@ class AccountProfileScreen extends StatelessWidget {
               icon: Icons.workspace_premium_outlined,
               title: tr('Loyalty & Rewards'),
               onTap: () => _push(context, const CustomerRewardsScreen()),
-            ),
-            _Tile(
-              icon: Icons.diamond_outlined,
-              title: 'TastyLife Luxe',
-              value: tr('Try free'),
-              onTap: () => _push(context, const KinshasaLuxeScreen()),
             ),
           ]),
           _Group('PREFERENCES', [

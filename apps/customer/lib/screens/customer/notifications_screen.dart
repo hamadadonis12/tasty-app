@@ -7,10 +7,9 @@ import '../../l10n/tr.dart';
 /// `notifications_updates` — live log of every notification the user has
 /// received, grouped by date (Today / This Week / Earlier).
 ///
-/// Reads from [CartController.notifications], which is appended to on
-/// every order-stage transition and seeded with marketing events. As
-/// soon as the customer places an order, "Order Placed!" appears here,
-/// then "Preparing", "Rider on the way", "Driver arrived", etc.
+/// Reads from [CartController.notifications]. There is no notifications
+/// API, and nothing is seeded, so for a real customer this is normally empty
+/// - and says so - while their order's progress lives on the Orders tab.
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
 
@@ -49,6 +48,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           ListenableBuilder(
             listenable: CartController.instance,
             builder: (ctx, _) {
+              if (CartController.instance.notifications.isEmpty) {
+                return const SizedBox.shrink();
+              }
               void markAll() => _markAllRead(
                 CartController.instance.notifications.map((e) => e.id).toList(),
               );
@@ -80,6 +82,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         listenable: CartController.instance,
         builder: (context, _) {
           final all = CartController.instance.notifications;
+          if (all.isEmpty) {
+            return ListView(
+              padding: const EdgeInsets.all(TastySpacing.marginPage),
+              children: [
+                _EmptyNote(
+                  key: const Key('notifications-empty'),
+                  text: tr('No notifications yet.\nYour order updates are on the Orders tab.'),
+                ),
+              ],
+            );
+          }
           final now = DateTime.now();
           DateTime startOfDay(DateTime d) => DateTime(d.year, d.month, d.day);
           final today = startOfDay(now);
@@ -114,10 +127,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             children: [
               _SectionLabel('TODAY'),
               if (todayItems.isEmpty)
-                _EmptyNote(
-                  text:
-                      tr('No new notifications today.\nPlace an order to get live updates here.'),
-                )
+                _EmptyNote(text: tr('No new notifications today.'))
               else
                 for (final n in todayItems)
                   Padding(
@@ -187,7 +197,7 @@ class _SectionLabel extends StatelessWidget {
 }
 
 class _EmptyNote extends StatelessWidget {
-  const _EmptyNote({required this.text});
+  const _EmptyNote({super.key, required this.text});
   final String text;
   @override
   Widget build(BuildContext context) {

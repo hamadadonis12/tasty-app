@@ -80,6 +80,10 @@ class Restaurant {
   /// Order subtotal (in USD) above which delivery is free for this restaurant.
   final double freeDeliveryMinimum;
 
+  /// False when nobody has rated it - every restaurant from the API, which
+  /// has no ratings. Screens then show no stars rather than a number.
+  bool get hasRating => rating > 0;
+
   String get etaRange => '$etaMinutes–${etaMinutes + 10} min';
 }
 

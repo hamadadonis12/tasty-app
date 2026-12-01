@@ -40,8 +40,10 @@ class CatalogueAssembler {
       cuisine: local?.cuisine ?? '',
       district: source.branchName,
       heroImage: local?.heroImage ?? '',
-      rating: local?.rating ?? 0,
-      reviewCount: local?.reviewCount ?? 0,
+      // No rating or review count: the API has neither, and the bundled
+      // demo figures would be presented as what customers thought.
+      rating: 0,
+      reviewCount: 0,
       tags: local?.tags ?? const [],
       // No price tier: the API has none, and the bundled "$" / "$$" marks
       // read as US dollars in a franc market.

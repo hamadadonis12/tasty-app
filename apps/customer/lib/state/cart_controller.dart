@@ -253,30 +253,10 @@ class CartController extends ChangeNotifier {
   List<NotificationEvent> get notifications => List.unmodifiable(_notifications);
 
   void _seedNotifications() {
-    // Static marketing / system events seeded once. Order-stage events
-    // are pushed live by [pushOrderEvent] as stages advance.
-    final now = DateTime.now();
-    // No "Gold member" or "wallet top-up" events: they were claims about the
-    // reader's own account (a tier the API does not have, money in a wallet
-    // that does not exist), shown to every customer and every guest.
-    _notifications.addAll([
-      NotificationEvent(
-        id: 'nice-cream',
-        title: 'New on TastyLife: N’ice Cream',
-        subtitle: 'Limete · opens daily 11am–10pm',
-        iconCodePoint: Icons.restaurant.codePoint,
-        iconFontFamily: Icons.restaurant.fontFamily,
-        timestamp: now.subtract(const Duration(days: 8)),
-      ),
-      NotificationEvent(
-        id: 'app-update',
-        title: 'New app update available',
-        subtitle: 'Tap to install v2.4.0',
-        iconCodePoint: Icons.system_update_alt.codePoint,
-        iconFontFamily: Icons.system_update_alt.fontFamily,
-        timestamp: now.subtract(const Duration(days: 14)),
-      ),
-    ]);
+    // Nothing seeded. There is no notifications backend, and every seeded
+    // item was invented: a Gold tier, a wallet top-up, a restaurant's
+    // opening hours, an app update. Only events this device actually saw
+    // (see [pushOrderEvent]) appear in the feed.
   }
 
   /// Push a live order-stage event into the notifications feed. Called by

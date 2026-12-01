@@ -16,7 +16,6 @@ import '../../features/tracking/live_tracking_screen.dart';
 import '../../state/cart_controller.dart';
 import 'cart_screen.dart';
 import 'delivery_address_setup_screen.dart';
-import 'schedule_order_screen.dart';
 import '../../l10n/tr.dart';
 
 /// `checkout_payment` — finalise the order.
@@ -33,9 +32,7 @@ class CheckoutPaymentScreen extends StatefulWidget {
 }
 
 class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
-  bool _asap = true;
   int _payment = 0;
-  bool _contactless = false;
 
   /// Placement state. [_placing] is the duplicate-tap guard: placing an order
   /// is asynchronous, and without it a double tap placed two orders.
@@ -236,84 +233,23 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
 
           _SectionHeader(icon: Icons.schedule, label: tr('Delivery Time')),
           const SizedBox(height: TastySpacing.stackSm),
-          Row(
-            children: [
-              Expanded(
-                child: _TimeChoice(
-                  icon: Icons.bolt,
-                  title: 'ASAP',
-                  sub: '15–25 min',
-                  selected: _asap,
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    setState(() => _asap = true);
-                  },
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _TimeChoice(
-                  icon: Icons.calendar_today,
-                  title: tr('Schedule'),
-                  sub: tr('Pick a time'),
-                  selected: !_asap,
-                  onTap: () async {
-                    HapticFeedback.selectionClick();
-                    setState(() => _asap = false);
-                    await Navigator.of(context).push(
-                      PageRouteBuilder(
-                        opaque: false,
-                        barrierColor: Colors.black.withValues(alpha: 0.55),
-                        pageBuilder: (_, _, _) =>
-                            const ScheduleOrderScreen(),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: TastySpacing.sectionGap),
-
-          // No tip section: the order API has no tip field, so a tip chosen
-          // here would be shown in the total and never charged.
-
-          // Contactless delivery
-          // A ListTile paints its background and ink through its nearest
-          // Material. Inside a plain DecoratedBox it has none, which Flutter
-          // reports on every build and which leaves the tile's ripple
-          // invisible. Keep the shadow on the outer box, move the fill onto a
-          // Material.
-          Container(
-            decoration: const BoxDecoration(
-              borderRadius: TastyRadii.xlRadius,
-              boxShadow: TastyShadows.ambient,
-            ),
-            child: Material(
-              color: Theme.of(context).colorScheme.surfaceContainerLowest,
-              borderRadius: TastyRadii.xlRadius,
-              clipBehavior: Clip.antiAlias,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 4,
-                ),
-                child: SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: _contactless,
-                  onChanged: (v) {
-                    HapticFeedback.selectionClick();
-                    setState(() => _contactless = v);
-                  },
-                  secondary: Icon(
-                    Icons.no_meeting_room,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                  title: Text(tr('Contactless delivery')),
-                  subtitle: Text(tr('Driver leaves your order at the door')),
-                ),
-              ),
-            ),
+          // ASAP only. The order API has no scheduled time and no contactless
+          // flag, so neither is offered: a choice that is never sent is a
+          // promise nobody keeps. The estimate is the server's for this branch
+          // (discovery `eta.minutes`), or none.
+          ListenableBuilder(
+            listenable: _checkout,
+            builder: (context, _) {
+              final eta = _checkout.branch?.etaMinutes;
+              return _TimeChoice(
+                key: const Key('checkout-asap'),
+                icon: Icons.bolt,
+                title: tr('ASAP'),
+                sub: eta == null || eta <= 0
+                    ? null
+                    : tr('About {minutes} min', {'minutes': eta}),
+              );
+            },
           ),
           const SizedBox(height: TastySpacing.sectionGap),
 
@@ -678,63 +614,50 @@ class _AddressCard extends StatelessWidget {
   }
 }
 
+/// The delivery-time card. Only ASAP exists, so it is always the selection
+/// and there is nothing to tap.
 class _TimeChoice extends StatelessWidget {
   const _TimeChoice({
+    super.key,
     required this.icon,
     required this.title,
-    required this.sub,
-    required this.selected,
-    required this.onTap,
+    this.sub,
   });
   final IconData icon;
   final String title;
-  final String sub;
-  final bool selected;
-  final VoidCallback onTap;
+  final String? sub;
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    return Material(
-      color: selected ? scheme.primaryContainer : scheme.surfaceContainerLowest,
-      borderRadius: TastyRadii.xlRadius,
-      child: InkWell(
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: scheme.primaryContainer,
         borderRadius: TastyRadii.xlRadius,
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            borderRadius: TastyRadii.xlRadius,
-            boxShadow: selected ? TastyShadows.glow : TastyShadows.ambient,
+        boxShadow: TastyShadows.glow,
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: scheme.onPrimaryContainer, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              title,
+              style: text.titleSmall?.copyWith(
+                color: scheme.onPrimaryContainer,
+              ),
+            ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                icon,
-                color: selected ? scheme.onPrimaryContainer : scheme.primary,
-                size: 20,
+          if (sub != null)
+            Text(
+              sub!,
+              style: text.labelMedium?.copyWith(
+                color: scheme.onPrimaryContainer.withValues(alpha: 0.8),
               ),
-              const SizedBox(height: 8),
-              Text(
-                title,
-                style: text.titleSmall?.copyWith(
-                  color: selected
-                      ? scheme.onPrimaryContainer
-                      : scheme.onSurface,
-                ),
-              ),
-              Text(
-                sub,
-                style: text.labelMedium?.copyWith(
-                  color: selected
-                      ? scheme.onPrimaryContainer.withValues(alpha: 0.8)
-                      : scheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
+            ),
+        ],
       ),
     );
   }

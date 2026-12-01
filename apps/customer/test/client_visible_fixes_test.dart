@@ -6,6 +6,8 @@ import 'package:customer/screens/customer/account_profile_screen.dart';
 import 'package:customer/screens/customer/checkout_payment_screen.dart';
 import 'package:customer/screens/customer/restaurant_detail_screen.dart';
 import 'package:customer/screens/customer/immersive_home_screen.dart';
+import 'package:customer/screens/customer/help_support_screen.dart';
+import 'package:customer/screens/customer/notifications_screen.dart';
 import 'package:customer/state/cart_controller.dart';
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
@@ -368,6 +370,107 @@ void main() {
 
       expect(find.byKey(const Key('home-active-order-pill')), findsNothing);
       expect(find.text('15 min'), findsNothing);
+    });
+  });
+
+  group('no promises the backend does not keep', () {
+    testWidgets('Home: no Luxe upsell, fake filters, ratings or "Trending"',
+        (tester) async {
+      await guestBrowsingSession(backend);
+
+      await pump(tester, const ImmersiveHomeScreen(hideBottomNav: true));
+
+      expect(find.textContaining('Luxe'), findsNothing);
+      expect(find.textContaining('days free'), findsNothing);
+      expect(find.text('Top Rated'), findsNothing);
+      expect(find.text('Free Delivery'), findsNothing);
+      expect(find.textContaining('Trending'), findsNothing);
+      // Restaurants from the API carry no rating, so no stars are drawn.
+      expect(find.byIcon(Icons.star_rounded), findsNothing);
+      expect(
+        CustomerServices.instance.catalogue.restaurants
+            .every((r) => !r.hasRating),
+        isTrue,
+      );
+    });
+
+    testWidgets('Profile has no Luxe entry', (tester) async {
+      await signedInSession(backend);
+
+      await pump(tester, const AccountProfileScreen());
+
+      expect(find.textContaining('Luxe'), findsNothing);
+      expect(find.text('Try free'), findsNothing);
+    });
+
+    testWidgets('restaurant page shows no rating for an API restaurant',
+        (tester) async {
+      await guestBrowsingSession(backend);
+      final burgerLab = await CustomerServices.instance.catalogue
+          .loadMenu('branch-burger');
+
+      await pump(tester, RestaurantDetailScreen(restaurant: burgerLab));
+
+      expect(find.byIcon(Icons.star_rounded), findsNothing);
+    });
+
+    testWidgets('checkout is ASAP only, with the branch\'s own estimate',
+        (tester) async {
+      await signedInSession(backend);
+      addBurger();
+
+      await pump(tester, const CheckoutPaymentScreen());
+
+      // The fake's discovery answer gives Burger Lab 25 minutes.
+      expect(find.text('About 25 min'), findsOneWidget);
+      expect(find.text('15–25 min'), findsNothing);
+      expect(find.text('Schedule'), findsNothing);
+      expect(find.text('Contactless delivery'), findsNothing);
+    });
+
+    testWidgets('help: no live chat, no invented promises, real contact',
+        (tester) async {
+      await signedInSession(backend);
+      await CustomerServices.instance.orders.load();
+      // An order to ask about.
+      await CustomerServices.instance.session.ordering.placeOrder(
+        branchId: 'branch-burger',
+        addressId: 'address-1',
+        lines: const [CartLineRequest(itemId: 'item-burger', quantity: 1)],
+        idempotencyKey: 'help',
+      );
+      await CustomerServices.instance.orders.load();
+
+      await pump(tester, const HelpSupportScreen());
+
+      expect(find.text('Live chat'), findsNothing);
+      expect(find.textContaining('90'), findsNothing);
+      expect(find.textContaining('wallet'), findsNothing);
+      expect(find.textContaining('credit you'), findsNothing);
+      expect(find.textContaining('7 days'), findsNothing);
+
+      await tester.ensureVisible(find.text('Get help'));
+      await tester.tap(find.text('Get help'));
+      await tester.pumpAndSettle();
+
+      // The real support line, with the order's reference to quote - not a
+      // "reported" message for a report that went nowhere.
+      expect(find.text('+243 89 700 5500'), findsOneWidget);
+      final reference = CustomerServices.instance.orders.orders.first.reference;
+      expect(find.textContaining(reference), findsOneWidget);
+      expect(find.textContaining('Reported'), findsNothing);
+    });
+
+    testWidgets('notifications: an honest empty state, nothing seeded',
+        (tester) async {
+      await guestBrowsingSession(backend);
+
+      await pump(tester, const NotificationsScreen());
+
+      expect(CartController.instance.notifications, isEmpty);
+      expect(find.byKey(const Key('notifications-empty')), findsOneWidget);
+      expect(find.textContaining('N’ice Cream'), findsNothing);
+      expect(find.textContaining('app update'), findsNothing);
     });
   });
 }

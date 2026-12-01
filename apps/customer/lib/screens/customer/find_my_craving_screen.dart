@@ -54,7 +54,7 @@ class _FindMyCravingScreenState extends State<FindMyCravingScreen> {
           _Recommendation(
             restaurant: r,
             reason: _selected.isEmpty
-                ? tr('Top rated in {district} · {etaRange}', {'district': r.district, 'etaRange': r.etaRange})
+                ? tr('In {district} · {etaRange}', {'district': r.district, 'etaRange': r.etaRange})
                 : tr('Matches your {moods} mood · {etaRange}', {'moods': matches.join(', '), 'etaRange': r.etaRange}),
           ),
         );
@@ -111,7 +111,7 @@ class _FindMyCravingScreenState extends State<FindMyCravingScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        tr('Pick a few moods and our AI will surface what fits you tonight.'),
+                        tr('Pick a few moods and we will show restaurants that match.'),
                         style: text.bodySmall?.copyWith(
                           color: scheme.onPrimaryContainer,
                         ),
@@ -249,18 +249,20 @@ class _RecCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        Icon(
-                          Icons.star_rounded,
-                          size: 16,
-                          color: scheme.primary,
-                        ),
-                        const SizedBox(width: 2),
-                        Text(
-                          '${rec.restaurant.rating}',
-                          style: text.labelMedium?.copyWith(
+                        if (rec.restaurant.hasRating) ...[
+                          Icon(
+                            Icons.star_rounded,
+                            size: 16,
                             color: scheme.primary,
                           ),
-                        ),
+                          const SizedBox(width: 2),
+                          Text(
+                            '${rec.restaurant.rating}',
+                            style: text.labelMedium?.copyWith(
+                              color: scheme.primary,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                     const SizedBox(height: 2),

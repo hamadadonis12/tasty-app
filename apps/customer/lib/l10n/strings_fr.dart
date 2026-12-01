@@ -193,7 +193,6 @@ const frenchStrings = <String, String>{
   'My favorites': 'Mes favoris',
   'Promotions': 'Promotions',
   'Loyalty & Rewards': 'Fidélité et récompenses',
-  'Try free': 'Essai gratuit',
   'Language': 'Langue',
   'Appearance': 'Apparence',
   'Notifications': 'Notifications',
@@ -246,10 +245,6 @@ const frenchStrings = <String, String>{
   'Delivery Address': 'Adresse de livraison',
   'Delivery Time': 'Heure de livraison',
   'Schedule': 'Programmer',
-  'Pick a time': 'Choisir une heure',
-  'Contactless delivery': 'Livraison sans contact',
-  'Driver leaves your order at the door':
-      'Le livreur dépose votre commande à la porte',
   'Payment Method': 'Moyen de paiement',
   'Order Summary': 'Récapitulatif',
   'Edit': 'Modifier',
@@ -306,7 +301,6 @@ const frenchStrings = <String, String>{
   'Delete {addressLabel}': 'Supprimer {addressLabel}',
   'Keep at least one address': 'Gardez au moins une adresse',
   '· editing': '· en modification',
-  'Profile updated': 'Profil mis à jour',
   'Full name': 'Nom complet',
   'Enter your name': 'Entrez votre nom',
   'Enter your email': 'Entrez votre e-mail',
@@ -315,9 +309,6 @@ const frenchStrings = <String, String>{
   'Enter a valid phone number': 'Entrez un numéro de téléphone valide',
   'Save changes': 'Enregistrer',
   'Explore': 'Explorer',
-  'Browse 41 cuisines from Kinshasa & Brazzaville':
-      '41 cuisines de Kinshasa et Brazzaville',
-  'Trending': 'Tendances',
   'Save article': 'Enregistrer l\'article',
   'Saving articles': 'Enregistrement des articles',
   'THE ISSUE · MAY 22': 'LE NUMÉRO · 22 MAI',
@@ -339,47 +330,25 @@ const frenchStrings = <String, String>{
   'Where Brazzaville chefs eat on their day off':
       'Où mangent les chefs de Brazzaville leur jour de repos',
   '4 min read': '4 min de lecture',
-  'Top rated in {district} · {etaRange}':
-      'Les mieux notés à {district} · {etaRange}',
+  'In {district} · {etaRange}': 'À {district} · {etaRange}',
   'Matches your {moods} mood · {etaRange}':
       'Correspond à votre humeur {moods} · {etaRange}',
   'Find My Craving': 'Trouver mon envie',
   'Not sure what to eat?': 'Vous ne savez pas quoi manger ?',
-  'Pick a few moods and our AI will surface what fits you tonight.':
-      'Choisissez quelques humeurs et notre IA vous proposera ce qui vous va ce soir.',
   'What\'s your mood?': 'Quelle est votre humeur ?',
   'Find my craving': 'Trouver mon envie',
   'No matches yet': 'Aucun résultat pour l\'instant',
   'Hand-picked for you': 'Choisi pour vous',
   'Try selecting different moods.': 'Essayez d\'autres humeurs.',
   '{label} copied to clipboard': '{label} copié',
-  'Our agents respond in under 90 seconds on average. They speak French, English, and Lingala.':
-      'Nos agents répondent en moins de 90 secondes en moyenne. Ils parlent français, anglais et lingala.',
-  'Available 24/7. Calls from DRC mobile networks are free.':
-      'Disponible 24 h/24, 7 j/7. Appels gratuits depuis les réseaux mobiles de RDC.',
-  'Item is missing': 'Un article manque',
-  'Wrong item delivered': 'Mauvais article livré',
-  'Quality issue': 'Problème de qualité',
-  'Order never arrived': 'Commande jamais arrivée',
-  'Driver was unprofessional': 'Livreur peu professionnel',
-  'Something else': 'Autre chose',
   'What\'s the issue?': 'Quel est le problème ?',
-  'Pick a reason. Eligible refunds are processed in under 1 hour.':
-      'Choisissez un motif. Les remboursements éligibles sont traités en moins d\'une heure.',
-  'Reported "{1}" — support will follow up in <1h':
-      '« {1} » signalé — l\'assistance vous recontacte en moins d\'1 h',
   'Help & Support': 'Aide et assistance',
   'We\'re here, day & night.': 'Nous sommes là, jour et nuit.',
-  'Average reply time: 90 seconds': 'Temps de réponse moyen : 90 secondes',
   'Search the help center…': 'Rechercher dans l\'aide…',
   'Contact us': 'Nous contacter',
-  'Live chat': 'Chat en direct',
-  'Avg 90s': 'Moy. 90 s',
   'Call us': 'Nous appeler',
   'Order issue?': 'Un problème de commande ?',
   'No recent orders': 'Aucune commande récente',
-  'Place an order first to report issues.':
-      'Passez d\'abord une commande pour signaler un problème.',
   'Get help': 'Obtenir de l\'aide',
   'Top FAQs': 'Questions fréquentes',
   '1 match for "{query}"': '1 résultat pour « {query} »',
@@ -392,28 +361,14 @@ const frenchStrings = <String, String>{
   'Not helpful': 'Pas utile',
   'We\'ll improve this answer.': 'Nous allons améliorer cette réponse.',
   'How do I track my order?': 'Comment suivre ma commande ?',
-  'Open Orders → Live Order Tracking. You\'ll see the driver pin and ETA in real time.':
-      'Ouvrez Commandes → Suivi en direct. Vous verrez la position du livreur et l\'heure d\'arrivée en temps réel.',
-  'What if my order is late?': 'Et si ma commande est en retard ?',
-  'Tap "Get help" on the order. We\'ll credit you on the spot if it\'s more than 15 min past ETA.':
-      'Touchez « Obtenir de l\'aide » sur la commande. Nous vous créditons sur-le-champ si elle a plus de 15 min de retard.',
   'Which mobile-money services work?':
       'Quels services mobile money sont acceptés ?',
-  'Airtel Money, Orange Money, and M-Pesa DRC are all supported at checkout.':
-      'Airtel Money, Orange Money et M-Pesa RDC sont tous acceptés.',
-  'Can I schedule an order for later?': 'Puis-je programmer une commande ?',
-  'Yes — pick "Schedule" instead of ASAP on the checkout screen. Slots are 30-min windows up to 7 days ahead.':
-      'Oui — choisissez « Programmer » au lieu de « Dès que possible ». Créneaux de 30 min jusqu\'à 7 jours à l\'avance.',
-  'How do refunds work?': 'Comment fonctionnent les remboursements ?',
-  'Eligible refunds are credited within 1 hour. They appear in your wallet and can be applied to your next order or withdrawn to mobile money.':
-      'Les remboursements éligibles sont crédités en moins d\'une heure, sur votre portefeuille, utilisables sur votre prochaine commande ou retirables en mobile money.',
   'Home': 'Accueil',
   'Discover': 'Découvrir',
   'Profile': 'Profil',
   'Your order is being prepared': 'Votre commande est en préparation',
   'A driver is collecting your order': 'Un livreur récupère votre commande',
   'Tap to follow your order': 'Touchez pour suivre votre commande',
-  'Trending in Kinshasa': 'Tendances à Kinshasa',
   'Order Again': 'Recommander',
   'All Restaurants': 'Tous les restaurants',
   'Discover the finest culinary experiences in Kinshasa tonight.':
@@ -421,8 +376,6 @@ const frenchStrings = <String, String>{
   'Search burgers, shawarma, crêpes…': 'Burgers, shawarma, crêpes…',
   'See All': 'Tout voir',
   '{pts} pts': '{pts} pts',
-  'AI picks 5 dishes that match your mood right now.':
-      'L\'IA choisit 5 plats selon votre humeur du moment.',
   'Removed {name} from favourites': '{name} retiré des favoris',
   'Added {name} to favourites': '{name} ajouté aux favoris',
   'Reorder': 'Recommander',
@@ -430,9 +383,6 @@ const frenchStrings = <String, String>{
       'Navigation par onglets depuis cet aperçu',
   'Weekly editorial guide to Kinshasa\'s living kitchens.':
       'Guide hebdomadaire des cuisines vivantes de Kinshasa.',
-  'Try 30 days free →': 'Essai gratuit de 30 jours →',
-  'Priority queue, chef\'s tables, 24/7 concierge.':
-      'File prioritaire, tables de chef, conciergerie 24 h/24.',
   'Dining like a regular,\neverywhere in Kinshasa.':
       'Manger comme un habitué,\npartout à Kinshasa.',
   'Skip queues, unlock private chef tables, and ride with our top drivers — for the price of two dinners a month.':
@@ -482,8 +432,6 @@ const frenchStrings = <String, String>{
   'All notifications marked as read':
       'Toutes les notifications marquées comme lues',
   'Mark all read': 'Tout marquer comme lu',
-  'No new notifications today.\nPlace an order to get live updates here.':
-      'Aucune nouvelle notification aujourd\'hui.\nPassez une commande pour suivre son avancement ici.',
   'THIS WEEK': 'CETTE SEMAINE',
   'Just now': 'À l\'instant',
   '{inMinutes} min ago': 'il y a {inMinutes} min',
@@ -526,12 +474,6 @@ const frenchStrings = <String, String>{
   'Enter an amount': 'Entrez un montant',
   'Amount exceeds your balance': 'Le montant dépasse votre solde',
   'Settings': 'Réglages',
-  'Push notifications': 'Notifications push',
-  'Order updates and offers': 'Suivi des commandes et offres',
-  'Email promotions': 'Promotions par e-mail',
-  'Weekly deals and news': 'Offres et nouveautés de la semaine',
-  'In-app sounds': 'Sons dans l\'application',
-  'Play a sound on order events': 'Jouer un son lors des étapes de commande',
   'Notification center': 'Centre de notifications',
   'Reset demo': 'Réinitialiser la démo',
   'Start over': 'Recommencer',
@@ -552,11 +494,7 @@ const frenchStrings = <String, String>{
       'Burgers, shawarma, crêpes, Burger Lab…',
   'Listening…': 'Écoute…',
   'Voice search': 'Recherche vocale',
-  'Dietary preferences': 'Préférences alimentaires',
   'Recent': 'Récentes',
-  'Recent searches refresh as you search':
-      'Les recherches récentes se mettent à jour au fil de vos recherches',
-  'Manage': 'Gérer',
   'Search by mood': 'Chercher par humeur',
   'No matches': 'Aucun résultat',
   'Try a different cuisine, restaurant, or dish name.':
@@ -590,6 +528,31 @@ const frenchStrings = <String, String>{
   'No reviews yet': 'Pas encore d\'avis',
   'You are signed out.': 'Vous êtes déconnecté.',
   '1 place': '1 adresse',
+  'ASAP': 'Dès que possible',
+  'About {minutes} min': 'Environ {minutes} min',
+  'Give support your order reference: {reference}.':
+      'Donnez au support la référence de votre commande : {reference}.',
+  'Place an order first to get help with it.':
+      'Passez d\'abord une commande pour obtenir de l\'aide.',
+  'How can we help?': 'Comment pouvons-nous vous aider ?',
+  'Delivering to you': 'Livrent chez vous',
+  'Pick a mood and see restaurants that match.':
+      'Choisissez une humeur et voyez les restaurants qui y correspondent.',
+  'Pick a few moods and we will show restaurants that match.':
+      'Choisissez quelques humeurs et nous vous montrerons les restaurants qui y correspondent.',
+  'Browse by cuisine': 'Parcourir par cuisine',
+  'Saved on this device only. Your account details are unchanged.':
+      'Enregistré sur cet appareil uniquement. Les informations de votre compte ne changent pas.',
+  'No notifications yet.\nYour order updates are on the Orders tab.':
+      'Aucune notification pour l\'instant.\nLe suivi de vos commandes est dans l\'onglet Commandes.',
+  'No new notifications today.': 'Aucune nouvelle notification aujourd\'hui.',
+  'What is the handover code?': 'Qu\'est-ce que le code de remise ?',
+  'Open Orders and tap the order on its way. Its status updates live as the restaurant and the driver move it along.':
+      'Ouvrez Commandes et touchez la commande en cours. Son statut se met à jour en direct, au fil des étapes du restaurant et du livreur.',
+  'Once a driver has collected your order, tracking shows "Show my code". Read the code out to the driver at your door. Asking for a new one stops the old one working.':
+      'Quand un livreur a récupéré votre commande, le suivi affiche « Afficher mon code ». Lisez ce code au livreur à votre porte. En demander un nouveau désactive l\'ancien.',
+  'M-Pesa, Orange Money and Airtel Money are offered at checkout. Payment is in demo mode for now: nothing is charged.':
+      'M-Pesa, Orange Money et Airtel Money sont proposés au paiement. Le paiement est en mode démo pour l\'instant : rien n\'est débité.',
   '{count} places': '{count} adresses',
   '{greeting}, {name}': '{greeting}, {name}',
   'Choose delivery location': 'Choisir le lieu de livraison',

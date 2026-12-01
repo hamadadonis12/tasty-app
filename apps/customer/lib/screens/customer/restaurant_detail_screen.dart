@@ -205,11 +205,12 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                         spacing: TastySpacing.stackSm,
                         runSpacing: TastySpacing.stackSm,
                         children: [
-                          _StatPill(
-                            icon: Icons.star_rounded,
-                            label: '${_r.rating}',
-                            sub: '(${_r.reviewCount})',
-                          ),
+                          if (_r.hasRating)
+                            _StatPill(
+                              icon: Icons.star_rounded,
+                              label: '${_r.rating}',
+                              sub: '(${_r.reviewCount})',
+                            ),
                           _StatPill(
                             icon: Icons.pedal_bike,
                             label: _r.etaRange,

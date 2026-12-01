@@ -65,6 +65,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
     String value,
     IconData icon, {
     bool copyable = true,
+    String? note,
   }) {
     showModalBottomSheet<void>(
       context: context,
@@ -123,17 +124,15 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
-              Text(
-                label == 'Live chat'
-                    ? tr(
-                        'Our agents respond in under 90 seconds on average. They speak French, English, and Lingala.',
-                      )
-                    : tr(
-                        'Available 24/7. Calls from DRC mobile networks are free.',
-                      ),
-                style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-              ),
+              if (note != null) ...[
+                const SizedBox(height: 16),
+                Text(
+                  note,
+                  style: text.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ],
           ),
         );
@@ -141,63 +140,20 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
     );
   }
 
-  void _openOrderIssueSheet() {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (ctx) {
-        final scheme = Theme.of(ctx).colorScheme;
-        final text = Theme.of(ctx).textTheme;
-        final issues = <(String, IconData)>[
-          (tr('Item is missing'), Icons.indeterminate_check_box_outlined),
-          (tr('Wrong item delivered'), Icons.swap_horiz),
-          (tr('Quality issue'), Icons.thumb_down_alt_outlined),
-          (tr('Order never arrived'), Icons.cancel_outlined),
-          (tr('Driver was unprofessional'), Icons.person_off),
-          (tr('Something else'), Icons.help_outline),
-        ];
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(tr("What's the issue?"), style: text.titleLarge),
-                const SizedBox(height: 4),
-                Text(
-                  tr(
-                    'Pick a reason. Eligible refunds are processed in under 1 hour.',
-                  ),
-                  style: text.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                for (final issue in issues)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: CircleAvatar(
-                      backgroundColor: scheme.primary.withValues(alpha: 0.12),
-                      child: Icon(issue.$2, color: scheme.primary, size: 18),
-                    ),
-                    title: Text(issue.$1, style: text.titleSmall),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () {
-                      Navigator.pop(ctx);
-                      _toast(
-                        tr('Reported "{1}" — support will follow up in <1h', {
-                          '1': issue.$1,
-                        }),
-                      );
-                    },
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
+  /// Help with one order.
+  ///
+  /// There is no issue-reporting API, so nothing is "reported" from here: the
+  /// customer is given the real support line, with the order's reference to
+  /// quote. It used to show "Reported - support will follow up in <1h" and
+  /// send nothing.
+  void _openOrderIssueSheet(CustomerOrder order) {
+    _openChannel(
+      tr('Call us'),
+      _supportPhone,
+      Icons.call,
+      note: tr('Give support your order reference: {reference}.', {
+        'reference': order.reference,
+      }),
     );
   }
 
@@ -234,14 +190,8 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        tr("We're here, day & night."),
+                        tr('How can we help?'),
                         style: text.titleSmall,
-                      ),
-                      Text(
-                        tr('Average reply time: 90 seconds'),
-                        style: text.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
                       ),
                     ],
                   ),
@@ -270,27 +220,11 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
             children: [
               Expanded(
                 child: _Channel(
-                  icon: Icons.chat_bubble,
-                  label: tr('Live chat'),
-                  sub: tr('Avg 90s'),
-                  onTap: () => _openChannel(
-                    tr('Live chat'),
-                    'chat.tastylife.cd',
-                    Icons.chat_bubble,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _Channel(
                   icon: Icons.call,
                   label: tr('Call us'),
                   sub: '+243 …',
-                  onTap: () => _openChannel(
-                    tr('Call us'),
-                    '+243 89 700 5500',
-                    Icons.call,
-                  ),
+                  onTap: () =>
+                      _openChannel(tr('Call us'), _supportPhone, Icons.call),
                 ),
               ),
               const SizedBox(width: 10),
@@ -341,7 +275,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                           ),
                           Text(
                             lastOrder == null
-                                ? tr('Place an order first to report issues.')
+                                ? tr('Place an order first to get help with it.')
                                 : tr('{count} items · {total}', {
                                     'count': lastOrder.itemCount,
                                     'total': formatFc(
@@ -358,7 +292,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                     TextButton(
                       onPressed: lastOrder == null
                           ? null
-                          : _openOrderIssueSheet,
+                          : () => _openOrderIssueSheet(lastOrder),
                       child: Text(tr('Get help')),
                     ),
                   ],
@@ -447,37 +381,29 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
   }
 }
 
-final _faqs = <(String, String)>[
+/// The support line. Confirm with the business before launch.
+const _supportPhone = '+243 89 700 5500';
+
+/// Only answers that are true of the app and API today. Removed: late-order
+/// credits, wallet refunds "within 1 hour", scheduling, cash and tiers - none
+/// of which the backend does.
+List<(String, String)> get _faqs => <(String, String)>[
   (
     tr('How do I track my order?'),
     tr(
-      "Open Orders → Live Order Tracking. You'll see the driver pin and ETA in real time.",
+      'Open Orders and tap the order on its way. Its status updates live as the restaurant and the driver move it along.',
     ),
   ),
   (
-    tr('What if my order is late?'),
+    tr('What is the handover code?'),
     tr(
-      'Tap "Get help" on the order. We\'ll credit you on the spot if it\'s more than 15 min past ETA.',
+      'Once a driver has collected your order, tracking shows "Show my code". Read the code out to the driver at your door. Asking for a new one stops the old one working.',
     ),
   ),
-  // No "Can I pay cash?" or "Gold member" answers: the payments API takes
-  // mobile money only, and the loyalty API has no tiers.
   (
     tr('Which mobile-money services work?'),
     tr(
-      'Airtel Money, Orange Money, and M-Pesa DRC are all supported at checkout.',
-    ),
-  ),
-  (
-    tr('Can I schedule an order for later?'),
-    tr(
-      'Yes — pick "Schedule" instead of ASAP on the checkout screen. Slots are 30-min windows up to 7 days ahead.',
-    ),
-  ),
-  (
-    tr('How do refunds work?'),
-    tr(
-      'Eligible refunds are credited within 1 hour. They appear in your wallet and can be applied to your next order or withdrawn to mobile money.',
+      'M-Pesa, Orange Money and Airtel Money are offered at checkout. Payment is in demo mode for now: nothing is charged.',
     ),
   ),
 ];

@@ -213,23 +213,25 @@ class _RestaurantTile extends StatelessWidget {
                     const SizedBox(height: 6),
                     Row(
                       children: [
-                        Icon(
-                          Icons.star_rounded,
-                          size: 16,
-                          color: scheme.primary,
-                        ),
-                        const SizedBox(width: 4),
-                        Text('${restaurant.rating}', style: text.labelMedium),
-                        const SizedBox(width: 10),
-                        Container(
-                          width: 3,
-                          height: 3,
-                          decoration: BoxDecoration(
-                            color: scheme.outline,
-                            shape: BoxShape.circle,
+                        if (restaurant.hasRating) ...[
+                          Icon(
+                            Icons.star_rounded,
+                            size: 16,
+                            color: scheme.primary,
                           ),
-                        ),
-                        const SizedBox(width: 10),
+                          const SizedBox(width: 4),
+                          Text('${restaurant.rating}', style: text.labelMedium),
+                          const SizedBox(width: 10),
+                          Container(
+                            width: 3,
+                            height: 3,
+                            decoration: BoxDecoration(
+                              color: scheme.outline,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                        ],
                         Flexible(
                           child: Text(
                             restaurant.etaRange,

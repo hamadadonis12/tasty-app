@@ -25,9 +25,6 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  bool _pushEnabled = true;
-  bool _emailPromos = false;
-  bool _orderSounds = true;
 
   void _push(Widget screen) {
     HapticFeedback.selectionClick();
@@ -81,27 +78,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ]),
               _SectionLabel('NOTIFICATIONS'),
               _Card([
-                _SwitchTile(
-                  icon: Icons.notifications_active_outlined,
-                  title: tr('Push notifications'),
-                  subtitle: tr('Order updates and offers'),
-                  value: _pushEnabled,
-                  onChanged: (v) => setState(() => _pushEnabled = v),
-                ),
-                _SwitchTile(
-                  icon: Icons.mail_outline,
-                  title: tr('Email promotions'),
-                  subtitle: tr('Weekly deals and news'),
-                  value: _emailPromos,
-                  onChanged: (v) => setState(() => _emailPromos = v),
-                ),
-                _SwitchTile(
-                  icon: Icons.volume_up_outlined,
-                  title: tr('In-app sounds'),
-                  subtitle: tr('Play a sound on order events'),
-                  value: _orderSounds,
-                  onChanged: (v) => setState(() => _orderSounds = v),
-                ),
+                // No push / email / sound switches: they were held only
+                // while this screen was open and changed nothing anywhere.
                 _NavTile(
                   icon: Icons.tune,
                   title: tr('Notification center'),
@@ -279,56 +257,6 @@ class _NavTile extends StatelessWidget {
             ],
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _SwitchTile extends StatelessWidget {
-  const _SwitchTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.value,
-    required this.onChanged,
-  });
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      child: Row(
-        children: [
-          Icon(icon, color: scheme.onSurface, size: 22),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: text.bodyLarge),
-                Text(
-                  subtitle,
-                  style: text.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Switch(
-            value: value,
-            onChanged: (v) {
-              HapticFeedback.selectionClick();
-              onChanged(v);
-            },
-          ),
-        ],
       ),
     );
   }

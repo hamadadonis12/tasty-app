@@ -52,7 +52,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     Navigator.of(context).pop();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(tr('Profile updated')),
+        // The API has no profile update: this changes what this device
+        // shows, not the account, and says so.
+        content: Text(tr('Saved on this device only. Your account details are unchanged.')),
         behavior: SnackBarBehavior.floating,
       ),
     );

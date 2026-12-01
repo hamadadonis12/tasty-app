@@ -21,7 +21,6 @@ import 'category_restaurants_screen.dart';
 import 'explore_categories_screen.dart';
 import 'explore_tastylife_screen.dart';
 import 'find_my_craving_screen.dart';
-import 'kinshasa_luxe_screen.dart';
 import '../../features/tracking/live_tracking_screen.dart';
 import '../../features/rewards/rewards_screen.dart';
 import 'restaurant_detail_screen.dart';
@@ -63,10 +62,9 @@ class ImmersiveHomeScreen extends StatelessWidget {
           const SliverToBoxAdapter(
             child: SizedBox(height: TastySpacing.stackMd),
           ),
-          const SliverToBoxAdapter(child: _HomeFilterChips()),
-          const SliverToBoxAdapter(
-            child: SizedBox(height: TastySpacing.sectionGap),
-          ),
+          // No quick-filter chips: "Offers", "Free Delivery", "Top Rated" and
+          // "New" each opened the same cuisine list, filtering nothing - the
+          // API has no offers, free delivery or ratings.
           SliverToBoxAdapter(
             child: _LoyaltyProgressCard(
               onTap: () => Navigator.of(context).push(
@@ -103,7 +101,7 @@ class ImmersiveHomeScreen extends StatelessWidget {
           ),
           SliverToBoxAdapter(
             child: _SectionHeader(
-              title: tr('Trending in Kinshasa'),
+              title: tr('Delivering to you'),
               onSeeAll: () => Navigator.of(context).push(
                 MaterialPageRoute(
                   builder: (_) => const ExploreCategoriesScreen(),
@@ -192,14 +190,8 @@ class ImmersiveHomeScreen extends StatelessWidget {
           const SliverToBoxAdapter(
             child: SizedBox(height: TastySpacing.sectionGap),
           ),
-          // Luxe upsell banner
-          SliverToBoxAdapter(
-            child: _LuxeBanner(
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const KinshasaLuxeScreen()),
-              ),
-            ),
-          ),
+          // No Luxe upsell: the subscription it sold ("30 days free, then
+          // 32 000 FC / month") has no backend.
           const SliverToBoxAdapter(child: SizedBox(height: 32)),
         ],
       ),
@@ -581,46 +573,6 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
-/// Toters-style quick filters under the search. Tapping one jumps into the
-/// browsable category/explore screen (in-place filtering would need the home
-/// to be stateful; navigation keeps it a clean StatelessWidget).
-class _HomeFilterChips extends StatelessWidget {
-  const _HomeFilterChips();
-  static const _filters = ['Offers', 'Free Delivery', 'Top Rated', 'New'];
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    return SizedBox(
-      height: 40,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(
-          horizontal: TastySpacing.marginPage,
-        ),
-        itemCount: _filters.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (context, i) => ActionChip(
-          label: Text(_filters[i]),
-          labelStyle: text.labelLarge?.copyWith(color: scheme.onSurface),
-          backgroundColor: scheme.surfaceContainerLow,
-          side: BorderSide(color: scheme.outlineVariant),
-          shape: const StadiumBorder(),
-          onPressed: () {
-            HapticFeedback.selectionClick();
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => const ExploreCategoriesScreen(),
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-}
-
 /// The signed-in customer's points, as the backend counts them
 /// (`GET /customer/loyalty`, held on the session).
 ///
@@ -912,17 +864,19 @@ class _RestaurantWideCard extends StatelessWidget {
                           const SizedBox(height: 4),
                           Row(
                             children: [
-                              Icon(
-                                Icons.star_rounded,
-                                size: 16,
-                                color: scheme.primary,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                '${restaurant.rating}',
-                                style: text.labelMedium,
-                              ),
-                              const SizedBox(width: TastySpacing.stackSm),
+                              if (restaurant.hasRating) ...[
+                                Icon(
+                                  Icons.star_rounded,
+                                  size: 16,
+                                  color: scheme.primary,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  '${restaurant.rating}',
+                                  style: text.labelMedium,
+                                ),
+                                const SizedBox(width: TastySpacing.stackSm),
+                              ],
                               Flexible(
                                 child: Text(
                                   restaurant.etaRange,
@@ -1000,10 +954,12 @@ class _RestaurantRow extends StatelessWidget {
   /// Rating + ETA, as one line.
   Widget _stats(ColorScheme scheme, TextTheme text) => Row(
     children: [
-      Icon(Icons.star_rounded, size: 14, color: scheme.primary),
-      const SizedBox(width: 2),
-      Text('${restaurant.rating}', style: text.labelMedium),
-      const SizedBox(width: 10),
+      if (restaurant.hasRating) ...[
+        Icon(Icons.star_rounded, size: 14, color: scheme.primary),
+        const SizedBox(width: 2),
+        Text('${restaurant.rating}', style: text.labelMedium),
+        const SizedBox(width: 10),
+      ],
       Icon(Icons.pedal_bike, size: 14, color: scheme.onSurfaceVariant),
       const SizedBox(width: 2),
       Flexible(
@@ -1209,7 +1165,7 @@ class _FindMyCravingCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        tr('AI picks 5 dishes that match your mood right now.'),
+                        tr('Pick a mood and see restaurants that match.'),
                         style: text.bodySmall?.copyWith(
                           color: scheme.onPrimary.withValues(alpha: 0.85),
                         ),
@@ -1359,14 +1315,16 @@ class _RestaurantCard extends StatelessWidget {
                       const SizedBox(height: 4),
                       Row(
                         children: [
-                          Icon(
-                            Icons.star_rounded,
-                            size: 16,
-                            color: scheme.primary,
-                          ),
-                          const SizedBox(width: 4),
-                          Text('$rating', style: text.labelMedium),
-                          const SizedBox(width: TastySpacing.stackSm),
+                          if (restaurant.hasRating) ...[
+                            Icon(
+                              Icons.star_rounded,
+                              size: 16,
+                              color: scheme.primary,
+                            ),
+                            const SizedBox(width: 4),
+                            Text('$rating', style: text.labelMedium),
+                            const SizedBox(width: TastySpacing.stackSm),
+                          ],
                           Flexible(
                             child: Text(
                               eta,
@@ -1653,78 +1611,6 @@ class _EditorialBanner extends StatelessWidget {
                     Icons.chevron_right,
                     color: scheme.onSurfaceVariant,
                   ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _LuxeBanner extends StatelessWidget {
-  const _LuxeBanner({required this.onTap});
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: TastySpacing.marginPage),
-      child: Material(
-        color: TastyColors.brandInk,
-        borderRadius: TastyRadii.xlRadius,
-        child: InkWell(
-          borderRadius: TastyRadii.xlRadius,
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.all(TastySpacing.gutterCard),
-            decoration: BoxDecoration(
-              borderRadius: TastyRadii.xlRadius,
-              boxShadow: TastyShadows.ambient,
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: TastyColors.brandOrange,
-                    shape: BoxShape.circle,
-                    boxShadow: TastyShadows.glow,
-                  ),
-                  child: const Icon(Icons.diamond, color: TastyColors.brandInk),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'TASTYLIFE LUXE',
-                        style: text.labelSmall?.copyWith(
-                          color: TastyColors.brandOrange,
-                          letterSpacing: 2,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        tr('Try 30 days free →'),
-                        style: text.titleMedium?.copyWith(color: Colors.white),
-                      ),
-                      Text(
-                        tr("Priority queue, chef's tables, 24/7 concierge."),
-                        style: text.bodySmall?.copyWith(
-                          color: Colors.white.withValues(alpha: 0.65),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(
-                  Icons.chevron_right,
-                  color: Colors.white.withValues(alpha: 0.75),
                 ),
               ],
             ),
