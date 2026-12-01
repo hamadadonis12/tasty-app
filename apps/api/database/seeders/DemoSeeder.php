@@ -154,6 +154,8 @@ final class DemoSeeder extends Seeder
         $this->activeDelivery($gombe, $drivers['second']);
         $this->completedDelivery($gombe, $drivers['online']);
 
+        $this->history([$gombe, $limete, $bandal, $niceCreamGombe, $sarayiNgaliema]);
+
         $this->promotion($burgerLab, $gombe, $admin);
         $this->auditExamples($admin, $burgerLab, $drivers['pending']);
 
@@ -570,6 +572,135 @@ final class DemoSeeder extends Seeder
         }
 
         return $order->fresh();
+    }
+
+    /**
+     * A month of past trade, so dashboards and reports have something to show.
+     *
+     * Without it every chart on a fresh demo is a flat line at zero, and the
+     * first question in a demo is "is this real?". The numbers are generated,
+     * not real: a fixed random seed makes every reset produce the same month,
+     * and each order is priced from the restaurant's own menu, so totals,
+     * top items and branch splits agree with each other. More orders at lunch
+     * and dinner and at weekends, the bigger Burger Lab Gombe branch busier
+     * than the rest, and roughly one in twelve cancelled.
+     *
+     * Orders and their lines only - no deliveries or payouts are invented for
+     * them. References start TL-H, and a second run adds nothing.
+     *
+     * @param  array<int, Branch>  $branches
+     */
+    private function history(array $branches): void
+    {
+        if (Order::where('reference', 'like', 'TL-H%')->exists()) {
+            return;
+        }
+
+        mt_srand(20261201);
+
+        $people = [
+            ['Aimée Lukusa', self::GOMBE, 'Avenue de la Justice 14, Gombe'],
+            ['Christian Mbuyi', self::KINTAMBO, 'Avenue Kasa-Vubu 88, Kintambo'],
+            ['Grâce Nzuzi', self::NGALIEMA, 'Avenue des Cliniques 31, Ngaliema'],
+            ['Patrick Ilunga', self::GOMBE, 'Boulevard du 30 Juin 112, Gombe'],
+            ['Sarah Kabongo', self::LIMETE, 'Avenue Kasa-Vubu 402, Limete'],
+            ['Jonathan Tshala', self::LIMETE, '7e Rue 19, Limete'],
+            ['Ruth Mukendi', self::KINTAMBO, 'Avenue Luambo Makiadi 5, Kintambo'],
+            ['Daniel Kasongo', self::NGALIEMA, 'Avenue Pumbu 22, Ngaliema'],
+            ['Esther Mwamba', self::GOMBE, 'Avenue du Port 9, Gombe'],
+            ['Josué Kalonji', self::LIMETE, 'Boulevard Lumumba 1200, Limete'],
+            ['Nadine Mpiana', self::KINTAMBO, 'Avenue Bongolo 3, Kintambo'],
+            ['Merdi Lokombe', self::GOMBE, 'Avenue Kalemie 17, Gombe'],
+            ['Prisca Banza', self::NGALIEMA, 'Avenue Mont Fleury 40, Ngaliema'],
+            ['Fiston Mbala', self::LIMETE, 'Avenue Kingabwa 61, Limete'],
+            ['Laetitia Ngoy', self::GOMBE, 'Avenue Wagenia 2, Gombe'],
+            ['Héritier Kanku', self::KINTAMBO, 'Avenue Kimbangu 77, Kintambo'],
+        ];
+
+        $addresses = [];
+        foreach ($people as $index => [$name, $point, $street]) {
+            $addresses[] = $this->customer($name, sprintf('+24381%07d', 2000000 + $index), $point, $street);
+        }
+
+        $reasons = [
+            'Customer cancelled before preparation',
+            'Item out of stock',
+            'Kitchen too busy',
+            'Customer unreachable',
+        ];
+
+        // Relative size of each branch: the first is the flagship.
+        $weights = [1.0, 0.6, 0.55, 0.4, 0.35];
+        $tz = 'Africa/Kinshasa';
+        $sequence = 0;
+
+        foreach ($branches as $b => $branch) {
+            $menu = MenuItem::whereHas('category', fn ($q) => $q->where('restaurant_id', $branch->restaurant_id))
+                ->get(['id', 'name', 'price_centimes']);
+
+            if ($menu->isEmpty()) {
+                continue;
+            }
+
+            for ($daysAgo = 30; $daysAgo >= 1; $daysAgo--) {
+                $day = now($tz)->subDays($daysAgo)->startOfDay();
+                $weekend = $day->isFriday() || $day->isSaturday() || $day->isSunday();
+                // A gentle upward trend across the month, as a growing service has.
+                $base = (6 + (30 - $daysAgo) * 0.25) * ($weekend ? 1.45 : 1.0) * ($weights[$b] ?? 0.3);
+                $count = max(1, (int) round($base + mt_rand(-2, 2)));
+
+                for ($n = 0; $n < $count; $n++) {
+                    // Lunch (12-14) and dinner (19-21) peaks, a thinner afternoon.
+                    $hour = [11, 12, 12, 13, 13, 14, 15, 17, 18, 19, 19, 20, 20, 21, 22][mt_rand(0, 14)];
+                    $placed = $day->copy()->setTime($hour, mt_rand(0, 59), mt_rand(0, 59))->utc();
+
+                    $lines = [];
+                    $subtotal = 0;
+                    $picks = mt_rand(1, 3);
+                    for ($l = 0; $l < $picks; $l++) {
+                        // The first few items on a menu sell most, as in life.
+                        $item = $menu[min($menu->count() - 1, (int) floor((mt_rand(0, 100) / 100) ** 2 * $menu->count()))];
+                        $quantity = mt_rand(1, 10) > 8 ? 2 : 1;
+                        $lines[] = [$item, $quantity];
+                        $subtotal += $item->price_centimes * $quantity;
+                    }
+
+                    $fee = 250000;
+                    $cancelled = mt_rand(1, 12) === 1;
+                    $sequence++;
+
+                    $order = Order::create([
+                        'reference' => 'TL-H'.strtoupper(str_pad(base_convert((string) (46656 + $sequence * 7919 % 1600000), 10, 36), 5, '0', STR_PAD_LEFT)),
+                        'branch_id' => $branch->id,
+                        'customer_id' => $addresses[$sequence % count($addresses)]->customer_id,
+                        'customer_address_id' => $addresses[$sequence % count($addresses)]->id,
+                        'status' => $cancelled ? OrderStatus::Cancelled : OrderStatus::Delivered,
+                        'subtotal_centimes' => $subtotal,
+                        'delivery_fee_centimes' => $fee,
+                        'total_centimes' => $subtotal + $fee,
+                        'allowed_vehicle_types' => ['moto', 'car'],
+                        'placed_at' => $placed,
+                        'accepted_at' => $placed->copy()->addMinutes(2),
+                        'ready_at' => $cancelled ? null : $placed->copy()->addMinutes(mt_rand(14, 26)),
+                        'delivered_at' => $cancelled ? null : $placed->copy()->addMinutes(mt_rand(32, 55)),
+                        'cancelled_at' => $cancelled ? $placed->copy()->addMinutes(mt_rand(3, 12)) : null,
+                        'cancellation_reason' => $cancelled ? $reasons[mt_rand(0, count($reasons) - 1)] : null,
+                    ]);
+                    $order->forceFill(['created_at' => $placed, 'updated_at' => $placed])->saveQuietly();
+
+                    foreach ($lines as [$item, $quantity]) {
+                        OrderItem::create([
+                            'order_id' => $order->id,
+                            'menu_item_id' => $item->id,
+                            'name' => $item->name,
+                            'unit_price_centimes' => $item->price_centimes,
+                            'quantity' => $quantity,
+                            'line_total_centimes' => $item->price_centimes * $quantity,
+                        ]);
+                    }
+                }
+            }
+        }
     }
 
     /** An order waiting for dispatch - the one the walkthrough uses. */

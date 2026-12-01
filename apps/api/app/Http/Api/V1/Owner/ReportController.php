@@ -12,8 +12,11 @@ use App\Domain\Shared\Exceptions\DomainException;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Models\OrderItem;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 final class ReportController extends Controller
@@ -79,6 +82,29 @@ final class ReportController extends Controller
                     'revenue_centimes' => (int) $row->revenue,
                 ])->all(),
 
+            /*
+             * One row per day of the period, on Kinshasa's calendar, with the
+             * empty days filled in - a chart that skips a quiet Tuesday draws
+             * a trend that never happened.
+             */
+            'daily' => $this->daily(clone $base, $from, $to),
+
+            // Best sellers by quantity, delivered orders only.
+            'top_items' => OrderItem::query()
+                ->whereIn('order_id', (clone $delivered)->select('id'))
+                ->selectRaw('name, sum(quantity) as quantity, sum(line_total_centimes) as revenue')
+                ->groupBy('name')
+                ->orderByDesc('quantity')
+                ->orderBy('name')
+                ->limit(5)
+                ->toBase()
+                ->get()
+                ->map(fn ($row): array => [
+                    'name' => $row->name,
+                    'quantity' => (int) $row->quantity,
+                    'revenue_centimes' => (int) $row->revenue,
+                ])->all(),
+
             'cancellations' => (clone $base)->where('status', OrderStatus::Cancelled)
                 ->select('cancellation_reason', DB::raw('count(*) as total'))
                 ->groupBy('cancellation_reason')
@@ -88,5 +114,39 @@ final class ReportController extends Controller
                     'count' => (int) $row->total,
                 ])->all(),
         ]);
+    }
+
+    /**
+     * @param  Builder<Order>  $query
+     * @return list<array{date: string, orders: int, delivered: int, revenue_centimes: int}>
+     */
+    private function daily(Builder $query, Carbon $from, Carbon $to): array
+    {
+        $tz = 'Africa/Kinshasa';
+
+        $rows = $query
+            ->selectRaw("to_char(placed_at at time zone '{$tz}', 'YYYY-MM-DD') as day")
+            ->selectRaw('count(*) as orders')
+            ->selectRaw("count(*) filter (where status = 'delivered') as delivered")
+            ->selectRaw("coalesce(sum(total_centimes) filter (where status = 'delivered'), 0) as revenue")
+            ->groupBy('day')
+            ->get()
+            ->keyBy('day');
+
+        $days = [];
+        // The calendar dates that were asked for, one row each.
+        $last = Carbon::parse($to->toDateString(), $tz);
+        for ($day = Carbon::parse($from->toDateString(), $tz); $day->lte($last); $day->addDay()) {
+            $key = $day->format('Y-m-d');
+            $row = $rows->get($key);
+            $days[] = [
+                'date' => $key,
+                'orders' => (int) ($row->orders ?? 0),
+                'delivered' => (int) ($row->delivered ?? 0),
+                'revenue_centimes' => (int) ($row->revenue ?? 0),
+            ];
+        }
+
+        return $days;
     }
 }

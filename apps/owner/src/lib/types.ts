@@ -166,7 +166,11 @@ export type Report = {
   revenue_centimes: number;
   average_order_centimes: number;
   by_branch: { branch: string; orders: number; revenue_centimes: number }[];
-  cancellations: { reference: string; reason: string | null; at: string }[];
+  cancellations: { reason: string; count: number }[];
+  /** One row per calendar day of the period, quiet days included. */
+  daily?: { date: string; orders: number; delivered: number; revenue_centimes: number }[];
+  /** Best sellers by quantity, delivered orders only. */
+  top_items?: { name: string; quantity: number; revenue_centimes: number }[];
 };
 
 export const WEEKDAYS = [

@@ -1,10 +1,12 @@
 import Link from "next/link";
 
+import { DailyBars, RankedBars } from "@/components/charts";
 import { Card, Pill, Stat, StatRow } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
 import { ApiError, api, money } from "@/lib/api";
+import { dayLabel } from "@/lib/format";
 import type { Dashboard } from "@/lib/types";
-import { getT } from "@/lib/i18n/server";
+import { getLocale, getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +20,7 @@ export const dynamic = "force-dynamic";
  */
 export default async function OverviewPage() {
   const t = await getT();
+  const locale = await getLocale();
   let dashboard: Dashboard;
 
   try {
@@ -32,6 +35,9 @@ export default async function OverviewPage() {
   }
 
   const { orders, deliveries, drivers, dispatch, restaurants, promotions, earnings } = dashboard;
+  const trend = dashboard.trend ?? [];
+  const trendRevenue = trend.reduce((sum, d) => sum + d.revenue_centimes, 0);
+  const trendOrders = trend.reduce((sum, d) => sum + d.orders, 0);
 
   return (
     <>
@@ -50,6 +56,40 @@ export default async function OverviewPage() {
           hint={t("manual.entries", { count: earnings.entries_today })}
         />
       </StatRow>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <div className="lg:col-span-2">
+          <Card
+            title={t("live.revenueTrend")}
+            action={
+              <span className="text-sm tabular-nums text-black/60">
+                <span className="font-semibold text-black">{money(trendRevenue)}</span>
+                {" · "}
+                {t("live.ordersCount", { count: trendOrders })}
+              </span>
+            }
+          >
+            <DailyBars
+              points={trend.map((d) => ({ date: d.date, value: d.revenue_centimes }))}
+              format={(v) => money(v)}
+              formatDate={(d) => dayLabel(d, locale)}
+              todayLabel={t("live.today")}
+              emptyLabel={t("live.noSales")}
+            />
+          </Card>
+        </div>
+
+        <Card title={t("live.topRestaurants")}>
+          <RankedBars
+            rows={(dashboard.top_restaurants ?? []).map((r) => ({
+              label: r.name,
+              value: r.revenue_centimes,
+              detail: money(r.revenue_centimes),
+            }))}
+            emptyLabel={t("live.noSales")}
+          />
+        </Card>
+      </div>
 
       <Card
         title={t("src_c_dispatch_button.dispatch")}
@@ -73,7 +113,7 @@ export default async function OverviewPage() {
           />
           <Stat
             label={t("src_page.acceptance_rate")}
-            value={`${dispatch.acceptance_rate}%`}
+            value={dispatch.acceptance_rate === null ? "—" : `${dispatch.acceptance_rate}%`}
             hint={t("manual.offersToday", { accepted: dispatch.accepted_today, offers: dispatch.offers_today })}
           />
         </StatRow>

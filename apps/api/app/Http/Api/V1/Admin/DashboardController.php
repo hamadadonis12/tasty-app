@@ -92,6 +92,60 @@ final class DashboardController extends Controller
                 'paid_today_centimes' => (int) DriverEarning::where('earned_at', '>=', $today)->sum('amount_centimes'),
                 'entries_today' => DriverEarning::where('earned_at', '>=', $today)->count(),
             ],
+
+            // The last 14 days across every restaurant, Kinshasa calendar,
+            // quiet days included.
+            'trend' => $this->trend(),
+
+            // Who sold the most in the last 30 days.
+            'top_restaurants' => Order::query()
+                ->where('orders.status', OrderStatus::Delivered)
+                ->where('orders.placed_at', '>=', now()->subDays(30))
+                ->join('branches', 'branches.id', '=', 'orders.branch_id')
+                ->join('restaurants', 'restaurants.id', '=', 'branches.restaurant_id')
+                ->selectRaw('restaurants.name, count(*) as orders, sum(orders.total_centimes) as revenue')
+                ->groupBy('restaurants.name')
+                ->orderByDesc('revenue')
+                ->limit(5)
+                ->toBase()
+                ->get()
+                ->map(fn ($row): array => [
+                    'name' => $row->name,
+                    'orders' => (int) $row->orders,
+                    'revenue_centimes' => (int) $row->revenue,
+                ])->all(),
         ]);
+    }
+
+    /**
+     * @return list<array{date: string, orders: int, delivered: int, revenue_centimes: int}>
+     */
+    private function trend(): array
+    {
+        $tz = 'Africa/Kinshasa';
+        $start = now($tz)->subDays(13)->startOfDay();
+
+        $rows = Order::query()
+            ->where('placed_at', '>=', $start)
+            ->selectRaw("to_char(placed_at at time zone '{$tz}', 'YYYY-MM-DD') as day")
+            ->selectRaw('count(*) as orders')
+            ->selectRaw("count(*) filter (where status = 'delivered') as delivered")
+            ->selectRaw("coalesce(sum(total_centimes) filter (where status = 'delivered'), 0) as revenue")
+            ->groupBy('day')
+            ->get()
+            ->keyBy('day');
+
+        $days = [];
+        for ($day = $start->copy(); $day->lte(now($tz)); $day->addDay()) {
+            $row = $rows->get($day->format('Y-m-d'));
+            $days[] = [
+                'date' => $day->format('Y-m-d'),
+                'orders' => (int) ($row->orders ?? 0),
+                'delivered' => (int) ($row->delivered ?? 0),
+                'revenue_centimes' => (int) ($row->revenue ?? 0),
+            ];
+        }
+
+        return $days;
     }
 }

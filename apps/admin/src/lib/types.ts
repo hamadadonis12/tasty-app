@@ -13,12 +13,17 @@ export type Dashboard = {
   dispatch: {
     offers_today: number;
     accepted_today: number;
-    acceptance_rate: number;
+    /** Null when no offers have been made today. */
+    acceptance_rate: number | null;
     failed_attempts_today: number;
   };
   restaurants: { active: number; pending: number; suspended: number };
   promotions: { active: number; scheduled: number };
   earnings: { paid_today_centimes: number; entries_today: number };
+  /** The last 14 days, Kinshasa calendar, quiet days included. Absent from older API builds. */
+  trend?: { date: string; orders: number; delivered: number; revenue_centimes: number }[];
+  /** Best-selling restaurants over the last 30 days. */
+  top_restaurants?: { name: string; orders: number; revenue_centimes: number }[];
 };
 
 export type DeliveryStage =

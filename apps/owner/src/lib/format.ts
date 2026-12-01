@@ -65,3 +65,17 @@ export function ago(iso: string | null | undefined, locale: Locale = "fr"): stri
 
   return relative.format(-Math.round(seconds / 3600), "hour");
 }
+
+/**
+ * A calendar day from the API ("2026-11-30"), short, for a chart axis.
+ *
+ * The date is already a Kinshasa calendar day, so it is read at noon UTC and
+ * formatted in UTC: no time zone can move it to the day before or after.
+ */
+export function dayLabel(date: string, locale: Locale = "fr"): string {
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString(INTL[locale], {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+}

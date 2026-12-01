@@ -14,6 +14,7 @@ use App\Models\Driver;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Restaurant;
 use App\Models\RestaurantUser;
 use App\Models\User;
@@ -485,5 +486,32 @@ final class OwnerEndpointTest extends TestCase
 
         $this->assertSame(0, $report->json('data.orders_delivered'));
         $this->assertSame(0, $report->json('data.average_order_centimes'));
+    }
+
+    #[Test]
+    public function the_report_charts_every_day_and_names_the_best_sellers(): void
+    {
+        $sold = Order::factory()->status(OrderStatus::Delivered)->create([
+            'branch_id' => $this->gombe->id,
+            'total_centimes' => 1100000,
+            'placed_at' => now()->subDays(2)->setTime(12, 0),
+        ]);
+        OrderItem::create([
+            'order_id' => $sold->id, 'menu_item_id' => $this->burger->id, 'name' => 'Cheese Burger',
+            'unit_price_centimes' => 425000, 'quantity' => 2, 'line_total_centimes' => 850000,
+        ]);
+
+        $report = $this->asOwner()
+            ->getJson("/api/v1/owner/branches/{$this->gombe->public_id}/reports?from=".now()->subDays(6)->toDateString().'&to='.now()->toDateString())
+            ->assertOk();
+
+        // Seven days asked for, seven days answered - quiet ones included.
+        $daily = $report->json('data.daily');
+        $this->assertCount(7, $daily);
+        $this->assertSame(1, array_sum(array_column($daily, 'delivered')));
+        $this->assertSame(1100000, array_sum(array_column($daily, 'revenue_centimes')));
+
+        $this->assertSame('Cheese Burger', $report->json('data.top_items.0.name'));
+        $this->assertSame(2, $report->json('data.top_items.0.quantity'));
     }
 }

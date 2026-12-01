@@ -170,7 +170,11 @@ final class TwoFactorTest extends TestCase
 
         $this->enable($user);
 
-        $this->actingAs($user->fresh())->getJson('/api/v1/admin/dashboard')->assertOk();
+        $response = $this->actingAs($user->fresh())->getJson('/api/v1/admin/dashboard')->assertOk();
+
+        // Fourteen days of trend for the overview chart, today included.
+        $this->assertCount(14, $response->json('data.trend'));
+        $this->assertIsArray($response->json('data.top_restaurants'));
     }
 
     #[Test]
