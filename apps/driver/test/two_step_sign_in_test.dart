@@ -54,7 +54,8 @@ void main() {
     test('the right code signs the driver in with the same challenge', () async {
       final repository = FakeDriverRepository()
         ..loginResult = challenge()
-        ..twoFactorResult = Success(profileFixture());
+        ..twoFactorResult = Success(profileFixture())
+        ..profileResult = Success(profileFixture());
       final session = buildSession(repository);
 
       await session.signIn(identifier: '+243900000001', password: 'secret');
@@ -123,7 +124,8 @@ void main() {
     testWidgets('asks for the code after the password, then signs in', (tester) async {
       final repository = FakeDriverRepository()
         ..loginResult = challenge()
-        ..twoFactorResult = Success(profileFixture());
+        ..twoFactorResult = Success(profileFixture())
+        ..profileResult = Success(profileFixture());
       final session = buildSession(repository);
 
       await mount(tester, const DriverLoginScreen(), session: session);
