@@ -24,9 +24,14 @@ export default async function DashboardPage() {
     return <Empty title={t("dashboard.noBranches")} detail={t("dashboard.noBranchesDetail")} />;
   }
 
+  /*
+   * Dates in Kinshasa time, like the API's "today" (audit OP-16). From
+   * midnight to 1 am the UTC date was still yesterday, so the chart left
+   * today out.
+   */
   const to = new Date();
   const from = new Date(to.getTime() - (TREND_DAYS - 1) * 86_400_000);
-  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  const iso = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Kinshasa" }).format(d);
 
   let dashboard: Dashboard;
   let orders: OrderSummary[];
@@ -44,17 +49,9 @@ export default async function DashboardPage() {
     return (
       <ErrorPanel
         title={t("dashboard.loadFailed")}
-        detail={
-          error instanceof ApiError
-            ? `${error.message} (${error.code}${
-                Object.keys(error.fieldErrors).length > 0
-                  ? `: ${Object.entries(error.fieldErrors)
-                      .map(([field, messages]) => `${field} — ${messages.join(", ")}`)
-                      .join("; ")}`
-                  : ""
-              })`
-            : t("common.unknownError")
-        }
+        // The plain message only; codes and field names stay in the logs
+        // (audit NF-132).
+        detail={error instanceof ApiError ? error.message : t("common.unknownError")}
       />
     );
   }
@@ -75,7 +72,7 @@ export default async function DashboardPage() {
     <>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-sm text-black/50">{t("dashboard.overview")}</p>
+          <p className="text-sm text-black/65">{t("dashboard.overview")}</p>
           <h1 className="text-2xl font-semibold tracking-tight">{branch.name}</h1>
         </div>
         {dashboard.read_only && <Pill tone="warn">{t("common.readOnly")}</Pill>}
@@ -95,7 +92,9 @@ export default async function DashboardPage() {
           value={String(dashboard.delivered_today)}
           hint={t("dashboard.cancelledCount", { count: dashboard.cancelled_today })}
         />
-        <Kpi label={t("dashboard.revenueToday")} value={money(dashboard.revenue_today_centimes)} />
+        {dashboard.revenue_today_centimes !== null && (
+          <Kpi label={t("dashboard.revenueToday")} value={money(dashboard.revenue_today_centimes)} />
+        )}
         <Kpi
           label={t("dashboard.averageOrder")}
           value={report ? money(report.average_order_centimes) : "—"}
@@ -173,7 +172,7 @@ export default async function DashboardPage() {
 
         <Card title={t("dashboard.needsAttention")}>
           {dashboard.alerts.length === 0 ? (
-            <p className="text-sm text-black/50">{t("dashboard.allClear")}</p>
+            <p className="text-sm text-black/65">{t("dashboard.allClear")}</p>
           ) : (
             <ul className="space-y-2">
               {dashboard.alerts.map((alert) => (
@@ -208,7 +207,7 @@ function Kpi({
         tone === "attention" ? "border-brand/50 bg-brand/10" : "border-black/10 bg-white"
       }`}
     >
-      <p className="text-xs font-medium uppercase tracking-wide text-black/50">{label}</p>
+      <p className="text-xs font-medium uppercase tracking-wide text-black/65">{label}</p>
       <p className="mt-1 text-2xl font-semibold tabular-nums sm:text-3xl">{value}</p>
       {hint && <p className="mt-1 text-xs text-black/60">{hint}</p>}
     </div>

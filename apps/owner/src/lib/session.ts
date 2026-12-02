@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 
 import { cookies } from "next/headers";
+import { cache } from "react";
 import { redirect } from "next/navigation";
 
 import { ApiError, BRANCH_COOKIE, SESSION_COOKIE, api } from "./api";
@@ -107,8 +108,13 @@ export async function requireSession(): Promise<void> {
  */
 export async function selectedBranch(restaurants: Restaurant[]) {
   const store = await cookies();
+  const choice = pickBranch(restaurants, store.get(BRANCH_COOKIE)?.value);
 
-  return pickBranch(restaurants, store.get(BRANCH_COOKIE)?.value);
+  // Named in the reader's language (audit NF-131).
+  if (choice.isAll) return { ...choice, name: (await getT())("branch.allHeading") };
+  if (choice.id === "") return { ...choice, name: (await getT())("branch.none") };
+
+  return choice;
 }
 
 export async function chooseBranch(branchId: string): Promise<void> {
@@ -120,4 +126,24 @@ export async function chooseBranch(branchId: string): Promise<void> {
     path: "/",
     maxAge: 60 * 60 * 24 * 30,
   });
+}
+
+const loadPermissions = cache(async (): Promise<string[] | null> => {
+  try {
+    const result = await api<{ user: { permissions?: string[] } }>("/auth/me");
+    return result.user.permissions ?? [];
+  } catch {
+    return null;
+  }
+});
+
+/**
+ * What the signed-in person may do, as the API enforces it (audit OP-06).
+ *
+ * Used to hide controls a person cannot use - staff were shown owner-only
+ * pages and today's revenue. Null when it could not be read: then nothing is
+ * hidden, and the API still refuses what is not allowed.
+ */
+export async function myPermissions(): Promise<string[] | null> {
+  return loadPermissions();
 }

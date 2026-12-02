@@ -16,8 +16,18 @@ import {
 import { money } from "@/lib/format";
 import { useT } from "./i18n-provider";
 
-/** How often the kitchen asks for new orders. */
+/** How often the kitchen asks for new orders while the page is in front. */
 const POLL_MS = 8000;
+
+/**
+ * And while it is in the background (audit OP-11). Every 8 s from every open
+ * tab all shift was tens of thousands of requests; a hidden tab still rings,
+ * just a little later.
+ */
+const HIDDEN_POLL_MS = 30000;
+
+/** Checks that fail in a row before the kitchen is warned (audit NF-120). */
+const FAILURES_BEFORE_WARNING = 2;
 
 /**
  * Tells the kitchen the moment an order arrives.
@@ -40,6 +50,8 @@ export function LiveOrderAlerts() {
 
   const [pending, setPending] = useState<PendingOrder[]>([]);
   const [fresh, setFresh] = useState<Set<string>>(new Set());
+  const [failing, setFailing] = useState(false);
+  const failures = useRef(0);
   const soundOn = useSyncExternalStore(subscribeSound, readSound, () => true);
   const soundBlocked = useSyncExternalStore(subscribeBlocked, readBlocked, () => false);
 
@@ -86,7 +98,24 @@ export function LiveOrderAlerts() {
 
     const tick = async () => {
       const orders = await pendingOrders();
-      if (cancelled || orders === null) return;
+      if (cancelled) return;
+
+      /*
+       * A check that fails used to be ignored, so alerts stopped without a
+       * word and orders sat unseen (audit NF-120). After two failures in a
+       * row the kitchen is told, loudly, until checking works again.
+       */
+      if (orders === null) {
+        failures.current += 1;
+        if (failures.current === FAILURES_BEFORE_WARNING) {
+          setFailing(true);
+          if (readSound()) chime();
+        }
+        return;
+      }
+
+      failures.current = 0;
+      setFailing(false);
 
       if (seen.current === null) {
         // First look: whatever is already waiting is shown, but not rung.
@@ -108,13 +137,59 @@ export function LiveOrderAlerts() {
       }
     };
 
-    void tick();
-    const timer = window.setInterval(() => void tick(), POLL_MS);
+    let timer: number | undefined;
+    const schedule = () => {
+      timer = window.setTimeout(async () => {
+        await tick();
+        if (!cancelled) schedule();
+      }, document.visibilityState === "visible" ? POLL_MS : HIDDEN_POLL_MS);
+    };
+
+    // Coming back to the tab checks at once.
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void tick();
+    };
+
+    void tick().then(schedule);
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       cancelled = true;
-      window.clearInterval(timer);
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [router]);
+
+  /*
+   * Keep the kitchen screen awake while the portal is open (audit OP-11): a
+   * tablet that dims and sleeps stops showing - and ringing for - new
+   * orders. Browsers without the Wake Lock API simply skip this.
+   */
+  useEffect(() => {
+    let lock: WakeLockSentinel | null = null;
+    const request = async () => {
+      try {
+        if ("wakeLock" in navigator && document.visibilityState === "visible") {
+          lock = await navigator.wakeLock.request("screen");
+        }
+      } catch {
+        // Battery saver or a browser policy said no; nothing to do.
+      }
+    };
+    void request();
+    document.addEventListener("visibilitychange", request);
+    return () => {
+      document.removeEventListener("visibilitychange", request);
+      void lock?.release().catch(() => undefined);
+    };
+  }, []);
+
+  if (failing) {
+    return (
+      <div role="alert" className="border-t border-red-300 bg-red-50">
+        <p className="mx-auto max-w-6xl px-4 py-2.5 text-sm font-semibold text-red-900">{t("live.checkFailing")}</p>
+      </div>
+    );
+  }
 
   if (pending.length === 0) return null;
 

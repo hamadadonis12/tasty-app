@@ -6,17 +6,19 @@ import { ErrorPanel } from "@/components/ui";
 import { BranchSelector } from "@/components/branch-selector";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { LiveOrderAlerts } from "@/components/live-order-alerts";
+import { NavLink } from "@/components/nav-link";
 import { SoundToggle } from "@/components/sound-toggle";
 import { SignOutButton } from "@/components/sign-out-button";
-import { ownedRestaurants, requireSession, selectedBranch } from "@/lib/session";
+import { myPermissions, ownedRestaurants, requireSession, selectedBranch } from "@/lib/session";
 import { getT } from "@/lib/i18n/server";
 
+/** Each page, and the permissions that make it useful (audit OP-06). */
 const NAV = [
-  { href: "/", label: "nav.dashboard" },
-  { href: "/orders", label: "nav.orders" },
-  { href: "/menu", label: "nav.menu" },
-  { href: "/hours", label: "nav.hours" },
-  { href: "/reports", label: "nav.reports" },
+  { href: "/", label: "nav.dashboard", needs: [] },
+  { href: "/orders", label: "nav.orders", needs: ["owner.order.view"] },
+  { href: "/menu", label: "nav.menu", needs: ["owner.menu.manage", "owner.inventory.manage"] },
+  { href: "/hours", label: "nav.hours", needs: ["owner.hours.manage"] },
+  { href: "/reports", label: "nav.reports", needs: ["owner.report.view"] },
 ] as const;
 
 /**
@@ -49,6 +51,10 @@ export default async function PortalLayout({ children }: { children: React.React
   }
 
   const branch = await selectedBranch(restaurants);
+  const permissions = await myPermissions();
+  const nav = NAV.filter(
+    (item) => permissions === null || item.needs.length === 0 || item.needs.some((p) => permissions.includes(p)),
+  );
   const branches = restaurants.flatMap((r) =>
     r.branches.map((b) => ({ ...b, restaurant: r.name })),
   );
@@ -58,10 +64,10 @@ export default async function PortalLayout({ children }: { children: React.React
       <header className="sticky top-0 z-10 border-b border-black/10 bg-paper/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3">
           <Link href="/" className="text-lg font-semibold">
-            TastyLife <span className="font-normal text-black/50">{t("login.portal")}</span>
+            TastyLife <span className="font-normal text-black/65">{t("login.portal")}</span>
           </Link>
 
-          <span className="hidden text-sm text-black/50 sm:inline">
+          <span className="hidden text-sm text-black/65 sm:inline">
             {restaurants.map((r) => r.name).join(", ")}
           </span>
 
@@ -75,14 +81,9 @@ export default async function PortalLayout({ children }: { children: React.React
 
         <nav className="mx-auto max-w-6xl overflow-x-auto px-4 pb-2">
           <ul className="flex gap-1">
-            {NAV.map((item) => (
+            {nav.map((item) => (
               <li key={item.href}>
-                <Link
-                  href={item.href}
-                  className="inline-block rounded-lg px-3 py-2 text-sm font-medium hover:bg-black/5"
-                >
-                  {t(item.label)}
-                </Link>
+                <NavLink href={item.href}>{t(item.label)}</NavLink>
               </li>
             ))}
           </ul>

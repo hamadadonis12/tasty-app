@@ -687,4 +687,51 @@ final class OwnerEndpointTest extends TestCase
         $this->assertSame('Cheese Burger', $report->json('data.top_items.0.name'));
         $this->assertSame(2, $report->json('data.top_items.0.quantity'));
     }
+
+    #[Test]
+    public function the_live_list_is_filtered_by_the_server_and_pages(): void
+    {
+        Order::factory()->count(30)->create(['branch_id' => $this->gombe->id, 'status' => OrderStatus::Delivered]);
+        $live = Order::factory()->create(['branch_id' => $this->gombe->id, 'placed_at' => now()->subDay()]);
+
+        // Audit OP-07: an older order still in the kitchen is not lost
+        // behind 25 newer finished ones.
+        $this->asOwner()->getJson("/api/v1/owner/branches/{$this->gombe->public_id}/orders?live=1")
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $live->public_id);
+
+        $this->asOwner()->getJson("/api/v1/owner/branches/{$this->gombe->public_id}/orders?status=delivered&page=2&per_page=25")
+            ->assertOk()
+            ->assertJsonCount(5, 'data')
+            ->assertJsonPath('meta.total', 30);
+    }
+
+    #[Test]
+    public function staff_do_not_see_revenue_on_the_dashboard(): void
+    {
+        $staff = User::factory()->staff()->create();
+        RestaurantUser::create(['restaurant_id' => $this->gombe->restaurant_id, 'user_id' => $staff->id, 'role' => 'staff']);
+
+        $this->forgetAuthenticatedUser();
+        // Audit OP-06.
+        $this->actingAs($staff)->getJson("/api/v1/owner/branches/{$this->gombe->public_id}/dashboard")
+            ->assertOk()
+            ->assertJsonPath('data.revenue_today_centimes', null);
+
+        $this->forgetAuthenticatedUser();
+        $this->assertIsInt($this->asOwner()->getJson("/api/v1/owner/branches/{$this->gombe->public_id}/dashboard")->json('data.revenue_today_centimes'));
+    }
+
+    #[Test]
+    public function a_report_period_is_at_most_a_year(): void
+    {
+        // Audit NF-009: decades of days used to be built row by row.
+        $this->asOwner()->getJson("/api/v1/owner/branches/{$this->gombe->public_id}/reports?from=1990-01-01&to=2026-01-01")
+            ->assertStatus(422)
+            ->assertJsonStructure(['error' => ['details' => ['to']]]);
+
+        $this->asOwner()->getJson("/api/v1/owner/branches/{$this->gombe->public_id}/reports?from=2026-01-01&to=2026-06-30")
+            ->assertOk();
+    }
 }

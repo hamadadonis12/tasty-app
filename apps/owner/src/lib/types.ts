@@ -34,7 +34,8 @@ export type Dashboard = {
   read_only: boolean;
   live_orders: number;
   orders_by_status: Record<string, number>;
-  revenue_today_centimes: number;
+  /** Null for people who may not see money (audit OP-06). */
+  revenue_today_centimes: number | null;
   delivered_today: number;
   cancelled_today: number;
   alerts: DashboardAlert[];
@@ -67,6 +68,8 @@ export type OrderSummary = {
   available_stages: string[];
   driver: OrderDriver | null;
   branch?: { id: string; name: string } | null;
+  /** paid, awaiting_payment, cash_on_delivery or refund_required. */
+  payment_state?: string;
 };
 
 export type OrderLine = {
@@ -86,7 +89,13 @@ export type OrderDetail = OrderSummary & {
   /** CDF or USD, from the order itself. Absent from older API builds. */
   currency?: string;
   delivery_fee_centimes: number;
-  events?: { from_status: string | null; to_status: string; occurred_at: string }[];
+  /** The restaurant's own note; internal. */
+  cancellation_reason: string | null;
+  cancellation_code: string | null;
+  /** What the customer was told, translated. */
+  cancellation_message: string | null;
+  /** The neighbourhood, never the doorstep. */
+  delivery_area: string | null;
 };
 
 export type Modifier = {

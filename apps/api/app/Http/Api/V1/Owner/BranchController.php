@@ -40,13 +40,23 @@ final class BranchController extends Controller
             $branches = collect([$this->authorizedBranchFor($request, $branch, 'view')]);
         }
 
-        return ApiResponse::data([
+        $data = [
             'scope' => $branch,
             // Aggregate scope is reporting only; the portal hides edit
             // controls and the write endpoints refuse it regardless.
             'read_only' => $branch === 'all',
             ...app(BranchDashboard::class)->for($branches),
-        ]);
+        ];
+
+        /*
+         * Money is for those allowed to see reports (audit OP-06). Kitchen
+         * staff saw today's revenue on the dashboard.
+         */
+        if (! $this->user($request)->hasPermissionTo(Permission::OwnerReportView->value)) {
+            $data['revenue_today_centimes'] = null;
+        }
+
+        return ApiResponse::data($data);
     }
 
     public function hours(Request $request, string $branch): JsonResponse

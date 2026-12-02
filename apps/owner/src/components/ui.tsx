@@ -31,9 +31,9 @@ export function Card({
 export function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="rounded-2xl border border-black/10 bg-white p-4">
-      <p className="text-xs uppercase tracking-wide text-black/50">{label}</p>
+      <p className="text-xs uppercase tracking-wide text-black/65">{label}</p>
       <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
-      {hint && <p className="mt-1 text-xs text-black/50">{hint}</p>}
+      {hint && <p className="mt-1 text-xs text-black/65">{hint}</p>}
     </div>
   );
 }

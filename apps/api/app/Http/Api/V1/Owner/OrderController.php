@@ -44,6 +44,11 @@ final class OrderController extends Controller
             'status' => ['nullable', Rule::in(array_map(fn ($s) => $s->value, OrderStatus::cases()))],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
             'sort' => ['nullable', Rule::in(['placed_at', '-placed_at', 'total_centimes', '-total_centimes'])],
+            // Everything not yet finished, filtered by the server (audit
+            // OP-07): filtering one page of 25 in the portal lost older live
+            // orders.
+            'live' => ['nullable', 'boolean'],
+            'page' => ['nullable', 'integer', 'min:1'],
         ]);
 
         if ($branch === 'all') {
@@ -59,6 +64,7 @@ final class OrderController extends Controller
         $orders = Order::query()
             ->whereIn('branch_id', $branchIds)
             ->when(isset($validated['status']), fn ($q) => $q->where('status', $validated['status']))
+            ->when($request->boolean('live'), fn ($q) => $q->whereNotIn('status', [OrderStatus::Delivered->value, OrderStatus::Cancelled->value]))
             ->with(['items', 'customer', 'address', 'deliveries.driver.user', 'deliveries.driver.activeVehicle'])
             ->orderBy($column, str_starts_with($sort, '-') ? 'desc' : 'asc')
             ->paginate(min((int) ($validated['per_page'] ?? 25), 100));

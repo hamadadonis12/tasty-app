@@ -45,6 +45,7 @@ export async function advanceOrder(
   orderId: string,
   toStatus: string,
   cancel?: { code: string; note?: string },
+  key: string = randomUUID(),
 ): Promise<ActionResult> {
   try {
     await api(`/owner/orders/${orderId}/stage`, {
@@ -55,7 +56,9 @@ export async function advanceOrder(
         cancel === undefined
           ? { to_status: toStatus }
           : { to_status: toStatus, reason_code: cancel.code, ...(cancel.note ? { reason: cancel.note } : {}) },
-      idempotencyKey: randomUUID(),
+      // Made in the browser, once per tap, so a retried or doubled request is
+      // recognised as the same one (audit NF-123).
+      idempotencyKey: key,
     });
 
     revalidatePath("/orders");
@@ -158,12 +161,13 @@ export async function saveItem(
 export async function saveHours(
   branchId: string,
   hours: { weekday: number; opens_at: string; closes_at: string }[],
+  key: string = randomUUID(),
 ): Promise<ActionResult> {
   try {
     await api(`/owner/branches/${branchId}/hours`, {
       method: "PUT",
       body: { hours },
-      idempotencyKey: randomUUID(),
+      idempotencyKey: key,
     });
 
     revalidatePath("/hours");
@@ -178,12 +182,13 @@ export async function closeBranch(
   branchId: string,
   reason: string,
   minutes: number,
+  key: string = randomUUID(),
 ): Promise<ActionResult> {
   try {
     await api(`/owner/branches/${branchId}/closures`, {
       method: "POST",
       body: { reason, minutes },
-      idempotencyKey: randomUUID(),
+      idempotencyKey: key,
     });
 
     revalidatePath("/hours");
@@ -195,9 +200,9 @@ export async function closeBranch(
   }
 }
 
-export async function endClosure(branchId: string, closureId: string): Promise<ActionResult> {
+export async function endClosure(branchId: string, closureId: string, key: string = randomUUID()): Promise<ActionResult> {
   try {
-    await api(`/owner/branches/${branchId}/closures/${closureId}/end`, { method: "POST" });
+    await api(`/owner/branches/${branchId}/closures/${closureId}/end`, { method: "POST", idempotencyKey: key });
 
     revalidatePath("/hours");
     revalidatePath("/");

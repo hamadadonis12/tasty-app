@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 
 import { advanceOrder } from "@/lib/actions";
+import { useIntentKey } from "@/lib/intent-key";
 import { ErrorPanel } from "@/components/ui";
 import { useT } from "@/components/i18n-provider";
 import type { MessageKey } from "@/lib/i18n/translate";
@@ -31,6 +32,7 @@ export function StageActions({ orderId, stages }: { orderId: string; stages: str
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  const intent = useIntentKey();
   const [code, setCode] = useState<(typeof CANCEL_REASONS)[number]>(CANCEL_REASONS[0]);
   const [note, setNote] = useState("");
 
@@ -50,9 +52,10 @@ export function StageActions({ orderId, stages }: { orderId: string; stages: str
     setCancelling(false);
 
     startTransition(async () => {
-      const result = await advanceOrder(orderId, stage, cancel);
+      const result = await advanceOrder(orderId, stage, cancel, intent.key(JSON.stringify([stage, cancel ?? null])));
 
       if (result.ok) {
+        intent.done();
         setDone(label(stage));
       } else {
         // Kept on screen beside the button. A toast that vanishes is how

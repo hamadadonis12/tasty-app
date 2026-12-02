@@ -165,7 +165,7 @@ export function MenuItemRow({ branchId, item }: { branchId: string; item: MenuIt
               <li key={group.id}>
                 <p className="font-medium">
                   {group.name}{" "}
-                  <span className="font-normal text-black/50">
+                  <span className="font-normal text-black/65">
                     {group.required ? t("menu.required") : t("menu.optional")} ·{" "}
                     {t("menu.choose", { min: group.min_select, max: group.max_select })}
                   </span>
@@ -176,7 +176,7 @@ export function MenuItemRow({ branchId, item }: { branchId: string; item: MenuIt
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-xs text-black/50">
+          <p className="mt-2 text-xs text-black/65">
             {t("menu.optionsNote")}
           </p>
         </details>

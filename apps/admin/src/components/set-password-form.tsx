@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 
 import { setPassword } from "@/lib/password";
 import { ErrorPanel } from "./ui";
@@ -10,6 +10,15 @@ import { useT } from "@/components/i18n-provider";
 export function SetPasswordForm({ token, email }: { token: string; email: string }) {
   const t = useT();
   const [state, action, pending] = useActionState(setPassword, { error: null, done: null });
+
+  /*
+   * The link's token is now held by this form; take it out of the address
+   * bar and the browser history, which on a shared kitchen machine anyone
+   * can open (audit NF-133).
+   */
+  useEffect(() => {
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
 
   if (state.done) {
     return (

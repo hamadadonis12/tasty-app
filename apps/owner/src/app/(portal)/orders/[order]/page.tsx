@@ -5,6 +5,7 @@ import { Card, ErrorPanel, Pill } from "@/components/ui";
 import { StageActions } from "@/components/stage-actions";
 import type { OrderDetail } from "@/lib/types";
 import { getLocale, getT } from "@/lib/i18n/server";
+import type { MessageKey } from "@/lib/i18n/translate";
 
 export const dynamic = "force-dynamic";
 
@@ -85,6 +86,31 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
       <Card title={t("order.delivery")}>
         <dl className="space-y-2 text-sm">
           <div className="flex justify-between gap-3">
+            <dt className="text-black/60">{t("order.customer")}</dt>
+            <dd>{order.customer_name ?? "—"}</dd>
+          </div>
+          <div className="flex justify-between gap-3">
+            <dt className="text-black/60">{t("order.area")}</dt>
+            <dd>{order.delivery_area ?? "—"}</dd>
+          </div>
+          {order.payment_state && (
+            <div className="flex justify-between gap-3">
+              <dt className="text-black/60">{t("order.payment")}</dt>
+              <dd>{t(`payment.${order.payment_state}` as MessageKey)}</dd>
+            </div>
+          )}
+          {order.status === "cancelled" && (
+            <div className="flex justify-between gap-3">
+              <dt className="text-black/60">{t("order.cancelledBecause")}</dt>
+              <dd className="text-right">
+                {order.cancellation_message ?? "—"}
+                {order.cancellation_reason && order.cancellation_reason !== order.cancellation_code && (
+                  <span className="block text-xs text-black/60">{order.cancellation_reason}</span>
+                )}
+              </dd>
+            </div>
+          )}
+          <div className="flex justify-between gap-3">
             <dt className="text-black/60">{t("order.placed")}</dt>
             <dd>{shortDateTime(order.placed_at, locale)}</dd>
           </div>
@@ -102,13 +128,19 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
               {order.driver?.display_name
                 ? `${order.driver.display_name}${
                     order.driver.vehicle_label ? ` · ${order.driver.vehicle_label}` : ""
-                  }`
+                  }${order.driver.vehicle_plate ? ` · ${order.driver.vehicle_plate}` : ""}`
                 : t("order.driverNotAssigned")}
             </dd>
           </div>
+          {order.driver?.pickup_eta_at && (
+            <div className="flex justify-between gap-3">
+              <dt className="text-black/60">{t("order.driverArrives")}</dt>
+              <dd>{shortDateTime(order.driver.pickup_eta_at, locale)}</dd>
+            </div>
+          )}
         </dl>
 
-        <p className="mt-3 text-xs text-black/50">
+        <p className="mt-3 text-xs text-black/65">
           {/* The driver's own number is never shown. */}
           {t("order.noMasking")}
         </p>

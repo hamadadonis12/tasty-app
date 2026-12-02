@@ -50,6 +50,14 @@ final class ReportController extends Controller
         $from = isset($validated['from']) ? now()->parse($validated['from'])->startOfDay() : now()->subDays(30)->startOfDay();
         $to = isset($validated['to']) ? now()->parse($validated['to'])->endOfDay() : now()->endOfDay();
 
+        // A year at most (audit NF-009): a range of decades built a row per
+        // day and could take the server down.
+        if ($from->diffInDays($to) > 366) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'to' => [__('Choose a period of one year or less.')],
+            ]);
+        }
+
         $base = Order::whereIn('branch_id', $branchIds)->whereBetween('placed_at', [$from, $to]);
 
         $delivered = (clone $base)->where('status', OrderStatus::Delivered);

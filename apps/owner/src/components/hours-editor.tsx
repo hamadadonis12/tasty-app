@@ -6,6 +6,7 @@ import { saveHours } from "@/lib/actions";
 import { ErrorPanel } from "@/components/ui";
 import { WEEKDAYS, type OpeningHour } from "@/lib/types";
 import { findProblems, newKey, toPayload, toShifts, type Shift } from "@/lib/hours";
+import { useIntentKey } from "@/lib/intent-key";
 import { useT } from "@/components/i18n-provider";
 import type { MessageKey } from "@/lib/i18n/translate";
 
@@ -27,22 +28,26 @@ export function HoursEditor({ branchId, hours }: { branchId: string; hours: Open
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const intent = useIntentKey();
 
   const original = useMemo(() => JSON.stringify(toPayload(toShifts(hours))), [hours]);
   const dirty = JSON.stringify(toPayload(shifts)) !== original;
   const problems = findProblems(shifts);
 
   function change(key: string, field: "opens_at" | "closes_at", value: string) {
+    intent.done();
     setShifts((current) => current.map((s) => (s.key === key ? { ...s, [field]: value } : s)));
     setSaved(false);
   }
 
   function add(weekday: number) {
+    intent.done();
     setShifts((current) => [...current, { weekday, opens_at: "", closes_at: "", key: newKey() }]);
     setSaved(false);
   }
 
   function remove(key: string) {
+    intent.done();
     setShifts((current) => current.filter((s) => s.key !== key));
     setSaved(false);
   }
@@ -52,9 +57,12 @@ export function HoursEditor({ branchId, hours }: { branchId: string; hours: Open
     setSaved(false);
 
     startTransition(async () => {
-      const result = await saveHours(branchId, toPayload(shifts));
+      const result = await saveHours(branchId, toPayload(shifts), intent.key(JSON.stringify(toPayload(shifts))));
 
-      if (result.ok) setSaved(true);
+      if (result.ok) {
+        setSaved(true);
+        intent.done();
+      }
       else setError(result.message);
     });
   }

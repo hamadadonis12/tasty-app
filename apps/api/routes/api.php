@@ -340,7 +340,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::post('branches/{branch}/closures', [OwnerBranchController::class, 'closure'])
             ->where($branchScope, $scopePattern)->middleware('idempotency')->name('branches.closures.store');
         Route::post('branches/{branch}/closures/{closure}/end', [OwnerBranchController::class, 'endClosure'])
-            ->where($branchScope, $scopePattern)->whereUuid('closure')->name('branches.closures.end');
+            ->where($branchScope, $scopePattern)->whereUuid('closure')->middleware('idempotency')->name('branches.closures.end');
 
         Route::get('orders/{order}', [OwnerOrderController::class, 'show'])
             ->whereUuid('order')->name('orders.show');

@@ -44,7 +44,7 @@ export default async function HoursPage() {
         <Pill tone={hours.is_open ? "good" : "warn"}>
           {hours.is_open ? t("hours.openNow") : t("hours.closedNow")}
         </Pill>
-        <span className="text-sm text-black/50">{hours.timezone}</span>
+        <span className="text-sm text-black/65">{hours.timezone}</span>
       </div>
 
       {!hours.is_open && hours.next_opening_at && (

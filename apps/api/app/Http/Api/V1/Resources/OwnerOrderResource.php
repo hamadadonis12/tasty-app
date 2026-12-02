@@ -6,6 +6,7 @@ namespace App\Http\Api\V1\Resources;
 
 use App\Domain\Accounts\Permission;
 use App\Domain\Deliveries\DeliveryStage;
+use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Providers\PhoneMasker;
 use App\Models\Delivery;
@@ -78,10 +79,14 @@ final class OwnerOrderResource
             'delivery_fee_centimes' => $order->delivery_fee_centimes,
             'cancellation_reason' => $order->cancellation_reason,
             'cancellation_code' => $order->cancellation_code,
+            // In the reader's language (audit NF-130).
+            'cancellation_message' => $order->cancellation_code === null
+                ? null
+                : (CancellationReason::tryFrom($order->cancellation_code) ?? CancellationReason::Operations)->message(),
 
             // The area, not the doorstep. A restaurant has no operational need
             // for the customer's exact address - the driver delivers it.
-            'delivery_area' => $order->address->label ?? 'Customer address',
+            'delivery_area' => $order->dropoffArea(),
         ];
     }
 
