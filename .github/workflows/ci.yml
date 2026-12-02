@@ -61,7 +61,9 @@ jobs:
           # web SAPI - which lets a green build ship an API that answers 503
           # to every dispatch request.
           ini-values: ffi.enable=1
-          coverage: none
+          # Line coverage for the test run (audit NF-075). pcov only
+          # measures; it slows the run far less than Xdebug.
+          coverage: pcov
 
       - name: Cache composer
         uses: actions/cache@v4
@@ -69,7 +71,16 @@ jobs:
           path: ~/.composer/cache
           key: ${{ runner.os }}-composer-${{ hashFiles('apps/api/composer.lock') }}
 
+      # A lock file out of step with composer.json, or a requirement this PHP
+      # and its extensions cannot meet, fails here rather than being hidden
+      # (audit NF-081).
+      - name: Lock file matches composer.json
+        run: composer validate --no-check-publish --no-check-all
+
       - run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Platform requirements met
+        run: composer check-platform-reqs
 
       - name: Prepare environment
         run: |
@@ -113,7 +124,23 @@ jobs:
         # grows with the API surface, not a leak. If this needs raising again,
         # check whether the generator is being invoked more than once per run
         # before increasing it.
-        run: php artisan test
+        #
+        # Coverage is measured and reported, not yet enforced (audit NF-075):
+        # the summary is on the run's page and the full report is attached.
+        # A minimum belongs here once the baseline is known.
+        run: |
+          php -d memory_limit=1G vendor/bin/phpunit --no-progress \
+            --coverage-clover=coverage.xml \
+            --coverage-text=coverage.txt --only-summary-for-coverage-text
+          { echo '### API test coverage'; echo '```'; grep -E 'Classes|Methods|Lines' coverage.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-coverage
+          path: apps/api/coverage.xml
+          if-no-files-found: ignore
 
       - name: OpenAPI document is current
         # Same database as the tests: the generator reads model columns to
@@ -162,6 +189,126 @@ jobs:
       # The Customer app is frozen and demo-ready. This job is what makes that
       # a guarantee rather than an intention: work on the other products cannot
       # quietly regress it.
+      - run: flutter analyze
+      - run: flutter test
+
+  # The Driver app's own repository code against a real, seeded API (audit
+  # NF-117). Its unit tests use a fake server; this one is the check that the
+  # app and the API still agree. Same script a developer runs locally.
+  driver-backend:
+    name: Driver app against the real API
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: tastylife
+          POSTGRES_USER: tastylife
+          POSTGRES_PASSWORD: tastylife_local_dev
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U tastylife"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+
+      redis:
+        image: redis:8-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+
+    env:
+      DB_HOST: 127.0.0.1
+      DB_DATABASE: tastylife
+      H3_LIBRARY_PATH: /usr/local/lib/libh3.so
+      DEMO_PASSWORD: tastylife-demo-only
+      # Nothing runs a worker here; queued work runs in the request.
+      QUEUE_CONNECTION: sync
+      # The test walks a delivery through its stages without moving the
+      # driver, as the API's own tests do; the place rule has its own tests.
+      DISPATCH_STAGE_LOCATION_CHECK: 'false'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and install H3
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch v4.5.0 https://github.com/uber/h3.git /tmp/h3
+          cmake -S /tmp/h3 -B /tmp/h3/build \
+            -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
+            -DBUILD_TESTING=OFF -DENABLE_FORMAT=OFF -DENABLE_LINTING=OFF
+          cmake --build /tmp/h3/build -j"$(nproc)"
+          sudo cmake --install /tmp/h3/build
+          sudo ldconfig
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: ffi, pdo_pgsql, pgsql, redis, zip, bcmath
+          ini-values: ffi.enable=1
+          coverage: none
+
+      - name: Cache composer
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache
+          key: ${{ runner.os }}-composer-${{ hashFiles('apps/api/composer.lock') }}
+
+      - name: API ready to serve
+        working-directory: apps/api
+        run: |
+          composer install --prefer-dist --no-interaction --no-progress
+          cp .env.example .env
+          php artisan key:generate
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.7'
+          channel: stable
+
+      - working-directory: apps/driver
+        run: flutter pub get
+
+      - name: Seed, serve, dispatch and run the Driver test
+        run: bash scripts/driver-integration.sh
+
+      - name: API log on failure
+        if: failure()
+        run: tail -100 /tmp/tastylife-driver-integration.log || true
+
+  # The shared design package and the restaurant tablet app were never tested
+  # in CI (audit NF-075); the package's one test had been failing unnoticed.
+  design-tokens:
+    name: Design tokens — analyze and test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/design-tokens
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.7'
+          channel: stable
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+  restaurant:
+    name: Restaurant app — analyze and test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/restaurant
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.7'
+          channel: stable
+      - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
 

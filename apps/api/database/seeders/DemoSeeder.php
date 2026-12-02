@@ -723,6 +723,31 @@ final class DemoSeeder extends Seeder
         $this->order($branch, $address, OrderStatus::Ready, 'TL-DEMO01');
     }
 
+    /**
+     * Demo history is written as if the driver had been at each place.
+     *
+     * The driver's seeded position is a single point, so the rule that a
+     * driver must be near the restaurant or the customer for a step (audit
+     * G-150) refused the seeded deliveries and demo:seed stopped half-way.
+     * The rule stays on for everything a real driver does.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $steps
+     * @return T
+     */
+    private function withoutPlaceCheck(callable $steps): mixed
+    {
+        $was = config('dispatch.stage_location_check');
+        config(['dispatch.stage_location_check' => false]);
+
+        try {
+            return $steps();
+        } finally {
+            config(['dispatch.stage_location_check' => $was]);
+        }
+    }
+
     /** One delivery already in flight. */
     private function activeDelivery(Branch $branch, Driver $driver): void
     {
@@ -737,9 +762,13 @@ final class DemoSeeder extends Seeder
 
         $stages = app(DeliveryStateMachine::class);
 
-        foreach ([DeliveryStage::ToRestaurant, DeliveryStage::AtRestaurant, DeliveryStage::PickedUp] as $stage) {
-            $delivery = $stages->advance($delivery, $stage, $driver);
-        }
+        $delivery = $this->withoutPlaceCheck(function () use ($stages, $delivery, $driver): Delivery {
+            foreach ([DeliveryStage::ToRestaurant, DeliveryStage::AtRestaurant, DeliveryStage::PickedUp] as $stage) {
+                $delivery = $stages->advance($delivery, $stage, $driver);
+            }
+
+            return $delivery;
+        });
 
         // The code exists but is never printed here. The tester retrieves it
         // through the audited admin endpoint, which is the same path a real
@@ -760,12 +789,16 @@ final class DemoSeeder extends Seeder
         $delivery = $this->assignTo($order, $driver);
         $stages = app(DeliveryStateMachine::class);
 
-        foreach ([
-            DeliveryStage::ToRestaurant, DeliveryStage::AtRestaurant, DeliveryStage::PickedUp,
-            DeliveryStage::ToCustomer, DeliveryStage::Arrived,
-        ] as $stage) {
-            $delivery = $stages->advance($delivery, $stage, $driver);
-        }
+        $delivery = $this->withoutPlaceCheck(function () use ($stages, $delivery, $driver): Delivery {
+            foreach ([
+                DeliveryStage::ToRestaurant, DeliveryStage::AtRestaurant, DeliveryStage::PickedUp,
+                DeliveryStage::ToCustomer, DeliveryStage::Arrived,
+            ] as $stage) {
+                $delivery = $stages->advance($delivery, $stage, $driver);
+            }
+
+            return $delivery;
+        });
 
         // Completed through the real handover path, so the earnings row is
         // created by the same code the walkthrough exercises rather than
