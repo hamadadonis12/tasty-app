@@ -84,7 +84,12 @@ class CatalogueAssembler {
       priceCentimes: item.priceCentimes,
       // Shown while browsing; the server prices the order.
       price: item.priceCentimes / 100,
-      image: TastyFoodAssets.forAssetKey(item.assetKey) ?? local?.image ?? '',
+      // The restaurant's own photo first (audit CA-22); it was read from the
+      // server and then ignored. Bundled photos only fill in where none was
+      // uploaded.
+      image: (item.imageUrl != null && item.imageUrl!.startsWith('https://'))
+          ? item.imageUrl!
+          : TastyFoodAssets.forAssetKey(item.assetKey) ?? local?.image ?? '',
       available: item.available,
       availabilityNote: item.available ? null : _availabilityNote(item),
       category: categoryName,

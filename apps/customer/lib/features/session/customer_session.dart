@@ -569,6 +569,8 @@ class CustomerSession extends ChangeNotifier {
   }
 
   void _becomeGuest() {
+    // A signed-out phone keeps no handover codes (audit NF-087).
+    HandoverCodeKeeper.clear();
     _profile = null;
     _addresses = const [];
     _loyaltyBalance = null;

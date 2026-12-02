@@ -127,11 +127,21 @@ class TrackingController extends ChangeNotifier with WidgetsBindingObserver {
   String get statusLabel {
     final t = _tracking;
 
-    // The delivery's own label when there is a delivery, the order's status
-    // otherwise. Both are the backend's words.
-    if (t?.stageLabel != null) return t!.stageLabel!;
+    // A finished order says so (audit NF-088): a cancelled order whose
+    // delivery was still moving used to keep showing "Heading to you".
+    final known = [t?.status, _order?.status];
+    final orderStatus = known.contains('cancelled')
+        ? 'cancelled'
+        : known.contains('delivered')
+            ? 'delivered'
+            : _order?.status ?? t?.status;
+    final finished = orderStatus == 'delivered' || orderStatus == 'cancelled';
 
-    return switch (_order?.status) {
+    // Otherwise the delivery's own label when there is a delivery, the
+    // order's status if not. Both are the backend's words.
+    if (!finished && t?.stageLabel != null) return t!.stageLabel!;
+
+    return switch (orderStatus) {
       'placed' => tr('Sent to the restaurant'),
       'accepted' => tr('The restaurant is preparing your order'),
       'preparing' => tr('Being prepared'),

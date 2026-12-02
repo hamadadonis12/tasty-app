@@ -37,6 +37,8 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
 
   /// Whether the branch's menu is still on its way.
   bool _loadingMenu = false;
+  bool _menuFailed = false;
+  String? _menuFailureMessage;
 
   /// Fetch the menu for this branch from the backend.
   ///
@@ -55,9 +57,12 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
 
     if (!mounted) return;
 
+    final failure = CustomerServices.instance.catalogue.menuFailure(branchId);
     setState(() {
       _loadingMenu = false;
       if (loaded != null) _r = loaded;
+      _menuFailed = failure != null;
+      _menuFailureMessage = failure?.message;
     });
   }
 
@@ -259,6 +264,28 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                 // list it was first given.
                 _loadingMenu && _r.menu.isEmpty
                     ? const Center(child: CircularProgressIndicator())
+                    : _menuFailed && _r.menu.isEmpty
+                    // Says so, with a way to try again (audit CA-21); it
+                    // used to show an empty menu as if the kitchen had none.
+                    ? Center(
+                        key: const Key('menu-load-failed'),
+                        child: Padding(
+                          padding: const EdgeInsets.all(TastySpacing.marginPage),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.cloud_off_outlined, size: 40, color: scheme.onSurfaceVariant),
+                              const SizedBox(height: TastySpacing.stackSm),
+                              Text(
+                                _menuFailureMessage ?? tr('The menu could not be loaded.'),
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: TastySpacing.stackMd),
+                              FilledButton(onPressed: _loadMenu, child: Text(tr('Try again'))),
+                            ],
+                          ),
+                        ),
+                      )
                     : _MenuList(
                         key: ValueKey('menu-${_r.branchId}-${_r.menu.length}'),
                         restaurant: _r,

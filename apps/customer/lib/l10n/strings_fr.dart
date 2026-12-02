@@ -71,6 +71,14 @@ const frenchStrings = <String, String>{
   'Check your connection and try again.':
       'Vérifiez votre connexion et réessayez.',
   'Try again': 'Réessayer',
+  'Date': 'Date',
+  'Status': 'Statut',
+  'Share receipt (PDF)': 'Partager le reçu (PDF)',
+  'Valid until {time}': 'Valable jusqu\'à {time}',
+  'Choose {group}': 'Choisissez : {group}',
+  'Up to 1 option': 'Jusqu\'à 1 option',
+  'Choose at least {min}': 'Choisissez-en au moins {min}',
+  'The menu could not be loaded.': 'Le menu n\'a pas pu être chargé.',
   'Nobody delivers here yet': 'Personne ne livre encore ici',
   'Choose another location': 'Choisir un autre lieu',
   'We need your location to show who delivers nearby. You can allow it, or type your address instead.':

@@ -43,8 +43,19 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
     if (!_item.available) return tr('Sold out');
     final r = widget.restaurant;
     if (r != null && (!r.isOpen || !r.orderable)) return tr('Closed now');
+    // A group's minimum is checked before Add (audit CA-15), not refused
+    // later at checkout.
+    for (var g = 0; g < _item.modifiers.length; g++) {
+      if (_selections[g].length < _minimumOf(_item.modifiers[g])) {
+        return tr('Choose {group}', {'group': _item.modifiers[g].name});
+      }
+    }
     return null;
   }
+
+  /// The least this group needs: its minimum, and at least one when required.
+  static int _minimumOf(ModifierGroup g) =>
+      g.required && g.minSelect < 1 ? 1 : g.minSelect;
 
   /// One restaurant per basket (audit CA-08). Asks before replacing a basket
   /// from somewhere else; true when the item may be added.
@@ -87,10 +98,12 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
     // Gallery default: the signature item of the first catalogue restaurant,
     // so this cannot break when the catalogue changes.
     _item = widget.item ?? RestaurantCatalog.all.first.menu.first;
-    // Single-select groups default to the first option (a radio always has one
-    // chosen); multi-select groups start empty.
+    // A required single choice starts on its first option; an optional one
+    // starts empty (audit CA-15) - it used to tick, and charge, the first
+    // option without the customer choosing it.
     _selections = [
-      for (final g in _item.modifiers) g.multiSelect ? <int>{} : <int>{0},
+      for (final g in _item.modifiers)
+        !g.multiSelect && _minimumOf(g) > 0 && g.options.isNotEmpty ? <int>{0} : <int>{},
     ];
   }
 
@@ -140,7 +153,8 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
       '+ ${formatFc(d.round())}';
 
   String _groupHint(ModifierGroup g) {
-    if (!g.multiSelect) return tr('Select 1 option');
+    if (!g.multiSelect) return _minimumOf(g) > 0 ? tr('Select 1 option') : tr('Up to 1 option');
+    if (_minimumOf(g) > 1) return tr('Choose at least {min}', {'min': _minimumOf(g)});
     if (g.maxSelect != null) return tr('Choose up to {maxSelect}', {'maxSelect': g.maxSelect});
     return tr('Add as many as you like');
   }
@@ -150,7 +164,8 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
   List<Widget> _buildModifierGroup(int g, TextTheme text, ColorScheme scheme) {
     final grp = _item.modifiers[g];
     final sel = _selections[g];
-    final isRequired = grp.required && !grp.multiSelect;
+    // Required whenever a choice must be made, single or multiple (CA-15).
+    final isRequired = _minimumOf(grp) > 0;
     final atCap = grp.maxSelect != null && sel.length >= grp.maxSelect!;
     return [
       const SizedBox(height: TastySpacing.sectionGap),
@@ -208,17 +223,18 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
           groupValue: sel.isEmpty ? -1 : sel.first,
           onChanged: (v) {
             HapticFeedback.selectionClick();
-            setState(
-              () => sel
-                ..clear()
-                ..add(v ?? 0),
-            );
+            setState(() {
+              sel.clear();
+              // An optional choice can be taken back by tapping it again.
+              if (v != null) sel.add(v);
+            });
           },
           child: Column(
             children: [
               for (var i = 0; i < grp.options.length; i++)
                 RadioListTile<int>(
                   value: i,
+                  toggleable: !isRequired,
                   title: Text(grp.options[i].name),
                   secondary: Text(_deltaLabel(grp.options[i].priceDelta)),
                   contentPadding: EdgeInsets.zero,

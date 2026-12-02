@@ -318,6 +318,37 @@ class HandoverCode {
   final String code;
   final DateTime? expiresAt;
   final int? attemptsRemaining;
+
+  bool get isExpired => expiresAt != null && DateTime.now().isAfter(expiresAt!);
+}
+
+/// The handover code for each live order, kept while the app runs
+/// (audit NF-087).
+///
+/// It lived only in the tracking screen, so leaving the screen and coming
+/// back meant asking for a new one - which cancels the code the customer
+/// may already have read to the driver. Memory only: it is a credential and
+/// is never written to the phone's storage.
+class HandoverCodeKeeper {
+  HandoverCodeKeeper._();
+
+  static final Map<String, HandoverCode> _codes = {};
+
+  static HandoverCode? forOrder(String orderId) {
+    final code = _codes[orderId];
+    if (code == null) return null;
+    if (code.isExpired) {
+      _codes.remove(orderId);
+      return null;
+    }
+    return code;
+  }
+
+  static void keep(String orderId, HandoverCode code) => _codes[orderId] = code;
+
+  static void forget(String orderId) => _codes.remove(orderId);
+
+  static void clear() => _codes.clear();
 }
 
 abstract class LoyaltyRepository {

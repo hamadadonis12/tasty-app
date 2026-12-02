@@ -89,8 +89,15 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
      * read out a credential that no longer means anything.
      */
     if (!_tracking.handoverCodeIsValid && _handover != null) {
+      if (order != null) HandoverCodeKeeper.forget(order.id);
       _handover = null;
       _handoverState = null;
+    }
+
+    // The code already given for this order, shown again rather than
+    // replaced (audit NF-087).
+    if (_handover == null && order != null && _tracking.handoverCodeIsValid) {
+      _handover = HandoverCodeKeeper.forOrder(order.id);
     }
 
     // Ask whether a code can be shown as soon as there is an order to ask
@@ -140,9 +147,12 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
 
     if (!mounted) return;
 
+    final issued = result.valueOrNull;
+    if (issued != null) HandoverCodeKeeper.keep(order.id, issued);
+
     setState(() {
       _issuing = false;
-      _handover = result.valueOrNull;
+      _handover = issued;
     });
   }
 
@@ -541,6 +551,16 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
               ),
             ),
           if (code != null) ...[
+            if (code.expiresAt != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                tr('Valid until {time}', {
+                  'time': MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(code.expiresAt!)),
+                }),
+                key: const Key('tracking-handover-expiry'),
+                style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ],
             const SizedBox(height: TastySpacing.stackSm),
             Text(
               tr('Read this out to your driver. Asking again gives you a new code and stops this one working.'),

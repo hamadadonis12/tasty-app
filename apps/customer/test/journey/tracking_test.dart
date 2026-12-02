@@ -247,6 +247,15 @@ void main() {
   /// polling. By then the order was no longer active, so that call returned
   /// null - and the screen was left showing "on the way" beside a delivery
   /// that had finished.
+  test('a cancelled order never shows a moving delivery (NF-088)', () async {
+    backend.trackingDriverFirstName = 'Patrick';
+    backend.orderStatus = 'cancelled';
+    await tracking.start();
+    await tracking.refresh();
+
+    expect(tracking.statusLabel, 'Cancelled');
+  });
+
   group('finishing', () {
     test('delivered replaces the stale active order and keeps the receipt',
         () async {
