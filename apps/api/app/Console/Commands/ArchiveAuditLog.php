@@ -50,7 +50,9 @@ final class ArchiveAuditLog extends Command
             ->orderBy('id')
             ->chunk(1000, function ($rows) use (&$lines): void {
                 foreach ($rows as $row) {
-                    $lines[] = json_encode($row->getAttributes() + ['before' => $row->before, 'after' => $row->after], JSON_UNESCAPED_UNICODE);
+                    $lines[] = json_encode(self::withoutPersonalData(
+                        $row->getAttributes() + ['before' => $row->before, 'after' => $row->after],
+                    ), JSON_UNESCAPED_UNICODE);
                 }
             });
 
@@ -66,6 +68,41 @@ final class ArchiveAuditLog extends Command
         $this->info(count($lines)." entries archived to {$path}");
 
         return self::SUCCESS;
+    }
+
+    /**
+     * The archive is kept for years and cannot be edited, so it never
+     * receives personal data (audit NF-051). The IP address becomes a keyed
+     * fingerprint - the same address still matches itself across entries,
+     * but cannot be read back without the app's key - and the email, phone
+     * and name keys are left out of the details. The database row keeps them
+     * until audit:anonymise removes them.
+     *
+     * @param  array<string, mixed>  $entry
+     * @return array<string, mixed>
+     */
+    public static function withoutPersonalData(array $entry): array
+    {
+        $ip = $entry['ip_address'] ?? null;
+        unset($entry['ip_address']);
+        $entry['ip_fingerprint'] = is_string($ip) && $ip !== ''
+            ? substr(hash_hmac('sha256', $ip, 'audit-ip|'.(string) config('app.key')), 0, 16)
+            : null;
+
+        $personal = array_flip(AnonymiseAuditLog::PERSONAL_KEYS);
+
+        foreach (['before', 'after'] as $side) {
+            $value = $entry[$side] ?? null;
+
+            // The stored JSON text, as the archive has always held it.
+            if (is_string($value) && is_array($decoded = json_decode($value, true))) {
+                $entry[$side] = json_encode(array_diff_key($decoded, $personal), JSON_UNESCAPED_UNICODE);
+            } elseif (is_array($value)) {
+                $entry[$side] = array_diff_key($value, $personal);
+            }
+        }
+
+        return $entry;
     }
 
     public static function pathFor(Carbon $day): string

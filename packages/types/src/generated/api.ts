@@ -6719,6 +6719,11 @@ export interface operations {
                     accuracy_m?: number | null;
                     /** Format: date-time */
                     recorded_at?: string | null;
+                    /**
+                     * @description The phone's own flag for a position made up by a mock-location
+                     *     app (Android's isMock). Optional; older apps do not send it.
+                     */
+                    is_mocked?: boolean;
                 };
             };
         };
@@ -6932,8 +6937,9 @@ export interface operations {
                                 created_at: string;
                             }[];
                             /**
-                             * @description The last row consumed, not the last event returned: duplicate
-                             *     rows that were skipped must not be re-delivered next poll.
+                             * @description The last settled row consumed, not the last event returned:
+                             *     duplicate rows that were skipped must not be re-delivered next
+                             *     poll, and recent rows are read again until settled (G-140).
                              */
                             cursor: string;
                             has_more: boolean;

@@ -18,7 +18,9 @@ each name's DNS `A` record at the server, set the three `*_HOST` lines in
 
 | File | Purpose |
 |---|---|
-| `deploy/compose.yml` | Every service: PostgreSQL, Redis, API, worker, scheduler, realtime, both portals, Caddy |
+| `deploy/compose.yml` | Every service: PostgreSQL, Redis, API, two queue workers, scheduler, realtime, both portals, Caddy |
+| `deploy/backup.sh` | Nightly backup of the database, files and settings |
+| `deploy/restore.sh` | Restores a backup safely (see [Restore](#restore)) |
 | `deploy/portal.Dockerfile` | Builds either portal (`APP=owner` or `APP=admin`) |
 | `deploy/Caddyfile` | HTTPS and routing by address |
 | `deploy/.env` | Secrets. **Only on the server**, readable by root only, never in git |
@@ -30,7 +32,7 @@ From the repository root on your Mac:
 ```bash
 rsync -az --delete \
   --exclude node_modules --exclude vendor --exclude .next --exclude .git \
-  --exclude .gstack --exclude .claude --exclude .tmp-screens \
+  --exclude .gstack --exclude .claude \
   --exclude apps/customer --exclude apps/driver \
   --exclude packages/design-tokens --exclude 'apps/api/storage/logs/*' \
   --exclude 'apps/api/storage/framework/*/*' \
@@ -62,8 +64,22 @@ records refuse to roll back on their own.
 
 Every service has one: `tl ps` shows `unhealthy` for a worker that stopped
 handling jobs, a scheduler that stopped running, Reverb not listening, or a
-portal not answering. `ops:monitor` (every minute) also alerts when the worker
-is stuck or the last backup failed or is more than 26 hours old.
+portal not answering. Each worker checks its own queues: `worker` takes
+driver offers and sign-in codes (`dispatch`, `sms`), `worker-notifications`
+takes pushes and emails, so a slow push service cannot delay a code.
+`ops:monitor` (every minute) also alerts when jobs pile up or wait too long on
+a queue, a queue's worker is stuck, Redis nears its memory cap, or the last
+backup failed or is more than 26 hours old. See
+[docs/ops/monitoring.md](../docs/ops/monitoring.md).
+
+### Database and Redis settings
+
+PostgreSQL logs every query slower than 500 ms (`PG_SLOW_QUERY_MS`) and keeps
+per-query totals in `pg_stat_statements`. Redis has a memory cap
+(`REDIS_MAXMEMORY`, 512 MB) and refuses new writes at the cap rather than
+evicting anything: it holds the queue, sessions and locks as well as the
+cache, and evicting a queued sign-in code or the lock that stops an order
+being dispatched twice would fail silently.
 
 ## Database accounts
 
@@ -86,7 +102,7 @@ cd /opt/tastylife
 alias tl='docker compose -f deploy/compose.yml --env-file deploy/.env'
 
 tl ps                      # what is running and healthy
-tl logs -f app worker      # follow the API and the dispatch worker
+tl logs -f app worker      # follow the API and the dispatch/SMS worker
 tl restart owner admin     # restart both portals
 ```
 
@@ -133,16 +149,63 @@ menu photos to `/var/backups/tastylife`, keeping 14 days. The log is
 /opt/tastylife/deploy/backup.sh
 ```
 
-Restore the database from a dump:
+Each backup is three files with the same stamp:
+
+| File | Holds |
+|---|---|
+| `tastylife-<stamp>.dump` | The database |
+| `tastylife-storage-<stamp>.tar.gz` | Menu photos, driver ID documents, and the audit archive when it is kept on the server |
+| `tastylife-env-<stamp>.env` | A copy of `deploy/.env`, readable by root only. It holds `APP_KEY`: without it the encrypted columns in the dump - two-factor secrets among them - cannot be read back. Keep a copy of `APP_KEY` in your password manager as well |
+
+### Restore
+
+Never restore over the live database while the API and workers are writing
+to it. `deploy/restore.sh` does it safely (audit NF-080):
 
 ```bash
-tl exec -T postgres pg_restore -U tastylife -d tastylife --clean --if-exists < /var/backups/tastylife/tastylife-<stamp>.dump
+deploy/restore.sh                        # list the backups
+VERIFY_ONLY=1 deploy/restore.sh latest   # restore into a side database and check it; switches nothing
+deploy/restore.sh 20261202T023000Z       # the real thing
 ```
 
-Each backup also keeps a copy of `deploy/.env` (`tastylife-env-<stamp>.env`,
-readable by root only). It holds `APP_KEY`: without it the encrypted columns in
-the dump - two-factor secrets among them - cannot be read back. Keep a copy of
-`APP_KEY` in your password manager as well.
+What it does, in order:
+
+1. Checks the three files exist and the backup's `APP_KEY` is the one in
+   `deploy/.env`. If the key differs it stops: put the backup's settings back
+   first (`install -m 600 /var/backups/tastylife/tastylife-env-<stamp>.env
+   deploy/.env`, then check the rest of the file is still right).
+2. Restores the dump into a new database, `tastylife_restore_<stamp>`, while
+   the service keeps running.
+3. Verifies it: the restore finished without error, the main tables are there
+   with their row counts next to the live ones, the audit log's protection is
+   in place, and the newest order is shown. Up to here nothing has changed.
+4. Asks you to type `SWITCH`, then stops the API, workers, scheduler and
+   realtime server, renames the live database to `tastylife_before_<stamp>`
+   (kept, not dropped) and the restored one to `tastylife`.
+5. Saves the current files to `tastylife-storage-before-<stamp>.tar.gz` and
+   puts back the backup's files.
+6. Runs the migrate step (newer migrations, the app's database account),
+   clears the cache, starts everything and waits for the health checks.
+
+Then check the admin console and place a test order. Everything written after
+the backup is gone from the live service, but still in
+`tastylife_before_<stamp>` if something must be recovered by hand. Drop it
+once you are sure:
+
+```bash
+tl exec postgres dropdb -U tastylife tastylife_before_<stamp>
+```
+
+To undo a restore: stop the services as in step 4, rename the databases back,
+extract `tastylife-storage-before-<stamp>.tar.gz` into the `api-storage`
+volume the same way, and start again.
+
+When the audit archive lives in a separate bucket (`AUDIT_ARCHIVE_DISK`), it
+is not in the backup and needs no restoring: it is the copy that survives.
+Run `php artisan audit:verify` after a restore to check it still verifies.
+
+Restore drills (`scripts/ops/restore-drill.sh`) restore the newest dump into
+a scratch database and compare row counts, without touching anything live.
 
 These copies sit on the same disk as the database. To copy every backup off
 the server, configure an rclone remote (`docker run -it --rm -v

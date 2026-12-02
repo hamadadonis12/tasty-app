@@ -216,16 +216,62 @@ final class DriverEndpointTest extends TestCase
     }
 
     #[Test]
-    public function a_location_dated_into_the_future_is_clamped_to_now(): void
+    public function a_location_slightly_in_the_future_is_clamped_to_now(): void
     {
         $this->asDriver()->postJson('/api/v1/driver/location', [
             'lat' => -4.3167, 'lng' => 15.3000,
-            'recorded_at' => now()->addHours(6)->toIso8601String(),
-        ])->assertOk();
+            'recorded_at' => now()->addSeconds(60)->toIso8601String(),
+        ])->assertOk()->assertJsonPath('data.accepted', true);
 
         // Otherwise a device could keep itself permanently "fresh" and stay
         // dispatchable long after its real position went stale.
-        $this->assertTrue($this->driver->fresh()->currentLocation->recorded_at->lte(now()->addMinute()));
+        $this->assertTrue($this->driver->fresh()->currentLocation->recorded_at->lte(now()->addSecond()));
+    }
+
+    #[Test]
+    public function a_location_far_in_the_future_is_refused_and_not_kept(): void
+    {
+        // Audit G-151.
+        $before = DB::table('driver_location_history')->count();
+        $position = $this->driver->fresh()->currentLocation;
+
+        $this->asDriver()->postJson('/api/v1/driver/location', [
+            'lat' => -4.3167, 'lng' => 15.3000,
+            'recorded_at' => now()->addHours(6)->toIso8601String(),
+        ])->assertOk()
+            ->assertJsonPath('data.accepted', false)
+            ->assertJsonPath('data.rejected_because', 'from_the_future');
+
+        $this->assertEquals($position?->recorded_at, $this->driver->fresh()->currentLocation?->recorded_at);
+        $this->assertSame($before, DB::table('driver_location_history')->count());
+    }
+
+    #[Test]
+    public function a_mocked_vague_or_empty_first_fix_does_not_place_the_driver(): void
+    {
+        // Audit G-151: these needed an earlier position to be caught before.
+        $this->driver->forceFill(['current_location_id' => null])->save();
+        DB::table('driver_locations')->where('driver_id', $this->driver->id)->delete();
+        foreach ([
+            'mocked_location' => ['lat' => -4.3167, 'lng' => 15.3000, 'is_mocked' => true],
+            'too_inaccurate' => ['lat' => -4.3167, 'lng' => 15.3000, 'accuracy_m' => 2000],
+            'no_position' => ['lat' => 0, 'lng' => 0],
+        ] as $reason => $fix) {
+            $this->asDriver()->postJson('/api/v1/driver/location', $fix)
+                ->assertOk()
+                ->assertJsonPath('data.accepted', false)
+                ->assertJsonPath('data.rejected_because', $reason);
+        }
+
+        $this->assertNull($this->driver->fresh()->current_location_id);
+
+        $this->asDriver()->postJson('/api/v1/driver/location', ['lat' => -4.3167, 'lng' => 15.3000, 'accuracy_m' => 15, 'is_mocked' => false])
+            ->assertOk()->assertJsonPath('data.accepted', true);
+
+        // A mocked fix later on does not move them either.
+        $this->asDriver()->postJson('/api/v1/driver/location', ['lat' => -4.3200, 'lng' => 15.3000, 'is_mocked' => true])
+            ->assertOk()->assertJsonPath('data.rejected_because', 'mocked_location');
+        $this->assertEqualsWithDelta(-4.3167, (float) $this->driver->fresh()->currentLocation->lat, 0.0001);
     }
 
     #[Test]
