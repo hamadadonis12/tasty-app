@@ -592,4 +592,26 @@ const frenchStrings = <String, String>{
   'Up to {max} of one dish per order': 'Jusqu’à {max} du même plat par commande',
   'Your account is suspended. Please contact TastyLife support.':
       'Votre compte est suspendu. Veuillez contacter le support TastyLife.',
+  'From {restaurant}': 'Chez {restaurant}',
+  '{restaurant} is not delivering to you right now.': '{restaurant} ne livre pas chez vous pour le moment.',
+  'This restaurant': 'Ce restaurant',
+  '{count} items': '{count} articles',
+  'Your data':
+      'Vos données',
+  'Copy all':
+      'Tout copier',
+  'Close':
+      'Fermer',
+  'Copied. Paste it somewhere safe to keep it.':
+      'Copié. Collez-le dans un endroit sûr pour le garder.',
+  'Delete your account?':
+      'Supprimer votre compte ?',
+  'This cannot be undone. Your profile, saved addresses and points are removed. Past orders are kept for the restaurant\'s records without your name.':
+      'Action définitive. Votre profil, vos adresses et vos points sont supprimés. Les commandes passées restent dans les registres du restaurant, sans votre nom.',
+  'Delete my account':
+      'Supprimer mon compte',
+  'Your account is deleted.':
+      'Votre compte est supprimé.',
+  'Download my data':
+      'Télécharger mes données',
 };

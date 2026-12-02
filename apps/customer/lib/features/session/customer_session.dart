@@ -491,6 +491,17 @@ class CustomerSession extends ChangeNotifier {
     _becomeGuest();
   }
 
+  /// Delete the account (audit G-61). On success the customer is a guest
+  /// on this phone, with nothing of theirs left behind.
+  Future<ApiFailure?> deleteAccount() async {
+    final result = await _auth.deleteAccount();
+    final failure = result.failureOrNull;
+    if (failure == null) _becomeGuest();
+    return failure;
+  }
+
+  Future<Result<Map<String, dynamic>>> exportData() => _auth.exportData();
+
   /// The token stopped working - revoked, expired, or the account suspended.
   ///
   /// Not an error screen and not a forced sign-in: the customer drops back to

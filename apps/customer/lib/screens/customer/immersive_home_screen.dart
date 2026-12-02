@@ -16,6 +16,7 @@ import '../../features/catalogue/catalogue_state_view.dart';
 import '../../features/session/customer_services.dart';
 import '../../state/app_state.dart';
 import '../../state/cart_controller.dart';
+import '../../domain/models/order_models.dart';
 import '../../widgets/tasty_location_header.dart';
 import 'category_restaurants_screen.dart';
 import 'explore_categories_screen.dart';
@@ -162,7 +163,7 @@ class ImmersiveHomeScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: TastySpacing.stackMd),
-                    const _OrderAgainRow(),
+                    _OrderAgainRow(order: previous.first),
                     const SizedBox(height: TastySpacing.sectionGap),
                   ],
                 );
@@ -1357,8 +1358,12 @@ class _RestaurantCard extends StatelessWidget {
   }
 }
 
+/// The customer's own last order (audit CA-23). It used to be a hard-coded
+/// shawarma, and Reorder opened whichever restaurant happened to be first.
 class _OrderAgainRow extends StatelessWidget {
-  const _OrderAgainRow();
+  const _OrderAgainRow({required this.order});
+
+  final CustomerOrder order;
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -1386,15 +1391,21 @@ class _OrderAgainRow extends StatelessWidget {
               child: SizedBox(
                 width: 56,
                 height: 56,
-                child: TastyFoodImage(
-                  path: 'assets/restaurants/crispy-chicken-burger.jpg',
-                  fit: BoxFit.cover,
-                  errorBuilder: _imageFallback,
+                // An icon, not a stock photo that would claim to be their dish.
+                child: ColoredBox(
+                  color: scheme.primaryContainer,
+                  child: Icon(Icons.receipt_long, color: scheme.onPrimaryContainer),
                 ),
               ),
             );
-            final dish = Text('Plateau mix shawarma', style: text.titleSmall);
-            final from = Text('From Shawar’Mama', style: text.bodySmall);
+            final dish = Text(
+              order.firstItem ?? tr('{count} items', {'count': order.itemCount}),
+              style: text.titleSmall,
+            );
+            final from = Text(
+              tr('From {restaurant}', {'restaurant': order.restaurant ?? order.reference}),
+              style: text.bodySmall,
+            );
             final details = Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
@@ -1404,16 +1415,28 @@ class _OrderAgainRow extends StatelessWidget {
               onPressed: () {
                 HapticFeedback.mediumImpact();
 
-                // Whatever serves the customer now, not a storefront named in
-                // the source. A reorder button that opens a restaurant which
-                // cannot reach them is a dead end.
-                final nearby = CustomerServices.instance.catalogue.restaurants;
-                if (nearby.isEmpty) return;
+                // The same kitchen, if it can reach the customer now. Saying
+                // so beats opening some other restaurant.
+                final catalogue = CustomerServices.instance.catalogue;
+                final branchId = order.branchId;
+                final same = branchId == null ? null : catalogue.byBranchId(branchId);
+
+                if (same == null) {
+                  ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        tr('{restaurant} is not delivering to you right now.', {
+                          'restaurant': order.restaurant ?? tr('This restaurant'),
+                        }),
+                      ),
+                    ),
+                  );
+                  return;
+                }
 
                 Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) =>
-                        RestaurantDetailScreen(restaurant: nearby.first),
+                    builder: (_) => RestaurantDetailScreen(restaurant: same),
                   ),
                 );
               },

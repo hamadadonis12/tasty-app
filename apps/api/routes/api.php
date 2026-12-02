@@ -255,6 +255,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::post('logout', [CustomerAuthController::class, 'logout'])->name('logout');
         Route::delete('account', [CustomerAuthController::class, 'destroy'])
             ->middleware('throttle:account-actions')->name('account.destroy');
+        // Everything held about the customer, for them to keep (audit G-128).
+        Route::get('account/export', [CustomerAuthController::class, 'export'])
+            ->middleware('throttle:account-actions')->name('account.export');
 
         Route::get('addresses', [CustomerAddressController::class, 'index'])->name('addresses.index');
         Route::post('addresses', [CustomerAddressController::class, 'store'])

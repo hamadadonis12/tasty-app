@@ -35,11 +35,36 @@ void main() {
   });
 
   test('an unsupported saved language is ignored', () async {
-    final controller = LocaleController(store: MemoryLanguageStore('de'));
+    final controller = LocaleController(
+      store: MemoryLanguageStore('de'),
+      deviceLocales: () => const [Locale('de')],
+    );
 
     await controller.restore();
 
     expect(controller.locale, const Locale('fr'));
+  });
+
+  test('with nothing chosen, the phone\'s language is followed (G-52)', () async {
+    final controller = LocaleController(
+      store: MemoryLanguageStore(),
+      deviceLocales: () => const [Locale('de'), Locale('en', 'GB')],
+    );
+
+    await controller.restore();
+
+    expect(controller.locale, const Locale('en'));
+  });
+
+  test('a saved choice wins over the phone', () async {
+    final controller = LocaleController(
+      store: MemoryLanguageStore('ln'),
+      deviceLocales: () => const [Locale('en')],
+    );
+
+    await controller.restore();
+
+    expect(controller.locale, const Locale('ln'));
   });
 
   test('Lingala has its own words, and French where it has none yet', () {

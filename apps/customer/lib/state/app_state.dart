@@ -407,10 +407,16 @@ class AppState extends ChangeNotifier {
 
   /// Reads the saved choice. Called once at launch, before the first frame,
   /// so a customer who chose English never sees French flash first.
-  Future<void> restoreLanguage({SharedPreferencesAsync? prefs}) async {
+  Future<void> restoreLanguage({
+    SharedPreferencesAsync? prefs,
+    List<Locale>? phoneLocales,
+  }) async {
     try {
       final saved = await (prefs ?? SharedPreferencesAsync()).getString(_languageKey);
-      final language = AppLanguageX.fromCode(saved);
+      // Nothing chosen yet: the phone's own languages, in its order (audit
+      // G-51). The app used to start in French whatever the phone said.
+      final language = AppLanguageX.fromCode(saved) ??
+          languageFromPhone(phoneLocales ?? WidgetsBinding.instance.platformDispatcher.locales);
       if (language == null) return;
       _language = language;
       AppLocale.languageCode = language.code;
@@ -419,6 +425,15 @@ class AppState extends ChangeNotifier {
       // No preference store (a widget test, an unsupported platform): French.
       debugPrint('Language preference unreadable, using French: $e');
     }
+  }
+
+  /// The first of the phone's languages the app has, or null.
+  static AppLanguage? languageFromPhone(List<Locale> phone) {
+    for (final locale in phone) {
+      final match = AppLanguageX.fromCode(locale.languageCode);
+      if (match != null) return match;
+    }
+    return null;
   }
 
   Future<void> _writeLanguage(AppLanguage l) async {

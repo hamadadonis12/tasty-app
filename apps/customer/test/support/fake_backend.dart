@@ -403,6 +403,19 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<Result<void>> deleteAccount() async {
+    backend.calls.add('deleteAccount');
+    backend.token = null;
+    return const Success<void>(null);
+  }
+
+  @override
+  Future<Result<Map<String, dynamic>>> exportData() async {
+    backend.calls.add('exportData');
+    return const Success({'profile': {'name': 'Test'}, 'orders': [], 'addresses': [], 'loyalty': []});
+  }
+
+  @override
   Future<Result<List<CustomerAddress>>> addresses() async =>
       Success(List.of(backend.addresses));
 

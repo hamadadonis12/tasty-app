@@ -313,6 +313,27 @@ void main() {
       expect(CartController.instance.recentSearches, isEmpty);
     });
 
+    test('a customer can delete their account from the app (G-61)', () async {
+      final session = installFakeBackend(backend, signedIn: true);
+      await session.bootstrap();
+
+      final failure = await session.deleteAccount();
+
+      expect(failure, isNull);
+      expect(session.isGuest, isTrue);
+      expect(backend.calls, contains('deleteAccount'));
+    });
+
+    test('a customer can download their data (G-128)', () async {
+      final session = installFakeBackend(backend, signedIn: true);
+      await session.bootstrap();
+
+      final data = (await session.exportData()).valueOrNull;
+
+      expect(data, isNotNull);
+      expect(data!.keys, containsAll(['profile', 'orders', 'addresses', 'loyalty']));
+    });
+
     test('the order list empties when the customer signs out (CA-09)', () async {
       final session = installFakeBackend(backend, signedIn: true);
       await session.bootstrap();

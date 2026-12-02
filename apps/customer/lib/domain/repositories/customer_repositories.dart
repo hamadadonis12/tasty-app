@@ -163,6 +163,13 @@ abstract class AuthRepository {
 
   Future<Result<void>> logout();
 
+  /// Delete the account for good (audit G-61). Orders keep their history
+  /// without the person's name; the sign-in on this phone is removed.
+  Future<Result<void>> deleteAccount();
+
+  /// Everything held about the customer, for them to keep (audit G-128).
+  Future<Result<Map<String, dynamic>>> exportData();
+
   Future<Result<List<CustomerAddress>>> addresses();
 
   Future<Result<CustomerAddress>> createAddress(AddressDraft draft, {bool makeDefault = false});

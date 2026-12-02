@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Customer;
 
+use App\Application\Audit\AuditLogger;
 use App\Application\Customers\AccountDeletion;
 use App\Application\Customers\CustomerAuthService;
 use App\Application\Customers\LoyaltyLedger;
 use App\Http\Api\V1\Resources\CustomerResource;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
+use App\Models\LoyaltyEntry;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 
 final class AuthController extends Controller
@@ -144,6 +147,50 @@ final class AuthController extends Controller
      * that behind its own confirmation. Refused with ORDER_ALREADY_ACTIVE
      * while an order is on its way.
      */
+    /**
+     * Everything TastyLife holds about this customer, for them to keep
+     * (audit G-128). Their own data only; nothing about drivers or kitchens.
+     */
+    public function export(Request $request): JsonResponse
+    {
+        $customer = $this->customer($request);
+
+        $orders = $customer->orders()->with(['items', 'branch.restaurant'])->orderByDesc('id')->get();
+        $loyalty = LoyaltyEntry::where('customer_id', $customer->id)->orderBy('id')->get();
+
+        app(AuditLogger::class)->record('customer.data_exported', subject: $customer, actor: $request->user());
+
+        return ApiResponse::data([
+            'exported_at' => now()->toIso8601String(),
+            'profile' => CustomerResource::make($customer),
+            'addresses' => $customer->addresses()->get()->map(fn ($a): array => [
+                'label' => $a->getAttribute('label'),
+                'address' => $a->getAttribute('address'),
+                'instructions' => $a->getAttribute('instructions'),
+                'lat' => (float) $a->getAttribute('lat'),
+                'lng' => (float) $a->getAttribute('lng'),
+            ])->values()->all(),
+            'orders' => $orders->map(fn ($o): array => [
+                'reference' => $o->getAttribute('reference'),
+                'status' => $o->status->value,
+                'restaurant' => $o->getRelationValue('branch')?->getRelationValue('restaurant')?->getAttribute('name'),
+                'placed_at' => $o->created_at?->toIso8601String(),
+                'total_centimes' => $o->getAttribute('total_centimes'),
+                'currency' => $o->getAttribute('currency') ?? 'CDF',
+                'items' => $o->getRelationValue('items')->map(fn ($i): array => [
+                    'name' => $i->getAttribute('name'),
+                    'quantity' => $i->getAttribute('quantity'),
+                    'line_total_centimes' => $i->getAttribute('line_total_centimes'),
+                ])->values()->all(),
+            ])->values()->all(),
+            'loyalty' => $loyalty->map(fn ($e): array => [
+                'reason' => $e->getAttribute('reason'),
+                'points' => (int) $e->getAttribute('points'),
+                'at' => Carbon::parse((string) $e->getAttribute('occurred_at'))->toIso8601String(),
+            ])->values()->all(),
+        ]);
+    }
+
     public function destroy(Request $request, AccountDeletion $deletion): JsonResponse
     {
         $request->validate(['confirm' => ['required', 'accepted']]);

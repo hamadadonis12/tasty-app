@@ -2625,8 +2625,6 @@
         "/customer/account": {
             "delete": {
                 "operationId": "customer.account.destroy",
-                "description": "Asks for `confirm: true` so a stray request cannot do it; the app puts\nthat behind its own confirmation. Refused with ORDER_ALREADY_ACTIVE\nwhile an order is on its way.",
-                "summary": "Delete my account",
                 "tags": [
                     "Auth"
                 ],
@@ -2653,6 +2651,250 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "429": {
+                        "description": "RATE_LIMITED - too many requests; wait for the Retry-After header."
+                    }
+                }
+            }
+        },
+        "/customer/account/export": {
+            "get": {
+                "operationId": "customer.account.export",
+                "summary": "Everything TastyLife holds about this customer, for them to keep\n(audit G-128). Their own data only; nothing about drivers or kitchens",
+                "tags": [
+                    "Auth"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "exported_at": {
+                                                                    "type": "string"
+                                                                },
+                                                                "profile": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "id": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "first_name": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "last_name": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "name": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "email": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "phone": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "phone_verified": {
+                                                                            "type": "boolean"
+                                                                        },
+                                                                        "default_address_id": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "loyalty_balance": {
+                                                                            "type": "null",
+                                                                            "description": "Null when the caller did not ask for it, rather than a zero that\nwould read as \"you have no points\"."
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "id",
+                                                                        "first_name",
+                                                                        "last_name",
+                                                                        "name",
+                                                                        "email",
+                                                                        "phone",
+                                                                        "phone_verified",
+                                                                        "default_address_id",
+                                                                        "loyalty_balance"
+                                                                    ]
+                                                                },
+                                                                "addresses": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "label": {},
+                                                                            "address": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "instructions": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "lat": {
+                                                                                "type": "number"
+                                                                            },
+                                                                            "lng": {
+                                                                                "type": "number"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "label",
+                                                                            "address",
+                                                                            "instructions",
+                                                                            "lat",
+                                                                            "lng"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "orders": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "reference": {},
+                                                                            "status": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "restaurant": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "placed_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "total_centimes": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "currency": {
+                                                                                "anyOf": [
+                                                                                    {
+                                                                                        "type": "string"
+                                                                                    },
+                                                                                    {
+                                                                                        "type": "string",
+                                                                                        "enum": [
+                                                                                            "CDF"
+                                                                                        ]
+                                                                                    }
+                                                                                ]
+                                                                            },
+                                                                            "items": {
+                                                                                "type": "string"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "reference",
+                                                                            "status",
+                                                                            "restaurant",
+                                                                            "placed_at",
+                                                                            "total_centimes",
+                                                                            "currency",
+                                                                            "items"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "loyalty": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "reason": {},
+                                                                            "points": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "at": {
+                                                                                "type": "string"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "reason",
+                                                                            "points",
+                                                                            "at"
+                                                                        ]
+                                                                    }
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "exported_at",
+                                                                "profile",
+                                                                "addresses",
+                                                                "orders",
+                                                                "loyalty"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
                     },
                     "401": {
                         "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."

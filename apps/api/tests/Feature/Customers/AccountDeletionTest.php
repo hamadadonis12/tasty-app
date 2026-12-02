@@ -63,6 +63,21 @@ final class AccountDeletionTest extends TestCase
     }
 
     #[Test]
+    public function a_customer_can_download_everything_held_about_them(): void
+    {
+        // Audit G-128.
+        $this->order(OrderStatus::Delivered);
+
+        $export = $this->withToken($this->token)->getJson('/api/v1/customer/account/export')
+            ->assertOk()
+            ->assertJsonStructure(['data' => ['exported_at', 'profile', 'addresses', 'orders', 'loyalty']]);
+
+        $this->assertSame('Avenue Kasa-Vubu 45', $export->json('data.addresses.0.address'));
+        $this->assertCount(1, $export->json('data.orders'));
+        $this->assertTrue(AuditLog::where('action', 'customer.data_exported')->exists());
+    }
+
+    #[Test]
     public function it_needs_an_explicit_confirmation(): void
     {
         $this->deleteAccount([])->assertStatus(422);

@@ -187,6 +187,28 @@ class ApiAuthRepository with _Envelope implements AuthRepository {
   }
 
   @override
+  Future<Result<void>> deleteAccount() async {
+    final result = await _client.delete('/customer/account?confirm=1');
+
+    // Only a confirmed deletion clears the phone: a failure leaves the
+    // customer signed in and able to try again.
+    return result.fold((_) async {
+      await _tokens.clear();
+      return const Success<void>(null);
+    }, (f) async => Failure<void>(f));
+  }
+
+  @override
+  Future<Result<Map<String, dynamic>>> exportData() async {
+    final result = await _client.get('/customer/account/export');
+
+    return result.fold(
+      (json) => Success((json['data'] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{}),
+      (f) => Failure(f),
+    );
+  }
+
+  @override
   Future<Result<List<CustomerAddress>>> addresses() async {
     final result = await _client.get('/customer/addresses');
 
