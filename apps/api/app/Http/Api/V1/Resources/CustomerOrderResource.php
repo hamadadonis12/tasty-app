@@ -33,8 +33,8 @@ final class CustomerOrderResource
             'restaurant' => $order->restaurant_name ?? $order->branch?->restaurant?->name,
             'branch' => $order->branch_name ?? $order->branch?->name,
             // For "Order again" (audit CA-23): which branch, and the main dish.
-            'branch_id' => $order->branch?->public_id,
-            'first_item' => $order->items->sortByDesc('quantity')->first()?->name,
+            'branch_id' => $order->getRelationValue('branch')?->getAttribute('public_id'),
+            'first_item' => $order->getRelationValue('items')?->sortByDesc('quantity')->first()?->getAttribute('name'),
             'item_count' => $order->items->sum('quantity'),
             'total_centimes' => $order->total_centimes,
 

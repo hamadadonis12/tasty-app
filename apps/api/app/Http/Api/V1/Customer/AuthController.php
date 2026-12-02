@@ -172,9 +172,9 @@ final class AuthController extends Controller
             ])->values()->all(),
             'orders' => $orders->map(fn ($o): array => [
                 'reference' => $o->getAttribute('reference'),
-                'status' => $o->status->value,
+                'status' => $o->getAttribute('status')?->value,
                 'restaurant' => $o->getRelationValue('branch')?->getRelationValue('restaurant')?->getAttribute('name'),
-                'placed_at' => $o->created_at?->toIso8601String(),
+                'placed_at' => $o->getAttribute('created_at')?->toIso8601String(),
                 'total_centimes' => $o->getAttribute('total_centimes'),
                 'currency' => $o->getAttribute('currency') ?? 'CDF',
                 'items' => $o->getRelationValue('items')->map(fn ($i): array => [

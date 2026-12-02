@@ -2786,7 +2786,10 @@
                                                                         "properties": {
                                                                             "reference": {},
                                                                             "status": {
-                                                                                "type": "string"
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
                                                                             },
                                                                             "restaurant": {
                                                                                 "type": [
