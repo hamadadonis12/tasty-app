@@ -47,7 +47,8 @@ final class PaymentService
         [$payment, $created] = DB::transaction(function () use ($order, $customer, $method, $payer): array {
             $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
 
-            if ($order->status === OrderStatus::Cancelled) {
+            // Nothing to pay for once the order is over (audit NF-023).
+            if (in_array($order->status, [OrderStatus::Cancelled, OrderStatus::Delivered], true)) {
                 throw DomainException::of(ErrorCode::PaymentNotPossible);
             }
 
@@ -161,6 +162,10 @@ final class PaymentService
                         'status' => $payment->status->value,
                         'provider' => $provider,
                     ]);
+
+                    // Money moved for a payment we gave up on: it is owed
+                    // back, and flagged where operations will see it.
+                    $payment->forceFill(['refund_required_at' => now()])->save();
                 }
 
                 return $payment;
@@ -171,6 +176,53 @@ final class PaymentService
                 'succeeded_at' => $to === PaymentStatus::Succeeded ? now() : null,
             ], $callback['event_id']);
         });
+    }
+
+    /**
+     * The order was cancelled: settle what was paid or being paid (audit NF-022).
+     *
+     * A payment still waiting is cancelled, so a late approval is not
+     * applied. A payment that succeeded is flagged for a refund - the
+     * provider's refund call is not connected yet, so operations settles it
+     * from the flagged list rather than the money staying with us silently.
+     */
+    public function orderCancelled(Order $order): void
+    {
+        $payments = Payment::where('order_id', $order->id)
+            ->whereIn('status', [PaymentStatus::Pending, PaymentStatus::Processing, PaymentStatus::Succeeded])
+            ->get();
+
+        foreach ($payments as $payment) {
+            if ($payment->status === PaymentStatus::Succeeded) {
+                $payment->forceFill(['refund_required_at' => now()])->save();
+                $this->record($payment, PaymentStatus::Succeeded, PaymentStatus::Succeeded, 'system', ['refund_required' => 'order_cancelled']);
+
+                continue;
+            }
+
+            $this->move($payment, PaymentStatus::Cancelled, 'system', ['reason' => 'order_cancelled']);
+        }
+    }
+
+    /**
+     * Give up on payments the provider never answered for (audit NF-021).
+     *
+     * Every new attempt used to return the same stuck payment, so the
+     * customer could never pay for the order at all.
+     *
+     * @return int how many were given up
+     */
+    public function expireStuck(): int
+    {
+        $stale = Payment::whereIn('status', [PaymentStatus::Pending, PaymentStatus::Processing])
+            ->where('updated_at', '<', now()->subMinutes((int) config('payments.processing_timeout_minutes')))
+            ->get();
+
+        foreach ($stale as $payment) {
+            $this->move($payment, PaymentStatus::Cancelled, 'timeout', ['reason' => 'no_answer_from_provider']);
+        }
+
+        return $stale->count();
     }
 
     /**

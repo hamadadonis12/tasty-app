@@ -64,3 +64,7 @@ Schedule::command('queue:prune-failed --hours=168')->daily()->withoutOverlapping
  * order elsewhere (config/orders.php accept_within_minutes).
  */
 Schedule::command('orders:cancel-unaccepted')->everyMinute()->withoutOverlapping(5);
+
+// A payment the provider never answers for stops blocking the customer
+// (audit NF-021).
+Schedule::command('payments:expire-stuck')->everyFiveMinutes()->withoutOverlapping(10);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Payments;
 
+use App\Application\Orders\OrderStateMachine;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Payments\PaymentGateway;
 use App\Domain\Payments\PaymentStatus;
@@ -243,5 +244,58 @@ final class PaymentTest extends TestCase
 
         $this->assertInstanceOf(UnconfiguredPaymentGateway::class, app(PaymentGateway::class));
         $this->assertNotInstanceOf(SimulatedPaymentGateway::class, app(PaymentGateway::class));
+    }
+
+    #[Test]
+    public function a_payment_the_provider_never_answers_for_stops_blocking_the_customer(): void
+    {
+        $this->pay()->assertCreated();
+        $stuck = Payment::sole();
+        $this->assertSame(PaymentStatus::Processing, $stuck->status);
+
+        $this->travel((int) config('payments.processing_timeout_minutes') + 1)->minutes();
+        $this->artisan('payments:expire-stuck')->assertSuccessful();
+
+        // Audit NF-021: given up, so a new attempt is a new payment.
+        $this->assertSame(PaymentStatus::Cancelled, $stuck->fresh()->status);
+        $this->forgetAuthenticatedUser();
+        $this->pay()->assertCreated();
+        $this->assertSame(2, Payment::count());
+    }
+
+    #[Test]
+    public function cancelling_an_order_stops_a_waiting_payment(): void
+    {
+        $this->pay()->assertCreated();
+
+        app(OrderStateMachine::class)
+            ->transition($this->order->fresh(), OrderStatus::Cancelled, reason: 'test');
+
+        // Audit NF-022: a late approval cannot take the money.
+        $this->assertSame(PaymentStatus::Cancelled, Payment::sole()->status);
+    }
+
+    #[Test]
+    public function cancelling_a_paid_order_flags_the_money_to_be_given_back(): void
+    {
+        $this->pay()->assertCreated();
+        $this->providerSays(Payment::sole())->assertOk();
+        $this->assertSame('paid', $this->order->fresh()->paymentState());
+
+        app(OrderStateMachine::class)
+            ->transition($this->order->fresh(), OrderStatus::Cancelled, reason: 'test');
+
+        // Audit NF-022: owed back, and visible as such.
+        $this->assertNotNull(Payment::sole()->refund_required_at);
+        $this->assertSame('refund_required', $this->order->fresh()->paymentState());
+    }
+
+    #[Test]
+    public function a_delivered_order_cannot_be_paid_for_afterwards(): void
+    {
+        $this->order->forceFill(['status' => OrderStatus::Delivered])->save();
+
+        // Audit NF-023.
+        $this->pay()->assertStatus(409)->assertJsonPath('error.code', 'PAYMENT_NOT_POSSIBLE');
     }
 }

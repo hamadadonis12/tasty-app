@@ -12380,6 +12380,14 @@
                                         ],
                                         "minimum": 0,
                                         "maximum": 1000000
+                                    },
+                                    "expected_stock_count": {
+                                        "type": [
+                                            "integer",
+                                            "null"
+                                        ],
+                                        "description": "The count the owner was looking at; when sent, the save is\nrefused if sales changed it meanwhile (audit G-172).",
+                                        "minimum": 0
                                     }
                                 },
                                 "required": [
@@ -13826,6 +13834,16 @@
                                                                 "total_centimes": {
                                                                     "type": "integer"
                                                                 },
+                                                                "payment_state": {
+                                                                    "type": "string",
+                                                                    "description": "Paid, waiting, cash to collect, or owed back (audit NF-023).",
+                                                                    "enum": [
+                                                                        "paid",
+                                                                        "awaiting_payment",
+                                                                        "cash_on_delivery",
+                                                                        "refund_required"
+                                                                    ]
+                                                                },
                                                                 "currency": {
                                                                     "type": "string"
                                                                 },
@@ -13952,6 +13970,7 @@
                                                                 "ready_at",
                                                                 "delivered_at",
                                                                 "total_centimes",
+                                                                "payment_state",
                                                                 "currency",
                                                                 "item_count",
                                                                 "customer_name",
@@ -14136,6 +14155,16 @@
                                                                 "total_centimes": {
                                                                     "type": "integer"
                                                                 },
+                                                                "payment_state": {
+                                                                    "type": "string",
+                                                                    "description": "Paid, waiting, cash to collect, or owed back (audit NF-023).",
+                                                                    "enum": [
+                                                                        "paid",
+                                                                        "awaiting_payment",
+                                                                        "cash_on_delivery",
+                                                                        "refund_required"
+                                                                    ]
+                                                                },
                                                                 "currency": {
                                                                     "type": "string"
                                                                 },
@@ -14262,6 +14291,7 @@
                                                                 "ready_at",
                                                                 "delivered_at",
                                                                 "total_centimes",
+                                                                "payment_state",
                                                                 "currency",
                                                                 "item_count",
                                                                 "customer_name",

@@ -34,6 +34,8 @@ final class OwnerOrderResource
             'ready_at' => $order->ready_at?->toIso8601String(),
             'delivered_at' => $order->delivered_at?->toIso8601String(),
             'total_centimes' => $order->total_centimes,
+            // Paid, waiting, cash to collect, or owed back (audit NF-023).
+            'payment_state' => $order->paymentState(),
 
             'currency' => $order->currency ?? 'CDF',
             'item_count' => $order->items->sum('quantity'),

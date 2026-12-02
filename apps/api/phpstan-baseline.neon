@@ -577,36 +577,6 @@ parameters:
 			path: app/Application/Payments/PaymentService.php
 
 		-
-			message: '#^Cannot access property \$value on string\.$#'
-			identifier: property.nonObject
-			count: 2
-			path: app/Application/Payments/PaymentService.php
-
-		-
-			message: '#^Cannot call method canTransitionTo\(\) on string\.$#'
-			identifier: method.nonObject
-			count: 2
-			path: app/Application/Payments/PaymentService.php
-
-		-
-			message: '#^Parameter \#2 \$from of method App\\Application\\Payments\\PaymentService\:\:record\(\) expects App\\Domain\\Payments\\PaymentStatus\|null, string given\.$#'
-			identifier: argument.type
-			count: 2
-			path: app/Application/Payments/PaymentService.php
-
-		-
-			message: '#^Parameter \#3 \$to of method App\\Application\\Payments\\PaymentService\:\:record\(\) expects App\\Domain\\Payments\\PaymentStatus, string given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Application/Payments/PaymentService.php
-
-		-
-			message: '#^Strict comparison using \=\=\= between string\|null and App\\Domain\\Payments\\PaymentStatus\:\:Succeeded will always evaluate to false\.$#'
-			identifier: identical.alwaysFalse
-			count: 1
-			path: app/Application/Payments/PaymentService.php
-
-		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$active\.$#'
 			identifier: property.notFound
 			count: 1
@@ -779,12 +749,6 @@ parameters:
 			identifier: property.notFound
 			count: 1
 			path: app/Console/Commands/DispatchDemoOrder.php
-
-		-
-			message: '#^Cannot access property \$value on string\.$#'
-			identifier: property.nonObject
-			count: 1
-			path: app/Console/Commands/SimulatePayment.php
 
 		-
 			message: '#^Unsafe usage of new static\(\)\.$#'
@@ -1317,7 +1281,7 @@ parameters:
 		-
 			message: '#^Cannot access property \$value on string\.$#'
 			identifier: property.nonObject
-			count: 2
+			count: 1
 			path: app/Http/Api/V1/Customer/PaymentController.php
 
 		-
@@ -1619,12 +1583,6 @@ parameters:
 			identifier: property.onlyWritten
 			count: 1
 			path: app/Http/Api/V1/Owner/StaffController.php
-
-		-
-			message: '#^Cannot access property \$value on string\.$#'
-			identifier: property.nonObject
-			count: 1
-			path: app/Http/Api/V1/Payments/PaymentWebhookController.php
 
 		-
 			message: '#^Cannot call method toIso8601String\(\) on string\.$#'

@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Orders\OrderStatus;
+use App\Domain\Payments\PaymentStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -94,6 +95,35 @@ class Order extends Model
     public function deliveries(): HasMany
     {
         return $this->hasMany(Delivery::class);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
+
+    /**
+     * Whether the order has been paid for, for the kitchen and operations
+     * (audit NF-023): 'paid', 'awaiting_payment', 'refund_required', or
+     * 'cash_on_delivery' when no mobile-money payment was ever started.
+     */
+    public function paymentState(): string
+    {
+        $latest = Payment::query()->where('order_id', $this->id)->orderByDesc('id')->first();
+
+        if ($latest === null) {
+            return 'cash_on_delivery';
+        }
+
+        if ($latest->refund_required_at !== null) {
+            return 'refund_required';
+        }
+
+        return match ($latest->status) {
+            PaymentStatus::Succeeded => 'paid',
+            PaymentStatus::Pending, PaymentStatus::Processing => 'awaiting_payment',
+            default => 'cash_on_delivery',
+        };
     }
 
     /**
