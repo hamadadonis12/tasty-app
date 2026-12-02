@@ -34,6 +34,8 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // Required by flutter_local_notifications (the lock-screen order card).
+        isCoreLibraryDesugaringEnabled = true
     }
 
     kotlinOptions {
@@ -99,4 +101,5 @@ dependencies {
     // (HuaweiPush.kt). Firebase comes in through the Flutter plugin.
     implementation("com.huawei.hms:push:6.12.0.300")
     implementation("androidx.core:core-ktx:1.13.1")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
