@@ -9,6 +9,8 @@ import 'features/session/customer_session.dart';
 import 'services/live_order_notification.dart';
 import 'l10n/tr.dart';
 import 'state/app_state.dart';
+import 'state/basket_store.dart';
+import 'state/cart_controller.dart';
 import 'screens/customer/home_shell.dart';
 import 'features/tracking/live_tracking_screen.dart';
 import 'screens/customer/splash_screen_1.dart';
@@ -34,6 +36,8 @@ void main() async {
   await LiquidGlassWidgets.initialize();
   // Before the first frame, so the splash is already in the chosen language.
   await AppState.instance.restoreLanguage();
+  // The basket survives Android closing the app (audit CA-20).
+  await BasketStore().attach(CartController.instance);
   // Lock-screen live order card. Tapping it (or its "Track order" action)
   // opens the tracker. Permission is requested later, at order placement.
   await LiveOrderNotification.instance.init(

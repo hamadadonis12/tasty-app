@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:customer/api/api_error.dart';
 import 'package:customer/api/app_config.dart';
 import 'package:customer/api/result.dart';
@@ -75,6 +76,8 @@ class FakeBackend {
   /// The delivery as the tests want it.
   String deliveryStage = 'toCustomer';
   String orderStatus = 'dispatched';
+  Completer<void>? holdNextRestaurants;
+  List<SearchDish> searchResults = const [];
   bool trackingActive = true;
   String? trackingDriverFirstName = 'Papy';
   double? trackingDriverLat = -4.317;
@@ -581,6 +584,13 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
   }) async {
     backend.calls.add('restaurants');
 
+    // Lets a test hold one answer back while a newer question is answered.
+    final hold = backend.holdNextRestaurants;
+    if (hold != null) {
+      backend.holdNextRestaurants = null;
+      await hold.future;
+    }
+
     final failure = backend.nextFailure;
     if (failure != null) {
       backend.nextFailure = null;
@@ -588,6 +598,16 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
     }
 
     return Success(backend.restaurantsFor(lat, lng));
+  }
+
+  @override
+  Future<Result<List<SearchDish>>> search({
+    required String query,
+    required double lat,
+    required double lng,
+  }) async {
+    backend.calls.add('search:$query');
+    return Success(backend.searchResults);
   }
 
   @override

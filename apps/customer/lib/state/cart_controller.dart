@@ -217,6 +217,36 @@ class CartItem {
 
   double get lineTotal => price * quantity;
 
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'menu_item_id': menuItemId,
+        'modifier_ids': modifierIds,
+        'name': name,
+        'price': price,
+        'image': image,
+        'asset_key': assetKey,
+        'modifier': modifier,
+        'quantity': quantity,
+      };
+
+  static CartItem? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final id = json['id'];
+    final name = json['name'];
+    if (id is! String || name is! String) return null;
+    return CartItem(
+      id: id,
+      menuItemId: json['menu_item_id'] as String?,
+      modifierIds: ((json['modifier_ids'] as List?) ?? const []).whereType<String>().toList(),
+      name: name,
+      price: (json['price'] as num?)?.toDouble() ?? 0,
+      image: json['image'] as String? ?? '',
+      assetKey: json['asset_key'] as String?,
+      modifier: json['modifier'] as String?,
+      quantity: (json['quantity'] as int?)?.clamp(1, CartController.maxQuantity) ?? 1,
+    );
+  }
+
   CartItem copyWith({int? quantity}) => CartItem(
         id: id,
         menuItemId: menuItemId,
@@ -763,6 +793,31 @@ class CartController extends ChangeNotifier {
 
   String? _branchId;
   String? _restaurantAssetKey;
+
+  /// The basket as it can be written down (audit CA-20). Prices are only
+  /// what was shown; the server prices every line again at checkout.
+  Map<String, dynamic> basketToJson() => {
+        'restaurant_id': _restaurantId,
+        'restaurant_name': _restaurantName,
+        'branch_id': _branchId,
+        'asset_key': _restaurantAssetKey,
+        'items': _items.map((i) => i.toJson()).toList(),
+      };
+
+  /// Put back a basket saved before Android closed the app. Ignored when the
+  /// customer has already started a new one.
+  void restoreBasket(Map<String, dynamic> json) {
+    if (_items.isNotEmpty) return;
+    final items = ((json['items'] as List?) ?? const []).map(CartItem.fromJson).whereType<CartItem>().toList();
+    final restaurantId = json['restaurant_id'] as String?;
+    if (items.isEmpty || restaurantId == null) return;
+    _restaurantId = restaurantId;
+    _restaurantName = json['restaurant_name'] as String?;
+    _branchId = json['branch_id'] as String?;
+    _restaurantAssetKey = json['asset_key'] as String?;
+    _items.addAll(items);
+    notifyListeners();
+  }
 
   /// The branch the cart's items came from, when they came from the backend.
   String? get branchId => _branchId;

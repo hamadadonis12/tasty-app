@@ -443,7 +443,8 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
 
     return [
       if (challenge != null && challenge.simulated) _simulatedNotice(challenge),
-      _field(_code, tr('Six-digit code'), keyboard: TextInputType.number, key: 'auth-code'),
+      // The phone offers the code from the SMS (audit CA-20).
+      _field(_code, tr('Six-digit code'), keyboard: TextInputType.number, key: 'auth-code', autofill: const [AutofillHints.oneTimeCode]),
       const SizedBox(height: TastySpacing.stackMd),
       _primary(tr('Verify'), verify),
       const SizedBox(height: TastySpacing.stackSm),
@@ -552,11 +553,13 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
     String label, {
     TextInputType? keyboard,
     String? key,
+    Iterable<String>? autofill,
   }) {
     return TextField(
       key: key == null ? null : Key(key),
       controller: controller,
       keyboardType: keyboard,
+      autofillHints: autofill,
       textInputAction: TextInputAction.next,
       decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
     );

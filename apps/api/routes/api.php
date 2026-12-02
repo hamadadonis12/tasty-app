@@ -113,6 +113,7 @@ Route::prefix('customer')->name('customer.')->group(function (): void {
     Route::middleware('throttle:discovery')->group(function (): void {
         Route::get('serviceability', [CustomerDiscoveryController::class, 'check'])->name('serviceability');
         Route::get('restaurants', [CustomerDiscoveryController::class, 'restaurants'])->name('restaurants');
+        Route::get('search', [CustomerDiscoveryController::class, 'search'])->name('search');
         Route::get('branches/{branch}/menu', [CustomerDiscoveryController::class, 'menu'])
             ->whereUuid('branch')->name('menu');
     });

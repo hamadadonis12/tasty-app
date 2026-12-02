@@ -138,6 +138,14 @@ class CatalogueController extends ChangeNotifier {
 
     _loading.remove(branchId);
 
+    // Asked for a point the customer has since left (audit CA-19): the
+    // answer is about the wrong place, so it is dropped, not cached.
+    final now = _session.deliveryPoint;
+    if (now == null || now.lat != point.lat || now.lng != point.lng) {
+      notifyListeners();
+      return null;
+    }
+
     result.fold(
       (menu) => _menus[branchId] = menu,
       (failure) => _menuFailures[branchId] = failure,

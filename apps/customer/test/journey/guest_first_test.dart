@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:customer/api/api_error.dart';
 import 'package:customer/domain/models/notification_models.dart';
 import 'package:customer/features/session/customer_services.dart';
@@ -159,6 +161,24 @@ void main() {
       // Browsing is not an account action: nothing was written.
       expect(session.addresses, isEmpty);
       expect(session.deliveryPoint!.isSaved, isFalse);
+    });
+
+    test('a late answer for an old place does not replace the new one (CA-19)', () async {
+      final session = installFakeBackend(backend);
+      await session.bootstrap();
+
+      // The first answer (Gombe, which has restaurants) is held back...
+      final hold = Completer<void>();
+      backend.holdNextRestaurants = hold;
+      final first = session.useTemporaryPoint(lat: -4.3167, lng: 15.3, label: 'Gombe');
+
+      // ...while the customer moves somewhere nobody delivers.
+      await session.useTemporaryPoint(lat: -4.40, lng: 15.3, label: 'Far away');
+      hold.complete();
+      await first;
+
+      expect(session.deliveryPoint!.label, 'Far away');
+      expect(session.restaurants, isEmpty);
     });
 
     test('a refused or disabled location is explained, not swallowed', () async {

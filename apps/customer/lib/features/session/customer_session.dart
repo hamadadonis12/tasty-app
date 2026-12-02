@@ -303,6 +303,8 @@ class CustomerSession extends ChangeNotifier {
   /// The previous results are cleared first, deliberately. Leaving them on
   /// screen while the new answer loads means a customer can tap a restaurant
   /// that does not deliver to the address they just switched to.
+  int _discoveryRequest = 0;
+
   Future<void> refreshDiscovery() async {
     final point = _point;
 
@@ -318,7 +320,12 @@ class CustomerSession extends ChangeNotifier {
     _discoveryFailure = null;
     notifyListeners();
 
+    final asked = ++_discoveryRequest;
     final result = await _discovery.restaurants(lat: point.lat, lng: point.lng);
+
+    // Only the newest question's answer counts (audit CA-19): a slow answer
+    // for the previous point used to overwrite the list for the new one.
+    if (asked != _discoveryRequest) return;
 
     result.fold(
       (list) {

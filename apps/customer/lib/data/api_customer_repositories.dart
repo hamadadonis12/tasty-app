@@ -422,6 +422,21 @@ class ApiDiscoveryRepository with _Envelope implements DiscoveryRepository {
   }
 
   @override
+  Future<Result<List<SearchDish>>> search({
+    required String query,
+    required double lat,
+    required double lng,
+  }) async {
+    final result = await _client.get('/customer/search', query: {..._point(lat, lng), 'q': query});
+    return map(result, (data) {
+      return ((data['dishes'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => SearchDish.fromJson(e.cast<String, dynamic>()))
+          .toList();
+    });
+  }
+
+  @override
   Future<Result<BranchMenu>> menu({
     required String branchId,
     required double lat,

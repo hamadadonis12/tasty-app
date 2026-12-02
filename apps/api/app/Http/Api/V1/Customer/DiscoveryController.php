@@ -13,7 +13,10 @@ use App\Domain\Shared\Exceptions\DomainException;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
+use App\Models\BranchMenuItem;
 use App\Models\MenuCategory;
+use App\Models\MenuItem;
+use App\Models\Restaurant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -59,6 +62,89 @@ final class DiscoveryController extends Controller
             CatalogueCache::LISTING_SECONDS,
             fn (): array => $this->restaurantsPayload($validated['lat'], $validated['lng'], $cell),
         ));
+    }
+
+    /**
+     * Search restaurants and dishes that can reach this point (audit CA-32).
+     *
+     * The app only searched what it had already downloaded, so a dish in a
+     * menu the customer had not opened was never found.
+     */
+    public function search(Request $request): JsonResponse
+    {
+        $validated = $this->coordinates($request) + $request->validate([
+            'q' => ['required', 'string', 'min:2', 'max:60'],
+        ]);
+
+        $term = trim((string) $validated['q']);
+        $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term).'%';
+
+        /*
+         * The branches that reach this point, as plain values: restaurant id
+         * => [branch id, branch public id, restaurant public id, name,
+         * orderable].
+         *
+         * @var array<int, array{branch_id: int, branch: string, restaurant: string, name: string, orderable: bool}> $reach
+         */
+        $reach = [];
+        foreach ($this->serviceability->serviceableBranches($validated['lat'], $validated['lng']) as $row) {
+            $branch = $row['branch'];
+            $restaurant = $branch->getRelationValue('restaurant');
+            if (! $restaurant instanceof Restaurant) {
+                continue;
+            }
+            $reach[(int) $restaurant->getKey()] = [
+                'branch_id' => (int) $branch->getKey(),
+                'branch' => (string) $branch->getAttribute('public_id'),
+                'restaurant' => (string) $restaurant->getAttribute('public_id'),
+                'name' => (string) $restaurant->getAttribute('name'),
+                'orderable' => (bool) data_get($row, 'orderable', false),
+            ];
+        }
+
+        $restaurants = [];
+        foreach ($reach as $r) {
+            if (count($restaurants) < 20 && mb_stripos($r['name'], $term) !== false) {
+                $restaurants[] = ['id' => $r['restaurant'], 'branch_id' => $r['branch'], 'name' => $r['name'], 'orderable' => $r['orderable']];
+            }
+        }
+
+        $dishes = [];
+        if ($reach !== []) {
+            $items = MenuItem::query()
+                ->join('menu_categories', 'menu_categories.id', '=', 'menu_items.menu_category_id')
+                ->whereIn('menu_categories.restaurant_id', array_keys($reach))
+                ->where(fn ($q) => $q->where('menu_items.name', 'ilike', $like)->orWhere('menu_items.description', 'ilike', $like))
+                ->orderBy('menu_items.name')
+                ->limit(40)
+                ->get(['menu_items.id', 'menu_items.public_id', 'menu_items.name', 'menu_items.price_centimes', 'menu_categories.restaurant_id']);
+
+            // Not where the branch has hidden it - one query for all of them.
+            $hidden = BranchMenuItem::whereIn('branch_id', array_column($reach, 'branch_id'))
+                ->whereIn('menu_item_id', $items->pluck('id'))
+                ->where('availability', Availability::Hidden->value)
+                ->get(['branch_id', 'menu_item_id'])
+                ->map(fn ($s): string => $s->getAttribute('branch_id').'|'.$s->getAttribute('menu_item_id'))
+                ->flip()
+                ->all();
+
+            foreach ($items as $item) {
+                $r = $reach[(int) $item->getAttribute('restaurant_id')] ?? null;
+                if ($r === null || isset($hidden[$r['branch_id'].'|'.$item->getKey()]) || count($dishes) >= 20) {
+                    continue;
+                }
+                $dishes[] = [
+                    'id' => (string) $item->getAttribute('public_id'),
+                    'name' => (string) $item->getAttribute('name'),
+                    'price_centimes' => (int) $item->getAttribute('price_centimes'),
+                    'restaurant_id' => $r['restaurant'],
+                    'branch_id' => $r['branch'],
+                    'restaurant' => $r['name'],
+                ];
+            }
+        }
+
+        return ApiResponse::data(['restaurants' => $restaurants, 'dishes' => $dishes]);
     }
 
     private function restaurantsPayload(float $lat, float $lng, string $cell): array

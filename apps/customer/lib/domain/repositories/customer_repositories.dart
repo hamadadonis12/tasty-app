@@ -242,6 +242,14 @@ abstract class DiscoveryRepository {
     required double lat,
     required double lng,
   });
+
+  /// Dishes matching [query] in every branch that reaches this point
+  /// (audit CA-32).
+  Future<Result<List<SearchDish>>> search({
+    required String query,
+    required double lat,
+    required double lng,
+  });
 }
 
 /// Pricing a cart, placing an order, and reading orders back.
