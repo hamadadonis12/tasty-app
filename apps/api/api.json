@@ -7908,6 +7908,14 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional. Makes this write safe to retry.",
+                        "schema": {
+                            "type": "string"
+                        }
                     }
                 ],
                 "requestBody": {
@@ -8301,6 +8309,9 @@
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     },
+                    "409": {
+                        "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
+                    },
                     "401": {
                         "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
                     },
@@ -8328,6 +8339,14 @@
                         "name": "delivery",
                         "in": "path",
                         "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional. Makes this write safe to retry.",
                         "schema": {
                             "type": "string"
                         }
@@ -8420,6 +8439,9 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    },
+                    "409": {
+                        "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
                     },
                     "401": {
                         "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."

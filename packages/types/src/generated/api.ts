@@ -5620,7 +5620,10 @@ export interface operations {
     "driver.delivery.handover": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 delivery: string;
             };
@@ -5754,6 +5757,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             422: components["responses"]["ValidationException"];
             /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
@@ -5767,7 +5777,10 @@ export interface operations {
     "driver.delivery.help": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 delivery: string;
             };
@@ -5817,6 +5830,13 @@ export interface operations {
             };
             /** @description NOT_FOUND - nothing with that id, or not yours. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
