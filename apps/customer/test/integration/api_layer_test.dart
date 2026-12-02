@@ -29,12 +29,18 @@ void main() {
     });
   }
 
-  ApiClient clientWith(MockClient http_, {TokenStore? tokens, void Function()? onSessionEnded}) {
+  ApiClient clientWith(
+    MockClient http_, {
+    TokenStore? tokens,
+    void Function()? onSessionEnded,
+    void Function()? onAccountSuspended,
+  }) {
     return ApiClient(
       baseUrl: 'https://example.test/api/v1',
       tokenStore: tokens ?? InMemoryTokenStore(),
       httpClient: http_,
       onSessionEnded: onSessionEnded,
+      onAccountSuspended: onAccountSuspended,
     );
   }
 
@@ -130,6 +136,21 @@ void main() {
       await client.get('/customer/me');
 
       expect(ended, 1);
+    });
+
+    test('says when the reason is a suspended account (NF-096)', () async {
+      var ended = 0;
+      var suspended = 0;
+      final client = clientWith(
+        respond(403, {'error': {'code': 'ACCOUNT_SUSPENDED', 'message': 'Suspended.'}}),
+        onSessionEnded: () => ended++,
+        onAccountSuspended: () => suspended++,
+      );
+
+      await client.get('/customer/me');
+
+      expect(ended, 1);
+      expect(suspended, 1);
     });
   });
 

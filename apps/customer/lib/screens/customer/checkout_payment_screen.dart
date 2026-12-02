@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../../widgets/demo_mode.dart';
 
-import '../../widgets/tasty_food_image.dart';
 import '../../state/app_state.dart';
 import 'package:flutter/services.dart';
 
@@ -61,9 +60,8 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
   @override
   void initState() {
     super.initState();
-    // If the user landed here directly (gallery preview), seed a couple of
-    // line items so the summary isn't empty.
-    CartController.instance.seedIfEmpty();
+    // No demo items any more (audit CA-38): an empty basket stays empty
+    // rather than gaining two invented lines with no menu behind them.
     // Ask the server for the real price straight away - cart pricing is open
     // to guests - so the totals shown are the totals charged.
     _refreshQuote();
@@ -507,7 +505,7 @@ class _AddressCard extends StatelessWidget {
         children: [
           Stack(
             children: [
-              // Map strip
+              // Address band
               ClipRRect(
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(TastyRadii.xxl),
@@ -515,17 +513,15 @@ class _AddressCard extends StatelessWidget {
                 child: SizedBox(
                   height: 100,
                   width: double.infinity,
-                  child: TastyFoodImage(path: 
-                    'assets/restaurants/sandwich-au-chimichurri.jpg',
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            scheme.surfaceContainer,
-                            scheme.primaryContainer.withValues(alpha: 0.25),
-                          ],
-                        ),
+                  // A plain band, not a photo (audit NF-097): a food picture
+                  // with a pin on it read as a map of the address.
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          scheme.surfaceContainer,
+                          scheme.primaryContainer.withValues(alpha: 0.25),
+                        ],
                       ),
                     ),
                   ),

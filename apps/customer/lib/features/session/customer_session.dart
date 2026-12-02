@@ -496,6 +496,22 @@ class CustomerSession extends ChangeNotifier {
   /// Not an error screen and not a forced sign-in: the customer drops back to
   /// browsing, keeping whatever they had in their cart, and is asked to sign
   /// in again only when they try to confirm.
+  /// The backend said this account is suspended (audit NF-096). Kept until
+  /// the app has told the customer, once.
+  bool _suspendedNotice = false;
+
+  void markSuspended() {
+    _suspendedNotice = true;
+    notifyListeners();
+  }
+
+  /// True once after a suspension, so the message is shown a single time.
+  bool takeSuspendedNotice() {
+    final pending = _suspendedNotice;
+    _suspendedNotice = false;
+    return pending;
+  }
+
   void onSessionEnded() {
     if (_status == SessionStatus.guest) return;
     _becomeGuest();
@@ -515,15 +531,16 @@ class CustomerSession extends ChangeNotifier {
      * saved-address identity has to go, or the next person to use the phone
      * sees the previous customer's street.
      */
+    /*
+     * A saved address goes entirely, coordinates included (audit CA-09): a
+     * "current location" built from them was still the previous customer's
+     * home, used to browse and shown on the map. The app asks where the
+     * person is again instead.
+     */
     final point = _point;
 
     if (point != null && point.isSaved) {
-      _point = DeliveryPoint(
-        lat: point.lat,
-        lng: point.lng,
-        label: 'Current location',
-        line: '',
-      );
+      _point = null;
     }
 
     notifyListeners();

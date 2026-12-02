@@ -466,6 +466,16 @@ class CartController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Forget what belonged to the person who just signed out (audit CA-09):
+  /// favourites, ratings and recent searches. The basket itself is kept - a
+  /// guest browsing on is still the same person at the counter.
+  void forgetPerson() {
+    _favoriteRestaurantIds.clear();
+    _ratings.clear();
+    _recentSearches.clear();
+    notifyListeners();
+  }
+
   /// Recent search queries, newest-first, capped at 6.
   final List<String> _recentSearches = <String>[];
   List<String> get recentSearches => List.unmodifiable(_recentSearches);
@@ -773,12 +783,22 @@ class CartController extends ChangeNotifier {
           : e.id == item.id && e.modifier == item.modifier,
     );
     if (i == -1) {
-      _items.add(item);
+      _items.add(item.quantity > maxQuantity ? item.copyWith(quantity: maxQuantity) : item);
     } else {
-      _items[i] = _items[i].copyWith(quantity: _items[i].quantity + item.quantity);
+      final total = _items[i].quantity + item.quantity;
+      _items[i] = _items[i].copyWith(quantity: total > maxQuantity ? maxQuantity : total);
     }
     notifyListeners();
   }
+
+  /// The most of one line an order may carry - the API's own limit (audit
+  /// NF-094). Going past it used to end in a vague "check the highlighted
+  /// fields" at Confirm.
+  static const maxQuantity = 50;
+
+  /// Whether one more of this line is allowed.
+  bool canIncrease(int index) =>
+      index >= 0 && index < _items.length && _items[index].quantity < maxQuantity;
 
   static bool _sameModifiers(List<String> a, List<String> b) {
     if (a.length != b.length) return false;
@@ -794,7 +814,7 @@ class CartController extends ChangeNotifier {
   }
 
   void inc(int index) {
-    if (index < 0 || index >= _items.length) return;
+    if (!canIncrease(index)) return;
     _items[index] = _items[index].copyWith(quantity: _items[index].quantity + 1);
     notifyListeners();
   }

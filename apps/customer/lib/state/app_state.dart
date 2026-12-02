@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../domain/repositories/customer_repositories.dart';
 import '../features/session/customer_session.dart';
+import 'cart_controller.dart';
 import '../l10n/tr.dart';
 
 /// 1 USD ≈ 2 700 CDF — mirrors [kUsdToCdf] in cart_controller. Kept local so
@@ -144,8 +145,9 @@ class AppState extends ChangeNotifier {
   void attachSession(CustomerSession session) {
     if (identical(_session, session)) return;
 
-    _session?.removeListener(notifyListeners);
-    _session = session..addListener(notifyListeners);
+    _session?.removeListener(_onSessionChanged);
+    _session = session..addListener(_onSessionChanged);
+    _wasAuthenticated = session.isAuthenticated;
 
     /*
      * Announced after the current frame, not during it.
@@ -159,6 +161,28 @@ class AppState extends ChangeNotifier {
   }
 
   CustomerSession? get session => _session;
+
+  bool _wasAuthenticated = false;
+
+  /*
+   * Signing out, or the session ending, forgets everything this phone kept
+   * about that person (audit CA-09): the name, email and phone edited here,
+   * the photo, favourites and recent searches. The next person to use the
+   * phone - or the same phone signed into another account - starts clean.
+   */
+  void _onSessionChanged() {
+    final now = isAuthenticated;
+    if (_wasAuthenticated && !now) {
+      _localName = null;
+      _localEmail = null;
+      _localPhone = null;
+      _avatarFilePath = null;
+      _avatarUrl = avatarChoices.first;
+      CartController.instance.forgetPerson();
+    }
+    _wasAuthenticated = now;
+    notifyListeners();
+  }
 
   bool get isAuthenticated => _session?.isAuthenticated ?? false;
 

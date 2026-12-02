@@ -49,7 +49,7 @@ const frenchStrings = <String, String>{
   'Commune or neighbourhood (optional)': 'Commune ou quartier (facultatif)',
   'Building (optional)': 'Immeuble (facultatif)',
   'Floor or unit (optional)': 'Étage ou appartement (facultatif)',
-  'Delivery notes (optional)': 'Instructions de livraison (facultatif)',
+  'Nearby landmark (optional)': 'Point de repère proche (facultatif)',
   'Already have an account?': 'Vous avez déjà un compte ?',
   'Save address': 'Enregistrer l\'adresse',
   'Six-digit code': 'Code à six chiffres',
@@ -116,8 +116,8 @@ const frenchStrings = <String, String>{
   'Delivery': 'Livraison',
   '{loyaltyPointsRedeemed} points': '{loyaltyPointsRedeemed} points',
   'Total': 'Total',
-  'Delivery pricing is a demo placeholder based on hexagonal grid distance, not road distance or travel time.':
-      'Le prix de livraison est une estimation de démonstration basée sur une grille hexagonale, pas sur la distance routière ni le temps de trajet.',
+  'The delivery fee depends on how far you are from the restaurant.':
+      'Les frais de livraison dépendent de votre distance au restaurant.',
   'Cancelled: {cancellationReason}': 'Annulée : {cancellationReason}',
   'Rewards': 'Récompenses',
   'Sign in to earn points': 'Connectez-vous pour gagner des points',
@@ -587,4 +587,9 @@ const frenchStrings = <String, String>{
   'The restaurant has not started on it yet. Nothing is charged.':
       'Le restaurant ne l\'a pas encore commencée. Rien n\'est débité.',
   'Keep my order': 'Garder ma commande',
+  'Could not open that here. Copy the details above instead.':
+      'Impossible de l’ouvrir ici. Copiez plutôt les coordonnées ci-dessus.',
+  'Up to {max} of one dish per order': 'Jusqu’à {max} du même plat par commande',
+  'Your account is suspended. Please contact TastyLife support.':
+      'Votre compte est suspendu. Veuillez contacter le support TastyLife.',
 };

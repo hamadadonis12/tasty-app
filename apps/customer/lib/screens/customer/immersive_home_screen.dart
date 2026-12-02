@@ -204,8 +204,10 @@ class _CinematicHero extends StatelessWidget {
   const _CinematicHero({this.onEtaTap, this.onSearchTap});
   final VoidCallback? onEtaTap;
   final VoidCallback? onSearchTap;
-  static const _bg =
-      'https://lh3.googleusercontent.com/aida-public/AB6AXuBmzZCpCvxYbqwAACkJBHfHvdbmg4NoXiowAgxLUfaTLqrAJyo9L5mEY-x6Jf3JVoEVOD97kFBwtiZWBc5HkzXoHJz_VBj2RE3rjiJ6gehNFkCzRbUllmQ8RV69PvZLARYUPYMdJuASxphvgNzYeV2tC0pn6ZX5N0b7kUN3vkPW9IF5OTZ-jh6SZUX57VMHL9sC3DcvPkPvrlhi2evxkFDLIH1EyFThPBtufyY6tApEITw1R1ZAEexlwmEEzlNb_tjylTEOv0TiyxI';
+  // TastyLife's own photograph, shipped with the app (audit NF-090). The
+  // old one came from a design tool's temporary link that could expire,
+  // cost data on 2G and depended on a third party.
+  static const _bg = 'assets/restaurants/plateau-mix-shawarma.jpg';
 
   @override
   Widget build(BuildContext context) {

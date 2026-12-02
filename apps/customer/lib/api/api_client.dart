@@ -20,6 +20,7 @@ class ApiClient {
     http.Client? httpClient,
     this.timeout = const Duration(seconds: 15),
     this.onSessionEnded,
+    this.onAccountSuspended,
   })  : _tokenStore = tokenStore,
         _http = httpClient ?? http.Client();
 
@@ -34,6 +35,10 @@ class ApiClient {
   /// customer whose token was revoked has to fall back to guest mode from
   /// whichever screen they happened to be on - without losing their cart.
   final void Function()? onSessionEnded;
+
+  /// Called, as well, when the reason is a suspended account, so the customer
+  /// can be told why rather than silently becoming a guest (audit NF-096).
+  final void Function()? onAccountSuspended;
 
   Future<Result<Map<String, dynamic>>> get(String path, {Map<String, String>? query}) =>
       _send('GET', path, query: query);
@@ -137,6 +142,7 @@ class ApiClient {
     final code = ApiErrorCode.fromWire(error?['code'] as String?);
 
     if (code.endsSession) onSessionEnded?.call();
+    if (code == ApiErrorCode.accountSuspended) onAccountSuspended?.call();
 
     return Failure(
       ApiFailure(

@@ -94,22 +94,37 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     }
 
     // Ask whether a code can be shown as soon as there is an order to ask
-    // about, and again whenever the stage moves.
+    // about, and again whenever the stage moves - not on every tracking
+    // update. It used to be asked 2-3 times every 5-second poll until a code
+    // was issued (audit CA-26).
+    final stageKey = order == null ? null : '${order.id}|${order.status}|${_tracking.tracking?.stage}';
     if (order != null &&
         _handover == null &&
         !_issuing &&
+        !_checkingHandover &&
+        stageKey != _checkedStage &&
         !_tracking.isFinished) {
+      _checkedStage = stageKey;
       _checkHandover(order.id);
     }
 
     setState(() {});
   }
 
+  /// The stage the handover code was last asked about (audit CA-26).
+  String? _checkedStage;
+  bool _checkingHandover = false;
+
   Future<void> _checkHandover(String orderId) async {
+    _checkingHandover = true;
     final result = await CustomerServices.instance.session.ordering
         .handoverCodeAvailability(orderId);
+    _checkingHandover = false;
 
     if (!mounted) return;
+
+    // A failed check is asked again on the next update, not never.
+    if (result.valueOrNull == null) _checkedStage = null;
 
     setState(() => _handoverState = result.valueOrNull);
   }
@@ -586,7 +601,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
               const SizedBox(height: TastySpacing.stackSm),
               Text(
                 // Said where somebody reads the number, not only in the docs.
-                tr('Delivery pricing is a demo placeholder based on hexagonal grid distance, not road distance or travel time.'),
+                tr('The delivery fee depends on how far you are from the restaurant.'),
                 key: const Key('tracking-fee-basis'),
                 style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
               ),

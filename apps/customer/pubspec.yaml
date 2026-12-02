@@ -30,6 +30,8 @@ environment:
 # the latest version available on pub.dev. To see which dependencies have newer
 # versions available, run `flutter pub outdated`.
 dependencies:
+  # Opens the phone and mail apps from Help (audit NF-093).
+  url_launcher: ^6.3.1
   flutter:
     sdk: flutter
   # Flutter's own widgets in French; see lib/l10n/tr.dart.

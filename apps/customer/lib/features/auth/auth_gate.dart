@@ -406,7 +406,8 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
             const SizedBox(height: TastySpacing.stackSm),
             _field(_floor, tr('Floor or unit (optional)'), key: 'auth-floor'),
             const SizedBox(height: TastySpacing.stackSm),
-            _field(_landmark, tr('Delivery notes (optional)'), key: 'auth-landmark'),
+            // Saved as the address's landmark, so it is labelled as one (NF-095).
+            _field(_landmark, tr('Nearby landmark (optional)'), key: 'auth-landmark'),
             const SizedBox(height: TastySpacing.stackMd),
             _primary(tr('Send code'), _requestSignUpCode),
             _switchTo(tr('Already have an account?'), tr('Sign in'), _Step.signInPhone),

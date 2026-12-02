@@ -131,7 +131,7 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                       if (order.totals!.deliveryFeeIsPlaceholder) ...[
                         const SizedBox(height: TastySpacing.stackSm),
                         Text(
-                          tr('Delivery pricing is a demo placeholder based on hexagonal grid distance, not road distance or travel time.'),
+                          tr('The delivery fee depends on how far you are from the restaurant.'),
                           key: const Key('receipt-fee-basis'),
                           style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                         ),

@@ -47,6 +47,10 @@ void main() async {
 /// BuildContext of its own.
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 
+/// Lets a message that is not about any one screen - "your account is
+/// suspended" - be shown wherever the customer is.
+final GlobalKey<ScaffoldMessengerState> rootMessengerKey = GlobalKey<ScaffoldMessengerState>();
+
 /// Bumped by "Reset demo" in Settings. [CustomerBootstrap] is keyed on it, so
 /// a reset replays the launch - splash, session restore, Home - rather than
 /// dropping the viewer back on Home with cleared data.
@@ -66,11 +70,30 @@ class _CustomerAppState extends State<CustomerApp> {
   void initState() {
     super.initState();
     AppState.instance.addListener(_relabelOnLanguageChange);
+    AppState.instance.addListener(_announceSuspension);
+  }
+
+  /// A suspended account used to drop to guest with no word of why, so the
+  /// customer kept trying to sign in (audit NF-096).
+  void _announceSuspension() {
+    final session = AppState.instance.session;
+    if (session == null || !session.takeSuspendedNotice()) return;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      rootMessengerKey.currentState?.showSnackBar(
+        SnackBar(
+          key: const Key('account-suspended-notice'),
+          content: Text(tr('Your account is suspended. Please contact TastyLife support.')),
+          duration: const Duration(seconds: 10),
+        ),
+      );
+    });
   }
 
   @override
   void dispose() {
     AppState.instance.removeListener(_relabelOnLanguageChange);
+    AppState.instance.removeListener(_announceSuspension);
     super.dispose();
   }
 
@@ -104,6 +127,7 @@ class _CustomerAppState extends State<CustomerApp> {
       builder: (context, _) => MaterialApp(
         title: 'TastyLife',
         navigatorKey: rootNavigatorKey,
+        scaffoldMessengerKey: rootMessengerKey,
         debugShowCheckedModeBanner: false,
         theme: TastyTheme.lightTheme,
         darkTheme: TastyTheme.darkTheme,

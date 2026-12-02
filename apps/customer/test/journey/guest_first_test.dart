@@ -1,4 +1,5 @@
 import 'package:customer/api/api_error.dart';
+import 'package:customer/features/session/customer_services.dart';
 import 'package:customer/features/session/customer_session.dart';
 import 'package:customer/main.dart';
 import 'package:customer/screens/customer/home_shell.dart';
@@ -279,7 +280,7 @@ void main() {
       expect(AppState.instance.addresses, isEmpty);
     });
 
-    test('signing out keeps where you are standing but not whose address it is',
+    test('signing out forgets a saved address, coordinates and all (CA-09)',
         () async {
       final session = installFakeBackend(backend, signedIn: true);
       await session.bootstrap();
@@ -288,11 +289,40 @@ void main() {
 
       await session.logout();
 
-      // Still browsable from the same point - but no longer labelled with
-      // somebody's saved address.
-      expect(session.hasDeliveryPoint, isTrue);
-      expect(session.deliveryPoint!.isSaved, isFalse);
-      expect(session.deliveryPoint!.line, isEmpty);
+      // A "current location" built from the saved address was still the
+      // previous customer's home. The app asks again instead.
+      expect(session.hasDeliveryPoint, isFalse);
+    });
+
+    test('signing out forgets what this phone kept about the person (CA-09)',
+        () async {
+      final session = installFakeBackend(backend, signedIn: true);
+      await session.bootstrap();
+      await Future<void>.delayed(Duration.zero);
+
+      AppState.instance.updateProfile(name: 'Didier', email: 'd@example.com');
+      CartController.instance.toggleFavorite('r1');
+      CartController.instance.pushRecentSearch('pizza');
+      expect(AppState.instance.name, 'Didier');
+
+      await session.logout();
+
+      expect(AppState.instance.name, isEmpty);
+      expect(AppState.instance.email, isEmpty);
+      expect(CartController.instance.favoriteCount, 0);
+      expect(CartController.instance.recentSearches, isEmpty);
+    });
+
+    test('the order list empties when the customer signs out (CA-09)', () async {
+      final session = installFakeBackend(backend, signedIn: true);
+      await session.bootstrap();
+      final orders = CustomerServices.instance.orders;
+      await orders.load();
+      // Whatever the fake holds, the list must not outlive the account.
+      await session.logout();
+
+      expect(orders.orders, isEmpty);
+      expect(orders.total, isNull);
     });
 
     test('signing in does not move a customer who already chose where to eat',
