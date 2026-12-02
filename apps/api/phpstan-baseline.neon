@@ -1807,7 +1807,7 @@ parameters:
 			path: app/Http/Api/V1/Resources/CustomerOrderResource.php
 
 		-
-			message: '#^Cannot call method label\(\) on string\.$#'
+			message: '#^Cannot call method customerLabel\(\) on string\.$#'
 			identifier: method.nonObject
 			count: 1
 			path: app/Http/Api/V1/Resources/CustomerOrderResource.php

@@ -99,7 +99,7 @@ class ApiAuthRepository with _Envelope implements AuthRepository {
         'phone': phone,
         'code': code,
         'device_name': deviceName,
-        if (registrationId != null) 'registration_id': registrationId,
+        'registration_id': ?registrationId,
       },
     );
 
