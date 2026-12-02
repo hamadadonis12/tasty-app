@@ -1,27 +1,29 @@
-/** What the Owner API returns. Field for field, so nothing is invented here. */
+import type { Corrected, ResponseData, ResponseItem } from "@tastylife/types";
 
-export type Restaurant = {
-  id: string;
-  name: string;
-  slug: string;
-  description: string | null;
-  status: string;
-  is_orderable: boolean;
-  branches: Branch[];
-};
+/**
+ * What the Owner API returns.
+ *
+ * Taken from the types generated from the API's OpenAPI document wherever
+ * that document describes the answer (tracker NF-128). The hand-written
+ * versions had drifted: the report lacked `currency` and each cancellation
+ * line's `code`, and treated the daily and best-seller lists as optional
+ * when the API always sends them.
+ *
+ * Where the document is wrong about a type, {@link Corrected} says so field
+ * by field, checked against the API code - it can only correct fields the API
+ * has. The dashboard and the order answers are not described by the document
+ * yet (it says "an object"), so those are still written out here.
+ */
 
-export type Branch = {
-  id: string;
-  name: string;
-  address: string;
-  status: string;
-  timezone: string;
-  preparation_minutes: number;
-  h3_cell: string;
-  is_open: boolean;
-  next_opening_at: string | null;
-  live_order_count: number | null;
-};
+type ApiRestaurant = ResponseItem<"owner.restaurants.index">;
+
+/** The document types `is_open` as text and the live count as always empty. */
+export type Branch = Corrected<
+  ApiRestaurant["branches"][number],
+  { is_open: boolean; live_order_count: number | null }
+>;
+
+export type Restaurant = Corrected<ApiRestaurant, { branches: Branch[] }>;
 
 export type DashboardAlert = {
   type: string;
@@ -100,91 +102,40 @@ export type OrderDetail = OrderSummary & {
   delivery_area: string | null;
 };
 
-export type Modifier = {
-  id: string;
-  name: string;
-  price_delta_centimes: number;
-};
+type ApiMenu = ResponseData<"owner.menu.index">;
+type ApiMenuCategory = ApiMenu["categories"][number];
+type ApiMenuItem = ApiMenuCategory["items"][number];
 
-export type ModifierGroup = {
-  id: string;
-  name: string;
-  required: boolean;
-  min_select: number;
-  max_select: number;
-  modifiers: Modifier[];
-};
+export type ModifierGroup = ApiMenuItem["modifier_groups"][number];
+export type Modifier = ModifierGroup["modifiers"][number];
 
-export type MenuItem = {
-  id: string;
-  name: string;
-  description: string | null;
-  price_centimes: number;
-  image_url: string | null;
-  position: number;
-  availability: "available" | "out_of_stock_until_open" | "hidden";
-  availability_label: string;
-  out_of_stock_until: string | null;
-  is_orderable: boolean;
-  stock_count: number | null;
-  low_stock_threshold: number | null;
-  is_low_stock: boolean;
-  modifier_groups: ModifierGroup[];
-};
+/** The document types the photo address as always empty, and the state as any text. */
+export type MenuItem = Corrected<
+  ApiMenuItem,
+  { image_url: string | null; availability: "available" | "out_of_stock_until_open" | "hidden" }
+>;
 
-export type MenuCategory = {
-  id: string;
-  name: string;
-  position: number;
-  items: MenuItem[];
-};
+export type MenuCategory = Corrected<ApiMenuCategory, { items: MenuItem[] }>;
 
-export type Menu = {
-  branch: { id: string; name: string };
-  categories: MenuCategory[];
-};
+export type Menu = Corrected<ApiMenu, { categories: MenuCategory[] }>;
 
-export type OpeningHour = {
-  weekday: number;
-  opens_at: string;
-  closes_at: string;
-};
+type ApiHours = ResponseData<"owner.branches.hours">;
 
-export type Hours = {
-  timezone: string;
-  is_open: boolean;
-  next_opening_at: string | null;
-  hours: OpeningHour[];
-  closures?: Closure[];
-};
+export type OpeningHour = ApiHours["hours"][number];
 
-export type Closure = {
-  id: string;
-  reason: string | null;
-  starts_at: string;
-  ends_at: string | null;
-  active: boolean;
-};
+/** A closure's reason may be empty, and `active` is true or false (the document says text). */
+export type Closure = Corrected<ApiHours["closures"][number], { reason: string | null; active: boolean }>;
 
-export type Report = {
-  scope: string;
-  read_only: boolean;
-  from: string;
-  to: string;
-  orders_placed: number;
-  orders_delivered: number;
-  orders_cancelled: number;
-  /** Francs only (audit NF-127). */
-  revenue_centimes: number;
-  revenue_by_currency?: Record<string, number>;
-  average_order_centimes: number;
-  by_branch: { branch: string; orders: number; revenue_centimes: number }[];
-  cancellations: { reason: string; count: number }[];
-  /** One row per calendar day of the period, quiet days included. */
-  daily?: { date: string; orders: number; delivered: number; revenue_centimes: number }[];
-  /** Best sellers by quantity, delivered orders only. */
-  top_items?: { name: string; quantity: number; revenue_centimes: number }[];
-};
+export type Hours = Corrected<ApiHours, { closures: Closure[] }>;
+
+/**
+ * Revenue is francs only; other currencies are apart in `revenue_by_currency`
+ * (audit NF-127), a map the document types as text.
+ */
+export type Report = Corrected<ResponseData<"owner.branches.reports">, { revenue_by_currency: Record<string, number> }>;
+
+/** A member of staff, with the branches they may work at (audit NF-125). */
+export type StaffMember = Corrected<ResponseItem<"owner.staff.index">, { id: string }>;
 
 /** 0 = Monday, the same numbering as the API (branch_hours.weekday). */
 export const WEEKDAYS = [

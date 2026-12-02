@@ -2,23 +2,13 @@ import { AccountActions, AdministratorInvite } from "@/components/account-action
 import { LoadFailure } from "@/components/load-failure";
 import { Card, Empty, Pill } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
+import type { Account } from "@/lib/types";
 import { getT } from "@/lib/i18n/server";
 import { currentUser } from "@/lib/session";
 import { codeLabel } from "@/lib/labels";
 
 export const dynamic = "force-dynamic";
 
-type Account = {
-  id: string;
-  name: string;
-  email: string | null;
-  phone: string | null;
-  role: string | null;
-  suspended: boolean;
-  suspended_reason: string | null;
-  two_factor_enabled: boolean;
-  live_sessions: number;
-};
 
 /**
  * Find an account and stop it, restore it, sign it out everywhere or reset

@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 
-import { addStaff, removeStaff, setStaffBranches, type StaffMember } from "@/lib/actions";
+import { addStaff, removeStaff, setStaffBranches } from "@/lib/actions";
+import type { StaffMember } from "@/lib/types";
 import { ErrorPanel, Pill } from "@/components/ui";
 import { useT } from "@/components/i18n-provider";
 
