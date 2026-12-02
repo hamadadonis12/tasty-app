@@ -29,6 +29,12 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
 
   const user = await currentUser();
 
+  // Any account type could sign in and see the console's shell (audit
+  // NF-142). The API refuses every admin call anyway; this ends the session.
+  if (user !== null && user.role !== "tastylife_admin") {
+    redirect("/signout?reason=denied");
+  }
+
   // Closed until two-factor is on, when the server requires it. The API
   // refuses these pages regardless; this sends the person where they can fix
   // it instead of to a wall of errors.

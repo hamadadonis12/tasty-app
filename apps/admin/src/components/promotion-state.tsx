@@ -4,6 +4,7 @@ import { useActionState } from "react";
 
 import { changePromotionState } from "@/lib/actions";
 import { promotionMoves } from "@/lib/rules";
+import { ConfirmSubmit } from "@/components/confirm-submit";
 import { useT } from "@/components/i18n-provider";
 
 /** Only the moves the backend will accept — the rule lives in `lib/rules`. */
@@ -29,13 +30,12 @@ export function PromotionState({
         <form key={option.value} action={submit}>
           <input type="hidden" name="promotion" value={promotionId} />
           <input type="hidden" name="state" value={option.value} />
-          <button
-            type="submit"
-            disabled={pending}
+          <ConfirmSubmit
+            label={t(option.label)}
+            pendingLabel={t(option.label)}
+            pending={pending}
             className="rounded-lg border border-black/20 px-2 py-1 text-xs font-medium disabled:opacity-60"
-          >
-            {t(option.label)}
-          </button>
+          />
         </form>
       ))}
 

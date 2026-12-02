@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { ApiError, API_BASE_URL, BRANCH_COOKIE, SESSION_COOKIE, api } from "./api";
+import { ApiError, BRANCH_COOKIE, SESSION_COOKIE, api } from "./api";
 import { pickBranch } from "./branch";
 import { getT } from "./i18n/server";
 import type { Restaurant } from "./types";
@@ -49,7 +49,7 @@ export async function signIn(
       return { error: error.message };
     }
 
-    return { error: (await getT())("login.unreachable", { url: API_BASE_URL }) };
+    return { error: (await getT())("login.unreachable") };
   }
 
   const store = await cookies();

@@ -266,4 +266,23 @@ final class AuthenticationTest extends TestCase
         $this->assertSame(10, $owner->tokens()->count());
         $this->assertSame(0, $owner->tokens()->where('name', 'owner-portal:aaaa')->count());
     }
+
+    #[Test]
+    public function portal_tokens_expire_with_the_portal_session(): void
+    {
+        $owner = User::factory()->owner()->create(['email' => 'lifetime@burgerlab.test']);
+        $sign = fn (string $device) => $this->postJson('/api/v1/auth/login', [
+            'identifier' => 'lifetime@burgerlab.test', 'password' => 'password', 'device_name' => $device,
+        ])->assertOk();
+
+        // Audits AP-14 / OP-09: a copied portal cookie stops working when the
+        // portal's own session would have ended.
+        $plain = $sign('owner-portal:abc')->json('data.token');
+        $token = $owner->tokens()->sole();
+        $this->assertEqualsWithDelta(now()->addHours(12)->getTimestamp(), $token->expires_at->getTimestamp(), 5);
+
+        $this->travel(13)->hours();
+        $this->forgetAuthenticatedUser();
+        $this->withToken($plain)->getJson('/api/v1/auth/me')->assertStatus(401);
+    }
 }

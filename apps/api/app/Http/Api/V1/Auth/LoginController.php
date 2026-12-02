@@ -109,7 +109,7 @@ final class LoginController extends Controller
             // Driver app: one live token per device. Re-issuing replaces the
             // previous one so a lost handset cannot keep a working credential.
             $user->tokens()->where('name', $deviceName)->delete();
-            $payload['token'] = $user->createToken($deviceName)->plainTextToken;
+            $payload['token'] = $user->createToken($deviceName, ['*'], self::expiryFor($deviceName))->plainTextToken;
 
             /*
              * The portals name each browser sign-in separately, so a second
@@ -176,6 +176,22 @@ final class LoginController extends Controller
     }
 
     private const LIVE_TOKENS_PER_ACCOUNT = 10;
+
+    /**
+     * Portal tokens last as long as the portal's cookie (audits AP-14, OP-09).
+     *
+     * They used to live 30 days while the browser forgot them after 4 or 12
+     * hours, so a copied cookie kept working for weeks. Apps keep the
+     * long-lived default.
+     */
+    private static function expiryFor(string $deviceName): ?\DateTimeInterface
+    {
+        return match (true) {
+            str_starts_with($deviceName, 'admin-console') => now()->addHours(4),
+            str_starts_with($deviceName, 'owner-portal') => now()->addHours(12),
+            default => null,
+        };
+    }
 
     /** A real hash of a random value, made once per process. */
     private static function dummyHash(): string

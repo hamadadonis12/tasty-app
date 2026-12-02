@@ -143,4 +143,19 @@ final class AccountControlTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.0.email', 'find.me@burgerlab.test');
     }
+
+    #[Test]
+    public function watching_the_live_map_is_audited_once_not_on_every_refresh(): void
+    {
+        foreach (range(1, 6) as $_) {
+            $this->asAdmin()->getJson('/api/v1/admin/drivers/live-locations')->assertOk();
+        }
+
+        // Audit AP-01: one entry, not one per ten-second refresh.
+        $this->assertSame(1, AuditLog::where('action', 'drivers.live_location.view')->count());
+
+        $this->travel(11)->minutes();
+        $this->asAdmin()->getJson('/api/v1/admin/drivers/live-locations')->assertOk();
+        $this->assertSame(2, AuditLog::where('action', 'drivers.live_location.view')->count());
+    }
 }

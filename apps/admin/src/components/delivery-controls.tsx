@@ -4,6 +4,7 @@ import { useActionState } from "react";
 
 import { cancelDelivery, reassignDelivery, type ActionResult } from "@/lib/actions";
 import { Card, ErrorPanel } from "./ui";
+import { ConfirmSubmit } from "@/components/confirm-submit";
 import { useT } from "@/components/i18n-provider";
 
 /**
@@ -84,15 +85,14 @@ function Intervention({
           </p>
         )}
 
-        <button
-          type="submit"
-          disabled={pending}
+        <ConfirmSubmit
+          label={verb}
+          pendingLabel={t("src_c_delivery_controls.working")}
+          pending={pending}
           className={`w-full rounded-xl px-4 py-2 text-sm font-semibold disabled:opacity-60 ${
             destructive ? "bg-red-700 text-white" : "border border-black/20"
           }`}
-        >
-          {pending ? t("src_c_delivery_controls.working") : verb}
-        </button>
+        />
       </form>
     </Card>
   );

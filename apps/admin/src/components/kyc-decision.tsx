@@ -5,6 +5,7 @@ import { useActionState, useState } from "react";
 import { decideKyc } from "@/lib/actions";
 import { kycNeedsReason } from "@/lib/rules";
 import { Card, ErrorPanel } from "./ui";
+import { ConfirmSubmit } from "@/components/confirm-submit";
 import { useT } from "@/components/i18n-provider";
 
 const DECISIONS = [
@@ -79,13 +80,12 @@ export function KycDecision({ driverId, current }: { driverId: string; current: 
           </p>
         )}
 
-        <button
-          type="submit"
-          disabled={pending}
+        <ConfirmSubmit
+          label={t("src_c_kyc_decision.record_decision")}
+          pendingLabel={t("src_c_kyc_decision.recording")}
+          pending={pending}
           className="rounded-xl bg-ink px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
-        >
-          {pending ? t("src_c_kyc_decision.recording") : t("src_c_kyc_decision.record_decision")}
-        </button>
+        />
       </form>
     </Card>
   );

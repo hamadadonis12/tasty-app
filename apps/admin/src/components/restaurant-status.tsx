@@ -5,6 +5,7 @@ import { useActionState, useState } from "react";
 import { changeRestaurantStatus } from "@/lib/actions";
 import { statusNeedsReason } from "@/lib/rules";
 import { Card, ErrorPanel } from "./ui";
+import { ConfirmSubmit } from "@/components/confirm-submit";
 import { useT } from "@/components/i18n-provider";
 
 /**
@@ -67,15 +68,20 @@ export function RestaurantStatusForm({
           </p>
         )}
 
-        <button
-          type="submit"
-          disabled={pending || status === current}
-          className={`rounded-xl px-4 py-2 text-sm font-semibold disabled:opacity-60 ${
-            status === "suspended" ? "bg-red-700 text-white" : "bg-ink text-white"
-          }`}
-        >
-          {pending ? t("src_c_restaurant_status.saving") : status === current ? t("src_c_restaurant_status.no_change") : `Set ${status}`}
-        </button>
+        {status === current ? (
+          <button type="button" disabled className="rounded-xl bg-ink px-4 py-2 text-sm font-semibold text-white opacity-60">
+            {t("src_c_restaurant_status.no_change")}
+          </button>
+        ) : (
+          <ConfirmSubmit
+            label={t("restaurantStatus.set", { status })}
+            pendingLabel={t("src_c_restaurant_status.saving")}
+            pending={pending}
+            className={`rounded-xl px-4 py-2 text-sm font-semibold disabled:opacity-60 ${
+              status === "suspended" ? "bg-red-700 text-white" : "bg-ink text-white"
+            }`}
+          />
+        )}
       </form>
     </Card>
   );

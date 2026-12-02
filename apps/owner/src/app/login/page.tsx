@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useActionState } from "react";
 
 import { signIn } from "@/lib/session";
 import { ErrorPanel } from "@/components/ui";
@@ -15,8 +16,19 @@ import { useT } from "@/components/i18n-provider";
  * httpOnly cookie.
  */
 export default function LoginPage() {
+  // useSearchParams needs a Suspense boundary to prerender.
+  return (
+    <Suspense>
+      <LoginForm />
+    </Suspense>
+  );
+}
+
+function LoginForm() {
   const t = useT();
   const [state, action, pending] = useActionState(signIn, { error: null });
+  // Sent here when the session stopped working (audit OP-09 / AP-05).
+  const ended = useSearchParams().get("session") === "expired";
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">
@@ -52,6 +64,11 @@ export default function LoginPage() {
           />
         </div>
 
+        {ended && !state.error && (
+          <p role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            {t("login.sessionEnded")}
+          </p>
+        )}
         {state.error && <ErrorPanel title={t("login.failed")} detail={state.error} />}
 
         <button
@@ -66,10 +83,6 @@ export default function LoginPage() {
       <Link href="/forgot-password" className="mt-4 text-sm underline">
         {t("login.forgot")}
       </Link>
-
-      <p className="mt-8 text-xs text-black/50">
-        {t("login.demoNote")}
-      </p>
     </main>
   );
 }

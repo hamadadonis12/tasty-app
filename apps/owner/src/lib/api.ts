@@ -1,4 +1,5 @@
 import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
 
 import { ApiError, type ApiErrorCode } from "./errors";
 import { getLocale } from "./i18n/server";
@@ -12,8 +13,15 @@ import { getLocale } from "./i18n/server";
  * hands it to any script that manages to run on the page, and this one is used
  * by restaurant staff on shared machines.
  */
+/*
+ * No fallback in production (audits AP-18, OP-13): a missing setting used to
+ * send every request to 127.0.0.1 and print that address on screen.
+ */
 export const API_BASE_URL =
-  process.env.TASTYLIFE_API_URL ?? "http://127.0.0.1:8000/api/v1";
+  process.env.TASTYLIFE_API_URL ?? (process.env.NODE_ENV === "production" ? "" : "http://127.0.0.1:8000/api/v1");
+
+/** How long one call to the API may take before the page gives up (audits AP-08, NF-124). */
+const TIMEOUT_MS = 15_000;
 
 export const SESSION_COOKIE = "tastylife_owner_session";
 
@@ -94,15 +102,13 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
       cache: options.revalidate === undefined ? "no-store" : undefined,
       next: options.revalidate === undefined ? undefined : { revalidate: options.revalidate },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch {
     // No route to the API at all. Distinguished from a refusal, because the
     // fix is different: start the backend, rather than check a permission.
-    throw new ApiError(
-      "NETWORK_UNAVAILABLE",
-      `Could not reach the TastyLife API at ${API_BASE_URL}. Is it running?`,
-      0,
-    );
+    // The address is not shown: it is internal (audits NF-141, OP-13).
+    throw new ApiError("NETWORK_UNAVAILABLE", "Could not reach TastyLife. Try again in a moment.", 0);
   }
 
   const text = await response.text();
@@ -119,6 +125,8 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   if (response.ok) {
     return (payload.data ?? null) as T;
   }
+
+  endedSession(response.status, options.token);
 
   const error = (payload.error ?? {}) as Record<string, unknown>;
 
@@ -146,11 +154,16 @@ export async function apiPage<T>(
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     cache: "no-store",
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  }).catch(() => {
+    throw new ApiError("NETWORK_UNAVAILABLE", "Could not reach TastyLife. Try again in a moment.", 0);
   });
 
-  const payload = (await response.json()) as Record<string, unknown>;
+  // A proxy error page is not JSON; it must not crash the page (audit AP-08).
+  const payload = ((await response.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
 
   if (!response.ok) {
+    endedSession(response.status, options.token);
     const error = (payload.error ?? {}) as Record<string, unknown>;
     throw new ApiError(
       (error.code as ApiErrorCode) ?? "UNKNOWN",
@@ -168,4 +181,16 @@ export async function apiPage<T>(
     perPage: (meta.per_page as number) ?? 20,
     total: (meta.total as number | null) ?? null,
   };
+}
+
+/**
+ * The session token stopped working (expired, revoked, account suspended):
+ * go to the sign-in page instead of showing "could not load" on every panel
+ * (audit AP-05). Only for calls made with the session's own token - a sign-in
+ * attempt that fails is answered on the form.
+ */
+function endedSession(status: number, explicitToken: string | undefined): void {
+  if (status === 401 && explicitToken === undefined) {
+    redirect("/signout?reason=expired");
+  }
 }
