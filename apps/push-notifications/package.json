@@ -5,7 +5,7 @@
   "description": "TastyLife Push Notification Service: reads notifications from Kafka and sends them through Firebase (iOS, Android) and Huawei Push Kit.",
   "type": "module",
   "engines": {
-    "node": ">=22.6"
+    "node": ">=24 <25"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
@@ -17,7 +17,7 @@
     "@confluentinc/kafka-javascript": "1.11.0"
   },
   "devDependencies": {
-    "@types/node": "^22",
+    "@types/node": "^24",
     "typescript": "^5"
   },
   "files": [

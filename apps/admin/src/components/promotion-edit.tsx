@@ -33,6 +33,9 @@ export function PromotionEdit({
       <summary className="cursor-pointer py-1 font-medium underline">{t("promotions.edit")}</summary>
       <form action={submit} className="mt-2 space-y-2">
         <input type="hidden" name="promotion" value={promotionId} />
+        {/* What the boxes started with: an untouched time is not sent (G-164). */}
+        <input type="hidden" name="original_starts_at" value={startsAt ?? ""} />
+        <input type="hidden" name="original_ends_at" value={endsAt ?? ""} />
         <label className="block">
           {t("src_c_promotion_create.priority")}
           <input

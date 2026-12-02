@@ -237,18 +237,21 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->whereUuid('delivery')->middleware('idempotency')->name('delivery.advance');
 
         /*
-         * Handover verification is deliberately not idempotency-wrapped.
+         * Handover verification takes an idempotency key (audit DA-17).
          *
-         * A replayed successful response would be harmless, but a replayed
-         * *failed* one would not count against the attempt limit - which would
-         * turn the limit into a formality for anyone guessing codes. The
-         * domain service is already idempotent on success.
+         * The Driver app keeps a code typed with no signal and sends it when
+         * the signal returns, with the key it was given when typed; a code
+         * sent twice that way must not complete the delivery twice. Only a
+         * successful answer is ever replayed - EnforcesIdempotency stores
+         * nothing for a refusal - so every wrong code still counts against
+         * the attempt limit, which is what kept this route unwrapped before.
          */
         Route::post('delivery/{delivery}/handover', [DriverDeliveryController::class, 'handover'])
-            ->whereUuid('delivery')->middleware('throttle:handover')->name('delivery.handover');
-        // Stuck at the door: ask operations for help (audit NF-102).
+            ->whereUuid('delivery')->middleware(['throttle:handover', 'idempotency'])->name('delivery.handover');
+        // Stuck at the door: ask operations for help (audit NF-102). A request
+        // sent again after a lost answer alerts operations once (DA-17).
         Route::post('delivery/{delivery}/help', [DriverDeliveryController::class, 'help'])
-            ->whereUuid('delivery')->middleware('throttle:account-actions')->name('delivery.help');
+            ->whereUuid('delivery')->middleware(['throttle:account-actions', 'idempotency'])->name('delivery.help');
 
         Route::get('documents', [DriverDocumentController::class, 'index'])->name('documents.index');
         Route::post('documents', [DriverDocumentController::class, 'store'])

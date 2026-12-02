@@ -1,30 +1,26 @@
+import type { Assert, Corrected, ResponseData, ResponseItem, SameFields } from "@tastylife/types";
+
 /**
  * The shapes the admin API returns.
  *
- * Written from the live responses rather than from the controllers, so a field
- * the API stopped sending shows up here as a type error at the page that reads
- * it rather than as `undefined` rendered into a table.
+ * Taken from the types generated from the API's own OpenAPI document wherever
+ * that document describes the answer (tracker NF-128). The hand-written
+ * versions had drifted: driver documents were read as `kind`/`uploaded_at`
+ * (the API sends `type`/`reviewed_at`), the verification history as
+ * `status`/`decided_by` (the API sends `from`/`to`/`occurred_at`), and
+ * `documents` was typed as always present when the API leaves it out for an
+ * administrator who may not review identity papers - which crashed the
+ * driver page for them.
+ *
+ * Where the document is wrong about a type, {@link Corrected} says so field
+ * by field, checked against the API code. Where it does not describe an answer
+ * yet (the paginated lists and a few detail pages say only "an object"), the
+ * type is still written here; a {@link SameFields} check at the end catches a
+ * field added or dropped on either side wherever the document names them.
  */
 
-export type Dashboard = {
-  orders: { live: number; delivered_today: number; cancelled_today: number };
-  deliveries: { in_flight: number; stuck: number; unassigned: number };
-  drivers: { online: number; offline: number; awaiting_kyc: number; stale_location: number };
-  dispatch: {
-    offers_today: number;
-    accepted_today: number;
-    /** Null when no offers have been made today. */
-    acceptance_rate: number | null;
-    failed_attempts_today: number;
-  };
-  restaurants: { active: number; pending: number; suspended: number };
-  promotions: { active: number; scheduled: number };
-  earnings: { paid_today_centimes: number; entries_today: number };
-  /** The last 14 days, Kinshasa calendar, quiet days included. Absent from older API builds. */
-  trend?: { date: string; orders: number; delivered: number; revenue_centimes: number }[];
-  /** Best-selling restaurants over the last 30 days. */
-  top_restaurants?: { name: string; orders: number; revenue_centimes: number }[];
-};
+/** Includes the 14-day trend and the top restaurants, which the API always sends. */
+export type Dashboard = ResponseData<"admin.dashboard">;
 
 export type DeliveryStage =
   | "offerPending"
@@ -119,51 +115,46 @@ export type AwaitingDispatch = {
 
 export type KycStatus = "pending" | "approved" | "rejected" | "suspended";
 
-export type DriverRow = {
-  id: string;
-  name: string;
-  phone: string | null;
-  managed_by: string | null;
-  kyc_status: KycStatus;
-  kyc_reason: string | null;
-  kyc_decided_at: string | null;
-  availability: "online" | "offline";
-  is_online: boolean;
-  suspended: boolean;
-  vehicle: { type: string | null; plate: string | null } | null;
-  location: {
-    h3_cell: string | null;
-    recorded_at: string | null;
-    is_fresh: boolean;
-    seconds_since_fix: number | null;
-  } | null;
-  active_delivery: { id: string; stage: string; order_reference: string | null } | null;
+/** The API describes a driver both ways: the roster row, and in full. */
+type ApiDriverEither = ResponseData<"admin.drivers.show">;
+type ApiDriver = Extract<ApiDriverEither, { vehicles: unknown }>;
+type ApiDriverRow = Exclude<ApiDriverEither, { vehicles: unknown }>;
+
+/** A roster row. */
+export type DriverRow = Corrected<ApiDriverRow, { kyc_status: KycStatus; availability: "online" | "offline" }>;
+
+/**
+ * One driver in full. `documents` only reaches an administrator who may
+ * review identity papers (drivers.kyc.review); the document lists it as
+ * always present.
+ */
+export type Driver = Corrected<
+  ApiDriver,
+  {
+    kyc_status: KycStatus;
+    availability: "online" | "offline";
+    documents?: ApiDriver["documents"];
+    /** The phones the driver uses the app on; the push token never leaves the API. */
+    devices: DriverDevice[];
+  }
+>;
+
+export type DriverDevice = {
+  platform: "ios" | "android" | "huawei" | "web";
+  model: string | null;
+  os_version: string | null;
+  app_version: string | null;
+  push: boolean;
+  push_service: "fcm" | "hms" | null;
+  signed_up_on: boolean;
+  last_seen_at: string | null;
 };
 
-export type Driver = DriverRow & {
-  vehicles: { id: string; type: string; plate: string | null; active: boolean }[];
-  kyc_history: {
-    status: string;
-    reason: string | null;
-    decided_by: string | null;
-    decided_at: string | null;
-  }[];
-  documents: { id: string; kind: string; status: string; uploaded_at: string | null }[];
-};
-
-export type DriverLocation = {
-  driver_id: string;
-  name: string;
-  availability: "online" | "offline";
-  vehicle_type: string | null;
-  location: {
-    lat: number;
-    lng: number;
-    accuracy_m: number | null;
-    recorded_at: string;
-    age_seconds: number;
-  } | null;
-};
+/** `vehicle_type` is empty for a driver with no active vehicle. */
+export type DriverLocation = Corrected<
+  ResponseItem<"admin.drivers.live-locations">,
+  { availability: "online" | "offline"; vehicle_type: string | null }
+>;
 
 export type RestaurantStatus = "pending" | "active" | "suspended";
 
@@ -244,12 +235,13 @@ export type AdminUser = {
   id: string;
   name: string;
   email: string | null;
+  phone: string | null;
   role: string;
   role_label: string;
   permissions: string[];
-  two_factor_enabled?: boolean;
+  two_factor_enabled: boolean;
   /** This console is closed to the account until two-factor is on. */
-  two_factor_required?: boolean;
+  two_factor_required: boolean;
 };
 
 /** One row of the order search (audit NF-135). */
@@ -274,6 +266,8 @@ export type AdminOrderDetail = {
   status_label: string;
   restaurant: string | null;
   branch: string | null;
+  customer_name: string | null;
+  item_count: number;
   customer: { name: string; phone: string | null } | null;
   delivery_area: string;
   payment_state: string;
@@ -284,6 +278,9 @@ export type AdminOrderDetail = {
   placed_at: string | null;
   delivered_at: string | null;
   cancelled_at: string | null;
+  /** Cash taken at the door for a cash order, once delivered. */
+  cash_collected_centimes: number | null;
+  cash_collected_at: string | null;
   cancellation_reason: string | null;
   cancellation_code: string | null;
   cancellation_message: string | null;
@@ -299,18 +296,20 @@ export type AdminOrderDetail = {
   deliveries: { id: string; stage: string; stage_label: string; driver: string | null }[];
 };
 
-export type FeatureFlag = {
-  name: string;
-  description: string;
-  rollout_percent: number;
-  override: "on" | "off" | null;
-};
+export type FeatureFlag = Corrected<ResponseItem<"admin.features.index">, { override: "on" | "off" | null }>;
 
-export type PromotionPreviewRow = {
-  restaurant: string;
-  branch: string;
-  promoted: boolean;
-  priority: number | null;
-  orderable: boolean;
-};
+export type PromotionPreview = ResponseData<"admin.promotions.preview">;
+export type PromotionPreviewRow = PromotionPreview["results"][number];
+
+/** An account found by the account search (audit NF-006). */
+export type Account = Corrected<ResponseItem<"admin.accounts.index">, { id: string; email: string | null }>;
+
+/*
+ * Field-name checks for answers still typed by hand. Each line stops
+ * compiling when the API and this file no longer name the same fields.
+ */
+export type FieldChecks = [
+  Assert<SameFields<AdminOrderDetail, ResponseData<"admin.orders.show">>>,
+  Assert<SameFields<AdminUser, ResponseData<"auth.me">["user"]>>,
+];
 

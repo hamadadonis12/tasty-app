@@ -306,16 +306,6 @@ export async function uploadItemPhoto(branchId: string, itemId: string, form: Fo
   }
 }
 
-export type StaffMember = {
-  id: string;
-  name: string;
-  email: string;
-  role: string;
-  suspended: boolean;
-  branches: { id: string; name: string }[];
-  covers_every_branch: boolean;
-};
-
 /**
  * Staff management (audit NF-125): the API supported it, the portal had no
  * screen, so owners could not give a cashier their own sign-in.

@@ -4,6 +4,7 @@ packages:
 allowBuilds:
   "@confluentinc/kafka-javascript": true
   unrs-resolver: true
+  esbuild: true
 # node-tar 7.x advisories, reachable only through the Kafka client's install
 # step (@mapbox/node-pre-gyp unpacking Confluent's own prebuilt library,
 # downloaded over HTTPS from its GitHub release). Nothing extracts archives
