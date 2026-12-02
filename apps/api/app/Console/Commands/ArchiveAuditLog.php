@@ -58,6 +58,10 @@ final class ArchiveAuditLog extends Command
 
         $disk->put($path, $body);
         $disk->put("{$path}.sha256", hash('sha256', $body).'  '.basename($path)."\n");
+        // Signed with the app's secret key, which is not stored with the
+        // archive (audit G-70): editing the file and its .sha256 together no
+        // longer goes unnoticed. `php artisan audit:verify` checks every day.
+        $disk->put("{$path}.sig", self::signature($body)."\n");
 
         $this->info(count($lines)." entries archived to {$path}");
 
@@ -67,5 +71,10 @@ final class ArchiveAuditLog extends Command
     public static function pathFor(Carbon $day): string
     {
         return 'audit/'.$day->format('Y/m/d').'.jsonl';
+    }
+
+    public static function signature(string $body): string
+    {
+        return hash_hmac('sha256', $body, 'audit-archive|'.(string) config('app.key'));
     }
 }

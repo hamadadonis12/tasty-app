@@ -75,7 +75,7 @@ export default async function DeliveriesPage({
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">{t("src_layout.deliveries")}</h1>
-        <p className="text-sm text-black/50">
+        <p className="text-sm text-black/65">
           {total === null
             ? t("manual.shown", { count: deliveries.length })
             : t("manual.inTotal", { count: total })}
@@ -114,7 +114,7 @@ export default async function DeliveriesPage({
                   <td className="py-2 pr-3">
                     {order.restaurant ?? "—"}
                     {order.branch && (
-                      <span className="block text-xs text-black/50">{order.branch}</span>
+                      <span className="block text-xs text-black/65">{order.branch}</span>
                     )}
                   </td>
                   <td className="py-2 pr-3 tabular-nums">{money(order.total_centimes)}</td>
@@ -191,12 +191,12 @@ export default async function DeliveriesPage({
                 <td className="py-2 pr-3">
                   {delivery.restaurant ?? "—"}
                   {delivery.branch && (
-                    <span className="block text-xs text-black/50">{delivery.branch}</span>
+                    <span className="block text-xs text-black/65">{delivery.branch}</span>
                   )}
                 </td>
                 <td className="py-2 pr-3">
                   {delivery.driver?.name ?? (
-                    <span className="text-black/50">{t("src_deliveries_page.not_assigned")}</span>
+                    <span className="text-black/65">{t("src_deliveries_page.not_assigned")}</span>
                   )}
                 </td>
                 <td className="py-2 pr-3 tabular-nums">{money(delivery.payout_centimes)}</td>

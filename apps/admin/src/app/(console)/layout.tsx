@@ -51,7 +51,7 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
       <header className="border-b border-black/10 bg-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
           <Link href="/" className="text-base font-semibold">
-            {t("src_layout.tastylife")} <span className="font-normal text-black/50">{t("src_layout.admin")}</span>
+            {t("src_layout.tastylife")} <span className="font-normal text-black/65">{t("src_layout.admin")}</span>
           </Link>
 
           <nav className="flex flex-wrap gap-x-4 gap-y-1 text-sm">

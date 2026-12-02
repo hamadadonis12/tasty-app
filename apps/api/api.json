@@ -149,7 +149,10 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             }
@@ -301,7 +304,16 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    },
+                    "429": {
+                        "description": "RATE_LIMITED - too many requests; wait for the Retry-After header."
                     }
                 }
             }
@@ -453,7 +465,16 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    },
+                    "429": {
+                        "description": "RATE_LIMITED - too many requests; wait for the Retry-After header."
                     }
                 }
             }
@@ -503,7 +524,16 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    },
+                    "429": {
+                        "description": "RATE_LIMITED - too many requests; wait for the Retry-After header."
                     }
                 }
             }
@@ -554,7 +584,16 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    },
+                    "429": {
+                        "description": "RATE_LIMITED - too many requests; wait for the Retry-After header."
                     }
                 }
             }
@@ -645,7 +684,13 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "429": {
+                        "description": "RATE_LIMITED - too many requests; wait for the Retry-After header."
                     }
                 }
             }
@@ -685,7 +730,16 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    },
+                    "429": {
+                        "description": "RATE_LIMITED - too many requests; wait for the Retry-After header."
                     }
                 }
             }
@@ -839,7 +893,10 @@
                         }
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             },
@@ -1012,11 +1069,14 @@
                             }
                         }
                     },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
                     "409": {
                         "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             }
@@ -1177,7 +1237,13 @@
                         }
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             },
@@ -1201,7 +1267,13 @@
                         "description": "No content"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -1362,7 +1434,13 @@
                         }
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -1478,6 +1556,9 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    },
+                    "429": {
+                        "description": "RATE_LIMITED - too many requests; wait for the Retry-After header."
                     }
                 },
                 "security": [
@@ -1580,7 +1661,10 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             }
@@ -1662,6 +1746,9 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    },
+                    "429": {
+                        "description": "RATE_LIMITED - too many requests; wait for the Retry-After header."
                     }
                 },
                 "security": [
@@ -1828,6 +1915,9 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    },
+                    "429": {
+                        "description": "RATE_LIMITED - too many requests; wait for the Retry-After header."
                     }
                 },
                 "security": [
@@ -2010,6 +2100,9 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    },
+                    "429": {
+                        "description": "RATE_LIMITED - too many requests; wait for the Retry-After header."
                     }
                 },
                 "security": [
@@ -2274,6 +2367,9 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    },
+                    "429": {
+                        "description": "RATE_LIMITED - too many requests; wait for the Retry-After header."
                     }
                 },
                 "security": [
@@ -2499,7 +2595,10 @@
                         }
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             }
@@ -2515,7 +2614,10 @@
                         "description": "No content"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             }
@@ -2553,7 +2655,13 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "429": {
+                        "description": "RATE_LIMITED - too many requests; wait for the Retry-After header."
                     }
                 }
             }
@@ -2661,7 +2769,13 @@
                         }
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -2814,7 +2928,13 @@
                         }
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             },
@@ -3017,11 +3137,17 @@
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
                     "409": {
                         "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -3210,11 +3336,17 @@
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
                     "409": {
                         "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -3352,11 +3484,17 @@
                             }
                         }
                     },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
                     "409": {
                         "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -3380,7 +3518,10 @@
                         }
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             }
@@ -3666,7 +3807,10 @@
                         }
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             }
@@ -3758,7 +3902,10 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             }
@@ -3830,7 +3977,13 @@
                         }
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -4049,11 +4202,17 @@
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
                     "409": {
                         "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -4273,11 +4432,17 @@
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
                     "409": {
                         "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -4498,11 +4663,17 @@
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
                     "409": {
                         "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -4558,7 +4729,10 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             }
@@ -4671,7 +4845,10 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             },
@@ -4699,7 +4876,10 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             }
@@ -4786,6 +4966,9 @@
                                 }
                             }
                         }
+                    },
+                    "429": {
+                        "description": "RATE_LIMITED - too many requests; wait for the Retry-After header."
                     }
                 },
                 "security": [
@@ -4844,6 +5027,9 @@
                                 }
                             }
                         }
+                    },
+                    "429": {
+                        "description": "RATE_LIMITED - too many requests; wait for the Retry-After header."
                     }
                 },
                 "security": [
@@ -4912,6 +5098,12 @@
                                 }
                             }
                         }
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    },
+                    "429": {
+                        "description": "RATE_LIMITED - too many requests; wait for the Retry-After header."
                     }
                 },
                 "security": [
@@ -5013,7 +5205,10 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             }
@@ -5442,7 +5637,13 @@
                         }
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -5507,7 +5708,13 @@
                         }
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -5978,11 +6185,17 @@
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
                     "409": {
                         "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -6416,7 +6629,10 @@
                         }
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             }
@@ -6809,11 +7025,17 @@
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
                     "409": {
                         "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -7220,7 +7442,16 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    },
+                    "429": {
+                        "description": "RATE_LIMITED - too many requests; wait for the Retry-After header."
                     }
                 }
             }
@@ -7326,7 +7557,10 @@
                         }
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             },
@@ -7461,7 +7695,13 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "429": {
+                        "description": "RATE_LIMITED - too many requests; wait for the Retry-After header."
                     }
                 }
             }
@@ -7610,7 +7850,10 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             }
@@ -7678,7 +7921,10 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             }
@@ -7803,7 +8049,10 @@
                         }
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             }
@@ -7934,7 +8183,13 @@
                         }
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -8101,7 +8356,10 @@
                         }
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             }
@@ -8465,11 +8723,17 @@
                             }
                         }
                     },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
                     "409": {
                         "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -8561,11 +8825,17 @@
                             }
                         }
                     },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
                     "409": {
                         "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -8743,7 +9013,10 @@
                         }
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             }
@@ -8946,7 +9219,10 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             }
@@ -9082,7 +9358,13 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "429": {
+                        "description": "RATE_LIMITED - too many requests; wait for the Retry-After header."
                     }
                 }
             }
@@ -9211,6 +9493,9 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    },
+                    "429": {
+                        "description": "RATE_LIMITED - too many requests; wait for the Retry-After header."
                     }
                 },
                 "security": [
@@ -9440,6 +9725,9 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    },
+                    "429": {
+                        "description": "RATE_LIMITED - too many requests; wait for the Retry-After header."
                     }
                 },
                 "security": [
@@ -9647,7 +9935,10 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             }
@@ -9734,7 +10025,10 @@
                         }
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             }
@@ -9865,7 +10159,13 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -9967,7 +10267,13 @@
                         }
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             },
@@ -10069,7 +10375,16 @@
                         }
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    },
+                    "429": {
+                        "description": "RATE_LIMITED - too many requests; wait for the Retry-After header."
                     }
                 }
             }
@@ -10407,6 +10722,9 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    },
+                    "429": {
+                        "description": "RATE_LIMITED - too many requests; wait for the Retry-After header."
                     }
                 },
                 "security": [
@@ -10578,6 +10896,9 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    },
+                    "429": {
+                        "description": "RATE_LIMITED - too many requests; wait for the Retry-After header."
                     }
                 },
                 "security": [
@@ -10596,7 +10917,10 @@
                         "description": "No content"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             }
@@ -10732,7 +11056,10 @@
                         }
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             }
@@ -10820,7 +11147,10 @@
                         }
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             }
@@ -11016,7 +11346,10 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             }
@@ -11271,7 +11604,13 @@
                         }
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -11393,7 +11732,13 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -11516,7 +11861,13 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -11767,7 +12118,13 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -12015,7 +12372,13 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -12250,7 +12613,13 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -12357,7 +12726,13 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -12610,7 +12985,13 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -12987,6 +13368,9 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    },
+                    "429": {
+                        "description": "RATE_LIMITED - too many requests; wait for the Retry-After header."
                     }
                 },
                 "security": [
@@ -13159,11 +13543,14 @@
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
                     "409": {
                         "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             },
@@ -13358,7 +13745,10 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             }
@@ -13422,7 +13812,10 @@
                         }
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             }
@@ -13494,7 +13887,13 @@
                         }
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -13567,7 +13966,13 @@
                         }
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -13669,11 +14074,17 @@
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
                     "409": {
                         "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -13799,7 +14210,13 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -14065,7 +14482,13 @@
                         }
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -14388,11 +14811,17 @@
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
                     "409": {
                         "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -14449,7 +14878,10 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             }
@@ -14561,7 +14993,10 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             }
@@ -14896,7 +15331,13 @@
                         }
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -14939,13 +15380,16 @@
                         }
                     },
                     "404": {
-                        "$ref": "#/components/responses/ModelNotFoundException"
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     },
                     "409": {
                         "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             }
@@ -15041,6 +15485,9 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    },
+                    "429": {
+                        "description": "RATE_LIMITED - too many requests; wait for the Retry-After header."
                     }
                 },
                 "security": [
@@ -15152,6 +15599,9 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    },
+                    "429": {
+                        "description": "RATE_LIMITED - too many requests; wait for the Retry-After header."
                     }
                 },
                 "security": [
@@ -15315,11 +15765,17 @@
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
                     "409": {
                         "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -15446,7 +15902,13 @@
                         }
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -15535,6 +15997,12 @@
                                 }
                             }
                         }
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    },
+                    "429": {
+                        "description": "RATE_LIMITED - too many requests; wait for the Retry-After header."
                     }
                 },
                 "security": [
@@ -15611,7 +16079,10 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             },
@@ -15832,11 +16303,14 @@
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
                     "409": {
                         "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             }
@@ -15972,7 +16446,10 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             }
@@ -16178,7 +16655,13 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -16386,11 +16869,17 @@
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
                     "409": {
                         "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -16657,7 +17146,13 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -16813,7 +17308,10 @@
                         }
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             }
@@ -16936,10 +17434,13 @@
                         }
                     },
                     "404": {
-                        "$ref": "#/components/responses/ModelNotFoundException"
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             }
@@ -17023,7 +17524,10 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             }
@@ -17138,7 +17642,13 @@
                         }
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -17295,11 +17805,17 @@
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
                     "409": {
                         "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -17419,11 +17935,14 @@
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
                     "409": {
                         "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             }
@@ -17550,7 +18069,13 @@
                         }
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             },
@@ -17682,7 +18207,13 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -17847,7 +18378,13 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             },
@@ -17879,7 +18416,13 @@
                         "description": "No content"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -17981,7 +18524,10 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
                     }
                 }
             },
@@ -18017,7 +18563,13 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "429": {
+                        "description": "RATE_LIMITED - too many requests; wait for the Retry-After header."
                     }
                 }
             }
@@ -18121,7 +18673,13 @@
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "429": {
+                        "description": "RATE_LIMITED - too many requests; wait for the Retry-After header."
                     }
                 }
             }
@@ -18455,25 +19013,6 @@
                             "required": [
                                 "message",
                                 "errors"
-                            ]
-                        }
-                    }
-                }
-            },
-            "AuthenticationException": {
-                "description": "Unauthenticated",
-                "content": {
-                    "application/json": {
-                        "schema": {
-                            "type": "object",
-                            "properties": {
-                                "message": {
-                                    "type": "string",
-                                    "description": "Error overview."
-                                }
-                            },
-                            "required": [
-                                "message"
                             ]
                         }
                     }

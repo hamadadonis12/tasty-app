@@ -75,7 +75,7 @@ export default async function PromotionsPage({ searchParams }: { searchParams: P
                 <td className="py-2 pr-3 font-medium">
                   {promotion.restaurant ?? "—"}
                   {promotion.branch && (
-                    <span className="block text-xs text-black/50">{promotion.branch}</span>
+                    <span className="block text-xs text-black/65">{promotion.branch}</span>
                   )}
                 </td>
                 <td className="py-2 pr-3">{promotion.placement_label}</td>
@@ -98,7 +98,7 @@ export default async function PromotionsPage({ searchParams }: { searchParams: P
         )}
         <Pager path="/promotions" params={{}} page={pageNumber} perPage={paging.perPage} total={paging.total} shown={promotions.length} />
 
-        <p className="mt-3 text-xs text-black/50">
+        <p className="mt-3 text-xs text-black/65">
           {t("src_promotions_page.a_promotion_only_changes_where_a_restaur")}
         </p>
       </Card>

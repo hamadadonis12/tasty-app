@@ -43,6 +43,10 @@ final class PasswordSetup
      */
     public function invite(User $user, ?User $invitedBy = null): bool
     {
+        if (! self::mailCanDeliver()) {
+            return false;
+        }
+
         $token = Password::broker('invites')->createToken($user);
 
         try {
@@ -89,6 +93,10 @@ final class PasswordSetup
             return;
         }
 
+        if (! self::mailCanDeliver()) {
+            return;
+        }
+
         $token = $broker->createToken($user);
 
         try {
@@ -106,6 +114,27 @@ final class PasswordSetup
         }
 
         $this->audit->record(action: 'auth.password.reset_requested', subject: $user);
+    }
+
+    /**
+     * Whether an email would reach anyone (audit G-5).
+     *
+     * On a live server with no mail service set up, the "log" mailer wrote the
+     * whole email - live password link included - into the log, where anyone
+     * reading logs could take over an owner or admin account. There, nothing
+     * is written and the caller is told the email did not go.
+     */
+    public static function mailCanDeliver(): bool
+    {
+        $mailer = (string) config('mail.default');
+
+        if (app()->environment('production') && in_array($mailer, ['log', 'array'], true)) {
+            Log::warning('Account emails are not sent: no mail service is set up (MAIL_MAILER).');
+
+            return false;
+        }
+
+        return true;
     }
 
     /**

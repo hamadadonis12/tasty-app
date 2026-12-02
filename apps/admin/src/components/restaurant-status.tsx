@@ -52,7 +52,7 @@ export function RestaurantStatusForm({
 
         <div>
           <label htmlFor="status-reason" className="block text-sm font-medium">
-            Reason {statusNeedsReason(status) ? null : <span className="text-black/50">{t("src_c_restaurant_status.optional")}</span>}
+            Reason {statusNeedsReason(status) ? null : <span className="text-black/65">{t("src_c_restaurant_status.optional")}</span>}
           </label>
           <input
             id="status-reason"

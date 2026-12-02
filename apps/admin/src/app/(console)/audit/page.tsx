@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { codeLabel } from "@/lib/labels";
 
 import { Card, Empty, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
@@ -137,11 +138,11 @@ export default async function AuditPage({
                 <td className="py-2 pr-3 whitespace-nowrap text-black/60">
                   {shortDateTime(entry.created_at, locale)}
                 </td>
-                <td className="py-2 pr-3 font-medium">{entry.action}</td>
+                <td className="py-2 pr-3 font-medium" title={entry.action}>{codeLabel(t, "audit", entry.action)}</td>
                 <td className="py-2 pr-3">
                   {entry.actor ?? "—"}
                   {entry.actor_role && (
-                    <span className="block text-xs text-black/50">{entry.actor_role}</span>
+                    <span className="block text-xs text-black/65">{entry.actor_role}</span>
                   )}
                 </td>
                 <td className="py-2 pr-3 text-black/60">
@@ -164,7 +165,7 @@ export default async function AuditPage({
                   )}
                 </td>
                 <td className="py-2 pr-3 text-black/70">{entry.reason ?? "—"}</td>
-                <td className="py-2 pr-3 text-black/50">{entry.ip_address ?? "—"}</td>
+                <td className="py-2 pr-3 text-black/65">{entry.ip_address ?? "—"}</td>
               </tr>
             ))}
           </Table>
@@ -172,7 +173,7 @@ export default async function AuditPage({
 
         <Pager path="/audit" params={kept} page={page} perPage={paging.perPage} total={paging.total} shown={entries.length} />
 
-        <p className="mt-3 text-xs text-black/50">
+        <p className="mt-3 text-xs text-black/65">
           {t("src_audit_page.handover_codes_are_audited_by_the_fact_t")}
         </p>
       </Card>

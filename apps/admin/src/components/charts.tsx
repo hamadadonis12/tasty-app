@@ -27,7 +27,7 @@ export function DailyBars({
   const max = Math.max(0, ...points.map((p) => p.value));
 
   if (points.length === 0 || max === 0) {
-    return <p className="py-10 text-center text-sm text-black/50">{emptyLabel}</p>;
+    return <p className="py-10 text-center text-sm text-black/65">{emptyLabel}</p>;
   }
 
   const width = 640;
@@ -40,7 +40,7 @@ export function DailyBars({
 
   return (
     <figure className="w-full">
-      <div className="mb-1 flex justify-between text-xs text-black/50">
+      <div className="mb-1 flex justify-between text-xs text-black/65">
         <span>{format(max)}</span>
       </div>
       <svg
@@ -70,7 +70,7 @@ export function DailyBars({
           );
         })}
       </svg>
-      <figcaption className="mt-2 flex justify-between text-xs text-black/50 tabular-nums">
+      <figcaption className="mt-2 flex justify-between text-xs text-black/65 tabular-nums">
         <span>{label(points[0].date)}</span>
         <span>{label(points[Math.floor(last / 2)].date)}</span>
         <span className="font-medium text-black/70">{todayLabel}</span>
@@ -90,7 +90,7 @@ export function RankedBars({
   const max = Math.max(0, ...rows.map((r) => r.value));
 
   if (rows.length === 0 || max === 0) {
-    return <p className="py-6 text-center text-sm text-black/50">{emptyLabel}</p>;
+    return <p className="py-6 text-center text-sm text-black/65">{emptyLabel}</p>;
   }
 
   return (
@@ -99,7 +99,7 @@ export function RankedBars({
         <li key={row.label}>
           <div className="flex items-baseline justify-between gap-3 text-sm">
             <span className="min-w-0 truncate">
-              <span className="mr-2 tabular-nums text-black/40">{i + 1}</span>
+              <span className="mr-2 tabular-nums text-black/65">{i + 1}</span>
               {row.label}
             </span>
             <span className="shrink-0 tabular-nums text-black/60">{row.detail}</span>

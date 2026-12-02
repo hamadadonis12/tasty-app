@@ -58,7 +58,7 @@ export function SetPasswordForm({ token, email }: { token: string; email: string
           required
           className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-3 text-base"
         />
-        <p className="mt-1 text-xs text-black/50">{t("src_c_set_password_form.at_least_10_characters_with_letters_and_")}</p>
+        <p className="mt-1 text-xs text-black/65">{t("src_c_set_password_form.at_least_10_characters_with_letters_and_")}</p>
       </div>
 
       <div>

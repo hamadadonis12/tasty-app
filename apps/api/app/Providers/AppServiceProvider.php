@@ -281,6 +281,29 @@ class AppServiceProvider extends ServiceProvider
                 if (! collect($middleware)->contains('auth:sanctum')) {
                     $operation->addSecurity([]);
                 }
+
+                /*
+                 * The refusals every route can give, listed in the document
+                 * (audit G-161), each only where it can actually happen.
+                 */
+                $has = fn (int $code): bool => collect($operation->responses ?? [])
+                    ->contains(fn ($r): bool => (int) ($r->code ?? 0) === $code);
+                $add = function (int $code, string $text) use ($operation, $has): void {
+                    if (! $has($code)) {
+                        $operation->addResponse(OpenApiResponse::make($code)->description($text));
+                    }
+                };
+
+                if (collect($middleware)->contains('auth:sanctum')) {
+                    $add(401, 'UNAUTHENTICATED or SESSION_EXPIRED - sign in again.');
+                    $add(403, 'FORBIDDEN - this account may not do this.');
+                }
+                if (str_contains($info->route->uri, '{')) {
+                    $add(404, 'NOT_FOUND - nothing with that id, or not yours.');
+                }
+                if (collect($middleware)->contains(fn ($m): bool => is_string($m) && str_starts_with($m, 'throttle'))) {
+                    $add(429, 'RATE_LIMITED - too many requests; wait for the Retry-After header.');
+                }
             });
     }
 

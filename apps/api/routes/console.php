@@ -53,6 +53,8 @@ Schedule::command('ops:monitor')->everyMinute()->withoutOverlapping(5);
  * rows past the retention period (and archived) removed monthly.
  */
 Schedule::command('audit:archive')->dailyAt('00:30')->timezone('UTC')->withoutOverlapping(60);
+// Every archived day still carries a good signature (audit G-70).
+Schedule::command('audit:verify')->dailyAt('01:00')->timezone('UTC')->withoutOverlapping(60);
 Schedule::command('audit:prune')->monthlyOn(1, '02:00')->timezone('UTC')->withoutOverlapping(60);
 
 /*

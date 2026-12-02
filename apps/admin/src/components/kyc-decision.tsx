@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 
 import { decideKyc } from "@/lib/actions";
-import { kycNeedsReason } from "@/lib/rules";
+import { kycAllowedNext, kycNeedsReason } from "@/lib/rules";
 import { Card, ErrorPanel } from "./ui";
 import { ConfirmSubmit } from "@/components/confirm-submit";
 import { useT } from "@/components/i18n-provider";
@@ -64,18 +64,18 @@ export function KycDecision({
             <option value="" disabled>
               {t("kyc.choose")}
             </option>
-            {DECISIONS.map((option) => (
+            {DECISIONS.filter((option) => kycAllowedNext(current).includes(option.value)).map((option) => (
               <option key={option.value} value={option.value} disabled={option.value === "approved" && !hasDocuments}>
                 {t(option.label)}
               </option>
             ))}
           </select>
-          {chosen && <p className="mt-1 text-xs text-black/50">{t(chosen.hint)}</p>}
+          {chosen && <p className="mt-1 text-xs text-black/65">{t(chosen.hint)}</p>}
         </div>
 
         <div>
           <label htmlFor="reason" className="block text-sm font-medium">
-            Reason {kycNeedsReason(decision) ? null : <span className="text-black/50">{t("src_c_restaurant_status.optional")}</span>}
+            Reason {kycNeedsReason(decision) ? null : <span className="text-black/65">{t("src_c_restaurant_status.optional")}</span>}
           </label>
           <input
             id="reason"

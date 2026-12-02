@@ -183,6 +183,9 @@ final class PromotionTest extends TestCase
         $this->assertSame(PromotionState::Expired, $finished->fresh()->state);
         $this->assertSame(1, $result['activated']);
         $this->assertSame(1, $result['expired']);
+        // Each one is in the audit trail (audit G-156).
+        $this->assertTrue(AuditLog::where('action', 'promotion.started_on_schedule')->where('subject_id', $due->id)->exists());
+        $this->assertTrue(AuditLog::where('action', 'promotion.ended_on_schedule')->where('subject_id', $finished->id)->exists());
     }
 
     #[Test]

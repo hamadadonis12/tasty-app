@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { codeLabel } from "@/lib/labels";
 
 import { DeliveryControls } from "@/components/delivery-controls";
 import { Card, Pill, Table } from "@/components/ui";
@@ -62,7 +63,7 @@ export default async function DeliveryPage({
             )}
           </dl>
 
-          <p className="mt-4 text-xs text-black/50">
+          <p className="mt-4 text-xs text-black/65">
             {t("src_deliveries_delivery_page.the_customer_apos_s_address_and_the_hand")}
           </p>
         </Card>
@@ -75,7 +76,7 @@ export default async function DeliveryPage({
             <Row label={t("src_deliveries_delivery_page.dropoff_eta")} value={shortDateTime(delivery.dropoff_eta_at, locale)} />
           </dl>
 
-          <p className="mt-4 text-xs text-black/50">
+          <p className="mt-4 text-xs text-black/65">
             {t("src_deliveries_delivery_page.cells_are_h3_hexagons_which_is_how_dispa")}
           </p>
         </Card>
@@ -101,9 +102,9 @@ export default async function DeliveryPage({
                   {shortDateTime(event.occurred_at, locale)}
                 </td>
                 <td className="py-2 pr-3">
-                  {event.from ?? "—"} → <span className="font-medium">{event.to}</span>
+                  {codeLabel(t, "stage", event.from)} → <span className="font-medium">{codeLabel(t, "stage", event.to)}</span>
                 </td>
-                <td className="py-2 pr-3">{event.actor_type ?? "—"}</td>
+                <td className="py-2 pr-3">{codeLabel(t, "actor", event.actor_type)}</td>
                 <td className="py-2 pr-3 text-black/70">{event.reason ?? "—"}</td>
               </tr>
             ))}
@@ -136,7 +137,7 @@ export default async function DeliveryPage({
                 <td className="py-2 pr-3">{offer.driver}</td>
                 <td className="py-2 pr-3">
                   <Pill tone={offer.status === "accepted" ? "good" : offer.status === "offered" ? "info" : "neutral"}>
-                    {t(`offerStatus.${offer.status}` as Parameters<typeof t>[0])}
+                    {codeLabel(t, "offerStatus", offer.status)}
                   </Pill>
                 </td>
                 <td className="py-2 pr-3 text-black/60">{shortDateTime(offer.offered_at, locale)}</td>
@@ -189,7 +190,7 @@ export default async function DeliveryPage({
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex justify-between gap-4">
-      <dt className="text-black/50">{label}</dt>
+      <dt className="text-black/65">{label}</dt>
       <dd className="text-right font-medium">{value}</dd>
     </div>
   );

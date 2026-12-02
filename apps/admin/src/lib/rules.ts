@@ -67,6 +67,25 @@ export function promotionMoves(current: string): StateChange[] {
  * person on the other end has to be told, and the backend refuses it without
  * one. Checking here saves a round trip and says so in the form.
  */
+/**
+ * The decisions the API accepts from each status (audit G-157). A rejected
+ * driver goes back to checking first; they are never approved straight away.
+ */
+export function kycAllowedNext(current: string): string[] {
+  switch (current) {
+    case "pending":
+      return ["approved", "rejected", "suspended"];
+    case "approved":
+      return ["suspended", "rejected"];
+    case "suspended":
+      return ["approved", "rejected"];
+    case "rejected":
+      return ["pending"];
+    default:
+      return [];
+  }
+}
+
 export function kycNeedsReason(decision: string): boolean {
   return decision !== "approved";
 }

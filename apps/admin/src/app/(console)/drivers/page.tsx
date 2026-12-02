@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { codeLabel } from "@/lib/labels";
 
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
@@ -100,10 +101,10 @@ export default async function DriversPage({
                   <Link href={`/drivers/${driver.id}`} className="underline">
                     {driver.name}
                   </Link>
-                  <span className="block text-xs text-black/50">{driver.phone ?? "—"}</span>
+                  <span className="block text-xs text-black/65">{driver.phone ?? "—"}</span>
                 </td>
                 <td className="py-2 pr-3">
-                  <Pill tone={kycTone(driver.kyc_status)}>{driver.kyc_status}</Pill>
+                  <Pill tone={kycTone(driver.kyc_status)}>{codeLabel(t, "kyc", driver.kyc_status)}</Pill>
                 </td>
                 <td className="py-2 pr-3">
                   {driver.is_online ? t("src_page.online") : t("src_page.offline")}
@@ -120,7 +121,7 @@ export default async function DriversPage({
                   )}
                 </td>
                 <td className="py-2 pr-3 text-black/60">
-                  {driver.vehicle?.type ?? "—"}
+                  {codeLabel(t, "vehicle", driver.vehicle?.type)}
                   {driver.vehicle?.plate && (
                     <span className="block text-xs">{driver.vehicle.plate}</span>
                   )}
@@ -179,7 +180,7 @@ export default async function DriversPage({
               ))}
             </Table>
 
-            <p className="mt-3 text-xs text-black/50">
+            <p className="mt-3 text-xs text-black/65">
               {t("src_drivers_page.coordinates_not_a_map_drawing_these_on_a")}
             </p>
           </>

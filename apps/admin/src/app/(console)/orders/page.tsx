@@ -57,7 +57,7 @@ export default async function OrdersPage({
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">{t("orders.title")}</h1>
-        {result.total !== null && <p className="text-sm text-black/50">{t("manual.inTotal", { count: result.total })}</p>}
+        {result.total !== null && <p className="text-sm text-black/65">{t("manual.inTotal", { count: result.total })}</p>}
       </div>
 
       <Card>
@@ -127,7 +127,7 @@ export default async function OrdersPage({
                 <td className="py-2 pr-3">{order.customer_name ?? "—"}</td>
                 <td className="py-2 pr-3">
                   {order.restaurant ?? "—"}
-                  {order.branch && <span className="block text-xs text-black/50">{order.branch}</span>}
+                  {order.branch && <span className="block text-xs text-black/65">{order.branch}</span>}
                 </td>
                 <td className="py-2 pr-3 tabular-nums">{money(order.total_centimes, order.currency)}</td>
                 <td className="py-2 pr-3 text-black/60">{shortDateTime(order.placed_at, locale)}</td>

@@ -65,6 +65,20 @@ handling jobs, a scheduler that stopped running, Reverb not listening, or a
 portal not answering. `ops:monitor` (every minute) also alerts when the worker
 is stuck or the last backup failed or is more than 26 hours old.
 
+## Database accounts
+
+Two accounts, on purpose (audits G-70, N-02):
+
+- `tastylife` owns the tables. Only the `migrate` step uses it, to change the
+  schema.
+- `tastylife_app` is what the running app, worker, scheduler and live-update
+  server use. It can read and write rows, but owns no table, so it cannot
+  switch off the audit log's protection or change the schema.
+
+`deploy/release.sh` creates the second account's password (`APP_DB_PASSWORD`
+in `deploy/.env`) the first time it runs, and the `migrate` step creates or
+updates the account on every deploy.
+
 ## Everyday commands (on the server)
 
 ```bash

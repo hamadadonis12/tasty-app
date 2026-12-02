@@ -32,8 +32,10 @@ x-api-env: &api-env
   DB_HOST: postgres
   DB_PORT: 5432
   DB_DATABASE: tastylife
-  DB_USERNAME: tastylife
-  DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+  # A limited account that owns no table, so it cannot switch off the audit
+  # log's protection (audits G-70, N-02). Created by the migrate step.
+  DB_USERNAME: tastylife_app
+  DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD (deploy/release.sh creates one)}
   DB_TIMEZONE: UTC
   REDIS_CLIENT: predis
   REDIS_HOST: redis
@@ -62,6 +64,16 @@ x-api-env: &api-env
   REVERB_PORT: 8085
   REVERB_SCHEME: http
   DEMO_ENDPOINTS_ENABLED: "false"
+  # Invitations and password resets (audit G-5). Until a mail service is
+  # set, these emails are not sent at all - never written to the log.
+  MAIL_MAILER: ${MAIL_MAILER:-log}
+  MAIL_SCHEME: ${MAIL_SCHEME:-}
+  MAIL_HOST: ${MAIL_HOST:-}
+  MAIL_PORT: ${MAIL_PORT:-587}
+  MAIL_USERNAME: ${MAIL_USERNAME:-}
+  MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+  MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-no-reply@tastylife.cd}
+  MAIL_FROM_NAME: TastyLife
   # How long a driver has to accept an offer before it moves on.
   DISPATCH_OFFER_TTL_SECONDS: ${DISPATCH_OFFER_TTL_SECONDS:-120}
   SKIP_DISPATCH_CHECK: "false"
@@ -124,9 +136,13 @@ services:
     environment:
       <<: *api-env
       SKIP_DISPATCH_CHECK: "true"
+      # Schema changes need the owner; it then sets up the app's account.
+      DB_USERNAME: tastylife
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
     volumes:
       - api-storage:/app/storage/app
-    command: ["sh", "-c", "php artisan migrate --force && php artisan db:seed --force"]
+    command: ["sh", "-c", "php artisan migrate --force && php artisan db:seed --force && php artisan db:app-role"]
     restart: "no"
     depends_on:
       postgres:

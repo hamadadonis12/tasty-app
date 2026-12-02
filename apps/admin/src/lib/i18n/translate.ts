@@ -30,7 +30,8 @@ export function translate(
   key: MessageKey,
   vars: Record<string, string | number> = {},
 ): string {
-  let template: string = DICTIONARIES[locale][key] ?? en[key];
+  // An unknown key shows itself rather than crashing the page.
+  let template: string = DICTIONARIES[locale][key] ?? en[key] ?? String(key);
 
   if (template.includes("|")) {
     const [one, other] = template.split("|");

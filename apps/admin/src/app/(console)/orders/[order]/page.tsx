@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { codeLabel } from "@/lib/labels";
 
 import { Card, Pill, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
@@ -102,8 +103,8 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
             <tr key={i} className="align-top">
               <td className="py-2 pr-3 text-black/60">{shortDateTime(e.occurred_at, locale)}</td>
               <td className="py-2 pr-3">
-                {e.from ? `${e.from} → ` : ""}
-                {e.to}
+                {e.from ? `${codeLabel(t, "orderStatus", e.from)} → ` : ""}
+                {codeLabel(t, "orderStatus", e.to)}
               </td>
               <td className="py-2 pr-3">{e.by_name ?? (e.by ? t(`actor.${e.by}` as Parameters<typeof t>[0]) : "—")}</td>
               <td className="py-2 pr-3">{e.reason ?? "—"}</td>
@@ -133,7 +134,7 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex justify-between gap-4">
-      <dt className="text-black/50">{label}</dt>
+      <dt className="text-black/65">{label}</dt>
       <dd className="text-right font-medium">{value}</dd>
     </div>
   );

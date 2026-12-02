@@ -226,5 +226,6 @@
     "the restaurant": "le restaurant",
     "the customer": "le client",
     "Turn on your location so TastyLife can see you are at :place.": "Activez votre localisation pour que TastyLife voie que vous êtes chez :place.",
-    "You look :distance km from :place. Get closer, then try again.": "Vous semblez être à :distance km de :place. Rapprochez-vous, puis réessayez."
+    "You look :distance km from :place. Get closer, then try again.": "Vous semblez être à :distance km de :place. Rapprochez-vous, puis réessayez.",
+    "A rejected driver has to send new documents and be checked again before they can be approved.": "Un livreur refusé doit envoyer de nouveaux documents et être vérifié à nouveau avant d’être approuvé."
 }

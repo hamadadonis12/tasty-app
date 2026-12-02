@@ -17,6 +17,12 @@ return [
     |
     */
 
+    /*
+     * The running app's limited account (audits G-70, N-02); set up by
+     * `php artisan db:app-role` during the migrate step.
+     */
+    'app_password' => env('APP_DB_PASSWORD', ''),
+
     'default' => env('DB_CONNECTION', 'sqlite'),
 
     /*

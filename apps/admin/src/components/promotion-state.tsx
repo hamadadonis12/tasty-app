@@ -21,7 +21,7 @@ export function PromotionState({
   const options = promotionMoves(current);
 
   if (options.length === 0) {
-    return <span className="text-xs text-black/50">{t("src_c_promotion_state.no_further_changes")}</span>;
+    return <span className="text-xs text-black/65">{t("src_c_promotion_state.no_further_changes")}</span>;
   }
 
   return (

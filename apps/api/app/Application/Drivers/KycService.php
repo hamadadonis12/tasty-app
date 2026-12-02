@@ -54,10 +54,19 @@ final class KycService
 
         return DB::transaction(function () use ($driver, $to, $actor, $reason): Driver {
             $driver = Driver::whereKey($driver->id)->lockForUpdate()->firstOrFail();
+            /** @var KycStatus $from */
             $from = $driver->kyc_status;
 
             if ($from === $to) {
                 return $driver;
+            }
+
+            if (! $from->canMoveTo($to)) {
+                throw DomainException::of(ErrorCode::InvalidStageTransition, [
+                    'hint' => __('A rejected driver has to send new documents and be checked again before they can be approved.'),
+                    'from' => $from->value,
+                    'allowed' => array_map(fn (KycStatus $s): string => $s->value, $from->allowedNext()),
+                ]);
             }
 
             /*
@@ -67,7 +76,8 @@ final class KycService
              */
             $waiting = DriverDocument::where('driver_id', $driver->id)->where('status', 'pending');
 
-            if ($to === KycStatus::Approved && ! DriverDocument::where('driver_id', $driver->id)->exists()) {
+            // A rejected or replaced document does not count (audit G-157).
+            if ($to === KycStatus::Approved && ! DriverDocument::where('driver_id', $driver->id)->whereIn('status', ['pending', 'approved'])->exists()) {
                 throw DomainException::of(ErrorCode::ValidationFailed, [
                     'decision' => [__('A driver cannot be approved before they upload an identity document.')],
                 ]);

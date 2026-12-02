@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { codeLabel } from "@/lib/labels";
 
 import { KycDecision } from "@/components/kyc-decision";
 import { Card, Pill, Table } from "@/components/ui";
@@ -37,7 +38,7 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
           <h1 className="text-xl font-semibold">{driver.name}</h1>
           <p className="text-sm text-black/60">{driver.phone ?? t("src_drivers_driver_page.no_phone_on_file")}</p>
         </div>
-        <Pill tone={driver.kyc_status === "approved" ? "good" : "warn"}>{driver.kyc_status}</Pill>
+        <Pill tone={driver.kyc_status === "approved" ? "good" : "warn"}>{codeLabel(t, "kyc", driver.kyc_status)}</Pill>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -72,8 +73,8 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
               {driver.vehicles.map((vehicle) => (
                 <li key={vehicle.id} className="flex items-center justify-between gap-3">
                   <span>
-                    {vehicle.type}
-                    {vehicle.plate && <span className="text-black/50"> · {vehicle.plate}</span>}
+                    {codeLabel(t, "vehicle", vehicle.type)}
+                    {vehicle.plate && <span className="text-black/65"> · {vehicle.plate}</span>}
                   </span>
                   {vehicle.active && <Pill tone="good">{t("src_drivers_driver_page.in_use")}</Pill>}
                 </li>
@@ -131,7 +132,7 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
                 <td className="py-2 pr-3 whitespace-nowrap text-black/60">
                   {shortDateTime(entry.decided_at, locale)}
                 </td>
-                <td className="py-2 pr-3 font-medium">{entry.status}</td>
+                <td className="py-2 pr-3 font-medium">{codeLabel(t, "kyc", entry.status)}</td>
                 <td className="py-2 pr-3">{entry.decided_by ?? "—"}</td>
                 <td className="py-2 pr-3 text-black/70">{entry.reason ?? "—"}</td>
               </tr>
@@ -146,7 +147,7 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex justify-between gap-4">
-      <dt className="text-black/50">{label}</dt>
+      <dt className="text-black/65">{label}</dt>
       <dd className="text-right font-medium">{value}</dd>
     </div>
   );

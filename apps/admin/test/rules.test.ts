@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import {
   canIntervene,
   isFinished,
+  kycAllowedNext,
   kycNeedsReason,
   promotionMoves,
   stageTone,
@@ -85,5 +86,13 @@ describe("how a stage reads in a list", () => {
     assert.equal(stageTone("reassigned"), "bad");
     assert.equal(stageTone("offerPending"), "warn");
     assert.equal(stageTone("toCustomer"), "info");
+  });
+});
+
+describe("driver ID decisions (G-157)", () => {
+  it("never approves a rejected driver straight away", () => {
+    assert.deepEqual(kycAllowedNext("rejected"), ["pending"]);
+    assert.ok(kycAllowedNext("pending").includes("approved"));
+    assert.ok(!kycAllowedNext("approved").includes("approved"));
   });
 });

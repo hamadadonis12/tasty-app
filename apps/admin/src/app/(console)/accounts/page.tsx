@@ -4,6 +4,7 @@ import { Card, Empty, Pill } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { getT } from "@/lib/i18n/server";
 import { currentUser } from "@/lib/session";
+import { codeLabel } from "@/lib/labels";
 
 export const dynamic = "force-dynamic";
 
@@ -70,7 +71,7 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">{account.name}</span>
                     <span className="text-sm text-black/65">{account.email ?? account.phone ?? "—"}</span>
-                    {account.role && <Pill>{account.role}</Pill>}
+                    {account.role && <Pill>{codeLabel(t, "role", account.role)}</Pill>}
                     {account.suspended && <Pill tone="bad">{t("accounts.suspended")}</Pill>}
                     {account.two_factor_enabled && <Pill tone="good">2FA</Pill>}
                     <span className="text-xs text-black/65">{t("accounts.sessions", { count: account.live_sessions })}</span>

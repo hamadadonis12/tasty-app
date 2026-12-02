@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { codeLabel } from "@/lib/labels";
 
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
@@ -99,9 +100,9 @@ export default async function RestaurantsPage({
                   </Link>
                 </td>
                 <td className="py-2 pr-3">
-                  <Pill tone={tone(restaurant.status)}>{restaurant.status}</Pill>
+                  <Pill tone={tone(restaurant.status)}>{codeLabel(t, "restaurantStatusName", restaurant.status)}</Pill>
                   {restaurant.status_reason && (
-                    <span className="block text-xs text-black/50">
+                    <span className="block text-xs text-black/65">
                       {restaurant.status_reason}
                     </span>
                   )}

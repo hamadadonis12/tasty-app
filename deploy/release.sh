@@ -33,6 +33,13 @@ if ! [[ "$tag" =~ ^[A-Za-z0-9._-]{1,64}$ ]]; then
 fi
 compose=(docker compose -f deploy/compose.yml --env-file deploy/.env)
 
+# The app's own limited database account (audits G-70, N-02): a password is
+# made once and kept in deploy/.env, so nobody has to remember to add it.
+if ! grep -q '^APP_DB_PASSWORD=' deploy/.env; then
+    echo "APP_DB_PASSWORD=$(openssl rand -hex 24)" >> deploy/.env
+    echo "Created APP_DB_PASSWORD in deploy/.env for the app's limited database account."
+fi
+
 current="$(cat deploy/.release-current 2>/dev/null || true)"
 
 echo "Building release $tag"

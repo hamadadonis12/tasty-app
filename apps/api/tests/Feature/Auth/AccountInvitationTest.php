@@ -251,6 +251,24 @@ final class AccountInvitationTest extends TestCase
     }
 
     #[Test]
+    public function a_live_server_with_no_mail_service_never_logs_the_link(): void
+    {
+        // Audit G-5: the "log" mailer wrote the live password link into the
+        // log, where anyone reading it could take over the account.
+        $this->app['env'] = 'production';
+        config(['mail.default' => 'log']);
+
+        $restaurant = Restaurant::factory()->create();
+
+        $this->actingAs(User::factory()->admin()->create())->postJson('/api/v1/admin/owners', [
+            'name' => 'Didier', 'email' => 'didier@burgerlab.test', 'restaurant_id' => $restaurant->public_id,
+        ])->assertCreated()->assertJsonPath('data.invitation_sent', false);
+
+        Mail::assertNothingSent();
+        $this->assertDatabaseMissing('account_invitation_tokens', ['email' => 'didier@burgerlab.test']);
+    }
+
+    #[Test]
     public function the_email_carries_a_link_that_works_when_clicked(): void
     {
         /*

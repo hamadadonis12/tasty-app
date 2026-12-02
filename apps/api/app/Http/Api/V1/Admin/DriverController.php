@@ -76,6 +76,14 @@ final class DriverController extends Controller
     {
         $this->requirePermission($request, Permission::AdminDriverKycDecide);
 
+        /*
+         * Approving or rejecting is a judgement on the documents, so it needs
+         * the right to see them too (audit G-157). Suspending does not.
+         */
+        if (in_array($request->input('decision'), ['approved', 'rejected'], true)) {
+            $this->requirePermission($request, Permission::AdminDriverKycReview);
+        }
+
         $validated = $request->validate([
             'decision' => ['required', Rule::in(['approved', 'rejected', 'suspended', 'pending'])],
             'reason' => ['nullable', 'string', 'max:500'],

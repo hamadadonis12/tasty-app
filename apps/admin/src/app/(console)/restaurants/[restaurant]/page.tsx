@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { codeLabel } from "@/lib/labels";
 
 import { OwnerInvite } from "@/components/owner-invite";
 import { RestaurantStatusForm } from "@/components/restaurant-status";
@@ -40,7 +41,7 @@ export default async function RestaurantPage({
           </Link>
           <h1 className="text-xl font-semibold">{restaurant.name}</h1>
         </div>
-        <Pill tone={restaurant.status === "active" ? "good" : "bad"}>{restaurant.status}</Pill>
+        <Pill tone={restaurant.status === "active" ? "good" : "bad"}>{codeLabel(t, "restaurantStatusName", restaurant.status)}</Pill>
       </div>
 
       <Card title={t("src_restaurants_page.branches")}>
@@ -85,7 +86,7 @@ export default async function RestaurantPage({
                 <td className="py-2 pr-3 font-medium">{member.name}</td>
                 <td className="py-2 pr-3 text-black/70">{member.email}</td>
                 <td className="py-2 pr-3">
-                  {member.role}
+                  {codeLabel(t, "role", member.role)}
                   {member.suspended && (
                     <span className="block text-xs text-red-800">{t("src_page.suspended")}</span>
                   )}
