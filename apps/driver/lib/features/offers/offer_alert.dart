@@ -49,7 +49,8 @@ class _OfferAlertState extends State<OfferAlert> {
   }
 
   void _keepAwake(bool on) {
-    unawaited(Future(() => on ? WakelockPlus.enable() : WakelockPlus.disable()).catchError((Object _) {}));
+    // Future.sync, not Future(): no timer is left behind when the screen closes.
+    unawaited(Future.sync(() => on ? WakelockPlus.enable() : WakelockPlus.disable()).catchError((Object _) {}));
   }
 
   @override
