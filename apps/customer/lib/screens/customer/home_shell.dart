@@ -68,7 +68,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   }
 
   static const _tabs = <Widget>[
-    ImmersiveHomeScreen(hideBottomNav: true),
+    ImmersiveHomeScreen(),
     SmartSearchScreen(),
     CustomerOrderHistoryScreen(),
     AccountProfileScreen(),

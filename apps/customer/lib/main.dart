@@ -22,8 +22,6 @@ import 'screens/customer/splash_screen_1.dart';
 /// login, address - is gone. Somebody who has just installed a food app wants
 /// to see food, and an account is only needed at the point where an order is
 /// actually placed.
-///
-/// The standalone gallery lives at `lib/gallery_app.dart`.
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final problem = AppConfig.releaseProblem(AppConfig.fromEnvironment().apiBaseUrl);
@@ -60,11 +58,6 @@ final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 /// Lets a message that is not about any one screen - "your account is
 /// suspended" - be shown wherever the customer is.
 final GlobalKey<ScaffoldMessengerState> rootMessengerKey = GlobalKey<ScaffoldMessengerState>();
-
-/// Bumped by "Reset demo" in Settings. [CustomerBootstrap] is keyed on it, so
-/// a reset replays the launch - splash, session restore, Home - rather than
-/// dropping the viewer back on Home with cleared data.
-final ValueNotifier<int> demoRestartSignal = ValueNotifier<int>(0);
 
 class CustomerApp extends StatefulWidget {
   const CustomerApp({super.key});
@@ -145,12 +138,7 @@ class _CustomerAppState extends State<CustomerApp> {
         locale: AppLocale.locale,
         supportedLocales: AppLocale.supported,
         localizationsDelegates: AppLocale.delegates,
-        home: ValueListenableBuilder<int>(
-          valueListenable: demoRestartSignal,
-          builder: (context, generation, _) => CustomerBootstrap(
-            key: ValueKey(generation),
-          ),
-        ),
+        home: const CustomerBootstrap(),
       ),
     );
   }

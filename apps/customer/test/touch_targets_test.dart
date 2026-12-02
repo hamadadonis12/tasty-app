@@ -3,7 +3,6 @@ import 'package:customer/screens/customer/cart_screen.dart';
 import 'package:customer/screens/customer/checkout_payment_screen.dart';
 import 'package:customer/screens/customer/restaurant_detail_screen.dart';
 import 'package:customer/screens/customer/settings_screen.dart';
-import 'package:customer/screens/customer/splash_screen_2.dart';
 import 'package:customer/state/cart_controller.dart';
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
@@ -73,10 +72,6 @@ void main() {
       price: r.menu.first.price,
       image: r.menu.first.image,
     ));
-  });
-
-  testWidgets('welcome CTAs are tappable at 320px', (tester) async {
-    expect(await undersizedOn(tester, const SplashScreen2()), isEmpty);
   });
 
   testWidgets('restaurant detail controls are tappable at 320px',

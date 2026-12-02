@@ -1,5 +1,4 @@
 import 'package:customer/screens/customer/delivery_address_setup_screen.dart';
-import 'package:customer/state/cart_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -39,21 +38,5 @@ void main() {
       session.addresses.map((a) => a.address),
       contains('77 Avenue Kasa-Vubu'),
     );
-  });
-
-  test('a placed order carries the confirmed address into history', () async {
-    final cart = CartController.instance;
-    cart.markActiveOrderReceived();
-    await signedInSession(FakeBackend(), addressLine: '5 Boulevard du 30 Juin');
-
-    cart.add(const CartItem(id: 'i1', name: 'Liboke', price: 9, image: ''));
-    cart.placeOrder(
-      deliveryFee: 1,
-      serviceFee: 1,
-      paymentLabel: 'Cash',
-    );
-    cart.markActiveOrderReceived();
-
-    expect(cart.pastOrders.first.deliveryAddress, '5 Boulevard du 30 Juin');
   });
 }

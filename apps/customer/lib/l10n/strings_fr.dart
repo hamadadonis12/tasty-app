@@ -71,6 +71,10 @@ const frenchStrings = <String, String>{
   'Check your connection and try again.':
       'Vérifiez votre connexion et réessayez.',
   'Try again': 'Réessayer',
+  'Time shown at checkout':
+      'Délai indiqué au paiement',
+  'Your photo stays on this phone. It is not added to your account.':
+      'Votre photo reste sur ce téléphone. Elle n\'est pas ajoutée à votre compte.',
   'Enter the code we sent': 'Saisissez le code envoyé',
   'Code': 'Code',
   'Show everyone on the map': 'Montrer tout le monde sur la carte',
