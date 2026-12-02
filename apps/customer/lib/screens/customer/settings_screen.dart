@@ -7,9 +7,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
 import '../../api/app_version.dart';
 import '../../domain/models/notification_models.dart';
 import '../../features/session/customer_services.dart';
-import '../../main.dart';
 import '../../state/app_state.dart';
-import '../../state/cart_controller.dart';
 import 'appearance_settings_screen.dart';
 import 'edit_profile_screen.dart';
 import 'language_settings_screen.dart';
@@ -84,7 +82,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               TastySpacing.marginPage,
             ),
             children: [
-              _SectionLabel('ACCOUNT'),
+              _SectionLabel(tr('ACCOUNT')),
               _Card([
                 _NavTile(
                   icon: Icons.person_outline,
@@ -93,7 +91,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onTap: () => _push(const EditProfileScreen()),
                 ),
               ]),
-              _SectionLabel('PREFERENCES'),
+              _SectionLabel(tr('PREFERENCES')),
               _Card([
                 _NavTile(
                   icon: Icons.language,
@@ -108,7 +106,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onTap: () => _push(const AppearanceSettingsScreen()),
                 ),
               ]),
-              _SectionLabel('NOTIFICATIONS'),
+              _SectionLabel(tr('NOTIFICATIONS')),
               _Card([
                 // Saved with the account, so they hold on every phone.
                 if (_notify != null) ...[
@@ -132,17 +130,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onTap: () => _push(const NotificationsScreen()),
                 ),
               ]),
-              _SectionLabel('DEMO'),
-              _Card([
-                _NavTile(
-                  key: const Key('settings-reset-demo'),
-                  icon: Icons.restart_alt,
-                  title: tr('Reset demo'),
-                  value: tr('Start over'),
-                  onTap: () => _confirmReset(context),
-                ),
-              ]),
-              _SectionLabel('ABOUT'),
+              _SectionLabel(tr('ABOUT')),
               _Card([
                 _NavTile(
                   icon: Icons.gavel,
@@ -171,49 +159,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
   }
-}
-
-/// Confirms, then returns the whole demo to its first-run state.
-Future<void> _confirmReset(BuildContext context) async {
-  final messenger = ScaffoldMessenger.of(context);
-  final navigator = Navigator.of(context);
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(tr('Reset demo?')),
-      content: Text(
-        tr('Clears the cart, any order in progress, order history, notifications, loyalty points and your saved preferences, then returns to the first-run state. Nothing leaves this device.'),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(false),
-          child: Text(tr('Cancel')),
-        ),
-        FilledButton(
-          key: const Key('settings-reset-confirm'),
-          onPressed: () => Navigator.of(ctx).pop(true),
-          child: Text(tr('Reset')),
-        ),
-      ],
-    ),
-  );
-  if (ok != true) return;
-
-  // Await the cart reset: it clears the lock-screen order card, and the demo
-  // is not "reset" until that is actually gone.
-  await CartController.instance.resetDemo();
-  AppState.instance.resetDemo();
-
-  // Back to the very first onboarding screen, not Home.
-  navigator.popUntil((r) => r.isFirst);
-  demoRestartSignal.value++;
-
-  messenger.showSnackBar(
-    SnackBar(
-      content: Text(tr('Demo reset — starting again from the beginning.')),
-      behavior: SnackBarBehavior.floating,
-    ),
-  );
 }
 
 class _SectionLabel extends StatelessWidget {
@@ -260,7 +205,6 @@ class _Card extends StatelessWidget {
 
 class _NavTile extends StatelessWidget {
   const _NavTile({
-    super.key,
     required this.icon,
     required this.title,
     this.value,

@@ -2,12 +2,11 @@ import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 import '../l10n/tr.dart';
 
-/// Honest labelling for a demo build.
+/// Honest labelling for what is still not real.
 ///
-/// Most of this app is now real: browsing, coverage, menus, prices, order
-/// placement, tracking, history and rewards all come from `/api/v1` and are
-/// stored there. What remains simulated or unconfigured is listed here, in one
-/// place, and each notice is shown beside the control it describes.
+/// Browsing, coverage, menus, prices, order placement, tracking, history and
+/// rewards all come from `/api/v1`. Payment does not: nothing is charged. That
+/// is the one notice left, shown beside the control it describes.
 ///
 /// These strings get shorter as things become real, and that is the point. A
 /// notice saying an order never left the device, kept after orders started
@@ -23,18 +22,6 @@ import '../l10n/tr.dart';
 class DemoMode {
   DemoMode._();
 
-  /// True for this build. A production build would flip this and the notices
-  /// that are about configuration would disappear with it.
-  static const bool isDemo = true;
-
-  /// Sign-in codes.
-  ///
-  /// The code is real - the backend generates it, hashes it with Argon2id and
-  /// checks the attempts - but no SMS provider is configured, so nothing
-  /// arrives on a handset. Production fails closed rather than revealing one.
-  static String get otpNotice =>
-      tr('No SMS provider is configured, so no text message is sent. The code is real and checked by the server; it is shown on screen only in local builds.');
-
   /// Payment.
   ///
   /// Nothing about payment reaches the backend: there is no charge, no stored
@@ -43,44 +30,8 @@ class DemoMode {
   ///
   /// This sits in the checkout bottom bar, beside the Confirm button, where
   /// there is room for one line - at 320px with 2.0 text scaling a third line
-  /// pushes the button off the screen. The fuller wording is
-  /// [paymentDetail], shown where there is space for it.
+  /// pushes the button off the screen.
   static String get paymentNotice => tr('Demo payment — nothing is charged.');
-
-  static String get paymentDetail =>
-      tr('Payment selection is a demo control. No money changes hands, and no card or mobile-money account is stored.');
-
-  /// Delivery pricing.
-  static String get deliveryFeeNotice =>
-      tr('The delivery fee depends on how far you are from the restaurant.');
-
-  /// The handover code.
-  ///
-  /// Genuinely server-issued now: minted on request for the customer's own
-  /// live delivery, stored only as a hash, and rotated whenever it is asked
-  /// for again.
-  static String get handoverNotice =>
-      tr('Your code comes from the server and changes each time you ask for a new one. Read it to your driver — their app never receives it.');
-
-  /// Tracking.
-  static String get trackingNotice =>
-      tr('Status, driver and position come from TastyLife. Where there is no update yet, nothing is shown rather than estimated.');
-
-  /// Calling the driver.
-  static String get maskedCallNotice =>
-      tr("Calling is unavailable: no number-masking provider is configured, and we will not show a driver's personal number.");
-
-  /// The map.
-  static String get mapNotice =>
-      tr('Map unavailable in this build — no Google Maps key is configured. The order status beside it is live.');
-
-  /// Android.
-  static String get androidNotice =>
-      tr('Android has not been built or tested for this release.');
-
-  /// Shown where a control depends on a backend that does not exist yet.
-  static String unavailable(String what) =>
-      tr('{what} needs the backend, which is not part of this demo.', {'what': what});
 
   /// A one-line inline notice. Use inside a page, near the control it
   /// describes.
@@ -113,18 +64,6 @@ class DemoMode {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  /// Explains that a control is not available in the demo, instead of the
-  /// control silently doing nothing.
-  static void explain(BuildContext context, String what) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(unavailable(what)),
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 3),
       ),
     );
   }

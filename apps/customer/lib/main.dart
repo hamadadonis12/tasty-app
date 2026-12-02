@@ -11,6 +11,7 @@ import 'l10n/tr.dart';
 import 'state/app_state.dart';
 import 'state/basket_store.dart';
 import 'state/cart_controller.dart';
+import 'widgets/listenable_selector.dart';
 import 'screens/customer/home_shell.dart';
 import 'features/tracking/live_tracking_screen.dart';
 import 'screens/customer/splash_screen_1.dart';
@@ -22,8 +23,6 @@ import 'screens/customer/splash_screen_1.dart';
 /// login, address - is gone. Somebody who has just installed a food app wants
 /// to see food, and an account is only needed at the point where an order is
 /// actually placed.
-///
-/// The standalone gallery lives at `lib/gallery_app.dart`.
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final problem = AppConfig.releaseProblem(AppConfig.fromEnvironment().apiBaseUrl);
@@ -60,11 +59,6 @@ final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 /// Lets a message that is not about any one screen - "your account is
 /// suspended" - be shown wherever the customer is.
 final GlobalKey<ScaffoldMessengerState> rootMessengerKey = GlobalKey<ScaffoldMessengerState>();
-
-/// Bumped by "Reset demo" in Settings. [CustomerBootstrap] is keyed on it, so
-/// a reset replays the launch - splash, session restore, Home - rather than
-/// dropping the viewer back on Home with cleared data.
-final ValueNotifier<int> demoRestartSignal = ValueNotifier<int>(0);
 
 class CustomerApp extends StatefulWidget {
   const CustomerApp({super.key});
@@ -130,11 +124,13 @@ class _CustomerAppState extends State<CustomerApp> {
 
   @override
   Widget build(BuildContext context) {
-    // Rebuild the whole app when the customer changes the theme preference in
-    // Appearance settings, so light/dark/system switches take effect live.
-    return ListenableBuilder(
+    // The app is rebuilt for a theme or language change only (audit CA-39).
+    // AppState also passes on every session change - a discovery answer, a
+    // location fix - and each of those used to rebuild everything.
+    return ListenableSelector<(ThemeMode, String)>(
       listenable: AppState.instance,
-      builder: (context, _) => MaterialApp(
+      select: () => (AppState.instance.themeMode, AppLocale.active),
+      builder: (context, _, _) => MaterialApp(
         title: 'TastyLife',
         navigatorKey: rootNavigatorKey,
         scaffoldMessengerKey: rootMessengerKey,
@@ -145,12 +141,7 @@ class _CustomerAppState extends State<CustomerApp> {
         locale: AppLocale.locale,
         supportedLocales: AppLocale.supported,
         localizationsDelegates: AppLocale.delegates,
-        home: ValueListenableBuilder<int>(
-          valueListenable: demoRestartSignal,
-          builder: (context, generation, _) => CustomerBootstrap(
-            key: ValueKey(generation),
-          ),
-        ),
+        home: const CustomerBootstrap(),
       ),
     );
   }

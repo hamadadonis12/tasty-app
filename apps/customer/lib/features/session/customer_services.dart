@@ -3,6 +3,7 @@ import '../../api/app_config.dart';
 import '../../data/api_customer_repositories.dart';
 import '../../data/token_store.dart';
 import '../../services/location_provider.dart';
+import '../../state/local_store.dart';
 import '../catalogue/catalogue_controller.dart';
 import '../orders/orders_controller.dart';
 import '../rewards/rewards_controller.dart';
@@ -43,6 +44,8 @@ class CustomerServices {
       ordering: ApiOrderingRepository(client: client),
       loyalty: ApiLoyaltyRepository(client: client),
       location: const GeolocatorLocationProvider(),
+      // The chosen delivery point outlives Android closing the app (CA-20).
+      memory: PreferencesLocalStore(),
     );
 
     return CustomerServices(config: config, session: session, client: client);

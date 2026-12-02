@@ -6,6 +6,7 @@ import '../screens/customer/cart_screen.dart';
 import '../screens/customer/delivery_address_setup_screen.dart';
 import '../state/app_state.dart';
 import '../state/cart_controller.dart';
+import 'listenable_selector.dart';
 import 'tasty_density.dart';
 import '../l10n/tr.dart';
 
@@ -166,16 +167,17 @@ class _LocationLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    return ListenableBuilder(
+    return ListenableSelector<String>(
       listenable: AppState.instance,
-      builder: (context, _) => Row(
+      select: () => AppState.instance.addressLabel,
+      builder: (context, label, _) => Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           const Icon(Icons.location_on, color: TastyColors.success, size: 22),
           const SizedBox(width: 4),
           Flexible(
             child: Text(
-              AppState.instance.addressLabel,
+              label,
               style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800),
               overflow: TextOverflow.ellipsis,
             ),
@@ -194,10 +196,11 @@ class _AddressLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    return ListenableBuilder(
+    return ListenableSelector<String>(
       listenable: AppState.instance,
-      builder: (context, _) => Text(
-        AppState.instance.addressLine,
+      select: () => AppState.instance.addressLine,
+      builder: (context, line, _) => Text(
+        line,
         style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
         maxLines: 1,
         // The street line is the one place an ellipsis is acceptable: it is
@@ -241,14 +244,14 @@ class _CartsButton extends StatelessWidget {
     final badgeRing = isDark
         ? scheme.surfaceContainerHigh
         : TastyColors.brandOrangeTint;
-    return ListenableBuilder(
+    return ListenableSelector<int>(
       listenable: CartController.instance,
-      builder: (context, _) {
-        final count = CartController.instance.itemCount;
+      select: () => CartController.instance.itemCount,
+      builder: (context, count, _) {
         return Semantics(
           button: true,
           label: count > 0
-              ? 'Cart, $count item${count == 1 ? '' : 's'}'
+              ? (count == 1 ? tr('Cart, 1 item') : tr('Cart, {count} items', {'count': count}))
               : tr('Cart, empty'),
           child: InkWell(
             borderRadius: TastyRadii.mdRadius,

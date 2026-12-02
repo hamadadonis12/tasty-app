@@ -15,11 +15,10 @@ import '../../l10n/tr.dart';
 /// `customize_your_order` — bottom-sheet-style product detail.
 ///
 /// Now driven by a passed-in [MenuItem] so tapping "Plateau mix shawarma" actually
-/// shows Plateau mix shawarma (not the Swiss Mushroom Burger). Falls back to
-/// the demo burger when constructed without arguments (gallery mode).
+/// shows Plateau mix shawarma (not the Swiss Mushroom Burger).
 class CustomizeOrderScreen extends StatefulWidget {
-  const CustomizeOrderScreen({super.key, this.item, this.restaurantName, this.restaurant});
-  final MenuItem? item;
+  const CustomizeOrderScreen({super.key, required this.item, this.restaurantName, this.restaurant});
+  final MenuItem item;
   final String? restaurantName;
 
   /// Where the item comes from: one basket holds one restaurant, and a
@@ -94,10 +93,7 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
   @override
   void initState() {
     super.initState();
-    // Gallery default: a representative customizable item.
-    // Gallery default: the signature item of the first catalogue restaurant,
-    // so this cannot break when the catalogue changes.
-    _item = widget.item ?? RestaurantCatalog.all.first.menu.first;
+    _item = widget.item;
     // A required single choice starts on its first option; an optional one
     // starts empty (audit CA-15) - it used to tick, and charge, the first
     // option without the customer choosing it.
