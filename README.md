@@ -19,7 +19,6 @@ reading anything else as a product claim.
 | Driver | [apps/driver](apps/driver) | Flutter. Shifts, offers, delivery stages, handover, earnings |
 | TastyLife Restaurant Portal | [apps/owner](apps/owner) | Next.js. One branch's orders, menu, hours and takings |
 | TastyLife Admin | [apps/admin](apps/admin) | Next.js. Dispatch, drivers, restaurants, promotions, audit |
-| Restaurant (tablet) | [apps/restaurant](apps/restaurant) | Flutter. An early kitchen-screen prototype; the restaurant portal is what restaurants use |
 | Design tokens | [packages/design-tokens](packages/design-tokens) | Shared Flutter theme |
 
 Every number and every button in the two portals comes from the API. There is

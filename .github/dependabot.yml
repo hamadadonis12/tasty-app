@@ -55,16 +55,6 @@ updates:
         update-types: [minor, patch]
 
   - package-ecosystem: pub
-    directory: /apps/restaurant
-    schedule:
-      interval: weekly
-      day: monday
-    open-pull-requests-limit: 3
-    groups:
-      pub-minor-and-patch:
-        update-types: [minor, patch]
-
-  - package-ecosystem: pub
     directory: /packages/design-tokens
     schedule:
       interval: weekly

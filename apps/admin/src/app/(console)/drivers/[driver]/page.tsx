@@ -28,6 +28,8 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
     );
   }
 
+  const documents = driver.documents;
+
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -86,14 +88,24 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
 
       {/* The documents come first, so a decision is made after looking at them (audit AP-02). */}
       <Card title={t("kyc.documents")}>
-        {driver.documents.length === 0 ? (
+        {/*
+         * Left out by the API for an administrator who may not review
+         * identity papers; the page used to crash for them (NF-128).
+         */}
+        {documents === undefined ? (
+          <p className="text-sm text-black/60">{t("kyc.documentsHidden")}</p>
+        ) : documents.length === 0 ? (
           <p className="text-sm text-black/60">{t("kyc.noDocuments")}</p>
         ) : (
           <ul className="space-y-2 text-sm">
-            {driver.documents.map((doc) => (
+            {documents.map((doc) => (
               <li key={doc.id} className="flex flex-wrap items-center justify-between gap-3">
                 <span>
-                  {doc.kind} <span className="text-black/60">· {shortDateTime(doc.uploaded_at, locale)}</span>
+                  {codeLabel(t, "documentType", doc.type)}{" "}
+                  <span className="text-black/60">
+                    · {codeLabel(t, "documentStatus", doc.status)}
+                    {doc.reviewed_at ? ` · ${shortDateTime(doc.reviewed_at, locale)}` : ""}
+                  </span>
                 </span>
                 <a
                   href={`/documents/${driver.id}/${doc.id}`}
@@ -109,7 +121,7 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
         )}
       </Card>
 
-      <KycDecision driverId={driver.id} current={driver.kyc_status} hasDocuments={driver.documents.length > 0} />
+      <KycDecision driverId={driver.id} current={driver.kyc_status} hasDocuments={(documents?.length ?? 0) > 0} />
 
       <Card title={t("src_drivers_driver_page.verification_history")}>
         {driver.kyc_history.length === 0 ? (
@@ -121,19 +133,20 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
             head={
               <tr>
                 <th className="py-2 pr-3">{t("src_audit_page.when")}</th>
+                <th className="py-2 pr-3">{t("kyc.previously")}</th>
                 <th className="py-2 pr-3">{t("src_c_kyc_decision.decision")}</th>
-                <th className="py-2 pr-3">{t("src_deliveries_delivery_page.by")}</th>
                 <th className="py-2 pr-3">{t("src_c_delivery_controls.reason")}</th>
               </tr>
             }
           >
+            {/* The API sends from/to/occurred_at; who decided is in the audit log (NF-128). */}
             {driver.kyc_history.map((entry, index) => (
-              <tr key={`${entry.decided_at}-${index}`}>
+              <tr key={`${entry.occurred_at}-${index}`}>
                 <td className="py-2 pr-3 whitespace-nowrap text-black/60">
-                  {shortDateTime(entry.decided_at, locale)}
+                  {shortDateTime(entry.occurred_at, locale)}
                 </td>
-                <td className="py-2 pr-3 font-medium">{codeLabel(t, "kyc", entry.status)}</td>
-                <td className="py-2 pr-3">{entry.decided_by ?? "—"}</td>
+                <td className="py-2 pr-3 text-black/60">{codeLabel(t, "kyc", entry.from)}</td>
+                <td className="py-2 pr-3 font-medium">{codeLabel(t, "kyc", entry.to)}</td>
                 <td className="py-2 pr-3 text-black/70">{entry.reason ?? "—"}</td>
               </tr>
             ))}

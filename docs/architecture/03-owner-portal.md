@@ -1,8 +1,8 @@
 # Phase 5 — Restaurant Owner portal
 
-A **new** `apps/owner` Next.js 16 app. `apps/restaurant` is a 136-line Flutter
+A **new** `apps/owner` Next.js 16 app. `apps/restaurant` was a 136-line Flutter
 placeholder, not a production owner web app, and §3 forbids promoting a
-Flutter gallery to the final portal — it stays as a visual reference only.
+Flutter gallery to the final portal. It has since been removed (tracker NF-118).
 
 Stack matches `apps/admin`: Next.js 16 App Router, React 19, TypeScript,
 Tailwind v4, plus `packages/design-tokens-web` and the generated

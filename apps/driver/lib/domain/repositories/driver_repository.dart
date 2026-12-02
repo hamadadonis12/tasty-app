@@ -18,6 +18,14 @@ abstract class DriverRepository {
     required String deviceName,
   });
 
+  /// The second step of a two-step sign-in (audit DA-18).
+  ///
+  /// When the account has two-step sign-in turned on, [login] fails with
+  /// the twoFactorRequired error code and the challenge in its details; this
+  /// answers that challenge with the code from the authenticator app, or a
+  /// recovery code, and signs in.
+  Future<Result<DriverProfile>> answerTwoFactor({required String challenge, required String code});
+
   Future<Result<void>> logout();
 
   /// The profile for an existing token, used to restore a session on launch.
@@ -55,7 +63,12 @@ abstract class DriverRepository {
   ///
   /// The app never learns the correct value and never compares anything
   /// locally; this hands the digits to the server and renders the answer.
-  Future<Result<ActiveDelivery>> verifyHandover(String deliveryId, {required String code});
+  ///
+  /// [idempotencyKey] is given when the code was kept on the phone while
+  /// there was no signal (audit DA-17): sent again, it cannot complete the
+  /// delivery twice. The server replays only a success, so a wrong code sent
+  /// again still counts as a try.
+  Future<Result<ActiveDelivery>> verifyHandover(String deliveryId, {required String code, String? idempotencyKey});
 
   /// Apply to drive (audit DA-20): sends a code to the phone and returns the
   /// application id the code is tied to.
@@ -84,7 +97,8 @@ abstract class DriverRepository {
   Future<Result<DriverDocumentStatus>> uploadDocument(String type, List<int> bytes, String filename);
 
   /// Stuck at the door - tell operations (audit NF-102).
-  Future<Result<String>> requestHelp(String deliveryId, {String? reason});
+  /// With [idempotencyKey], a request sent again tells operations once.
+  Future<Result<String>> requestHelp(String deliveryId, {String? reason, String? idempotencyKey});
 
   Future<Result<EarningsSummary>> earnings({String period = 'today'});
 

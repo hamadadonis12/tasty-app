@@ -71,6 +71,22 @@ class _HandoverSheetState extends State<HandoverSheet> {
 
     setState(() => _submitting = false);
 
+    // No signal: the code is kept and sent later (audit DA-17). Said plainly,
+    // because the delivery is not confirmed until the server has checked it.
+    if (accepted && widget.session.lastActionQueued) {
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      final l = AppLocalizations.of(context);
+      Navigator.of(context).pop();
+      messenger?.showSnackBar(
+        SnackBar(
+          key: const Key('handover-saved'),
+          content: Text(l.handoverCodeSaved),
+          duration: const Duration(seconds: 8),
+        ),
+      );
+      return;
+    }
+
     if (accepted) {
       // Say it counted, and what it earned (audit NF-113): the server returns
       // the payout and the app used to drop it and jump straight home.
@@ -234,7 +250,13 @@ class _HandoverSheetState extends State<HandoverSheet> {
                         if (mounted && ok) setState(() => _askedForHelp = true);
                       },
                 icon: const Icon(Icons.support_agent),
-                label: Text(_askedForHelp ? l.helpRequested : l.askOperationsForHelp),
+                label: Text(
+                  !_askedForHelp
+                      ? l.askOperationsForHelp
+                      : widget.session.lastActionQueued
+                      ? l.pendingTitle
+                      : l.helpRequested,
+                ),
               ),
             ],
           ),

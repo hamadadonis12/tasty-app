@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../domain/models/delivery_models.dart';
 import '../../domain/models/driver_models.dart';
+import '../../domain/models/pending_action.dart';
 import '../../services/navigation_handoff.dart';
 import '../../services/realtime_synchroniser.dart';
 import '../../ui/driver_ui.dart';
@@ -74,6 +75,12 @@ class DeliveryScreen extends StatelessWidget {
                         tone: BannerTone.error,
                         onDismiss: session.clearBanner,
                       ),
+                      const SizedBox(height: 14),
+                    ],
+
+                    // What was tapped with no signal, waiting to be sent (DA-17).
+                    if (session.pendingActionsFor(delivery.id).isNotEmpty) ...[
+                      _PendingActionsCard(session: session, actions: session.pendingActionsFor(delivery.id)),
                       const SizedBox(height: 14),
                     ],
 
@@ -301,7 +308,22 @@ class _StageAction extends StatelessWidget {
 
     Widget? action;
 
-    if (stage == DeliveryStage.arrived || stage == DeliveryStage.handover) {
+    /*
+     * Something is waiting for a signal (audit DA-17). The stage shown is
+     * still the server's, so its button would repeat what is already
+     * waiting. The one step the app can offer is the customer's code after a
+     * waiting "arrived": at the door, the code is what comes next, and it
+     * waits in line behind the arrival.
+     */
+    final waiting = session.pendingActionsFor(delivery.id);
+    final codeWaiting = waiting.any((a) => a.kind == PendingActionKind.handover);
+    final advances = waiting.where((a) => a.kind == PendingActionKind.advance).toList();
+    final expected = advances.isEmpty ? stage : (advances.last.toStage ?? stage);
+    final atDoor = expected == DeliveryStage.arrived || expected == DeliveryStage.handover;
+
+    if (codeWaiting || (advances.isNotEmpty && !atDoor)) {
+      action = null;
+    } else if (atDoor) {
       action = DriverPrimaryAction(
         key: const Key('delivery-handover'),
         label: l.enterCustomerCode,
@@ -438,6 +460,70 @@ class _NavigateAction extends StatelessWidget {
           result.outcome == NavigationHandoffOutcome.noDestination
               ? l.noMapLocation
               : l.mapsCouldNotOpen,
+        ),
+      ),
+    );
+  }
+}
+
+/// Actions taken with no signal, in the order they will be sent (DA-17).
+class _PendingActionsCard extends StatelessWidget {
+  const _PendingActionsCard({required this.session, required this.actions});
+
+  final DriverSession session;
+  final List<PendingAction> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+
+    String describe(PendingAction action) => switch (action.kind) {
+      PendingActionKind.advance => action.label ?? l.pendingStage,
+      PendingActionKind.handover => l.pendingHandover,
+      PendingActionKind.help => l.pendingHelp,
+    };
+
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        key: const Key('delivery-pending'),
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: TastyColors.surfaceContainerLowest,
+          borderRadius: TastyRadii.cardRadius,
+          border: Border.all(color: TastyColors.brandLine),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.cloud_upload_outlined, size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    session.isSendingPending ? l.pendingSending : l.pendingTitle,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            for (final (index, action) in actions.indexed)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text('${index + 1}. ${describe(action)}'),
+              ),
+            const SizedBox(height: 6),
+            Text(l.pendingExplain, style: TextStyle(fontSize: 13, color: TastyColors.brandMute, height: 1.4)),
+            const SizedBox(height: 10),
+            DriverSecondaryAction(
+              key: const Key('delivery-pending-retry'),
+              label: l.pendingSendNow,
+              onPressed: session.isSendingPending ? null : () => session.sendPendingActions(),
+            ),
+          ],
         ),
       ),
     );

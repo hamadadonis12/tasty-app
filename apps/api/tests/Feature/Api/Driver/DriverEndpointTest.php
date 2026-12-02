@@ -7,6 +7,7 @@ namespace Tests\Feature\Api\Driver;
 use App\Application\Deliveries\DeliveryStateMachine;
 use App\Application\Dispatch\DispatchService;
 use App\Application\Dispatch\OfferAcceptance;
+use App\Application\Handover\HandoverService;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Models\AuditLog;
 use App\Models\Branch;
@@ -717,6 +718,105 @@ final class DriverEndpointTest extends TestCase
         // Not for ever: after a quarter of an hour it is no longer news.
         $this->travel(16)->minutes();
         $this->asDriver()->getJson('/api/v1/driver/delivery/current')->assertJsonPath('data.ended', null);
+    }
+
+    // --- Actions the app sends after being offline (audit DA-17) ------------
+
+    #[Test]
+    public function a_handover_code_sent_twice_with_its_key_completes_the_delivery_once(): void
+    {
+        [$delivery, $code] = $this->arrivedDelivery();
+        $path = "/api/v1/driver/delivery/{$delivery->public_id}/handover";
+        $headers = ['Idempotency-Key' => 'handover-queued-1'];
+
+        $first = $this->asDriver()->postJson($path, ['code' => $code], $headers)->assertOk();
+        $second = $this->asDriver()->postJson($path, ['code' => $code], $headers)
+            ->assertOk()->assertHeader('Idempotent-Replay', 'true');
+
+        $this->assertSame('delivered', $first->json('data.delivery.stage'));
+        $this->assertEquals($first->json('data'), $second->json('data'));
+        $this->assertSame(1, DriverEarning::where('delivery_id', $delivery->id)->count());
+        $this->assertSame(1, $delivery->events()->where('to_stage', 'delivered')->count());
+    }
+
+    #[Test]
+    public function a_wrong_code_sent_again_with_the_same_key_still_counts_as_a_try(): void
+    {
+        [$delivery, $code] = $this->arrivedDelivery();
+        $wrong = $code === '0000' ? '1111' : '0000';
+        $path = "/api/v1/driver/delivery/{$delivery->public_id}/handover";
+        $headers = ['Idempotency-Key' => 'handover-queued-wrong'];
+        $max = (int) config('handover.max_attempts');
+
+        /*
+         * A refusal is never stored against the key, so sending it again is
+         * a real second try, not a replay of the first answer - otherwise a
+         * key would be a way round the attempt limit.
+         */
+        $this->asDriver()->postJson($path, ['code' => $wrong], $headers)
+            ->assertJsonPath('error.code', 'HANDOVER_CODE_INVALID')
+            ->assertJsonPath('error.details.attempts_remaining', $max - 1)
+            ->assertHeaderMissing('Idempotent-Replay');
+
+        $this->asDriver()->postJson($path, ['code' => $wrong], $headers)
+            ->assertJsonPath('error.code', 'HANDOVER_CODE_INVALID')
+            ->assertJsonPath('error.details.attempts_remaining', $max - 2);
+
+        // And the right code, under the same key, is then accepted.
+        $this->asDriver()->postJson($path, ['code' => $code], ['Idempotency-Key' => 'handover-queued-right'])
+            ->assertOk()->assertJsonPath('data.delivery.stage', 'delivered');
+    }
+
+    #[Test]
+    public function a_help_request_sent_twice_with_its_key_alerts_operations_once(): void
+    {
+        $delivery = $this->assignedDelivery();
+        $path = "/api/v1/driver/delivery/{$delivery->public_id}/help";
+        $headers = ['Idempotency-Key' => 'help-queued-1'];
+
+        $this->asDriver()->postJson($path, ['reason' => 'No answer at the gate'], $headers)->assertOk();
+        $this->asDriver()->postJson($path, ['reason' => 'No answer at the gate'], $headers)
+            ->assertOk()->assertHeader('Idempotent-Replay', 'true');
+
+        $this->assertSame(1, AuditLog::where('action', 'delivery.help_requested')->count());
+    }
+
+    #[Test]
+    public function queued_stage_changes_sent_in_order_with_their_keys_move_the_delivery_once_each(): void
+    {
+        $delivery = $this->assignedDelivery();
+        $path = "/api/v1/driver/delivery/{$delivery->public_id}/advance";
+
+        // What the app sends when the signal returns: each step with the key
+        // it was given when tapped, and the whole queue again if the first
+        // answers were lost.
+        foreach ([1, 2] as $round) {
+            foreach (['toRestaurant', 'atRestaurant', 'pickedUp'] as $stage) {
+                $this->asDriver()->postJson($path, ['to_stage' => $stage], ['Idempotency-Key' => "queued-{$stage}"])
+                    ->assertOk()->assertJsonPath('data.stage', $stage);
+            }
+        }
+
+        $this->assertSame(DeliveryStage::PickedUp, $delivery->fresh()->stage);
+        foreach (['toRestaurant', 'atRestaurant', 'pickedUp'] as $stage) {
+            $this->assertSame(1, $delivery->events()->where('to_stage', $stage)->count(), $stage);
+        }
+    }
+
+    /** @return array{0: Delivery, 1: string} a delivery at the customer's door, and its code */
+    private function arrivedDelivery(): array
+    {
+        $delivery = $this->assignedDelivery();
+        $stages = app(DeliveryStateMachine::class);
+
+        foreach ([
+            DeliveryStage::ToRestaurant, DeliveryStage::AtRestaurant, DeliveryStage::PickedUp,
+            DeliveryStage::ToCustomer, DeliveryStage::Arrived,
+        ] as $stage) {
+            $delivery = $stages->advance($delivery, $stage, $this->driver);
+        }
+
+        return [$delivery, app(HandoverService::class)->issue($delivery)];
     }
 
     private function assignedDelivery(): Delivery

@@ -33,7 +33,7 @@ From the repository root on your Mac:
 rsync -az --delete \
   --exclude node_modules --exclude vendor --exclude .next --exclude .git \
   --exclude .gstack --exclude .claude \
-  --exclude apps/customer --exclude apps/driver --exclude apps/restaurant \
+  --exclude apps/customer --exclude apps/driver \
   --exclude packages/design-tokens --exclude 'apps/api/storage/logs/*' \
   --exclude 'apps/api/storage/framework/*/*' \
   --exclude apps/api/.env --exclude deploy/.env --exclude '*.tsbuildinfo' \

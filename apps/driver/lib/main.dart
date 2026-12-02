@@ -5,6 +5,7 @@ import 'app/driver_app.dart';
 import 'app/locale_controller.dart';
 import 'data/api_client.dart';
 import 'data/api_driver_repository.dart';
+import 'data/pending_action_store.dart';
 import 'data/token_store.dart';
 import 'features/session/driver_session.dart';
 import 'services/location_service.dart';
@@ -45,6 +46,8 @@ void main() {
     repository: ApiDriverRepository(client: client, tokenStore: tokenStore),
     locationService: GeolocatorLocationService(config: config),
     config: config,
+    // Actions tapped with no signal survive the app closing (audit DA-17).
+    pendingActionStore: SecurePendingActionStore(),
   );
 
   runApp(DriverApp(session: session, config: config, locale: locale));

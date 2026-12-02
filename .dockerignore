@@ -10,7 +10,6 @@
 apps/api
 apps/customer
 apps/driver
-apps/restaurant
 docs
 scripts
 **/*.tsbuildinfo

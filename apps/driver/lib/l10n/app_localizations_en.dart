@@ -527,4 +527,51 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get passwordResetDone => 'Your password is set. Sign in with it now.';
+
+  @override
+  String get twoStepCodeNeeded => 'Enter the code from your authenticator app.';
+
+  @override
+  String get twoStepTitle => 'Two-step sign-in';
+
+  @override
+  String get twoStepCodeLabel => 'Code from the app, or a recovery code';
+
+  @override
+  String get twoStepEnterCode => 'Enter the code';
+
+  @override
+  String get twoStepConfirm => 'Confirm';
+
+  @override
+  String get twoStepStartAgain => 'Back to phone and password';
+
+  @override
+  String pendingActionRefused(String message) {
+    return 'Not sent: $message';
+  }
+
+  @override
+  String get pendingTitle => 'Waiting for signal';
+
+  @override
+  String get pendingExplain => 'Saved on this phone. Sent automatically, in this order, as soon as there is signal. The delivery is not updated until then.';
+
+  @override
+  String get pendingSending => 'Sending…';
+
+  @override
+  String get pendingSendNow => 'Try now';
+
+  @override
+  String get pendingHandover => 'Customer’s code';
+
+  @override
+  String get pendingHelp => 'Request for help';
+
+  @override
+  String get pendingStage => 'Next step';
+
+  @override
+  String get handoverCodeSaved => 'No signal. The code is saved and will be sent as soon as there is signal. The delivery is not confirmed yet.';
 }
