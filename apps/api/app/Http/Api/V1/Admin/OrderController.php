@@ -7,7 +7,9 @@ namespace App\Http\Api\V1\Admin;
 use App\Application\Audit\AuditLogger;
 use App\Application\Dispatch\DispatchService;
 use App\Domain\Accounts\Permission;
+use App\Domain\Customers\PhoneNumber;
 use App\Domain\Deliveries\DeliveryStage;
+use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
@@ -17,8 +19,13 @@ use App\Http\Controllers\Controller;
 use App\Jobs\DispatchReadyOrder;
 use App\Models\Delivery;
 use App\Models\Order;
+use App\Models\OrderEvent;
+use App\Models\OrderItem;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 
 /**
  * Orders, from the operator's side.
@@ -38,6 +45,200 @@ final class OrderController extends Controller
         private readonly DispatchService $dispatch,
         private readonly AuditLogger $audit,
     ) {}
+
+    /**
+     * Find any order (audit NF-135).
+     *
+     * Support used to be able to see an order only if it was waiting for a
+     * driver or among the latest deliveries. A customer calling about last
+     * Tuesday's order could not be helped. `q` matches the reference, the
+     * customer's name, or their phone number written the way people write it.
+     */
+    public function index(Request $request): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminOrderView);
+
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', 'string', 'in:'.implode(',', array_map(fn (OrderStatus $s) => $s->value, OrderStatus::cases()))],
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        $query = Order::query()->with(['branch.restaurant', 'customer'])->withCount('items');
+
+        $term = trim((string) ($filters['q'] ?? ''));
+        if ($term !== '') {
+            $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term).'%';
+            $phone = null;
+            try {
+                $phone = PhoneNumber::parse($term)->e164;
+            } catch (\Throwable) {
+                // Not a phone number; the other matches still apply.
+            }
+
+            $query->where(fn ($q) => $q
+                ->where('reference', 'ilike', $like)
+                ->orWhereHas('customer', fn ($c) => $c
+                    ->where('name', 'ilike', $like)
+                    ->when($phone !== null, fn ($c) => $c->orWhere('phone', $phone))));
+        }
+
+        if (isset($filters['status'])) {
+            $query->where('status', $filters['status']);
+        }
+
+        // Days in Kinshasa time, like every other "today" in TastyLife.
+        if (isset($filters['from'])) {
+            $query->where('created_at', '>=', Carbon::parse($filters['from'], 'Africa/Kinshasa')->startOfDay()->utc());
+        }
+        if (isset($filters['to'])) {
+            $query->where('created_at', '<', Carbon::parse($filters['to'], 'Africa/Kinshasa')->addDay()->startOfDay()->utc());
+        }
+
+        $orders = $query->orderByDesc('id')->paginate(min((int) $request->integer('per_page', 25), 100));
+
+        $rows = [];
+        foreach ($orders->items() as $row) {
+            /** @var Order $row */
+            $rows[] = self::row($row);
+        }
+
+        return ApiResponse::paginated($orders->setCollection(collect($rows)));
+    }
+
+    /**
+     * One order, everything support needs to answer a customer: what was in
+     * it, where it stands, who moved it and why it was cancelled (NF-135).
+     */
+    public function show(Request $request, string $order): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminOrderView);
+
+        /** @var Order $model */
+        $model = Order::where('public_id', $order)
+            ->with(['branch.restaurant', 'customer', 'items.modifiers', 'events', 'deliveries.driver.user'])
+            ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+
+        /** @var iterable<OrderEvent> $events */
+        $events = $model->getRelationValue('events');
+        /** @var iterable<OrderItem> $items */
+        $items = $model->getRelationValue('items');
+        /** @var iterable<Delivery> $deliveries */
+        $deliveries = $model->getRelationValue('deliveries');
+        /** @var Model|null $customer */
+        $customer = $model->getRelationValue('customer');
+
+        $actorIds = [];
+        foreach ($events as $e) {
+            if ($e->getAttribute('actor_type') === 'user' && $e->getAttribute('actor_id') !== null) {
+                $actorIds[] = (int) $e->getAttribute('actor_id');
+            }
+        }
+        $userNames = User::query()->whereIn('id', array_unique($actorIds))->pluck('name', 'id')->all();
+
+        $lines = [];
+        foreach ($items as $item) {
+            $modifiers = [];
+            /** @var iterable<Model> $chosen */
+            $chosen = $item->getRelationValue('modifiers');
+            foreach ($chosen as $m) {
+                $modifiers[] = [
+                    'name' => $m->getAttribute('name'),
+                    'price_delta_centimes' => $m->getAttribute('price_delta_centimes'),
+                ];
+            }
+            $lines[] = [
+                'name' => $item->getAttribute('name'),
+                'quantity' => $item->getAttribute('quantity'),
+                'unit_price_centimes' => $item->getAttribute('unit_price_centimes'),
+                'line_total_centimes' => $item->getAttribute('line_total_centimes'),
+                'notes' => $item->getAttribute('notes'),
+                'modifiers' => $modifiers,
+            ];
+        }
+
+        // Who moved it, in order: the answer to "who cancelled this?".
+        $history = [];
+        foreach ($events as $e) {
+            $by = $e->getAttribute('actor_type');
+            $history[] = [
+                'from' => $e->getAttribute('from_status'),
+                'to' => $e->getAttribute('to_status'),
+                'by' => $by,
+                'by_name' => $by === 'user' ? ($userNames[(int) $e->getAttribute('actor_id')] ?? null) : null,
+                'reason' => $e->getAttribute('reason'),
+                'occurred_at' => self::iso($e->getAttribute('occurred_at')),
+            ];
+        }
+
+        $runs = [];
+        foreach ($deliveries as $d) {
+            /** @var DeliveryStage $stage */
+            $stage = $d->getAttribute('stage');
+            $driver = $d->getRelationValue('driver');
+            $runs[] = [
+                'id' => $d->getAttribute('public_id'),
+                'stage' => $stage->value,
+                'stage_label' => $stage->label(),
+                'driver' => $driver instanceof Model ? $driver->getRelationValue('user')?->getAttribute('name') : null,
+            ];
+        }
+
+        $code = $model->getAttribute('cancellation_code');
+
+        return ApiResponse::data([
+            ...self::row($model),
+            'customer' => $customer === null ? null : [
+                'name' => $customer->getAttribute('name'),
+                'phone' => $customer->getAttribute('phone'),
+            ],
+            'delivery_area' => $model->dropoffArea(),
+            'payment_state' => $model->paymentState(),
+            'subtotal_centimes' => $model->getAttribute('subtotal_centimes'),
+            'delivery_fee_centimes' => $model->getAttribute('delivery_fee_centimes'),
+            'delivered_at' => self::iso($model->getAttribute('delivered_at')),
+            'cancelled_at' => self::iso($model->getAttribute('cancelled_at')),
+            'cancellation_reason' => $model->getAttribute('cancellation_reason'),
+            'cancellation_code' => $code,
+            'cancellation_message' => $code === null
+                ? null
+                : (CancellationReason::tryFrom((string) $code) ?? CancellationReason::Operations)->message(),
+            'items' => $lines,
+            'events' => $history,
+            'deliveries' => $runs,
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function row(Order $order): array
+    {
+        $branch = $order->getRelationValue('branch');
+        $customer = $order->getRelationValue('customer');
+        $restaurant = $branch instanceof Model ? $branch->getRelationValue('restaurant') : null;
+
+        return [
+            'id' => $order->getAttribute('public_id'),
+            'reference' => $order->getAttribute('reference'),
+            'status' => $order->status->value,
+            'status_label' => $order->status->label(),
+            'restaurant' => $restaurant instanceof Model ? $restaurant->getAttribute('name') : null,
+            'branch' => $branch instanceof Model ? $branch->getAttribute('name') : null,
+            'customer_name' => $customer instanceof Model ? $customer->getAttribute('name') : null,
+            'item_count' => (int) ($order->getAttribute('items_count') ?? $order->items()->count()),
+            'total_centimes' => $order->getAttribute('total_centimes'),
+            'currency' => $order->getAttribute('currency') ?? 'CDF',
+            'placed_at' => self::iso($order->getAttribute('created_at')),
+        ];
+    }
+
+    private static function iso(mixed $value): ?string
+    {
+        return $value instanceof \DateTimeInterface ? $value->format(\DateTimeInterface::ATOM) : null;
+    }
 
     /**
      * Orders the kitchen has finished that no driver is carrying.

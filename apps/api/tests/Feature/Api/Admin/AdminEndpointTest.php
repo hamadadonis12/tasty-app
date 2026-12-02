@@ -468,6 +468,14 @@ final class AdminEndpointTest extends TestCase
         $this->assertSame($this->admin->name, $response->json('data.0.actor'));
         $this->assertSame('tastylife_admin', $response->json('data.0.actor_role'));
         $this->assertSame('Test cancellation', $response->json('data.0.reason'));
+        // Which delivery, by its order's reference (audit NF-139).
+        $this->assertNotNull($response->json('data.0.subject_id'));
+        $this->assertMatchesRegularExpression('/\S/', (string) $response->json('data.0.subject_label'));
+
+        // Whole days: an entry made today is inside "to today" (audit AP-12).
+        $today = now('Africa/Kinshasa')->toDateString();
+        $this->asAdmin()->getJson("/api/v1/admin/audit-logs?action=delivery.&from={$today}&to={$today}")
+            ->assertOk()->assertJsonPath('data.0.action', 'delivery.cancelled');
     }
 
     #[Test]

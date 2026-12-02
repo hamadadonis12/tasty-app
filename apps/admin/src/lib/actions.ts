@@ -247,6 +247,39 @@ export async function reassignDelivery(
   return { ok: true, message: t("action.reassignDone") };
 }
 
+/**
+ * Lift a handover-code lock after too many wrong codes (audit NF-137).
+ *
+ * The API had this since G-149, but the console had no button for it, so a
+ * locked delivery could only be cancelled.
+ */
+export async function unlockHandover(
+  _state: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  const t = await getT();
+  const delivery = String(formData.get("delivery") ?? "");
+  const reason = String(formData.get("reason") ?? "").trim();
+
+  if (reason.length < 3) {
+    return { ok: false, message: t("action.reasonLength") };
+  }
+
+  try {
+    await api(`/admin/deliveries/${delivery}/handover/unlock`, {
+      method: "POST",
+      body: { reason },
+      idempotencyKey: keyFor(`unlock/${delivery}`, { reason }),
+    });
+  } catch (error) {
+    return await failure(error, t("action.unlockFailed"));
+  }
+
+  revalidatePath(`/deliveries/${delivery}`);
+
+  return { ok: true, message: t("action.unlockDone") };
+}
+
 /** Pause, resume or stop a promotion. */
 export async function changePromotionState(
   _state: ActionResult | null,

@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
+import { Pager, pageParam } from "@/components/pager";
 import { ApiError, ago, api, apiPage } from "@/lib/api";
 import type { DriverLocation, DriverRow, KycStatus } from "@/lib/types";
 import { getLocale, getT } from "@/lib/i18n/server";
@@ -19,22 +20,26 @@ function kycTone(status: KycStatus) {
 export default async function DriversPage({
   searchParams,
 }: {
-  searchParams: Promise<{ kyc_status?: string; availability?: string }>;
+  searchParams: Promise<{ kyc_status?: string; availability?: string; page?: string }>;
 }) {
   const t = await getT();
   const locale = await getLocale();
   const filters = await searchParams;
 
-  const query = new URLSearchParams({ per_page: "50" });
+  const pageNumber = pageParam(filters.page);
+  const query = new URLSearchParams({ per_page: "50", page: String(pageNumber) });
   if (filters.kyc_status && filters.kyc_status !== "all") {
     query.set("kyc_status", filters.kyc_status);
   }
   if (filters.availability) query.set("availability", filters.availability);
 
   let drivers: DriverRow[];
+  let paging: { perPage: number; total: number | null };
 
   try {
-    drivers = (await apiPage<DriverRow>(`/admin/drivers?${query}`)).items;
+    const result = await apiPage<DriverRow>(`/admin/drivers?${query}`);
+    drivers = result.items;
+    paging = { perPage: result.perPage, total: result.total };
   } catch (error) {
     return (
       <LoadFailure
@@ -124,6 +129,14 @@ export default async function DriversPage({
             ))}
           </Table>
         )}
+        <Pager
+          path="/drivers"
+          params={{ kyc_status: filters.kyc_status, availability: filters.availability }}
+          page={pageNumber}
+          perPage={paging.perPage}
+          total={paging.total}
+          shown={drivers.length}
+        />
       </Card>
 
       <Card title={t("src_drivers_page.live_positions")}>

@@ -1,5 +1,6 @@
 "use server";
 
+import QRCode from "qrcode";
 import { redirect } from "next/navigation";
 
 import { ApiError, api } from "./api";
@@ -9,6 +10,8 @@ export type SetupState = {
   error: string | null;
   secret?: string;
   uri?: string;
+  /** The same URI as a QR code, drawn here as SVG (audit AP-11). */
+  qrSvg?: string;
   recoveryCodes?: string[];
 };
 
@@ -32,7 +35,16 @@ export async function startTwoFactor(_state: SetupState, formData: FormData): Pr
       method: "POST",
       body: { password: String(formData.get("password") ?? "") },
     });
-    return { error: null, secret: result.secret, uri: result.otpauth_uri };
+    // Drawn on the server from the API's own URI, so nothing leaves for a
+    // third-party QR service. A failure only costs the picture.
+    let qrSvg: string | undefined;
+    try {
+      qrSvg = await QRCode.toString(result.otpauth_uri, { type: "svg", margin: 1, errorCorrectionLevel: "M" });
+    } catch {
+      qrSvg = undefined;
+    }
+
+    return { error: null, secret: result.secret, uri: result.otpauth_uri, qrSvg };
   } catch (error) {
     return { error: fieldError(error) ?? (await getT())("common.unreachable") };
   }

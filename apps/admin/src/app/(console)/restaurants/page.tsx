@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
+import { Pager, pageParam } from "@/components/pager";
 import { ApiError, apiPage } from "@/lib/api";
 import type { RestaurantRow, RestaurantStatus } from "@/lib/types";
 import { getT } from "@/lib/i18n/server";
@@ -17,18 +18,24 @@ function tone(status: RestaurantStatus) {
 export default async function RestaurantsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; search?: string; page?: string }>;
 }) {
   const t = await getT();
   const filters = await searchParams;
 
-  const query = new URLSearchParams({ per_page: "50" });
+  const pageNumber = pageParam(filters.page);
+  const search = filters.search?.trim().slice(0, 100) || undefined;
+  const query = new URLSearchParams({ per_page: "50", page: String(pageNumber) });
   if (filters.status) query.set("status", filters.status);
+  if (search) query.set("search", search);
 
   let restaurants: RestaurantRow[];
+  let paging: { perPage: number; total: number | null };
 
   try {
-    restaurants = (await apiPage<RestaurantRow>(`/admin/restaurants?${query}`)).items;
+    const result = await apiPage<RestaurantRow>(`/admin/restaurants?${query}`);
+    restaurants = result.items;
+    paging = { perPage: result.perPage, total: result.total };
   } catch (error) {
     return (
       <LoadFailure
@@ -41,6 +48,17 @@ export default async function RestaurantsPage({
   return (
     <>
       <h1 className="text-xl font-semibold">{t("src_layout.restaurants")}</h1>
+
+      <form method="get" className="flex flex-wrap items-end gap-2 text-sm">
+        {filters.status && <input type="hidden" name="status" value={filters.status} />}
+        <label className="block">
+          <span className="text-black/60">{t("restaurants.search")}</span>
+          <input name="search" defaultValue={search ?? ""} className="mt-1 block rounded-lg border border-black/15 px-3 py-2" />
+        </label>
+        <button type="submit" className="rounded-lg bg-ink px-4 py-2 font-medium text-white">
+          {t("orders.find")}
+        </button>
+      </form>
 
       <Card>
         <div className="flex flex-wrap gap-2 text-sm">
@@ -94,6 +112,14 @@ export default async function RestaurantsPage({
             ))}
           </Table>
         )}
+        <Pager
+          path="/restaurants"
+          params={{ status: filters.status, search }}
+          page={pageNumber}
+          perPage={paging.perPage}
+          total={paging.total}
+          shown={restaurants.length}
+        />
       </Card>
     </>
   );

@@ -2,6 +2,7 @@ import { PromotionCreate } from "@/components/promotion-create";
 import { PromotionState } from "@/components/promotion-state";
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
+import { Pager, pageParam } from "@/components/pager";
 import { ApiError, apiPage, shortDateTime } from "@/lib/api";
 import type { Promotion, RestaurantRow } from "@/lib/types";
 import { getLocale, getT } from "@/lib/i18n/server";
@@ -15,13 +16,17 @@ function tone(state: string) {
   return "info" as const;
 }
 
-export default async function PromotionsPage() {
+export default async function PromotionsPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
   const t = await getT();
   const locale = await getLocale();
+  const pageNumber = pageParam((await searchParams).page);
   let promotions: Promotion[];
+  let paging: { perPage: number; total: number | null };
 
   try {
-    promotions = (await apiPage<Promotion>("/admin/promotions?per_page=50")).items;
+    const result = await apiPage<Promotion>(`/admin/promotions?per_page=50&page=${pageNumber}`);
+    promotions = result.items;
+    paging = { perPage: result.perPage, total: result.total };
   } catch (error) {
     return (
       <LoadFailure
@@ -35,8 +40,12 @@ export default async function PromotionsPage() {
   // form, not the page.
   let restaurants: RestaurantRow[] = [];
   try {
-    restaurants = (await apiPage<RestaurantRow>("/admin/restaurants?status=active&per_page=100"))
-      .items;
+    // Every active restaurant, not only the first hundred (audit NF-136).
+    for (let page = 1; page <= 20; page++) {
+      const result = await apiPage<RestaurantRow>(`/admin/restaurants?status=active&per_page=100&page=${page}`);
+      restaurants.push(...result.items);
+      if (result.items.length < 100) break;
+    }
   } catch {
     restaurants = [];
   }
@@ -87,6 +96,7 @@ export default async function PromotionsPage() {
             ))}
           </Table>
         )}
+        <Pager path="/promotions" params={{}} page={pageNumber} perPage={paging.perPage} total={paging.total} shown={promotions.length} />
 
         <p className="mt-3 text-xs text-black/50">
           {t("src_promotions_page.a_promotion_only_changes_where_a_restaur")}

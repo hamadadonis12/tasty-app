@@ -3,6 +3,7 @@ import Link from "next/link";
 import { DispatchButton } from "@/components/dispatch-button";
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
+import { Pager, pageParam } from "@/components/pager";
 import { ApiError, apiPage, money, shortDateTime } from "@/lib/api";
 import { stageTone } from "@/lib/rules";
 import type { AwaitingDispatch, DeliveryRow } from "@/lib/types";
@@ -27,13 +28,14 @@ const STAGES = [
 export default async function DeliveriesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ stage?: string; stuck?: string }>;
+  searchParams: Promise<{ stage?: string; stuck?: string; page?: string }>;
 }) {
   const t = await getT();
   const locale = await getLocale();
   const filters = await searchParams;
 
-  const query = new URLSearchParams({ per_page: "50" });
+  const pageNumber = pageParam(filters.page);
+  const query = new URLSearchParams({ per_page: "50", page: String(pageNumber) });
   // Only stages the backend knows: an unrecognised one is a 422, and a filter
   // typed into the address bar should not break the page.
   if (filters.stage && STAGES.includes(filters.stage)) query.set("stage", filters.stage);
@@ -41,11 +43,13 @@ export default async function DeliveriesPage({
 
   let deliveries: DeliveryRow[];
   let total: number | null;
+  let perPage = 50;
 
   try {
     const page = await apiPage<DeliveryRow>(`/admin/deliveries?${query}`);
     deliveries = page.items;
     total = page.total;
+    perPage = page.perPage;
   } catch (error) {
     return (
       <LoadFailure
@@ -62,7 +66,7 @@ export default async function DeliveriesPage({
    */
   let waiting: AwaitingDispatch[] | null = null;
   try {
-    waiting = (await apiPage<AwaitingDispatch>("/admin/orders/awaiting-dispatch")).items;
+    waiting = (await apiPage<AwaitingDispatch>("/admin/orders/awaiting-dispatch?per_page=100")).items;
   } catch {
     waiting = null;
   }
@@ -201,6 +205,14 @@ export default async function DeliveriesPage({
             ))}
           </Table>
         )}
+        <Pager
+          path="/deliveries"
+          params={{ stage: query.get("stage") ?? undefined, stuck: query.get("stuck") ?? undefined }}
+          page={pageNumber}
+          perPage={perPage}
+          total={total}
+          shown={deliveries.length}
+        />
       </Card>
     </>
   );

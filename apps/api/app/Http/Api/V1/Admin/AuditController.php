@@ -9,8 +9,11 @@ use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 final class AuditController extends Controller
 {
@@ -33,11 +36,15 @@ final class AuditController extends Controller
             ->when(isset($validated['actor']), fn ($q) => $q->whereHas(
                 'actor', fn ($a) => $a->where('name', 'ilike', '%'.$validated['actor'].'%')
             ))
-            ->when(isset($validated['from']), fn ($q) => $q->where('created_at', '>=', $validated['from']))
-            ->when(isset($validated['to']), fn ($q) => $q->where('created_at', '<=', $validated['to']))
+            // Whole days in Kinshasa time: "to 2 December" used to stop at
+            // midnight on the 1st (audit AP-12).
+            ->when(isset($validated['from']), fn ($q) => $q->where('created_at', '>=', self::dayStart((string) $validated['from'])))
+            ->when(isset($validated['to']), fn ($q) => $q->where('created_at', '<', self::dayStart((string) $validated['to'])->addDay()))
             ->with('actor')
             ->orderByDesc('id')
             ->paginate(min((int) ($validated['per_page'] ?? 50), 100));
+
+        $subjects = self::subjects($logs->getCollection());
 
         $logs->setCollection($logs->getCollection()->map(fn (AuditLog $log): array => [
             'id' => $log->public_id,
@@ -47,6 +54,10 @@ final class AuditController extends Controller
             // role is revoked.
             'actor_role' => $log->actor_role,
             'subject_type' => $log->subject_type === null ? null : class_basename($log->subject_type),
+            // Which record, not only what kind (audit NF-139): "who suspended
+            // this restaurant" needs the restaurant's name.
+            'subject_id' => $subjects[$log->subject_type.'#'.$log->subject_id]['id'] ?? null,
+            'subject_label' => $subjects[$log->subject_type.'#'.$log->subject_id]['label'] ?? null,
             'reason' => $log->reason,
             'before' => $log->before,
             'after' => $log->after,
@@ -55,5 +66,51 @@ final class AuditController extends Controller
         ]));
 
         return ApiResponse::paginated($logs);
+    }
+
+    private static function dayStart(string $date): Carbon
+    {
+        return Carbon::parse(substr($date, 0, 10), 'Africa/Kinshasa')->startOfDay()->utc();
+    }
+
+    /**
+     * The public id and a readable name for each record on this page, loaded
+     * one query per kind of record.
+     *
+     * @param  Collection<int, AuditLog>  $logs
+     * @return array<string, array{id: ?string, label: ?string}>
+     */
+    private static function subjects(Collection $logs): array
+    {
+        $found = [];
+
+        foreach ($logs->whereNotNull('subject_type')->groupBy('subject_type') as $type => $group) {
+            if (! class_exists($type) || ! is_subclass_of($type, Model::class)) {
+                continue;
+            }
+
+            /** @var class-string<Model> $type */
+            $models = $type::query()->whereKey($group->pluck('subject_id')->filter()->unique()->all())->get();
+
+            foreach ($models as $model) {
+                $label = $model->getAttribute('name')
+                    ?? $model->getAttribute('reference')
+                    ?? $model->getAttribute('title');
+
+                if ($label === null && method_exists($model, 'order')) {
+                    $label = $model->getAttribute('order')?->getAttribute('reference');
+                }
+                if ($label === null && method_exists($model, 'user')) {
+                    $label = $model->getAttribute('user')?->getAttribute('name');
+                }
+
+                $found[$type.'#'.$model->getKey()] = [
+                    'id' => $model->getAttribute('public_id'),
+                    'label' => is_scalar($label) ? (string) $label : null,
+                ];
+            }
+        }
+
+        return $found;
     }
 }

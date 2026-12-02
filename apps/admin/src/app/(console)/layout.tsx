@@ -12,6 +12,7 @@ import { getT } from "@/lib/i18n/server";
 const NAV = [
   { href: "/", label: "src_layout.overview", needs: "admin.dashboard.view" },
   { href: "/deliveries", label: "src_layout.deliveries", needs: "admin.delivery.view" },
+  { href: "/orders", label: "orders.title", needs: "admin.order.view" },
   { href: "/drivers", label: "src_layout.drivers", needs: "admin.driver.view" },
   { href: "/restaurants", label: "src_layout.restaurants", needs: "admin.restaurant.manage" },
   { href: "/promotions", label: "src_layout.promotions", needs: "admin.promotion.manage" },

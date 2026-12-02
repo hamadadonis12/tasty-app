@@ -111,6 +111,68 @@ export default async function DeliveryPage({
         )}
       </Card>
 
+      {delivery.handover?.locked && (
+        <Card title={t("delivery.handoverTitle")}>
+          <p className="text-sm font-medium text-red-800">{t("delivery.handoverLocked")}</p>
+        </Card>
+      )}
+
+      <Card title={t("delivery.offersTitle")}>
+        {(delivery.offers ?? []).length === 0 ? (
+          <p className="text-sm text-black/60">{t("delivery.noOffers")}</p>
+        ) : (
+          <Table
+            head={
+              <tr>
+                <th className="py-2 pr-3">{t("src_drivers_page.driver")}</th>
+                <th className="py-2 pr-3">{t("delivery.answer")}</th>
+                <th className="py-2 pr-3">{t("delivery.asked")}</th>
+                <th className="py-2 pr-3">{t("delivery.answered")}</th>
+              </tr>
+            }
+          >
+            {(delivery.offers ?? []).map((offer) => (
+              <tr key={offer.id}>
+                <td className="py-2 pr-3">{offer.driver}</td>
+                <td className="py-2 pr-3">
+                  <Pill tone={offer.status === "accepted" ? "good" : offer.status === "offered" ? "info" : "neutral"}>
+                    {t(`offerStatus.${offer.status}` as Parameters<typeof t>[0])}
+                  </Pill>
+                </td>
+                <td className="py-2 pr-3 text-black/60">{shortDateTime(offer.offered_at, locale)}</td>
+                <td className="py-2 pr-3 text-black/60">{shortDateTime(offer.responded_at, locale)}</td>
+              </tr>
+            ))}
+          </Table>
+        )}
+      </Card>
+
+      {(delivery.dispatch_attempts ?? []).length > 0 && (
+        <Card title={t("delivery.searchesTitle")}>
+          <ul className="space-y-3 text-sm">
+            {(delivery.dispatch_attempts ?? []).map((attempt, index) => (
+              <li key={`${attempt.occurred_at}-${index}`}>
+                <p>
+                  <span className="text-black/60">{shortDateTime(attempt.occurred_at, locale)}</span> ·{" "}
+                  {attempt.candidates_found > 0
+                    ? t("delivery.searchFound", { count: attempt.candidates_found })
+                    : t("delivery.searchNobody")}
+                </p>
+                {attempt.rejections.length > 0 && (
+                  <ul className="mt-1 list-inside list-disc text-black/70">
+                    {attempt.rejections.map((r, i) => (
+                      <li key={i}>
+                        {r.driver}: {t(`skipReason.${r.reason}` as Parameters<typeof t>[0])}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
       {finished ? (
         <Card title={t("src_deliveries_delivery_page.intervene")}>
           <p className="text-sm text-black/60">
@@ -118,7 +180,7 @@ export default async function DeliveryPage({
           </p>
         </Card>
       ) : (
-        <DeliveryControls deliveryId={delivery.id} />
+        <DeliveryControls deliveryId={delivery.id} handoverLocked={delivery.handover?.locked ?? false} />
       )}
     </>
   );

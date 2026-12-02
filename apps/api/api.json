@@ -6065,10 +6065,10 @@
                                                                             "description": "One action per stage. The app renders this and nothing else as a\nfilled button, so a rider in traffic is never asked to choose.",
                                                                             "enum": [
                                                                                 "Partir vers le restaurant",
-                                                                                "I've arrived at the restaurant",
-                                                                                "I've collected the order",
+                                                                                "Je suis arriv\u00e9 au restaurant",
+                                                                                "J\u2019ai r\u00e9cup\u00e9r\u00e9 la commande",
                                                                                 "Partir vers le client",
-                                                                                "I've arrived at the customer",
+                                                                                "Je suis arriv\u00e9 chez le client",
                                                                                 "Saisir le code du client",
                                                                                 null
                                                                             ]
@@ -6517,10 +6517,10 @@
                                                                     "description": "One action per stage. The app renders this and nothing else as a\nfilled button, so a rider in traffic is never asked to choose.",
                                                                     "enum": [
                                                                         "Partir vers le restaurant",
-                                                                        "I've arrived at the restaurant",
-                                                                        "I've collected the order",
+                                                                        "Je suis arriv\u00e9 au restaurant",
+                                                                        "J\u2019ai r\u00e9cup\u00e9r\u00e9 la commande",
                                                                         "Partir vers le client",
-                                                                        "I've arrived at the customer",
+                                                                        "Je suis arriv\u00e9 chez le client",
                                                                         "Saisir le code du client",
                                                                         null
                                                                     ]
@@ -6903,10 +6903,10 @@
                                                                             "description": "One action per stage. The app renders this and nothing else as a\nfilled button, so a rider in traffic is never asked to choose.",
                                                                             "enum": [
                                                                                 "Partir vers le restaurant",
-                                                                                "I've arrived at the restaurant",
-                                                                                "I've collected the order",
+                                                                                "Je suis arriv\u00e9 au restaurant",
+                                                                                "J\u2019ai r\u00e9cup\u00e9r\u00e9 la commande",
                                                                                 "Partir vers le client",
-                                                                                "I've arrived at the customer",
+                                                                                "Je suis arriv\u00e9 chez le client",
                                                                                 "Saisir le code du client",
                                                                                 null
                                                                             ]
@@ -8176,10 +8176,10 @@
                                                                     "description": "One action per stage. The app renders this and nothing else as a\nfilled button, so a rider in traffic is never asked to choose.",
                                                                     "enum": [
                                                                         "Partir vers le restaurant",
-                                                                        "I've arrived at the restaurant",
-                                                                        "I've collected the order",
+                                                                        "Je suis arriv\u00e9 au restaurant",
+                                                                        "J\u2019ai r\u00e9cup\u00e9r\u00e9 la commande",
                                                                         "Partir vers le client",
-                                                                        "I've arrived at the customer",
+                                                                        "Je suis arriv\u00e9 chez le client",
                                                                         "Saisir le code du client",
                                                                         null
                                                                     ]
@@ -14434,6 +14434,453 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/admin/orders": {
+            "get": {
+                "operationId": "admin.orders.index",
+                "description": "Support used to be able to see an order only if it was waiting for a\ndriver or among the latest deliveries. A customer calling about last\nTuesday's order could not be helped. `q` matches the reference, the\ncustomer's name, or their phone number written the way people write it.",
+                "summary": "Find any order (audit NF-135)",
+                "tags": [
+                    "Order"
+                ],
+                "parameters": [
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "maxLength": 100
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "placed",
+                                "accepted",
+                                "preparing",
+                                "ready",
+                                "dispatched",
+                                "picked_up",
+                                "delivered",
+                                "cancelled",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "string"
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "array",
+                                            "items": {}
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/admin/orders/{order}": {
+            "get": {
+                "operationId": "admin.orders.show",
+                "summary": "One order, everything support needs to answer a customer: what was in\nit, where it stands, who moved it and why it was cancelled (NF-135)",
+                "tags": [
+                    "Order"
+                ],
+                "parameters": [
+                    {
+                        "name": "order",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "id": {},
+                                                                "reference": {},
+                                                                "status": {
+                                                                    "type": "string"
+                                                                },
+                                                                "status_label": {
+                                                                    "type": "string",
+                                                                    "enum": [
+                                                                        "Nouvelle",
+                                                                        "Accept\u00e9e",
+                                                                        "En pr\u00e9paration",
+                                                                        "Pr\u00eate",
+                                                                        "Livreur attribu\u00e9",
+                                                                        "En route",
+                                                                        "Livr\u00e9e",
+                                                                        "Annul\u00e9e"
+                                                                    ]
+                                                                },
+                                                                "restaurant": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "branch": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "customer_name": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "item_count": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "total_centimes": {},
+                                                                "currency": {},
+                                                                "placed_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "customer": {
+                                                                    "type": [
+                                                                        "object",
+                                                                        "null"
+                                                                    ],
+                                                                    "properties": {
+                                                                        "name": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "phone": {
+                                                                            "type": "string"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "name",
+                                                                        "phone"
+                                                                    ]
+                                                                },
+                                                                "delivery_area": {
+                                                                    "type": "string"
+                                                                },
+                                                                "payment_state": {
+                                                                    "type": "string",
+                                                                    "enum": [
+                                                                        "paid",
+                                                                        "awaiting_payment",
+                                                                        "cash_on_delivery",
+                                                                        "refund_required"
+                                                                    ]
+                                                                },
+                                                                "subtotal_centimes": {},
+                                                                "delivery_fee_centimes": {},
+                                                                "delivered_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "cancelled_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "cancellation_reason": {},
+                                                                "cancellation_code": {},
+                                                                "cancellation_message": {
+                                                                    "anyOf": [
+                                                                        {
+                                                                            "type": "null"
+                                                                        },
+                                                                        {
+                                                                            "type": "string"
+                                                                        },
+                                                                        {
+                                                                            "type": "string",
+                                                                            "enum": [
+                                                                                "Le restaurant n\u2019a plus un des articles de votre commande.",
+                                                                                "Le restaurant a d\u00fb fermer.",
+                                                                                "Le restaurant est trop occup\u00e9 pour pr\u00e9parer votre commande.",
+                                                                                "Annul\u00e9e \u00e0 votre demande.",
+                                                                                "Le restaurant n\u2019a pas pu pr\u00e9parer votre commande.",
+                                                                                "Vous avez annul\u00e9 cette commande.",
+                                                                                "Le restaurant n\u2019a pas accept\u00e9 votre commande \u00e0 temps.",
+                                                                                "Aucun livreur n\u2019\u00e9tait disponible pour livrer votre commande.",
+                                                                                "TastyLife a annul\u00e9 cette commande."
+                                                                            ]
+                                                                        }
+                                                                    ]
+                                                                },
+                                                                "items": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "name": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "quantity": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "unit_price_centimes": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "line_total_centimes": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "notes": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "modifiers": {
+                                                                                "type": "array",
+                                                                                "items": {
+                                                                                    "type": "object",
+                                                                                    "properties": {
+                                                                                        "name": {
+                                                                                            "type": "string"
+                                                                                        },
+                                                                                        "price_delta_centimes": {
+                                                                                            "type": "string"
+                                                                                        }
+                                                                                    },
+                                                                                    "required": [
+                                                                                        "name",
+                                                                                        "price_delta_centimes"
+                                                                                    ]
+                                                                                }
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "name",
+                                                                            "quantity",
+                                                                            "unit_price_centimes",
+                                                                            "line_total_centimes",
+                                                                            "notes",
+                                                                            "modifiers"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "events": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "from": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "to": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "by": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "by_name": {},
+                                                                            "reason": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "occurred_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "from",
+                                                                            "to",
+                                                                            "by",
+                                                                            "by_name",
+                                                                            "reason",
+                                                                            "occurred_at"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "deliveries": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "id": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "stage": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "stage_label": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "driver": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "id",
+                                                                            "stage",
+                                                                            "stage_label",
+                                                                            "driver"
+                                                                        ]
+                                                                    }
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "id",
+                                                                "reference",
+                                                                "status",
+                                                                "status_label",
+                                                                "restaurant",
+                                                                "branch",
+                                                                "customer_name",
+                                                                "item_count",
+                                                                "total_centimes",
+                                                                "currency",
+                                                                "placed_at",
+                                                                "customer",
+                                                                "delivery_area",
+                                                                "payment_state",
+                                                                "subtotal_centimes",
+                                                                "delivery_fee_centimes",
+                                                                "delivered_at",
+                                                                "cancelled_at",
+                                                                "cancellation_reason",
+                                                                "cancellation_code",
+                                                                "cancellation_message",
+                                                                "items",
+                                                                "events",
+                                                                "deliveries"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"

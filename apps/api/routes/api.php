@@ -442,6 +442,10 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
          */
         Route::get('orders/awaiting-dispatch', [AdminOrderController::class, 'awaitingDispatch'])
             ->name('orders.awaiting-dispatch');
+        // Any order, by reference, customer name or phone (audit NF-135).
+        Route::get('orders', [AdminOrderController::class, 'index'])->name('orders.index');
+        Route::get('orders/{order}', [AdminOrderController::class, 'show'])
+            ->whereUuid('order')->name('orders.show');
         Route::post('orders/{order}/dispatch', [AdminOrderController::class, 'dispatchOrder'])
             ->whereUuid('order')->middleware('idempotency')->name('orders.dispatch');
 
