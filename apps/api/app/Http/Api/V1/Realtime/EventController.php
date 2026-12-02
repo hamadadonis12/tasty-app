@@ -125,6 +125,11 @@ final class EventController extends Controller
             $events->push($row);
         }
 
+        // Asking again at once would only return the same recent rows.
+        if ($holdingBack) {
+            $hasMore = false;
+        }
+
         return ApiResponse::data([
             'events' => $events->map(fn (RealtimeEvent $e): array => [
                 'id' => $e->id,
@@ -141,8 +146,7 @@ final class EventController extends Controller
             // duplicate rows that were skipped must not be re-delivered next
             // poll, and recent rows are read again until settled (G-140).
             'cursor' => $settledCursor,
-            // Asking again at once would only return the same recent rows.
-            'has_more' => $hasMore && ! $holdingBack,
+            'has_more' => $hasMore,
 
             // Told by the server rather than hard-coded in three clients.
             'poll_after_seconds' => 3,
