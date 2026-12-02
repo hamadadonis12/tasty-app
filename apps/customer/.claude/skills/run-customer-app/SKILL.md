@@ -85,7 +85,7 @@ These cost real time this session — keep them in mind:
 - **Plugin symlink warning** during `pub get` on Windows looks scary (`Building with plugins requires symlink support`) but is non-fatal — the resolve succeeds. Enable Developer Mode in Windows Settings to silence it.
 - **The headless screenshot reliably catches Home, not the splash.** The driver uses `--virtual-time-budget=5000` and Splash 1's auto-advance timer fires at 1400ms. To snap Splash 1, drop the budget to ~800ms: `chrome ... --virtual-time-budget=800 ...`
 - **`flutter build web` is ~2 minutes cold** (118s observed on this box). Subsequent builds are incremental and faster. The `.tmp-screens/` and `.tmp-server.pid` files are produced under `apps/customer/` — they're not gitignored yet, so don't commit them.
-- **Restaurant and driver apps each have their own scaffold** at `apps/restaurant` and `apps/driver` but are *not* covered by this skill. They each have one passing widget test. The customer app is what's actually shipped through onboarding → home.
+- **The driver app** at `apps/driver` is *not* covered by this skill. Restaurants use the `apps/owner` web portal (the old `apps/restaurant` Flutter placeholder was removed, NF-118). The customer app is what's actually shipped through onboarding → home.
 
 ## Troubleshooting
 

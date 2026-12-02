@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 
 import { ApiError, api } from "./api";
 import { getT } from "./i18n/server";
+import { fromKinshasaInput, unchangedFromInput } from "./kinshasa-time";
 
 /**
  * Everything this console can change.
@@ -30,17 +31,6 @@ export type ActionResult = { ok: boolean; message: string };
 function keyFor(path: string, body: unknown = null): string {
   const window = Math.floor(Date.now() / 120_000);
   return createHash("sha256").update(`${path}|${JSON.stringify(body)}|${window}`).digest("hex").slice(0, 64);
-}
-
-/**
- * A promotion time typed in the console is Kinshasa time (audit AP-15).
- * The server runs on UTC, so "10:00" used to start at 11:00 in Kinshasa.
- * Returns null for something that is not a date (audit NF-146).
- */
-function kinshasaInstant(local: string): string | null {
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(local)) return null;
-  const date = new Date(`${local.length === 16 ? `${local}:00` : local}+01:00`);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
 async function failure(error: unknown, fallback: string): Promise<ActionResult> {
@@ -322,8 +312,9 @@ export async function createPromotion(
     return { ok: false, message: t("action.promotionFields") };
   }
 
-  const startsIso = kinshasaInstant(startsAt);
-  const endsIso = endsAt === "" ? null : kinshasaInstant(endsAt);
+  // Typed in Kinshasa time (audits AP-15, G-164).
+  const startsIso = fromKinshasaInput(startsAt);
+  const endsIso = endsAt === "" ? null : fromKinshasaInput(endsAt);
 
   // A bad date is a form message, not a crash (audit NF-146).
   if (startsIso === null || (endsAt !== "" && endsIso === null)) {
@@ -473,16 +464,26 @@ export async function updatePromotion(
   const priority = Number(formData.get("priority") ?? NaN);
   const startsAt = String(formData.get("starts_at") ?? "").trim();
   const endsAt = String(formData.get("ends_at") ?? "").trim();
+  // What the boxes were filled with, so an untouched one is not sent back
+  // rounded to the minute (G-164).
+  const originalStarts = String(formData.get("original_starts_at") ?? "") || null;
+  const originalEnds = String(formData.get("original_ends_at") ?? "") || null;
+  const startsChanged = startsAt !== "" && !unchangedFromInput(startsAt, originalStarts);
+  const endsChanged = !unchangedFromInput(endsAt, originalEnds);
 
-  const startsIso = startsAt === "" ? undefined : kinshasaInstant(startsAt);
-  const endsIso = endsAt === "" ? null : kinshasaInstant(endsAt);
+  const startsIso = startsChanged ? fromKinshasaInput(startsAt) : undefined;
+  const endsIso = endsAt === "" ? null : fromKinshasaInput(endsAt);
 
   if (startsIso === null || (endsAt !== "" && endsIso === null) || !Number.isInteger(priority)) {
     return { ok: false, message: t("action.promotionDates") };
   }
 
   try {
-    const body = { priority, ...(startsIso ? { starts_at: startsIso } : {}), ends_at: endsIso };
+    const body = {
+      priority,
+      ...(startsIso ? { starts_at: startsIso } : {}),
+      ...(endsChanged ? { ends_at: endsIso } : {}),
+    };
     await api(`/admin/promotions/${promotion}`, { method: "PATCH", body });
   } catch (error) {
     return await failure(error, t("action.promotionFailed"));

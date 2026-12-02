@@ -41,8 +41,43 @@ class ApiDriverRepository implements DriverRepository {
     if (failure != null) return Failure<DriverProfile>(failure);
 
     final data = result.valueOrNull?['data'] as Map<String, dynamic>? ?? const {};
-    final token = data['token'] as String?;
 
+    /*
+     * Two-step sign-in is on for this account (audit DA-18). Any signed-in
+     * account may turn it on, drivers included, and the app used to treat
+     * the challenge as a sign-in with no session. The challenge goes back to
+     * the session, which asks for the code.
+     */
+    final challenge = data['challenge'] as String?;
+    if (data['two_factor_required'] == true && challenge != null && challenge.isNotEmpty) {
+      return Failure<DriverProfile>(
+        ApiFailure(
+          code: ApiErrorCode.twoFactorRequired,
+          message: LocaleController.strings().twoStepCodeNeeded,
+          details: {'challenge': challenge},
+        ),
+      );
+    }
+
+    return _signedInWith(data['token'] as String?);
+  }
+
+  @override
+  Future<Result<DriverProfile>> answerTwoFactor({required String challenge, required String code}) async {
+    final result = await _client.post(
+      '/auth/login/two-factor',
+      body: {'challenge': challenge, 'code': code},
+    );
+
+    final failure = result.failureOrNull;
+    if (failure != null) return Failure<DriverProfile>(failure);
+
+    final data = result.valueOrNull?['data'] as Map<String, dynamic>? ?? const {};
+    return _signedInWith(data['token'] as String?);
+  }
+
+  /// Keep the token and load the driver record it belongs to.
+  Future<Result<DriverProfile>> _signedInWith(String? token) async {
     if (token == null) {
       return Failure<DriverProfile>(
         ApiFailure(
@@ -296,10 +331,11 @@ class ApiDriverRepository implements DriverRepository {
   }
 
   @override
-  Future<Result<String>> requestHelp(String deliveryId, {String? reason}) async {
+  Future<Result<String>> requestHelp(String deliveryId, {String? reason, String? idempotencyKey}) async {
     final result = await _client.post(
       '/driver/delivery/${Uri.encodeComponent(deliveryId)}/help',
       body: {'reason': ?reason},
+      idempotencyKey: idempotencyKey,
     );
 
     return result.fold(
@@ -309,18 +345,21 @@ class ApiDriverRepository implements DriverRepository {
   }
 
   @override
-  Future<Result<ActiveDelivery>> verifyHandover(String deliveryId, {required String code}) async {
+  Future<Result<ActiveDelivery>> verifyHandover(
+    String deliveryId, {
+    required String code,
+    String? idempotencyKey,
+  }) async {
     /*
-     * Deliberately not idempotency-wrapped.
-     *
-     * A replayed *failed* verification would not count against the attempt
-     * limit, which would turn that limit into a formality for anyone guessing.
-     * The backend is already idempotent on success, which is the case that
-     * needs to be safe.
+     * The session gives each typed code a key (audit DA-17): a code whose
+     * answer was lost, kept and sent again when the signal returns, cannot
+     * complete the delivery twice. The server replays only a success, so a
+     * wrong code sent again still counts against the attempt limit.
      */
     final result = await _client.post(
       '/driver/delivery/$deliveryId/handover',
       body: {'code': code},
+      idempotencyKey: idempotencyKey,
     );
 
     return result.fold((json) {

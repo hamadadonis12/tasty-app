@@ -531,4 +531,51 @@ class AppLocalizationsLn extends AppLocalizations {
 
   @override
   String get passwordResetDone => 'Votre mot de passe est enregistré. Connectez-vous avec maintenant.';
+
+  @override
+  String get twoStepCodeNeeded => 'Saisissez le code de votre application d’authentification.';
+
+  @override
+  String get twoStepTitle => 'Connexion en deux étapes';
+
+  @override
+  String get twoStepCodeLabel => 'Code de l’application, ou code de secours';
+
+  @override
+  String get twoStepEnterCode => 'Saisissez le code';
+
+  @override
+  String get twoStepConfirm => 'Confirmer';
+
+  @override
+  String get twoStepStartAgain => 'Revenir au téléphone et au mot de passe';
+
+  @override
+  String pendingActionRefused(String message) {
+    return 'Non envoyé : $message';
+  }
+
+  @override
+  String get pendingTitle => 'En attente de réseau';
+
+  @override
+  String get pendingExplain => 'Enregistré sur ce téléphone. Envoyé automatiquement, dans cet ordre, dès qu’il y a du réseau. La livraison n’est pas mise à jour avant.';
+
+  @override
+  String get pendingSending => 'Envoi…';
+
+  @override
+  String get pendingSendNow => 'Réessayer maintenant';
+
+  @override
+  String get pendingHandover => 'Code du client';
+
+  @override
+  String get pendingHelp => 'Demande d’aide';
+
+  @override
+  String get pendingStage => 'Étape suivante';
+
+  @override
+  String get handoverCodeSaved => 'Pas de réseau. Le code est enregistré et sera envoyé dès qu’il y aura du réseau. La livraison n’est pas encore confirmée.';
 }

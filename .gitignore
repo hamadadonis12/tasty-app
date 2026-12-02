@@ -39,7 +39,6 @@ vendor/
 # App-specific build files
 apps/customer/build/
 apps/driver/build/
-apps/restaurant/build/
 apps/admin/.next/
 apps/admin/out/
 apps/api/vendor/
@@ -74,7 +73,6 @@ apps/api/node_modules/
 # App-specific build files
 apps/customer/build/
 apps/driver/build/
-apps/restaurant/build/
 apps/admin/.next/
 apps/admin/out/
 apps/api/vendor/

@@ -1041,6 +1041,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your password is set. Sign in with it now.'**
   String get passwordResetDone;
+
+  /// Enter the code from your authenticator app.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the code from your authenticator app.'**
+  String get twoStepCodeNeeded;
+
+  /// Two-step sign-in
+  ///
+  /// In en, this message translates to:
+  /// **'Two-step sign-in'**
+  String get twoStepTitle;
+
+  /// Code from the app, or a recovery code
+  ///
+  /// In en, this message translates to:
+  /// **'Code from the app, or a recovery code'**
+  String get twoStepCodeLabel;
+
+  /// Enter the code
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the code'**
+  String get twoStepEnterCode;
+
+  /// Confirm
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get twoStepConfirm;
+
+  /// Back to phone and password
+  ///
+  /// In en, this message translates to:
+  /// **'Back to phone and password'**
+  String get twoStepStartAgain;
+
+  /// Not sent: {message}
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent: {message}'**
+  String pendingActionRefused(String message);
+
+  /// Waiting for signal
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for signal'**
+  String get pendingTitle;
+
+  /// Saved on this phone. Sent automatically, in this order, as soon as there is signal. The delivery is not updated until then.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved on this phone. Sent automatically, in this order, as soon as there is signal. The delivery is not updated until then.'**
+  String get pendingExplain;
+
+  /// Sending…
+  ///
+  /// In en, this message translates to:
+  /// **'Sending…'**
+  String get pendingSending;
+
+  /// Try now
+  ///
+  /// In en, this message translates to:
+  /// **'Try now'**
+  String get pendingSendNow;
+
+  /// Customer’s code
+  ///
+  /// In en, this message translates to:
+  /// **'Customer’s code'**
+  String get pendingHandover;
+
+  /// Request for help
+  ///
+  /// In en, this message translates to:
+  /// **'Request for help'**
+  String get pendingHelp;
+
+  /// Next step
+  ///
+  /// In en, this message translates to:
+  /// **'Next step'**
+  String get pendingStage;
+
+  /// No signal. The code is saved and will be sent as soon as there is signal. The delivery is not confirmed yet.
+  ///
+  /// In en, this message translates to:
+  /// **'No signal. The code is saved and will be sent as soon as there is signal. The delivery is not confirmed yet.'**
+  String get handoverCodeSaved;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

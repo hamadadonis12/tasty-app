@@ -1,7 +1,7 @@
 import { ApiError, api } from "@/lib/api";
 import { Card, ErrorPanel } from "@/components/ui";
 import { StaffManager } from "@/components/staff-manager";
-import type { StaffMember } from "@/lib/actions";
+import type { StaffMember } from "@/lib/types";
 import { myPermissions, ownedRestaurants } from "@/lib/session";
 import { getT } from "@/lib/i18n/server";
 

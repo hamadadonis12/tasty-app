@@ -691,5 +691,70 @@
   "passwordResetDone": "Your password is set. Sign in with it now.",
   "@passwordResetDone": {
     "description": "Your password is set. Sign in with it now."
+  },
+  "twoStepCodeNeeded": "Enter the code from your authenticator app.",
+  "@twoStepCodeNeeded": {
+    "description": "Enter the code from your authenticator app."
+  },
+  "twoStepTitle": "Two-step sign-in",
+  "@twoStepTitle": {
+    "description": "Two-step sign-in"
+  },
+  "twoStepCodeLabel": "Code from the app, or a recovery code",
+  "@twoStepCodeLabel": {
+    "description": "Code from the app, or a recovery code"
+  },
+  "twoStepEnterCode": "Enter the code",
+  "@twoStepEnterCode": {
+    "description": "Enter the code"
+  },
+  "twoStepConfirm": "Confirm",
+  "@twoStepConfirm": {
+    "description": "Confirm"
+  },
+  "twoStepStartAgain": "Back to phone and password",
+  "@twoStepStartAgain": {
+    "description": "Back to phone and password"
+  },
+  "pendingActionRefused": "Not sent: {message}",
+  "@pendingActionRefused": {
+    "description": "Not sent: {message}",
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "pendingTitle": "Waiting for signal",
+  "@pendingTitle": {
+    "description": "Waiting for signal"
+  },
+  "pendingExplain": "Saved on this phone. Sent automatically, in this order, as soon as there is signal. The delivery is not updated until then.",
+  "@pendingExplain": {
+    "description": "Saved on this phone. Sent automatically, in this order, as soon as there is signal. The delivery is not updated until then."
+  },
+  "pendingSending": "Sending…",
+  "@pendingSending": {
+    "description": "Sending…"
+  },
+  "pendingSendNow": "Try now",
+  "@pendingSendNow": {
+    "description": "Try now"
+  },
+  "pendingHandover": "Customer’s code",
+  "@pendingHandover": {
+    "description": "Customer’s code"
+  },
+  "pendingHelp": "Request for help",
+  "@pendingHelp": {
+    "description": "Request for help"
+  },
+  "pendingStage": "Next step",
+  "@pendingStage": {
+    "description": "Next step"
+  },
+  "handoverCodeSaved": "No signal. The code is saved and will be sent as soon as there is signal. The delivery is not confirmed yet.",
+  "@handoverCodeSaved": {
+    "description": "No signal. The code is saved and will be sent as soon as there is signal. The delivery is not confirmed yet."
   }
 }

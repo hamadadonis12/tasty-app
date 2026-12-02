@@ -6,6 +6,8 @@ import '../../app/app_config.dart';
 import '../../app/app_version.dart';
 import '../../core/api_error.dart';
 import '../../core/result.dart';
+import '../../data/pending_action_store.dart';
+import '../../domain/models/pending_action.dart';
 import '../../domain/models/delivery_models.dart';
 import '../../domain/models/driver_models.dart';
 import '../../domain/repositories/driver_repository.dart';
@@ -27,12 +29,14 @@ class DriverSession extends ChangeNotifier {
     required LocationService locationService,
     required this.config,
     RealtimeSynchroniser? synchroniser,
+    PendingActionStore? pendingActionStore,
     String Function()? idempotencyKeys,
     DateTime Function()? clock,
     this.pollingEnabled = true,
     this.locationInterval = const Duration(seconds: 45),
   }) : _repository = repository,
        _locationService = locationService,
+       _pendingStore = pendingActionStore ?? InMemoryPendingActionStore(),
        _newIdempotencyKey = idempotencyKeys ?? _defaultKeys,
        _clock = clock ?? DateTime.now {
     _sync =
@@ -47,6 +51,7 @@ class DriverSession extends ChangeNotifier {
 
   final DriverRepository _repository;
   final LocationService _locationService;
+  final PendingActionStore _pendingStore;
   final AppConfig config;
 
   /// Whether signing in starts the realtime poller.
@@ -176,6 +181,42 @@ class DriverSession extends ChangeNotifier {
 
   bool get isUsingSimulatedLocation => _location?.position?.isSimulated ?? false;
 
+  // ------------------------------------------------- waiting for a signal --
+
+  List<PendingAction> _pending = const [];
+  bool _sendingPending = false;
+  bool _lastActionQueued = false;
+  Timer? _pendingRetry;
+
+  /// How long a kept action stays worth sending. Older ones are dropped when
+  /// the queue is read back: a stage change from yesterday is no longer the
+  /// driver's intention, and the server would refuse it anyway.
+  static const pendingActionLifetime = Duration(hours: 3);
+
+  /// Actions tapped with no signal, oldest first, waiting to be sent in that
+  /// order (audit DA-17). The stage on screen stays the server's until they
+  /// are; these only say what will be asked for.
+  List<PendingAction> get pendingActions => _pending;
+
+  List<PendingAction> pendingActionsFor(String deliveryId) =>
+      _pending.where((a) => a.deliveryId == deliveryId).toList();
+
+  /// True while the kept actions are being sent.
+  bool get isSendingPending => _sendingPending;
+
+  /// Whether the last action the driver took was kept for later rather than
+  /// answered by the server - so a screen says "waiting to be sent", not
+  /// "done".
+  bool get lastActionQueued => _lastActionQueued;
+
+  // -------------------------------------------------- two-step sign-in --
+
+  String? _twoFactorChallenge;
+
+  /// The password was right and the account has two-step sign-in on (audit
+  /// DA-18): the sign-in screen asks for the code from the authenticator app.
+  bool get needsTwoStepCode => _twoFactorChallenge != null;
+
   /// Whether the heartbeat that keeps the driver dispatchable is running.
   ///
   /// Exposed so a test can hold this app to its promise that handing the
@@ -226,19 +267,9 @@ class DriverSession extends ChangeNotifier {
     }
 
     await result.fold(
-      (profile) async {
-        _profile = profile;
-        _authState = AuthState.signedIn;
-        await _refreshAuthoritativeState();
-        _startPolling();
-
-        // An app reopened while already online must resume the heartbeat, or
-        // the driver silently goes stale a minute and a half later.
-        if (profile.isOnline) {
-          await _captureLocation();
-          _updateLocationReporting(true);
-        }
-      },
+      // An app reopened while already online resumes the heartbeat inside,
+      // or the driver silently goes stale a minute and a half later.
+      _enterSession,
       (failure) async {
         // No token, or one the server no longer honours. Either way this is a
         // sign-in screen, not an error.
@@ -334,28 +365,25 @@ class DriverSession extends ChangeNotifier {
 
       return result.fold(
         (profile) async {
-          _profile = profile;
-          _authState = AuthState.signedIn;
           _banner = null;
-          await _refreshAuthoritativeState();
-          _startPolling();
-
-          /*
-           * A driver who signs in already online needs the heartbeat too.
-           *
-           * Starting it only on session restore left a freshly signed-in
-           * driver stale after ninety seconds: dispatch skipped them while the
-           * app showed "Online — waiting for an order". Both entry points into
-           * a signed-in session have to do the same thing.
-           */
-          if (profile.isOnline) {
-            await _captureLocation();
-            _updateLocationReporting(true);
-          }
-
+          await _enterSession(profile);
           return true;
         },
         (failure) async {
+          /*
+           * Two-step sign-in is on for this account (audit DA-18). Not an
+           * error: the screen asks for the code, and the password is not
+           * asked for again unless the challenge runs out.
+           */
+          if (failure.code == ApiErrorCode.twoFactorRequired) {
+            final challenge = failure.details['challenge'];
+            if (challenge is String && challenge.isNotEmpty) {
+              _twoFactorChallenge = challenge;
+              _banner = null;
+              return false;
+            }
+          }
+
           // A wrong password is a message on the form, not "your session
           // has ended" (audit NF-104): there was no session yet.
           if (failure.code.endsSession) {
@@ -369,6 +397,74 @@ class DriverSession extends ChangeNotifier {
         },
       );
     });
+  }
+
+  /// The code from the authenticator app, or a recovery code (audit DA-18).
+  Future<bool> submitTwoStepCode(String code) async {
+    final challenge = _twoFactorChallenge;
+    final typed = code.trim();
+    if (challenge == null || typed.isEmpty) return false;
+
+    return _guard(whenBusy: false, () async {
+      final result = await _repository.answerTwoFactor(challenge: challenge, code: typed);
+
+      return result.fold(
+        (profile) async {
+          _banner = null;
+          await _enterSession(profile);
+          return true;
+        },
+        (failure) async {
+          _lastFailure = failure;
+
+          // Run out of time or tries: the password has to be entered again,
+          // and the server's sentence says so.
+          if (failure.code.endsSession) {
+            _twoFactorChallenge = null;
+            _banner = failure.message;
+            return false;
+          }
+
+          // A wrong code: the server names the field ("That code is not
+          // correct."), and the driver may try again.
+          final detail = failure.details['code'];
+          _banner = detail is List && detail.isNotEmpty ? detail.first.toString() : failure.message;
+          return false;
+        },
+      );
+    });
+  }
+
+  /// Back to the password, from the code step.
+  void cancelTwoStep() {
+    _twoFactorChallenge = null;
+    _banner = null;
+    notifyListeners();
+  }
+
+  /*
+   * Everything that follows a sign-in, whichever way it came: a stored token,
+   * a password, or a password and a code. All of them have to do the same
+   * things; when only one did, a freshly signed-in online driver went stale
+   * after ninety seconds because the heartbeat was started on restore only.
+   */
+  Future<void> _enterSession(DriverProfile profile) async {
+    _profile = profile;
+    _authState = AuthState.signedIn;
+    _twoFactorChallenge = null;
+
+    // Anything this driver tapped with no signal before the app closed.
+    await _loadPending();
+
+    await _refreshAuthoritativeState();
+    _startPolling();
+
+    if (profile.isOnline) {
+      await _captureLocation();
+      _updateLocationReporting(true);
+    }
+
+    await _sendPending();
   }
 
   Future<void> signOut() async {
@@ -580,24 +676,46 @@ class DriverSession extends ChangeNotifier {
     if (current == null) return false;
 
     return _guard(whenBusy: false, () async {
+      _lastActionQueued = false;
+
+      // One key per tap, kept with the action if it has to wait, so the
+      // server recognises it however many times it is sent (audit DA-17).
+      final action = PendingAction(
+        key: _newIdempotencyKey(),
+        kind: PendingActionKind.advance,
+        deliveryId: current.id,
+        toStage: toStage,
+        label: current.primaryAction,
+        queuedAt: _clock(),
+      );
+
+      // Behind actions still waiting: in line after them, so the server
+      // receives them in the order they were tapped.
+      if (_pending.isNotEmpty) {
+        await _enqueue(action);
+        return true;
+      }
+
       final result = await _repository.advance(
         current.id,
         toStage: toStage,
-        idempotencyKey: _newIdempotencyKey(),
+        idempotencyKey: action.key,
       );
 
       return result.fold(
         (updated) async {
-          _activityWrites++;
-          _activity = DriverActivity(
-            stage: updated.stage,
-            stageLabel: updated.stageLabel,
-            delivery: updated,
-          );
+          _applyDelivery(current.id, updated);
           _banner = null;
           return true;
         },
         (failure) async {
+          // No answer at all: kept on the phone and sent when the signal
+          // returns, rather than lost (audit DA-17).
+          if (failure.code == ApiErrorCode.network) {
+            await _enqueue(action);
+            return true;
+          }
+
           _fail(failure);
 
           // The server refused, which usually means our picture is out of
@@ -616,12 +734,35 @@ class DriverSession extends ChangeNotifier {
     final current = delivery;
     if (current == null) return false;
 
-    final result = await _repository.requestHelp(current.id, reason: reason);
-    return result.fold((message) {
+    _lastActionQueued = false;
+    final action = PendingAction(
+      key: _newIdempotencyKey(),
+      kind: PendingActionKind.help,
+      deliveryId: current.id,
+      reason: reason,
+      queuedAt: _clock(),
+    );
+
+    if (_pending.isNotEmpty) {
+      await _enqueue(action);
+      notifyListeners();
+      return true;
+    }
+
+    final result = await _repository.requestHelp(current.id, reason: reason, idempotencyKey: action.key);
+    return result.fold((message) async {
       _banner = message.isEmpty ? null : message;
       notifyListeners();
       return true;
-    }, (failure) {
+    }, (failure) async {
+      // Kept and sent when the signal returns (audit DA-17): a driver stuck
+      // at a door with no signal is the case this button exists for.
+      if (failure.code == ApiErrorCode.network) {
+        await _enqueue(action);
+        notifyListeners();
+        return true;
+      }
+
       _fail(failure);
       notifyListeners();
       return false;
@@ -633,16 +774,32 @@ class DriverSession extends ChangeNotifier {
     if (current == null) return false;
 
     return _guard(whenBusy: false, () async {
-      final result = await _repository.verifyHandover(current.id, code: code);
+      _lastActionQueued = false;
+
+      /*
+       * The code goes with a key (audit DA-17). If its answer is lost it is
+       * kept and sent again with the same key, and cannot complete the
+       * delivery twice. Only a success is ever replayed by the server, so a
+       * wrong code sent again still counts as a try.
+       */
+      final action = PendingAction(
+        key: _newIdempotencyKey(),
+        kind: PendingActionKind.handover,
+        deliveryId: current.id,
+        code: code,
+        queuedAt: _clock(),
+      );
+
+      if (_pending.isNotEmpty) {
+        await _enqueue(action);
+        return true;
+      }
+
+      final result = await _repository.verifyHandover(current.id, code: code, idempotencyKey: action.key);
 
       return result.fold(
         (completed) async {
-          _activityWrites++;
-          _activity = DriverActivity(
-            stage: completed.stage,
-            stageLabel: completed.stageLabel,
-            delivery: completed,
-          );
+          _applyDelivery(current.id, completed);
           _banner = null;
 
           // Earnings are re-read from the ledger rather than added up here, so
@@ -651,6 +808,11 @@ class DriverSession extends ChangeNotifier {
           return true;
         },
         (failure) async {
+          if (failure.code == ApiErrorCode.network) {
+            await _enqueue(action);
+            return true;
+          }
+
           // The server says how many tries are left with every wrong code
           // (audit DA-11); the sheet used to keep showing the old number.
           final left = failure.details['attempts_remaining'];
@@ -668,6 +830,161 @@ class DriverSession extends ChangeNotifier {
         },
       );
     });
+  }
+
+  // ------------------------------------------------- waiting for a signal --
+
+  /// Take a delivery the server returned, if it is still the one on screen.
+  void _applyDelivery(String deliveryId, ActiveDelivery updated) {
+    final current = delivery;
+    if (current != null && current.id != deliveryId) return;
+
+    _activityWrites++;
+    _activity = DriverActivity(stage: updated.stage, stageLabel: updated.stageLabel, delivery: updated);
+  }
+
+  Future<void> _enqueue(PendingAction action) async {
+    _pending = [..._pending, action];
+    _lastActionQueued = true;
+    // Not an error: being out of signal is normal in this job. The delivery
+    // screen lists what is waiting instead.
+    _banner = null;
+    await _savePending();
+    _schedulePendingRetry();
+  }
+
+  Future<void> _loadPending() async {
+    final driverId = _profile?.id;
+    if (driverId == null) return;
+
+    final oldest = _clock().subtract(pendingActionLifetime);
+    final saved = (await _pendingStore.read(driverId)).where((a) => a.queuedAt.isAfter(oldest)).toList();
+    final known = saved.map((a) => a.key).toSet();
+
+    _pending = [...saved, ..._pending.where((a) => !known.contains(a.key))];
+    await _savePending();
+  }
+
+  Future<void> _savePending() async {
+    final driverId = _profile?.id;
+    if (driverId == null) return;
+    await _pendingStore.write(driverId, _pending);
+  }
+
+  /// Send what is waiting now - the "try now" button, and the tests.
+  Future<void> sendPendingActions() => _sendPending();
+
+  /*
+   * Send the kept actions, oldest first, one at a time (audit DA-17).
+   *
+   * Each goes with the key it was given when tapped, so an action that
+   * reached the server but whose answer was lost is answered again rather
+   * than carried out twice. An action leaves the queue only when the server
+   * has answered it:
+   * - no answer, or a server in trouble: it stays, in its place, and the
+   *   rest wait behind it, so the order is never changed;
+   * - refused: the server's picture has moved on (an administrator
+   *   reassigned the delivery, a wrong code). It is dropped with every later
+   *   action for the same delivery, which depended on it, and the driver is
+   *   told why.
+   */
+  Future<void> _sendPending() async {
+    if (_sendingPending || _pending.isEmpty || _authState != AuthState.signedIn) return;
+
+    _sendingPending = true;
+    notifyListeners();
+
+    var answered = false;
+    var delivered = false;
+
+    try {
+      while (_pending.isNotEmpty && _authState == AuthState.signedIn) {
+        final action = _pending.first;
+        final failure = await _sendOne(action);
+
+        if (failure == null) {
+          answered = true;
+          if (action.kind == PendingActionKind.handover) delivered = true;
+          _pending = _pending.where((a) => a.key != action.key).toList();
+          await _savePending();
+          continue;
+        }
+
+        if (failure.code.endsSession) {
+          // Kept on the phone for this driver's next sign-in.
+          _fail(failure);
+          break;
+        }
+
+        if (failure.code.isRetryable) break;
+
+        answered = true;
+        _pending = _pending.where((a) => a.deliveryId != action.deliveryId).toList();
+        await _savePending();
+        _lastFailure = failure;
+        _banner = LocaleController.strings().pendingActionRefused(failure.message);
+      }
+    } finally {
+      _sendingPending = false;
+    }
+
+    if (_pending.isEmpty) {
+      _pendingRetry?.cancel();
+      _pendingRetry = null;
+    } else {
+      _schedulePendingRetry();
+    }
+
+    if (answered && _authState == AuthState.signedIn) {
+      await _refreshAuthoritativeState();
+      if (delivered) await refreshEarnings();
+    }
+
+    notifyListeners();
+  }
+
+  /// One kept action; null when the server accepted it.
+  Future<ApiFailure?> _sendOne(PendingAction action) async {
+    if (action.kind == PendingActionKind.advance) {
+      final stage = action.toStage;
+      if (stage == null) return null;
+      final result = await _repository.advance(action.deliveryId, toStage: stage, idempotencyKey: action.key);
+      return result.fold<ApiFailure?>((updated) {
+        _applyDelivery(action.deliveryId, updated);
+        return null;
+      }, (failure) => failure);
+    }
+
+    if (action.kind == PendingActionKind.handover) {
+      final code = action.code;
+      if (code == null) return null;
+      final result = await _repository.verifyHandover(action.deliveryId, code: code, idempotencyKey: action.key);
+      return result.fold<ApiFailure?>((completed) {
+        _applyDelivery(action.deliveryId, completed);
+        return null;
+      }, (failure) {
+        final left = failure.details['attempts_remaining'];
+        if (left is int) _attemptsLeft = (deliveryId: action.deliveryId, left: left);
+        return failure;
+      });
+    }
+
+    final result = await _repository.requestHelp(
+      action.deliveryId,
+      reason: action.reason,
+      idempotencyKey: action.key,
+    );
+    return result.fold<ApiFailure?>((message) {
+      if (message.isNotEmpty) _banner = message;
+      return null;
+    }, (failure) => failure);
+  }
+
+  /// Try again every so often while something waits, besides when the
+  /// realtime feed reconnects. Not in widget tests (see [pollingEnabled]).
+  void _schedulePendingRetry() {
+    if (!pollingEnabled || _pending.isEmpty || _pendingRetry != null) return;
+    _pendingRetry = Timer.periodic(const Duration(seconds: 15), (_) => unawaited(_sendPending()));
   }
 
   // --------------------------------------------------------------- earnings --
@@ -794,6 +1111,8 @@ class DriverSession extends ChangeNotifier {
   /// broken rather than the phone having been asleep. Waiting out the next
   /// interval would leave that gap open for as long as the interval is.
   Future<void> reconnect() async {
+    // What was tapped while away goes first, in order, then the state after it.
+    await _sendPending();
     await _refreshAuthoritativeState();
     _startPolling();
 
@@ -824,6 +1143,10 @@ class DriverSession extends ChangeNotifier {
   void _onSyncStatus(SyncStatus status) {
     _syncStatus = status;
     notifyListeners();
+
+    // The feed answered: the signal is back, so whatever waited is sent now
+    // rather than at the next retry (audit DA-17).
+    if (status == SyncStatus.connected && _pending.isNotEmpty) unawaited(_sendPending());
   }
 
   // ------------------------------------------------------------------ misc --
@@ -895,6 +1218,13 @@ class DriverSession extends ChangeNotifier {
     _positionStream = null;
     _authState = state;
     _profile = null;
+    // The queue stays saved for this driver's next sign-in; only the copy
+    // in memory goes, so it is never sent under another account.
+    _pending = const [];
+    _pendingRetry?.cancel();
+    _pendingRetry = null;
+    _lastActionQueued = false;
+    _twoFactorChallenge = null;
     _activityWrites++;
     _activity = null;
     _offers = const [];
@@ -908,6 +1238,7 @@ class DriverSession extends ChangeNotifier {
   @override
   void dispose() {
     _sync.stop();
+    _pendingRetry?.cancel();
     _locationTimer?.cancel();
     unawaited(_positionStream?.cancel());
     super.dispose();
