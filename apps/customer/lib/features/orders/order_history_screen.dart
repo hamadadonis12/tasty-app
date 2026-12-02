@@ -194,7 +194,7 @@ class _OrderCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${order.itemCount} ${order.itemCount == 1 ? 'item' : 'items'} · '
+                  '${order.itemCount == 1 ? tr('1 item') : tr('{count} items', {'count': order.itemCount})} · '
                       '${_money(order.totalCentimes)}',
                   style: text.bodyMedium,
                 ),

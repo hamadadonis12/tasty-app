@@ -23,16 +23,15 @@ import '../../l10n/tr.dart';
 /// Driven by a passed-in [Restaurant] so every search / category / home
 /// tap shows the actual restaurant the customer picked.
 class RestaurantDetailScreen extends StatefulWidget {
-  const RestaurantDetailScreen({super.key, this.restaurant});
-  final Restaurant? restaurant;
+  const RestaurantDetailScreen({super.key, required this.restaurant});
+  final Restaurant restaurant;
   @override
   State<RestaurantDetailScreen> createState() => _RestaurantDetailScreenState();
 }
 
 class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
     with SingleTickerProviderStateMixin {
-  late Restaurant _r =
-      widget.restaurant ?? RestaurantCatalog.byId('maison-kinshasa');
+  late Restaurant _r = widget.restaurant;
   late final TabController _tabs = TabController(length: 3, vsync: this);
 
   /// Whether the branch's menu is still on its way.
@@ -47,8 +46,8 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
   Future<void> _loadMenu() async {
     final branchId = _r.branchId;
 
-    // A storefront with no branch did not come from the backend - the
-    // developer gallery passes one of the bundled restaurants directly.
+    // A storefront with no branch did not come from the backend, so there is
+    // no menu to ask for.
     if (branchId == null || _r.menu.isNotEmpty) return;
 
     setState(() => _loadingMenu = true);

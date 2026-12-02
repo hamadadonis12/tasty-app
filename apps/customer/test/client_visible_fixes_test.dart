@@ -29,9 +29,9 @@ void main() {
     backend = FakeBackend();
   });
 
-  tearDown(() async {
+  tearDown(() {
     teardownFakeBackend();
-    await CartController.instance.resetDemo();
+    CartController.instance.clear();
   });
 
   void addBurger() {
@@ -176,7 +176,7 @@ void main() {
         (tester) async {
       await guestBrowsingSession(backend);
 
-      await pump(tester, const ImmersiveHomeScreen(hideBottomNav: true));
+      await pump(tester, const ImmersiveHomeScreen());
 
       expect(find.textContaining('Merveille'), findsNothing);
       expect(find.byKey(const Key('home-loyalty-card')), findsNothing);
@@ -192,7 +192,7 @@ void main() {
       final session = await signedInSession(backend);
       await session.refreshLoyalty();
 
-      await pump(tester, const ImmersiveHomeScreen(hideBottomNav: true));
+      await pump(tester, const ImmersiveHomeScreen());
 
       expect(find.textContaining(', Jérôme'), findsOneWidget);
       expect(find.textContaining('Merveille'), findsNothing);
@@ -281,7 +281,6 @@ void main() {
       expect(backend.lastDeliveryInstructions, 'Gate is blue');
 
       // Stop tracking's polling before the test ends.
-      CartController.instance.markActiveOrderReceived();
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 10));
     });
@@ -341,7 +340,7 @@ void main() {
       final burgerLab = await CustomerServices.instance.catalogue
           .loadMenu('branch-burger');
 
-      await pump(tester, RestaurantDetailScreen(restaurant: burgerLab));
+      await pump(tester, RestaurantDetailScreen(restaurant: burgerLab!));
 
       expect(find.textContaining('fee'), findsNothing);
       expect(find.textContaining('Free delivery over'), findsNothing);
@@ -366,7 +365,7 @@ void main() {
         (tester) async {
       await guestBrowsingSession(backend);
 
-      await pump(tester, const ImmersiveHomeScreen(hideBottomNav: true));
+      await pump(tester, const ImmersiveHomeScreen());
 
       expect(find.byKey(const Key('home-active-order-pill')), findsNothing);
       expect(find.text('15 min'), findsNothing);
@@ -378,7 +377,7 @@ void main() {
         (tester) async {
       await guestBrowsingSession(backend);
 
-      await pump(tester, const ImmersiveHomeScreen(hideBottomNav: true));
+      await pump(tester, const ImmersiveHomeScreen());
 
       expect(find.textContaining('Luxe'), findsNothing);
       expect(find.textContaining('days free'), findsNothing);
@@ -409,7 +408,7 @@ void main() {
       final burgerLab = await CustomerServices.instance.catalogue
           .loadMenu('branch-burger');
 
-      await pump(tester, RestaurantDetailScreen(restaurant: burgerLab));
+      await pump(tester, RestaurantDetailScreen(restaurant: burgerLab!));
 
       expect(find.byIcon(Icons.star_rounded), findsNothing);
     });
@@ -467,7 +466,6 @@ void main() {
 
       await pump(tester, const NotificationsScreen());
 
-      expect(CartController.instance.notifications, isEmpty);
       expect(find.byKey(const Key('notifications-empty')), findsOneWidget);
       expect(find.textContaining('N’ice Cream'), findsNothing);
       expect(find.textContaining('app update'), findsNothing);

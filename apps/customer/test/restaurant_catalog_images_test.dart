@@ -211,9 +211,9 @@ void main() {
         );
         expect(opened, isNotEmpty,
             reason: 'tapping ${restaurant.name} opened nothing');
-        expect(opened.first.restaurant?.name, restaurant.name,
+        expect(opened.first.restaurant.name, restaurant.name,
             reason: 'tapping ${restaurant.name} opened '
-                '${opened.first.restaurant?.name}');
+                '${opened.first.restaurant.name}');
 
         while (tester.takeException() != null) {}
       }
