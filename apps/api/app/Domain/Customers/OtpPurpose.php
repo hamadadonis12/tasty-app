@@ -20,11 +20,15 @@ enum OtpPurpose: string
     /** A driver applying to deliver. Separate so a customer code cannot finish it. */
     case DriverSignup = 'driver_signup';
 
+    /** Confirms that the person deleting an account holds its phone (audit NF-018). */
+    case AccountDeletion = 'account_delete';
+
     public function smsTemplate(): string
     {
         return match ($this) {
             self::Login => __('Your TastyLife sign-in code is %s. It expires in %d minutes.'),
             self::Signup, self::DriverSignup => __('Your TastyLife verification code is %s. It expires in %d minutes.'),
+            self::AccountDeletion => __('Your code to delete your TastyLife account is %s. It expires in %d minutes. If you did not ask for this, ignore it.'),
         };
     }
 }

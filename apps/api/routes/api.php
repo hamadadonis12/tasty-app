@@ -259,6 +259,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::get('me', [CustomerAuthController::class, 'me'])->name('me');
         Route::patch('me', [CustomerAuthController::class, 'update'])->name('me.update');
         Route::post('logout', [CustomerAuthController::class, 'logout'])->name('logout');
+        Route::post('account/deletion-code', [CustomerAuthController::class, 'deletionCode'])
+            ->middleware('throttle:account-actions')->name('account.deletion-code');
         Route::delete('account', [CustomerAuthController::class, 'destroy'])
             ->middleware('throttle:account-actions')->name('account.destroy');
         // The notifications inbox and its settings (audit G-112).

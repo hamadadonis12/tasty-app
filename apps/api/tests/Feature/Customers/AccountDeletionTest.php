@@ -47,8 +47,16 @@ final class AccountDeletionTest extends TestCase
         $this->token = $result['token'];
     }
 
-    private function deleteAccount(array $body = ['confirm' => true])
+    /** Asks for the code first, as the app does (audit NF-018). */
+    private function deleteAccount(?array $body = null)
     {
+        if ($body === null) {
+            $code = $this->withToken($this->token)->postJson('/api/v1/customer/account/deletion-code')
+                ->assertStatus(202)->json('data.code');
+            $this->app['auth']->forgetGuards();
+            $body = ['confirm' => true, 'code' => $code];
+        }
+
         return $this->withToken($this->token)->deleteJson('/api/v1/customer/account', $body);
     }
 
@@ -91,6 +99,16 @@ final class AccountDeletionTest extends TestCase
         $this->assertSame('Avenue Kasa-Vubu 45', $export->json('data.addresses.0.address'));
         $this->assertCount(1, $export->json('data.orders'));
         $this->assertTrue(AuditLog::where('action', 'customer.data_exported')->exists());
+    }
+
+    #[Test]
+    public function a_token_alone_cannot_delete_the_account(): void
+    {
+        // Audit NF-018: an unlocked phone or a leaked token is not enough.
+        $this->deleteAccount(['confirm' => true])->assertStatus(422);
+        $this->deleteAccount(['confirm' => true, 'code' => '000000'])->assertStatus(422);
+
+        $this->assertNotNull($this->customer->fresh());
     }
 
     #[Test]

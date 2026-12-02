@@ -94,14 +94,20 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
   /// Fixed 40px circular glass button for the hero app bar — identical to the
   /// item detail screen so back/favorite look consistent and never balloon as
   /// the SliverAppBar collapses.
-  Widget _circleButton(IconData icon, VoidCallback onPressed) {
+  Widget _circleButton(IconData icon, VoidCallback onPressed, {required String label}) {
     return Padding(
       padding: const EdgeInsets.all(8),
       // Real iOS 26 Liquid Glass floating control over the hero image.
-      child: GlassIconButton(
-        icon: Icon(icon, size: 20),
-        onPressed: onPressed,
-        size: 40,
+      // Named for screen readers (audit CA-40).
+      child: Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        child: GlassIconButton(
+          icon: Icon(icon, size: 20),
+          onPressed: onPressed,
+          size: 40,
+        ),
       ),
     );
   }
@@ -125,7 +131,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                 leading: _circleButton(Icons.arrow_back, () {
                   HapticFeedback.lightImpact();
                   Navigator.of(context).maybePop();
-                }),
+                }, label: tr('Back')),
                 actions: [
                   // Saves the restaurant (audit G-103); the heart used to do
                   // nothing on this page.
@@ -137,6 +143,9 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                         HapticFeedback.lightImpact();
                         CartController.instance.toggleFavorite(_r.id);
                       },
+                      label: CartController.instance.isFavorite(_r.id)
+                          ? tr('Remove from favourites')
+                          : tr('Add to favourites'),
                     ),
                   ),
                   const SizedBox(width: TastySpacing.stackMd),

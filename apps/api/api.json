@@ -2888,6 +2888,101 @@
                 }
             }
         },
+        "/customer/account/deletion-code": {
+            "post": {
+                "operationId": "customer.account.deletion-code",
+                "description": "A sign-in token and confirm=true used to be enough, so an unlocked\nphone or a leaked token could erase an account for good.",
+                "summary": "Send a code to the account's phone before deleting it (audit NF-018)",
+                "tags": [
+                    "Auth"
+                ],
+                "responses": {
+                    "202": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "sent": {
+                                                                    "type": "string"
+                                                                },
+                                                                "expires_at": {
+                                                                    "type": "string"
+                                                                },
+                                                                "resend_after": {
+                                                                    "type": "string"
+                                                                },
+                                                                "code": {
+                                                                    "type": "string",
+                                                                    "description": "Shown only where codes are simulated (local and demo builds)."
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "sent",
+                                                                "expires_at",
+                                                                "resend_after",
+                                                                "code"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "429": {
+                        "description": "RATE_LIMITED - too many requests; wait for the Retry-After header."
+                    }
+                }
+            }
+        },
         "/customer/account": {
             "delete": {
                 "operationId": "customer.account.destroy",
@@ -2908,6 +3003,15 @@
                                 "true",
                                 true
                             ]
+                        }
+                    },
+                    {
+                        "name": "code",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 10
                         }
                     }
                 ],
@@ -7172,9 +7276,7 @@
                                                                             "type": "string"
                                                                         },
                                                                         "reason": {},
-                                                                        "order_reference": {
-                                                                            "type": "string"
-                                                                        },
+                                                                        "order_reference": {},
                                                                         "had_food": {
                                                                             "type": "boolean",
                                                                             "description": "Collected and not handed over: the app tells the driver what to\ndo with the food."

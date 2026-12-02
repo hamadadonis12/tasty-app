@@ -171,9 +171,14 @@ abstract class AuthRepository {
 
   Future<Result<void>> logout();
 
-  /// Delete the account for good (audit G-61). Orders keep their history
-  /// without the person's name; the sign-in on this phone is removed.
-  Future<Result<void>> deleteAccount();
+  /// Send a code to the account's phone to confirm a deletion (audit
+  /// NF-018). Returns the code only where codes are simulated.
+  Future<Result<String?>> requestDeletionCode();
+
+  /// Delete the account for good (audit G-61), with the code just sent.
+  /// Orders keep their history without the person's name; the sign-in on
+  /// this phone is removed.
+  Future<Result<void>> deleteAccount({required String code});
 
   /// Everything held about the customer, for them to keep (audit G-128).
   Future<Result<Map<String, dynamic>>> exportData();

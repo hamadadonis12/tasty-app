@@ -198,8 +198,18 @@ class ApiAuthRepository with _Envelope implements AuthRepository {
   }
 
   @override
-  Future<Result<void>> deleteAccount() async {
-    final result = await _client.delete('/customer/account?confirm=1');
+  Future<Result<String?>> requestDeletionCode() async {
+    final result = await _client.post('/customer/account/deletion-code');
+    return result.fold(
+      (json) => Success(((json['data'] as Map?)?['code']) as String?),
+      (f) => Failure(f),
+    );
+  }
+
+  @override
+  Future<Result<void>> deleteAccount({required String code}) async {
+    // In the body, not the address line: the code must not land in logs.
+    final result = await _client.delete('/customer/account', body: {'confirm': true, 'code': code});
 
     // Only a confirmed deletion clears the phone: a failure leaves the
     // customer signed in and able to try again.

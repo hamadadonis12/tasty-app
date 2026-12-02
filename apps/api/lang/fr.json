@@ -243,5 +243,6 @@
     "This group needs at least :count options. Lower its minimum first.": "Ce groupe exige au moins :count options. Baissez d’abord son minimum.",
     "The minimum cannot be more than the maximum.": "Le minimum ne peut pas dépasser le maximum.",
     "A required group needs a minimum of at least 1.": "Un groupe obligatoire doit avoir un minimum d’au moins 1.",
-    "The minimum is more than the number of options.": "Le minimum dépasse le nombre d’options."
+    "The minimum is more than the number of options.": "Le minimum dépasse le nombre d’options.",
+    "Your code to delete your TastyLife account is %s. It expires in %d minutes. If you did not ask for this, ignore it.": "Votre code pour supprimer votre compte TastyLife est %s. Il expire dans %d minutes. Si vous ne l’avez pas demandé, ignorez ce message."
 }

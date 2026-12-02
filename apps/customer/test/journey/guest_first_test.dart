@@ -356,11 +356,13 @@ void main() {
       final session = installFakeBackend(backend, signedIn: true);
       await session.bootstrap();
 
-      final failure = await session.deleteAccount();
+      // A code to the phone first (NF-018), then the deletion with it.
+      final code = (await session.requestDeletionCode()).valueOrNull;
+      final failure = await session.deleteAccount(code: code!);
 
       expect(failure, isNull);
       expect(session.isGuest, isTrue);
-      expect(backend.calls, contains('deleteAccount'));
+      expect(backend.calls, containsAllInOrder(['requestDeletionCode', 'deleteAccount:123456']));
     });
 
     test('a customer can download their data (G-128)', () async {

@@ -250,14 +250,20 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
   /// A fixed 40px circular glass button for the hero app bar. Stays the same
   /// size whether the SliverAppBar is expanded or collapsed (the old
   /// CircleAvatar ballooned to fill the toolbar slot on scroll).
-  Widget _circleButton(IconData icon, VoidCallback onPressed) {
+  Widget _circleButton(IconData icon, VoidCallback onPressed, {required String label}) {
     return Padding(
       padding: const EdgeInsets.all(8),
       // Real iOS 26 Liquid Glass floating control over the hero image.
-      child: GlassIconButton(
-        icon: Icon(icon, size: 20),
-        onPressed: onPressed,
-        size: 40,
+      // Named for screen readers (audit CA-40).
+      child: Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        child: GlassIconButton(
+          icon: Icon(icon, size: 20),
+          onPressed: onPressed,
+          size: 40,
+        ),
       ),
     );
   }
@@ -283,14 +289,10 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
                 leading: _circleButton(Icons.arrow_back, () {
                   HapticFeedback.lightImpact();
                   Navigator.of(context).maybePop();
-                }),
-                actions: [
-                  _circleButton(
-                    Icons.favorite_border,
-                    HapticFeedback.lightImpact,
-                  ),
-                  const SizedBox(width: TastySpacing.stackMd),
-                ],
+                }, label: tr('Back')),
+                // No heart here: dishes cannot be saved, and a button that
+                // only vibrated said otherwise (audit CA-40).
+                actions: const [SizedBox(width: TastySpacing.stackMd)],
                 flexibleSpace: FlexibleSpaceBar(
                   background: TastyFoodImage(path: 
                     _item.image,

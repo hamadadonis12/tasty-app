@@ -164,9 +164,11 @@ class TrackingController extends ChangeNotifier with WidgetsBindingObserver {
     if (orderId == null) {
       await _session.refreshActiveOrder();
       _order = _session.activeOrder;
+      if (_order == null) _failure = _session.activeOrderFailure;
     } else {
       final result = await _session.ordering.order(orderId);
       _order = result.valueOrNull ?? _order;
+      if (_order == null) _failure = result.failureOrNull;
     }
 
     if (_order == null) {

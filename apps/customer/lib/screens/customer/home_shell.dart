@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -30,8 +32,40 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   late int _index = widget.initialIndex.clamp(0, _tabs.length - 1);
+
+  /// The active-order bar and the order list follow the server (audit
+  /// CA-25): they were read only at launch, sign-in or after ordering, so a
+  /// delivered order kept its bar until the app restarted.
+  Timer? _activeOrderTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _activeOrderTimer = Timer.periodic(const Duration(seconds: 60), (_) => _refreshOrders(onlyWhileActive: true));
+  }
+
+  @override
+  void dispose() {
+    _activeOrderTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refreshOrders();
+  }
+
+  Future<void> _refreshOrders({bool onlyWhileActive = false}) async {
+    final session = CustomerServices.instance.session;
+    if (!session.isAuthenticated) return;
+    if (onlyWhileActive && session.activeOrder == null) return;
+    await session.refreshActiveOrder();
+    if (!onlyWhileActive) await CustomerServices.instance.orders.load();
+  }
 
   static const _tabs = <Widget>[
     ImmersiveHomeScreen(hideBottomNav: true),

@@ -8,6 +8,9 @@ use App\Application\Audit\AuditLogger;
 use App\Application\Customers\AccountDeletion;
 use App\Application\Customers\CustomerAuthService;
 use App\Application\Customers\LoyaltyLedger;
+use App\Application\Customers\OtpService;
+use App\Domain\Customers\OtpPurpose;
+use App\Domain\Customers\PhoneNumber;
 use App\Http\Api\V1\Resources\CustomerResource;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Api\V1\Support\CurrentCredential;
@@ -227,11 +230,37 @@ final class AuthController extends Controller
         ]);
     }
 
-    public function destroy(Request $request, AccountDeletion $deletion): JsonResponse
+    /**
+     * Send a code to the account's phone before deleting it (audit NF-018).
+     *
+     * A sign-in token and confirm=true used to be enough, so an unlocked
+     * phone or a leaked token could erase an account for good.
+     */
+    public function deletionCode(Request $request, OtpService $otp): JsonResponse
     {
-        $request->validate(['confirm' => ['required', 'accepted']]);
+        $customer = $this->customer($request);
+        $issued = $otp->issue(PhoneNumber::parse((string) $customer->getAttribute('phone')), OtpPurpose::AccountDeletion, ip: $request->ip());
 
-        $deletion->delete($this->customer($request), $request->user());
+        return ApiResponse::data([
+            'sent' => $issued['sent'],
+            'expires_at' => $issued['expires_at'],
+            'resend_after' => $issued['resend_after'],
+            // Shown only where codes are simulated (local and demo builds).
+            'code' => $issued['code'],
+        ], status: 202);
+    }
+
+    public function destroy(Request $request, AccountDeletion $deletion, OtpService $otp): JsonResponse
+    {
+        $validated = $request->validate([
+            'confirm' => ['required', 'accepted'],
+            'code' => ['required', 'string', 'max:10'],
+        ]);
+
+        $customer = $this->customer($request);
+        $otp->verify(PhoneNumber::parse((string) $customer->getAttribute('phone')), OtpPurpose::AccountDeletion, $validated['code']);
+
+        $deletion->delete($customer, $request->user());
 
         return ApiResponse::noContent();
     }

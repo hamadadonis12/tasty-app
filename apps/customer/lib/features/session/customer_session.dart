@@ -488,11 +488,18 @@ class CustomerSession extends ChangeNotifier {
     result.fold(
       (order) {
         _activeOrder = order;
+        _activeOrderFailure = null;
         notifyListeners();
       },
-      (_) {},
+      (failure) => _activeOrderFailure = failure,
     );
   }
+
+  ApiFailure? _activeOrderFailure;
+
+  /// Why the active order could not be read, until the next success
+  /// (audit CA-25): "nothing on its way" is only true when the server said so.
+  ApiFailure? get activeOrderFailure => _activeOrderFailure;
 
   /// Remember the order that was just placed without another round trip.
   void adoptPlacedOrder(CustomerOrder order) {
@@ -509,8 +516,10 @@ class CustomerSession extends ChangeNotifier {
 
   /// Delete the account (audit G-61). On success the customer is a guest
   /// on this phone, with nothing of theirs left behind.
-  Future<ApiFailure?> deleteAccount() async {
-    final result = await _auth.deleteAccount();
+  Future<Result<String?>> requestDeletionCode() => _auth.requestDeletionCode();
+
+  Future<ApiFailure?> deleteAccount({required String code}) async {
+    final result = await _auth.deleteAccount(code: code);
     final failure = result.failureOrNull;
     if (failure == null) _becomeGuest();
     return failure;

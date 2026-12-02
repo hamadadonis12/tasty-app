@@ -418,8 +418,14 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<Result<void>> deleteAccount() async {
-    backend.calls.add('deleteAccount');
+  Future<Result<String?>> requestDeletionCode() async {
+    backend.calls.add('requestDeletionCode');
+    return const Success('123456');
+  }
+
+  @override
+  Future<Result<void>> deleteAccount({required String code}) async {
+    backend.calls.add('deleteAccount:$code');
     backend.token = null;
     return const Success<void>(null);
   }

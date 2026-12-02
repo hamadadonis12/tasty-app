@@ -71,6 +71,11 @@ const frenchStrings = <String, String>{
   'Check your connection and try again.':
       'Vérifiez votre connexion et réessayez.',
   'Try again': 'Réessayer',
+  'Enter the code we sent': 'Saisissez le code envoyé',
+  'Code': 'Code',
+  'Show everyone on the map': 'Montrer tout le monde sur la carte',
+  'Back': 'Retour',
+  'Add to favourites': 'Ajouter aux favoris',
   'Date': 'Date',
   'Status': 'Statut',
   'Share receipt (PDF)': 'Partager le reçu (PDF)',

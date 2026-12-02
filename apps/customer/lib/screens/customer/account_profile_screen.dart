@@ -81,7 +81,45 @@ Future<void> _confirmDelete(BuildContext context) async {
   if (ok != true || !context.mounted) return;
 
   final messenger = ScaffoldMessenger.of(context);
-  final failure = await CustomerServices.instance.session.deleteAccount();
+  final session = CustomerServices.instance.session;
+
+  // A code to the account's phone first (audit NF-018): a sign-in alone
+  // could erase the account from an unlocked or stolen phone.
+  final sent = await session.requestDeletionCode();
+  if (!context.mounted) return;
+  final sendFailure = sent.failureOrNull;
+  if (sendFailure != null) {
+    messenger.showSnackBar(SnackBar(content: Text(sendFailure.message)));
+    return;
+  }
+
+  final controller = TextEditingController(text: sent.valueOrNull ?? '');
+  final code = await showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(tr('Enter the code we sent')),
+      content: TextField(
+        key: const Key('delete-account-code'),
+        controller: controller,
+        keyboardType: TextInputType.number,
+        autofillHints: const [AutofillHints.oneTimeCode],
+        decoration: InputDecoration(labelText: tr('Code')),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
+        FilledButton(
+          key: const Key('confirm-delete-code'),
+          style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
+          onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+          child: Text(tr('Delete my account')),
+        ),
+      ],
+    ),
+  );
+  controller.dispose();
+  if (code == null || code.isEmpty || !context.mounted) return;
+
+  final failure = await session.deleteAccount(code: code);
   if (!context.mounted) return;
 
   if (failure != null) {

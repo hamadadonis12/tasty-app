@@ -188,6 +188,25 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
         child: Center(
           child: _tracking.isLoading
               ? const CircularProgressIndicator()
+              // A failed load says so, with a retry (audit CA-25), instead of
+              // claiming nothing is on its way.
+              : _tracking.failure != null
+              ? Column(
+                  key: const Key('tracking-load-failed'),
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      _tracking.failure!.message,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyLarge,
+                    ),
+                    const SizedBox(height: TastySpacing.stackMd),
+                    FilledButton(
+                      onPressed: () => _tracking.start(orderId: widget.orderId),
+                      child: Text(tr('Try again')),
+                    ),
+                  ],
+                )
               : Text(
                   tr('Nothing on its way right now.'),
                   key: const Key('tracking-no-order'),
