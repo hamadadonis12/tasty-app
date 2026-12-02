@@ -12,9 +12,15 @@
 	}
 }
 
+# The admin console only from approved addresses (audit NF-140): the office,
+# the VPN. Set ADMIN_ALLOWED_IPS in deploy/.env, e.g. "41.243.12.0/24 10.8.0.0/16".
 {$ADMIN_HOST} {
 	import common
 	header X-Frame-Options DENY
+
+	@outsider not remote_ip {$ADMIN_ALLOWED_IPS}
+	respond @outsider "Not available from this network." 403
+
 	reverse_proxy admin:3000
 }
 
@@ -32,6 +38,11 @@
 		root * /srv/storage/public
 		file_server
 	}
+
+	# The admin API is for the admin console, which reaches it on the private
+	# network. From the internet it does not exist (audit NF-140).
+	@adminApi path /api/v1/admin /api/v1/admin/*
+	respond @adminApi 404
 
 	# Live updates for the customer and driver apps.
 	handle /app/* {

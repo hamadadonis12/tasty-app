@@ -277,6 +277,9 @@ services:
       - "443:443/udp"
     environment:
       ADMIN_HOST: ${ADMIN_HOST:?Set ADMIN_HOST}
+      # Who may open the admin console (audit NF-140). Open to all only
+      # until set; release.sh warns while it is.
+      ADMIN_ALLOWED_IPS: ${ADMIN_ALLOWED_IPS:-0.0.0.0/0 ::/0}
       RESTAURANT_HOST: ${RESTAURANT_HOST:?Set RESTAURANT_HOST}
       API_HOST: ${API_HOST:?Set API_HOST}
     volumes:

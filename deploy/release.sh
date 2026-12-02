@@ -33,6 +33,11 @@ if ! [[ "$tag" =~ ^[A-Za-z0-9._-]{1,64}$ ]]; then
 fi
 compose=(docker compose -f deploy/compose.yml --env-file deploy/.env)
 
+# The admin console should only open from known addresses (audit NF-140).
+if ! grep -qE '^ADMIN_ALLOWED_IPS=.+' deploy/.env; then
+    echo "WARNING: ADMIN_ALLOWED_IPS is not set in deploy/.env - the admin console is open to the whole internet."
+fi
+
 # The app's own limited database account (audits G-70, N-02): a password is
 # made once and kept in deploy/.env, so nobody has to remember to add it.
 if ! grep -q '^APP_DB_PASSWORD=' deploy/.env; then
