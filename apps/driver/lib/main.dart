@@ -19,6 +19,12 @@ void main() {
 
   final config = AppConfig.fromEnvironment();
 
+  final problem = AppConfig.releaseProblem(config.apiBaseUrl);
+  if (problem != null) {
+    runApp(MaterialApp(home: Scaffold(body: Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(problem))))));
+    return;
+  }
+
   // Before anything talks to the API, so the first request already carries
   // the driver's language.
   final locale = LocaleController();

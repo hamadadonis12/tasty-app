@@ -83,4 +83,15 @@ class AppConfig {
       developmentTools &&
       developmentIdentifier.isNotEmpty &&
       developmentPassword.isNotEmpty;
+
+  /// Why this build must not run, or null (audits CA-12, DA-02): a store
+  /// build that talks to its server over plain http, or to this machine,
+  /// would send passwords and codes in the clear - or reach nothing.
+  static String? releaseProblem(String apiBaseUrl, {bool release = kReleaseMode}) {
+    if (!release) return null;
+    if (!apiBaseUrl.startsWith('https://')) {
+      return 'This build has no secure server address. Rebuild with --dart-define=API_BASE_URL=https://...';
+    }
+    return null;
+  }
 }

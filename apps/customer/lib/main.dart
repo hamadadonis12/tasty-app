@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
     show LiquidGlassWidgets;
 
+import 'api/app_config.dart';
 import 'features/session/customer_services.dart';
 import 'features/session/customer_session.dart';
 import 'services/live_order_notification.dart';
@@ -23,6 +24,11 @@ import 'screens/customer/splash_screen_1.dart';
 /// The standalone gallery lives at `lib/gallery_app.dart`.
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final problem = AppConfig.releaseProblem(AppConfig.fromEnvironment().apiBaseUrl);
+  if (problem != null) {
+    runApp(MaterialApp(home: Scaffold(body: Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(problem))))));
+    return;
+  }
   // Pre-warm the Liquid Glass shaders so the first glass surface renders
   // without a white flash.
   await LiquidGlassWidgets.initialize();
