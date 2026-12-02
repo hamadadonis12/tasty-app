@@ -165,7 +165,9 @@ final class CartValidator
             ));
 
             // Priced from the current menu row, never from what the app sent.
-            $unit = $item->price_centimes + $modifierTotal;
+            // Never below zero: a large negative option used to make the
+            // whole order negative, then a server error (audit G-173).
+            $unit = max(0, $item->price_centimes + $modifierTotal);
             $lineTotal = $unit * $quantity;
             $subtotal += $lineTotal;
 
@@ -386,6 +388,8 @@ final class CartValidator
         $base = (int) config('orders.delivery_fee_base_centimes');
         $perRing = (int) config('orders.delivery_fee_per_ring_centimes');
 
-        return $base + ($rings * $perRing);
+        // Capped (audit NF-025): a fee that grows without limit is never
+        // what a customer agreed to.
+        return min($base + ($rings * $perRing), (int) config('orders.delivery_fee_max_centimes'));
     }
 }

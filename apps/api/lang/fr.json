@@ -83,6 +83,7 @@
     "Order cancelled": "Commande annulée",
     "Order collected": "Commande récupérée",
     "Order total": "Total de la commande",
+    "Orders have changed this stock since you looked. Check the new number and save again.": "Des commandes ont modifié ce stock depuis votre dernière consultation. Vérifiez le nouveau nombre et enregistrez à nouveau.",
     "Out of stock until next opening": "Épuisé jusqu’à la prochaine ouverture",
     "Owner access is managed by TastyLife administrators.": "L’accès propriétaire est géré par les administrateurs TastyLife.",
     "Paused": "En pause",

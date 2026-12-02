@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { saveItem, setAvailability, setInventory } from "@/lib/actions";
 import { ErrorPanel, Pill } from "@/components/ui";
 import type { MenuItem } from "@/lib/types";
+import { formatFrancs, toCentimes } from "@/lib/price-input";
 import { useT } from "@/components/i18n-provider";
 
 const AVAILABILITY = [
@@ -29,10 +30,15 @@ export function MenuItemRow({ branchId, item }: { branchId: string; item: MenuIt
   const [saved, setSaved] = useState(false);
 
   const [name, setName] = useState(item.name);
-  const [francs, setFrancs] = useState(String(Math.trunc(item.price_centimes / 100)));
+  // Francs with their cents: a whole-franc box cut the cents off every price
+  // on the next save, even a save that only renamed the dish (audit NF-121).
+  const [francs, setFrancs] = useState(formatFrancs(item.price_centimes));
   const [stock, setStock] = useState(item.stock_count === null ? "" : String(item.stock_count));
+  // The count this row last knew the server to hold.
+  const [knownStock, setKnownStock] = useState<number | null>(item.stock_count);
 
-  const priceChanged = Math.trunc(item.price_centimes / 100) !== Number(francs || "0");
+  const typedCentimes = toCentimes(francs);
+  const priceChanged = typedCentimes !== null && typedCentimes !== item.price_centimes;
   const nameChanged = name.trim() !== item.name;
   const dirty = priceChanged || nameChanged;
 
@@ -62,9 +68,9 @@ export function MenuItemRow({ branchId, item }: { branchId: string; item: MenuIt
         <label className="flex items-center gap-1 text-sm">
           <span className="sr-only">{t("menu.priceOf", { item: item.name })}</span>
           <input
-            inputMode="numeric"
+            inputMode="decimal"
             value={francs}
-            onChange={(event) => setFrancs(event.target.value.replace(/[^\d]/g, ""))}
+            onChange={(event) => setFrancs(event.target.value.replace(/[^\d.,]/g, ""))}
             className="min-h-11 w-28 rounded-xl border border-black/15 bg-white px-3 text-right text-sm tabular-nums"
           />
           <span className="text-black/60">FC</span>
@@ -75,9 +81,10 @@ export function MenuItemRow({ branchId, item }: { branchId: string; item: MenuIt
           disabled={!dirty || pending}
           onClick={() =>
             run(() =>
+              // Only what changed is sent.
               saveItem(branchId, item.id, {
-                name: name.trim(),
-                price_centimes: Number(francs || "0") * 100,
+                ...(nameChanged ? { name: name.trim() } : {}),
+                ...(priceChanged && typedCentimes !== null ? { price_centimes: typedCentimes } : {}),
               }),
             )
           }
@@ -113,16 +120,30 @@ export function MenuItemRow({ branchId, item }: { branchId: string; item: MenuIt
             placeholder={t("menu.notCounted")}
             value={stock}
             onChange={(event) => setStock(event.target.value.replace(/[^\d]/g, ""))}
-            onBlur={() =>
-              run(() =>
-                setInventory(
-                  branchId,
-                  item.id,
-                  stock === "" ? null : Number(stock),
-                  item.low_stock_threshold,
-                ),
-              )
-            }
+            onBlur={() => {
+              const next = stock === "" ? null : Number(stock);
+
+              // Clicking through the box is not an edit (audit NF-122): saving
+              // the number shown at page load would undo sales since.
+              if (next === knownStock) return;
+
+              setError(null);
+              setSaved(false);
+              startTransition(async () => {
+                const result = await setInventory(branchId, item.id, next, item.low_stock_threshold, knownStock);
+
+                if (result.ok) {
+                  setKnownStock(next);
+                  setSaved(true);
+                } else {
+                  if (result.currentStockCount !== undefined) {
+                    setKnownStock(result.currentStockCount);
+                    setStock(result.currentStockCount === null ? "" : String(result.currentStockCount));
+                  }
+                  setError(result.message);
+                }
+              });
+            }}
             className="min-h-11 w-28 rounded-xl border border-black/15 bg-white px-3 text-sm tabular-nums"
           />
         </label>

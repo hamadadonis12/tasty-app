@@ -12,6 +12,7 @@ use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\BranchClosure;
 use App\Models\BranchHour;
+use App\Models\BranchMenuItem;
 use App\Models\Driver;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
@@ -255,6 +256,28 @@ final class OwnerEndpointTest extends TestCase
         $this->asOwner()->getJson("/api/v1/owner/branches/{$this->gombe->public_id}/dashboard")
             ->assertOk()
             ->assertJsonPath('data.alerts.0.type', 'low_stock');
+    }
+
+    #[Test]
+    public function a_stock_save_does_not_wipe_out_sales_made_since_the_owner_looked(): void
+    {
+        $url = "/api/v1/owner/branches/{$this->gombe->public_id}/menu/items/{$this->burger->public_id}/inventory";
+
+        $this->asOwner()->patchJson($url, ['stock_count' => 10, 'expected_stock_count' => null])->assertOk();
+
+        // Two portions sell while the owner is typing.
+        BranchMenuItem::where('branch_id', $this->gombe->id)->update(['stock_count' => 8]);
+
+        // Audit G-172: saving "12" over the 10 they saw would hand back the
+        // two sold portions; the save is refused and the new count shown.
+        $this->asOwner()->patchJson($url, ['stock_count' => 12, 'expected_stock_count' => 10])
+            ->assertStatus(409)
+            ->assertJsonPath('error.code', 'STOCK_CHANGED')
+            ->assertJsonPath('error.details.current_stock_count', 8);
+
+        $this->assertSame(8, BranchMenuItem::where('branch_id', $this->gombe->id)->value('stock_count'));
+
+        $this->asOwner()->patchJson($url, ['stock_count' => 12, 'expected_stock_count' => 8])->assertOk();
     }
 
     #[Test]

@@ -93,22 +93,39 @@ export async function setAvailability(
   }
 }
 
+/**
+ * Set a stock count.
+ *
+ * Sends the count the owner was looking at, so a save cannot quietly hand
+ * back portions sold in the meantime (audit G-172). When that happens the
+ * new count comes back with the refusal and the row shows it.
+ */
 export async function setInventory(
   branchId: string,
   itemId: string,
   stockCount: number | null,
   lowStockThreshold: number | null,
-): Promise<ActionResult> {
+  expectedStockCount: number | null,
+): Promise<ActionResult & { currentStockCount?: number | null }> {
   try {
     await api(`/owner/branches/${branchId}/menu/items/${itemId}/inventory`, {
       method: "PATCH",
-      body: { stock_count: stockCount, low_stock_threshold: lowStockThreshold },
+      body: {
+        stock_count: stockCount,
+        low_stock_threshold: lowStockThreshold,
+        expected_stock_count: expectedStockCount,
+      },
     });
 
     revalidatePath("/menu");
 
     return OK;
   } catch (error) {
+    if (error instanceof ApiError && error.code === "STOCK_CHANGED") {
+      const current = error.details.current_stock_count;
+      return { ok: false, message: error.message, currentStockCount: typeof current === "number" ? current : null };
+    }
+
     return await failure(error);
   }
 }

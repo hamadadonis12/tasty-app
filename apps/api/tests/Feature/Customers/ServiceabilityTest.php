@@ -112,13 +112,28 @@ final class ServiceabilityTest extends TestCase
     }
 
     #[Test]
-    public function a_branch_with_no_zone_serves_everywhere(): void
+    public function a_branch_with_no_zone_serves_the_city_around_it(): void
     {
         // Not yet zoned by an operator. Being invisible until someone draws a
         // polygon would be a worse default than serving the city.
-        $this->openBranch('Shawarmama');
+        $branch = $this->openBranch('Shawarmama');
 
         $this->assertCount(1, $this->service->serviceableBranches(...self::FAR_AWAY));
+        $this->assertTrue($this->service->branchCovers($branch, ...self::FAR_AWAY));
+    }
+
+    #[Test]
+    public function a_branch_with_no_zone_does_not_deliver_across_the_country(): void
+    {
+        $branch = $this->openBranch('Shawarmama');
+
+        // Lubumbashi, about 1,500 km away (audit NF-025).
+        $this->assertCount(0, $this->service->serviceableBranches(-11.6609, 27.4794));
+        $this->assertFalse($this->service->branchCovers($branch, -11.6609, 27.4794));
+
+        // And the reach is a setting.
+        config(['orders.unzoned_max_rings' => 5]);
+        $this->assertCount(0, $this->service->serviceableBranches(...self::FAR_AWAY));
     }
 
     #[Test]

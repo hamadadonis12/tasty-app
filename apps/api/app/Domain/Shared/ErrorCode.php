@@ -39,6 +39,7 @@ enum ErrorCode: string
     case ItemUnavailable = 'ITEM_UNAVAILABLE';
     case ModifierSelectionInvalid = 'MODIFIER_SELECTION_INVALID';
     case PriceChanged = 'PRICE_CHANGED';
+    case StockChanged = 'STOCK_CHANGED';
     case InsufficientLoyaltyPoints = 'INSUFFICIENT_LOYALTY_POINTS';
     case OrderAlreadyActive = 'ORDER_ALREADY_ACTIVE';
     case PaymentAlreadyMade = 'PAYMENT_ALREADY_MADE';
@@ -78,6 +79,7 @@ enum ErrorCode: string
             self::BranchClosed,
             self::ItemUnavailable,
             self::PriceChanged,
+            self::StockChanged,
             self::OrderAlreadyActive,
             self::PaymentAlreadyMade,
             self::PaymentNotPossible => 409,
@@ -122,6 +124,7 @@ enum ErrorCode: string
             self::ItemUnavailable => __('Something in your order is no longer available.'),
             self::ModifierSelectionInvalid => __('Please check the options chosen for your items.'),
             self::PriceChanged => __('Prices have changed since you added these items.'),
+            self::StockChanged => __('Orders have changed this stock since you looked. Check the new number and save again.'),
             self::InsufficientLoyaltyPoints => __('You do not have enough points for that.'),
             self::OrderAlreadyActive => __('You already have an order on the way.'),
             self::PaymentAlreadyMade => __('This order has already been paid.'),

@@ -7,6 +7,8 @@ namespace App\Application\Menus;
 use App\Application\Realtime\EventBus;
 use App\Application\Restaurants\BranchSchedule;
 use App\Domain\Menus\Availability;
+use App\Domain\Shared\ErrorCode;
+use App\Domain\Shared\Exceptions\DomainException;
 use App\Models\Branch;
 use App\Models\BranchMenuItem;
 use App\Models\MenuItem;
@@ -69,22 +71,47 @@ final class AvailabilityService
         });
     }
 
-    public function setStock(Branch $branch, MenuItem $item, ?int $count, ?int $threshold = null): BranchMenuItem
+    /**
+     * Set the count a branch holds.
+     *
+     * With $expected - the number the owner was looking at - the save is
+     * refused if orders have changed it since (audit G-172). Overwriting
+     * blindly put back portions that had already been sold, so the menu
+     * offered food that was gone. The row is created race-free and locked
+     * for the check.
+     */
+    public function setStock(Branch $branch, MenuItem $item, ?int $count, ?int $threshold = null, ?int $expected = null, bool $checkExpected = false): BranchMenuItem
     {
-        $setting = BranchMenuItem::firstOrNew([
-            'branch_id' => $branch->id,
-            'menu_item_id' => $item->id,
-        ]);
+        return DB::transaction(function () use ($branch, $item, $count, $threshold, $expected, $checkExpected): BranchMenuItem {
+            DB::table('branch_menu_items')->insertOrIgnore([
+                'branch_id' => $branch->id,
+                'menu_item_id' => $item->id,
+                'availability' => Availability::Available->value,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
 
-        $setting->stock_count = $count;
+            $setting = BranchMenuItem::where('branch_id', $branch->id)
+                ->where('menu_item_id', $item->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        if ($threshold !== null) {
-            $setting->low_stock_threshold = $threshold;
-        }
+            if ($checkExpected && $setting->stock_count !== $expected) {
+                throw DomainException::of(ErrorCode::StockChanged, [
+                    'current_stock_count' => $setting->stock_count,
+                ]);
+            }
 
-        $setting->availability ??= Availability::Available;
-        $setting->save();
+            $setting->stock_count = $count;
 
-        return $setting->fresh();
+            if ($threshold !== null) {
+                $setting->low_stock_threshold = $threshold;
+            }
+
+            $setting->availability ??= Availability::Available;
+            $setting->save();
+
+            return $setting->fresh();
+        });
     }
 }

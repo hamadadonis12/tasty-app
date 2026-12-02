@@ -177,6 +177,35 @@ final class CartAndOrderTest extends TestCase
     }
 
     #[Test]
+    public function the_delivery_fee_has_a_ceiling(): void
+    {
+        config(['orders.delivery_fee_max_centimes' => 200000]);
+
+        $result = $this->cart->validate($this->branch, [$this->line(1)], -4.3667, 15.3667);
+
+        // Audit NF-025: it no longer grows without limit with the distance.
+        $this->assertSame(200000, $result['delivery_fee_centimes']);
+    }
+
+    #[Test]
+    public function a_large_negative_option_never_makes_a_line_negative(): void
+    {
+        $discount = MenuItemModifier::create([
+            'menu_item_modifier_group_id' => $this->cheese->menu_item_modifier_group_id,
+            'name' => 'Mistyped discount',
+            'price_delta_centimes' => -9000000,
+        ]);
+
+        $result = $this->cart->validate($this->branch, [$this->line(2, [$discount->public_id])], ...self::HOME);
+
+        // Audit G-173: floored at zero instead of a negative total (and then
+        // a server error from the database rule).
+        $this->assertSame(0, $result['lines'][0]['unit_price_centimes']);
+        $this->assertSame(0, $result['subtotal_centimes']);
+        $this->assertGreaterThanOrEqual(0, $result['total_centimes']);
+    }
+
+    #[Test]
     public function a_price_that_moved_is_reported_rather_than_absorbed(): void
     {
         $result = $this->cart->validate(

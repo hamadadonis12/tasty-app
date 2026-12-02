@@ -201,6 +201,9 @@ final class MenuController extends Controller
         $validated = $request->validate([
             'stock_count' => ['present', 'nullable', 'integer', 'min:0', 'max:1000000'],
             'low_stock_threshold' => ['nullable', 'integer', 'min:0', 'max:1000000'],
+            // The count the owner was looking at; when sent, the save is
+            // refused if sales changed it meanwhile (audit G-172).
+            'expected_stock_count' => ['nullable', 'integer', 'min:0'],
         ]);
 
         $model = $this->writableBranchFor($request, $branch);
@@ -212,7 +215,12 @@ final class MenuController extends Controller
         $record = $this->itemFor($model, $item);
 
         $this->availability->setStock(
-            $model, $record, $validated['stock_count'], $validated['low_stock_threshold'] ?? null
+            $model,
+            $record,
+            $validated['stock_count'],
+            $validated['low_stock_threshold'] ?? null,
+            isset($validated['expected_stock_count']) ? (int) $validated['expected_stock_count'] : null,
+            $request->has('expected_stock_count'),
         );
 
         return ApiResponse::data($this->item($record->fresh(), $model));

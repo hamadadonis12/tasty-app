@@ -77,7 +77,10 @@ final class ServiceabilityService
             ->whereNull('delivery_zone_id')
             ->whereHas('restaurant', fn ($q) => $q->where('status', RestaurantStatus::Active))
             ->with(['restaurant', 'deliveryZone'])
-            ->get();
+            ->get()
+            // ...but only nearby (audit NF-025).
+            ->filter(fn (Branch $branch): bool => $this->withinUnzonedReach($branch, $cell))
+            ->values();
 
         $branches = $covering->concat($unzoned)->unique('id')->values();
 
@@ -135,7 +138,7 @@ final class ServiceabilityService
         $zone = $branch->deliveryZone;
 
         if ($zone === null) {
-            return true;
+            return $this->withinUnzonedReach($branch, $this->cellFor($lat, $lng));
         }
 
         // A switched-off zone delivers nowhere, matching the restaurant list
@@ -162,5 +165,18 @@ final class ServiceabilityService
             'branch_count' => $branches->count(),
             'open_now' => $branches->where('is_open', true)->count(),
         ];
+    }
+
+    /**
+     * An unzoned branch delivers only within a set distance (audit NF-025).
+     */
+    private function withinUnzonedReach(Branch $branch, string $cell): bool
+    {
+        try {
+            return $this->h3->gridDistance($branch->h3_cell, $cell) <= (int) config('orders.unzoned_max_rings');
+        } catch (\Throwable) {
+            // Too far apart for H3 to measure is too far to deliver.
+            return false;
+        }
     }
 }
