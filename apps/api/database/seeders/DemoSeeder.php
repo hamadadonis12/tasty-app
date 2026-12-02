@@ -83,9 +83,22 @@ final class DemoSeeder extends Seeder
             throw new \RuntimeException('DemoSeeder only runs in local or testing environments. It creates accounts with a shared, documented password.');
         }
 
+        /*
+         * Not on the live database, even with APP_ENV overridden (audit
+         * G-139): the deploy guide used to tell operators to run it on the
+         * production server as a "local" one-off container.
+         */
+        if (app()->environment('local') && config('app.url') !== null && str_contains((string) config('app.url'), 'https://') && ! (bool) config('demo.seed_on_this_server')) {
+            throw new \RuntimeException('DemoSeeder refuses to run against a server with an https:// APP_URL. Use a local or staging database (set DEMO_SEED_ON_THIS_SERVER=true on staging only).');
+        }
+
         $this->call(RolesAndPermissionsSeeder::class);
 
         $password = (string) config('demo.password');
+
+        if (mb_strlen($password) < 12) {
+            throw new \RuntimeException('Set DEMO_PASSWORD (12 characters or more) before seeding demo accounts. There is no default.');
+        }
 
         $admin = $this->account('admin@tastylife.test', 'Aline Tshibangu', Role::TastyLifeAdmin, $password);
         $owner = $this->account('owner@burgerlab.test', 'Didier Kabasele', Role::RestaurantOwner, $password, '+243810000001');

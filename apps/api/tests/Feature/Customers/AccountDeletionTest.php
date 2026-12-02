@@ -105,6 +105,10 @@ final class AccountDeletionTest extends TestCase
     public function past_orders_stay_for_the_restaurants_records_without_saying_whose_they_were(): void
     {
         $order = $this->order(OrderStatus::Delivered);
+        $order->forceFill(['address_snapshot' => [
+            'address' => 'Avenue Kasa-Vubu 45', 'commune' => 'Kasa-Vubu', 'landmark' => 'Blue gate',
+            'instructions' => 'Call when outside', 'lat' => -4.33, 'lng' => 15.29,
+        ]])->save();
 
         $this->deleteAccount()->assertNoContent();
 
@@ -112,6 +116,9 @@ final class AccountDeletionTest extends TestCase
         $this->assertSame($this->customer->id, $order->customer_id);
         $this->assertNull($order->customer_address_id);
         $this->assertSame('Deleted customer', $order->customer->name);
+
+        // Audit NF-048: the order no longer says where they live.
+        $this->assertSame(['commune' => 'Kasa-Vubu'], $order->address_snapshot);
     }
 
     #[Test]

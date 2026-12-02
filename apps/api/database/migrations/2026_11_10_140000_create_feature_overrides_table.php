@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Support\Migrations\RefuseToDropData;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -31,6 +32,9 @@ return new class extends Migration
 
     public function down(): void
     {
+        // Never deletes records to undo a schema change (audit NF-049).
+        RefuseToDropData::unlessEmpty('feature_overrides');
+
         Schema::dropIfExists('feature_overrides');
     }
 };

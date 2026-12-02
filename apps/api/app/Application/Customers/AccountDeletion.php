@@ -59,6 +59,25 @@ final class AccountDeletion
             // Orders keep their rows; customer_address_id is set to null.
             $customer->addresses()->delete();
 
+            /*
+             * Past orders keep only the part of town (audit NF-048).
+             *
+             * Each order held a full copy of the address, directions and GPS
+             * point, so a "deleted" customer could still be found from the
+             * order records. Receipts and restaurant reports need the order,
+             * not where the person lives: the commune stays, the rest goes.
+             */
+            Order::where('customer_id', $customer->id)
+                ->whereNotNull('address_snapshot')
+                ->get(['id', 'address_snapshot'])
+                ->each(function (Order $order): void {
+                    $snapshot = is_array($order->address_snapshot) ? $order->address_snapshot : [];
+
+                    Order::whereKey($order->id)->update([
+                        'address_snapshot' => json_encode(['commune' => $snapshot['commune'] ?? null]),
+                    ]);
+                });
+
             $customer->forceFill([
                 'name' => 'Deleted customer',
                 'first_name' => null,

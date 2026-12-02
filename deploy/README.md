@@ -57,16 +57,29 @@ tl logs -f app worker      # follow the API and the dispatch worker
 tl restart owner admin     # restart both portals
 ```
 
-## Demo data
+## Demo data - never on the live server
 
-The demo seeder only runs in a `local` environment, so it is run as a one-off
-container with that override. `--fresh` **erases the database** first.
+Demo accounts share one password and include administrators, so they are a
+way in for anyone who has read these docs (audits G-139, N-05). The demo
+seeder refuses to run against a server with an `https://` address, and has no
+default password.
+
+Use a laptop or a staging server for demos. On **staging only**:
 
 ```bash
-tl run --rm -e APP_ENV=local -e SKIP_DISPATCH_CHECK=true migrate php artisan demo:seed --fresh
+tl run --rm -e APP_ENV=local -e DEMO_PASSWORD='<12+ characters>' \
+  -e DEMO_SEED_ON_THIS_SERVER=true -e SKIP_DISPATCH_CHECK=true migrate php artisan demo:seed --fresh
 ```
 
-The demo accounts' password is `DEMO_PASSWORD` in `deploy/.env`.
+`--fresh` **erases the database** first.
+
+If demo accounts were ever created on the live server, switch them all off
+(suspended, sessions ended, password replaced; nothing deleted):
+
+```bash
+tl run --rm app php artisan demo:remove-accounts --dry-run   # list them
+tl run --rm app php artisan demo:remove-accounts
+```
 
 ## Customer sign-in needs a real SMS provider
 

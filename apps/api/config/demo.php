@@ -15,11 +15,15 @@ return [
     'endpoints_enabled' => (bool) env('DEMO_ENDPOINTS_ENABLED', false),
 
     /*
-     * The seeded password for every demo account. A visibly demo-only value,
-     * overridable from local env. Never populate this with a real credential
-     * and never commit a filled .env.
+     * The seeded password for the demo accounts. No default (audit G-139):
+     * a password written in the code is a password everyone has. The seeder
+     * refuses to run without one of at least 12 characters.
      */
-    'password' => env('DEMO_PASSWORD', 'tastylife-demo-only'),
+    'password' => env('DEMO_PASSWORD'),
+
+    // Staging only: lets the demo seeder run on a server with an https://
+    // address. Never set on production (audit G-139).
+    'seed_on_this_server' => (bool) env('DEMO_SEED_ON_THIS_SERVER', false),
 
     /*
      * The demo endpoints answer only for orders carrying this reference
