@@ -190,12 +190,26 @@ services:
       app:
         condition: service_healthy
 
+  # Two workers, so slow pushes and emails cannot hold up sign-in codes and
+  # driver offers (audit NF-070; queues listed in config/queue.php). Each
+  # takes its queues in the order given, then "default".
   worker:
     <<: *api
-    command: ["php", "artisan", "queue:work", "--sleep=1", "--tries=25", "--max-time=3600"]
-    # Handled a heartbeat job in the last 5 minutes (audit NF-069).
+    command: ["php", "artisan", "queue:work", "redis", "--queue=dispatch,sms,default", "--sleep=1", "--tries=25", "--max-time=3600"]
+    # Handled a heartbeat job on each of its own queues in the last 5 minutes
+    # (audit NF-069).
     healthcheck:
-      test: ["CMD", "php", "artisan", "ops:service-check", "worker"]
+      test: ["CMD", "php", "artisan", "ops:service-check", "worker", "--queue=dispatch", "--queue=sms"]
+      interval: 60s
+      timeout: 20s
+      retries: 3
+      start_period: 180s
+
+  worker-notifications:
+    <<: *api
+    command: ["php", "artisan", "queue:work", "redis", "--queue=notifications,default", "--sleep=1", "--tries=25", "--max-time=3600"]
+    healthcheck:
+      test: ["CMD", "php", "artisan", "ops:service-check", "worker", "--queue=notifications"]
       interval: 60s
       timeout: 20s
       retries: 3

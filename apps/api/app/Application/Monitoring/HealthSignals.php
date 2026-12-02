@@ -16,16 +16,20 @@ use Illuminate\Support\Facades\DB;
  */
 final class HealthSignals
 {
-    public function __construct(private readonly RequestMetrics $requests) {}
+    public function __construct(
+        private readonly RequestMetrics $requests,
+        private readonly QueueBacklog $backlog,
+    ) {}
 
     /**
-     * @return array{window_minutes: int, requests: int, server_errors: int, slow: int, error_rate: float, slow_rate: float, stranded_orders: int, failed_jobs: int, queued_jobs: int}
+     * @return array{window_minutes: int, requests: int, server_errors: int, slow: int, error_rate: float, slow_rate: float, stranded_orders: int, failed_jobs: int, queued_jobs: int, queues: array<string, array{waiting: int|null, delayed: int|null, running: int|null, oldest_wait_seconds: int|null}>}
      */
     public function read(): array
     {
         $window = (int) config('monitoring.window_minutes');
         $traffic = $this->requests->window($window);
         $total = max($traffic['requests'], 1);
+        $queues = $this->backlog->read();
 
         return [
             'window_minutes' => $window,
@@ -34,7 +38,9 @@ final class HealthSignals
             'slow_rate' => round($traffic['slow'] / $total, 4),
             'stranded_orders' => $this->strandedOrders(),
             'failed_jobs' => (int) DB::table('failed_jobs')->where('failed_at', '>=', now()->subMinutes($window))->count(),
-            'queued_jobs' => $this->queuedJobs(),
+            // Every job waiting to run, on every queue (audit NF-068).
+            'queued_jobs' => array_sum(array_map(fn (array $q): int => (int) $q['waiting'], $queues)),
+            'queues' => $queues,
         ];
     }
 
@@ -64,14 +70,5 @@ final class HealthSignals
                     ->whereIn('status', [OrderStatus::Dispatched->value, OrderStatus::PickedUp->value])
                     ->whereHas('delivery', fn ($d) => $waiting($d)->where('created_at', '<=', $threshold))))
             ->count();
-    }
-
-    private function queuedJobs(): int
-    {
-        // Only the database queue can be counted this way; Redis queues are
-        // visible through Horizon or redis-cli instead.
-        return config('queue.default') === 'database'
-            ? (int) DB::table('jobs')->count()
-            : 0;
     }
 }

@@ -79,4 +79,8 @@ Schedule::command('payments:expire-stuck')->everyFiveMinutes()->withoutOverlappi
 // Heartbeats for the scheduler and worker health checks (audit NF-069).
 Schedule::call(fn () => Cache::put('ops:heartbeat:scheduler', now()->getTimestamp(), now()->addHour()))
     ->name('ops:heartbeat')->everyMinute()->withoutOverlapping(5);
-Schedule::job(new WorkerHeartbeat)->name('ops:worker-heartbeat')->everyMinute();
+// One per named queue, so each worker's check proves its own queues are
+// moving (audit NF-070).
+foreach ((array) config('queue.names', ['default']) as $queue) {
+    Schedule::job(new WorkerHeartbeat((string) $queue))->name("ops:worker-heartbeat:{$queue}")->everyMinute();
+}

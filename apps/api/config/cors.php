@@ -19,10 +19,20 @@ return [
 
     'allowed_methods' => ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
 
-    'allowed_origins' => array_values(array_filter(array_map(
-        'trim',
-        explode(',', (string) env('CORS_ALLOWED_ORIGINS', 'http://127.0.0.1:3001,http://127.0.0.1:3002,http://localhost:3001,http://localhost:3002')),
-    ))),
+    /*
+     * CORS_ALLOWED_ORIGINS when set. Otherwise the two portal addresses
+     * (OWNER_PORTAL_URL, ADMIN_PORTAL_URL, which the live deploy derives from
+     * its host names), plus the localhost spellings outside production
+     * (audit NF-078). A production server whose list still points at
+     * localhost refuses to start (AppServiceProvider).
+     */
+    'allowed_origins' => array_values(array_unique(array_filter(array_map(
+        fn (string $origin): string => rtrim(trim($origin), '/'),
+        explode(',', (string) env('CORS_ALLOWED_ORIGINS', implode(',', array_merge(
+            [(string) env('OWNER_PORTAL_URL', 'http://127.0.0.1:3001'), (string) env('ADMIN_PORTAL_URL', 'http://127.0.0.1:3002')],
+            env('APP_ENV', 'production') === 'production' ? [] : ['http://localhost:3001', 'http://localhost:3002'],
+        )))),
+    )))),
 
     'allowed_origins_patterns' => [],
 

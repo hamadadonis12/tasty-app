@@ -57,6 +57,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\NotPwnedVerifier;
@@ -186,11 +187,53 @@ class AppServiceProvider extends ServiceProvider
         // production server, even with --force: each drops every table.
         DB::prohibitDestructiveCommands($this->app->isProduction());
 
+        $this->refuseLocalOriginsInProduction();
         $this->limitQueryTime();
+        $this->routeJobsToTheirQueues();
         $this->configurePasswordRules();
         $this->invalidateCatalogueOnChange();
         $this->configureRateLimiting();
         $this->configureApiDocumentation();
+    }
+
+    /**
+     * A live server must not trust localhost (audit NF-078).
+     *
+     * The allowed browser origins and the cookie-session hosts fall back to
+     * the portal addresses, and on a laptop to localhost. A live server that
+     * ended up with a localhost entry would refuse every browser call from
+     * the real portals in ways that are hard to trace, so it stops at start-up
+     * with a message saying which setting to fix instead.
+     */
+    private function refuseLocalOriginsInProduction(): void
+    {
+        if (! $this->app->isProduction()) {
+            return;
+        }
+
+        $local = fn (string $entry): bool => (bool) preg_match('~^(https?://)?(localhost|127\.|\[?::1\]?)~i', trim($entry));
+
+        foreach (['cors.allowed_origins' => 'CORS_ALLOWED_ORIGINS (or OWNER_PORTAL_URL / ADMIN_PORTAL_URL)',
+            'sanctum.stateful' => 'SANCTUM_STATEFUL_DOMAINS (or OWNER_PORTAL_URL / ADMIN_PORTAL_URL)'] as $key => $setting) {
+            $entries = array_filter((array) config($key), fn ($e): bool => is_string($e) && trim($e) !== '');
+
+            if ($entries === [] || array_filter($entries, $local) !== []) {
+                throw new \RuntimeException("{$key} is empty or points at localhost on a production server. Set {$setting} to the real portal addresses.");
+            }
+        }
+    }
+
+    /**
+     * Each job on its own queue (audit NF-070); see config/queue.php.
+     */
+    private function routeJobsToTheirQueues(): void
+    {
+        /** @var array<class-string, string> $routes */
+        $routes = (array) config('queue.routes', []);
+
+        if ($routes !== []) {
+            Queue::route($routes);
+        }
     }
 
     /**

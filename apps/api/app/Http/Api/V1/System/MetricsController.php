@@ -44,10 +44,30 @@ final class MetricsController extends Controller
             "# HELP tastylife_failed_jobs Queued jobs that failed in the last {$w} minutes.",
             '# TYPE tastylife_failed_jobs gauge',
             "tastylife_failed_jobs {$s['failed_jobs']}",
-            '# HELP tastylife_queued_jobs Jobs waiting on the database queue.',
+            '# HELP tastylife_queued_jobs Jobs ready to run and waiting, on every queue.',
             '# TYPE tastylife_queued_jobs gauge',
             "tastylife_queued_jobs {$s['queued_jobs']}",
         ];
+
+        // Per queue (audit NF-068). A queue that could not be read is left
+        // out rather than reported as empty.
+        $perQueue = [
+            'tastylife_queue_waiting' => ['waiting', 'Jobs ready to run and waiting on this queue.'],
+            'tastylife_queue_delayed' => ['delayed', 'Jobs held back until later on this queue (retries, timed releases).'],
+            'tastylife_queue_running' => ['running', 'Jobs a worker has taken from this queue and not finished.'],
+            'tastylife_queue_oldest_wait_seconds' => ['oldest_wait_seconds', 'How long the oldest job ready to run on this queue has waited.'],
+        ];
+
+        foreach ($perQueue as $metric => [$field, $help]) {
+            $lines[] = "# HELP {$metric} {$help}";
+            $lines[] = "# TYPE {$metric} gauge";
+
+            foreach ($s['queues'] as $queue => $figures) {
+                if ($figures[$field] !== null) {
+                    $lines[] = sprintf('%s{queue="%s"} %d', $metric, preg_replace('/[^a-z0-9_.-]/i', '_', $queue), $figures[$field]);
+                }
+            }
+        }
 
         return response(implode("\n", $lines)."\n", 200, ['Content-Type' => 'text/plain; version=0.0.4']);
     }

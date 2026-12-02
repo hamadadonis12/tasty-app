@@ -1,5 +1,11 @@
 <?php
 
+use App\Jobs\DispatchReadyOrder;
+use App\Jobs\SendOtpSms;
+use App\Jobs\SendPasswordReset;
+use App\Jobs\SendPushNotification;
+use Illuminate\Contracts\Mail\Mailable;
+
 return [
 
     /*
@@ -124,6 +130,39 @@ return [
         'driver' => env('QUEUE_FAILED_DRIVER', 'database-uuids'),
         'database' => env('DB_CONNECTION', 'sqlite'),
         'table' => 'failed_jobs',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Named queues (audit NF-070)
+    |--------------------------------------------------------------------------
+    |
+    | Sign-in codes, driver offers and push messages used to wait in one line
+    | for one process, so a burst of slow pushes delayed the code a customer
+    | was staring at. Each kind of work now has its own queue, listed here in
+    | the order a worker serving several of them takes them:
+    |
+    |   dispatch       finding a driver for a ready order
+    |   sms            one-time sign-in and sign-up codes
+    |   notifications  push messages and emails (slow outside services)
+    |   default        everything else, and the worker heartbeat
+    |
+    | deploy/compose.yml runs one worker for dispatch and sms and another for
+    | notifications, so neither can hold the other up. Both also take
+    | "default". ops:monitor and the metrics endpoint report each queue.
+    |
+    */
+
+    'names' => ['dispatch', 'sms', 'notifications', 'default'],
+
+    // Which queue each job goes to, applied with Queue::route() at boot, so
+    // the job classes themselves do not need to know.
+    'routes' => [
+        DispatchReadyOrder::class => 'dispatch',
+        SendOtpSms::class => 'sms',
+        SendPushNotification::class => 'notifications',
+        SendPasswordReset::class => 'notifications',
+        Mailable::class => 'notifications',
     ],
 
 ];

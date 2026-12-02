@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Application\Monitoring\HealthSignals;
+use App\Jobs\WorkerHeartbeat;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -23,7 +24,15 @@ final class MonitorHealth extends Command
 {
     protected $signature = 'ops:monitor';
 
-    protected $description = 'Check error rate, slow responses, stranded orders and failed jobs; alert when over threshold';
+    protected $description = 'Check error rate, slow responses, stranded orders, failed jobs and queue backlog; alert when over threshold';
+
+    /** What the people waiting see, per queue, for the alert text. */
+    private const WHAT_WAITS = [
+        'dispatch' => 'Ready orders are not being offered to drivers.',
+        'sms' => 'Customers and drivers are not getting their sign-in codes.',
+        'notifications' => 'Push messages and emails are late.',
+        'default' => 'Background work is late.',
+    ];
 
     public function handle(HealthSignals $health): int
     {
@@ -60,11 +69,32 @@ final class MonitorHealth extends Command
             $alerts['backup'] = $backup;
         }
 
-        // The worker stopped handling jobs (audit NF-069).
-        $workerBeat = Cache::get('ops:heartbeat:worker');
+        // A worker stopped handling jobs (audits NF-069, NF-070): checked per
+        // queue, since each worker serves only some of them.
+        foreach (array_keys($signals['queues']) as $queue) {
+            $beat = Cache::get(WorkerHeartbeat::cacheKey($queue));
 
-        if (is_int($workerBeat) && $workerBeat < now()->getTimestamp() - 600) {
-            $alerts['worker'] = 'The queue worker has not handled a job for over 10 minutes. Dispatch, SMS and push are not going out.';
+            if (is_int($beat) && $beat < now()->getTimestamp() - 600) {
+                $alerts["worker:{$queue}"] = sprintf('No worker has taken a job from the %s queue for over 10 minutes. %s',
+                    $queue, self::WHAT_WAITS[$queue] ?? 'Its jobs are not running.');
+            }
+        }
+
+        // Work piling up on a queue, or waiting too long (audit NF-068).
+        foreach ($signals['queues'] as $queue => $figures) {
+            if ($figures['waiting'] === null) {
+                $alerts["queue:{$queue}"] = "The {$queue} queue could not be read. Is Redis running?";
+
+                continue;
+            }
+
+            $maxWait = (int) ($limits['queue_wait_seconds'][$queue] ?? 300);
+
+            if ($figures['waiting'] >= $limits['queue_waiting'] || $figures['oldest_wait_seconds'] > $maxWait) {
+                $alerts["queue:{$queue}"] = sprintf('%d job(s) waiting on the %s queue; the oldest has waited %d seconds (limit %d). %s',
+                    $figures['waiting'], $queue, $figures['oldest_wait_seconds'], $maxWait,
+                    self::WHAT_WAITS[$queue] ?? 'Its jobs are late.');
+            }
         }
 
         foreach ($alerts as $name => $message) {
