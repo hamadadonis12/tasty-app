@@ -71,6 +71,76 @@ const frenchStrings = <String, String>{
   'Check your connection and try again.':
       'Vérifiez votre connexion et réessayez.',
   'Try again': 'Réessayer',
+  '1 item':
+      '1 article',
+  'Map showing {places}':
+      'Carte montrant : {places}',
+  'Last update unavailable · reconnecting':
+      'Dernière mise à jour indisponible · reconnexion',
+  'Last update {time} · reconnecting':
+      'Dernière mise à jour {time} · reconnexion',
+  'Updated just now':
+      'Mis à jour à l\'instant',
+  'Updated {time}':
+      'Mis à jour {time}',
+  'Home @address':
+      'Domicile',
+  'EARLIER':
+      'PLUS ANCIENNES',
+  'TODAY':
+      'AUJOURD\'HUI',
+  'ABOUT':
+      'À PROPOS',
+  'ACCOUNT':
+      'COMPTE',
+  'NOTIFICATIONS':
+      'NOTIFICATIONS',
+  'PREFERENCES':
+      'PRÉFÉRENCES',
+  'Cart, 1 item':
+      'Panier, 1 article',
+  'Cart, {count} items':
+      'Panier, {count} articles',
+  'Spicy':
+      'Épicé',
+  'Healthy':
+      'Sain',
+  'Comfort':
+      'Réconfortant',
+  'Cheap':
+      'Petit prix',
+  'Cheap eats':
+      'Petits prix',
+  'Date night':
+      'Soirée en amoureux',
+  'Café':
+      'Café',
+  'Cafés':
+      'Cafés',
+  'Italian':
+      'Italien',
+  'Local DRC':
+      'Cuisine congolaise',
+  'Asian':
+      'Asiatique',
+  'Late night':
+      'Tard le soir',
+  'Late Night':
+      'Tard le soir',
+  'Burgers':
+      'Burgers',
+  'Shawarma':
+      'Shawarma',
+  'Congolese':
+      'Congolais',
+  'Pizza':
+      'Pizza',
+  'Desserts':
+      'Desserts',
+  'Salads':
+      'Salades',
+  'Crêpes':
+      'Crêpes',
   'Choose on the map':
       'Choisir sur la carte',
   'We are not in this area yet. Try another location, or check back soon.':

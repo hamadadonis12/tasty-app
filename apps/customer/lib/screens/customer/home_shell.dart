@@ -159,7 +159,9 @@ class _ActiveOrderBar extends StatelessWidget {
     final text = Theme.of(context).textTheme;
 
     final label = switch (order.status) {
-      'placed' => 'Sent to ${order.restaurant ?? 'the restaurant'}',
+      'placed' => order.restaurant == null
+          ? tr('Sent to the restaurant')
+          : tr('Sent to {name}', {'name': order.restaurant}),
       'accepted' || 'preparing' => tr('Your order is being prepared'),
       'ready' => tr('Ready, waiting for a driver'),
       'dispatched' => tr('A driver is collecting your order'),

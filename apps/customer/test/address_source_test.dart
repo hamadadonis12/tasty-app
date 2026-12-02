@@ -23,12 +23,14 @@ void main() {
       ));
       await tester.pump(const Duration(milliseconds: 300));
 
-      // The sheet now has two fields: the address line, then its label.
+      // The street line is the first field; directions for the driver follow.
       await tester.enterText(
         find.byType(TextField).first,
         '77 Avenue Kasa-Vubu',
       );
-      await tester.tap(find.text('Update & deliver here'));
+      await tester.scrollUntilVisible(find.byKey(const Key('address-confirm')), 200);
+      expect(find.text('Update & deliver here'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('address-confirm')));
       await tester.pump();
       await tester.pumpAndSettle();
     });

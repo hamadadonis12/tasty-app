@@ -82,7 +82,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               TastySpacing.marginPage,
             ),
             children: [
-              _SectionLabel('ACCOUNT'),
+              _SectionLabel(tr('ACCOUNT')),
               _Card([
                 _NavTile(
                   icon: Icons.person_outline,
@@ -91,7 +91,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onTap: () => _push(const EditProfileScreen()),
                 ),
               ]),
-              _SectionLabel('PREFERENCES'),
+              _SectionLabel(tr('PREFERENCES')),
               _Card([
                 _NavTile(
                   icon: Icons.language,
@@ -106,7 +106,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onTap: () => _push(const AppearanceSettingsScreen()),
                 ),
               ]),
-              _SectionLabel('NOTIFICATIONS'),
+              _SectionLabel(tr('NOTIFICATIONS')),
               _Card([
                 // Saved with the account, so they hold on every phone.
                 if (_notify != null) ...[
@@ -130,7 +130,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onTap: () => _push(const NotificationsScreen()),
                 ),
               ]),
-              _SectionLabel('ABOUT'),
+              _SectionLabel(tr('ABOUT')),
               _Card([
                 _NavTile(
                   icon: Icons.gavel,

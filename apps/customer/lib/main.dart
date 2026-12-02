@@ -11,6 +11,7 @@ import 'l10n/tr.dart';
 import 'state/app_state.dart';
 import 'state/basket_store.dart';
 import 'state/cart_controller.dart';
+import 'widgets/listenable_selector.dart';
 import 'screens/customer/home_shell.dart';
 import 'features/tracking/live_tracking_screen.dart';
 import 'screens/customer/splash_screen_1.dart';
@@ -123,11 +124,13 @@ class _CustomerAppState extends State<CustomerApp> {
 
   @override
   Widget build(BuildContext context) {
-    // Rebuild the whole app when the customer changes the theme preference in
-    // Appearance settings, so light/dark/system switches take effect live.
-    return ListenableBuilder(
+    // The app is rebuilt for a theme or language change only (audit CA-39).
+    // AppState also passes on every session change - a discovery answer, a
+    // location fix - and each of those used to rebuild everything.
+    return ListenableSelector<(ThemeMode, String)>(
       listenable: AppState.instance,
-      builder: (context, _) => MaterialApp(
+      select: () => (AppState.instance.themeMode, AppLocale.active),
+      builder: (context, _, _) => MaterialApp(
         title: 'TastyLife',
         navigatorKey: rootNavigatorKey,
         scaffoldMessengerKey: rootMessengerKey,

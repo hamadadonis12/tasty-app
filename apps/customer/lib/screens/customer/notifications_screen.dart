@@ -191,7 +191,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               horizontal: TastySpacing.marginPage,
             ),
             children: [
-              _SectionLabel('TODAY'),
+              _SectionLabel(tr('TODAY')),
               if (todayItems.isEmpty)
                 _EmptyNote(text: tr('No new notifications today.'))
               else
@@ -217,7 +217,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   ),
               ],
               if (earlierItems.isNotEmpty) ...[
-                _SectionLabel('EARLIER'),
+                _SectionLabel(tr('EARLIER')),
                 for (final n in earlierItems)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),

@@ -170,7 +170,7 @@ class _DeliveryAddressSetupScreenState extends State<DeliveryAddressSetupScreen>
     final ok = await AppState.instance.makeDefaultAddress(a.id);
     if (!mounted) return;
     _say(messenger, ok
-        ? tr('{label} is now your default address.', {'label': tr(a.displayLabel)})
+        ? tr('{label} is now your default address.', {'label': addressLabelText(a.label)})
         : tr('We could not save that change. Please try again.'));
   }
 
@@ -357,7 +357,7 @@ class _DeliveryAddressSetupScreenState extends State<DeliveryAddressSetupScreen>
                       for (final l in _labels)
                         ChoiceChip(
                           key: Key('address-label-$l'),
-                          label: Text(tr(l)),
+                          label: Text(addressLabelText(l)),
                           selected: _label == l,
                           onSelected: (_) {
                             HapticFeedback.selectionClick();
@@ -506,7 +506,7 @@ class _SavedAddressRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final label = tr(address.displayLabel);
+    final label = addressLabelText(address.label);
     return Semantics(
       selected: isSelected,
       button: true,

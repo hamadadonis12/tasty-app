@@ -309,7 +309,7 @@ class _IdleState extends StatelessWidget {
                             const SizedBox(width: 8),
                             Flexible(
                               child: Text(
-                                m.$2,
+                                tr(m.$2),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: text.titleSmall,

@@ -240,7 +240,7 @@ class AppState extends ChangeNotifier {
 
   List<SavedAddress> get addresses => List.unmodifiable(
         (_session?.addresses ?? const []).map(
-          (a) => SavedAddress(id: a.id, label: a.displayLabel, line: a.address, isDefault: a.isDefault),
+          (a) => SavedAddress(id: a.id, label: addressLabelText(a.label), line: a.address, isDefault: a.isDefault),
         ),
       );
 
@@ -257,14 +257,20 @@ class AppState extends ChangeNotifier {
 
     return SavedAddress(
       id: point.addressId ?? 'temporary',
-      label: point.label,
+      label: addressLabel,
       line: point.line,
     );
   }
 
   /// What the header shows. "Choose delivery location" is not a placeholder
   /// address - it is the action the customer still has to take.
-  String get addressLabel => deliveryPoint?.label ?? tr('Choose delivery location');
+  String get addressLabel {
+    final point = deliveryPoint;
+    if (point == null) return tr('Choose delivery location');
+    // A saved address carries the server's Home / Work / Other; shown in the
+    // customer's language (audit CA-33).
+    return point.isSaved ? addressLabelText(point.label) : point.label;
+  }
 
   String get addressLine => deliveryPoint?.line ?? '';
 

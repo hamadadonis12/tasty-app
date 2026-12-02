@@ -23,6 +23,7 @@ import '../../features/tracking/live_tracking_screen.dart';
 import '../../features/rewards/rewards_screen.dart';
 import 'restaurant_detail_screen.dart';
 import 'smart_search_screen.dart';
+import '../../widgets/listenable_selector.dart';
 import '../../l10n/tr.dart';
 
 /// `immersive_home_experience` from the Stitch reference.
@@ -233,10 +234,10 @@ class _CinematicHero extends StatelessWidget {
               Positioned(
                 top: 16,
                 right: 16,
-                child: ListenableBuilder(
+                child: ListenableSelector<bool>(
                   listenable: AppState.instance,
-                  builder: (context, _) =>
-                      AppState.instance.session?.activeOrder == null
+                  select: () => AppState.instance.session?.activeOrder == null,
+                  builder: (context, noOrder, _) => noOrder
                       ? const SizedBox.shrink()
                       : GestureDetector(
                           key: const Key('home-active-order-pill'),
@@ -288,15 +289,11 @@ class _CinematicHero extends StatelessWidget {
                   children: [
                     // The signed-in customer's own first name, from the
                     // session; a guest is greeted without one.
-                    ListenableBuilder(
+                    ListenableSelector<String>(
                       listenable: AppState.instance,
-                      builder: (context, _) => Text(
-                        homeGreeting(
-                          DateTime.now(),
-                          AppState.instance.isAuthenticated
-                              ? AppState.instance.firstName
-                              : '',
-                        ),
+                      select: () => AppState.instance.isAuthenticated ? AppState.instance.firstName : '',
+                      builder: (context, firstName, _) => Text(
+                        homeGreeting(DateTime.now(), firstName),
                         style: text.titleLarge?.copyWith(color: Colors.white),
                       ),
                     ),
@@ -424,7 +421,7 @@ class _PromoStories extends StatelessWidget {
           return GestureDetector(
             onTap: () {
               HapticFeedback.selectionClick();
-              onCategoryTap(p.label, p.tags);
+              onCategoryTap(tr(p.label), p.tags);
             },
             child: Column(
               children: [
@@ -461,7 +458,7 @@ class _PromoStories extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: TastySpacing.stackSm),
-                Text(p.label, style: text.labelMedium),
+                Text(tr(p.label), style: text.labelMedium),
               ],
             ),
           );
@@ -780,12 +777,11 @@ class _RestaurantWideCard extends StatelessWidget {
                     Positioned(
                       top: 8,
                       right: 8,
-                      child: ListenableBuilder(
+                      child: ListenableSelector<bool>(
                         listenable: CartController.instance,
-                        builder: (context, _) {
-                          final fav = CartController.instance.isFavorite(
-                            restaurant.id,
-                          );
+                        // Only this heart rebuilds, and only when it flips (audit CA-39).
+                        select: () => CartController.instance.isFavorite(restaurant.id),
+                        builder: (context, fav, _) {
                           return Material(
                             color: Colors.black.withValues(alpha: 0.35),
                             shape: const CircleBorder(),
@@ -1212,15 +1208,14 @@ class _RestaurantCard extends StatelessWidget {
                   Positioned(
                     top: 8,
                     right: 8,
-                    child: ListenableBuilder(
+                    child: ListenableSelector<bool>(
                       listenable: CartController.instance,
-                      builder: (context, _) {
+                      // Only this heart rebuilds, and only when it flips (audit CA-39).
+                      select: () => CartController.instance.isFavorite(restaurant.id),
+                      builder: (context, fav, _) {
                         // Keyed by the stable id, never the display name: the
                         // official names carry typographic apostrophes and a
                         // rename must not silently drop a favourite.
-                        final fav = CartController.instance.isFavorite(
-                          restaurant.id,
-                        );
                         return Material(
                           color: Colors.black.withValues(alpha: 0.35),
                           shape: const CircleBorder(),
