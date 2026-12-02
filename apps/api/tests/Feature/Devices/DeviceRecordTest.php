@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Devices;
 
+use App\Domain\Accounts\Permission;
 use App\Models\DeviceToken;
 use App\Models\Driver;
 use App\Models\User;
@@ -243,5 +244,32 @@ final class DeviceRecordTest extends TestCase
 
         $driver = Driver::factory()->create();
         $this->actingAs($driver->user)->postJson('/api/v1/devices', ['app' => 'driver'] + $this->phone())->assertCreated();
+    }
+
+    #[Test]
+    public function the_admin_sees_a_drivers_phones_but_never_their_tokens(): void
+    {
+        $driver = Driver::factory()->create();
+        DeviceToken::create([
+            'user_id' => $driver->user_id, 'app' => 'driver', 'install_id' => 'driver-phone-1', 'platform' => 'huawei',
+            'token' => 'secret-hms-token', 'push_service' => 'hms', 'model' => 'HUAWEI nova 11', 'os_version' => 'Android 12',
+            'app_version' => '1.0.0', 'registered_at_signup' => true, 'locale' => 'fr', 'last_seen_at' => now(),
+        ]);
+        $admin = User::factory()->create();
+        $admin->givePermissionTo(Permission::AdminDriverView->value);
+
+        $response = $this->actingAs($admin)->getJson("/api/v1/admin/drivers/{$driver->public_id}")->assertOk();
+
+        $this->assertSame([[
+            'platform' => 'huawei',
+            'model' => 'HUAWEI nova 11',
+            'os_version' => 'Android 12',
+            'app_version' => '1.0.0',
+            'push' => true,
+            'push_service' => 'hms',
+            'signed_up_on' => true,
+            'last_seen_at' => now()->toIso8601String(),
+        ]], $response->json('data.devices'));
+        $this->assertStringNotContainsString('secret-hms-token', $response->getContent());
     }
 }

@@ -77,10 +77,7 @@ void main() {
   // A push while the app is open (a new offer, a cancelled delivery): ask
   // the server now rather than at the next poll. The dashboard's own offer
   // alert then sounds. With the app closed, the phone shows the push itself.
-  void refreshNow() {
-    unawaited(session.handleRealtimeEvents(const {'push'}));
-    unawaited(session.refreshOffers());
-  }
+  void refreshNow() => unawaited(session.refreshFromPush());
 
   devices.notices.listen((_) => refreshNow());
   devices.opened.listen((_) => refreshNow());

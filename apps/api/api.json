@@ -6344,6 +6344,41 @@
                                                                         ]
                                                                     }
                                                                 },
+                                                                "devices": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "platform": {},
+                                                                            "model": {},
+                                                                            "os_version": {},
+                                                                            "app_version": {},
+                                                                            "push": {
+                                                                                "type": "boolean"
+                                                                            },
+                                                                            "push_service": {},
+                                                                            "signed_up_on": {
+                                                                                "type": "boolean"
+                                                                            },
+                                                                            "last_seen_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "platform",
+                                                                            "model",
+                                                                            "os_version",
+                                                                            "app_version",
+                                                                            "push",
+                                                                            "push_service",
+                                                                            "signed_up_on",
+                                                                            "last_seen_at"
+                                                                        ]
+                                                                    }
+                                                                },
                                                                 "documents": {
                                                                     "type": "array",
                                                                     "items": {
@@ -6395,6 +6430,7 @@
                                                                 "active_delivery",
                                                                 "vehicles",
                                                                 "kyc_history",
+                                                                "devices",
                                                                 "documents"
                                                             ]
                                                         },
@@ -6890,6 +6926,41 @@
                                                                         ]
                                                                     }
                                                                 },
+                                                                "devices": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "platform": {},
+                                                                            "model": {},
+                                                                            "os_version": {},
+                                                                            "app_version": {},
+                                                                            "push": {
+                                                                                "type": "boolean"
+                                                                            },
+                                                                            "push_service": {},
+                                                                            "signed_up_on": {
+                                                                                "type": "boolean"
+                                                                            },
+                                                                            "last_seen_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "platform",
+                                                                            "model",
+                                                                            "os_version",
+                                                                            "app_version",
+                                                                            "push",
+                                                                            "push_service",
+                                                                            "signed_up_on",
+                                                                            "last_seen_at"
+                                                                        ]
+                                                                    }
+                                                                },
                                                                 "documents": {
                                                                     "type": "array",
                                                                     "items": {
@@ -6941,6 +7012,7 @@
                                                                 "active_delivery",
                                                                 "vehicles",
                                                                 "kyc_history",
+                                                                "devices",
                                                                 "documents"
                                                             ]
                                                         },

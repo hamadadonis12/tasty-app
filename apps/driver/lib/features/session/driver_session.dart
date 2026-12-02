@@ -504,6 +504,13 @@ class DriverSession extends ChangeNotifier {
 
   // ----------------------------------------------------------------- offers --
 
+  /// A push arrived while the app is open (a new offer, a cancelled
+  /// delivery): ask the server now rather than at the next poll.
+  Future<void> refreshFromPush() async {
+    await _refreshAuthoritativeState();
+    await refreshOffers();
+  }
+
   Future<void> refreshOffers() async {
     final result = await _repository.offers();
 
