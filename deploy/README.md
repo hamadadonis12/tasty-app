@@ -3,15 +3,16 @@
 One Ubuntu VPS runs everything with Docker. Only Caddy is reachable from the
 internet (ports 80 and 443); it gets HTTPS certificates by itself.
 
-| Address | What |
+| Address (set in `deploy/.env`) | What |
 |---|---|
-| `https://admin.2-25-17-109.sslip.io` | TastyLife Admin |
-| `https://restaurant.2-25-17-109.sslip.io` | TastyLife Restaurant Portal |
-| `https://api.2-25-17-109.sslip.io` | Backend API (for the customer and driver apps) |
+| `https://$ADMIN_HOST` | TastyLife Admin |
+| `https://$RESTAURANT_HOST` | TastyLife Restaurant Portal |
+| `https://$API_HOST` | Backend API (for the customer and driver apps) |
 
-The `sslip.io` names are temporary and need no DNS. To move to a real domain,
-point three `A` records at `2.25.17.109`, change the three `*_HOST` lines in
-`deploy/.env` on the server, and run the update below.
+The real host names and the server's address are kept in the server's
+`deploy/.env` and the team's password manager, not in this repository. Point
+each name's DNS `A` record at the server, set the three `*_HOST` lines in
+`deploy/.env`, and run the update below.
 
 ## Files
 
