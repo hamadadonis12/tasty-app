@@ -14,6 +14,7 @@ use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Models\Delivery;
 use App\Models\DeliveryEvent;
+use App\Models\DispatchOffer;
 use App\Models\Driver;
 use App\Models\Order;
 use App\Models\User;
@@ -201,6 +202,22 @@ final class DeliveryStateMachine
                 ]);
             }
 
+            /*
+             * Not once the food has left the restaurant (audit NF-035).
+             *
+             * A new driver would be sent to collect food that is already in
+             * the first driver's bag, and the first driver would get nothing
+             * for the trip. Contact the driver, or cancel the order.
+             */
+            if ($from->hasCustomerOrder()) {
+                throw DomainException::of(ErrorCode::InvalidStageTransition, [
+                    'from' => $from->value,
+                    'to' => DeliveryStage::Reassigned->value,
+                    'allowed' => [],
+                    'hint' => __('The driver has already collected the food. Contact the driver, or cancel the order.'),
+                ]);
+            }
+
             $this->record($delivery, $from, DeliveryStage::Reassigned, 'admin', $actor->id, $reason);
             $this->events->deliveryStageChanged($delivery, $from->value, DeliveryStage::Reassigned->value);
 
@@ -217,6 +234,11 @@ final class DeliveryStateMachine
             ])->save();
 
             $previousDriver?->forceFill(['idle_since' => now()])->save();
+
+            // Anyone still being asked about the old delivery is released.
+            DispatchOffer::where('delivery_id', $delivery->id)
+                ->where('status', 'offered')
+                ->update(['status' => 'expired', 'responded_at' => now(), 'updated_at' => now()]);
 
             $replacement = Delivery::create([
                 'order_id' => $delivery->order_id,

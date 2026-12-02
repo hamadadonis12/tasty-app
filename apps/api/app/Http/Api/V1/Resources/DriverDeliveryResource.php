@@ -21,7 +21,8 @@ final class DriverDeliveryResource
     {
         $order = $delivery->order;
         $branch = $order->branch;
-        $address = $order->address;
+        // The copy taken at placement, not the live saved address (G-136).
+        $address = $order->dropoff();
         $stage = $delivery->stage;
 
         return [
@@ -56,10 +57,11 @@ final class DriverDeliveryResource
              */
             'dropoff' => $stage->hasCustomerOrder() ? [
                 'name' => $order->customer->name,
-                'address' => $address->address,
-                'instructions' => $address->instructions,
-                'lat' => $address->lat,
-                'lng' => $address->lng,
+                'address' => $address['address'],
+                'instructions' => $address['instructions'],
+                'landmark' => $address['landmark'],
+                'lat' => $address['lat'],
+                'lng' => $address['lng'],
                 /*
                  * A proxy number, never the customer's own.
                  *
@@ -70,7 +72,7 @@ final class DriverDeliveryResource
                 'phone' => self::maskedCustomerNumber($delivery),
                 'call' => self::callAvailability(),
             ] : [
-                'area' => $address->label ?? __('Customer address'),
+                'area' => $order->dropoffArea(),
                 'grid_distance' => $delivery->dropoff_grid_distance,
             ],
 

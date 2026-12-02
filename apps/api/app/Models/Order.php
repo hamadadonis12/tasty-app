@@ -94,4 +94,47 @@ class Order extends Model
     {
         return $this->hasMany(Delivery::class);
     }
+
+    /**
+     * Where this order goes: the copy taken when it was placed.
+     *
+     * Dispatch and the driver used to read the customer's live saved address,
+     * so editing it sent the driver somewhere new and deleting it broke
+     * dispatch and the driver's offer list (audit G-136). Orders from before
+     * the copy existed fall back to the saved address.
+     *
+     * @return array{address: ?string, commune: ?string, neighbourhood: ?string, instructions: ?string, landmark: ?string, lat: ?float, lng: ?float}
+     */
+    public function dropoff(): array
+    {
+        $snapshot = is_array($this->address_snapshot) ? $this->address_snapshot : [];
+        $live = $snapshot === [] ? $this->address : null;
+
+        $pick = fn (string $key) => $snapshot[$key] ?? $live?->{$key};
+
+        $lat = $pick('lat');
+        $lng = $pick('lng');
+
+        return [
+            'address' => $pick('address'),
+            'commune' => $pick('commune'),
+            'neighbourhood' => $pick('neighbourhood'),
+            'instructions' => $pick('instructions'),
+            'landmark' => $pick('landmark'),
+            'lat' => $lat === null ? null : (float) $lat,
+            'lng' => $lng === null ? null : (float) $lng,
+        ];
+    }
+
+    /**
+     * The part of town, for a driver who has not accepted yet (audit NF-103).
+     *
+     * "Home" or "Work" told a driver nothing about where the job is.
+     */
+    public function dropoffArea(): string
+    {
+        $dropoff = $this->dropoff();
+
+        return (string) ($dropoff['neighbourhood'] ?: ($dropoff['commune'] ?: __('Customer address')));
+    }
 }

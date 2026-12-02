@@ -476,6 +476,42 @@ final class DriverEndpointTest extends TestCase
         $this->assertSame($order->customer->name, $afterPickup['dropoff']['name']);
     }
 
+    #[Test]
+    public function the_driver_goes_where_the_order_was_placed_for_even_if_the_address_changes(): void
+    {
+        $order = $this->readyOrder();
+        $live = $order->address;
+
+        // The copy taken when the order was placed.
+        $order->forceFill(['address_snapshot' => [
+            'address' => 'Avenue du Commerce 12', 'commune' => 'Gombe', 'neighbourhood' => 'Centre-ville',
+            'instructions' => 'Blue gate', 'landmark' => null,
+            'lat' => (float) $live->lat, 'lng' => (float) $live->lng,
+        ]])->save();
+
+        // The customer then edits and deletes their saved address (audit G-136).
+        $live->forceFill(['address' => 'Somewhere else entirely'])->save();
+        $live->delete();
+
+        // Dispatch still works...
+        app(DispatchService::class)->dispatch($order->fresh());
+        $offer = DispatchOffer::where('driver_id', $this->driver->id)->firstOrFail();
+
+        // ...the offer names the part of town, not "Home" (audit NF-103)...
+        $offers = $this->asDriver()->getJson('/api/v1/driver/offers')->assertOk()->json('data');
+        $this->assertSame('Centre-ville', $offers[0]['dropoff']['area']);
+
+        $delivery = app(OfferAcceptance::class)->accept($offer, $this->driver);
+        foreach (['toRestaurant', 'atRestaurant', 'pickedUp'] as $stage) {
+            $this->asDriver()->postJson("/api/v1/driver/delivery/{$delivery->public_id}/advance", ['to_stage' => $stage])->assertOk();
+        }
+
+        // ...and the driver is sent to the address the order was placed for.
+        $dropoff = $this->asDriver()->getJson('/api/v1/driver/delivery/current')->json('data.delivery.dropoff');
+        $this->assertSame('Avenue du Commerce 12', $dropoff['address']);
+        $this->assertSame('Blue gate', $dropoff['instructions']);
+    }
+
     // --- Earnings -----------------------------------------------------------
 
     #[Test]

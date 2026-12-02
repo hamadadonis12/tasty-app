@@ -143,4 +143,9 @@ return [
      */
     'auto_dispatch' => (bool) env('DISPATCH_AUTO', true),
 
+    /*
+     * A ready order that no driver has taken after this many minutes is
+     * cancelled, and the customer is told why (audit G-134). 0 turns it off.
+     */
+    'starved_cancel_after_minutes' => (int) env('DISPATCH_STARVED_CANCEL_AFTER_MINUTES', 45),
 ];

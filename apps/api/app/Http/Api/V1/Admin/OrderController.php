@@ -49,7 +49,13 @@ final class OrderController extends Controller
         $request->validate(['per_page' => ['nullable', 'integer', 'min:1', 'max:100']]);
 
         $orders = Order::query()
-            ->where('status', OrderStatus::Ready->value)
+            /*
+             * Ready orders, and orders whose delivery was reassigned and that
+             * nobody has taken since (audit NF-034). A reassigned order stays
+             * dispatched or picked up, so a queue of ready orders alone lost
+             * exactly the ones an operator had just touched.
+             */
+            ->whereIn('status', [OrderStatus::Ready->value, OrderStatus::Dispatched->value, OrderStatus::PickedUp->value])
             /*
              * Waiting means one of two things: no delivery yet, or a delivery
              * nobody is being asked to take. The second used to be invisible
@@ -61,7 +67,7 @@ final class OrderController extends Controller
              * was cancelled is waiting again.
              */
             ->where(fn ($q) => $q
-                ->whereDoesntHave('delivery')
+                ->where(fn ($r) => $r->where('status', OrderStatus::Ready->value)->whereDoesntHave('delivery'))
                 ->orWhereHas('delivery', fn ($d) => $d
                     ->whereNull('driver_id')
                     ->whereDoesntHave('offers', fn ($o) => $o
@@ -101,14 +107,20 @@ final class OrderController extends Controller
             ->with('delivery')
             ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
 
-        if ($model->status !== OrderStatus::Ready) {
-            throw DomainException::of(ErrorCode::InvalidStageTransition, [
-                'hint' => "Only a ready order can be dispatched. This one is {$model->status->value}.",
-            ]);
-        }
-
         /** @var Delivery|null $current */
         $current = $model->delivery;
+
+        // A ready order, or one whose reassigned delivery nobody has taken
+        // (audit NF-034).
+        $reassignedAndWaiting = in_array($model->status, [OrderStatus::Dispatched, OrderStatus::PickedUp], true)
+            && $current !== null
+            && DispatchReadyOrder::isStarved($current);
+
+        if ($model->status !== OrderStatus::Ready && ! $reassignedAndWaiting) {
+            throw DomainException::of(ErrorCode::InvalidStageTransition, [
+                'hint' => __('Only a ready order can be dispatched. This one is :status.', ['status' => $model->status->value]),
+            ]);
+        }
 
         if ($current !== null && ! DispatchReadyOrder::isStarved($current)) {
             throw DomainException::of(ErrorCode::InvalidStageTransition, [
@@ -125,7 +137,19 @@ final class OrderController extends Controller
             $delivery = $this->dispatch->dispatch($model);
         }
 
-        $this->audit->record('order.dispatched', subject: $delivery, actor: $request->user());
+        /*
+         * Said as it is (audit N-07): "dispatched" used to come back, and be
+         * audited, even when no driver was asked - and the offer count
+         * included old expired and declined offers.
+         */
+        $live = $delivery->offers()->where('status', 'offered')->where('expires_at', '>', now())->count();
+
+        $this->audit->record(
+            $live > 0 ? 'order.dispatched' : 'order.dispatch_no_driver',
+            subject: $delivery,
+            actor: $request->user(),
+            after: ['drivers_asked' => $live],
+        );
 
         /** @var DeliveryStage $stage */
         $stage = $delivery->stage;
@@ -134,7 +158,11 @@ final class OrderController extends Controller
             'delivery_id' => $delivery->public_id,
             'stage' => $stage->value,
             'stage_label' => $stage->label(),
-            'offers' => $delivery->offers()->count(),
-        ], status: 201);
+            'offers' => $live,
+            'drivers_asked' => $live,
+            'message' => $live > 0
+                ? __('A driver is being asked to take this order.')
+                : __('No driver is available right now. The order keeps being offered automatically.'),
+        ], status: $live > 0 ? 201 : 202);
     }
 }

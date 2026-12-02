@@ -5,13 +5,17 @@ declare(strict_types=1);
 namespace App\Application\Drivers;
 
 use App\Application\Audit\AuditLogger;
+use App\Application\Deliveries\DeliveryStateMachine;
+use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Drivers\KycStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Models\DispatchOffer;
 use App\Models\Driver;
 use App\Models\DriverKycEvent;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Driver verification decisions.
@@ -71,6 +75,11 @@ final class KycService
              */
             if (! $to->permitsWork()) {
                 $driver->forceFill(['availability' => 'offline', 'idle_since' => null])->save();
+
+                // Nobody keeps being asked to deliver for us (audit NF-040).
+                DispatchOffer::where('driver_id', $driver->id)
+                    ->where('status', 'offered')
+                    ->update(['status' => 'expired', 'responded_at' => now(), 'updated_at' => now()]);
             }
 
             DriverKycEvent::create([
@@ -92,6 +101,41 @@ final class KycService
                 before: ['kyc_status' => $from->value],
                 after: ['kyc_status' => $to->value],
             );
+
+            /*
+             * The delivery they hold (audit NF-040).
+             *
+             * Before pickup it goes to another driver at once. Once they are
+             * carrying the food it cannot be taken back from here, so the
+             * decision stands but is loudly flagged for the admin to
+             * follow up by phone.
+             */
+            if (! $to->permitsWork()) {
+                $live = $driver->activeDelivery();
+
+                if ($live !== null) {
+                    /** @var DeliveryStage $stage */
+                    $stage = $live->stage;
+
+                    if ($stage->hasCustomerOrder()) {
+                        $this->audit->record(
+                            action: 'driver.suspended_with_food',
+                            subject: $live,
+                            actor: $actor,
+                            reason: $reason,
+                        );
+                        Log::warning('A driver lost approval while carrying an order.', [
+                            'driver_id' => $driver->id, 'delivery_id' => $live->id,
+                        ]);
+                    } else {
+                        app(DeliveryStateMachine::class)->reassign(
+                            $live,
+                            $actor,
+                            __('The driver is no longer approved: :reason', ['reason' => (string) $reason]),
+                        );
+                    }
+                }
+            }
 
             return $driver->fresh();
         });

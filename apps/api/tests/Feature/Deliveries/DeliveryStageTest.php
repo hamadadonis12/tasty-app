@@ -7,7 +7,9 @@ namespace Tests\Feature\Deliveries;
 use App\Application\Deliveries\DeliveryStateMachine;
 use App\Application\Dispatch\DispatchService;
 use App\Application\Dispatch\OfferAcceptance;
+use App\Application\Drivers\KycService;
 use App\Domain\Deliveries\DeliveryStage;
+use App\Domain\Drivers\KycStatus;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Models\AuditLog;
 use App\Models\Branch;
@@ -229,6 +231,55 @@ final class DeliveryStageTest extends TestCase
         $this->assertNotNull($offer);
         $this->assertSame($other->id, $offer->driver_id);
         $this->assertSame(0, $replacement->offers()->where('driver_id', $this->driver->id)->count());
+    }
+
+    #[Test]
+    public function a_delivery_cannot_be_reassigned_once_the_food_is_collected(): void
+    {
+        $admin = User::factory()->admin()->create();
+        foreach ([DeliveryStage::ToRestaurant, DeliveryStage::AtRestaurant, DeliveryStage::PickedUp] as $stage) {
+            $this->delivery = $this->stages->advance($this->delivery, $stage, $this->driver);
+        }
+
+        // Audit NF-035: a new driver would be sent for food already in the
+        // first driver's bag.
+        try {
+            $this->stages->reassign($this->delivery, $admin, 'Driver slow');
+            $this->fail('Reassigning after pickup should be refused.');
+        } catch (DomainException $e) {
+            $this->assertArrayHasKey('hint', $e->details);
+        }
+
+        $this->assertSame(DeliveryStage::PickedUp, $this->delivery->fresh()->stage);
+        $this->assertSame(1, Delivery::count());
+    }
+
+    #[Test]
+    public function suspending_a_driver_before_pickup_hands_their_delivery_to_someone_else(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        app(KycService::class)
+            ->decide($this->driver, KycStatus::Suspended, $admin, 'Documents forged');
+
+        // Audit NF-040: the delivery does not stay with them.
+        $this->assertSame(DeliveryStage::Reassigned, $this->delivery->fresh()->stage);
+        $this->assertSame(1, Delivery::where('stage', DeliveryStage::OfferPending->value)->count());
+    }
+
+    #[Test]
+    public function suspending_a_driver_who_is_carrying_food_is_flagged(): void
+    {
+        $admin = User::factory()->admin()->create();
+        foreach ([DeliveryStage::ToRestaurant, DeliveryStage::AtRestaurant, DeliveryStage::PickedUp] as $stage) {
+            $this->delivery = $this->stages->advance($this->delivery, $stage, $this->driver);
+        }
+
+        app(KycService::class)
+            ->decide($this->driver, KycStatus::Suspended, $admin, 'Complaint');
+
+        $this->assertSame(DeliveryStage::PickedUp, $this->delivery->fresh()->stage);
+        $this->assertSame(1, AuditLog::where('action', 'driver.suspended_with_food')->count());
     }
 
     #[Test]
