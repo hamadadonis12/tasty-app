@@ -26,11 +26,14 @@ final class DriverEarningsController extends Controller
 
         $driver = $this->driver($request);
 
-        $since = match ($validated['period'] ?? 'today') {
-            'week' => now()->startOfWeek(),
-            'month' => now()->startOfMonth(),
-            default => now()->startOfDay(),
-        };
+        // Days, weeks and months start at midnight in Kinshasa, not UTC
+        // (audit DA-13): "today" used to begin at 1 a.m. local time.
+        $local = now((string) config('app.business_timezone', 'Africa/Kinshasa'));
+        $since = (match ($validated['period'] ?? 'today') {
+            'week' => $local->copy()->startOfWeek(),
+            'month' => $local->copy()->startOfMonth(),
+            default => $local->copy()->startOfDay(),
+        })->utc();
 
         $entries = DriverEarning::where('driver_id', $driver->id)
             ->where('earned_at', '>=', $since)

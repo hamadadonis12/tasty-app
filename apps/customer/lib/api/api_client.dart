@@ -68,24 +68,29 @@ class ApiClient {
     final uri = Uri.parse('$baseUrl$path')
         .replace(queryParameters: query == null || query.isEmpty ? null : query);
 
-    final token = await _tokenStore.read();
-
-    final headers = <String, String>{
-      'Accept': 'application/json',
-      'Content-Type': 'application/json',
-      // The server's own messages - a refused code, a closed restaurant -
-      // come back in the language on screen.
-      'Accept-Language': AppLocale.active,
-      if (token != null) 'Authorization': 'Bearer $token',
-      'Idempotency-Key': ?idempotencyKey,
-    };
-
     try {
+      // Inside the error handling (audit CA-18): a secure-storage error used
+      // to escape and leave the screen spinning.
+      final token = await _tokenStore.read();
+
+      final headers = <String, String>{
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+        // The server's own messages - a refused code, a closed restaurant -
+        // come back in the language on screen.
+        'Accept-Language': AppLocale.active,
+        if (token != null) 'Authorization': 'Bearer $token',
+        'Idempotency-Key': ?idempotencyKey,
+      };
+
       final request = http.Request(method, uri)..headers.addAll(headers);
       request.body = body == null ? '' : jsonEncode(body);
 
-      final streamed = await _http.send(request).timeout(timeout);
-      final response = await http.Response.fromStream(streamed);
+      // The limit covers the whole answer, body included (audit CA-18).
+      final response = await _http
+          .send(request)
+          .then(http.Response.fromStream)
+          .timeout(timeout);
 
       return _decode(response);
     } on TimeoutException {

@@ -106,8 +106,46 @@ class CheckoutController extends ChangeNotifier {
   }
 
   /// Resolve the cart, then ask the server what it would cost.
-  Future<void> prepare() async {
+  Future<void>? _preparing;
+  DateTime? _quotedAt;
+
+  /// A price from the server in the last two minutes for this same cart:
+  /// Confirm uses it rather than asking again (audit CA-17). Placing the order
+  /// re-prices it on the server anyway, so nothing stale can be charged.
+  bool get hasFreshQuote =>
+      _stage == CheckoutStage.ready &&
+      _quotedAt != null &&
+      _quotedFor == _fingerprint() &&
+      DateTime.now().difference(_quotedAt!) < const Duration(minutes: 2);
+
+  String? _quotedFor;
+
+  /// What the price was for: the basket and where it goes.
+  String _fingerprint() {
+    final point = _session.deliveryPoint;
+    return [
+      _cart.branchId,
+      _cart.items.length,
+      _cart.subtotal.toStringAsFixed(2),
+      point?.addressId,
+      point?.lat,
+      point?.lng,
+    ].join('|');
+  }
+
+  /// Price the cart. A call while one is running waits for that one rather
+  /// than starting a second (audit CA-17).
+  Future<void> prepare() {
+    final running = _preparing;
+    if (running != null) return running;
+    final tracked = _prepareOnce().whenComplete(() => _preparing = null);
+    _preparing = tracked;
+    return tracked;
+  }
+
+  Future<void> _prepareOnce() async {
     if (_stage == CheckoutStage.placing) return;
+    _quotedAt = null;
 
     _stage = CheckoutStage.preparing;
     _failure = null;
@@ -140,6 +178,13 @@ class CheckoutController extends ChangeNotifier {
     // branch still reaches the address the customer has chosen.
     if (_session.restaurants.isEmpty) await _session.refreshDiscovery();
 
+    // No list because the network failed is not "does not deliver here"
+    // (audit CA-16): say what actually went wrong.
+    final discoveryFailure = _session.discoveryFailure;
+    if (_session.restaurants.isEmpty && discoveryFailure != null) {
+      return _fail(discoveryFailure);
+    }
+
     ServiceableRestaurant? branch;
 
     for (final candidate in _session.restaurants) {
@@ -150,8 +195,10 @@ class CheckoutController extends ChangeNotifier {
       return _fail(
         ApiFailure(
           code: ApiErrorCode.outsideDeliveryArea,
-          message: '${_cart.restaurantName ?? 'This restaurant'} does not deliver to '
-              '${point.label}.',
+          message: tr('{restaurant} does not deliver to {place}.', {
+            'restaurant': _cart.restaurantName ?? tr('This restaurant'),
+            'place': point.label,
+          }),
         ),
       );
     }
@@ -176,7 +223,7 @@ class CheckoutController extends ChangeNotifier {
       return _fail(
         ApiFailure(
           code: ApiErrorCode.itemUnavailable,
-          message: '${_unresolved ?? 'An item'} is no longer on this menu.',
+          message: tr('{item} is no longer on this menu.', {'item': _unresolved ?? tr('An item')}),
         ),
       );
     }
@@ -192,6 +239,8 @@ class CheckoutController extends ChangeNotifier {
     result.fold(
       (quote) {
         _quote = quote;
+        _quotedAt = DateTime.now();
+        _quotedFor = _fingerprint();
         _stage = quote.orderable ? CheckoutStage.ready : CheckoutStage.needsReview;
         _rekeyIfChanged(branch!.branchId, lines, point);
         notifyListeners();
@@ -248,7 +297,7 @@ class CheckoutController extends ChangeNotifier {
       return _failAndReturn(
         ApiFailure(
           code: ApiErrorCode.itemUnavailable,
-          message: '${_unresolved ?? 'An item'} is no longer on this menu.',
+          message: tr('{item} is no longer on this menu.', {'item': _unresolved ?? tr('An item')}),
         ),
       );
     }

@@ -598,6 +598,9 @@ const frenchStrings = <String, String>{
   'From {restaurant}': 'Chez {restaurant}',
   '{restaurant} is not delivering to you right now.': '{restaurant} ne livre pas chez vous pour le moment.',
   'This restaurant': 'Ce restaurant',
+  '{restaurant} does not deliver to {place}.': '{restaurant} ne livre pas à {place}.',
+  '{item} is no longer on this menu.': '{item} n\'est plus sur ce menu.',
+  'An item': 'Un article',
   '{count} items': '{count} articles',
   'Your data':
       'Vos données',

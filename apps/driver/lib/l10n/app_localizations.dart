@@ -939,6 +939,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Choose from photos'**
   String get chooseFromPhotos;
+
+  /// Delivery {reference} was cancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery {reference} was cancelled.'**
+  String deliveryCancelled(String reference);
+
+  /// Delivery {reference} was given to another driver.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery {reference} was given to another driver.'**
+  String deliveryReassigned(String reference);
+
+  /// Reason: {reason}
+  ///
+  /// In en, this message translates to:
+  /// **'Reason: {reason}'**
+  String endedReason(String reason);
+
+  /// You have the food. Keep it safe and call operations for what to do with it.
+  ///
+  /// In en, this message translates to:
+  /// **'You have the food. Keep it safe and call operations for what to do with it.'**
+  String get endedWithFood;
+
+  /// Understood
+  ///
+  /// In en, this message translates to:
+  /// **'Understood'**
+  String get understood;
+
+  /// This month
+  ///
+  /// In en, this message translates to:
+  /// **'This month'**
+  String get thisMonth;
+
+  /// Earnings could not be loaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Earnings could not be loaded.'**
+  String get earningsLoadFailed;
+
+  /// Pull down to try again.
+  ///
+  /// In en, this message translates to:
+  /// **'Pull down to try again.'**
+  String get pullToRetry;
+
+  /// Your location is needed to go online. Turn it on, then try again.
+  ///
+  /// In en, this message translates to:
+  /// **'Your location is needed to go online. Turn it on, then try again.'**
+  String get locationNeededToGoOnline;
+
+  /// Open settings
+  ///
+  /// In en, this message translates to:
+  /// **'Open settings'**
+  String get openSettings;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

@@ -59,6 +59,11 @@ abstract class LocationService {
   /// Positions as the driver moves, including while another app (Google
   /// Maps) is on screen (audit DA-07). Empty where it is not supported.
   Stream<DriverPosition> watch() => const Stream.empty();
+
+  /// Open the phone's settings for location (audit DA-14): the app's own
+  /// page when permission was refused for good, the location switch when it
+  /// is turned off. False when the phone could not open them.
+  Future<bool> openSettings(LocationAvailability availability) async => false;
 }
 
 class GeolocatorLocationService extends LocationService {
@@ -100,16 +105,26 @@ class GeolocatorLocationService extends LocationService {
       );
     }
 
-    final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    /*
+     * Inside error handling (audit DA-14): a platform error from these
+     * checks used to escape and leave the screen without an answer.
+     */
+    final bool serviceEnabled;
+    LocationPermission permission;
+    try {
+      serviceEnabled = await Geolocator.isLocationServiceEnabled();
 
-    if (!serviceEnabled) {
-      return _fallbackOr(LocationAvailability.serviceDisabled);
-    }
+      if (!serviceEnabled) {
+        return _fallbackOr(LocationAvailability.serviceDisabled);
+      }
 
-    var permission = await Geolocator.checkPermission();
+      permission = await Geolocator.checkPermission();
 
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+    } catch (_) {
+      return _fallbackOr(LocationAvailability.unavailable);
     }
 
     if (permission == LocationPermission.deniedForever) {
@@ -147,6 +162,17 @@ class GeolocatorLocationService extends LocationService {
   /// location is not working, rather than being shown a position that was
   /// invented for them. That distinction is the whole reason this is a
   /// build-time flag and not a setting.
+  @override
+  Future<bool> openSettings(LocationAvailability availability) async {
+    try {
+      return availability == LocationAvailability.serviceDisabled
+          ? await Geolocator.openLocationSettings()
+          : await Geolocator.openAppSettings();
+    } catch (_) {
+      return false;
+    }
+  }
+
   @override
   Stream<DriverPosition> watch() {
     if (config.allowsSimulatedLocation) return const Stream.empty();

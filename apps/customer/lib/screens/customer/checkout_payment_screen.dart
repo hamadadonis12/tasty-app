@@ -101,7 +101,21 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
   /// before it - browsing, choosing a location, building a cart, customising
   /// an item - happens as a guest, because an order is the first thing that
   /// actually has to go somewhere and be paid for.
+  /// Never leaves the button spinning (audit CA-18): anything unexpected
+  /// ends the wait with a message the customer can act on.
   Future<void> _confirmOrder() async {
+    try {
+      await _confirmOrderSteps();
+    } catch (_) {
+      if (!mounted || !_placing) return;
+      setState(() {
+        _placing = false;
+        _placeError = tr('We could not place your order. Check your connection and tap Confirm Order to try again.');
+      });
+    }
+  }
+
+  Future<void> _confirmOrderSteps() async {
     if (_placing) return;
 
     final session = CustomerServices.instance.session;
@@ -130,8 +144,10 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
     // delivery_instructions); empty keeps the saved address's own note.
     _checkout.setDeliveryInstructions(_instructionsCtrl.text);
 
-    // Priced by the server, inside the transaction that will write the order.
-    await _checkout.prepare();
+    // Priced on opening; asked again only when that price is old or the
+    // basket changed (audit CA-17). The order itself is priced again by the
+    // server inside the transaction that writes it.
+    if (!_checkout.hasFreshQuote) await _checkout.prepare();
 
     if (!mounted) return;
 

@@ -7158,12 +7158,49 @@
                                                                 },
                                                                 "delivery": {
                                                                     "type": "null"
+                                                                },
+                                                                "ended": {
+                                                                    "type": [
+                                                                        "object",
+                                                                        "null"
+                                                                    ],
+                                                                    "properties": {
+                                                                        "id": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "outcome": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "reason": {},
+                                                                        "order_reference": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "had_food": {
+                                                                            "type": "boolean",
+                                                                            "description": "Collected and not handed over: the app tells the driver what to\ndo with the food."
+                                                                        },
+                                                                        "ended_at": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "id",
+                                                                        "outcome",
+                                                                        "reason",
+                                                                        "order_reference",
+                                                                        "had_food",
+                                                                        "ended_at"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
                                                                 "stage",
                                                                 "stage_label",
-                                                                "delivery"
+                                                                "delivery",
+                                                                "ended"
                                                             ]
                                                         }
                                                     ]

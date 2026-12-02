@@ -59,6 +59,7 @@ class _EarningsScreenState extends State<EarningsScreen> {
                 segments: [
                   ButtonSegment(value: 'today', label: Text(l.today)),
                   ButtonSegment(value: 'week', label: Text(l.thisWeek)),
+                  ButtonSegment(value: 'month', label: Text(l.thisMonth)),
                 ],
                 selected: {_period},
                 onSelectionChanged: (selection) {
@@ -68,6 +69,14 @@ class _EarningsScreenState extends State<EarningsScreen> {
               ),
               const SizedBox(height: 20),
 
+              if (session.earningsFailed)
+                DriverPlaceholder(
+                  key: const Key('earnings-failed'),
+                  icon: Icons.cloud_off_outlined,
+                  title: l.earningsLoadFailed,
+                  body: l.pullToRetry,
+                )
+              else
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(20),

@@ -100,7 +100,7 @@ class _HandoverSheetState extends State<HandoverSheet> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final delivery = widget.session.delivery;
-    final attemptsRemaining = delivery?.handover.attemptsRemaining;
+    final attemptsRemaining = widget.session.handoverAttemptsRemaining;
     final locked = delivery?.handover.locked ?? false;
 
     return Padding(

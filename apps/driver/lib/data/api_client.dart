@@ -64,8 +64,11 @@ class ApiClient {
         ..fields.addAll(fields)
         ..files.add(http.MultipartFile.fromBytes(fileField, bytes, filename: filename));
 
-      final streamed = await _http.send(request).timeout(const Duration(seconds: 60));
-      return _decode(await http.Response.fromStream(streamed));
+      final response = await _http
+          .send(request)
+          .then(http.Response.fromStream)
+          .timeout(const Duration(seconds: 60));
+      return _decode(response);
     } on TimeoutException {
       return Failure(
         ApiFailure(code: ApiErrorCode.network, message: LocaleController.strings().networkTimeout),
@@ -105,8 +108,12 @@ class ApiClient {
 
       request.body = body == null ? '' : jsonEncode(body);
 
-      final streamed = await _http.send(request).timeout(timeout);
-      final response = await http.Response.fromStream(streamed);
+      // The limit covers the whole answer, body included (audit NF-112): on
+      // 2G a download that stalled after the headers left a button spinning.
+      final response = await _http
+          .send(request)
+          .then(http.Response.fromStream)
+          .timeout(timeout);
 
       return _decode(response);
     } on TimeoutException {

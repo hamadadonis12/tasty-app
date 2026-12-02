@@ -96,6 +96,37 @@ class DriverSession extends ChangeNotifier {
 
   ActiveDelivery? get delivery => _activity?.delivery;
 
+  final Set<String> _seenEnded = {};
+
+  ({String deliveryId, int left})? _attemptsLeft;
+
+  /// Tries left for the handover code: the latest the server said, from a
+  /// refused code if that is newer than the delivery as last loaded.
+  int? get handoverAttemptsRemaining {
+    final current = delivery;
+    if (current == null) return null;
+    final latest = _attemptsLeft;
+    if (latest != null && latest.deliveryId == current.id) {
+      return latest.left < current.handover.attemptsRemaining ? latest.left : current.handover.attemptsRemaining;
+    }
+    return current.handover.attemptsRemaining;
+  }
+
+  /// A delivery taken away recently, until the driver closes the notice
+  /// (audit DA-08).
+  EndedDelivery? get endedNotice {
+    final ended = _activity?.ended;
+    if (ended == null || _seenEnded.contains(ended.id)) return null;
+    return ended;
+  }
+
+  void dismissEnded() {
+    final ended = _activity?.ended;
+    if (ended == null) return;
+    _seenEnded.add(ended.id);
+    notifyListeners();
+  }
+
   /// The stage to render. Always the server's, never a guess.
   DeliveryStage get stage => _activity?.stage ?? DeliveryStage.offline;
 
@@ -329,6 +360,17 @@ class DriverSession extends ChangeNotifier {
       // moment they are marked available rather than a poll later.
       if (online) await _captureLocation();
 
+      /*
+       * No position, no going online (audit DA-14). The driver used to show
+       * as online and simply never be sent an order. The card below says why
+       * and how to fix it.
+       */
+      if (online && _location?.position == null && (_profile?.location?.isFresh != true)) {
+        _banner = LocaleController.strings().locationNeededToGoOnline;
+        notifyListeners();
+        return false;
+      }
+
       final result = await _repository.setAvailability(online: online);
 
       await result.fold((profile) async {
@@ -344,6 +386,13 @@ class DriverSession extends ChangeNotifier {
 
       return true;
     });
+  }
+
+  /// Open the phone's location settings when the app cannot fix it itself.
+  Future<bool> openLocationSettings() async {
+    final availability = _location?.availability;
+    if (availability == null) return false;
+    return _locationService.openSettings(availability);
   }
 
   /// Read the device position and report it.
@@ -383,10 +432,12 @@ class DriverSession extends ChangeNotifier {
   StreamSubscription<DriverPosition>? _positionStream;
   DateTime? _lastReported;
 
-  /// Sends a moving position, at most every 20 seconds.
+  /// Sends a moving position: every 10 seconds on a delivery, so the
+  /// customer's map moves smoothly (audit NF-107), and every 30 while waiting.
   Future<void> _onMoved(DriverPosition position) async {
     final now = _clock();
-    if (_lastReported != null && now.difference(_lastReported!) < const Duration(seconds: 20)) return;
+    final gap = delivery != null ? const Duration(seconds: 10) : const Duration(seconds: 30);
+    if (_lastReported != null && now.difference(_lastReported!) < gap) return;
     if (_authState != AuthState.signedIn || !isOnline) return;
 
     _lastReported = now;
@@ -396,7 +447,11 @@ class DriverSession extends ChangeNotifier {
       lng: position.lng,
       accuracyMetres: position.accuracyMetres,
     );
-    if (result.isSuccess) notifyListeners();
+    result.fold((status) {
+      final profile = _profile;
+      if (profile != null) _profile = profile.withLocation(status);
+      notifyListeners();
+    }, (_) {});
   }
 
   Future<void> _captureLocation() async {
@@ -412,9 +467,13 @@ class DriverSession extends ChangeNotifier {
       accuracyMetres: position.accuracyMetres,
     );
 
-    // The server's view of freshness is what dispatch uses, so the profile is
-    // re-read rather than assumed fresh because we just sent something.
-    if (result.isSuccess) await _refreshProfile();
+    // The server's view of freshness is what dispatch uses. Its answer to
+    // the report carries it, so no second request is made each time
+    // (audit NF-107).
+    result.fold((status) {
+      final profile = _profile;
+      if (profile != null) _profile = profile.withLocation(status);
+    }, (_) {});
   }
 
   // ----------------------------------------------------------------- offers --
@@ -503,6 +562,7 @@ class DriverSession extends ChangeNotifier {
 
       return result.fold(
         (updated) async {
+          _activityWrites++;
           _activity = DriverActivity(
             stage: updated.stage,
             stageLabel: updated.stageLabel,
@@ -551,6 +611,7 @@ class DriverSession extends ChangeNotifier {
 
       return result.fold(
         (completed) async {
+          _activityWrites++;
           _activity = DriverActivity(
             stage: completed.stage,
             stageLabel: completed.stageLabel,
@@ -564,6 +625,13 @@ class DriverSession extends ChangeNotifier {
           return true;
         },
         (failure) async {
+          // The server says how many tries are left with every wrong code
+          // (audit DA-11); the sheet used to keep showing the old number.
+          final left = failure.details['attempts_remaining'];
+          if (left is int) {
+            _attemptsLeft = (deliveryId: current.id, left: left);
+          }
+
           _fail(failure);
 
           if (failure.code == ApiErrorCode.handoverLocked) {
@@ -578,9 +646,22 @@ class DriverSession extends ChangeNotifier {
 
   // --------------------------------------------------------------- earnings --
 
+  bool _earningsFailed = false;
+
+  /// The last earnings load failed: the screen says so instead of showing
+  /// "0 CDF", which read as having earned nothing (audit DA-13).
+  bool get earningsFailed => _earningsFailed;
+
   Future<void> refreshEarnings({String period = 'today'}) async {
     final result = await _repository.earnings(period: period);
-    result.fold((summary) => _earnings = summary, (f) => _fail(f, silent: true));
+    result.fold((summary) {
+      _earnings = summary;
+      _earningsFailed = false;
+    }, (f) {
+      _earnings = null;
+      _earningsFailed = true;
+      _fail(f, silent: true);
+    });
     notifyListeners();
   }
 
@@ -615,15 +696,51 @@ class DriverSession extends ChangeNotifier {
 
   // --------------------------------------------------------------- realtime --
 
+  Future<void>? _refreshing;
+  int _activityWrites = 0;
+  bool _refreshAgain = false;
+
   /// Refetch everything the server owns.
   ///
   /// Called on sign-in, after any action the server refused, and on reconnect.
   /// Events say *that* something changed; this is what finds out what it is.
-  Future<void> _refreshAuthoritativeState() async {
+  ///
+  /// One at a time (audit NF-111): overlapping refreshes let a slow, older
+  /// answer overwrite a newer one - flipping back to the home screen just
+  /// after Accept. A request made while one runs queues exactly one more.
+  Future<void> _refreshAuthoritativeState() {
+    final running = _refreshing;
+    if (running != null) {
+      _refreshAgain = true;
+      return running;
+    }
+
+    final run = () async {
+      do {
+        _refreshAgain = false;
+        await _refreshOnce();
+      } while (_refreshAgain);
+    }();
+
+    final tracked = run.whenComplete(() => _refreshing = null);
+    _refreshing = tracked;
+    return tracked;
+  }
+
+  Future<void> _refreshOnce() async {
     await _refreshProfile();
 
+    final before = _activityWrites;
     final activity = await _repository.currentActivity();
-    activity.fold((value) => _activity = value, (f) => _fail(f, silent: true));
+    activity.fold((value) {
+      // An action answered while this was in flight is newer than this
+      // answer; the queued refresh will fetch the state after it.
+      if (_activityWrites == before) {
+        _activity = value;
+      } else {
+        _refreshAgain = true;
+      }
+    }, (f) => _fail(f, silent: true));
 
     // Offers only matter when there is nothing in progress.
     if (delivery == null) {
@@ -752,6 +869,7 @@ class DriverSession extends ChangeNotifier {
     _positionStream = null;
     _authState = state;
     _profile = null;
+    _activityWrites++;
     _activity = null;
     _offers = const [];
     _earnings = null;

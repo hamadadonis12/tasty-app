@@ -130,6 +130,19 @@ class DriverProfile {
   final DriverVehicle? vehicle;
   final DriverLocationStatus? location;
 
+  /// The same profile with the freshness the server just reported.
+  DriverProfile withLocation(DriverLocationStatus status) => DriverProfile(
+    id: id,
+    name: name,
+    kycStatus: kycStatus,
+    kycMessage: kycMessage,
+    isOnline: isOnline,
+    hasActiveDelivery: hasActiveDelivery,
+    phone: phone,
+    vehicle: vehicle,
+    location: status,
+  );
+
   factory DriverProfile.fromJson(Map<String, dynamic> json) {
     final kyc = json['kyc'] as Map<String, dynamic>? ?? const {};
 

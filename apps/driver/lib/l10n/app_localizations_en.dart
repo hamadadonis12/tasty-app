@@ -470,4 +470,40 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chooseFromPhotos => 'Choose from photos';
+
+  @override
+  String deliveryCancelled(String reference) {
+    return 'Delivery $reference was cancelled.';
+  }
+
+  @override
+  String deliveryReassigned(String reference) {
+    return 'Delivery $reference was given to another driver.';
+  }
+
+  @override
+  String endedReason(String reason) {
+    return 'Reason: $reason';
+  }
+
+  @override
+  String get endedWithFood => 'You have the food. Keep it safe and call operations for what to do with it.';
+
+  @override
+  String get understood => 'Understood';
+
+  @override
+  String get thisMonth => 'This month';
+
+  @override
+  String get earningsLoadFailed => 'Earnings could not be loaded.';
+
+  @override
+  String get pullToRetry => 'Pull down to try again.';
+
+  @override
+  String get locationNeededToGoOnline => 'Your location is needed to go online. Turn it on, then try again.';
+
+  @override
+  String get openSettings => 'Open settings';
 }

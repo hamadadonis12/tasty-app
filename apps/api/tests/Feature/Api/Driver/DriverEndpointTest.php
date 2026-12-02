@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Api\Driver;
 
+use App\Application\Deliveries\DeliveryStateMachine;
 use App\Application\Dispatch\DispatchService;
 use App\Application\Dispatch\OfferAcceptance;
 use App\Domain\Deliveries\DeliveryStage;
@@ -21,6 +22,7 @@ use App\Models\OrderItem;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use PHPUnit\Framework\Attributes\Test;
@@ -631,6 +633,44 @@ final class DriverEndpointTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.0.id', $delivery->public_id)
             ->assertJsonPath('data.0.help_reason', 'Customer cannot find the code');
+    }
+
+    #[Test]
+    public function today_starts_at_midnight_in_kinshasa(): void
+    {
+        // Audit DA-13. 23:30 UTC is already the next day in Kinshasa (UTC+1).
+        Carbon::setTestNow(Carbon::parse('2026-09-21 23:30:00', 'UTC'));
+
+        $this->asDriver()->getJson('/api/v1/driver/earnings?period=today')
+            ->assertOk()
+            ->assertJsonPath('data.since', '2026-09-21T23:00:00+00:00');
+
+        $this->asDriver()->getJson('/api/v1/driver/earnings?period=month')
+            ->assertOk()
+            ->assertJsonPath('data.since', '2026-08-31T23:00:00+00:00');
+
+        Carbon::setTestNow();
+    }
+
+    #[Test]
+    public function a_driver_is_told_why_a_delivery_was_taken_away(): void
+    {
+        // Audit DA-08: the app used to go silently back to the home screen.
+        $delivery = $this->assignedDelivery();
+        $delivery->forceFill(['picked_up_at' => now()])->save();
+
+        app(DeliveryStateMachine::class)->cancel($delivery->fresh(), User::factory()->admin()->create(), 'Customer unreachable, return the food');
+
+        $this->asDriver()->getJson('/api/v1/driver/delivery/current')
+            ->assertOk()
+            ->assertJsonPath('data.delivery', null)
+            ->assertJsonPath('data.ended.outcome', 'cancelled')
+            ->assertJsonPath('data.ended.reason', 'Customer unreachable, return the food')
+            ->assertJsonPath('data.ended.had_food', true);
+
+        // Not for ever: after a quarter of an hour it is no longer news.
+        $this->travel(16)->minutes();
+        $this->asDriver()->getJson('/api/v1/driver/delivery/current')->assertJsonPath('data.ended', null);
     }
 
     private function assignedDelivery(): Delivery

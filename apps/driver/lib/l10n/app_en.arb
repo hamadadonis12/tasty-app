@@ -608,5 +608,60 @@
   "chooseFromPhotos": "Choose from photos",
   "@chooseFromPhotos": {
     "description": "Choose from photos"
+  },
+  "deliveryCancelled": "Delivery {reference} was cancelled.",
+  "@deliveryCancelled": {
+    "description": "Delivery {reference} was cancelled.",
+    "placeholders": {
+      "reference": {
+        "type": "String"
+      }
+    }
+  },
+  "deliveryReassigned": "Delivery {reference} was given to another driver.",
+  "@deliveryReassigned": {
+    "description": "Delivery {reference} was given to another driver.",
+    "placeholders": {
+      "reference": {
+        "type": "String"
+      }
+    }
+  },
+  "endedReason": "Reason: {reason}",
+  "@endedReason": {
+    "description": "Reason: {reason}",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "endedWithFood": "You have the food. Keep it safe and call operations for what to do with it.",
+  "@endedWithFood": {
+    "description": "You have the food. Keep it safe and call operations for what to do with it."
+  },
+  "understood": "Understood",
+  "@understood": {
+    "description": "Understood"
+  },
+  "thisMonth": "This month",
+  "@thisMonth": {
+    "description": "This month"
+  },
+  "earningsLoadFailed": "Earnings could not be loaded.",
+  "@earningsLoadFailed": {
+    "description": "Earnings could not be loaded."
+  },
+  "pullToRetry": "Pull down to try again.",
+  "@pullToRetry": {
+    "description": "Pull down to try again."
+  },
+  "locationNeededToGoOnline": "Your location is needed to go online. Turn it on, then try again.",
+  "@locationNeededToGoOnline": {
+    "description": "Your location is needed to go online. Turn it on, then try again."
+  },
+  "openSettings": "Open settings",
+  "@openSettings": {
+    "description": "Open settings"
   }
 }

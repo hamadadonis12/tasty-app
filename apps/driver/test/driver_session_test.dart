@@ -712,6 +712,8 @@ void main() {
         expect(ok, isFalse);
         expect(session.banner, 'That code is not correct.');
         expect(session.lastFailure?.attemptsRemaining, 4);
+        // And the sheet's count follows at once (audit DA-11).
+        expect(session.handoverAttemptsRemaining, 4);
         expect(session.stage, DeliveryStage.arrived);
       },
     );

@@ -5,6 +5,7 @@ import 'package:driver/app/app_config.dart';
 import 'package:driver/core/api_error.dart';
 import 'package:driver/core/result.dart';
 import 'package:driver/data/token_store.dart';
+import 'package:driver/domain/models/delivery_models.dart';
 import 'package:driver/domain/models/driver_models.dart';
 import 'package:driver/features/dashboard/dashboard_screen.dart';
 import 'package:driver/features/handover/handover_sheet.dart';
@@ -406,6 +407,25 @@ void main() {
 
       // Asking again would do nothing; only Settings can undo this.
       expect(find.textContaining('Settings'), findsOneWidget);
+      // And the button goes straight there (audit DA-14).
+      expect(find.byKey(const Key('open-location-settings')), findsOneWidget);
+    });
+
+    test('going online without any position is refused with a reason (DA-14)', () async {
+      final repository = FakeDriverRepository()
+        ..profileResult = Success(profileFixture(freshLocation: false));
+      final session = buildSession(
+        repository,
+        location: FakeLocationService(
+          const LocationReading(availability: LocationAvailability.serviceDisabled),
+        ),
+      );
+      await session.restore();
+
+      await session.setOnline(true);
+
+      expect(repository.calls.where((c) => c.startsWith('availability')), isEmpty);
+      expect(session.banner, contains('location'));
     });
 
     testWidgets('location switched off is distinguished from permission', (tester) async {
@@ -502,6 +522,40 @@ void main() {
       // Not an error dialog: being out of signal is normal in this job, and
       // the delivery is unaffected.
       expect(find.byKey(const Key('availability-toggle')), findsOneWidget);
+    });
+  });
+
+  group('a delivery taken away (DA-08)', () {
+    testWidgets('says why, tells a driver with the food what to do, and can be closed', (tester) async {
+      final repository = FakeDriverRepository(
+        profileResult: Success(profileFixture()),
+        activityResult: const Success(
+          DriverActivity(
+            stage: DeliveryStage.idle,
+            stageLabel: 'Waiting for an order',
+            ended: EndedDelivery(
+              id: 'd-9',
+              reassigned: false,
+              hadFood: true,
+              reason: 'Customer unreachable',
+              orderReference: 'TL-1042',
+            ),
+          ),
+        ),
+      );
+      final session = buildSession(repository);
+      await session.restore();
+
+      await mount(tester, const DriverDashboardScreen(), session: session);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Delivery TL-1042 was cancelled.'), findsOneWidget);
+      expect(find.text('Reason: Customer unreachable'), findsOneWidget);
+      expect(find.text('Call operations'), findsOneWidget);
+
+      await tester.tap(find.text('Understood'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('ended-notice')), findsNothing);
     });
   });
 }

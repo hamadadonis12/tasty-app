@@ -140,5 +140,15 @@
   "documentWaiting": "Envoyé - en vérification",
   "documentNotSent": "Pas encore envoyé",
   "takePhoto": "Prendre une photo",
-  "chooseFromPhotos": "Choisir une photo"
+  "chooseFromPhotos": "Choisir une photo",
+  "deliveryCancelled": "La livraison {reference} a été annulée.",
+  "deliveryReassigned": "La livraison {reference} a été confiée à un autre livreur.",
+  "endedReason": "Motif : {reason}",
+  "endedWithFood": "Vous avez la commande. Gardez-la en sécurité et appelez les opérations pour savoir quoi en faire.",
+  "understood": "Compris",
+  "thisMonth": "Ce mois-ci",
+  "earningsLoadFailed": "Les gains n’ont pas pu être chargés.",
+  "pullToRetry": "Tirez vers le bas pour réessayer.",
+  "locationNeededToGoOnline": "Votre position est nécessaire pour vous mettre en ligne. Activez-la, puis réessayez.",
+  "openSettings": "Ouvrir les réglages"
 }

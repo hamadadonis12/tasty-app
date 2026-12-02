@@ -46,6 +46,7 @@ final class DriverDeliveryController extends Controller
                     ? DeliveryStage::Idle->label()
                     : DeliveryStage::Offline->label(),
                 'delivery' => null,
+                'ended' => $this->recentlyEnded($driver),
             ]);
         }
 
@@ -54,6 +55,41 @@ final class DriverDeliveryController extends Controller
             'stage_label' => $delivery->stage->label(),
             'delivery' => DriverDeliveryResource::make($this->loaded($delivery)),
         ]);
+    }
+
+    /**
+     * A delivery that operations or the customer took away in the last
+     * fifteen minutes (audit DA-08).
+     *
+     * The app used to drop back to the home screen with no word of why; a
+     * driver holding the food had no instruction at all.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function recentlyEnded(Driver $driver): ?array
+    {
+        $ended = Delivery::query()
+            ->where('driver_id', $driver->id)
+            ->whereIn('stage', [DeliveryStage::Cancelled->value, DeliveryStage::Reassigned->value])
+            ->where('cancelled_at', '>', now()->subMinutes(15))
+            ->latest('cancelled_at')
+            ->with('order')
+            ->first();
+
+        if ($ended === null) {
+            return null;
+        }
+
+        return [
+            'id' => $ended->public_id,
+            'outcome' => $ended->stage->value,
+            'reason' => $ended->getAttribute('cancellation_reason'),
+            'order_reference' => $ended->order?->reference,
+            // Collected and not handed over: the app tells the driver what to
+            // do with the food.
+            'had_food' => $ended->getAttribute('picked_up_at') !== null,
+            'ended_at' => $ended->getAttribute('cancelled_at')?->toIso8601String(),
+        ];
     }
 
     public function advance(Request $request, string $delivery): JsonResponse
