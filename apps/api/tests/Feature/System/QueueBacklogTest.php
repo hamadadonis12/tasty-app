@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Redis;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -158,5 +159,26 @@ final class QueueBacklogTest extends TestCase
         $this->artisan('ops:service-check worker --queue=dispatch --queue=sms')->assertSuccessful();
         // Without --queue, any worker's heartbeat will do, as before.
         $this->artisan('ops:service-check worker')->assertSuccessful();
+    }
+
+    #[Test]
+    public function redis_close_to_its_memory_cap_raises_an_alert_and_is_published(): void
+    {
+        // Audit NF-083: at the cap the live Redis refuses writes.
+        config(['session.driver' => 'redis']);
+        $connection = \Mockery::mock();
+        $connection->shouldReceive('command')->with('info', ['memory'])
+            ->andReturn(['used_memory' => 450 * 1048576, 'maxmemory' => 512 * 1048576]);
+        Redis::shouldReceive('connection')->andReturn($connection);
+
+        $body = $this->withToken('scrape-secret')->get('/api/v1/system/metrics')->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/^tastylife_redis_memory_max_bytes 536870912$/m', $body);
+
+        $channel = \Mockery::mock();
+        $channel->shouldReceive('critical')->once()->withArgs(fn ($message, $context) => $context['alert'] === 'redis_memory'
+            && str_contains($message, '88%'));
+        Log::shouldReceive('channel')->with('alerts')->once()->andReturn($channel);
+
+        $this->artisan('ops:monitor')->assertSuccessful();
     }
 }

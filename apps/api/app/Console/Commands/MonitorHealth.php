@@ -61,6 +61,14 @@ final class MonitorHealth extends Command
             $alerts['failed_jobs'] = sprintf('%d queued job(s) failed in the last %d minutes.', $signals['failed_jobs'], $signals['window_minutes']);
         }
 
+        // Redis nearly full: at its cap it refuses writes (audit NF-083).
+        $redis = $signals['redis_memory'];
+
+        if ($redis !== null && $redis['max_bytes'] > 0 && (float) $limits['redis_memory_ratio'] <= $redis['used_bytes'] / $redis['max_bytes']) {
+            $alerts['redis_memory'] = sprintf('Redis is using %d%% of its memory cap (%d MB of %d MB). At the cap it refuses new jobs, sessions and cache entries; raise REDIS_MAXMEMORY or find what is filling it.',
+                (int) round(100 * $redis['used_bytes'] / $redis['max_bytes']), intdiv($redis['used_bytes'], 1048576), intdiv($redis['max_bytes'], 1048576));
+        }
+
         // A backup that silently stopped is found out here, not on the day
         // it is needed (audit NF-071).
         $backup = $this->backupProblem();

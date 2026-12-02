@@ -7,6 +7,7 @@ namespace App\Application\Monitoring;
 use App\Domain\Orders\OrderStatus;
 use App\Models\Order;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Redis;
 
 /**
  * The numbers an on-call person needs, in one place.
@@ -22,7 +23,7 @@ final class HealthSignals
     ) {}
 
     /**
-     * @return array{window_minutes: int, requests: int, server_errors: int, slow: int, error_rate: float, slow_rate: float, stranded_orders: int, failed_jobs: int, queued_jobs: int, queues: array<string, array{waiting: int|null, delayed: int|null, running: int|null, oldest_wait_seconds: int|null}>}
+     * @return array{window_minutes: int, requests: int, server_errors: int, slow: int, error_rate: float, slow_rate: float, stranded_orders: int, failed_jobs: int, queued_jobs: int, queues: array<string, array{waiting: int|null, delayed: int|null, running: int|null, oldest_wait_seconds: int|null}>, redis_memory: array{used_bytes: int, max_bytes: int}|null}
      */
     public function read(): array
     {
@@ -41,7 +42,37 @@ final class HealthSignals
             // Every job waiting to run, on every queue (audit NF-068).
             'queued_jobs' => array_sum(array_map(fn (array $q): int => (int) $q['waiting'], $queues)),
             'queues' => $queues,
+            'redis_memory' => $this->redisMemory(),
         ];
+    }
+
+    /**
+     * Redis's memory use against its cap (audit NF-083). The live Redis
+     * refuses writes rather than drop queued jobs when full, so this is what
+     * warns before it gets there. Null when Redis is not in use or cannot be
+     * read; a Redis with no cap reports max_bytes 0.
+     *
+     * @return array{used_bytes: int, max_bytes: int}|null
+     */
+    private function redisMemory(): ?array
+    {
+        if (! in_array('redis', [config('queue.default'), config('cache.default'), config('session.driver')], true)) {
+            return null;
+        }
+
+        try {
+            /** @var array<string, mixed> $info */
+            $info = (array) Redis::connection()->command('info', ['memory']);
+        } catch (\Throwable) {
+            return null;
+        }
+
+        // predis groups the answer by section; phpredis does not.
+        $memory = isset($info['Memory']) && is_array($info['Memory']) ? $info['Memory'] : $info;
+
+        return isset($memory['used_memory'])
+            ? ['used_bytes' => (int) $memory['used_memory'], 'max_bytes' => (int) ($memory['maxmemory'] ?? 0)]
+            : null;
     }
 
     /**

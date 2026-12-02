@@ -37,6 +37,8 @@ return [
             'notifications' => (int) env('MONITORING_ALERT_NOTIFICATIONS_WAIT_SECONDS', 300),
             'default' => (int) env('MONITORING_ALERT_DEFAULT_WAIT_SECONDS', 300),
         ],
+        // Redis memory use, as a share of its cap (audit NF-083).
+        'redis_memory_ratio' => (float) env('MONITORING_ALERT_REDIS_MEMORY_RATIO', 0.8),
         // The same alert is not repeated within this many minutes.
         'repeat_after_minutes' => (int) env('MONITORING_ALERT_REPEAT_MINUTES', 15),
     ],

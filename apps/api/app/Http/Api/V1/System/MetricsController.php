@@ -49,6 +49,15 @@ final class MetricsController extends Controller
             "tastylife_queued_jobs {$s['queued_jobs']}",
         ];
 
+        if ($s['redis_memory'] !== null) {
+            $lines[] = '# HELP tastylife_redis_memory_used_bytes Memory Redis is using (audit NF-083).';
+            $lines[] = '# TYPE tastylife_redis_memory_used_bytes gauge';
+            $lines[] = "tastylife_redis_memory_used_bytes {$s['redis_memory']['used_bytes']}";
+            $lines[] = '# HELP tastylife_redis_memory_max_bytes Redis memory cap; 0 means none.';
+            $lines[] = '# TYPE tastylife_redis_memory_max_bytes gauge';
+            $lines[] = "tastylife_redis_memory_max_bytes {$s['redis_memory']['max_bytes']}";
+        }
+
         // Per queue (audit NF-068). A queue that could not be read is left
         // out rather than reported as empty.
         $perQueue = [
