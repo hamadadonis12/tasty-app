@@ -232,6 +232,11 @@ jobs:
   secrets:
     name: Secret scan
     runs-on: ubuntu-latest
+    # On a pull request the scanner lists the PR's commits; without this it
+    # was refused (403) and the job failed without scanning anything.
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@v4
         with:

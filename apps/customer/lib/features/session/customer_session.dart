@@ -7,6 +7,7 @@ import '../../api/app_version.dart';
 import '../../api/result.dart';
 import '../../domain/models/catalogue_models.dart';
 import '../../domain/models/customer_models.dart';
+import '../../domain/models/notification_models.dart';
 import '../../domain/models/order_models.dart';
 import '../../domain/repositories/customer_repositories.dart';
 import '../../services/location_provider.dart';
@@ -516,6 +517,20 @@ class CustomerSession extends ChangeNotifier {
   }
 
   Future<Result<Map<String, dynamic>>> exportData() => _auth.exportData();
+
+  Future<Result<List<String>>> favourites() => _auth.favourites();
+
+  Future<Result<List<InboxNotification>>> notifications() => _auth.notifications();
+
+  Future<Result<void>> markNotificationsRead({String? id}) => _auth.markNotificationsRead(id: id);
+
+  Future<Result<NotificationSettings>> notificationSettings() => _auth.notificationSettings();
+
+  Future<Result<NotificationSettings>> updateNotificationSettings({bool? orderUpdates, bool? offers}) =>
+      _auth.updateNotificationSettings(orderUpdates: orderUpdates, offers: offers);
+
+  Future<Result<void>> setFavourite(String restaurantId, {required bool favourite}) =>
+      _auth.setFavourite(restaurantId, favourite: favourite);
 
   /// The token stopped working - revoked, expired, or the account suspended.
   ///

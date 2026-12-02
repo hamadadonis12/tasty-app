@@ -1,6 +1,7 @@
 import '../api/api_client.dart';
 import '../api/api_error.dart';
 import '../api/result.dart';
+import '../domain/models/notification_models.dart';
 import '../domain/models/catalogue_models.dart';
 import '../domain/models/customer_models.dart';
 import '../domain/models/order_models.dart';
@@ -196,6 +197,66 @@ class ApiAuthRepository with _Envelope implements AuthRepository {
       await _tokens.clear();
       return const Success<void>(null);
     }, (f) async => Failure<void>(f));
+  }
+
+  @override
+  Future<Result<List<InboxNotification>>> notifications() async {
+    final result = await _client.get('/customer/notifications');
+
+    return result.fold(
+      (json) => Success(((json['data'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => InboxNotification.fromJson(e.cast<String, dynamic>()))
+          .toList()),
+      (f) => Failure(f),
+    );
+  }
+
+  @override
+  Future<Result<void>> markNotificationsRead({String? id}) async {
+    final result = await _client.post(
+      id == null ? '/customer/notifications/read-all' : '/customer/notifications/${Uri.encodeComponent(id)}/read',
+    );
+    return result.fold((_) => const Success<void>(null), (f) => Failure<void>(f));
+  }
+
+  @override
+  Future<Result<NotificationSettings>> notificationSettings() async {
+    final result = await _client.get('/customer/notification-settings');
+    return result.fold(
+      (json) => Success(NotificationSettings.fromJson((json['data'] as Map?)?.cast<String, dynamic>() ?? const {})),
+      (f) => Failure(f),
+    );
+  }
+
+  @override
+  Future<Result<NotificationSettings>> updateNotificationSettings({bool? orderUpdates, bool? offers}) async {
+    final result = await _client.patch('/customer/notification-settings', body: {
+      'order_updates': ?orderUpdates,
+      'offers': ?offers,
+    });
+    return result.fold(
+      (json) => Success(NotificationSettings.fromJson((json['data'] as Map?)?.cast<String, dynamic>() ?? const {})),
+      (f) => Failure(f),
+    );
+  }
+
+  @override
+  Future<Result<List<String>>> favourites() async {
+    final result = await _client.get('/customer/favourites');
+
+    return result.fold(
+      (json) => Success(((json['data'] as List?) ?? const []).whereType<String>().toList()),
+      (f) => Failure(f),
+    );
+  }
+
+  @override
+  Future<Result<void>> setFavourite(String restaurantId, {required bool favourite}) async {
+    final path = '/customer/favourites/${Uri.encodeComponent(restaurantId)}';
+    final result = favourite ? await _client.put(path) : await _client.delete(path);
+
+    return result.fold((_) => const Success<void>(null), (f) => Failure<void>(f));
   }
 
   @override

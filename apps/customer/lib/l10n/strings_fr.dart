@@ -622,4 +622,12 @@ const frenchStrings = <String, String>{
       'Veuillez accepter les conditions et la politique de confidentialité pour créer un compte.',
   'I accept the terms of use and the privacy policy':
       'J’accepte les conditions d’utilisation et la politique de confidentialité',
+  'Order updates':
+      'Suivi des commandes',
+  'When your order is accepted, on its way and delivered':
+      'Quand votre commande est acceptée, en route et livrée',
+  'Offers and news':
+      'Offres et nouveautés',
+  'Not saved. Try again.':
+      'Non enregistré. Réessayez.',
 };

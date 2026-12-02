@@ -12,6 +12,7 @@ use App\Models\Driver;
 use App\Models\Order;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Which events reach a locked phone.
@@ -40,16 +41,25 @@ final class PushNotifier
             default => null,
         };
 
-        $userId = $order->customer?->user_id;
+        $customer = $order->customer;
+        $userId = $customer?->user_id;
 
         if ($message === null || $userId === null) {
             return;
         }
 
-        $this->queue($userId, 'customer', $message, [
-            'restaurant' => $order->branch->restaurant->name,
-            'reference' => $order->reference,
-        ], ['type' => 'order.changed', 'order_id' => $order->public_id, 'status' => $to]);
+        $replace = ['restaurant' => $order->branch->restaurant->name, 'reference' => $order->reference];
+        $data = ['type' => 'order.changed', 'order_id' => $order->public_id, 'status' => $to];
+
+        // Kept in the inbox whatever the push settings (audit G-112).
+        $this->keep((int) $userId, $message, $replace, $data);
+
+        // A customer who turned order updates off gets no push for them.
+        if ($customer->getAttribute('notify_order_updates') === false) {
+            return;
+        }
+
+        $this->queue($userId, 'customer', $message, $replace, $data);
     }
 
     public function offerCreated(Driver $driver, Delivery $delivery): void
@@ -73,6 +83,25 @@ final class PushNotifier
     public static function translatable(string $key): string
     {
         return $key;
+    }
+
+    /**
+     * @param  array{0: string, 1: string}  $message
+     * @param  array<string, string>  $replace
+     * @param  array<string, string>  $data
+     */
+    private function keep(int $userId, array $message, array $replace, array $data): void
+    {
+        DB::afterCommit(fn () => DB::table('user_notifications')->insert([
+            'public_id' => (string) Str::uuid(),
+            'user_id' => $userId,
+            'type' => $data['type'],
+            'title_key' => $message[0],
+            'body_key' => $message[1],
+            'replace' => json_encode($replace),
+            'data' => json_encode($data),
+            'created_at' => now(),
+        ]));
     }
 
     /**

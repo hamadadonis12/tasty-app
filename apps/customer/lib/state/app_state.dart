@@ -149,6 +149,13 @@ class AppState extends ChangeNotifier {
     _session = session..addListener(_onSessionChanged);
     _wasAuthenticated = session.isAuthenticated;
 
+    // Favourites go to the account while signed in (audit G-103).
+    CartController.instance.onFavoriteChanged = (id, favourite) {
+      if (session.isAuthenticated) {
+        unawaited(session.setFavourite(id, favourite: favourite));
+      }
+    };
+
     /*
      * Announced after the current frame, not during it.
      *
@@ -170,8 +177,17 @@ class AppState extends ChangeNotifier {
    * the photo, favourites and recent searches. The next person to use the
    * phone - or the same phone signed into another account - starts clean.
    */
+  Future<void> _loadFavourites() async {
+    final result = await _session?.favourites();
+    final ids = result?.valueOrNull;
+    if (ids != null) CartController.instance.replaceFavorites(ids);
+  }
+
   void _onSessionChanged() {
     final now = isAuthenticated;
+    if (!_wasAuthenticated && now) {
+      unawaited(_loadFavourites());
+    }
     if (_wasAuthenticated && !now) {
       _localName = null;
       _localEmail = null;

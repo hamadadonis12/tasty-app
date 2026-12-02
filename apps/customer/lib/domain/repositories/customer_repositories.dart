@@ -1,4 +1,5 @@
 import '../../api/result.dart';
+import '../models/notification_models.dart';
 import '../models/catalogue_models.dart';
 import '../models/customer_models.dart';
 import '../models/order_models.dart';
@@ -176,6 +177,20 @@ abstract class AuthRepository {
 
   /// Everything held about the customer, for them to keep (audit G-128).
   Future<Result<Map<String, dynamic>>> exportData();
+
+  /// The in-app inbox and its settings (audit G-112).
+  Future<Result<List<InboxNotification>>> notifications();
+
+  Future<Result<void>> markNotificationsRead({String? id});
+
+  Future<Result<NotificationSettings>> notificationSettings();
+
+  Future<Result<NotificationSettings>> updateNotificationSettings({bool? orderUpdates, bool? offers});
+
+  /// Favourite restaurants, kept with the account (audit G-103).
+  Future<Result<List<String>>> favourites();
+
+  Future<Result<void>> setFavourite(String restaurantId, {required bool favourite});
 
   Future<Result<List<CustomerAddress>>> addresses();
 

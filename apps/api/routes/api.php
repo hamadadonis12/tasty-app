@@ -19,8 +19,10 @@ use App\Http\Api\V1\Auth\TwoFactorController;
 use App\Http\Api\V1\Customer\AddressController as CustomerAddressController;
 use App\Http\Api\V1\Customer\AuthController as CustomerAuthController;
 use App\Http\Api\V1\Customer\DiscoveryController as CustomerDiscoveryController;
+use App\Http\Api\V1\Customer\FavouriteController as CustomerFavouriteController;
 use App\Http\Api\V1\Customer\HandoverCodeController as CustomerHandoverCodeController;
 use App\Http\Api\V1\Customer\LoyaltyController as CustomerLoyaltyController;
+use App\Http\Api\V1\Customer\NotificationController as CustomerNotificationController;
 use App\Http\Api\V1\Customer\OrderController as CustomerOrderController;
 use App\Http\Api\V1\Customer\PaymentController as CustomerPaymentController;
 use App\Http\Api\V1\Devices\DeviceController;
@@ -255,6 +257,22 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::post('logout', [CustomerAuthController::class, 'logout'])->name('logout');
         Route::delete('account', [CustomerAuthController::class, 'destroy'])
             ->middleware('throttle:account-actions')->name('account.destroy');
+        // The notifications inbox and its settings (audit G-112).
+        Route::get('notifications', [CustomerNotificationController::class, 'index'])->name('notifications.index');
+        Route::post('notifications/read-all', [CustomerNotificationController::class, 'readAll'])->name('notifications.read-all');
+        Route::post('notifications/{notification}/read', [CustomerNotificationController::class, 'read'])
+            ->whereUuid('notification')->name('notifications.read');
+        Route::get('notification-settings', [CustomerNotificationController::class, 'settings'])->name('notification-settings.show');
+        Route::patch('notification-settings', [CustomerNotificationController::class, 'updateSettings'])
+            ->middleware('throttle:cart')->name('notification-settings.update');
+
+        // Favourite restaurants, kept with the account (audit G-103).
+        Route::get('favourites', [CustomerFavouriteController::class, 'index'])->name('favourites.index');
+        Route::put('favourites/{restaurant}', [CustomerFavouriteController::class, 'store'])
+            ->whereUuid('restaurant')->middleware('throttle:cart')->name('favourites.store');
+        Route::delete('favourites/{restaurant}', [CustomerFavouriteController::class, 'destroy'])
+            ->whereUuid('restaurant')->middleware('throttle:cart')->name('favourites.destroy');
+
         // Everything held about the customer, for them to keep (audit G-128).
         Route::get('account/export', [CustomerAuthController::class, 'export'])
             ->middleware('throttle:account-actions')->name('account.export');

@@ -1,4 +1,5 @@
 import 'package:customer/api/api_error.dart';
+import 'package:customer/domain/models/notification_models.dart';
 import 'package:customer/features/session/customer_services.dart';
 import 'package:customer/features/session/customer_session.dart';
 import 'package:customer/main.dart';
@@ -319,6 +320,36 @@ void main() {
       await session.bootstrap();
 
       expect(session.updateRequired, isTrue);
+    });
+
+    test('favourites are saved with the account and come back on sign-in (G-103)', () async {
+      backend.favourites.add('restaurant-1');
+      final session = installFakeBackend(backend, signedIn: true);
+      await session.bootstrap();
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(CartController.instance.isFavorite('restaurant-1'), isTrue);
+
+      CartController.instance.toggleFavorite('restaurant-2');
+      await Future<void>.delayed(Duration.zero);
+      expect(backend.calls, contains('setFavourite:restaurant-2:true'));
+    });
+
+    test('the inbox and its settings are kept with the account (G-112)', () async {
+      final session = installFakeBackend(backend, signedIn: true);
+      await session.bootstrap();
+
+      backend.inbox = [
+        InboxNotification(id: 'n1', type: 'order.changed', title: 'Order accepted', body: 'TL-1', read: false, createdAt: DateTime(2026, 12, 2)),
+      ];
+      expect((await session.notifications()).valueOrNull, hasLength(1));
+
+      await session.markNotificationsRead();
+      expect(backend.inbox.single.read, isTrue);
+
+      final saved = (await session.updateNotificationSettings(orderUpdates: false)).valueOrNull;
+      expect(saved?.orderUpdates, isFalse);
     });
 
     test('a customer can delete their account from the app (G-61)', () async {

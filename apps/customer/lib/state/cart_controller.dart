@@ -435,9 +435,23 @@ class CartController extends ChangeNotifier {
   bool isFavorite(String restaurantId) => _favoriteRestaurantIds.contains(restaurantId);
   int get favoriteCount => _favoriteRestaurantIds.length;
   void toggleFavorite(String restaurantId) {
-    if (!_favoriteRestaurantIds.add(restaurantId)) {
+    final nowFavourite = _favoriteRestaurantIds.add(restaurantId);
+    if (!nowFavourite) {
       _favoriteRestaurantIds.remove(restaurantId);
     }
+    notifyListeners();
+    onFavoriteChanged?.call(restaurantId, nowFavourite);
+  }
+
+  /// Told about each change so a signed-in customer's favourites are saved
+  /// with their account (audit G-103). Set by AppState.
+  void Function(String restaurantId, bool favourite)? onFavoriteChanged;
+
+  /// The account's favourites, after signing in.
+  void replaceFavorites(Iterable<String> restaurantIds) {
+    _favoriteRestaurantIds
+      ..clear()
+      ..addAll(restaurantIds);
     notifyListeners();
   }
 

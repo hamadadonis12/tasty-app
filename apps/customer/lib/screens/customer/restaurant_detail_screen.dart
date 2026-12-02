@@ -122,9 +122,17 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                   Navigator.of(context).maybePop();
                 }),
                 actions: [
-                  _circleButton(
-                    Icons.favorite_border,
-                    HapticFeedback.lightImpact,
+                  // Saves the restaurant (audit G-103); the heart used to do
+                  // nothing on this page.
+                  ListenableBuilder(
+                    listenable: CartController.instance,
+                    builder: (context, _) => _circleButton(
+                      CartController.instance.isFavorite(_r.id) ? Icons.favorite : Icons.favorite_border,
+                      () {
+                        HapticFeedback.lightImpact();
+                        CartController.instance.toggleFavorite(_r.id);
+                      },
+                    ),
                   ),
                   const SizedBox(width: TastySpacing.stackMd),
                 ],

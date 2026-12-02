@@ -4,6 +4,7 @@ import 'package:customer/api/result.dart';
 import 'package:customer/domain/models/catalogue_models.dart';
 import 'package:customer/domain/models/customer_models.dart';
 import 'package:customer/domain/models/order_models.dart';
+import 'package:customer/domain/models/notification_models.dart';
 import 'package:customer/domain/repositories/customer_repositories.dart';
 import 'package:customer/features/session/customer_services.dart';
 import 'package:customer/features/session/customer_session.dart';
@@ -28,6 +29,13 @@ class FakeBackend {
 
   // What the fake API has been asked to do, for tests that care.
   final List<String> calls = [];
+
+  /// The inbox and its settings "on the server" (audit G-112).
+  List<InboxNotification> inbox = [];
+  NotificationSettings notificationSettings = const NotificationSettings(orderUpdates: true, offers: false);
+
+  /// Favourite restaurants held "on the server" (audit G-103).
+  final Set<String> favourites = {};
 
   /// What the version check answers (audit G-116).
   bool updateRequired = false;
@@ -413,6 +421,47 @@ class FakeAuthRepository implements AuthRepository {
   Future<Result<void>> deleteAccount() async {
     backend.calls.add('deleteAccount');
     backend.token = null;
+    return const Success<void>(null);
+  }
+
+  @override
+  Future<Result<List<InboxNotification>>> notifications() async =>
+      Success(List.of(backend.inbox));
+
+  @override
+  Future<Result<void>> markNotificationsRead({String? id}) async {
+    backend.calls.add('markRead:${id ?? 'all'}');
+    backend.inbox = [
+      for (final n in backend.inbox)
+        (id == null || n.id == id)
+            ? InboxNotification(id: n.id, type: n.type, title: n.title, body: n.body, read: true, createdAt: n.createdAt)
+            : n,
+    ];
+    return const Success<void>(null);
+  }
+
+  @override
+  Future<Result<NotificationSettings>> notificationSettings() async => Success(backend.notificationSettings);
+
+  @override
+  Future<Result<NotificationSettings>> updateNotificationSettings({bool? orderUpdates, bool? offers}) async {
+    backend.notificationSettings = NotificationSettings(
+      orderUpdates: orderUpdates ?? backend.notificationSettings.orderUpdates,
+      offers: offers ?? backend.notificationSettings.offers,
+    );
+    return Success(backend.notificationSettings);
+  }
+
+  @override
+  Future<Result<List<String>>> favourites() async {
+    backend.calls.add('favourites');
+    return Success(backend.favourites.toList());
+  }
+
+  @override
+  Future<Result<void>> setFavourite(String restaurantId, {required bool favourite}) async {
+    backend.calls.add('setFavourite:$restaurantId:$favourite');
+    favourite ? backend.favourites.add(restaurantId) : backend.favourites.remove(restaurantId);
     return const Success<void>(null);
   }
 

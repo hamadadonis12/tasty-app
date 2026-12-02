@@ -17,7 +17,7 @@ return new class extends Migration
         foreach (['pending_registrations', 'customers'] as $table) {
             Schema::table($table, function (Blueprint $t): void {
                 $t->string('terms_version', 20)->nullable();
-                $t->timestamp('terms_accepted_at')->nullable();
+                $t->timestampTz('terms_accepted_at')->nullable();
             });
         }
     }
