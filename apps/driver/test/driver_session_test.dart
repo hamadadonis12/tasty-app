@@ -923,4 +923,16 @@ void main() {
       expect((await session.documents()).valueOrNull, hasLength(1));
     });
   });
+
+  group('a forgotten password (NF-106)', () {
+    test('a code to the phone, then a new password', () async {
+      final sent = await session.forgotPassword('0891234567');
+      expect(sent.ok, isTrue);
+      expect(sent.code, '123456');
+
+      final reset = await session.resetPassword(phone: '0891234567', code: '123456', password: 'new-route-2026');
+      expect(reset, isTrue);
+      expect(repository.calls, containsAllInOrder(['forgotPassword:0891234567', 'resetPassword:0891234567:123456']));
+    });
+  });
 }

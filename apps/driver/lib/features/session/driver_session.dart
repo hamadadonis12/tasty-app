@@ -254,6 +254,32 @@ class DriverSession extends ChangeNotifier {
   String? _applicationPhone;
 
   /// Apply to drive. True when a code was sent.
+  /// Ask for a code to set a new password (audit NF-106). Returns the code
+  /// only where codes are simulated; null otherwise, and on failure.
+  Future<({bool ok, String? code})> forgotPassword(String phone) async {
+    final result = await _repository.forgotPassword(phone);
+    return result.fold((code) {
+      _banner = null;
+      notifyListeners();
+      return (ok: true, code: code);
+    }, (failure) {
+      _fail(failure);
+      return (ok: false, code: null);
+    });
+  }
+
+  Future<bool> resetPassword({required String phone, required String code, required String password}) async {
+    final result = await _repository.resetPassword(phone: phone, code: code, password: password);
+    return result.fold((_) {
+      _banner = null;
+      notifyListeners();
+      return true;
+    }, (failure) {
+      _fail(failure);
+      return false;
+    });
+  }
+
   Future<bool> beginSignup(DriverApplication application) async {
     return _guard(whenBusy: false, () async {
       final result = await _repository.beginSignup(application);

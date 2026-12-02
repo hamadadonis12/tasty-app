@@ -462,3 +462,58 @@ export async function createAdministrator(_state: ActionResult | null, formData:
     return await failure(error, t("accounts.failed"));
   }
 }
+
+/** Change a promotion's priority or dates (audit AP-13). */
+export async function updatePromotion(
+  _state: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  const t = await getT();
+  const promotion = String(formData.get("promotion") ?? "");
+  const priority = Number(formData.get("priority") ?? NaN);
+  const startsAt = String(formData.get("starts_at") ?? "").trim();
+  const endsAt = String(formData.get("ends_at") ?? "").trim();
+
+  const startsIso = startsAt === "" ? undefined : kinshasaInstant(startsAt);
+  const endsIso = endsAt === "" ? null : kinshasaInstant(endsAt);
+
+  if (startsIso === null || (endsAt !== "" && endsIso === null) || !Number.isInteger(priority)) {
+    return { ok: false, message: t("action.promotionDates") };
+  }
+
+  try {
+    const body = { priority, ...(startsIso ? { starts_at: startsIso } : {}), ends_at: endsIso };
+    await api(`/admin/promotions/${promotion}`, { method: "PATCH", body });
+  } catch (error) {
+    return await failure(error, t("action.promotionFailed"));
+  }
+
+  revalidatePath("/promotions");
+
+  return { ok: true, message: t("action.promotionDone") };
+}
+
+/** Turn a feature on or off for everyone, or back to its rollout (audit AP-13). */
+export async function setFeatureOverride(
+  _state: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  const t = await getT();
+  const feature = String(formData.get("feature") ?? "");
+  const choice = String(formData.get("override") ?? "");
+  const reason = String(formData.get("reason") ?? "").trim();
+
+  if (reason.length < 3) return { ok: false, message: t("features.reasonNeeded") };
+
+  try {
+    const body = { override: choice === "on" || choice === "off" ? choice : null, reason };
+    await api(`/admin/features/${feature}`, { method: "PUT", body });
+  } catch (error) {
+    return await failure(error, t("features.failed"));
+  }
+
+  revalidatePath("/features");
+
+  return { ok: true, message: t("features.saved") };
+}
+

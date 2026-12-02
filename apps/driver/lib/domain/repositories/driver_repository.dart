@@ -61,6 +61,17 @@ abstract class DriverRepository {
   /// application id the code is tied to.
   Future<Result<String>> beginSignup(DriverApplication application);
 
+  /// A forgotten password (audit NF-106): a code to the phone, then a new
+  /// password with it. The first step returns the code only where codes are
+  /// simulated.
+  Future<Result<String?>> forgotPassword(String phone);
+
+  Future<Result<void>> resetPassword({
+    required String phone,
+    required String code,
+    required String password,
+  });
+
   /// The code from the text message; signs the new driver in.
   Future<Result<DriverProfile>> completeSignup({
     required String phone,

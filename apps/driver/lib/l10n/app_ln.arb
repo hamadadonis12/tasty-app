@@ -150,5 +150,12 @@
   "earningsLoadFailed": "Les gains n’ont pas pu être chargés.",
   "pullToRetry": "Tirez vers le bas pour réessayer.",
   "locationNeededToGoOnline": "Votre position est nécessaire pour vous mettre en ligne. Activez-la, puis réessayez.",
-  "openSettings": "Ouvrir les réglages"
+  "openSettings": "Ouvrir les réglages",
+  "forgotPassword": "Mot de passe oublié ?",
+  "forgotPasswordIntro": "Saisissez le numéro avec lequel vous vous connectez. Nous vous enverrons un code par SMS.",
+  "forgotPasswordCodeSent": "Si ce numéro appartient à un livreur, un code est en route. Saisissez-le et choisissez un nouveau mot de passe.",
+  "smsCode": "Code reçu par SMS",
+  "newPassword": "Nouveau mot de passe",
+  "setNewPassword": "Enregistrer le mot de passe",
+  "passwordResetDone": "Votre mot de passe est enregistré. Connectez-vous avec maintenant."
 }

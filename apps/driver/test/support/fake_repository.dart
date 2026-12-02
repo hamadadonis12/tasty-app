@@ -139,6 +139,24 @@ class FakeDriverRepository implements DriverRepository {
   }
 
   @override
+  Future<Result<String?>> forgotPassword(String phone) async {
+    calls.add('forgotPassword:$phone');
+    return const Success('123456');
+  }
+
+  @override
+  Future<Result<void>> resetPassword({
+    required String phone,
+    required String code,
+    required String password,
+  }) async {
+    calls.add('resetPassword:$phone:$code');
+    return resetPasswordResult ?? const Success<void>(null);
+  }
+
+  Result<void>? resetPasswordResult;
+
+  @override
   Future<Result<String>> beginSignup(DriverApplication application) async {
     calls.add('signup:${application.phone}');
     return const Success('app-1234');

@@ -510,4 +510,25 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get openSettings => 'Ouvrir les réglages';
+
+  @override
+  String get forgotPassword => 'Mot de passe oublié ?';
+
+  @override
+  String get forgotPasswordIntro => 'Saisissez le numéro avec lequel vous vous connectez. Nous vous enverrons un code par SMS.';
+
+  @override
+  String get forgotPasswordCodeSent => 'Si ce numéro appartient à un livreur, un code est en route. Saisissez-le et choisissez un nouveau mot de passe.';
+
+  @override
+  String get smsCode => 'Code reçu par SMS';
+
+  @override
+  String get newPassword => 'Nouveau mot de passe';
+
+  @override
+  String get setNewPassword => 'Enregistrer le mot de passe';
+
+  @override
+  String get passwordResetDone => 'Votre mot de passe est enregistré. Connectez-vous avec maintenant.';
 }

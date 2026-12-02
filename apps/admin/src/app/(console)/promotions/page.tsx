@@ -1,10 +1,11 @@
 import { PromotionCreate } from "@/components/promotion-create";
+import { PromotionEdit } from "@/components/promotion-edit";
 import { PromotionState } from "@/components/promotion-state";
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
 import { Pager, pageParam } from "@/components/pager";
-import { ApiError, apiPage, shortDateTime } from "@/lib/api";
-import type { Promotion, RestaurantRow } from "@/lib/types";
+import { ApiError, api, apiPage, shortDateTime } from "@/lib/api";
+import type { Promotion, PromotionPreviewRow, RestaurantRow } from "@/lib/types";
 import { getLocale, getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
@@ -50,6 +51,15 @@ export default async function PromotionsPage({ searchParams }: { searchParams: P
     restaurants = [];
   }
 
+  // What the Explore screen shows right now (audit AP-13). A failure costs
+  // the preview, not the page.
+  let preview: PromotionPreviewRow[] | null = null;
+  try {
+    preview = (await api<{ results: PromotionPreviewRow[] }>("/admin/promotions/preview")).results;
+  } catch {
+    preview = null;
+  }
+
   return (
     <>
       <h1 className="text-xl font-semibold">{t("src_layout.promotions")}</h1>
@@ -89,8 +99,15 @@ export default async function PromotionsPage({ searchParams }: { searchParams: P
                 <td className="py-2 pr-3">
                   <Pill tone={tone(promotion.state)}>{promotion.state_label}</Pill>
                 </td>
-                <td className="py-2 pr-3">
+                <td className="py-2 pr-3 space-y-2">
                   <PromotionState promotionId={promotion.id} current={promotion.state} />
+                  <PromotionEdit
+                    promotionId={promotion.id}
+                    priority={promotion.priority}
+                    startsAt={promotion.starts_at}
+                    endsAt={promotion.ends_at}
+                    finished={promotion.state === "stopped" || promotion.state === "expired"}
+                  />
                 </td>
               </tr>
             ))}
@@ -104,6 +121,23 @@ export default async function PromotionsPage({ searchParams }: { searchParams: P
       </Card>
 
       <PromotionCreate restaurants={restaurants} />
+
+      {preview && (
+        <Card title={t("promotions.preview")}>
+          <ol className="space-y-1 text-sm">
+            {preview.slice(0, 20).map((row, index) => (
+              <li key={`${row.restaurant}-${row.branch}-${index}`} className="flex flex-wrap items-center gap-2">
+                <span className="w-6 tabular-nums text-black/65">{index + 1}.</span>
+                <span className="font-medium">{row.restaurant}</span>
+                <span className="text-black/65">{row.branch}</span>
+                {row.promoted && <Pill tone="good">{t("promotions.promoted")}</Pill>}
+                {!row.orderable && <Pill tone="warn">{t("promotions.notOrderable")}</Pill>}
+              </li>
+            ))}
+          </ol>
+          <p className="mt-3 text-xs text-black/65">{t("promotions.previewNote")}</p>
+        </Card>
+      )}
     </>
   );
 }

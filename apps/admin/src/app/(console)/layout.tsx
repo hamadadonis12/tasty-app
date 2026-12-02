@@ -16,6 +16,8 @@ const NAV = [
   { href: "/drivers", label: "src_layout.drivers", needs: "admin.driver.view" },
   { href: "/restaurants", label: "src_layout.restaurants", needs: "admin.restaurant.manage" },
   { href: "/promotions", label: "src_layout.promotions", needs: "admin.promotion.manage" },
+  { href: "/dispatch", label: "nav.dispatch", needs: "admin.dispatch.view" },
+  { href: "/features", label: "nav.features", needs: "admin.feature.manage" },
   { href: "/accounts", label: "nav.accounts", needs: "admin.owner.manage" },
   { href: "/audit", label: "src_layout.audit", needs: "admin.audit.view" },
 ] as const;

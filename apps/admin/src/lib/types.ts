@@ -298,3 +298,19 @@ export type AdminOrderDetail = {
   events: { from: string | null; to: string; by: string | null; by_name: string | null; reason: string | null; occurred_at: string }[];
   deliveries: { id: string; stage: string; stage_label: string; driver: string | null }[];
 };
+
+export type FeatureFlag = {
+  name: string;
+  description: string;
+  rollout_percent: number;
+  override: "on" | "off" | null;
+};
+
+export type PromotionPreviewRow = {
+  restaurant: string;
+  branch: string;
+  promoted: boolean;
+  priority: number | null;
+  orderable: boolean;
+};
+

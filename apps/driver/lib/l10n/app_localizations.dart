@@ -999,6 +999,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open settings'**
   String get openSettings;
+
+  /// Forgot password?
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot password?'**
+  String get forgotPassword;
+
+  /// Enter the phone number you sign in with. We will text you a code.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the phone number you sign in with. We will text you a code.'**
+  String get forgotPasswordIntro;
+
+  /// If this number belongs to a driver, a code is on its way. Enter it and choose a new password.
+  ///
+  /// In en, this message translates to:
+  /// **'If this number belongs to a driver, a code is on its way. Enter it and choose a new password.'**
+  String get forgotPasswordCodeSent;
+
+  /// Code from the SMS
+  ///
+  /// In en, this message translates to:
+  /// **'Code from the SMS'**
+  String get smsCode;
+
+  /// New password
+  ///
+  /// In en, this message translates to:
+  /// **'New password'**
+  String get newPassword;
+
+  /// Set new password
+  ///
+  /// In en, this message translates to:
+  /// **'Set new password'**
+  String get setNewPassword;
+
+  /// Your password is set. Sign in with it now.
+  ///
+  /// In en, this message translates to:
+  /// **'Your password is set. Sign in with it now.'**
+  String get passwordResetDone;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

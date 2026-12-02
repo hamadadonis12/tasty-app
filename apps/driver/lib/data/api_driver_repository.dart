@@ -206,6 +206,30 @@ class ApiDriverRepository implements DriverRepository {
   }
 
   @override
+  Future<Result<String?>> forgotPassword(String phone) async {
+    final result = await _client.post('/driver/password/forgot', body: {'phone': phone});
+    return result.fold(
+      (json) => Success((json['data'] as Map?)?['code'] as String?),
+      (failure) => Failure(failure),
+    );
+  }
+
+  @override
+  Future<Result<void>> resetPassword({
+    required String phone,
+    required String code,
+    required String password,
+  }) async {
+    final result = await _client.post('/driver/password/reset', body: {
+      'phone': phone,
+      'code': code,
+      'password': password,
+      'password_confirmation': password,
+    });
+    return result.fold((_) => const Success<void>(null), (failure) => Failure(failure));
+  }
+
+  @override
   Future<Result<String>> beginSignup(DriverApplication application) async {
     final result = await _client.post('/driver/signup', body: application.toJson());
 

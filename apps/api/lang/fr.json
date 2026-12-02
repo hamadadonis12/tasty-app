@@ -244,5 +244,7 @@
     "The minimum cannot be more than the maximum.": "Le minimum ne peut pas dépasser le maximum.",
     "A required group needs a minimum of at least 1.": "Un groupe obligatoire doit avoir un minimum d’au moins 1.",
     "The minimum is more than the number of options.": "Le minimum dépasse le nombre d’options.",
-    "Your code to delete your TastyLife account is %s. It expires in %d minutes. If you did not ask for this, ignore it.": "Votre code pour supprimer votre compte TastyLife est %s. Il expire dans %d minutes. Si vous ne l’avez pas demandé, ignorez ce message."
+    "Your code to delete your TastyLife account is %s. It expires in %d minutes. If you did not ask for this, ignore it.": "Votre code pour supprimer votre compte TastyLife est %s. Il expire dans %d minutes. Si vous ne l’avez pas demandé, ignorez ce message.",
+    "Your TastyLife code to set a new password is %s. It expires in %d minutes.": "Votre code TastyLife pour choisir un nouveau mot de passe est %s. Il expire dans %d minutes.",
+    "If that number belongs to a driver, a code is on its way.": "Si ce numéro appartient à un livreur, un code est en route."
 }

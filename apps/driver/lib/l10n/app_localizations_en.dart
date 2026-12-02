@@ -506,4 +506,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get openSettings => 'Open settings';
+
+  @override
+  String get forgotPassword => 'Forgot password?';
+
+  @override
+  String get forgotPasswordIntro => 'Enter the phone number you sign in with. We will text you a code.';
+
+  @override
+  String get forgotPasswordCodeSent => 'If this number belongs to a driver, a code is on its way. Enter it and choose a new password.';
+
+  @override
+  String get smsCode => 'Code from the SMS';
+
+  @override
+  String get newPassword => 'New password';
+
+  @override
+  String get setNewPassword => 'Set new password';
+
+  @override
+  String get passwordResetDone => 'Your password is set. Sign in with it now.';
 }

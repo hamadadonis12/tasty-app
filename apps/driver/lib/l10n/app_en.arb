@@ -663,5 +663,33 @@
   "openSettings": "Open settings",
   "@openSettings": {
     "description": "Open settings"
+  },
+  "forgotPassword": "Forgot password?",
+  "@forgotPassword": {
+    "description": "Forgot password?"
+  },
+  "forgotPasswordIntro": "Enter the phone number you sign in with. We will text you a code.",
+  "@forgotPasswordIntro": {
+    "description": "Enter the phone number you sign in with. We will text you a code."
+  },
+  "forgotPasswordCodeSent": "If this number belongs to a driver, a code is on its way. Enter it and choose a new password.",
+  "@forgotPasswordCodeSent": {
+    "description": "If this number belongs to a driver, a code is on its way. Enter it and choose a new password."
+  },
+  "smsCode": "Code from the SMS",
+  "@smsCode": {
+    "description": "Code from the SMS"
+  },
+  "newPassword": "New password",
+  "@newPassword": {
+    "description": "New password"
+  },
+  "setNewPassword": "Set new password",
+  "@setNewPassword": {
+    "description": "Set new password"
+  },
+  "passwordResetDone": "Your password is set. Sign in with it now.",
+  "@passwordResetDone": {
+    "description": "Your password is set. Sign in with it now."
   }
 }

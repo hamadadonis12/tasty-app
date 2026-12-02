@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../ui/driver_ui.dart';
 import '../session/driver_session.dart';
 import '../signup/signup_screen.dart';
+import 'forgot_password_screen.dart';
 import '../../l10n/app_localizations.dart';
 
 class DriverLoginScreen extends StatefulWidget {
@@ -143,7 +144,21 @@ class _DriverLoginScreenState extends State<DriverLoginScreen> {
                        * every width and text scale. Caught by the layout
                        * matrix rather than by looking at it.
                        */
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 4),
+                      // A way back in for a forgotten password (audit NF-106).
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          key: const Key('login-forgot'),
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => ForgotPasswordScreen(phone: _identifier.text.trim()),
+                            ),
+                          ),
+                          child: Text(l.forgotPassword),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
                       // A way in for new drivers (audit DA-20).
                       DriverSecondaryAction(
                         key: const Key('login-apply'),

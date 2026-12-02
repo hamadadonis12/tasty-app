@@ -30,6 +30,7 @@ use App\Http\Api\V1\Driver\DriverDeliveryController;
 use App\Http\Api\V1\Driver\DriverDocumentController;
 use App\Http\Api\V1\Driver\DriverEarningsController;
 use App\Http\Api\V1\Driver\DriverOfferController;
+use App\Http\Api\V1\Driver\DriverPasswordController;
 use App\Http\Api\V1\Driver\DriverProfileController;
 use App\Http\Api\V1\Driver\DriverSignupController;
 use App\Http\Api\V1\Owner\BranchController as OwnerBranchController;
@@ -133,6 +134,15 @@ Route::prefix('customer')->name('customer.')->group(function (): void {
         // so a perfectly good token looked like no token at all.
         ->middleware(['throttle:cart', 'optional-customer'])->name('cart.validate');
 });
+
+/*
+ * A driver who forgot their password (audit NF-106). Sends an SMS, so behind
+ * the same limits as a sign-in code.
+ */
+Route::post('driver/password/forgot', [DriverPasswordController::class, 'forgot'])
+    ->middleware('throttle:otp-request')->name('driver.password.forgot');
+Route::post('driver/password/reset', [DriverPasswordController::class, 'reset'])
+    ->middleware('throttle:otp-verify')->name('driver.password.reset');
 
 /*
  * Applying to deliver.
