@@ -67,13 +67,14 @@ tl run --rm -e APP_ENV=local -e SKIP_DISPATCH_CHECK=true migrate php artisan dem
 
 The demo accounts' password is `DEMO_PASSWORD` in `deploy/.env`.
 
-## Customer sign-in without SMS
+## Customer sign-in needs a real SMS provider
 
-No SMS provider is connected, so `OTP_DEMO_ACCEPT_ANY_CODE=true` in
-`deploy/.env` lets any 6-digit code sign a customer in. It switches itself off
-as soon as a real SMS provider (Africa's Talking) is configured. Never leave it
-on once real customers use the server: anyone who knows a phone number could
-sign in as that customer.
+Customers sign in with a code sent by SMS (Africa's Talking). Set
+`SMS_DRIVER=africastalking` and its username and API key in `deploy/.env`.
+
+The old "accept any code" demo mode (`OTP_DEMO_ACCEPT_ANY_CODE`) is ignored in
+production on purpose: with it on, anyone who knows a customer's phone number
+could sign in as that customer. Use a `local` or staging server for demos.
 
 ## Backups
 

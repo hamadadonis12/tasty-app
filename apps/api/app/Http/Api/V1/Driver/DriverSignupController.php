@@ -43,9 +43,11 @@ final class DriverSignupController extends Controller
             'phone' => ['required', 'string', 'max:24'],
             'code' => ['required', 'string', 'max:12'],
             'device_name' => ['required', 'string', 'max:120'],
+            // Returned by the first step; ties the code to this application.
+            'application_id' => ['required', 'string', 'size:40'],
         ]);
 
-        $result = $this->signup->complete($validated['phone'], $validated['code'], $validated['device_name']);
+        $result = $this->signup->complete($validated['phone'], $validated['code'], $validated['device_name'], $validated['application_id']);
 
         return ApiResponse::data([
             'driver' => DriverResource::make($result['driver']),

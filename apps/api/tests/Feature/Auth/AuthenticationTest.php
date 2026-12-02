@@ -220,4 +220,24 @@ final class AuthenticationTest extends TestCase
             $this->assertSame('UNAUTHENTICATED', $response->json('error.code'), $path);
         }
     }
+
+    #[Test]
+    public function a_wrong_password_on_a_real_account_is_recorded_without_the_password(): void
+    {
+        $user = User::factory()->owner()->create(['email' => 'owner@burgerlab.test']);
+
+        $this->postJson('/api/v1/auth/login', ['identifier' => 'owner@burgerlab.test', 'password' => 'not-it-123'])
+            ->assertStatus(401);
+
+        $log = AuditLog::where('action', 'auth.login.failed')->sole();
+        $this->assertSame($user->id, $log->actor_id);
+        $this->assertStringNotContainsString('not-it-123', json_encode($log->toArray()));
+    }
+
+    #[Test]
+    public function sending_the_identifier_as_a_list_is_a_validation_error_not_a_crash(): void
+    {
+        $this->postJson('/api/v1/auth/login', ['identifier' => ['a', 'b'], 'password' => 'x'])
+            ->assertStatus(422);
+    }
 }

@@ -140,18 +140,18 @@ final class CustomerHandoverCodeTest extends TestCase
     }
 
     #[Test]
-    public function a_rotation_resets_the_attempt_counter_rather_than_inheriting_it(): void
+    public function a_rotation_keeps_the_attempt_counter_and_any_lock(): void
     {
         $this->issue();
 
-        HandoverCode::sole()->forceFill(['failed_attempts' => 3])->save();
+        HandoverCode::sole()->forceFill(['failed_attempts' => 3, 'locked_at' => now()])->save();
 
         $this->issue()->assertCreated();
 
-        // Otherwise a customer whose driver fat-fingered the old code would
-        // get a fresh code with the lock already closing in.
-        $this->assertSame(0, HandoverCode::sole()->failed_attempts);
-        $this->assertNull(HandoverCode::sole()->locked_at);
+        // Resetting here let a driver guess, ask for a new code, and guess
+        // again without end (audit G-149). Only an administrator lifts a lock.
+        $this->assertSame(3, HandoverCode::sole()->failed_attempts);
+        $this->assertNotNull(HandoverCode::sole()->locked_at);
     }
 
     #[Test]

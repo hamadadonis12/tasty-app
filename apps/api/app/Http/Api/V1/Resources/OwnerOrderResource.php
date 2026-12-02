@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Api\V1\Resources;
 
 use App\Domain\Deliveries\DeliveryStage;
+use App\Domain\Orders\OrderStatus;
 use App\Domain\Providers\PhoneMasker;
 use App\Models\Delivery;
 use App\Models\Order;
@@ -38,10 +39,15 @@ final class OwnerOrderResource
 
             // Which stages this restaurant may move the order to. The kitchen
             // owns accepted, preparing and ready; everything after belongs to
-            // dispatch and the driver.
+            // dispatch and the driver. Cancelling (with a reason) is offered
+            // until the driver has the food (audit OP-02).
             'available_stages' => array_values(array_map(
                 fn ($s): string => $s->value,
-                array_filter($order->status->allowedNext(), fn ($s): bool => $s->isKitchenOwned()),
+                array_filter(
+                    $order->status->allowedNext(),
+                    fn ($s): bool => $s->isKitchenOwned()
+                        || ($s === OrderStatus::Cancelled && $order->status !== OrderStatus::PickedUp),
+                ),
             )),
 
             'driver' => self::driver($order->delivery ?? $order->deliveries->last()),

@@ -183,5 +183,11 @@
     "Your documents are being checked. We will let you know as soon as this is done.": "Vos documents sont en cours de vérification. Nous vous préviendrons dès que ce sera fait.",
     "Your documents have already been approved. Contact support to change them.": "Vos documents ont déjà été approuvés. Contactez l'assistance pour les modifier.",
     "Your password is set. Sign in with it now.": "Votre mot de passe est enregistré. Connectez-vous avec dès maintenant.",
-    "Your session has ended. Please sign in again.": "Votre session a pris fin. Veuillez vous reconnecter."
+    "Your session has ended. Please sign in again.": "Votre session a pris fin. Veuillez vous reconnecter.",
+    "Opening and closing times cannot be the same.": "L’heure d’ouverture et l’heure de fermeture ne peuvent pas être identiques.",
+    "Two shifts on the same day overlap.": "Deux services du même jour se chevauchent.",
+    "The closure must end after it starts, and in the future.": "La fermeture doit se terminer après son début, et dans le futur.",
+    "The driver already has this order. Contact TastyLife support to cancel it.": "Le livreur a déjà cette commande. Contactez le support TastyLife pour l’annuler.",
+    "Choose at least one branch, or give access to every branch.": "Choisissez au moins une succursale, ou donnez accès à toutes les succursales.",
+    "Sign-in codes can only be sent to numbers in the countries TastyLife serves.": "Les codes de connexion ne peuvent être envoyés qu’aux numéros des pays où TastyLife est présent."
 }

@@ -173,12 +173,13 @@ export type Report = {
   top_items?: { name: string; quantity: number; revenue_centimes: number }[];
 };
 
+/** 0 = Monday, the same numbering as the API (branch_hours.weekday). */
 export const WEEKDAYS = [
-  "Sunday",
   "Monday",
   "Tuesday",
   "Wednesday",
   "Thursday",
   "Friday",
   "Saturday",
+  "Sunday",
 ];

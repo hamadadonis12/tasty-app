@@ -7,6 +7,7 @@ namespace Tests\Feature\Dispatch;
 use App\Application\Dispatch\DispatchService;
 use App\Application\Dispatch\OfferAcceptance;
 use App\Application\Dispatch\OfferSweeper;
+use App\Domain\Orders\OrderStatus;
 use App\Models\Branch;
 use App\Models\DispatchOffer;
 use App\Models\Driver;
@@ -223,5 +224,37 @@ final class OfferSweeperTest extends TestCase
         }
 
         $this->assertSame($turns, $delivery->offers()->where('status', 'expired')->count());
+    }
+
+    #[Test]
+    public function a_cancelled_order_is_never_offered_to_a_driver_again(): void
+    {
+        [, $delivery] = $this->missedBySoleDriver();
+        $delivery->order->forceFill(['status' => OrderStatus::Cancelled])->save();
+
+        $this->travel(config('dispatch.expired_retry_after_seconds') + 5)->seconds();
+        $result = $this->sweeper->sweep();
+
+        $this->assertSame(0, $result['redispatched']);
+        $this->assertSame(0, $delivery->offers()->where('status', 'offered')->count());
+    }
+
+    #[Test]
+    public function a_lapsed_offer_on_a_cancelled_order_is_closed_and_not_re_offered(): void
+    {
+        Driver::factory()->readyInGombe()->create();
+        Driver::factory()->readyInGombe()->create();
+        $order = Order::factory()->ready()->create(['branch_id' => $this->branch->id]);
+        $delivery = app(DispatchService::class)->dispatch($order);
+        $offer = $delivery->offers()->where('status', 'offered')->firstOrFail();
+
+        $order->forceFill(['status' => OrderStatus::Cancelled])->save();
+        $offer->forceFill(['expires_at' => now()->subMinute()])->save();
+
+        $result = $this->sweeper->sweep();
+
+        $this->assertSame('expired', $offer->fresh()->status);
+        $this->assertSame(0, $result['redispatched']);
+        $this->assertSame(0, $delivery->offers()->where('status', 'offered')->count());
     }
 }

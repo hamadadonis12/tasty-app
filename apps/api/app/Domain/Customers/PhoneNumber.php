@@ -49,6 +49,13 @@ final class PhoneNumber
 
         $national = preg_replace('/[^0-9]/', '', $national) ?? '';
 
+        // "+243 0812..." is a common way to write a local number with the
+        // country code in front; the trunk 0 does not belong there. Without
+        // this the same person had two different numbers (audit G-11).
+        if (str_starts_with($national, $countryCode.'0')) {
+            $national = $countryCode.substr($national, strlen($countryCode) + 1);
+        }
+
         // Loose bounds rather than a per-country rule: rejecting a valid
         // number is worse than accepting an unusual one, because the SMS that
         // never arrives is the only feedback the person gets.

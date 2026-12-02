@@ -21,6 +21,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 final class StaffController extends Controller
 {
@@ -123,7 +124,17 @@ final class StaffController extends Controller
         $validated = $request->validate([
             'branch_ids' => ['present', 'array', 'max:50'],
             'branch_ids.*' => ['uuid'],
+            // An empty branch list means every branch. That used to happen by
+            // accident when the last branch was removed (audit G-145), so it
+            // now has to be asked for explicitly.
+            'all_branches' => ['sometimes', 'boolean'],
         ]);
+
+        if ($validated['branch_ids'] === [] && ! ($validated['all_branches'] ?? false)) {
+            throw ValidationException::withMessages([
+                'branch_ids' => [__('Choose at least one branch, or give access to every branch.')],
+            ]);
+        }
 
         $model = $this->restaurantFor($request, $restaurant);
         $this->authorizeStaff($request);

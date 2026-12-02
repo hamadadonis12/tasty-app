@@ -18,8 +18,10 @@ use App\Models\DriverEarning;
 use App\Models\HandoverAttempt;
 use App\Models\HandoverCode;
 use App\Models\Order;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -159,6 +161,50 @@ final class HandoverVerificationTest extends TestCase
         }
 
         $this->assertSame(DeliveryStage::Arrived, $this->delivery->fresh()->stage);
+    }
+
+    private function lockByGuessing(): void
+    {
+        $wrong = $this->code === '0000' ? '1111' : '0000';
+
+        for ($i = 0; $i < (int) config('handover.max_attempts'); $i++) {
+            try {
+                $this->handover->verify($this->delivery->fresh(), $this->driver, $wrong);
+            } catch (DomainException) {
+            }
+        }
+    }
+
+    #[Test]
+    public function asking_for_a_new_code_does_not_reset_the_guess_limit(): void
+    {
+        $this->lockByGuessing();
+
+        $fresh = $this->handover->issue($this->delivery->fresh());
+
+        try {
+            $this->handover->verify($this->delivery->fresh(), $this->driver, $fresh);
+            $this->fail('A new code must not lift the lock.');
+        } catch (DomainException $e) {
+            $this->assertSame('HANDOVER_LOCKED', $e->errorCode->value);
+        }
+    }
+
+    #[Test]
+    public function an_administrator_can_lift_the_lock_with_a_reason_and_it_is_audited(): void
+    {
+        $this->lockByGuessing();
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)
+            ->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson("/api/v1/admin/deliveries/{$this->delivery->public_id}/handover/unlock", ['reason' => 'Customer confirmed by phone'])
+            ->assertOk();
+
+        $this->assertSame(1, AuditLog::where('action', 'delivery.handover_unlocked')->count());
+
+        $this->handover->verify($this->delivery->fresh(), $this->driver, $this->code);
+        $this->assertSame(DeliveryStage::Delivered, $this->delivery->fresh()->stage);
     }
 
     #[Test]

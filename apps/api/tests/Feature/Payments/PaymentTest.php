@@ -6,6 +6,7 @@ namespace Tests\Feature\Payments;
 
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Payments\PaymentGateway;
+use App\Domain\Payments\PaymentStatus;
 use App\Infrastructure\Payments\SimulatedPaymentGateway;
 use App\Infrastructure\Payments\UnconfiguredPaymentGateway;
 use App\Infrastructure\Payments\WebhookSignature;
@@ -105,6 +106,26 @@ final class PaymentTest extends TestCase
         $second = $this->pay()->json('data.id');
 
         $this->assertSame($first, $second);
+        $this->assertSame(1, Payment::count());
+    }
+
+    #[Test]
+    public function a_second_tap_while_the_first_is_still_starting_does_not_prompt_the_phone_again(): void
+    {
+        $this->pay()->assertCreated();
+        $payment = Payment::sole();
+        $reference = $payment->provider_reference;
+        $events = $payment->events()->count();
+
+        // The moment between creating the payment and the provider answering:
+        // a second request finds it still pending.
+        $payment->forceFill(['status' => PaymentStatus::Pending])->save();
+
+        $this->pay()->assertSuccessful();
+
+        $payment->refresh();
+        $this->assertSame($reference, $payment->provider_reference, 'the provider was asked to charge again');
+        $this->assertSame($events, $payment->events()->count());
         $this->assertSame(1, Payment::count());
     }
 

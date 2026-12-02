@@ -55,8 +55,6 @@ x-api-env: &api-env
   REVERB_SCHEME: http
   DEMO_PASSWORD: ${DEMO_PASSWORD:?Set DEMO_PASSWORD}
   DEMO_ENDPOINTS_ENABLED: "false"
-  # Any 6-digit sign-in code works while no SMS provider is connected.
-  OTP_DEMO_ACCEPT_ANY_CODE: ${OTP_DEMO_ACCEPT_ANY_CODE:-false}
   # How long a driver has to accept an offer before it moves on.
   DISPATCH_OFFER_TTL_SECONDS: ${DISPATCH_OFFER_TTL_SECONDS:-120}
   SKIP_DISPATCH_CHECK: "false"

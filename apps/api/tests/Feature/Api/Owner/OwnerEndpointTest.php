@@ -9,6 +9,7 @@ use App\Application\Dispatch\OfferAcceptance;
 use App\Domain\Menus\Availability;
 use App\Domain\Orders\OrderStatus;
 use App\Models\Branch;
+use App\Models\BranchClosure;
 use App\Models\BranchHour;
 use App\Models\Driver;
 use App\Models\MenuCategory;
@@ -318,6 +319,32 @@ final class OwnerEndpointTest extends TestCase
     }
 
     #[Test]
+    public function the_kitchen_is_offered_cancel_until_the_driver_has_the_food(): void
+    {
+        $order = Order::factory()->create(['branch_id' => $this->gombe->id]);
+
+        $this->asOwner()->getJson("/api/v1/owner/orders/{$order->public_id}")
+            ->assertOk()->assertJsonPath('data.available_stages', ['accepted', 'cancelled']);
+
+        $order->forceFill(['status' => OrderStatus::PickedUp])->save();
+
+        $this->asOwner()->getJson("/api/v1/owner/orders/{$order->public_id}")
+            ->assertOk()->assertJsonPath('data.available_stages', []);
+    }
+
+    #[Test]
+    public function the_kitchen_cannot_cancel_an_order_the_driver_already_has(): void
+    {
+        $order = Order::factory()->status(OrderStatus::PickedUp)->create(['branch_id' => $this->gombe->id]);
+
+        $this->asOwner()->postJson("/api/v1/owner/orders/{$order->public_id}/stage", [
+            'to_status' => 'cancelled', 'reason' => 'Changed our mind',
+        ])->assertStatus(409);
+
+        $this->assertSame(OrderStatus::PickedUp, $order->fresh()->status);
+    }
+
+    #[Test]
     public function no_driver_is_shown_before_assignment(): void
     {
         $order = Order::factory()->ready()->create(['branch_id' => $this->gombe->id]);
@@ -410,6 +437,86 @@ final class OwnerEndpointTest extends TestCase
             ->assertOk()->assertJsonPath('data.is_open', true);
     }
 
+    #[Test]
+    public function closing_for_some_minutes_ends_by_itself_and_shows_as_active(): void
+    {
+        $url = "/api/v1/owner/branches/{$this->gombe->public_id}";
+
+        $created = $this->asOwner()->postJson("{$url}/closures", ['reason' => 'Fryer broke', 'minutes' => 30])
+            ->assertStatus(201);
+        $this->assertFalse($created->json('data.branch.is_open'));
+
+        $closure = BranchClosure::where('public_id', $created->json('data.id'))->sole();
+        $this->assertEqualsWithDelta(30, now()->diffInMinutes($closure->ends_at), 1);
+
+        $hours = $this->asOwner()->getJson("{$url}/hours")->assertOk();
+        $this->assertTrue($hours->json('data.closures.0.active'));
+
+        // After the 30 minutes the branch is open again with nobody doing anything.
+        $this->travel(31)->minutes();
+        $this->assertSame([], $this->asOwner()->getJson("{$url}/hours")->json('data.closures'));
+    }
+
+    #[Test]
+    public function a_closure_can_be_reopened_from_the_list(): void
+    {
+        $url = "/api/v1/owner/branches/{$this->gombe->public_id}";
+        $id = $this->asOwner()->postJson("{$url}/closures", ['reason' => 'Stock', 'minutes' => 120])->json('data.id');
+
+        $this->asOwner()->postJson("{$url}/closures/{$id}/end")->assertOk()->assertJsonPath('data.is_open', true);
+        $this->assertSame([], $this->asOwner()->getJson("{$url}/hours")->json('data.closures'));
+    }
+
+    #[Test]
+    public function closing_and_reopening_are_audited(): void
+    {
+        $url = "/api/v1/owner/branches/{$this->gombe->public_id}";
+        $id = $this->asOwner()->postJson("{$url}/closures", ['reason' => 'Stock', 'minutes' => 60])->json('data.id');
+        $this->asOwner()->postJson("{$url}/closures/{$id}/end")->assertOk();
+
+        $this->assertDatabaseHas('audit_logs', ['action' => 'branch.closed']);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'branch.reopened']);
+    }
+
+    #[Test]
+    public function a_closure_cannot_end_in_the_past(): void
+    {
+        $this->asOwner()->postJson("/api/v1/owner/branches/{$this->gombe->public_id}/closures", [
+            'reason' => 'Oops', 'ends_at' => now()->subHour()->toIso8601String(),
+        ])->assertStatus(422);
+    }
+
+    #[Test]
+    public function overlapping_shifts_and_zero_length_shifts_are_refused(): void
+    {
+        $url = "/api/v1/owner/branches/{$this->gombe->public_id}/hours";
+
+        $this->asOwner()->putJson($url, ['hours' => [
+            ['weekday' => 2, 'opens_at' => '11:00', 'closes_at' => '15:00'],
+            ['weekday' => 2, 'opens_at' => '14:00', 'closes_at' => '22:00'],
+        ]])->assertStatus(422);
+
+        $this->asOwner()->putJson($url, ['hours' => [
+            ['weekday' => 2, 'opens_at' => '10:00', 'closes_at' => '10:00'],
+        ]])->assertStatus(422);
+
+        // A shift past midnight next to an evening one is fine.
+        $this->asOwner()->putJson($url, ['hours' => [
+            ['weekday' => 4, 'opens_at' => '12:00', 'closes_at' => '16:00'],
+            ['weekday' => 4, 'opens_at' => '19:00', 'closes_at' => '02:00'],
+        ]])->assertOk();
+    }
+
+    #[Test]
+    public function changing_the_hours_is_audited(): void
+    {
+        $this->asOwner()->putJson("/api/v1/owner/branches/{$this->gombe->public_id}/hours", ['hours' => [
+            ['weekday' => 0, 'opens_at' => '09:00', 'closes_at' => '17:00'],
+        ]])->assertOk();
+
+        $this->assertDatabaseHas('audit_logs', ['action' => 'branch.hours_changed']);
+    }
+
     // --- Staff ---------------------------------------------------------------
 
     #[Test]
@@ -433,6 +540,24 @@ final class OwnerEndpointTest extends TestCase
         }
 
         $this->assertSame(0, User::where('name', 'Escalated')->count());
+    }
+
+    #[Test]
+    public function removing_a_staff_members_last_branch_does_not_open_every_branch(): void
+    {
+        $url = "/api/v1/owner/restaurants/{$this->burgerLab->public_id}/staff";
+        $this->asOwner()->postJson($url, [
+            'name' => 'Cashier', 'email' => 'cashier@burgerlab.test', 'role' => 'staff',
+            'branch_ids' => [$this->gombe->public_id],
+        ])->assertStatus(201);
+        $member = RestaurantUser::whereHas('user', fn ($q) => $q->where('email', 'cashier@burgerlab.test'))->sole();
+
+        $this->asOwner()->patchJson("{$url}/{$member->id}", ['branch_ids' => []])->assertStatus(422);
+        $this->assertSame(1, $member->branches()->count());
+
+        // Asking for every branch on purpose still works.
+        $this->asOwner()->patchJson("{$url}/{$member->id}", ['branch_ids' => [], 'all_branches' => true])->assertOk();
+        $this->assertTrue($member->fresh()->coversEveryBranch());
     }
 
     #[Test]

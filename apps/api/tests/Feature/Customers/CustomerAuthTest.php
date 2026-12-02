@@ -531,4 +531,33 @@ final class CustomerAuthTest extends TestCase
         $this->expectException(DomainException::class);
         $auth->verifyLoginCode('+243850000001', $this->wrongCodeFor($request['code']), 'customer-app');
     }
+
+    #[Test]
+    public function demo_mode_is_ignored_on_a_production_server(): void
+    {
+        config(['otp.demo_accept_any_code' => true]);
+        $this->registered();
+        $request = $this->auth->requestLoginCode('+243850000001');
+
+        $this->app['env'] = 'production';
+
+        try {
+            $this->expectException(DomainException::class);
+            $this->auth->verifyLoginCode('+243850000001', $this->wrongCodeFor($request['code']), 'customer-app');
+        } finally {
+            $this->app['env'] = 'testing';
+            Carbon::setTestNow();
+        }
+    }
+
+    #[Test]
+    public function codes_are_not_sent_to_countries_tastylife_does_not_serve(): void
+    {
+        try {
+            $this->auth->requestLoginCode('+447700900123');
+            $this->fail('A code was sent to a UK number.');
+        } catch (DomainException $e) {
+            $this->assertSame('VALIDATION_FAILED', $e->errorCode->value);
+        }
+    }
 }

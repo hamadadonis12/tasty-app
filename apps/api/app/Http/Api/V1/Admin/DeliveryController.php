@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Admin;
 
+use App\Application\Audit\AuditLogger;
 use App\Application\Deliveries\DeliveryStateMachine;
 use App\Application\Dispatch\DispatchService;
+use App\Application\Handover\HandoverService;
 use App\Domain\Accounts\Permission;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Shared\ErrorCode;
@@ -27,6 +29,8 @@ final class DeliveryController extends Controller
     public function __construct(
         private readonly DeliveryStateMachine $stages,
         private readonly DispatchService $dispatch,
+        private readonly HandoverService $handover,
+        private readonly AuditLogger $audit,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -123,6 +127,27 @@ final class DeliveryController extends Controller
         $cancelled = $this->stages->cancel($this->find($delivery), $request->user(), $validated['reason']);
 
         return ApiResponse::data($this->summary($cancelled->fresh()->load(['order.branch.restaurant', 'driver.user'])));
+    }
+
+    /**
+     * Lift a handover-code lock after too many wrong codes.
+     *
+     * A person decides, with a reason, and it is audited: the lock exists to
+     * stop guessing, so nobody else can lift it (audit G-149).
+     */
+    public function unlockHandover(Request $request, string $delivery): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminDeliveryIntervene);
+
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'min:3', 'max:500'],
+        ]);
+
+        $model = $this->find($delivery);
+        $this->handover->unlock($model);
+        $this->audit->record('delivery.handover_unlocked', $model, $request->user(), $validated['reason']);
+
+        return ApiResponse::data($this->summary($model->fresh()->load(['order.branch.restaurant', 'driver.user'])));
     }
 
     /**

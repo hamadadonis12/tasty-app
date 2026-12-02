@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Owner;
 
+use App\Application\Audit\AuditLogger;
 use App\Application\Reporting\BranchDashboard;
 use App\Application\Restaurants\BranchSchedule;
 use App\Application\Restaurants\RestaurantAccess;
@@ -13,9 +14,11 @@ use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\BranchClosure;
 use App\Models\BranchHour;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 final class BranchController extends Controller
 {
@@ -24,6 +27,7 @@ final class BranchController extends Controller
     public function __construct(
         private readonly RestaurantAccess $access,
         private readonly BranchSchedule $schedule,
+        private readonly AuditLogger $audit,
     ) {}
 
     public function dashboard(Request $request, string $branch): JsonResponse
@@ -64,6 +68,8 @@ final class BranchController extends Controller
                     'starts_at' => $c->starts_at->toIso8601String(),
                     'ends_at' => $c->ends_at?->toIso8601String(),
                     'reason' => $c->reason,
+                    // In force right now (the portal offers "Reopen" for these).
+                    'active' => $c->starts_at->lte(now()) && ($c->ends_at === null || $c->ends_at->gt(now())),
                 ])->values()->all(),
         ]);
     }
@@ -87,6 +93,9 @@ final class BranchController extends Controller
 
         $model = $this->authorizedBranchFor($request, $branch, 'manageHours');
 
+        $this->assertNoOverlaps($validated['hours']);
+        $before = $model->hours()->get(['weekday', 'opens_at', 'closes_at'])->toArray();
+
         DB::transaction(function () use ($model, $validated): void {
             $model->hours()->delete();
 
@@ -100,27 +109,92 @@ final class BranchController extends Controller
             }
         });
 
+        $this->audit->record('branch.hours_changed', $model, $this->user($request), before: ['hours' => $before], after: ['hours' => $validated['hours']]);
+
         return $this->hours($request, $branch);
     }
 
+    /**
+     * Two shifts on the same day that overlap, or a shift whose opening and
+     * closing times are equal (which the schedule would read as 24 hours).
+     *
+     * @param  array<int, array{weekday: int, opens_at: string, closes_at: string}>  $rows
+     */
+    private function assertNoOverlaps(array $rows): void
+    {
+        $byDay = [];
+
+        foreach ($rows as $row) {
+            if ($row['opens_at'] === $row['closes_at']) {
+                throw ValidationException::withMessages([
+                    'hours' => [__('Opening and closing times cannot be the same.')],
+                ]);
+            }
+
+            [$oh, $om] = array_map('intval', explode(':', $row['opens_at']));
+            [$ch, $cm] = array_map('intval', explode(':', $row['closes_at']));
+            $start = $oh * 60 + $om;
+            $end = $ch * 60 + $cm;
+            $byDay[(int) $row['weekday']][] = [$start, $end > $start ? $end : 1440];
+        }
+
+        foreach ($byDay as $spans) {
+            usort($spans, fn ($a, $b) => $a[0] <=> $b[0]);
+
+            for ($i = 1; $i < count($spans); $i++) {
+                if ($spans[$i][0] < $spans[$i - 1][1]) {
+                    throw ValidationException::withMessages([
+                        'hours' => [__('Two shifts on the same day overlap.')],
+                    ]);
+                }
+            }
+        }
+    }
+
+    /**
+     * Close the branch for a while.
+     *
+     * The portal sends a duration in minutes ("close for 30 minutes"); other
+     * callers may send an explicit end. Times without a zone are read in the
+     * branch's own time zone, not the server's (audit G-138, G-163).
+     */
     public function closure(Request $request, string $branch): JsonResponse
     {
         $validated = $request->validate([
             'reason' => ['required', 'string', 'max:255'],
             'starts_at' => ['nullable', 'date'],
-            // Null means closed until someone reopens it, which is why it is
-            // allowed rather than required.
-            'ends_at' => ['nullable', 'date', 'after:starts_at'],
+            'minutes' => ['nullable', 'integer', 'between:5,10080'],
+            // Null (with no minutes) means closed until someone reopens it.
+            'ends_at' => ['nullable', 'date', 'prohibits:minutes'],
         ]);
 
         $model = $this->authorizedBranchFor($request, $branch, 'manageHours');
+        $zone = $model->timezone ?: 'Africa/Kinshasa';
+
+        $startsAt = isset($validated['starts_at']) ? CarbonImmutable::parse($validated['starts_at'], $zone) : CarbonImmutable::now();
+        $endsAt = match (true) {
+            isset($validated['minutes']) => $startsAt->addMinutes((int) $validated['minutes']),
+            isset($validated['ends_at']) => CarbonImmutable::parse($validated['ends_at'], $zone),
+            default => null,
+        };
+
+        if ($endsAt !== null && ($endsAt->lte($startsAt) || $endsAt->lte(now()))) {
+            throw ValidationException::withMessages([
+                'ends_at' => [__('The closure must end after it starts, and in the future.')],
+            ]);
+        }
 
         $closure = BranchClosure::create([
             'branch_id' => $model->id,
-            'starts_at' => $validated['starts_at'] ?? now(),
-            'ends_at' => $validated['ends_at'] ?? null,
+            'starts_at' => $startsAt,
+            'ends_at' => $endsAt,
             'reason' => $validated['reason'],
             'created_by' => $this->user($request)->id,
+        ]);
+
+        $this->audit->record('branch.closed', $model, $this->user($request), $validated['reason'], after: [
+            'starts_at' => $startsAt->toIso8601String(),
+            'ends_at' => $endsAt?->toIso8601String(),
         ]);
 
         return ApiResponse::data([
@@ -134,7 +208,15 @@ final class BranchController extends Controller
         $model = $this->authorizedBranchFor($request, $branch, 'manageHours');
 
         $record = BranchClosure::where('public_id', $closure)->where('branch_id', $model->id)->firstOrFail();
-        $record->forceFill(['ends_at' => now()])->save();
+
+        if ($record->starts_at->gt(now())) {
+            // Not started yet: cancelling it means it never happens.
+            $record->delete();
+        } elseif ($record->ends_at === null || $record->ends_at->gt(now())) {
+            $record->forceFill(['ends_at' => now()])->save();
+        }
+
+        $this->audit->record('branch.reopened', $model, $this->user($request));
 
         return ApiResponse::data(BranchResource::make($model->fresh()));
     }

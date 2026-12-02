@@ -432,6 +432,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->whereUuid('delivery')->middleware('idempotency')->name('deliveries.cancel');
         Route::post('deliveries/{delivery}/reassign', [AdminDeliveryController::class, 'reassign'])
             ->whereUuid('delivery')->middleware('idempotency')->name('deliveries.reassign');
+        Route::post('deliveries/{delivery}/handover/unlock', [AdminDeliveryController::class, 'unlockHandover'])
+            ->whereUuid('delivery')->middleware('idempotency')->name('deliveries.handover.unlock');
 
         Route::get('dispatch/offers', [AdminDeliveryController::class, 'offers'])->name('dispatch.offers');
 

@@ -45,10 +45,11 @@ final class DriverSignupTest extends TestCase
     /** @return array{token: string, driver: Driver} */
     private function signedUp(): array
     {
-        $code = $this->apply()->assertStatus(202)->json('data.code');
+        $begun = $this->apply()->assertStatus(202);
 
         $token = $this->postJson('/api/v1/driver/signup/verify', [
-            'phone' => '+243850000042', 'code' => $code, 'device_name' => 'driver-app',
+            'phone' => '+243850000042', 'code' => $begun->json('data.code'), 'device_name' => 'driver-app',
+            'application_id' => $begun->json('data.application_id'),
         ])->assertCreated()->json('data.token');
 
         return ['token' => $token, 'driver' => Driver::sole()];
@@ -93,10 +94,10 @@ final class DriverSignupTest extends TestCase
     #[Test]
     public function a_wrong_code_creates_nothing(): void
     {
-        $this->apply()->assertStatus(202);
+        $id = $this->apply()->assertStatus(202)->json('data.application_id');
 
         $this->postJson('/api/v1/driver/signup/verify', [
-            'phone' => '+243850000042', 'code' => '000000', 'device_name' => 'driver-app',
+            'phone' => '+243850000042', 'code' => '000000', 'device_name' => 'driver-app', 'application_id' => $id,
         ])->assertStatus(422);
 
         $this->assertSame(0, User::count());
@@ -105,16 +106,57 @@ final class DriverSignupTest extends TestCase
     #[Test]
     public function a_customer_signup_code_cannot_finish_a_driver_application(): void
     {
-        $this->apply()->assertStatus(202);
+        $id = $this->apply()->assertStatus(202)->json('data.application_id');
         $customerCode = $this->postJson('/api/v1/customer/auth/signup', [
             'first_name' => 'A', 'last_name' => 'B', 'email' => 'ab@example.test', 'phone' => '+243850000042',
         ])->json('data.code');
 
         $this->postJson('/api/v1/driver/signup/verify', [
-            'phone' => '+243850000042', 'code' => $customerCode, 'device_name' => 'driver-app',
+            'phone' => '+243850000042', 'code' => $customerCode, 'device_name' => 'driver-app', 'application_id' => $id,
         ])->assertStatus(422);
 
         $this->assertSame(0, Driver::count());
+    }
+
+    #[Test]
+    public function a_stranger_cannot_take_over_someone_elses_application(): void
+    {
+        // The real driver applies and receives a code on their phone.
+        $real = $this->apply()->assertStatus(202);
+
+        // Someone else starts an application for the same number with their own password.
+        $this->travel(2)->minutes();
+        $stranger = $this->apply([
+            'name' => 'Not Patrick', 'password' => 'stranger-password', 'password_confirmation' => 'stranger-password',
+        ])->assertStatus(202);
+        $this->assertNotSame($real->json('data.application_id'), $stranger->json('data.application_id'));
+
+        // The real driver finishes their own application with the latest code they received.
+        $this->postJson('/api/v1/driver/signup/verify', [
+            'phone' => '+243850000042', 'code' => $stranger->json('data.code'), 'device_name' => 'driver-app',
+            'application_id' => $real->json('data.application_id'),
+        ])->assertCreated();
+
+        $user = User::sole();
+        $this->assertSame('Patrick Mbuyi', $user->name);
+
+        // The stranger's password does not open the account.
+        $this->postJson('/api/v1/auth/login', [
+            'identifier' => '+243850000042', 'password' => 'stranger-password', 'device_name' => 'x',
+        ])->assertStatus(401);
+    }
+
+    #[Test]
+    public function a_code_without_the_matching_application_id_is_refused(): void
+    {
+        $code = $this->apply()->assertStatus(202)->json('data.code');
+
+        $this->postJson('/api/v1/driver/signup/verify', [
+            'phone' => '+243850000042', 'code' => $code, 'device_name' => 'driver-app',
+            'application_id' => str_repeat('x', 40),
+        ])->assertStatus(422);
+
+        $this->assertSame(0, User::count());
     }
 
     #[Test]

@@ -6,10 +6,15 @@ namespace App\Application\Orders;
 
 use App\Application\Customers\CatalogueCache;
 use App\Application\Realtime\EventBus;
+use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Events\OrderBecameReady;
+use App\Models\Delivery;
+use App\Models\DeliveryEvent;
+use App\Models\DispatchOffer;
+use App\Models\Driver;
 use App\Models\Order;
 use App\Models\OrderEvent;
 use App\Models\User;
@@ -69,6 +74,7 @@ final class OrderStateMachine
                 /** @var OrderStatus $previous cast by the model, see Order::casts() */
                 $previous = $from;
                 $this->returnStock($order, $previous);
+                $this->closeLiveDeliveries($order, $actor, $reason);
             }
 
             $this->events->orderChanged($order, $from->value, $to->value);
@@ -81,6 +87,52 @@ final class OrderStateMachine
 
             return $order->fresh();
         });
+    }
+
+    /**
+     * A cancelled order takes its delivery with it.
+     *
+     * Before this, cancelling an order left its delivery open: drivers kept
+     * being offered it and could be paid for food nobody wanted (audit G-133,
+     * N-04). Open offers are closed and the driver is freed at once.
+     */
+    private function closeLiveDeliveries(Order $order, ?User $actor, ?string $reason): void
+    {
+        $live = Delivery::where('order_id', $order->id)
+            ->whereNotIn('stage', [DeliveryStage::Delivered->value, DeliveryStage::Cancelled->value, DeliveryStage::Reassigned->value])
+            ->lockForUpdate()
+            ->get();
+
+        foreach ($live as $delivery) {
+            $from = $delivery->stage;
+
+            $delivery->forceFill([
+                'stage' => DeliveryStage::Cancelled,
+                'cancelled_at' => now(),
+                'cancellation_reason' => $reason ?? 'Order cancelled',
+            ])->save();
+
+            DeliveryEvent::create([
+                'delivery_id' => $delivery->id,
+                'from_stage' => $from->value,
+                'to_stage' => DeliveryStage::Cancelled->value,
+                'actor_type' => $actor === null ? 'system' : 'user',
+                'actor_id' => $actor?->id,
+                'reason' => 'Order cancelled'.($reason ? ': '.$reason : ''),
+                'occurred_at' => now(),
+            ]);
+
+            $offered = DispatchOffer::where('delivery_id', $delivery->id)->where('status', 'offered');
+            $askedDrivers = (clone $offered)->pluck('driver_id');
+            $offered->update(['status' => 'expired', 'responded_at' => now(), 'updated_at' => now()]);
+
+            // Drivers who were being asked are free for other orders at once.
+            Driver::whereIn('id', $askedDrivers)->update(['idle_since' => now()]);
+
+            $delivery->driver?->forceFill(['idle_since' => now()])->save();
+
+            $this->events->deliveryStageChanged($delivery, $from->value, DeliveryStage::Cancelled->value);
+        }
     }
 
     /**

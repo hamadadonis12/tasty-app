@@ -2065,13 +2065,18 @@
                                                                             },
                                                                             "reason": {
                                                                                 "type": "string"
+                                                                            },
+                                                                            "active": {
+                                                                                "type": "string",
+                                                                                "description": "In force right now (the portal offers \"Reopen\" for these)."
                                                                             }
                                                                         },
                                                                         "required": [
                                                                             "id",
                                                                             "starts_at",
                                                                             "ends_at",
-                                                                            "reason"
+                                                                            "reason",
+                                                                            "active"
                                                                         ]
                                                                     }
                                                                 }
@@ -2261,13 +2266,18 @@
                                                                             },
                                                                             "reason": {
                                                                                 "type": "string"
+                                                                            },
+                                                                            "active": {
+                                                                                "type": "string",
+                                                                                "description": "In force right now (the portal offers \"Reopen\" for these)."
                                                                             }
                                                                         },
                                                                         "required": [
                                                                             "id",
                                                                             "starts_at",
                                                                             "ends_at",
-                                                                            "reason"
+                                                                            "reason",
+                                                                            "active"
                                                                         ]
                                                                     }
                                                                 }
@@ -2331,6 +2341,8 @@
         "/owner/branches/{branch}/closures": {
             "post": {
                 "operationId": "owner.branches.closures.store",
+                "description": "The portal sends a duration in minutes (\"close for 30 minutes\"); other\ncallers may send an explicit end. Times without a zone are read in the\nbranch's own time zone, not the server's (audit G-138, G-163).",
+                "summary": "Close the branch for a while",
                 "tags": [
                     "Branch"
                 ],
@@ -2370,13 +2382,21 @@
                                         ],
                                         "format": "date-time"
                                     },
+                                    "minutes": {
+                                        "type": [
+                                            "integer",
+                                            "null"
+                                        ],
+                                        "minimum": 5,
+                                        "maximum": 10080
+                                    },
                                     "ends_at": {
                                         "type": [
                                             "string",
                                             "null"
                                         ],
                                         "format": "date-time",
-                                        "description": "Null means closed until someone reopens it, which is why it is\nallowed rather than required."
+                                        "description": "Null (with no minutes) means closed until someone reopens it."
                                     }
                                 },
                                 "required": [
@@ -2846,6 +2866,56 @@
                                                                         "paid_today_centimes",
                                                                         "entries_today"
                                                                     ]
+                                                                },
+                                                                "trend": {
+                                                                    "type": "array",
+                                                                    "description": "The last 14 days across every restaurant, Kinshasa calendar,\nquiet days included.",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "date": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "orders": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "delivered": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "revenue_centimes": {
+                                                                                "type": "integer"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "date",
+                                                                            "orders",
+                                                                            "delivered",
+                                                                            "revenue_centimes"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "top_restaurants": {
+                                                                    "type": "array",
+                                                                    "description": "Who sold the most in the last 30 days.",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "name": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "orders": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "revenue_centimes": {
+                                                                                "type": "integer"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "name",
+                                                                            "orders",
+                                                                            "revenue_centimes"
+                                                                        ]
+                                                                    }
                                                                 }
                                                             },
                                                             "required": [
@@ -2855,7 +2925,9 @@
                                                                 "dispatch",
                                                                 "restaurants",
                                                                 "promotions",
-                                                                "earnings"
+                                                                "earnings",
+                                                                "trend",
+                                                                "top_restaurants"
                                                             ]
                                                         }
                                                     ]
@@ -3291,6 +3363,231 @@
             "post": {
                 "operationId": "admin.deliveries.reassign",
                 "summary": "Take the delivery off its driver and return it to dispatch",
+                "tags": [
+                    "Delivery"
+                ],
+                "parameters": [
+                    {
+                        "name": "delivery",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional. Makes this write safe to retry.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "reason": {
+                                        "type": "string",
+                                        "minLength": 3,
+                                        "maxLength": 500
+                                    }
+                                },
+                                "required": [
+                                    "reason"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "id": {
+                                                                    "type": "string"
+                                                                },
+                                                                "stage": {
+                                                                    "type": "string"
+                                                                },
+                                                                "stage_label": {
+                                                                    "type": "string",
+                                                                    "enum": [
+                                                                        "Hors ligne",
+                                                                        "En attente d\u2019une commande",
+                                                                        "Nouvelle commande propos\u00e9e",
+                                                                        "Commande attribu\u00e9e",
+                                                                        "En route vers le restaurant",
+                                                                        "Au restaurant",
+                                                                        "Commande r\u00e9cup\u00e9r\u00e9e",
+                                                                        "En route vers le client",
+                                                                        "Chez le client",
+                                                                        "Remise en cours de confirmation",
+                                                                        "Livr\u00e9e",
+                                                                        "Annul\u00e9e",
+                                                                        "R\u00e9attribu\u00e9e"
+                                                                    ]
+                                                                },
+                                                                "order_reference": {
+                                                                    "type": "string"
+                                                                },
+                                                                "restaurant": {
+                                                                    "type": "string"
+                                                                },
+                                                                "branch": {
+                                                                    "type": "string"
+                                                                },
+                                                                "driver": {
+                                                                    "type": [
+                                                                        "object",
+                                                                        "null"
+                                                                    ],
+                                                                    "properties": {
+                                                                        "name": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "vehicle": {
+                                                                            "type": "string"
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "name",
+                                                                        "vehicle"
+                                                                    ]
+                                                                },
+                                                                "branch_h3": {
+                                                                    "type": "string"
+                                                                },
+                                                                "customer_h3": {
+                                                                    "type": "string"
+                                                                },
+                                                                "pickup_eta_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "dropoff_eta_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "payout_centimes": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "assigned_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "delivered_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "cancellation_reason": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "updated_at": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "id",
+                                                                "stage",
+                                                                "stage_label",
+                                                                "order_reference",
+                                                                "restaurant",
+                                                                "branch",
+                                                                "driver",
+                                                                "branch_h3",
+                                                                "customer_h3",
+                                                                "pickup_eta_at",
+                                                                "dropoff_eta_at",
+                                                                "payout_centimes",
+                                                                "assigned_at",
+                                                                "delivered_at",
+                                                                "cancellation_reason",
+                                                                "updated_at"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "409": {
+                        "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
+                    }
+                }
+            }
+        },
+        "/admin/deliveries/{delivery}/handover/unlock": {
+            "post": {
+                "operationId": "admin.deliveries.handover.unlock",
+                "description": "A person decides, with a reason, and it is audited: the lock exists to\nstop guessing, so nobody else can lift it (audit G-149).",
+                "summary": "Lift a handover-code lock after too many wrong codes",
                 "tags": [
                     "Delivery"
                 ],
@@ -8173,12 +8470,19 @@
                                     "device_name": {
                                         "type": "string",
                                         "maxLength": 120
+                                    },
+                                    "application_id": {
+                                        "type": "string",
+                                        "description": "Returned by the first step; ties the code to this application.",
+                                        "minLength": 40,
+                                        "maxLength": 40
                                     }
                                 },
                                 "required": [
                                     "phone",
                                     "code",
-                                    "device_name"
+                                    "device_name",
+                                    "application_id"
                                 ]
                             }
                         }
@@ -12656,7 +12960,7 @@
                                                                 },
                                                                 "available_stages": {
                                                                     "type": "array",
-                                                                    "description": "Which stages this restaurant may move the order to. The kitchen\nowns accepted, preparing and ready; everything after belongs to\ndispatch and the driver.",
+                                                                    "description": "Which stages this restaurant may move the order to. The kitchen\nowns accepted, preparing and ready; everything after belongs to\ndispatch and the driver. Cancelling (with a reason) is offered\nuntil the driver has the food (audit OP-02).",
                                                                     "items": {}
                                                                 },
                                                                 "driver": {
@@ -12951,7 +13255,7 @@
                                                                 },
                                                                 "available_stages": {
                                                                     "type": "array",
-                                                                    "description": "Which stages this restaurant may move the order to. The kitchen\nowns accepted, preparing and ready; everything after belongs to\ndispatch and the driver.",
+                                                                    "description": "Which stages this restaurant may move the order to. The kitchen\nowns accepted, preparing and ready; everything after belongs to\ndispatch and the driver. Cancelling (with a reason) is offered\nuntil the driver has the food (audit OP-02).",
                                                                     "items": {}
                                                                 },
                                                                 "driver": {
@@ -14848,6 +15152,56 @@
                                                                         ]
                                                                     }
                                                                 },
+                                                                "daily": {
+                                                                    "type": "array",
+                                                                    "description": "One row per day of the period, on Kinshasa's calendar, with the\nempty days filled in - a chart that skips a quiet Tuesday draws\na trend that never happened.",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "date": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "orders": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "delivered": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "revenue_centimes": {
+                                                                                "type": "integer"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "date",
+                                                                            "orders",
+                                                                            "delivered",
+                                                                            "revenue_centimes"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "top_items": {
+                                                                    "type": "array",
+                                                                    "description": "Best sellers by quantity, delivered orders only.",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "name": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "quantity": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "revenue_centimes": {
+                                                                                "type": "integer"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "name",
+                                                                            "quantity",
+                                                                            "revenue_centimes"
+                                                                        ]
+                                                                    }
+                                                                },
                                                                 "cancellations": {
                                                                     "type": "array",
                                                                     "items": {
@@ -14878,6 +15232,8 @@
                                                                 "revenue_centimes",
                                                                 "average_order_centimes",
                                                                 "by_branch",
+                                                                "daily",
+                                                                "top_items",
                                                                 "cancellations"
                                                             ]
                                                         }
@@ -15976,6 +16332,10 @@
                                             "format": "uuid"
                                         },
                                         "maxItems": 50
+                                    },
+                                    "all_branches": {
+                                        "type": "boolean",
+                                        "description": "An empty branch list means every branch. That used to happen by\naccident when the last branch was removed (audit G-145), so it\nnow has to be asked for explicitly."
                                     }
                                 },
                                 "required": [

@@ -6,9 +6,12 @@ namespace App\Application\Dispatch;
 
 use App\Application\Realtime\EventBus;
 use App\Domain\Deliveries\DeliveryStage;
+use App\Domain\Orders\OrderStatus;
 use App\Models\Delivery;
 use App\Models\DispatchOffer;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Closes offers whose deadline has passed, and re-dispatches their deliveries.
@@ -60,14 +63,15 @@ final class OfferSweeper
                 $offer->driver?->forceFill(['idle_since' => now()])->save();
             });
 
-            $delivery = $offer->delivery->fresh();
+            $delivery = $offer->delivery->fresh(['order']);
 
-            // Only if nobody has taken it in the meantime.
-            if ($delivery->driver_id !== null || $delivery->stage->isTerminal()) {
+            // Only if nobody has taken it in the meantime, and only while the
+            // customer still wants the order (audit N-04).
+            if ($delivery->driver_id !== null || $delivery->stage->isTerminal() || ! self::orderStillWanted($delivery)) {
                 continue;
             }
 
-            if ($this->dispatch->redispatch($delivery) !== null) {
+            if ($this->safely(fn () => $this->dispatch->redispatch($delivery), $delivery) !== null) {
                 $redispatched++;
             }
         }
@@ -98,6 +102,12 @@ final class OfferSweeper
                 DeliveryStage::Reassigned->value,
             ])
             ->where('created_at', '<', now()->subSeconds(30))
+            // A cancelled or finished order must never be offered again:
+            // a driver could accept it, hand it over and be paid (audit N-04).
+            ->whereHas('order', fn ($q) => $q->whereNotIn('status', [
+                OrderStatus::Cancelled->value,
+                OrderStatus::Delivered->value,
+            ]))
             ->whereDoesntHave('offers', fn ($q) => $q->where('status', 'offered')->where('expires_at', '>', now()))
             ->with('order.branch')
             ->get();
@@ -105,11 +115,36 @@ final class OfferSweeper
         $count = 0;
 
         foreach ($starved as $delivery) {
-            if ($this->dispatch->redispatch($delivery) !== null) {
+            if ($this->safely(fn () => $this->dispatch->redispatch($delivery), $delivery) !== null) {
                 $count++;
             }
         }
 
         return $count;
+    }
+
+    private static function orderStillWanted(Delivery $delivery): bool
+    {
+        $status = $delivery->order?->status;
+
+        return $status !== null && ! $status->isTerminal();
+    }
+
+    /**
+     * One broken delivery must not stop the sweep for every other order.
+     */
+    private function safely(callable $work, Delivery $delivery): mixed
+    {
+        try {
+            return $work();
+        } catch (Throwable $e) {
+            Log::error('Offer sweep: re-dispatch failed for one delivery.', [
+                'delivery_id' => $delivery->id,
+                'error' => $e->getMessage(),
+            ]);
+            report($e);
+
+            return null;
+        }
     }
 }

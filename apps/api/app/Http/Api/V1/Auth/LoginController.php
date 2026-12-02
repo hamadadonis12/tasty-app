@@ -47,7 +47,16 @@ final class LoginController extends Controller
 
         // One branch for "no such account" and "wrong password", so response
         // timing and content cannot be used to enumerate who has an account.
-        if (! $user || ! Hash::check($credentials['password'], $user->password)) {
+        // An unknown account still pays for one hash check: skipping it made
+        // "no such account" answer measurably faster (audit G-144).
+        $matches = Hash::check($credentials['password'], $user?->password ?? self::dummyHash());
+
+        if (! $user || ! $matches) {
+            if ($user) {
+                // Never the password itself. Lets an operator see guessing.
+                $this->audit->record('auth.login.failed', $user, $user);
+            }
+
             return ApiResponse::error(ErrorCode::Unauthenticated, [], __('Those details do not match our records.'));
         }
 
@@ -155,5 +164,13 @@ final class LoginController extends Controller
             'two_factor_required' => (bool) config('auth.two_factor.required_for_admins')
                 && $user->hasRole(Role::TastyLifeAdmin->value),
         ];
+    }
+
+    /** A real hash of a random value, made once per process. */
+    private static function dummyHash(): string
+    {
+        static $hash = null;
+
+        return $hash ??= Hash::make(bin2hex(random_bytes(16)));
     }
 }

@@ -56,14 +56,16 @@ final class HandoverService
         // predictable one is no better than the constant it replaces.
         $code = str_pad((string) random_int(0, $max), $length, '0', STR_PAD_LEFT);
 
+        // The failed-guess counter and any lock carry over to the new code.
+        // Resetting them let someone guess five times, ask the customer for a
+        // new code, and guess five more, for ever (audit G-149). Only an
+        // administrator lifts a lock (unlock() below).
         HandoverCode::updateOrCreate(
             ['delivery_id' => $delivery->id],
             [
                 'code_hash' => Hash::make($code),
                 'algo' => 'argon2id',
                 'expires_at' => now()->addMinutes((int) config('handover.ttl_minutes')),
-                'failed_attempts' => 0,
-                'locked_at' => null,
                 'verified_at' => null,
             ],
         );

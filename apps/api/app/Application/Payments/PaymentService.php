@@ -44,7 +44,7 @@ final class PaymentService
     {
         $payer = PhoneNumber::parse($payerPhone);
 
-        $payment = DB::transaction(function () use ($order, $customer, $method, $payer): Payment {
+        [$payment, $created] = DB::transaction(function () use ($order, $customer, $method, $payer): array {
             $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
 
             if ($order->status === OrderStatus::Cancelled) {
@@ -62,7 +62,7 @@ final class PaymentService
             // A second tap while the first is still waiting on the phone is
             // the same payment, not another charge.
             if ($live !== null) {
-                return $live;
+                return [$live, false];
             }
 
             $payment = Payment::create([
@@ -78,10 +78,14 @@ final class PaymentService
 
             $this->record($payment, null, PaymentStatus::Pending, 'customer');
 
-            return $payment;
+            return [$payment, true];
         });
 
-        if ($payment->status !== PaymentStatus::Pending) {
+        // Only the request that created the payment asks the provider to
+        // charge the phone. A second tap arriving while the first is still
+        // talking to the provider used to send a second charge prompt, whose
+        // reference was then lost (audit: double payment prompt).
+        if (! $created) {
             return $payment;
         }
 

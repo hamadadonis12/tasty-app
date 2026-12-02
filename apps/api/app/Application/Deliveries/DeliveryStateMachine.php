@@ -151,6 +151,14 @@ final class DeliveryStateMachine
 
             $delivery->driver?->forceFill(['idle_since' => now()])->save();
 
+            // The order goes with it: a cancelled delivery used to leave the
+            // order stuck at dispatched or picked up for ever (audit G-133).
+            $order = $delivery->order()->first();
+
+            if ($order !== null && $order->status->canTransitionTo(OrderStatus::Cancelled)) {
+                $this->orders->transition($order, OrderStatus::Cancelled, $actor, $reason);
+            }
+
             // Written inside the transaction, so an un-audited intervention is
             // not representable: if this fails, the cancellation rolls back.
             $this->audit->record(

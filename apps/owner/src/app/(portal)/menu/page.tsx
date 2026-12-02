@@ -53,7 +53,7 @@ export default async function MenuPage() {
           <ul className="divide-y divide-black/10">
             {category.items.map((item) => (
               <li key={item.id} className="py-3">
-                <MenuItemRow branchId={branch.id} item={item} />
+                <MenuItemRow key={`${branch.id}-${item.id}`} branchId={branch.id} item={item} />
               </li>
             ))}
           </ul>

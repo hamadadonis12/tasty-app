@@ -54,11 +54,11 @@ export default async function HoursPage() {
       )}
 
       <Card title={t("hours.weekly")}>
-        <HoursEditor branchId={branch.id} hours={hours.hours} />
+        <HoursEditor key={branch.id} branchId={branch.id} hours={hours.hours} />
       </Card>
 
       <Card title={t("hours.closeTemporarily")}>
-        <ClosureControls branchId={branch.id} closures={hours.closures ?? []} />
+        <ClosureControls key={branch.id} branchId={branch.id} closures={hours.closures ?? []} />
       </Card>
     </>
   );

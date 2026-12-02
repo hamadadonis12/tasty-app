@@ -101,6 +101,16 @@ final class OrderController extends Controller
                 ]);
             }
 
+            // Once the driver has the food, the kitchen cannot call it back;
+            // that is an operations decision (audit OP-02 / G-133).
+            if ($model->status === OrderStatus::PickedUp) {
+                throw DomainException::of(ErrorCode::InvalidStageTransition, [
+                    'from' => $model->status->value,
+                    'to' => OrderStatus::Cancelled->value,
+                    'hint' => __('The driver already has this order. Contact TastyLife support to cancel it.'),
+                ]);
+            }
+
             $updated = $this->orders->transition($model, $target, $this->user($request), $reason);
         } else {
             $updated = $this->orders->kitchenTransition($model, $target, $this->user($request));

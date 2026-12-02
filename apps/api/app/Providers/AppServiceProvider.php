@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Application\Customers\CatalogueCache;
+use App\Application\Customers\OtpService;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Payments\PaymentGateway;
 use App\Domain\Providers\H3Index;
@@ -164,7 +165,7 @@ class AppServiceProvider extends ServiceProvider
             // Demo sign-in (config/otp.php) has no way to deliver a code and
             // does not need one; it is the one other place a code may go
             // unsent without that being a fault.
-            if (app()->environment(['local', 'testing']) || config('otp.demo_accept_any_code')) {
+            if (app()->environment(['local', 'testing']) || OtpService::demoModeAllowed()) {
                 return new LoggingSmsSender;
             }
 
@@ -286,8 +287,12 @@ class AppServiceProvider extends ServiceProvider
          * own account by submitting bad passwords for their phone number.
          */
         RateLimiter::for('login', fn (Request $request) => [
-            Limit::perMinute(5)->by($request->input('identifier').'|'.$request->ip()),
+            Limit::perMinute(5)->by(self::text($request, 'identifier').'|'.$request->ip()),
             Limit::perMinute(20)->by($request->ip()),
+            // Per account across every address, so guessing spread over many
+            // addresses is still slowed down (audit G-144). Generous enough
+            // that a person mistyping is never affected.
+            Limit::perHour(50)->by('login-account:'.mb_strtolower(trim(self::text($request, 'identifier')))),
         ]);
 
         /*
@@ -341,7 +346,7 @@ class AppServiceProvider extends ServiceProvider
          * second stops one host guessing reset tokens across many accounts.
          */
         RateLimiter::for('password', fn (Request $request) => [
-            Limit::perMinute(5)->by('email:'.mb_strtolower((string) $request->input('email'))),
+            Limit::perMinute(5)->by('email:'.mb_strtolower(self::text($request, 'email'))),
             Limit::perMinute(20)->by('ip:'.$request->ip()),
         ]);
 
@@ -404,12 +409,25 @@ class AppServiceProvider extends ServiceProvider
      */
     private static function phoneKey(Request $request): string
     {
-        $raw = (string) $request->input('phone', '');
+        $raw = self::text($request, 'phone');
 
         try {
             return PhoneNumber::parse($raw)->e164;
         } catch (\Throwable) {
             return 'raw:'.$raw;
         }
+    }
+
+    /**
+     * A request value used as a rate-limit key, as text.
+     *
+     * Sending a field as a list instead of text used to crash the request
+     * with a server error before validation could answer (audit G-167).
+     */
+    private static function text(Request $request, string $key): string
+    {
+        $value = $request->input($key);
+
+        return is_string($value) || is_int($value) ? (string) $value : '';
     }
 }

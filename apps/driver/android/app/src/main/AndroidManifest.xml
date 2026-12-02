@@ -1,4 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Every screen talks to the TastyLife API. Without this the store
+         (release) build cannot reach the network at all; the debug and
+         profile manifests declared it, which hid the problem in testing. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Dispatch searches around the driver's position, so a driver with no
          location is correctly invisible to it. Foreground only: this build
          declares no background-location permission and makes no claim to
@@ -7,7 +11,7 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
 
     <application
-        android:label="driver"
+        android:label="TastyLife Driver"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
