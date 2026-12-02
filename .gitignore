@@ -65,31 +65,6 @@ apps/api/node_modules/
 **/windows/flutter/
 **/linux/flutter/
 
-# Mac/Linux build files
-**/build/
-**/.dart_tool/
-**/.flutter-plugins
-**/.flutter-plugins-dependencies
-
-# App-specific build files
-apps/customer/build/
-apps/driver/build/
-apps/restaurant/build/
-apps/admin/.next/
-apps/admin/out/
-apps/api/vendor/
-apps/api/node_modules/
-
-# Mac / iOS
-**/*.xcworkspace/
-**/*.xcodeproj/
-**/Pods/
-**/.symlinks/
-
-# Windows
-**/windows/flutter/ephemeral/
-.gstack/
-
 # Local agent settings — never commit
 .claude/settings.local.json
 apps/api/.env
@@ -99,6 +74,8 @@ apps/api/.phpunit.cache/
 .gstack/
 *.pid
 out*.txt
+# Screenshots from local runs (audit G-33).
+.tmp-screens/
 
 # Server secrets for deploy/compose.yml
 deploy/.env

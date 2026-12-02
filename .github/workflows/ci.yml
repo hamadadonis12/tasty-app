@@ -115,6 +115,20 @@ jobs:
           DB_DATABASE: tastylife_test
         run: php artisan migrate --force
 
+      # The table reference in docs/architecture/data-model.md is generated
+      # from the schema just migrated (audit NF-062). A migration without the
+      # regenerated document fails here, with the difference shown.
+      - name: Data-model document is current
+        env:
+          DB_HOST: 127.0.0.1
+          DB_DATABASE: tastylife_test
+        run: |
+          php artisan schema:document
+          git diff --exit-code ../../docs/architecture/data-model.md || {
+            echo "docs/architecture/data-model.md is stale. Run: php artisan schema:document"
+            exit 1
+          }
+
       - name: Tests
         env:
           H3_LIBRARY_PATH: /usr/local/lib/libh3.so

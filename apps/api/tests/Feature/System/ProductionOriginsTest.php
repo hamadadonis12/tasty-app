@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature\System;
 
-use App\Providers\AppServiceProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -62,7 +61,7 @@ final class ProductionOriginsTest extends TestCase
     }
 
     #[Test]
-    public function a_live_server_pointing_at_localhost_refuses_to_start(): void
+    public function a_live_server_pointing_at_localhost_fails_its_start_up_check(): void
     {
         $this->app->detectEnvironment(fn () => 'production');
         config([
@@ -70,14 +69,13 @@ final class ProductionOriginsTest extends TestCase
             'sanctum.stateful' => ['admin.example.cd'],
         ]);
 
-        $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('cors.allowed_origins');
-
-        $this->guard();
+        $this->artisan('ops:check-origins')
+            ->expectsOutputToContain('cors.allowed_origins is empty or points at localhost')
+            ->assertFailed();
     }
 
     #[Test]
-    public function a_live_server_with_real_addresses_starts(): void
+    public function a_live_server_with_real_addresses_passes(): void
     {
         $this->app->detectEnvironment(fn () => 'production');
         config([
@@ -85,14 +83,7 @@ final class ProductionOriginsTest extends TestCase
             'sanctum.stateful' => ['admin.example.cd', 'restaurant.example.cd'],
         ]);
 
-        $this->guard();
-        $this->addToAssertionCount(1);
-    }
-
-    private function guard(): void
-    {
-        $method = new \ReflectionMethod(AppServiceProvider::class, 'refuseLocalOriginsInProduction');
-        $method->invoke(new AppServiceProvider($this->app));
+        $this->artisan('ops:check-origins')->assertSuccessful();
     }
 
     /** @param  array<string, string|null>  $values */
@@ -108,5 +99,11 @@ final class ProductionOriginsTest extends TestCase
                 $_ENV[$key] = $_SERVER[$key] = $value;
             }
         }
+    }
+
+    #[Test]
+    public function a_laptop_with_localhost_passes(): void
+    {
+        $this->artisan('ops:check-origins')->assertSuccessful();
     }
 }

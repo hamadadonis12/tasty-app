@@ -8,6 +8,7 @@ use App\Application\Realtime\RealtimeAudiences;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\RealtimeEvent;
+use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -112,7 +113,9 @@ final class EventController extends Controller
 
             $lastConsumedId = $row->id;
 
-            if (! $holdingBack && $row->created_at !== null && $row->created_at->lte($settledBefore)) {
+            $createdAt = $row->getAttribute('created_at');
+
+            if (! $holdingBack && $createdAt instanceof CarbonInterface && $createdAt->lte($settledBefore)) {
                 $settledCursor = $row->id;
             } else {
                 $holdingBack = true;

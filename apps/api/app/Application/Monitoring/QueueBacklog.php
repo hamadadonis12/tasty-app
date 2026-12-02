@@ -40,14 +40,12 @@ final class QueueBacklog
 
         foreach ($this->names() as $name) {
             try {
-                $oldest = method_exists($connection, 'creationTimeOfOldestPendingJob')
-                    ? $connection->creationTimeOfOldestPendingJob($name)
-                    : null;
+                $oldest = $connection->creationTimeOfOldestPendingJob($name);
 
                 $report[$name] = [
-                    'waiting' => (int) (method_exists($connection, 'pendingSize') ? $connection->pendingSize($name) : $connection->size($name)),
-                    'delayed' => (int) (method_exists($connection, 'delayedSize') ? $connection->delayedSize($name) : 0),
-                    'running' => (int) (method_exists($connection, 'reservedSize') ? $connection->reservedSize($name) : 0),
+                    'waiting' => (int) $connection->pendingSize($name),
+                    'delayed' => (int) $connection->delayedSize($name),
+                    'running' => (int) $connection->reservedSize($name),
                     'oldest_wait_seconds' => is_numeric($oldest) ? max(0, $now - (int) $oldest) : 0,
                 ];
             } catch (\Throwable $e) {

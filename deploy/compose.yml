@@ -52,8 +52,8 @@ x-api-env: &api-env
   # see (audit N-11). The portals forward the visitor's address (G-162).
   TRUSTED_PROXIES: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
   # The portals' addresses. Browser origins (CORS) and cookie-session hosts
-  # are derived from these; the API refuses to start in production if either
-  # list still points at localhost (audit NF-078).
+  # are derived from these; the containers do not start in production if either
+  # list still points at localhost (ops:check-origins) (audit NF-078).
   OWNER_PORTAL_URL: https://${RESTAURANT_HOST}
   ADMIN_PORTAL_URL: https://${ADMIN_HOST}
   REALTIME_TRANSPORT: reverb

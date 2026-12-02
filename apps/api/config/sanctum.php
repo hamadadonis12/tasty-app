@@ -22,7 +22,8 @@ return [
      * SANCTUM_STATEFUL_DOMAINS when set. Otherwise the hosts of the two
      * portal addresses (OWNER_PORTAL_URL, ADMIN_PORTAL_URL), plus localhost
      * outside production (audit NF-078). A production server whose list
-     * still names localhost refuses to start (AppServiceProvider).
+     * still names localhost fails ops:check-origins and its containers do
+     * not start.
      */
     'stateful' => array_values(array_unique(array_filter(array_map('trim', explode(',', (string) env(
         'SANCTUM_STATEFUL_DOMAINS',

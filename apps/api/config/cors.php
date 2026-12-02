@@ -24,7 +24,7 @@ return [
      * (OWNER_PORTAL_URL, ADMIN_PORTAL_URL, which the live deploy derives from
      * its host names), plus the localhost spellings outside production
      * (audit NF-078). A production server whose list still points at
-     * localhost refuses to start (AppServiceProvider).
+     * localhost fails ops:check-origins and its containers do not start.
      */
     'allowed_origins' => array_values(array_unique(array_filter(array_map(
         fn (string $origin): string => rtrim(trim($origin), '/'),
