@@ -9,11 +9,12 @@ use App\Domain\Payments\PaymentStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 /**
  * @property PaymentStatus $status
- * @property \Illuminate\Support\Carbon|null $refund_required_at
+ * @property Carbon|null $refund_required_at
  */
 final class Payment extends Model
 {

@@ -1,5 +1,7 @@
 <?php
 
+use App\Jobs\WorkerHeartbeat;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schedule;
 
 /*
@@ -68,3 +70,8 @@ Schedule::command('orders:cancel-unaccepted')->everyMinute()->withoutOverlapping
 // A payment the provider never answers for stops blocking the customer
 // (audit NF-021).
 Schedule::command('payments:expire-stuck')->everyFiveMinutes()->withoutOverlapping(10);
+
+// Heartbeats for the scheduler and worker health checks (audit NF-069).
+Schedule::call(fn () => Cache::put('ops:heartbeat:scheduler', now()->getTimestamp(), now()->addHour()))
+    ->name('ops:heartbeat')->everyMinute()->withoutOverlapping(5);
+Schedule::job(new WorkerHeartbeat)->name('ops:worker-heartbeat')->everyMinute();

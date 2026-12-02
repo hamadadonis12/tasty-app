@@ -16,6 +16,12 @@ return [
     'name' => env('APP_NAME', 'Laravel'),
 
     /*
+     * The release running here (audit NF-072), set by deploy/release.sh from
+     * the git commit. "unknown" means it was not deployed through it.
+     */
+    'version' => env('APP_VERSION', 'unknown'),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Environment
     |--------------------------------------------------------------------------

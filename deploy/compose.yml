@@ -18,6 +18,11 @@ x-api-env: &api-env
   APP_NAME: TastyLife
   APP_ENV: production
   APP_DEBUG: "false"
+  # Which release is running (audit NF-072); set by deploy/release.sh.
+  APP_VERSION: ${IMAGE_TAG:-unknown}
+  # Daily files kept 30 days, plus the container output (audit NF-067).
+  LOG_STACK: daily,stderr
+  LOG_DAILY_DAYS: "30"
   APP_KEY: ${APP_KEY:?Set APP_KEY}
   APP_URL: https://${API_HOST}
   APP_TIMEZONE: UTC
@@ -62,11 +67,16 @@ x-api-env: &api-env
   SKIP_DISPATCH_CHECK: "false"
 
 x-api: &api
-  image: tastylife-api:prod
+  image: tastylife-api:${IMAGE_TAG:-prod}
   logging: *logging
   environment: *api-env
   volumes:
     - api-storage:/app/storage/app
+    # Application logs survive a redeploy (audit NF-067).
+    - api-logs:/app/storage/logs
+    # Read-only view of the backups, so ops:monitor can say when the last
+    # one is missing or failed (audit NF-071).
+    - /var/backups/tastylife:/backups:ro
   restart: unless-stopped
   depends_on:
     migrate:
@@ -110,7 +120,7 @@ services:
     build:
       context: ../apps/api
       target: app
-    image: tastylife-api:prod
+    image: tastylife-api:${IMAGE_TAG:-prod}
     environment:
       <<: *api-env
       SKIP_DISPATCH_CHECK: "true"
@@ -139,7 +149,7 @@ services:
     build:
       context: ../apps/api
       target: web
-    image: tastylife-api-web:prod
+    image: tastylife-api-web:${IMAGE_TAG:-prod}
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/v1/health/live"]
@@ -153,10 +163,23 @@ services:
   worker:
     <<: *api
     command: ["php", "artisan", "queue:work", "--sleep=1", "--tries=25", "--max-time=3600"]
+    # Handled a heartbeat job in the last 5 minutes (audit NF-069).
+    healthcheck:
+      test: ["CMD", "php", "artisan", "ops:service-check", "worker"]
+      interval: 60s
+      timeout: 20s
+      retries: 3
+      start_period: 180s
 
   scheduler:
     <<: *api
     command: ["php", "artisan", "schedule:work"]
+    healthcheck:
+      test: ["CMD", "php", "artisan", "ops:service-check", "scheduler"]
+      interval: 60s
+      timeout: 20s
+      retries: 3
+      start_period: 180s
 
   reverb:
     <<: *api
@@ -164,6 +187,12 @@ services:
       <<: *api-env
       SKIP_DISPATCH_CHECK: "true"
     command: ["php", "artisan", "reverb:start", "--host=0.0.0.0", "--port=8085"]
+    healthcheck:
+      test: ["CMD", "php", "artisan", "ops:service-check", "reverb", "--port=8085"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
 
   owner:
     logging: *logging
@@ -172,10 +201,17 @@ services:
       dockerfile: deploy/portal.Dockerfile
       args:
         APP: owner
-    image: tastylife-restaurant-portal:prod
+    image: tastylife-restaurant-portal:${IMAGE_TAG:-prod}
     environment:
       TASTYLIFE_API_URL: http://web:8080/api/v1
     restart: unless-stopped
+    # The portal answers its sign-in page (audits NF-148, NF-069).
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
     depends_on:
       web:
         condition: service_healthy
@@ -187,10 +223,17 @@ services:
       dockerfile: deploy/portal.Dockerfile
       args:
         APP: admin
-    image: tastylife-admin:prod
+    image: tastylife-admin:${IMAGE_TAG:-prod}
     environment:
       TASTYLIFE_API_URL: http://web:8080/api/v1
     restart: unless-stopped
+    # The portal answers its sign-in page (audits NF-148, NF-069).
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
     depends_on:
       web:
         condition: service_healthy
@@ -221,5 +264,6 @@ volumes:
   postgres-data:
   redis-data:
   api-storage:
+  api-logs:
   caddy-data:
   caddy-config:

@@ -102,3 +102,7 @@ out*.txt
 
 # Server secrets for deploy/compose.yml
 deploy/.env
+
+# Which release is live on the server (deploy/release.sh)
+deploy/.release-current
+deploy/.release-previous

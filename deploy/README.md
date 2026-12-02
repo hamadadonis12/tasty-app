@@ -41,10 +41,29 @@ rsync -az --delete \
 # user and must be able to read them. (macOS rsync has no --chmod.)
 ssh tastylife-vps 'cd /opt/tastylife && find . -path ./deploy/.env -prune -o -type d -exec chmod 755 {} + -o -type f -exec chmod go+r {} +'
 
-ssh tastylife-vps 'cd /opt/tastylife && docker compose -f deploy/compose.yml --env-file deploy/.env up -d --build'
+# Build and start a named release (the previous one is kept for rollback).
+ssh tastylife-vps 'cd /opt/tastylife && deploy/release.sh 2026-12-02-pr4'
 ```
 
 Migrations run automatically on every update, before the API starts.
+`https://<API_HOST>/api/v1/health` shows which release is live (`version`).
+
+### Roll back a bad release
+
+```bash
+ssh tastylife-vps 'cd /opt/tastylife && deploy/rollback.sh'          # the release before
+ssh tastylife-vps 'cd /opt/tastylife && deploy/rollback.sh <name>'   # a named one
+```
+
+Only the code goes back; database changes stay. Migrations that would delete
+records refuse to roll back on their own.
+
+### Health checks
+
+Every service has one: `tl ps` shows `unhealthy` for a worker that stopped
+handling jobs, a scheduler that stopped running, Reverb not listening, or a
+portal not answering. `ops:monitor` (every minute) also alerts when the worker
+is stuck or the last backup failed or is more than 26 hours old.
 
 ## Everyday commands (on the server)
 
@@ -106,5 +125,16 @@ Restore the database from a dump:
 tl exec -T postgres pg_restore -U tastylife -d tastylife --clean --if-exists < /var/backups/tastylife/tastylife-<stamp>.dump
 ```
 
-These copies sit on the same disk as the database. Turn on Hostinger's VPS
-snapshots too, so losing the whole server is covered.
+Each backup also keeps a copy of `deploy/.env` (`tastylife-env-<stamp>.env`,
+readable by root only). It holds `APP_KEY`: without it the encrypted columns in
+the dump - two-factor secrets among them - cannot be read back. Keep a copy of
+`APP_KEY` in your password manager as well.
+
+These copies sit on the same disk as the database. To copy every backup off
+the server, configure an rclone remote (`docker run -it --rm -v
+/root/.config/rclone:/config/rclone rclone/rclone:1.68 config`) and set
+`BACKUP_REMOTE=<remote>:<bucket>` in `deploy/.env`. Turn on Hostinger's VPS
+snapshots too.
+
+A failed backup leaves `LAST_FAILURE` in the backup folder and the API raises
+an alert; the next good run clears it.
