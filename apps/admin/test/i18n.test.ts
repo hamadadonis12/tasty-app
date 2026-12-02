@@ -75,6 +75,8 @@ describe("times are Kinshasa's", () => {
 describe("money", () => {
   it("shows the currency the order is in", () => {
     assert.equal(money(1_400_000), "14 000 FC");
-    assert.equal(money(1_250, "USD"), "$12");
+    // Cents kept for dollars (audit NF-138).
+    assert.equal(money(1_250, "USD"), "$12.50");
+    assert.equal(money(1_299, "USD"), "$12.99");
   });
 });

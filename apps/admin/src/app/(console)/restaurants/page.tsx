@@ -44,7 +44,7 @@ export default async function RestaurantsPage({
 
       <Card>
         <div className="flex flex-wrap gap-2 text-sm">
-          {["all", "active", "pending", "suspended"].map((status) => {
+          {["all", "active", "pending", "suspended", "closed"].map((status) => {
             const active = (filters.status ?? "all") === status;
             return (
               <Link

@@ -179,9 +179,22 @@ final class AdminEndpointTest extends TestCase
     {
         $pending = Driver::factory()->withVehicle()->at(-4.3167, 15.3000)->create();
 
+        // Audit AP-02 / G-157: not before there is a document to look at.
+        $this->asAdmin()->postJson("/api/v1/admin/drivers/{$pending->public_id}/kyc", [
+            'decision' => 'approved',
+        ])->assertStatus(422);
+
+        $document = DriverDocument::create([
+            'driver_id' => $pending->id, 'type' => 'id_card', 'file_path' => 'kyc/x.jpg',
+        ]);
+
         $this->asAdmin()->postJson("/api/v1/admin/drivers/{$pending->public_id}/kyc", [
             'decision' => 'approved',
         ])->assertOk()->assertJsonPath('data.kyc_status', 'approved');
+
+        // Audit NF-038: the document is marked reviewed by the decision.
+        $this->assertSame('approved', $document->fresh()->status);
+        $this->assertNotNull($document->fresh()->reviewed_at);
 
         $this->assertSame('approved', $pending->fresh()->kyc_status->value);
         $this->assertSame(1, AuditLog::where('action', 'driver.kyc.approved')->count());

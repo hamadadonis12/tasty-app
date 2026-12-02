@@ -6,7 +6,7 @@ import { LoadFailure } from "@/components/load-failure";
 import { ApiError, apiPage, money, shortDateTime } from "@/lib/api";
 import { stageTone } from "@/lib/rules";
 import type { AwaitingDispatch, DeliveryRow } from "@/lib/types";
-import { getT } from "@/lib/i18n/server";
+import { getLocale, getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +30,7 @@ export default async function DeliveriesPage({
   searchParams: Promise<{ stage?: string; stuck?: string }>;
 }) {
   const t = await getT();
+  const locale = await getLocale();
   const filters = await searchParams;
 
   const query = new URLSearchParams({ per_page: "50" });
@@ -195,7 +196,7 @@ export default async function DeliveriesPage({
                   )}
                 </td>
                 <td className="py-2 pr-3 tabular-nums">{money(delivery.payout_centimes)}</td>
-                <td className="py-2 pr-3 text-black/60">{shortDateTime(delivery.updated_at)}</td>
+                <td className="py-2 pr-3 text-black/60">{shortDateTime(delivery.updated_at, locale)}</td>
               </tr>
             ))}
           </Table>

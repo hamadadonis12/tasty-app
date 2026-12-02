@@ -24,10 +24,20 @@ const DECISIONS = [
  * re-reads the driver from the API, so what is on screen afterwards is what
  * was actually recorded.
  */
-export function KycDecision({ driverId, current }: { driverId: string; current: string }) {
+export function KycDecision({
+  driverId,
+  current,
+  hasDocuments,
+}: {
+  driverId: string;
+  current: string;
+  hasDocuments: boolean;
+}) {
   const t = useT();
   const [state, submit, pending] = useActionState(decideKyc, null);
-  const [decision, setDecision] = useState("approved");
+  // Nothing is chosen in advance: one click used to approve a driver nobody
+  // had checked (audit AP-02).
+  const [decision, setDecision] = useState("");
 
   const chosen = DECISIONS.find((option) => option.value === decision);
 
@@ -51,8 +61,11 @@ export function KycDecision({ driverId, current }: { driverId: string; current: 
             onChange={(event) => setDecision(event.target.value)}
             className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-sm"
           >
+            <option value="" disabled>
+              {t("kyc.choose")}
+            </option>
             {DECISIONS.map((option) => (
-              <option key={option.value} value={option.value}>
+              <option key={option.value} value={option.value} disabled={option.value === "approved" && !hasDocuments}>
                 {t(option.label)}
               </option>
             ))}
@@ -80,12 +93,16 @@ export function KycDecision({ driverId, current }: { driverId: string; current: 
           </p>
         )}
 
+        {decision === "" ? (
+          <p className="text-sm text-black/60">{t("kyc.chooseFirst")}</p>
+        ) : (
         <ConfirmSubmit
           label={t("src_c_kyc_decision.record_decision")}
           pendingLabel={t("src_c_kyc_decision.recording")}
           pending={pending}
           className="rounded-xl bg-ink px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
         />
+        )}
       </form>
     </Card>
   );

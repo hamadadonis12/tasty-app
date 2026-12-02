@@ -8,6 +8,7 @@
     "A :from promotion cannot become :to.": "Une promotion « :from » ne peut pas passer à « :to ».",
     "A TastyLife account has been created for you.": "Un compte TastyLife a été créé pour vous.",
     "A delivery from :restaurant is waiting for you. Answer before it expires.": "Une livraison de :restaurant vous attend. Répondez avant qu'elle expire.",
+    "A driver cannot be approved before they upload an identity document.": "Un livreur ne peut pas être approuvé avant d’avoir envoyé une pièce d’identité.",
     "A driver is being asked to take this order.": "Un livreur est sollicité pour prendre cette commande.",
     "A reason is required for this change.": "Indiquez un motif pour ce changement.",
     "A reason is required for this decision.": "Indiquez un motif pour cette décision.",

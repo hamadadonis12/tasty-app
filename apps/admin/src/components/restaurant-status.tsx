@@ -45,6 +45,8 @@ export function RestaurantStatusForm({
             <option value="active">{t("src_c_restaurant_status.active_takes_orders")}</option>
             <option value="pending">{t("src_c_restaurant_status.pending_not_yet_live")}</option>
             <option value="suspended">{t("src_c_restaurant_status.suspended_stops_orders_now")}</option>
+            {/* The API's "closed" status had no option here (audit NF-145). */}
+            <option value="closed">{t("restaurantStatus.closed")}</option>
           </select>
         </div>
 

@@ -1,5 +1,7 @@
 "use server";
 
+import { createHash } from "node:crypto";
+
 import { revalidatePath } from "next/cache";
 
 import { ApiError, api } from "./api";
@@ -17,11 +19,45 @@ import { getT } from "./i18n/server";
  */
 export type ActionResult = { ok: boolean; message: string };
 
-function failure(error: unknown, fallback: string): ActionResult {
-  if (error instanceof ApiError) {
-    const fields = Object.values(error.fieldErrors).flat();
+/**
+ * A duplicate-protection key for one request (audit AP-07).
+ *
+ * Made from what is being asked and a two-minute window: a double click, or
+ * a form posted twice by a flaky connection, sends the same key and the API
+ * answers the second with the first's result instead of acting twice. A
+ * different request - another decision, another reason - gets another key.
+ */
+function keyFor(path: string, body: unknown = null): string {
+  const window = Math.floor(Date.now() / 120_000);
+  return createHash("sha256").update(`${path}|${JSON.stringify(body)}|${window}`).digest("hex").slice(0, 64);
+}
 
-    return { ok: false, message: fields.length > 0 ? fields.join(" ") : error.message };
+/**
+ * A promotion time typed in the console is Kinshasa time (audit AP-15).
+ * The server runs on UTC, so "10:00" used to start at 11:00 in Kinshasa.
+ * Returns null for something that is not a date (audit NF-146).
+ */
+function kinshasaInstant(local: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(local)) return null;
+  const date = new Date(`${local.length === 16 ? `${local}:00` : local}+01:00`);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+async function failure(error: unknown, fallback: string): Promise<ActionResult> {
+  if (error instanceof ApiError) {
+    const t = await getT();
+    const fields = Object.values(error.fieldErrors).flat();
+    const hint = typeof error.details.hint === "string" ? error.details.hint : null;
+    const reference = typeof error.details._request_id === "string" ? error.details._request_id : null;
+
+    // The API's own hint and the request id are passed on (audit NF-147).
+    const parts = [
+      fields.length > 0 ? fields.join(" ") : error.message,
+      hint,
+      reference ? t("errors.reference", { id: reference }) : null,
+    ];
+
+    return { ok: false, message: parts.filter((part) => part !== null && part !== "").join(" ") };
   }
 
   return { ok: false, message: fallback };
@@ -53,12 +89,14 @@ export async function decideKyc(
   }
 
   try {
+    const body = { decision, reason: reason === "" ? null : reason };
     await api(`/admin/drivers/${driver}/kyc`, {
       method: "POST",
-      body: { decision, reason: reason === "" ? null : reason },
+      body,
+      idempotencyKey: keyFor(`kyc/${driver}`, body),
     });
   } catch (error) {
-    return failure(error, t("action.kycFailed"));
+    return await failure(error, t("action.kycFailed"));
   }
 
   revalidatePath("/drivers");
@@ -89,12 +127,14 @@ export async function changeRestaurantStatus(
   }
 
   try {
+    const body = { status, reason: reason === "" ? null : reason };
     await api(`/admin/restaurants/${restaurant}/status`, {
       method: "POST",
-      body: { status, reason: reason === "" ? null : reason },
+      body,
+      idempotencyKey: keyFor(`status/${restaurant}`, body),
     });
   } catch (error) {
-    return failure(error, t("action.statusFailed"));
+    return await failure(error, t("action.statusFailed"));
   }
 
   revalidatePath("/restaurants");
@@ -120,26 +160,27 @@ export async function createOwner(
   let invited: boolean;
 
   try {
+    const body = { name, email, restaurant_id: restaurantId };
     const result = await api<{ invitation_sent: boolean }>("/admin/owners", {
       method: "POST",
-      body: { name, email, restaurant_id: restaurantId },
+      body,
+      idempotencyKey: keyFor("owners", body),
     });
 
     invited = result.invitation_sent;
   } catch (error) {
-    return failure(error, t("action.ownerFailed"));
+    return await failure(error, t("action.ownerFailed"));
   }
 
   revalidatePath(`/restaurants/${restaurantId}`);
 
   // The account exists either way. Whether they can get into it today depends
   // on the email, so say which happened rather than claiming success.
+  // Created either way (audit AP-09): a failed email is not "not created",
+  // which made the retry fail with "email already taken".
   return invited
     ? { ok: true, message: t("action.ownerInvited", { name }) }
-    : {
-        ok: false,
-        message: t("action.ownerNotEmailed", { name }),
-      };
+    : { ok: true, message: t("action.ownerNotEmailed", { name }) };
 }
 
 /**
@@ -162,9 +203,13 @@ export async function cancelDelivery(
   }
 
   try {
-    await api(`/admin/deliveries/${delivery}/cancel`, { method: "POST", body: { reason } });
+    await api(`/admin/deliveries/${delivery}/cancel`, {
+      method: "POST",
+      body: { reason },
+      idempotencyKey: keyFor(`cancel/${delivery}`, { reason }),
+    });
   } catch (error) {
-    return failure(error, t("action.cancelFailed"));
+    return await failure(error, t("action.cancelFailed"));
   }
 
   revalidatePath("/deliveries");
@@ -187,9 +232,13 @@ export async function reassignDelivery(
   }
 
   try {
-    await api(`/admin/deliveries/${delivery}/reassign`, { method: "POST", body: { reason } });
+    await api(`/admin/deliveries/${delivery}/reassign`, {
+      method: "POST",
+      body: { reason },
+      idempotencyKey: keyFor(`reassign/${delivery}`, { reason }),
+    });
   } catch (error) {
-    return failure(error, t("action.reassignFailed"));
+    return await failure(error, t("action.reassignFailed"));
   }
 
   revalidatePath("/deliveries");
@@ -209,12 +258,14 @@ export async function changePromotionState(
   const reason = String(formData.get("reason") ?? "").trim();
 
   try {
+    const body = { state, reason: reason === "" ? null : reason };
     await api(`/admin/promotions/${promotion}/state`, {
       method: "POST",
-      body: { state, reason: reason === "" ? null : reason },
+      body,
+      idempotencyKey: keyFor(`promotion/${promotion}`, body),
     });
   } catch (error) {
-    return failure(error, t("action.promotionFailed"));
+    return await failure(error, t("action.promotionFailed"));
   }
 
   revalidatePath("/promotions");
@@ -238,19 +289,23 @@ export async function createPromotion(
     return { ok: false, message: t("action.promotionFields") };
   }
 
+  const startsIso = kinshasaInstant(startsAt);
+  const endsIso = endsAt === "" ? null : kinshasaInstant(endsAt);
+
+  // A bad date is a form message, not a crash (audit NF-146).
+  if (startsIso === null || (endsAt !== "" && endsIso === null)) {
+    return { ok: false, message: t("action.promotionDates") };
+  }
+
   try {
+    const body = { restaurant_id: restaurantId, placement, priority, starts_at: startsIso, ends_at: endsIso };
     await api("/admin/promotions", {
       method: "POST",
-      body: {
-        restaurant_id: restaurantId,
-        placement,
-        priority,
-        starts_at: new Date(startsAt).toISOString(),
-        ends_at: endsAt === "" ? null : new Date(endsAt).toISOString(),
-      },
+      body,
+      idempotencyKey: keyFor("promotions", body),
     });
   } catch (error) {
-    return failure(error, t("action.promotionCreateFailed"));
+    return await failure(error, t("action.promotionCreateFailed"));
   }
 
   revalidatePath("/promotions");
@@ -280,11 +335,12 @@ export async function dispatchOrder(
   try {
     const result = await api<{ offers: number }>(`/admin/orders/${order}/dispatch`, {
       method: "POST",
+      idempotencyKey: keyFor(`dispatch/${order}`),
     });
 
     offers = result.offers;
   } catch (error) {
-    return failure(error, t("action.dispatchFailed"));
+    return await failure(error, t("action.dispatchFailed"));
   }
 
   /*
@@ -312,4 +368,64 @@ export async function dispatchOrder(
     ok: true,
     message: t("action.dispatched", { reference, count: offers }),
   };
+}
+
+/**
+ * Stop or restore an account (audit NF-006): suspend, reinstate, sign out
+ * everywhere, or reset two-step login. Every one needs a reason, which the
+ * API records in the audit log.
+ */
+export async function accountAction(_state: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  const t = await getT();
+  const user = String(formData.get("user") ?? "");
+  const action = String(formData.get("action") ?? "");
+  const reason = String(formData.get("reason") ?? "").trim();
+  const paths: Record<string, string> = {
+    suspend: "suspend",
+    reinstate: "reinstate",
+    signout: "sign-out-everywhere",
+    reset2fa: "two-factor/reset",
+  };
+
+  if (!/^[0-9a-f-]{36}$/i.test(user) || !(action in paths)) return { ok: false, message: t("accounts.failed") };
+  if (reason.length < 3) return { ok: false, message: t("accounts.reasonNeeded") };
+
+  try {
+    await api(`/admin/accounts/${user}/${paths[action]}`, {
+      method: "POST",
+      body: { reason },
+      idempotencyKey: keyFor(`account/${user}/${action}`, { reason }),
+    });
+  } catch (error) {
+    return await failure(error, t("accounts.failed"));
+  }
+
+  revalidatePath("/accounts");
+
+  return { ok: true, message: t("accounts.done") };
+}
+
+/** Invite a new administrator (audit NF-006). */
+export async function createAdministrator(_state: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  const t = await getT();
+  const name = String(formData.get("name") ?? "").trim();
+  const email = String(formData.get("email") ?? "").trim();
+
+  if (name === "" || email === "") return { ok: false, message: t("action.ownerFields") };
+
+  try {
+    const body = { name, email };
+    const result = await api<{ invitation_sent: boolean }>("/admin/administrators", {
+      method: "POST",
+      body,
+      idempotencyKey: keyFor("administrators", body),
+    });
+
+    return {
+      ok: true,
+      message: result.invitation_sent ? t("action.ownerInvited", { name }) : t("action.ownerNotEmailed", { name }),
+    };
+  } catch (error) {
+    return await failure(error, t("accounts.failed"));
+  }
 }

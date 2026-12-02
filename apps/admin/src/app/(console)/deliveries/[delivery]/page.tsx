@@ -6,7 +6,7 @@ import { LoadFailure } from "@/components/load-failure";
 import { ApiError, api, money, shortDateTime } from "@/lib/api";
 import { canIntervene } from "@/lib/rules";
 import type { Delivery } from "@/lib/types";
-import { getT } from "@/lib/i18n/server";
+import { getLocale, getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +16,7 @@ export default async function DeliveryPage({
   params: Promise<{ delivery: string }>;
 }) {
   const t = await getT();
+  const locale = await getLocale();
   const { delivery: id } = await params;
 
   let delivery: Delivery;
@@ -54,8 +55,8 @@ export default async function DeliveryPage({
             <Row label={t("src_drivers_page.driver")} value={delivery.driver?.name ?? t("src_deliveries_page.not_assigned")} />
             <Row label={t("src_drivers_page.vehicle")} value={delivery.driver?.vehicle ?? "—"} />
             <Row label={t("src_deliveries_page.payout")} value={money(delivery.payout_centimes)} />
-            <Row label={t("src_deliveries_delivery_page.assigned")} value={shortDateTime(delivery.assigned_at)} />
-            <Row label={t("src_deliveries_delivery_page.delivered")} value={shortDateTime(delivery.delivered_at)} />
+            <Row label={t("src_deliveries_delivery_page.assigned")} value={shortDateTime(delivery.assigned_at, locale)} />
+            <Row label={t("src_deliveries_delivery_page.delivered")} value={shortDateTime(delivery.delivered_at, locale)} />
             {delivery.cancellation_reason && (
               <Row label={t("src_deliveries_delivery_page.cancelled_because")} value={delivery.cancellation_reason} />
             )}
@@ -70,8 +71,8 @@ export default async function DeliveryPage({
           <dl className="space-y-2 text-sm">
             <Row label={t("src_deliveries_delivery_page.restaurant_cell")} value={delivery.branch_h3 ?? "—"} />
             <Row label={t("src_deliveries_delivery_page.customer_cell")} value={delivery.customer_h3 ?? "—"} />
-            <Row label={t("src_deliveries_delivery_page.pickup_eta")} value={shortDateTime(delivery.pickup_eta_at)} />
-            <Row label={t("src_deliveries_delivery_page.dropoff_eta")} value={shortDateTime(delivery.dropoff_eta_at)} />
+            <Row label={t("src_deliveries_delivery_page.pickup_eta")} value={shortDateTime(delivery.pickup_eta_at, locale)} />
+            <Row label={t("src_deliveries_delivery_page.dropoff_eta")} value={shortDateTime(delivery.dropoff_eta_at, locale)} />
           </dl>
 
           <p className="mt-4 text-xs text-black/50">
@@ -97,7 +98,7 @@ export default async function DeliveryPage({
             {delivery.events.map((event, index) => (
               <tr key={`${event.occurred_at}-${index}`}>
                 <td className="py-2 pr-3 whitespace-nowrap text-black/60">
-                  {shortDateTime(event.occurred_at)}
+                  {shortDateTime(event.occurred_at, locale)}
                 </td>
                 <td className="py-2 pr-3">
                   {event.from ?? "—"} → <span className="font-medium">{event.to}</span>

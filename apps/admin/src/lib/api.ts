@@ -124,7 +124,8 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     (error.code as ApiErrorCode) ?? "UNKNOWN",
     (error.message as string) ?? "Something went wrong. Please try again.",
     response.status,
-    (error.details as Record<string, unknown>) ?? {},
+    // The request id travels with the error (audit NF-147).
+    { ...((error.details as Record<string, unknown>) ?? {}), _request_id: error.request_id ?? null },
   );
 }
 
@@ -159,7 +160,8 @@ export async function apiPage<T>(
       (error.code as ApiErrorCode) ?? "UNKNOWN",
       (error.message as string) ?? "Something went wrong.",
       response.status,
-      (error.details as Record<string, unknown>) ?? {},
+      // The request id travels with the error (audit NF-147).
+      { ...((error.details as Record<string, unknown>) ?? {}), _request_id: error.request_id ?? null },
     );
   }
 

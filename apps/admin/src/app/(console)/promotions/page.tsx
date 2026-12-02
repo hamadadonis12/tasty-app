@@ -4,7 +4,7 @@ import { Card, Empty, Pill, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
 import { ApiError, apiPage, shortDateTime } from "@/lib/api";
 import type { Promotion, RestaurantRow } from "@/lib/types";
-import { getT } from "@/lib/i18n/server";
+import { getLocale, getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +17,7 @@ function tone(state: string) {
 
 export default async function PromotionsPage() {
   const t = await getT();
+  const locale = await getLocale();
   let promotions: Promotion[];
 
   try {
@@ -71,7 +72,7 @@ export default async function PromotionsPage() {
                 <td className="py-2 pr-3">{promotion.placement_label}</td>
                 <td className="py-2 pr-3 tabular-nums">{promotion.priority}</td>
                 <td className="py-2 pr-3 text-black/60">
-                  {shortDateTime(promotion.starts_at)} → {shortDateTime(promotion.ends_at)}
+                  {shortDateTime(promotion.starts_at, locale)} → {shortDateTime(promotion.ends_at, locale)}
                   {!promotion.within_window && (
                     <span className="block text-xs text-amber-800">{t("src_promotions_page.outside_its_window")}</span>
                   )}

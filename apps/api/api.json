@@ -2608,11 +2608,15 @@
                                                                         },
                                                                         {}
                                                                     ]
+                                                                },
+                                                                "revenue_today_centimes": {
+                                                                    "type": "null"
                                                                 }
                                                             },
                                                             "required": [
                                                                 "scope",
-                                                                "read_only"
+                                                                "read_only",
+                                                                "revenue_today_centimes"
                                                             ],
                                                             "additionalProperties": {}
                                                         }
@@ -3233,6 +3237,14 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional. Makes this write safe to retry.",
+                        "schema": {
+                            "type": "string"
+                        }
                     }
                 ],
                 "responses": {
@@ -3338,6 +3350,9 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "409": {
+                        "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
                     }
                 }
             }
@@ -13716,6 +13731,28 @@
                                 null
                             ]
                         }
+                    },
+                    {
+                        "name": "live",
+                        "in": "query",
+                        "description": "Everything not yet finished, filtered by the server (audit\nOP-07): filtering one page of 25 in the portal lost older live\norders.",
+                        "schema": {
+                            "type": [
+                                "boolean",
+                                "null"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ],
+                            "minimum": 1
+                        }
                     }
                 ],
                 "responses": {
@@ -14420,6 +14457,14 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional. Makes this write safe to retry.",
+                        "schema": {
+                            "type": "string"
+                        }
                     }
                 ],
                 "responses": {
@@ -14438,6 +14483,9 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "409": {
+                        "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
                     }
                 }
             }
@@ -16793,6 +16841,16 @@
                 "tags": [
                     "Restaurant"
                 ],
+                "parameters": [
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional. Makes this write safe to retry.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
                 "requestBody": {
                     "required": true,
                     "content": {
@@ -16894,6 +16952,9 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "409": {
+                        "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
                     }
                 }
             }

@@ -2,18 +2,21 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { IdleSignOut } from "@/components/idle-sign-out";
 import { LiveRefresh } from "@/components/live-refresh";
 import { SignOutButton } from "@/components/sign-out-button";
 import { currentUser, requireSession } from "@/lib/session";
 import { getT } from "@/lib/i18n/server";
 
+/** Each page and the permission it needs (audit AP-06). */
 const NAV = [
-  { href: "/", label: "src_layout.overview" },
-  { href: "/deliveries", label: "src_layout.deliveries" },
-  { href: "/drivers", label: "src_layout.drivers" },
-  { href: "/restaurants", label: "src_layout.restaurants" },
-  { href: "/promotions", label: "src_layout.promotions" },
-  { href: "/audit", label: "src_layout.audit" },
+  { href: "/", label: "src_layout.overview", needs: "admin.dashboard.view" },
+  { href: "/deliveries", label: "src_layout.deliveries", needs: "admin.delivery.view" },
+  { href: "/drivers", label: "src_layout.drivers", needs: "admin.driver.view" },
+  { href: "/restaurants", label: "src_layout.restaurants", needs: "admin.restaurant.manage" },
+  { href: "/promotions", label: "src_layout.promotions", needs: "admin.promotion.manage" },
+  { href: "/accounts", label: "nav.accounts", needs: "admin.owner.manage" },
+  { href: "/audit", label: "src_layout.audit", needs: "admin.audit.view" },
 ] as const;
 
 /**
@@ -51,7 +54,7 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
           </Link>
 
           <nav className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-            {NAV.map((item) => (
+            {NAV.filter((item) => user === null || user.permissions.includes(item.needs)).map((item) => (
               <Link key={item.href} href={item.href} className="text-black/70 hover:text-black">
                 {t(item.label)}
               </Link>
@@ -59,6 +62,7 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
           </nav>
 
           <LiveRefresh />
+          <IdleSignOut />
 
           <div className="ml-auto flex items-center gap-3 text-sm">
             {user && (

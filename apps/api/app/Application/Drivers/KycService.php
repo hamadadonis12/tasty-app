@@ -12,6 +12,7 @@ use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Models\DispatchOffer;
 use App\Models\Driver;
+use App\Models\DriverDocument;
 use App\Models\DriverKycEvent;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -57,6 +58,27 @@ final class KycService
 
             if ($from === $to) {
                 return $driver;
+            }
+
+            /*
+             * Nobody is approved unseen (audits AP-02, G-157): approval needs
+             * at least one identity document on file. And a decision marks the
+             * documents waiting for review as reviewed (audit NF-038).
+             */
+            $waiting = DriverDocument::where('driver_id', $driver->id)->where('status', 'pending');
+
+            if ($to === KycStatus::Approved && ! DriverDocument::where('driver_id', $driver->id)->exists()) {
+                throw DomainException::of(ErrorCode::ValidationFailed, [
+                    'decision' => [__('A driver cannot be approved before they upload an identity document.')],
+                ]);
+            }
+
+            if (in_array($to, [KycStatus::Approved, KycStatus::Rejected], true)) {
+                (clone $waiting)->update([
+                    'status' => $to === KycStatus::Approved ? 'approved' : 'rejected',
+                    'reviewed_by' => $actor->id,
+                    'reviewed_at' => now(),
+                ]);
             }
 
             $driver->forceFill([

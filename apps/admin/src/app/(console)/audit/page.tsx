@@ -4,7 +4,7 @@ import { Card, Empty, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
 import { ApiError, apiPage, shortDateTime } from "@/lib/api";
 import type { AuditEntry } from "@/lib/types";
-import { getT } from "@/lib/i18n/server";
+import { getLocale, getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +40,7 @@ export default async function AuditPage({
   searchParams: Promise<{ action?: string; actor?: string }>;
 }) {
   const t = await getT();
+  const locale = await getLocale();
   const filters = await searchParams;
 
   const query = new URLSearchParams({ per_page: "100" });
@@ -102,7 +103,7 @@ export default async function AuditPage({
             {entries.map((entry) => (
               <tr key={entry.id} className="align-top">
                 <td className="py-2 pr-3 whitespace-nowrap text-black/60">
-                  {shortDateTime(entry.created_at)}
+                  {shortDateTime(entry.created_at, locale)}
                 </td>
                 <td className="py-2 pr-3 font-medium">{entry.action}</td>
                 <td className="py-2 pr-3">

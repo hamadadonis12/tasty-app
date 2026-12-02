@@ -394,7 +394,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->whereUuid('restaurant')->name('restaurants.show');
         Route::post('restaurants/{restaurant}/status', [AdminRestaurantController::class, 'changeStatus'])
             ->whereUuid('restaurant')->middleware('idempotency')->name('restaurants.status');
-        Route::post('owners', [AdminRestaurantController::class, 'storeOwner'])->name('owners.store');
+        Route::post('owners', [AdminRestaurantController::class, 'storeOwner'])->middleware('idempotency')->name('owners.store');
 
         // Stopping an account and managing administrators (audit NF-006).
         Route::get('accounts', [AdminAccountController::class, 'index'])->name('accounts.index');
@@ -443,7 +443,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::get('orders/awaiting-dispatch', [AdminOrderController::class, 'awaitingDispatch'])
             ->name('orders.awaiting-dispatch');
         Route::post('orders/{order}/dispatch', [AdminOrderController::class, 'dispatchOrder'])
-            ->whereUuid('order')->name('orders.dispatch');
+            ->whereUuid('order')->middleware('idempotency')->name('orders.dispatch');
 
         Route::get('deliveries', [AdminDeliveryController::class, 'index'])->name('deliveries.index');
         Route::get('deliveries/{delivery}', [AdminDeliveryController::class, 'show'])

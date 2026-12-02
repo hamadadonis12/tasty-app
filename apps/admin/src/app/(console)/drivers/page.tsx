@@ -4,7 +4,7 @@ import { Card, Empty, Pill, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
 import { ApiError, ago, api, apiPage } from "@/lib/api";
 import type { DriverLocation, DriverRow, KycStatus } from "@/lib/types";
-import { getT } from "@/lib/i18n/server";
+import { getLocale, getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +22,7 @@ export default async function DriversPage({
   searchParams: Promise<{ kyc_status?: string; availability?: string }>;
 }) {
   const t = await getT();
+  const locale = await getLocale();
   const filters = await searchParams;
 
   const query = new URLSearchParams({ per_page: "50" });
@@ -106,7 +107,7 @@ export default async function DriversPage({
                   )}
                 </td>
                 <td className="py-2 pr-3 text-black/60">
-                  {driver.location?.recorded_at ? ago(driver.location.recorded_at) : "never"}
+                  {driver.location?.recorded_at ? ago(driver.location.recorded_at, locale) : "never"}
                   {driver.location && !driver.location.is_fresh && (
                     <span className="block text-xs text-amber-800">
                       {t("src_drivers_page.too_old_for_dispatch")}
@@ -159,7 +160,7 @@ export default async function DriversPage({
                     {position.location?.accuracy_m ? `${position.location.accuracy_m} m` : "—"}
                   </td>
                   <td className="py-2 pr-3 text-black/60">
-                    {position.location ? ago(position.location.recorded_at) : "—"}
+                    {position.location ? ago(position.location.recorded_at, locale) : "—"}
                   </td>
                 </tr>
               ))}
