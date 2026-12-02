@@ -7,6 +7,7 @@ import '../../services/location_service.dart';
 import '../../services/realtime_synchroniser.dart';
 import '../../ui/driver_ui.dart';
 import '../session/driver_session.dart';
+import '../signup/documents_screen.dart';
 import '../../l10n/app_localizations.dart';
 import '../../app/locale_controller.dart';
 
@@ -153,6 +154,18 @@ class _KycBlocked extends StatelessWidget {
           Text(profile.kycMessage, style: const TextStyle(height: 1.4)),
           const SizedBox(height: 14),
           Text(l.cannotGoOnline, style: TextStyle(fontSize: 12, color: TastyColors.brandMute)),
+          // Where the documents are sent from (audit DA-20).
+          if (profile.kycStatus == KycStatus.pending || profile.kycStatus == KycStatus.rejected) ...[
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              key: const Key('kyc-documents'),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const DriverDocumentsScreen()),
+              ),
+              icon: const Icon(Icons.badge_outlined),
+              label: Text(l.myDocuments),
+            ),
+          ],
         ],
       ),
     );

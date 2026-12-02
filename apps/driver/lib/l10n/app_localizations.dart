@@ -759,6 +759,186 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Collect in cash'**
   String get cashToCollect;
+
+  /// New driver? Apply to drive
+  ///
+  /// In en, this message translates to:
+  /// **'New driver? Apply to drive'**
+  String get applyToDrive;
+
+  /// Full name
+  ///
+  /// In en, this message translates to:
+  /// **'Full name'**
+  String get fullName;
+
+  /// Enter your full name.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your full name.'**
+  String get enterYourName;
+
+  /// Mobile number
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile number'**
+  String get mobileNumber;
+
+  /// Enter your mobile number.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your mobile number.'**
+  String get enterYourPhone;
+
+  /// Email (optional)
+  ///
+  /// In en, this message translates to:
+  /// **'Email (optional)'**
+  String get emailOptional;
+
+  /// Choose a password
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a password'**
+  String get choosePassword;
+
+  /// At least 10 characters.
+  ///
+  /// In en, this message translates to:
+  /// **'At least 10 characters.'**
+  String get passwordRule;
+
+  /// Motorbike
+  ///
+  /// In en, this message translates to:
+  /// **'Motorbike'**
+  String get vehicleMoto;
+
+  /// Bicycle
+  ///
+  /// In en, this message translates to:
+  /// **'Bicycle'**
+  String get vehicleBicycle;
+
+  /// Car
+  ///
+  /// In en, this message translates to:
+  /// **'Car'**
+  String get vehicleCar;
+
+  /// Number plate (optional)
+  ///
+  /// In en, this message translates to:
+  /// **'Number plate (optional)'**
+  String get plateOptional;
+
+  /// Vehicle model (optional)
+  ///
+  /// In en, this message translates to:
+  /// **'Vehicle model (optional)'**
+  String get vehicleModelOptional;
+
+  /// Send me a code
+  ///
+  /// In en, this message translates to:
+  /// **'Send me a code'**
+  String get sendCode;
+
+  /// We sent a code to your phone by text message. Enter it to create your account.
+  ///
+  /// In en, this message translates to:
+  /// **'We sent a code to your phone by text message. Enter it to create your account.'**
+  String get codeSentToPhone;
+
+  /// Code
+  ///
+  /// In en, this message translates to:
+  /// **'Code'**
+  String get code;
+
+  /// Create my account
+  ///
+  /// In en, this message translates to:
+  /// **'Create my account'**
+  String get createAccount;
+
+  /// My documents
+  ///
+  /// In en, this message translates to:
+  /// **'My documents'**
+  String get myDocuments;
+
+  /// Send a clear photo of each document. TastyLife checks them before you can go online.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a clear photo of each document. TastyLife checks them before you can go online.'**
+  String get documentsIntro;
+
+  /// The camera or photos could not be opened.
+  ///
+  /// In en, this message translates to:
+  /// **'The camera or photos could not be opened.'**
+  String get couldNotOpenCamera;
+
+  /// Identity card
+  ///
+  /// In en, this message translates to:
+  /// **'Identity card'**
+  String get documentIdCard;
+
+  /// Driving licence
+  ///
+  /// In en, this message translates to:
+  /// **'Driving licence'**
+  String get documentLicence;
+
+  /// Photo of you
+  ///
+  /// In en, this message translates to:
+  /// **'Photo of you'**
+  String get documentPhoto;
+
+  /// Insurance (optional)
+  ///
+  /// In en, this message translates to:
+  /// **'Insurance (optional)'**
+  String get documentInsurance;
+
+  /// Approved
+  ///
+  /// In en, this message translates to:
+  /// **'Approved'**
+  String get documentApproved;
+
+  /// Refused - please send it again
+  ///
+  /// In en, this message translates to:
+  /// **'Refused - please send it again'**
+  String get documentRejected;
+
+  /// Sent - being checked
+  ///
+  /// In en, this message translates to:
+  /// **'Sent - being checked'**
+  String get documentWaiting;
+
+  /// Not sent yet
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent yet'**
+  String get documentNotSent;
+
+  /// Take a photo
+  ///
+  /// In en, this message translates to:
+  /// **'Take a photo'**
+  String get takePhoto;
+
+  /// Choose from photos
+  ///
+  /// In en, this message translates to:
+  /// **'Choose from photos'**
+  String get chooseFromPhotos;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

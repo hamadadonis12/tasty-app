@@ -384,4 +384,94 @@ class AppLocalizationsLn extends AppLocalizations {
 
   @override
   String get cashToCollect => 'À encaisser en espèces';
+
+  @override
+  String get applyToDrive => 'Nouveau livreur ? Postulez';
+
+  @override
+  String get fullName => 'Nom complet';
+
+  @override
+  String get enterYourName => 'Saisissez votre nom complet.';
+
+  @override
+  String get mobileNumber => 'Numéro de mobile';
+
+  @override
+  String get enterYourPhone => 'Saisissez votre numéro de mobile.';
+
+  @override
+  String get emailOptional => 'Email (facultatif)';
+
+  @override
+  String get choosePassword => 'Choisissez un mot de passe';
+
+  @override
+  String get passwordRule => 'Au moins 10 caractères.';
+
+  @override
+  String get vehicleMoto => 'Moto';
+
+  @override
+  String get vehicleBicycle => 'Vélo';
+
+  @override
+  String get vehicleCar => 'Voiture';
+
+  @override
+  String get plateOptional => 'Plaque (facultatif)';
+
+  @override
+  String get vehicleModelOptional => 'Modèle du véhicule (facultatif)';
+
+  @override
+  String get sendCode => 'Recevoir un code';
+
+  @override
+  String get codeSentToPhone => 'Nous avons envoyé un code par SMS. Saisissez-le pour créer votre compte.';
+
+  @override
+  String get code => 'Code';
+
+  @override
+  String get createAccount => 'Créer mon compte';
+
+  @override
+  String get myDocuments => 'Mes documents';
+
+  @override
+  String get documentsIntro => 'Envoyez une photo nette de chaque document. TastyLife les vérifie avant que vous puissiez vous mettre en ligne.';
+
+  @override
+  String get couldNotOpenCamera => 'Impossible d’ouvrir l’appareil photo ou les photos.';
+
+  @override
+  String get documentIdCard => 'Carte d’identité';
+
+  @override
+  String get documentLicence => 'Permis de conduire';
+
+  @override
+  String get documentPhoto => 'Photo de vous';
+
+  @override
+  String get documentInsurance => 'Assurance (facultatif)';
+
+  @override
+  String get documentApproved => 'Approuvé';
+
+  @override
+  String get documentRejected => 'Refusé - renvoyez-le';
+
+  @override
+  String get documentWaiting => 'Envoyé - en vérification';
+
+  @override
+  String get documentNotSent => 'Pas encore envoyé';
+
+  @override
+  String get takePhoto => 'Prendre une photo';
+
+  @override
+  String get chooseFromPhotos => 'Choisir une photo';
 }

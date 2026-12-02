@@ -380,4 +380,94 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cashToCollect => 'Collect in cash';
+
+  @override
+  String get applyToDrive => 'New driver? Apply to drive';
+
+  @override
+  String get fullName => 'Full name';
+
+  @override
+  String get enterYourName => 'Enter your full name.';
+
+  @override
+  String get mobileNumber => 'Mobile number';
+
+  @override
+  String get enterYourPhone => 'Enter your mobile number.';
+
+  @override
+  String get emailOptional => 'Email (optional)';
+
+  @override
+  String get choosePassword => 'Choose a password';
+
+  @override
+  String get passwordRule => 'At least 10 characters.';
+
+  @override
+  String get vehicleMoto => 'Motorbike';
+
+  @override
+  String get vehicleBicycle => 'Bicycle';
+
+  @override
+  String get vehicleCar => 'Car';
+
+  @override
+  String get plateOptional => 'Number plate (optional)';
+
+  @override
+  String get vehicleModelOptional => 'Vehicle model (optional)';
+
+  @override
+  String get sendCode => 'Send me a code';
+
+  @override
+  String get codeSentToPhone => 'We sent a code to your phone by text message. Enter it to create your account.';
+
+  @override
+  String get code => 'Code';
+
+  @override
+  String get createAccount => 'Create my account';
+
+  @override
+  String get myDocuments => 'My documents';
+
+  @override
+  String get documentsIntro => 'Send a clear photo of each document. TastyLife checks them before you can go online.';
+
+  @override
+  String get couldNotOpenCamera => 'The camera or photos could not be opened.';
+
+  @override
+  String get documentIdCard => 'Identity card';
+
+  @override
+  String get documentLicence => 'Driving licence';
+
+  @override
+  String get documentPhoto => 'Photo of you';
+
+  @override
+  String get documentInsurance => 'Insurance (optional)';
+
+  @override
+  String get documentApproved => 'Approved';
+
+  @override
+  String get documentRejected => 'Refused - please send it again';
+
+  @override
+  String get documentWaiting => 'Sent - being checked';
+
+  @override
+  String get documentNotSent => 'Not sent yet';
+
+  @override
+  String get takePhoto => 'Take a photo';
+
+  @override
+  String get chooseFromPhotos => 'Choose from photos';
 }

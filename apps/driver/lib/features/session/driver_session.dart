@@ -218,6 +218,55 @@ class DriverSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The application id waiting for its code (audit DA-20).
+  String? _applicationId;
+  String? _applicationPhone;
+
+  /// Apply to drive. True when a code was sent.
+  Future<bool> beginSignup(DriverApplication application) async {
+    return _guard(whenBusy: false, () async {
+      final result = await _repository.beginSignup(application);
+      return result.fold((applicationId) async {
+        _applicationId = applicationId;
+        _applicationPhone = application.phone;
+        _banner = null;
+        return true;
+      }, (failure) async {
+        _fail(failure);
+        return false;
+      });
+    });
+  }
+
+  /// The code from the text message: signs the new driver in, at the
+  /// "being verified" stage, ready to send their documents.
+  Future<bool> completeSignup(String code) async {
+    final applicationId = _applicationId;
+    final phone = _applicationPhone;
+    if (applicationId == null || phone == null) return false;
+
+    return _guard(whenBusy: false, () async {
+      final result = await _repository.completeSignup(phone: phone, code: code, applicationId: applicationId);
+      return result.fold((profile) async {
+        _profile = profile;
+        _authState = AuthState.signedIn;
+        _banner = null;
+        _applicationId = null;
+        await _refreshAuthoritativeState();
+        _startPolling();
+        return true;
+      }, (failure) async {
+        _fail(failure);
+        return false;
+      });
+    });
+  }
+
+  Future<Result<List<DriverDocumentStatus>>> documents() => _repository.documents();
+
+  Future<Result<DriverDocumentStatus>> uploadDocument(String type, List<int> bytes, String filename) =>
+      _repository.uploadDocument(type, bytes, filename);
+
   Future<bool> signIn({required String identifier, required String password}) async {
     return _guard(whenBusy: false, () async {
       final result = await _repository.login(
@@ -311,8 +360,14 @@ class DriverSession extends ChangeNotifier {
   void _updateLocationReporting(bool online) {
     _locationTimer?.cancel();
     _locationTimer = null;
+    unawaited(_positionStream?.cancel());
+    _positionStream = null;
 
     if (!online || !pollingEnabled) return;
+
+    // Positions while moving, also with another app on screen (DA-07);
+    // the timer below still covers a driver standing still.
+    _positionStream = _locationService.watch().listen(_onMoved);
 
     _locationTimer = Timer.periodic(locationInterval, (_) async {
       if (_authState != AuthState.signedIn || !isOnline) {
@@ -323,6 +378,25 @@ class DriverSession extends ChangeNotifier {
       await _captureLocation();
       notifyListeners();
     });
+  }
+
+  StreamSubscription<DriverPosition>? _positionStream;
+  DateTime? _lastReported;
+
+  /// Sends a moving position, at most every 20 seconds.
+  Future<void> _onMoved(DriverPosition position) async {
+    final now = _clock();
+    if (_lastReported != null && now.difference(_lastReported!) < const Duration(seconds: 20)) return;
+    if (_authState != AuthState.signedIn || !isOnline) return;
+
+    _lastReported = now;
+    _location = LocationReading(availability: LocationAvailability.ready, position: position);
+    final result = await _repository.reportLocation(
+      lat: position.lat,
+      lng: position.lng,
+      accuracyMetres: position.accuracyMetres,
+    );
+    if (result.isSuccess) notifyListeners();
   }
 
   Future<void> _captureLocation() async {
@@ -674,6 +748,8 @@ class DriverSession extends ChangeNotifier {
   void _resetToSignedOut(AuthState state) {
     _locationTimer?.cancel();
     _locationTimer = null;
+    unawaited(_positionStream?.cancel());
+    _positionStream = null;
     _authState = state;
     _profile = null;
     _activity = null;
@@ -689,6 +765,7 @@ class DriverSession extends ChangeNotifier {
   void dispose() {
     _sync.stop();
     _locationTimer?.cancel();
+    unawaited(_positionStream?.cancel());
     super.dispose();
   }
 

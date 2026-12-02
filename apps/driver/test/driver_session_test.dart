@@ -873,4 +873,52 @@ void main() {
     expect(repository.calls.any((c) => c.startsWith('help:')), isTrue);
     expect(session.banner, contains('Operations'));
   });
+
+  test('positions keep being sent while the driver moves (DA-07)', () async {
+    final now = DateTime.utc(2026, 12, 2, 12);
+    var clock = now;
+    session = DriverSession(
+      repository: repository,
+      locationService: location,
+      config: config,
+      clock: () => clock,
+    );
+    addTearDown(session.dispose);
+    repository.profileResult = Success(profileFixture(online: true));
+    await session.restore();
+    await session.setOnline(true);
+    int sent() => repository.calls.where((c) => c.startsWith('location:')).length;
+    final before = sent();
+
+    location.positions.add(const DriverPosition(lat: -4.32, lng: 15.31, accuracyMetres: 8));
+    await Future<void>.delayed(Duration.zero);
+    // A second fix a few seconds later is not sent: at most every 20 s.
+    clock = now.add(const Duration(seconds: 5));
+    location.positions.add(const DriverPosition(lat: -4.321, lng: 15.311, accuracyMetres: 8));
+    await Future<void>.delayed(Duration.zero);
+
+    expect(sent(), before + 1);
+  });
+
+  group('applying to drive (DA-20)', () {
+    test('details, then the code, signs the new driver in', () async {
+      repository.profileResult = Success(profileFixture(kyc: 'pending', online: false));
+
+      final sent = await session.beginSignup(
+        const DriverApplication(name: 'Patrick M', phone: '0891234567', password: 'longpassword1', vehicleType: 'moto'),
+      );
+      expect(sent, isTrue);
+
+      final signedIn = await session.completeSignup('123456');
+      expect(signedIn, isTrue);
+      expect(session.authState, AuthState.signedIn);
+      expect(repository.calls, contains('signupVerify:123456:app-1234'));
+    });
+
+    test('a document is sent and listed', () async {
+      final uploaded = await session.uploadDocument('id_card', [1, 2, 3], 'id.jpg');
+      expect(uploaded.valueOrNull?.status, 'pending');
+      expect((await session.documents()).valueOrNull, hasLength(1));
+    });
+  });
 }

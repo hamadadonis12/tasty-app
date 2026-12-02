@@ -4,11 +4,15 @@
          profile manifests declared it, which hid the problem in testing. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Dispatch searches around the driver's position, so a driver with no
-         location is correctly invisible to it. Foreground only: this build
-         declares no background-location permission and makes no claim to
-         report a position while the driver is in another app. -->
+         location is correctly invisible to it. While online, a foreground
+         service with an ongoing notification keeps positions coming when
+         the driver navigates in another app (audit DA-07). No permission to
+         read the position when the driver is offline. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
 
     <application
         android:label="TastyLife Driver"

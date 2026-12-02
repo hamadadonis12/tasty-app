@@ -6,6 +6,7 @@ import '../../domain/models/driver_models.dart';
 import '../../ui/driver_ui.dart';
 import '../session/driver_session.dart';
 import '../../l10n/app_localizations.dart';
+import 'offer_alert.dart';
 
 /// A pending offer.
 ///
@@ -26,7 +27,9 @@ class OfferScreen extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final session = context.watch<DriverSession>();
 
-    return Scaffold(
+    return OfferAlert(
+      offerId: offer.id,
+      child: Scaffold(
       backgroundColor: TastyColors.paper,
       body: SafeArea(
         child: Column(
@@ -181,6 +184,7 @@ class OfferScreen extends StatelessWidget {
           ],
         ),
       ),
+    ),
     );
   }
 }

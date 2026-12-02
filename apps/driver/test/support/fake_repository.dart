@@ -139,6 +139,36 @@ class FakeDriverRepository implements DriverRepository {
   }
 
   @override
+  Future<Result<String>> beginSignup(DriverApplication application) async {
+    calls.add('signup:${application.phone}');
+    return const Success('app-1234');
+  }
+
+  @override
+  Future<Result<DriverProfile>> completeSignup({
+    required String phone,
+    required String code,
+    required String applicationId,
+  }) async {
+    calls.add('signupVerify:$code:$applicationId');
+    return profileResult ?? _noProfile();
+  }
+
+  /// Documents "on the server" (audit DA-20).
+  final List<DriverDocumentStatus> uploadedDocuments = [];
+
+  @override
+  Future<Result<List<DriverDocumentStatus>>> documents() async => Success(List.of(uploadedDocuments));
+
+  @override
+  Future<Result<DriverDocumentStatus>> uploadDocument(String type, List<int> bytes, String filename) async {
+    calls.add('upload:$type');
+    final document = DriverDocumentStatus(id: 'doc-${uploadedDocuments.length + 1}', type: type, status: 'pending');
+    uploadedDocuments.add(document);
+    return Success(document);
+  }
+
+  @override
   Future<Result<String>> requestHelp(String deliveryId, {String? reason}) async {
     calls.add('help:$deliveryId');
     return const Success('Operations have been told and will contact you.');

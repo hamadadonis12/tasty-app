@@ -206,6 +206,72 @@ class ApiDriverRepository implements DriverRepository {
   }
 
   @override
+  Future<Result<String>> beginSignup(DriverApplication application) async {
+    final result = await _client.post('/driver/signup', body: application.toJson());
+
+    return result.fold(
+      (json) => Success(((json['data'] as Map?)?['application_id'] as String?) ?? ''),
+      (failure) => Failure(failure),
+    );
+  }
+
+  @override
+  Future<Result<DriverProfile>> completeSignup({
+    required String phone,
+    required String code,
+    required String applicationId,
+  }) async {
+    final result = await _client.post(
+      '/driver/signup/verify',
+      body: {'phone': phone, 'code': code, 'device_name': 'tastylife-driver', 'application_id': applicationId},
+    );
+
+    final failure = result.failureOrNull;
+    if (failure != null) return Failure<DriverProfile>(failure);
+
+    final token = (result.valueOrNull?['data'] as Map?)?['token'] as String?;
+    if (token == null) {
+      return Failure<DriverProfile>(
+        ApiFailure(code: ApiErrorCode.serverError, message: LocaleController.strings().signInNoSession),
+      );
+    }
+
+    await _tokenStore.write(token);
+    return profile();
+  }
+
+  @override
+  Future<Result<List<DriverDocumentStatus>>> documents() async {
+    final result = await _client.get('/driver/documents');
+
+    return result.fold(
+      (json) => Success(
+        ((json['data'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((e) => DriverDocumentStatus.fromJson(e.cast<String, dynamic>()))
+            .toList(),
+      ),
+      (failure) => Failure(failure),
+    );
+  }
+
+  @override
+  Future<Result<DriverDocumentStatus>> uploadDocument(String type, List<int> bytes, String filename) async {
+    final result = await _client.upload(
+      '/driver/documents',
+      fields: {'type': type},
+      fileField: 'file',
+      bytes: bytes,
+      filename: filename,
+    );
+
+    return result.fold(
+      (json) => Success(DriverDocumentStatus.fromJson((json['data'] as Map?)?.cast<String, dynamic>() ?? const {})),
+      (failure) => Failure(failure),
+    );
+  }
+
+  @override
   Future<Result<String>> requestHelp(String deliveryId, {String? reason}) async {
     final result = await _client.post(
       '/driver/delivery/${Uri.encodeComponent(deliveryId)}/help',

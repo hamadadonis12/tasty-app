@@ -57,6 +57,21 @@ abstract class DriverRepository {
   /// locally; this hands the digits to the server and renders the answer.
   Future<Result<ActiveDelivery>> verifyHandover(String deliveryId, {required String code});
 
+  /// Apply to drive (audit DA-20): sends a code to the phone and returns the
+  /// application id the code is tied to.
+  Future<Result<String>> beginSignup(DriverApplication application);
+
+  /// The code from the text message; signs the new driver in.
+  Future<Result<DriverProfile>> completeSignup({
+    required String phone,
+    required String code,
+    required String applicationId,
+  });
+
+  Future<Result<List<DriverDocumentStatus>>> documents();
+
+  Future<Result<DriverDocumentStatus>> uploadDocument(String type, List<int> bytes, String filename);
+
   /// Stuck at the door - tell operations (audit NF-102).
   Future<Result<String>> requestHelp(String deliveryId, {String? reason});
 

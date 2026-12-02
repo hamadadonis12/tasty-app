@@ -44,6 +44,39 @@ class ApiClient {
     String? idempotencyKey,
   }) => _send('POST', path, body: body, idempotencyKey: idempotencyKey);
 
+  /// Sends a file as a form upload - an ID photo (audit DA-20).
+  Future<Result<Map<String, dynamic>>> upload(
+    String path, {
+    required Map<String, String> fields,
+    required String fileField,
+    required List<int> bytes,
+    required String filename,
+  }) async {
+    final token = await _tokenStore.read();
+
+    try {
+      final request = http.MultipartRequest('POST', Uri.parse('$baseUrl$path'))
+        ..headers.addAll({
+          'Accept': 'application/json',
+          'Accept-Language': LocaleController.current?.languageCode ?? 'fr',
+          if (token != null) 'Authorization': 'Bearer $token',
+        })
+        ..fields.addAll(fields)
+        ..files.add(http.MultipartFile.fromBytes(fileField, bytes, filename: filename));
+
+      final streamed = await _http.send(request).timeout(const Duration(seconds: 60));
+      return _decode(await http.Response.fromStream(streamed));
+    } on TimeoutException {
+      return Failure(
+        ApiFailure(code: ApiErrorCode.network, message: LocaleController.strings().networkTimeout),
+      );
+    } catch (_) {
+      return Failure(
+        ApiFailure(code: ApiErrorCode.network, message: LocaleController.strings().networkOffline),
+      );
+    }
+  }
+
   Future<Result<Map<String, dynamic>>> _send(
     String method,
     String path, {

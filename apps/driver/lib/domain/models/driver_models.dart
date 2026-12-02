@@ -248,3 +248,53 @@ class DispatchOffer {
 
   bool hasExpired(DateTime now) => remaining(now) == Duration.zero;
 }
+
+/// One identity document the driver has sent (audit DA-20).
+class DriverDocumentStatus {
+  const DriverDocumentStatus({required this.id, required this.type, required this.status, this.reviewNote});
+
+  factory DriverDocumentStatus.fromJson(Map<String, dynamic> json) => DriverDocumentStatus(
+    id: json['id'] as String? ?? '',
+    type: json['type'] as String? ?? '',
+    status: json['status'] as String? ?? 'pending',
+    reviewNote: json['review_note'] as String?,
+  );
+
+  /// id_card, licence, insurance or photo.
+  final String type;
+  final String id;
+
+  /// pending, approved or rejected.
+  final String status;
+  final String? reviewNote;
+}
+
+/// What a new driver fills in to apply (audit DA-20).
+class DriverApplication {
+  const DriverApplication({
+    required this.name,
+    required this.phone,
+    required this.password,
+    required this.vehicleType,
+    this.email,
+    this.plate,
+    this.model,
+  });
+
+  final String name;
+  final String phone;
+  final String password;
+  final String vehicleType;
+  final String? email;
+  final String? plate;
+  final String? model;
+
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'phone': phone,
+    'email': ?email,
+    'password': password,
+    'password_confirmation': password,
+    'vehicle': {'type': vehicleType, 'plate': ?plate, 'model': ?model},
+  };
+}

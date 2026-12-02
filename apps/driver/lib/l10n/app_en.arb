@@ -488,5 +488,125 @@
   "cashToCollect": "Collect in cash",
   "@cashToCollect": {
     "description": "Collect in cash"
+  },
+  "applyToDrive": "New driver? Apply to drive",
+  "@applyToDrive": {
+    "description": "New driver? Apply to drive"
+  },
+  "fullName": "Full name",
+  "@fullName": {
+    "description": "Full name"
+  },
+  "enterYourName": "Enter your full name.",
+  "@enterYourName": {
+    "description": "Enter your full name."
+  },
+  "mobileNumber": "Mobile number",
+  "@mobileNumber": {
+    "description": "Mobile number"
+  },
+  "enterYourPhone": "Enter your mobile number.",
+  "@enterYourPhone": {
+    "description": "Enter your mobile number."
+  },
+  "emailOptional": "Email (optional)",
+  "@emailOptional": {
+    "description": "Email (optional)"
+  },
+  "choosePassword": "Choose a password",
+  "@choosePassword": {
+    "description": "Choose a password"
+  },
+  "passwordRule": "At least 10 characters.",
+  "@passwordRule": {
+    "description": "At least 10 characters."
+  },
+  "vehicleMoto": "Motorbike",
+  "@vehicleMoto": {
+    "description": "Motorbike"
+  },
+  "vehicleBicycle": "Bicycle",
+  "@vehicleBicycle": {
+    "description": "Bicycle"
+  },
+  "vehicleCar": "Car",
+  "@vehicleCar": {
+    "description": "Car"
+  },
+  "plateOptional": "Number plate (optional)",
+  "@plateOptional": {
+    "description": "Number plate (optional)"
+  },
+  "vehicleModelOptional": "Vehicle model (optional)",
+  "@vehicleModelOptional": {
+    "description": "Vehicle model (optional)"
+  },
+  "sendCode": "Send me a code",
+  "@sendCode": {
+    "description": "Send me a code"
+  },
+  "codeSentToPhone": "We sent a code to your phone by text message. Enter it to create your account.",
+  "@codeSentToPhone": {
+    "description": "We sent a code to your phone by text message. Enter it to create your account."
+  },
+  "code": "Code",
+  "@code": {
+    "description": "Code"
+  },
+  "createAccount": "Create my account",
+  "@createAccount": {
+    "description": "Create my account"
+  },
+  "myDocuments": "My documents",
+  "@myDocuments": {
+    "description": "My documents"
+  },
+  "documentsIntro": "Send a clear photo of each document. TastyLife checks them before you can go online.",
+  "@documentsIntro": {
+    "description": "Send a clear photo of each document. TastyLife checks them before you can go online."
+  },
+  "couldNotOpenCamera": "The camera or photos could not be opened.",
+  "@couldNotOpenCamera": {
+    "description": "The camera or photos could not be opened."
+  },
+  "documentIdCard": "Identity card",
+  "@documentIdCard": {
+    "description": "Identity card"
+  },
+  "documentLicence": "Driving licence",
+  "@documentLicence": {
+    "description": "Driving licence"
+  },
+  "documentPhoto": "Photo of you",
+  "@documentPhoto": {
+    "description": "Photo of you"
+  },
+  "documentInsurance": "Insurance (optional)",
+  "@documentInsurance": {
+    "description": "Insurance (optional)"
+  },
+  "documentApproved": "Approved",
+  "@documentApproved": {
+    "description": "Approved"
+  },
+  "documentRejected": "Refused - please send it again",
+  "@documentRejected": {
+    "description": "Refused - please send it again"
+  },
+  "documentWaiting": "Sent - being checked",
+  "@documentWaiting": {
+    "description": "Sent - being checked"
+  },
+  "documentNotSent": "Not sent yet",
+  "@documentNotSent": {
+    "description": "Not sent yet"
+  },
+  "takePhoto": "Take a photo",
+  "@takePhoto": {
+    "description": "Take a photo"
+  },
+  "chooseFromPhotos": "Choose from photos",
+  "@chooseFromPhotos": {
+    "description": "Choose from photos"
   }
 }
