@@ -40,6 +40,7 @@ class DriverSession extends ChangeNotifier {
           repository: repository,
           onEvents: _onRealtimeEvents,
           onStatusChanged: _onSyncStatus,
+          isIdle: () => !isOnline && delivery == null,
         );
   }
 
@@ -78,6 +79,9 @@ class DriverSession extends ChangeNotifier {
   Timer? _locationTimer;
   EarningsSummary? _earnings;
   List<DeliveryHistoryEntry> _history = const [];
+  int _historyPage = 1;
+  bool _historyHasMore = false;
+  bool _loadingMoreHistory = false;
 
   bool _busy = false;
   String? _banner;
@@ -108,6 +112,11 @@ class DriverSession extends ChangeNotifier {
   EarningsSummary? get earnings => _earnings;
 
   List<DeliveryHistoryEntry> get history => _history;
+
+  /// Whether an older page may exist.
+  bool get historyHasMore => _historyHasMore;
+
+  bool get loadingMoreHistory => _loadingMoreHistory;
 
   /// True while a write is running.
   ///
@@ -257,6 +266,9 @@ class DriverSession extends ChangeNotifier {
         _banner = null;
         // Start or stop the heartbeat that keeps the driver dispatchable.
         _updateLocationReporting(profile.isOnline);
+        // Back to the normal pace at once: the feed was read slowly while
+        // off shift (DA-12), and the first offer should not wait for it.
+        if (profile.isOnline) _sync.wake();
         await _refreshAuthoritativeState();
       }, (failure) async => _fail(failure));
 
@@ -461,7 +473,30 @@ class DriverSession extends ChangeNotifier {
 
   Future<void> refreshHistory() async {
     final result = await _repository.history();
-    result.fold((entries) => _history = entries, (f) => _fail(f, silent: true));
+    result.fold((entries) {
+      _history = entries;
+      _historyPage = 1;
+      _historyHasMore = entries.length >= historyPageSize;
+    }, (f) => _fail(f, silent: true));
+    notifyListeners();
+  }
+
+  /// The next page of past deliveries (audit NF-114). Only the latest 25 used
+  /// to be reachable, so older trips - and disputes about them - were not.
+  Future<void> loadMoreHistory() async {
+    if (!_historyHasMore || _loadingMoreHistory) return;
+    _loadingMoreHistory = true;
+    notifyListeners();
+
+    final result = await _repository.history(page: _historyPage + 1);
+    result.fold((entries) {
+      final known = _history.map((e) => e.id).toSet();
+      _history = [..._history, ...entries.where((e) => !known.contains(e.id))];
+      _historyPage++;
+      _historyHasMore = entries.length >= historyPageSize;
+    }, (f) => _fail(f, silent: true));
+
+    _loadingMoreHistory = false;
     notifyListeners();
   }
 
@@ -603,6 +638,8 @@ class DriverSession extends ChangeNotifier {
     _offers = const [];
     _earnings = null;
     _history = const [];
+    _historyPage = 1;
+    _historyHasMore = false;
     _location = null;
   }
 

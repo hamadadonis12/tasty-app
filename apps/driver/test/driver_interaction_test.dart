@@ -5,6 +5,7 @@ import 'package:driver/app/app_config.dart';
 import 'package:driver/core/api_error.dart';
 import 'package:driver/core/result.dart';
 import 'package:driver/data/token_store.dart';
+import 'package:driver/domain/models/driver_models.dart';
 import 'package:driver/features/dashboard/dashboard_screen.dart';
 import 'package:driver/features/handover/handover_sheet.dart';
 import 'package:driver/features/offers/offer_screen.dart';
@@ -95,6 +96,54 @@ void main() {
       // no mutable copy, and nothing in the widget writes to it.
       expect(widget.expiresAt, expiry);
       expect(identical(widget.expiresAt, expiry), isTrue);
+    });
+
+    testWidgets('a second offer in the same place still reports running out (DA-10)', (tester) async {
+      var expiredCount = 0;
+      final now = DateTime.utc(2026, 9, 29, 12);
+
+      Widget host(DateTime expiry) => MaterialApp(
+        locale: const Locale('en'),
+        supportedLocales: LocaleController.supported,
+        localizationsDelegates: LocaleController.delegates,
+        home: Scaffold(
+          body: OfferCountdown(expiresAt: expiry, clock: () => now, onExpired: () => expiredCount++),
+        ),
+      );
+
+      await tester.pumpWidget(host(now.subtract(const Duration(seconds: 1))));
+      await tester.pump();
+      expect(expiredCount, 1);
+
+      // A different offer, already out of time, takes the same slot.
+      await tester.pumpWidget(host(now.subtract(const Duration(seconds: 2))));
+      await tester.pump();
+      expect(expiredCount, 2);
+    });
+  });
+
+  group('the offer deadline (DA-03)', () {
+    test('comes from the seconds left, so a phone clock that is wrong does not hide the offer', () {
+      // The phone thinks it is two minutes later than the server does.
+      final phoneNow = DateTime.utc(2026, 9, 29, 12, 2);
+      final offer = DispatchOffer.fromJson({
+        'id': 'o1',
+        'expires_at': DateTime.utc(2026, 9, 29, 12, 0, 45).toIso8601String(),
+        'seconds_remaining': 45,
+      }, clock: () => phoneNow);
+
+      expect(offer.hasExpired(phoneNow), isFalse);
+      expect(offer.remaining(phoneNow), const Duration(seconds: 45));
+    });
+
+    test('falls back to the timestamp from an older server', () {
+      final now = DateTime.utc(2026, 9, 29, 12);
+      final offer = DispatchOffer.fromJson({
+        'id': 'o1',
+        'expires_at': now.add(const Duration(seconds: 20)).toIso8601String(),
+      }, clock: () => now);
+
+      expect(offer.remaining(now), const Duration(seconds: 20));
     });
   });
 

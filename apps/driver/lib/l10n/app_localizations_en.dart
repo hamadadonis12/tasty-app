@@ -329,4 +329,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get language => 'Language';
+
+  @override
+  String get oneDelivery => '1 delivery';
+
+  @override
+  String manyDeliveries(int count) {
+    return '$count deliveries';
+  }
+
+  @override
+  String deliveredEarned(String amount) {
+    return 'Delivered. You earned $amount.';
+  }
+
+  @override
+  String get loadMore => 'Load more';
 }

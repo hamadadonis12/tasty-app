@@ -792,4 +792,40 @@ void main() {
       expect(session.history.first.reference, 'TL-DEMO03');
     });
   });
+
+  group('delivery history (NF-114)', () {
+    List<DeliveryHistoryEntry> page(int from, int count) => [
+      for (var i = from; i < from + count; i++)
+        DeliveryHistoryEntry(
+          id: 'd$i',
+          stage: DeliveryStage.fromWire('delivered'),
+          stageLabel: 'Delivered',
+          restaurant: 'Burger Lab',
+        ),
+    ];
+
+    test('older deliveries can be loaded past the first page', () async {
+      repository.historyPages = [page(0, 25), page(25, 3)];
+
+      await session.refreshHistory();
+      expect(session.history, hasLength(25));
+      expect(session.historyHasMore, isTrue);
+
+      await session.loadMoreHistory();
+      expect(session.history, hasLength(28));
+      expect(session.history.last.id, 'd27');
+      expect(session.historyHasMore, isFalse);
+      expect(repository.calls, containsAllInOrder(['history', 'history:2']));
+    });
+
+    test('a short first page means there is nothing more', () async {
+      repository.historyPages = [page(0, 4)];
+
+      await session.refreshHistory();
+      expect(session.historyHasMore, isFalse);
+
+      await session.loadMoreHistory();
+      expect(repository.calls.where((c) => c.startsWith('history')), ['history']);
+    });
+  });
 }

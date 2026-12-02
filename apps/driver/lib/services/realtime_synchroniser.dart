@@ -23,6 +23,7 @@ class RealtimeSynchroniser {
     required DriverRepository repository,
     this.onEvents,
     this.onStatusChanged,
+    this.isIdle,
     Duration Function(int attempt)? backoff,
   }) : _repository = repository,
        _backoff = backoff ?? _defaultBackoff;
@@ -35,6 +36,17 @@ class RealtimeSynchroniser {
   final void Function(SyncStatus status)? onStatusChanged;
 
   final Duration Function(int attempt) _backoff;
+
+  /// True while the driver is off shift with nothing in hand. Nothing can be
+  /// offered to them then, so the feed is read far less often (audit DA-12):
+  /// polling every 3 seconds all day was about 1,200 requests an hour.
+  final bool Function()? isIdle;
+
+  /// How long the server asked us to wait, from the last batch.
+  Duration _serverWait = const Duration(seconds: 3);
+  bool _moreWaiting = false;
+
+  static const idleWait = Duration(seconds: 30);
 
   Timer? _timer;
   bool _running = false;
@@ -70,6 +82,11 @@ class RealtimeSynchroniser {
     _scheduleNext(Duration.zero);
   }
 
+  /// Read the feed now instead of waiting out a slow interval.
+  void wake() {
+    if (_running) _scheduleNext(Duration.zero);
+  }
+
   void stop() {
     _running = false;
     _timer?.cancel();
@@ -93,6 +110,10 @@ class RealtimeSynchroniser {
 
     final batch = result.valueOrNull;
     if (batch == null) return;
+
+    // The server's interval, within sane bounds, rather than a fixed 3 s.
+    _serverWait = Duration(seconds: batch.pollAfterSeconds.clamp(1, 60));
+    _moreWaiting = batch.hasMore;
 
     final fresh = <RealtimeEvent>[];
 
@@ -138,10 +159,17 @@ class RealtimeSynchroniser {
 
       // Bounded backoff: a driver in a dead zone should not hammer the radio,
       // and should still recover on their own once signal returns.
-      _scheduleNext(
-        _consecutiveFailures == 0 ? const Duration(seconds: 3) : _backoff(_consecutiveFailures),
-      );
+      _scheduleNext(nextDelay);
     });
+  }
+
+  /// When to read the feed next. Exposed for tests.
+  Duration get nextDelay {
+    if (_consecutiveFailures > 0) return _backoff(_consecutiveFailures);
+    // A full page means more is already waiting: fetch it now.
+    if (_moreWaiting) return Duration.zero;
+    if (isIdle?.call() ?? false) return _serverWait > idleWait ? _serverWait : idleWait;
+    return _serverWait;
   }
 
   void _setStatus(SyncStatus status) {

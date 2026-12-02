@@ -242,6 +242,21 @@ class _OfferCountdownState extends State<OfferCountdown> {
     _notifyIfExpired();
   }
 
+  /*
+   * A second offer can replace the first in the same place on screen, and
+   * Flutter then keeps this state. Without resetting, the "already told"
+   * flag from the first offer stopped the second from ever reporting that it
+   * ran out, so it sat at 0 s (audit DA-10).
+   */
+  @override
+  void didUpdateWidget(covariant OfferCountdown oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.expiresAt != widget.expiresAt) {
+      _notified = false;
+      _notifyIfExpired();
+    }
+  }
+
   void _notifyIfExpired() {
     if (_notified) return;
     if (_remaining.inSeconds > 0) return;

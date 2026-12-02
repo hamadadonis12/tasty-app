@@ -93,7 +93,10 @@ class _EarningsScreenState extends State<EarningsScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${earnings?.deliveryCount ?? 0} ${(earnings?.deliveryCount ?? 0) == 1 ? 'delivery' : 'deliveries'}',
+                      // In the driver's language (audit NF-115).
+                      (earnings?.deliveryCount ?? 0) == 1
+                          ? l.oneDelivery
+                          : l.manyDeliveries(earnings?.deliveryCount ?? 0),
                       style: const TextStyle(color: TastyColors.brandMuteSoft),
                     ),
                   ],
@@ -122,7 +125,18 @@ class _EarningsScreenState extends State<EarningsScreen> {
                   body: l.completedDeliveriesAppear,
                 )
               else
+              ...[
                 for (final entry in session.history) _HistoryTile(entry: entry),
+                if (session.historyHasMore)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: OutlinedButton(
+                      key: const Key('history-load-more'),
+                      onPressed: session.loadingMoreHistory ? null : session.loadMoreHistory,
+                      child: Text(l.loadMore),
+                    ),
+                  ),
+              ],
             ],
           ),
         ),

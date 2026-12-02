@@ -56,7 +56,8 @@ abstract class DriverRepository {
 
   Future<Result<EarningsSummary>> earnings({String period = 'today'});
 
-  Future<Result<List<DeliveryHistoryEntry>>> history();
+  /// One page of past deliveries, newest first; [historyPageSize] a page.
+  Future<Result<List<DeliveryHistoryEntry>>> history({int page = 1});
 
   /// The durable event feed. See RealtimeSynchroniser for how it is used.
   Future<Result<RealtimeBatch>> events({required int since});

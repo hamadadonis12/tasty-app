@@ -237,8 +237,11 @@ class ApiDriverRepository implements DriverRepository {
   }
 
   @override
-  Future<Result<List<DeliveryHistoryEntry>>> history() async {
-    final result = await _client.get('/driver/deliveries');
+  Future<Result<List<DeliveryHistoryEntry>>> history({int page = 1}) async {
+    final result = await _client.get(
+      '/driver/deliveries',
+      query: {'page': '$page', 'per_page': '$historyPageSize'},
+    );
 
     return result.fold(
       (json) => Success(

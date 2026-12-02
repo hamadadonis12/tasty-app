@@ -154,9 +154,16 @@ class FakeDriverRepository implements DriverRepository {
         );
   }
 
+  /// Pages of history, for the "load more" tests (NF-114).
+  List<List<DeliveryHistoryEntry>>? historyPages;
+
   @override
-  Future<Result<List<DeliveryHistoryEntry>>> history() async {
-    calls.add('history');
+  Future<Result<List<DeliveryHistoryEntry>>> history({int page = 1}) async {
+    calls.add(page == 1 ? 'history' : 'history:$page');
+    final pages = historyPages;
+    if (pages != null) {
+      return Success(page <= pages.length ? pages[page - 1] : const <DeliveryHistoryEntry>[]);
+    }
     return historyResult ?? const Success(<DeliveryHistoryEntry>[]);
   }
 

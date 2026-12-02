@@ -71,7 +71,21 @@ class _HandoverSheetState extends State<HandoverSheet> {
     setState(() => _submitting = false);
 
     if (accepted) {
+      // Say it counted, and what it earned (audit NF-113): the server returns
+      // the payout and the app used to drop it and jump straight home.
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      final earned = widget.session.delivery?.payoutCentimes;
+      final l = AppLocalizations.of(context);
       Navigator.of(context).pop();
+      if (earned != null) {
+        messenger?.showSnackBar(
+          SnackBar(
+            key: const Key('handover-earned'),
+            content: Text(l.deliveredEarned(formatCdf(earned))),
+            duration: const Duration(seconds: 6),
+          ),
+        );
+      }
       return;
     }
 

@@ -669,6 +669,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Language'**
   String get language;
+
+  /// 1 delivery
+  ///
+  /// In en, this message translates to:
+  /// **'1 delivery'**
+  String get oneDelivery;
+
+  /// {count} deliveries
+  ///
+  /// In en, this message translates to:
+  /// **'{count} deliveries'**
+  String manyDeliveries(int count);
+
+  /// Delivered. You earned {amount}.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivered. You earned {amount}.'**
+  String deliveredEarned(String amount);
+
+  /// Load more
+  ///
+  /// In en, this message translates to:
+  /// **'Load more'**
+  String get loadMore;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

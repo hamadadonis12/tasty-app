@@ -95,5 +95,9 @@
   "estimateOnly": "Estimation seulement. {detail}",
   "travelApproximate": "Les temps de trajet sont approximatifs, pas un itinéraire routier.",
   "estimatedNotRouting": "Estimation, pas un itinéraire routier.",
-  "language": "Langue"
+  "language": "Langue",
+  "oneDelivery": "1 livraison",
+  "manyDeliveries": "{count} livraisons",
+  "deliveredEarned": "Livrée. Vous avez gagné {amount}.",
+  "loadMore": "Voir plus"
 }

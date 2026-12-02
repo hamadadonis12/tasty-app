@@ -333,4 +333,20 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get language => 'Langue';
+
+  @override
+  String get oneDelivery => '1 livraison';
+
+  @override
+  String manyDeliveries(int count) {
+    return '$count livraisons';
+  }
+
+  @override
+  String deliveredEarned(String amount) {
+    return 'Livrée. Vous avez gagné $amount.';
+  }
+
+  @override
+  String get loadMore => 'Voir plus';
 }

@@ -193,11 +193,13 @@ class DispatchOffer {
 
   final String id;
 
-  /// The server's deadline, as an absolute instant.
+  /// The deadline, on this phone's clock.
   ///
-  /// The app renders a countdown from this and has no way to move it. A
-  /// duration would have let a paused app or a skewed phone clock quietly
-  /// extend the offer, which is why the backend sends a timestamp.
+  /// Worked out from the server's `seconds_remaining` when the offer arrives
+  /// (audit DA-03). Comparing the server's own timestamp with the phone clock
+  /// hid every offer from a phone running 45 seconds fast, because offers only
+  /// last 45 seconds. The server still decides: accepting late is refused
+  /// there, whatever this says.
   final DateTime expiresAt;
 
   final int payoutCentimes;
@@ -212,14 +214,19 @@ class DispatchOffer {
   final String? orderReference;
   final int? itemCount;
 
-  factory DispatchOffer.fromJson(Map<String, dynamic> json) {
+  factory DispatchOffer.fromJson(Map<String, dynamic> json, {DateTime Function()? clock}) {
     final dropoff = json['dropoff'] as Map<String, dynamic>? ?? const {};
     final order = json['order'] as Map<String, dynamic>? ?? const {};
+    final now = (clock ?? DateTime.now)().toUtc();
+    final seconds = (json['seconds_remaining'] as num?)?.toInt();
 
     return DispatchOffer(
       id: json['id'] as String? ?? '',
-      expiresAt:
-          DateTime.tryParse(json['expires_at'] as String? ?? '')?.toUtc() ?? DateTime.now().toUtc(),
+      // Relative time first: immune to a wrong phone clock (DA-03). The
+      // absolute time is only for older servers that do not send it.
+      expiresAt: seconds != null
+          ? now.add(Duration(seconds: seconds < 0 ? 0 : seconds))
+          : DateTime.tryParse(json['expires_at'] as String? ?? '')?.toUtc() ?? now,
       payoutCentimes: json['payout_centimes'] as int? ?? 0,
       pickup: OfferPickup.fromJson(json['pickup'] as Map<String, dynamic>? ?? const {}),
       dropoffArea: dropoff['area'] as String? ?? LocaleController.strings().customerAddress,

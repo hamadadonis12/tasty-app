@@ -413,5 +413,31 @@
   "language": "Language",
   "@language": {
     "description": "Language"
+  },
+  "oneDelivery": "1 delivery",
+  "@oneDelivery": {
+    "description": "1 delivery"
+  },
+  "manyDeliveries": "{count} deliveries",
+  "@manyDeliveries": {
+    "description": "{count} deliveries",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deliveredEarned": "Delivered. You earned {amount}.",
+  "@deliveredEarned": {
+    "description": "Delivered. You earned {amount}.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "loadMore": "Load more",
+  "@loadMore": {
+    "description": "Load more"
   }
 }
