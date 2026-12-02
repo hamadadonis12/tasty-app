@@ -49,7 +49,6 @@ void main() {
           id: 'i1', name: 'Cheese Burger EK', price: 12.5, image: ''));
       cart.placeOrder(
           deliveryFee: 2, serviceFee: 1, paymentLabel: 'Orange Money');
-      app.updateProfile(name: 'Someone Else', email: 'x@y.z');
       app.setAvatarFile('/tmp/picked-avatar.jpg');
       app.topUp(10000, method: 'Orange Money');
 

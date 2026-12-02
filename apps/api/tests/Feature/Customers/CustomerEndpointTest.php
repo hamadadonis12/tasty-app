@@ -8,6 +8,7 @@ use App\Application\Customers\CustomerAuthService;
 use App\Domain\Providers\H3Index;
 use App\Models\Branch;
 use App\Models\BranchHour;
+use App\Models\BranchMenuItem;
 use App\Models\Customer;
 use App\Models\DeliveryZone;
 use App\Models\DeliveryZoneCell;
@@ -84,10 +85,38 @@ final class CustomerEndpointTest extends TestCase
             ],
         ]);
 
-        return $auth->verifySignup($phone, $begin['code'], 'customer-app');
+        return $auth->verifySignup($phone, $begin['code'], 'customer-app', $begin['registration_id']);
     }
 
     // --- Guest browsing --------------------------------------------------------
+
+    #[Test]
+    public function search_finds_dishes_in_menus_the_phone_never_opened(): void
+    {
+        // Audit CA-32.
+        $point = 'lat='.self::HOME[0].'&lng='.self::HOME[1];
+
+        $this->getJson("/api/v1/customer/search?q=classic&{$point}")
+            ->assertOk()
+            ->assertJsonPath('data.dishes.0.name', 'Lab Classic')
+            ->assertJsonPath('data.dishes.0.restaurant', 'Burger Lab')
+            ->assertJsonPath('data.dishes.0.branch_id', $this->branch->public_id);
+
+        $this->getJson("/api/v1/customer/search?q=burger&{$point}")
+            ->assertOk()
+            ->assertJsonPath('data.restaurants.0.name', 'Burger Lab');
+
+        // A dish the branch has hidden is not offered.
+        BranchMenuItem::create([
+            'branch_id' => $this->branch->id,
+            'menu_item_id' => MenuItem::where('name', 'Lab Classic')->value('id'),
+            'availability' => 'hidden',
+        ]);
+        $this->getJson("/api/v1/customer/search?q=classic&{$point}")->assertOk()->assertJsonCount(0, 'data.dishes');
+
+        // Far away, nothing reaches the customer.
+        $this->getJson('/api/v1/customer/search?q=classic&lat=-11.66&lng=27.48')->assertOk()->assertJsonCount(0, 'data.dishes');
+    }
 
     #[Test]
     public function a_guest_can_check_coverage_without_an_account(): void
@@ -172,6 +201,7 @@ final class CustomerEndpointTest extends TestCase
             'phone' => '+243850000001',
             'code' => $begin->json('data.code'),
             'device_name' => 'customer-app',
+            'registration_id' => $begin->json('data.registration_id'),
         ])->assertStatus(201);
 
         $this->assertNotEmpty($verify->json('data.token'));

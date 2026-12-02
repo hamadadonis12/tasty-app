@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../domain/repositories/customer_repositories.dart';
 import '../features/session/customer_session.dart';
+import 'cart_controller.dart';
 import '../l10n/tr.dart';
 
 /// 1 USD ≈ 2 700 CDF — mirrors [kUsdToCdf] in cart_controller. Kept local so
@@ -144,8 +145,16 @@ class AppState extends ChangeNotifier {
   void attachSession(CustomerSession session) {
     if (identical(_session, session)) return;
 
-    _session?.removeListener(notifyListeners);
-    _session = session..addListener(notifyListeners);
+    _session?.removeListener(_onSessionChanged);
+    _session = session..addListener(_onSessionChanged);
+    _wasAuthenticated = session.isAuthenticated;
+
+    // Favourites go to the account while signed in (audit G-103).
+    CartController.instance.onFavoriteChanged = (id, favourite) {
+      if (session.isAuthenticated) {
+        unawaited(session.setFavourite(id, favourite: favourite));
+      }
+    };
 
     /*
      * Announced after the current frame, not during it.
@@ -160,15 +169,43 @@ class AppState extends ChangeNotifier {
 
   CustomerSession? get session => _session;
 
+  bool _wasAuthenticated = false;
+
+  /*
+   * Signing out, or the session ending, forgets everything this phone kept
+   * about that person (audit CA-09): the name, email and phone edited here,
+   * the photo, favourites and recent searches. The next person to use the
+   * phone - or the same phone signed into another account - starts clean.
+   */
+  Future<void> _loadFavourites() async {
+    final result = await _session?.favourites();
+    final ids = result?.valueOrNull;
+    if (ids != null) CartController.instance.replaceFavorites(ids);
+  }
+
+  void _onSessionChanged() {
+    final now = isAuthenticated;
+    if (!_wasAuthenticated && now) {
+      unawaited(_loadFavourites());
+    }
+    if (_wasAuthenticated && !now) {
+      _avatarFilePath = null;
+      _avatarUrl = avatarChoices.first;
+      CartController.instance.forgetPerson();
+    }
+    _wasAuthenticated = now;
+    notifyListeners();
+  }
+
   bool get isAuthenticated => _session?.isAuthenticated ?? false;
 
   // ─── Profile ────────────────────────────────────────────────────────
   /// The signed-in customer's name, or empty for a guest.
-  String get name => _localName ?? _session?.profile?.name ?? '';
+  String get name => _session?.profile?.name ?? '';
 
-  String get email => _localEmail ?? _session?.profile?.email ?? '';
+  String get email => _session?.profile?.email ?? '';
 
-  String get phone => _localPhone ?? _session?.profile?.phone ?? '';
+  String get phone => _session?.profile?.phone ?? '';
 
   /// Null for a guest. Screens show "Sign in to earn points" rather than a
   /// tier nobody was awarded.
@@ -212,25 +249,22 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Edit the name shown on this device.
+  /// Save the name and email on the account (audit CA-28).
   ///
-  /// Device-local, and deliberately narrow: there is no profile-update
-  /// endpoint yet, so this changes what this phone displays and nothing on the
-  /// server. It is refused for a guest rather than quietly storing a name
-  /// against no account.
-  void updateProfile({String? name, String? email, String? phone}) {
-    if (!isAuthenticated) return;
+  /// These used to change only what this phone displayed. Returns the
+  /// reason it failed, or null when saved. A guest has no account to save to.
+  Future<String?> updateProfile({required String name, String? email}) async {
+    final session = _session;
+    if (!isAuthenticated || session == null) return tr('Sign in to save your details.');
 
-    if (name != null && name.trim().isNotEmpty) _localName = name.trim();
-    if (email != null && email.trim().isNotEmpty) _localEmail = email.trim();
-    if (phone != null && phone.trim().isNotEmpty) _localPhone = phone.trim();
-
-    notifyListeners();
+    final parts = name.trim().split(RegExp(r'\s+'));
+    final failure = await session.updateProfile(
+      firstName: parts.first,
+      lastName: parts.skip(1).join(' '),
+      email: email,
+    );
+    return failure?.message;
   }
-
-  String? _localName;
-  String? _localEmail;
-  String? _localPhone;
 
   // ─── Browsing preferences ────────────────────────────────────────────
   /// Defaults to the compact list: more restaurants visible per screen.
@@ -313,11 +347,13 @@ class AppState extends ChangeNotifier {
 
   /// Change a saved address. Returns false when there is no account to change
   /// it on.
-  Future<bool> updateAddress(String id, {String? label, String? line}) async {
+  Future<bool> updateAddress(String id, {String? label, String? line, double? lat, double? lng}) async {
     final session = _session;
     if (session == null || !session.isAuthenticated) return false;
 
-    final result = await session.updateAddress(id, address: line, label: label);
+    // New coordinates when the customer moved the address (audit CA-02); an
+    // edit used to change the text and keep the old position.
+    final result = await session.updateAddress(id, address: line, label: label, lat: lat, lng: lng);
 
     return result.isSuccess;
   }
@@ -383,10 +419,22 @@ class AppState extends ChangeNotifier {
 
   /// Reads the saved choice. Called once at launch, before the first frame,
   /// so a customer who chose English never sees French flash first.
-  Future<void> restoreLanguage({SharedPreferencesAsync? prefs}) async {
+  Future<void> restoreLanguage({
+    SharedPreferencesAsync? prefs,
+    List<Locale>? phoneLocales,
+  }) async {
     try {
-      final saved = await (prefs ?? SharedPreferencesAsync()).getString(_languageKey);
-      final language = AppLanguageX.fromCode(saved);
+      final store = prefs ?? SharedPreferencesAsync();
+      // The theme choice is kept with the language (audit NF-098); it used to
+      // reset to the default on every launch.
+      final savedTheme = await store.getString(_themeKey);
+      final themeMatch = ThemeMode.values.where((m) => m.name == savedTheme).firstOrNull;
+      if (themeMatch != null) _themeMode = themeMatch;
+      final saved = await store.getString(_languageKey);
+      // Nothing chosen yet: the phone's own languages, in its order (audit
+      // G-51). The app used to start in French whatever the phone said.
+      final language = AppLanguageX.fromCode(saved) ??
+          languageFromPhone(phoneLocales ?? WidgetsBinding.instance.platformDispatcher.locales);
       if (language == null) return;
       _language = language;
       AppLocale.languageCode = language.code;
@@ -397,6 +445,15 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// The first of the phone's languages the app has, or null.
+  static AppLanguage? languageFromPhone(List<Locale> phone) {
+    for (final locale in phone) {
+      final match = AppLanguageX.fromCode(locale.languageCode);
+      if (match != null) return match;
+    }
+    return null;
+  }
+
   Future<void> _writeLanguage(AppLanguage l) async {
     try {
       await SharedPreferencesAsync().setString(_languageKey, l.code);
@@ -405,9 +462,18 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  static const _themeKey = 'tastylife.theme';
+
   void setThemeMode(ThemeMode m) {
     _themeMode = m;
     notifyListeners();
+    unawaited(() async {
+      try {
+        await SharedPreferencesAsync().setString(_themeKey, m.name);
+      } catch (e) {
+        debugPrint('Theme preference not saved: $e');
+      }
+    }());
   }
 
   // ─── Wallet ─────────────────────────────────────────────────────────

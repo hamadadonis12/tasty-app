@@ -139,6 +139,60 @@ class FakeDriverRepository implements DriverRepository {
   }
 
   @override
+  Future<Result<String?>> forgotPassword(String phone) async {
+    calls.add('forgotPassword:$phone');
+    return const Success('123456');
+  }
+
+  @override
+  Future<Result<void>> resetPassword({
+    required String phone,
+    required String code,
+    required String password,
+  }) async {
+    calls.add('resetPassword:$phone:$code');
+    return resetPasswordResult ?? const Success<void>(null);
+  }
+
+  Result<void>? resetPasswordResult;
+
+  @override
+  Future<Result<String>> beginSignup(DriverApplication application) async {
+    calls.add('signup:${application.phone}');
+    return const Success('app-1234');
+  }
+
+  @override
+  Future<Result<DriverProfile>> completeSignup({
+    required String phone,
+    required String code,
+    required String applicationId,
+  }) async {
+    calls.add('signupVerify:$code:$applicationId');
+    return profileResult ?? _noProfile();
+  }
+
+  /// Documents "on the server" (audit DA-20).
+  final List<DriverDocumentStatus> uploadedDocuments = [];
+
+  @override
+  Future<Result<List<DriverDocumentStatus>>> documents() async => Success(List.of(uploadedDocuments));
+
+  @override
+  Future<Result<DriverDocumentStatus>> uploadDocument(String type, List<int> bytes, String filename) async {
+    calls.add('upload:$type');
+    final document = DriverDocumentStatus(id: 'doc-${uploadedDocuments.length + 1}', type: type, status: 'pending');
+    uploadedDocuments.add(document);
+    return Success(document);
+  }
+
+  @override
+  Future<Result<String>> requestHelp(String deliveryId, {String? reason}) async {
+    calls.add('help:$deliveryId');
+    return const Success('Operations have been told and will contact you.');
+  }
+
+  @override
   Future<Result<ActiveDelivery>> verifyHandover(String deliveryId, {required String code}) async {
     calls.add('handover');
     submittedCodes.add(code);
@@ -154,10 +208,26 @@ class FakeDriverRepository implements DriverRepository {
         );
   }
 
+  /// Pages of history, for the "load more" tests (NF-114).
+  List<List<DeliveryHistoryEntry>>? historyPages;
+
   @override
-  Future<Result<List<DeliveryHistoryEntry>>> history() async {
-    calls.add('history');
+  Future<Result<List<DeliveryHistoryEntry>>> history({int page = 1}) async {
+    calls.add(page == 1 ? 'history' : 'history:$page');
+    final pages = historyPages;
+    if (pages != null) {
+      return Success(page <= pages.length ? pages[page - 1] : const <DeliveryHistoryEntry>[]);
+    }
     return historyResult ?? const Success(<DeliveryHistoryEntry>[]);
+  }
+
+  /// What the version check answers; "no update needed" by default.
+  Result<bool> updateRequiredResult = const Success(false);
+
+  @override
+  Future<Result<bool>> updateRequired(String version) async {
+    calls.add('version');
+    return updateRequiredResult;
   }
 
   @override

@@ -6,6 +6,7 @@ namespace App\Http\Api\V1\Owner;
 
 use App\Application\Restaurants\RestaurantAccess;
 use App\Domain\Accounts\Permission;
+use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
@@ -49,11 +50,32 @@ final class ReportController extends Controller
         $from = isset($validated['from']) ? now()->parse($validated['from'])->startOfDay() : now()->subDays(30)->startOfDay();
         $to = isset($validated['to']) ? now()->parse($validated['to'])->endOfDay() : now()->endOfDay();
 
+        // A year at most (audit NF-009): a range of decades built a row per
+        // day and could take the server down.
+        if ($from->diffInDays($to) > 366) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'to' => [__('Choose a period of one year or less.')],
+            ]);
+        }
+
         $base = Order::whereIn('branch_id', $branchIds)->whereBetween('placed_at', [$from, $to]);
 
         $delivered = (clone $base)->where('status', OrderStatus::Delivered);
         $deliveredCount = (clone $delivered)->count();
-        $revenue = (int) (clone $delivered)->sum('total_centimes');
+
+        /*
+         * Francs and dollars are never added together (audit NF-127): a
+         * branch taking both showed a meaningless total, labelled FC. The
+         * headline figures are in francs; every currency is listed apart.
+         */
+        $byCurrency = (clone $delivered)
+            ->selectRaw("coalesce(currency, 'CDF') as cur, count(*) as orders, coalesce(sum(total_centimes), 0) as revenue")
+            ->groupBy('cur')
+            ->toBase()
+            ->get()
+            ->keyBy('cur');
+        $revenue = (int) ($byCurrency->get('CDF')->revenue ?? 0);
+        $francOrders = (int) ($byCurrency->get('CDF')->orders ?? 0);
 
         return ApiResponse::data([
             'scope' => $branch,
@@ -65,14 +87,21 @@ final class ReportController extends Controller
             'orders_delivered' => $deliveredCount,
             'orders_cancelled' => (clone $base)->where('status', OrderStatus::Cancelled)->count(),
             'revenue_centimes' => $revenue,
+            'currency' => 'CDF',
+            'revenue_by_currency' => $byCurrency
+                ->map(fn ($row): int => (int) $row->revenue)
+                ->sortKeys()
+                ->all(),
 
             // Guarded, because an empty period is a real and common case and
-            // an average over zero orders is not a number.
-            'average_order_centimes' => $deliveredCount > 0 ? (int) round($revenue / $deliveredCount) : 0,
+            // an average over zero orders is not a number. Francs only.
+            'average_order_centimes' => $francOrders > 0 ? (int) round($revenue / $francOrders) : 0,
 
             'by_branch' => (clone $base)
                 ->join('branches', 'orders.branch_id', '=', 'branches.id')
-                ->selectRaw('branches.name, count(*) as orders, coalesce(sum(orders.total_centimes), 0) as revenue')
+                // Delivered francs only: cancelled orders and dollars used to be
+                // counted as revenue here.
+                ->selectRaw("branches.name, count(*) as orders, coalesce(sum(orders.total_centimes) filter (where orders.status = 'delivered' and coalesce(orders.currency, 'CDF') = 'CDF'), 0) as revenue")
                 ->groupBy('branches.name')
                 ->orderBy('branches.name')
                 ->get()
@@ -106,11 +135,14 @@ final class ReportController extends Controller
                 ])->all(),
 
             'cancellations' => (clone $base)->where('status', OrderStatus::Cancelled)
-                ->select('cancellation_reason', DB::raw('count(*) as total'))
-                ->groupBy('cancellation_reason')
+                // Grouped by the fixed code, so "out of stock" typed five ways
+                // is one line, in the reader's language (audit NF-026).
+                ->select('cancellation_code', DB::raw('count(*) as total'))
+                ->groupBy('cancellation_code')
                 ->get()
                 ->map(fn ($row): array => [
-                    'reason' => $row->cancellation_reason ?? __('Not recorded'),
+                    'code' => $row->cancellation_code,
+                    'reason' => CancellationReason::tryFrom((string) $row->cancellation_code)?->message() ?? __('Not recorded'),
                     'count' => (int) $row->total,
                 ])->all(),
         ]);
@@ -128,7 +160,7 @@ final class ReportController extends Controller
             ->selectRaw("to_char(placed_at at time zone '{$tz}', 'YYYY-MM-DD') as day")
             ->selectRaw('count(*) as orders')
             ->selectRaw("count(*) filter (where status = 'delivered') as delivered")
-            ->selectRaw("coalesce(sum(total_centimes) filter (where status = 'delivered'), 0) as revenue")
+            ->selectRaw("coalesce(sum(total_centimes) filter (where status = 'delivered' and coalesce(currency, 'CDF') = 'CDF'), 0) as revenue")
             ->groupBy('day')
             ->get()
             ->keyBy('day');

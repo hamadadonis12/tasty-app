@@ -22,6 +22,9 @@ return [
         'stranded_order_minutes' => (int) env('MONITORING_STRANDED_ORDER_MINUTES', 10),
         'stranded_orders' => (int) env('MONITORING_ALERT_STRANDED_ORDERS', 1),
         'failed_jobs' => (int) env('MONITORING_ALERT_FAILED_JOBS', 1),
+        // The newest backup in backups_path older than this is an alert
+        // (audit NF-071). The nightly backup runs once a day.
+        'backup_max_age_hours' => (int) env('MONITORING_BACKUP_MAX_AGE_HOURS', 26),
         // The same alert is not repeated within this many minutes.
         'repeat_after_minutes' => (int) env('MONITORING_ALERT_REPEAT_MINUTES', 15),
     ],
@@ -32,5 +35,19 @@ return [
      * publish its traffic figures.
      */
     'metrics_token' => env('METRICS_TOKEN', ''),
+
+    /*
+     * Where the server's backups are visible to the app (read-only), so
+     * ops:monitor can say when one is missing or failed. Not checked when the
+     * folder does not exist, e.g. on a laptop.
+     */
+    'backups_path' => env('MONITORING_BACKUPS_PATH', '/backups'),
+
+    /*
+     * The public health probe answers only "ready" or "degraded" in
+     * production; which component failed is for operators, not strangers
+     * (audit NF-019). Detail stays on locally, where scripts read it.
+     */
+    'public_health_detail' => (bool) env('MONITORING_PUBLIC_HEALTH_DETAIL', in_array(env('APP_ENV', 'production'), ['local', 'testing'], true)),
 
 ];

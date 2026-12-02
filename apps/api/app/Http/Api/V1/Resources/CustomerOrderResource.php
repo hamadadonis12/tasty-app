@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Resources;
 
+use App\Domain\Orders\CancellationReason;
 use App\Domain\Providers\PhoneMasker;
 use App\Models\Delivery;
 use App\Models\Order;
@@ -31,6 +32,9 @@ final class CustomerOrderResource
             'status' => $order->status->value,
             'restaurant' => $order->restaurant_name ?? $order->branch?->restaurant?->name,
             'branch' => $order->branch_name ?? $order->branch?->name,
+            // For "Order again" (audit CA-23): which branch, and the main dish.
+            'branch_id' => $order->getRelationValue('branch')?->getAttribute('public_id'),
+            'first_item' => $order->getRelationValue('items')?->sortByDesc('quantity')->first()?->getAttribute('name'),
             'item_count' => $order->items->sum('quantity'),
             'total_centimes' => $order->total_centimes,
 
@@ -72,7 +76,10 @@ final class CustomerOrderResource
             ],
 
             'cancelled_at' => $order->cancelled_at?->toIso8601String(),
-            'cancellation_reason' => $order->cancellation_reason,
+            // Translated from a fixed list; a restaurant's own words are
+            // never shown to the customer (audit NF-026).
+            'cancellation_reason' => self::cancellationMessage($order),
+            'cancellation_code' => $order->cancellation_code,
         ];
     }
 
@@ -126,7 +133,7 @@ final class CustomerOrderResource
 
         $tracking['delivery'] = [
             'stage' => $delivery->stage->value,
-            'stage_label' => $delivery->stage->label(),
+            'stage_label' => $delivery->stage->customerLabel(),
             'pickup_eta_at' => $delivery->pickup_eta_at?->toIso8601String(),
             'dropoff_eta_at' => $delivery->dropoff_eta_at?->toIso8601String(),
         ];
@@ -172,5 +179,16 @@ final class CustomerOrderResource
         }
 
         return explode(' ', trim($name))[0];
+    }
+
+    private static function cancellationMessage(Order $order): ?string
+    {
+        if ($order->cancelled_at === null && $order->cancellation_code === null) {
+            return null;
+        }
+
+        $code = CancellationReason::tryFrom((string) $order->cancellation_code);
+
+        return ($code ?? CancellationReason::Operations)->message();
     }
 }

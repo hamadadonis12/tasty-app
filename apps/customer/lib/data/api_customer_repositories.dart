@@ -1,6 +1,7 @@
 import '../api/api_client.dart';
 import '../api/api_error.dart';
 import '../api/result.dart';
+import '../domain/models/notification_models.dart';
 import '../domain/models/catalogue_models.dart';
 import '../domain/models/customer_models.dart';
 import '../domain/models/order_models.dart';
@@ -72,7 +73,7 @@ class ApiAuthRepository with _Envelope implements AuthRepository {
   }) async {
     final result = await _client.post(
       '/customer/auth/login/verify',
-      body: {'phone': phone, 'code': code, 'device_name': deviceName},
+      body: {'phone': phone, 'code': code, 'device_name': await _installName(deviceName)},
     );
 
     return _session(result);
@@ -91,13 +92,29 @@ class ApiAuthRepository with _Envelope implements AuthRepository {
     required String phone,
     required String code,
     required String deviceName,
+    String? registrationId,
   }) async {
     final result = await _client.post(
       '/customer/auth/signup/verify',
-      body: {'phone': phone, 'code': code, 'device_name': deviceName},
+      body: {
+        'phone': phone,
+        'code': code,
+        'device_name': await _installName(deviceName),
+        'registration_id': ?registrationId,
+      },
     );
 
     return _session(result);
+  }
+
+  /// "customer-app" plus this install's own id (audit NF-086), so each phone
+  /// keeps its own sign-in. Falls back to the plain name if storage fails.
+  Future<String> _installName(String base) async {
+    try {
+      return '$base:${await _tokens.installId()}';
+    } catch (_) {
+      return base;
+    }
   }
 
   /// Store the token before anything else touches it.
@@ -139,6 +156,19 @@ class ApiAuthRepository with _Envelope implements AuthRepository {
 
     final result = await _client.get('/customer/me');
 
+    /*
+     * A token the server no longer accepts is removed (audit CA-37). It used
+     * to stay in the Keychain and be sent with every request. A network
+     * failure keeps it: the session may be perfectly fine.
+     */
+    final failure = result.failureOrNull;
+    if (failure != null &&
+        (failure.code == ApiErrorCode.unauthenticated ||
+            failure.code == ApiErrorCode.sessionExpired ||
+            failure.code == ApiErrorCode.accountSuspended)) {
+      await _tokens.clear();
+    }
+
     return map(result, (data) {
       return RestoredSession(
         customer: CustomerProfile.fromJson((data['customer'] as Map).cast<String, dynamic>()),
@@ -165,6 +195,115 @@ class ApiAuthRepository with _Envelope implements AuthRepository {
     await _tokens.clear();
 
     return result.fold((_) => const Success<void>(null), (f) => Failure<void>(f));
+  }
+
+  @override
+  Future<Result<String?>> requestDeletionCode() async {
+    final result = await _client.post('/customer/account/deletion-code');
+    return result.fold(
+      (json) => Success(((json['data'] as Map?)?['code']) as String?),
+      (f) => Failure(f),
+    );
+  }
+
+  @override
+  Future<Result<void>> deleteAccount({required String code}) async {
+    // In the body, not the address line: the code must not land in logs.
+    final result = await _client.delete('/customer/account', body: {'confirm': true, 'code': code});
+
+    // Only a confirmed deletion clears the phone: a failure leaves the
+    // customer signed in and able to try again.
+    return result.fold((_) async {
+      await _tokens.clear();
+      return const Success<void>(null);
+    }, (f) async => Failure<void>(f));
+  }
+
+  @override
+  Future<Result<List<InboxNotification>>> notifications() async {
+    final result = await _client.get('/customer/notifications');
+
+    return result.fold(
+      (json) => Success(((json['data'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => InboxNotification.fromJson(e.cast<String, dynamic>()))
+          .toList()),
+      (f) => Failure(f),
+    );
+  }
+
+  @override
+  Future<Result<void>> markNotificationsRead({String? id}) async {
+    final result = await _client.post(
+      id == null ? '/customer/notifications/read-all' : '/customer/notifications/${Uri.encodeComponent(id)}/read',
+    );
+    return result.fold((_) => const Success<void>(null), (f) => Failure<void>(f));
+  }
+
+  @override
+  Future<Result<NotificationSettings>> notificationSettings() async {
+    final result = await _client.get('/customer/notification-settings');
+    return result.fold(
+      (json) => Success(NotificationSettings.fromJson((json['data'] as Map?)?.cast<String, dynamic>() ?? const {})),
+      (f) => Failure(f),
+    );
+  }
+
+  @override
+  Future<Result<NotificationSettings>> updateNotificationSettings({bool? orderUpdates, bool? offers}) async {
+    final result = await _client.patch('/customer/notification-settings', body: {
+      'order_updates': ?orderUpdates,
+      'offers': ?offers,
+    });
+    return result.fold(
+      (json) => Success(NotificationSettings.fromJson((json['data'] as Map?)?.cast<String, dynamic>() ?? const {})),
+      (f) => Failure(f),
+    );
+  }
+
+  @override
+  Future<Result<List<String>>> favourites() async {
+    final result = await _client.get('/customer/favourites');
+
+    return result.fold(
+      (json) => Success(((json['data'] as List?) ?? const []).whereType<String>().toList()),
+      (f) => Failure(f),
+    );
+  }
+
+  @override
+  Future<Result<void>> setFavourite(String restaurantId, {required bool favourite}) async {
+    final path = '/customer/favourites/${Uri.encodeComponent(restaurantId)}';
+    final result = favourite ? await _client.put(path) : await _client.delete(path);
+
+    return result.fold((_) => const Success<void>(null), (f) => Failure<void>(f));
+  }
+
+  @override
+  Future<Result<CustomerProfile>> updateProfile({required String firstName, required String lastName, String? email}) async {
+    final result = await _client.patch('/customer/me', body: {
+      'first_name': firstName,
+      'last_name': lastName,
+      'email': (email == null || email.trim().isEmpty) ? null : email.trim(),
+    });
+
+    return result.fold(
+      (json) {
+        final data = (json['data'] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{};
+        return Success(CustomerProfile.fromJson((data['customer'] as Map).cast<String, dynamic>()));
+      },
+      (f) => Failure(f),
+    );
+  }
+
+  @override
+  Future<Result<Map<String, dynamic>>> exportData() async {
+    final result = await _client.get('/customer/account/export');
+
+    return result.fold(
+      (json) => Success((json['data'] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{}),
+      (f) => Failure(f),
+    );
   }
 
   @override
@@ -238,9 +377,22 @@ class ApiDiscoveryRepository with _Envelope implements DiscoveryRepository {
 
   final ApiClient _client;
 
+  @override
+  Future<Result<bool>> updateRequired(String version) async {
+    final result = await _client.get('/app/version', query: {'app': 'customer', 'version': version});
+
+    return result.fold(
+      (json) => Success(((json['data'] as Map?)?['update_required'] as bool?) ?? false),
+      (failure) => Failure(failure),
+    );
+  }
+
+  /// Rounded to about 100 metres for browsing (audit NF-092). These go in
+  /// the address line, which lands in server and proxy logs; the exact spot
+  /// is sent only in the body of the order itself.
   static Map<String, String> _point(double lat, double lng) => {
-        'lat': lat.toString(),
-        'lng': lng.toString(),
+        'lat': lat.toStringAsFixed(3),
+        'lng': lng.toStringAsFixed(3),
       };
 
   @override
@@ -265,6 +417,21 @@ class ApiDiscoveryRepository with _Envelope implements DiscoveryRepository {
       return ((data['restaurants'] as List?) ?? const [])
           .whereType<Map>()
           .map((e) => ServiceableRestaurant.fromJson(e.cast<String, dynamic>()))
+          .toList();
+    });
+  }
+
+  @override
+  Future<Result<List<SearchDish>>> search({
+    required String query,
+    required double lat,
+    required double lng,
+  }) async {
+    final result = await _client.get('/customer/search', query: {..._point(lat, lng), 'q': query});
+    return map(result, (data) {
+      return ((data['dishes'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => SearchDish.fromJson(e.cast<String, dynamic>()))
           .toList();
     });
   }
@@ -318,6 +485,7 @@ class ApiOrderingRepository with _Envelope implements OrderingRepository {
     int loyaltyPoints = 0,
     String? deliveryInstructions,
     int? clientSubtotalCentimes,
+    int? clientTotalCentimes,
   }) async {
     return map(
       await _client.post(
@@ -331,6 +499,8 @@ class ApiOrderingRepository with _Envelope implements OrderingRepository {
           if (deliveryInstructions != null && deliveryInstructions.trim().isNotEmpty)
             'delivery_instructions': deliveryInstructions.trim(),
           'client_subtotal_centimes': ?clientSubtotalCentimes,
+          // The full bill the customer confirmed (audit G-155).
+          'client_total_centimes': ?clientTotalCentimes,
         },
       ),
       CustomerOrder.fromJson,
@@ -344,6 +514,18 @@ class ApiOrderingRepository with _Envelope implements OrderingRepository {
         'page': page.toString(),
         'per_page': perPage.toString(),
       }),
+      CustomerOrder.fromJson,
+    );
+  }
+
+  @override
+  Future<Result<CustomerOrder>> cancelOrder(String orderId, {required String idempotencyKey}) async {
+    return map(
+      await _client.post(
+        '/customer/orders/$orderId/cancel',
+        idempotencyKey: idempotencyKey,
+        body: const <String, dynamic>{},
+      ),
       CustomerOrder.fromJson,
     );
   }

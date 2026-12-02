@@ -1,3 +1,5 @@
+import 'package:customer/api/api_error.dart';
+import 'package:customer/domain/repositories/customer_repositories.dart';
 import 'package:customer/features/auth/auth_gate.dart';
 import 'package:customer/features/auth/phone_number.dart';
 import 'package:customer/features/session/customer_session.dart';
@@ -127,6 +129,42 @@ void main() {
       expect(cartCount(), before);
     });
 
+    testWidgets('a right code for a number with no account leads to registration',
+        (tester) async {
+      await reachTheCodeStep(tester);
+
+      // The real API says "no account" only after the code (audit CA-07).
+      backend.nextFailure = const ApiFailure(
+        code: ApiErrorCode.notFound,
+        message: 'There is no TastyLife account for this number yet.',
+        details: {'hint': 'no_account'},
+      );
+      await tester.enterText(find.byKey(const Key('auth-code')), backend.otp);
+      await tester.tap(find.byKey(const Key('auth-primary-signInCode')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('auth-first-name')), findsOneWidget);
+    });
+
+    testWidgets('the real reason for a refusal is shown, not "check the fields"',
+        (tester) async {
+      await reachTheCodeStep(tester);
+
+      // Audit CA-06: the message is on another field than the one in view.
+      backend.nextFailure = const ApiFailure(
+        code: ApiErrorCode.validationFailed,
+        message: 'Please check the highlighted fields.',
+        details: {
+          'phone': ['Too many attempts. Try again in 10 minutes.'],
+        },
+      );
+      await tester.enterText(find.byKey(const Key('auth-code')), backend.otp);
+      await tester.tap(find.byKey(const Key('auth-primary-signInCode')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Too many attempts. Try again in 10 minutes.'), findsOneWidget);
+    });
+
     testWidgets('a successful sign-in returns true with the cart intact',
         (tester) async {
       final before = cartCount();
@@ -190,8 +228,10 @@ void main() {
       await tester.enterText(find.byKey(const Key('auth-email')), 'm@example.cd');
       await tester.enterText(find.byKey(const Key('auth-phone')), '089 123 4567');
 
+      await tester.ensureVisible(find.byKey(const Key('auth-switch-signInPhone')));
       await tester.tap(find.byKey(const Key('auth-switch-signInPhone')));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('auth-switch-signUpDetails')));
       await tester.tap(find.byKey(const Key('auth-switch-signUpDetails')));
       await tester.pumpAndSettle();
 
@@ -214,8 +254,15 @@ void main() {
       await tester.enterText(find.byKey(const Key('auth-last-name')), 'Kabanga');
       await tester.enterText(find.byKey(const Key('auth-email')), 'm@example.cd');
       await tester.enterText(find.byKey(const Key('auth-phone')), '089 123 4567');
+      await tester.ensureVisible(find.byKey(const Key('auth-accept-terms')));
+      await tester.tap(find.byKey(const Key('auth-accept-terms')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('auth-primary-signUpDetails')));
       await tester.tap(find.byKey(const Key('auth-primary-signUpDetails')));
       await tester.pumpAndSettle();
+
+      // The terms version goes with the sign-up (G-116).
+      expect(backend.lastSignupDraft?.termsVersion, SignupDraft.currentTermsVersion);
 
       await tester.enterText(find.byKey(const Key('auth-code')), '000000');
       await tester.tap(find.byKey(const Key('auth-primary-signUpCode')));
@@ -231,6 +278,10 @@ void main() {
 
       expect(session.isAuthenticated, isTrue);
       expect(cartCount(), before);
+
+      // The code goes back with the registration it was issued for, so a
+      // restarted sign-up for the same number cannot use it (audit G-168).
+      expect(backend.lastRegistrationId, 'reg-1');
     });
 
     testWidgets('incomplete details are refused before a code is sent',
@@ -240,6 +291,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.enterText(find.byKey(const Key('auth-phone')), '089 123 4567');
+      await tester.ensureVisible(find.byKey(const Key('auth-primary-signUpDetails')));
       await tester.tap(find.byKey(const Key('auth-primary-signUpDetails')));
       await tester.pumpAndSettle();
 

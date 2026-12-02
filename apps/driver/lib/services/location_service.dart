@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../app/app_config.dart';
@@ -52,9 +55,18 @@ class LocationReading {
 /// are values the UI can render rather than exceptions it must catch.
 abstract class LocationService {
   Future<LocationReading> current();
+
+  /// Positions as the driver moves, including while another app (Google
+  /// Maps) is on screen (audit DA-07). Empty where it is not supported.
+  Stream<DriverPosition> watch() => const Stream.empty();
+
+  /// Open the phone's settings for location (audit DA-14): the app's own
+  /// page when permission was refused for good, the location switch when it
+  /// is turned off. False when the phone could not open them.
+  Future<bool> openSettings(LocationAvailability availability) async => false;
 }
 
-class GeolocatorLocationService implements LocationService {
+class GeolocatorLocationService extends LocationService {
   GeolocatorLocationService({required this.config});
 
   final AppConfig config;
@@ -93,16 +105,26 @@ class GeolocatorLocationService implements LocationService {
       );
     }
 
-    final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    /*
+     * Inside error handling (audit DA-14): a platform error from these
+     * checks used to escape and leave the screen without an answer.
+     */
+    final bool serviceEnabled;
+    LocationPermission permission;
+    try {
+      serviceEnabled = await Geolocator.isLocationServiceEnabled();
 
-    if (!serviceEnabled) {
-      return _fallbackOr(LocationAvailability.serviceDisabled);
-    }
+      if (!serviceEnabled) {
+        return _fallbackOr(LocationAvailability.serviceDisabled);
+      }
 
-    var permission = await Geolocator.checkPermission();
+      permission = await Geolocator.checkPermission();
 
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+    } catch (_) {
+      return _fallbackOr(LocationAvailability.unavailable);
     }
 
     if (permission == LocationPermission.deniedForever) {
@@ -140,6 +162,52 @@ class GeolocatorLocationService implements LocationService {
   /// location is not working, rather than being shown a position that was
   /// invented for them. That distinction is the whole reason this is a
   /// build-time flag and not a setting.
+  @override
+  Future<bool> openSettings(LocationAvailability availability) async {
+    try {
+      return availability == LocationAvailability.serviceDisabled
+          ? await Geolocator.openLocationSettings()
+          : await Geolocator.openAppSettings();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Stream<DriverPosition> watch() {
+    if (config.allowsSimulatedLocation) return const Stream.empty();
+
+    /*
+     * A foreground service on Android keeps positions coming while the
+     * driver navigates in another app, with the ongoing notification the
+     * system requires. Only while online: the session stops listening when
+     * the driver goes offline, which ends the service.
+     */
+    final LocationSettings settings = defaultTargetPlatform == TargetPlatform.android
+        ? AndroidSettings(
+            accuracy: LocationAccuracy.high,
+            distanceFilter: 25,
+            intervalDuration: const Duration(seconds: 20),
+            foregroundNotificationConfig: const ForegroundNotificationConfig(
+              notificationTitle: 'TastyLife Driver',
+              notificationText: 'Sharing your location while you are online',
+              enableWakeLock: true,
+            ),
+          )
+        : defaultTargetPlatform == TargetPlatform.iOS
+        ? AppleSettings(
+            accuracy: LocationAccuracy.high,
+            distanceFilter: 25,
+            allowBackgroundLocationUpdates: true,
+            showBackgroundLocationIndicator: true,
+          )
+        : const LocationSettings(accuracy: LocationAccuracy.high, distanceFilter: 25);
+
+    return Geolocator.getPositionStream(locationSettings: settings)
+        .handleError((Object _) {})
+        .map((p) => DriverPosition(lat: p.latitude, lng: p.longitude, accuracyMetres: p.accuracy.round()));
+  }
+
   LocationReading _fallbackOr(LocationAvailability availability) {
     if (!config.allowsSimulatedLocation) {
       return LocationReading(availability: availability);
@@ -153,11 +221,17 @@ class GeolocatorLocationService implements LocationService {
 }
 
 /// For tests and previews.
-class FakeLocationService implements LocationService {
+class FakeLocationService extends LocationService {
   FakeLocationService(this.reading);
 
   LocationReading reading;
 
+  /// What [watch] emits, for tests.
+  final positions = StreamController<DriverPosition>.broadcast();
+
   @override
   Future<LocationReading> current() async => reading;
+
+  @override
+  Stream<DriverPosition> watch() => positions.stream;
 }

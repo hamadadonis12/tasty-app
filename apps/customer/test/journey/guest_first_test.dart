@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:customer/api/api_error.dart';
+import 'package:customer/domain/models/notification_models.dart';
+import 'package:customer/features/session/customer_services.dart';
 import 'package:customer/features/session/customer_session.dart';
 import 'package:customer/main.dart';
 import 'package:customer/screens/customer/home_shell.dart';
@@ -159,6 +163,24 @@ void main() {
       expect(session.deliveryPoint!.isSaved, isFalse);
     });
 
+    test('a late answer for an old place does not replace the new one (CA-19)', () async {
+      final session = installFakeBackend(backend);
+      await session.bootstrap();
+
+      // The first answer (Gombe, which has restaurants) is held back...
+      final hold = Completer<void>();
+      backend.holdNextRestaurants = hold;
+      final first = session.useTemporaryPoint(lat: -4.3167, lng: 15.3, label: 'Gombe');
+
+      // ...while the customer moves somewhere nobody delivers.
+      await session.useTemporaryPoint(lat: -4.40, lng: 15.3, label: 'Far away');
+      hold.complete();
+      await first;
+
+      expect(session.deliveryPoint!.label, 'Far away');
+      expect(session.restaurants, isEmpty);
+    });
+
     test('a refused or disabled location is explained, not swallowed', () async {
       for (final problem in [
         LocationProblem.denied,
@@ -279,7 +301,7 @@ void main() {
       expect(AppState.instance.addresses, isEmpty);
     });
 
-    test('signing out keeps where you are standing but not whose address it is',
+    test('signing out forgets a saved address, coordinates and all (CA-09)',
         () async {
       final session = installFakeBackend(backend, signedIn: true);
       await session.bootstrap();
@@ -288,11 +310,101 @@ void main() {
 
       await session.logout();
 
-      // Still browsable from the same point - but no longer labelled with
-      // somebody's saved address.
-      expect(session.hasDeliveryPoint, isTrue);
-      expect(session.deliveryPoint!.isSaved, isFalse);
-      expect(session.deliveryPoint!.line, isEmpty);
+      // A "current location" built from the saved address was still the
+      // previous customer's home. The app asks again instead.
+      expect(session.hasDeliveryPoint, isFalse);
+    });
+
+    test('signing out forgets what this phone kept about the person (CA-09)',
+        () async {
+      final session = installFakeBackend(backend, signedIn: true);
+      await session.bootstrap();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(await AppState.instance.updateProfile(name: 'Didier', email: 'd@example.com'), isNull);
+      CartController.instance.toggleFavorite('r1');
+      CartController.instance.pushRecentSearch('pizza');
+      expect(AppState.instance.name, 'Didier');
+
+      await session.logout();
+
+      expect(AppState.instance.name, isEmpty);
+      expect(AppState.instance.email, isEmpty);
+      expect(CartController.instance.favoriteCount, 0);
+      expect(CartController.instance.recentSearches, isEmpty);
+    });
+
+    test('a version the server no longer serves asks for an update (G-116)', () async {
+      backend.updateRequired = true;
+      final session = installFakeBackend(backend);
+      await session.bootstrap();
+
+      expect(session.updateRequired, isTrue);
+    });
+
+    test('favourites are saved with the account and come back on sign-in (G-103)', () async {
+      backend.favourites.add('restaurant-1');
+      final session = installFakeBackend(backend, signedIn: true);
+      await session.bootstrap();
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(CartController.instance.isFavorite('restaurant-1'), isTrue);
+
+      CartController.instance.toggleFavorite('restaurant-2');
+      await Future<void>.delayed(Duration.zero);
+      expect(backend.calls, contains('setFavourite:restaurant-2:true'));
+    });
+
+    test('the inbox and its settings are kept with the account (G-112)', () async {
+      final session = installFakeBackend(backend, signedIn: true);
+      await session.bootstrap();
+
+      backend.inbox = [
+        InboxNotification(id: 'n1', type: 'order.changed', title: 'Order accepted', body: 'TL-1', read: false, createdAt: DateTime(2026, 12, 2)),
+      ];
+      expect((await session.notifications()).valueOrNull, hasLength(1));
+
+      await session.markNotificationsRead();
+      expect(backend.inbox.single.read, isTrue);
+
+      final saved = (await session.updateNotificationSettings(orderUpdates: false)).valueOrNull;
+      expect(saved?.orderUpdates, isFalse);
+    });
+
+    test('a customer can delete their account from the app (G-61)', () async {
+      final session = installFakeBackend(backend, signedIn: true);
+      await session.bootstrap();
+
+      // A code to the phone first (NF-018), then the deletion with it.
+      final code = (await session.requestDeletionCode()).valueOrNull;
+      final failure = await session.deleteAccount(code: code!);
+
+      expect(failure, isNull);
+      expect(session.isGuest, isTrue);
+      expect(backend.calls, containsAllInOrder(['requestDeletionCode', 'deleteAccount:123456']));
+    });
+
+    test('a customer can download their data (G-128)', () async {
+      final session = installFakeBackend(backend, signedIn: true);
+      await session.bootstrap();
+
+      final data = (await session.exportData()).valueOrNull;
+
+      expect(data, isNotNull);
+      expect(data!.keys, containsAll(['profile', 'orders', 'addresses', 'loyalty']));
+    });
+
+    test('the order list empties when the customer signs out (CA-09)', () async {
+      final session = installFakeBackend(backend, signedIn: true);
+      await session.bootstrap();
+      final orders = CustomerServices.instance.orders;
+      await orders.load();
+      // Whatever the fake holds, the list must not outlive the account.
+      await session.logout();
+
+      expect(orders.orders, isEmpty);
+      expect(orders.total, isNull);
     });
 
     test('signing in does not move a customer who already chose where to eat',

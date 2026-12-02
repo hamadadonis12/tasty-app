@@ -18,9 +18,13 @@ import '../../l10n/tr.dart';
 /// shows Plateau mix shawarma (not the Swiss Mushroom Burger). Falls back to
 /// the demo burger when constructed without arguments (gallery mode).
 class CustomizeOrderScreen extends StatefulWidget {
-  const CustomizeOrderScreen({super.key, this.item, this.restaurantName});
+  const CustomizeOrderScreen({super.key, this.item, this.restaurantName, this.restaurant});
   final MenuItem? item;
   final String? restaurantName;
+
+  /// Where the item comes from: one basket holds one restaurant, and a
+  /// closed restaurant cannot be ordered from (audit CA-08).
+  final Restaurant? restaurant;
   @override
   State<CustomizeOrderScreen> createState() => _CustomizeOrderScreenState();
 }
@@ -32,6 +36,61 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
   late final List<Set<int>> _selections;
   int _quantity = 1;
 
+  /// Why this cannot go in the basket right now, or null (audit CA-08):
+  /// sold-out items and closed restaurants used to look orderable until
+  /// Confirm refused them.
+  String? get _blockedReason {
+    if (!_item.available) return tr('Sold out');
+    final r = widget.restaurant;
+    if (r != null && (!r.isOpen || !r.orderable)) return tr('Closed now');
+    // A group's minimum is checked before Add (audit CA-15), not refused
+    // later at checkout.
+    for (var g = 0; g < _item.modifiers.length; g++) {
+      if (_selections[g].length < _minimumOf(_item.modifiers[g])) {
+        return tr('Choose {group}', {'group': _item.modifiers[g].name});
+      }
+    }
+    return null;
+  }
+
+  /// The least this group needs: its minimum, and at least one when required.
+  static int _minimumOf(ModifierGroup g) =>
+      g.required && g.minSelect < 1 ? 1 : g.minSelect;
+
+  /// One restaurant per basket (audit CA-08). Asks before replacing a basket
+  /// from somewhere else; true when the item may be added.
+  Future<bool> _bindCartToRestaurant() async {
+    final r = widget.restaurant;
+    if (r == null) return true;
+
+    final cart = CartController.instance;
+    if (cart.setRestaurant(id: r.id, name: r.name, branchId: r.branchId, assetKey: r.assetKey)) {
+      return true;
+    }
+
+    final replace = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Start a new basket?')),
+        content: Text(tr('Your basket has items from {restaurant}. One order comes from one restaurant.', {
+          'restaurant': cart.restaurantName ?? tr('another restaurant'),
+        })),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Keep my basket'))),
+          FilledButton(
+            key: const Key('replace-basket'),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(tr('Start new basket')),
+          ),
+        ],
+      ),
+    );
+    if (replace != true) return false;
+
+    cart.clear();
+    return cart.setRestaurant(id: r.id, name: r.name, branchId: r.branchId, assetKey: r.assetKey);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -39,10 +98,12 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
     // Gallery default: the signature item of the first catalogue restaurant,
     // so this cannot break when the catalogue changes.
     _item = widget.item ?? RestaurantCatalog.all.first.menu.first;
-    // Single-select groups default to the first option (a radio always has one
-    // chosen); multi-select groups start empty.
+    // A required single choice starts on its first option; an optional one
+    // starts empty (audit CA-15) - it used to tick, and charge, the first
+    // option without the customer choosing it.
     _selections = [
-      for (final g in _item.modifiers) g.multiSelect ? <int>{} : <int>{0},
+      for (final g in _item.modifiers)
+        !g.multiSelect && _minimumOf(g) > 0 && g.options.isNotEmpty ? <int>{0} : <int>{},
     ];
   }
 
@@ -92,7 +153,8 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
       '+ ${formatFc(d.round())}';
 
   String _groupHint(ModifierGroup g) {
-    if (!g.multiSelect) return tr('Select 1 option');
+    if (!g.multiSelect) return _minimumOf(g) > 0 ? tr('Select 1 option') : tr('Up to 1 option');
+    if (_minimumOf(g) > 1) return tr('Choose at least {min}', {'min': _minimumOf(g)});
     if (g.maxSelect != null) return tr('Choose up to {maxSelect}', {'maxSelect': g.maxSelect});
     return tr('Add as many as you like');
   }
@@ -102,7 +164,8 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
   List<Widget> _buildModifierGroup(int g, TextTheme text, ColorScheme scheme) {
     final grp = _item.modifiers[g];
     final sel = _selections[g];
-    final isRequired = grp.required && !grp.multiSelect;
+    // Required whenever a choice must be made, single or multiple (CA-15).
+    final isRequired = _minimumOf(grp) > 0;
     final atCap = grp.maxSelect != null && sel.length >= grp.maxSelect!;
     return [
       const SizedBox(height: TastySpacing.sectionGap),
@@ -160,17 +223,18 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
           groupValue: sel.isEmpty ? -1 : sel.first,
           onChanged: (v) {
             HapticFeedback.selectionClick();
-            setState(
-              () => sel
-                ..clear()
-                ..add(v ?? 0),
-            );
+            setState(() {
+              sel.clear();
+              // An optional choice can be taken back by tapping it again.
+              if (v != null) sel.add(v);
+            });
           },
           child: Column(
             children: [
               for (var i = 0; i < grp.options.length; i++)
                 RadioListTile<int>(
                   value: i,
+                  toggleable: !isRequired,
                   title: Text(grp.options[i].name),
                   secondary: Text(_deltaLabel(grp.options[i].priceDelta)),
                   contentPadding: EdgeInsets.zero,
@@ -186,14 +250,20 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
   /// A fixed 40px circular glass button for the hero app bar. Stays the same
   /// size whether the SliverAppBar is expanded or collapsed (the old
   /// CircleAvatar ballooned to fill the toolbar slot on scroll).
-  Widget _circleButton(IconData icon, VoidCallback onPressed) {
+  Widget _circleButton(IconData icon, VoidCallback onPressed, {required String label}) {
     return Padding(
       padding: const EdgeInsets.all(8),
       // Real iOS 26 Liquid Glass floating control over the hero image.
-      child: GlassIconButton(
-        icon: Icon(icon, size: 20),
-        onPressed: onPressed,
-        size: 40,
+      // Named for screen readers (audit CA-40).
+      child: Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        child: GlassIconButton(
+          icon: Icon(icon, size: 20),
+          onPressed: onPressed,
+          size: 40,
+        ),
       ),
     );
   }
@@ -219,14 +289,10 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
                 leading: _circleButton(Icons.arrow_back, () {
                   HapticFeedback.lightImpact();
                   Navigator.of(context).maybePop();
-                }),
-                actions: [
-                  _circleButton(
-                    Icons.favorite_border,
-                    HapticFeedback.lightImpact,
-                  ),
-                  const SizedBox(width: TastySpacing.stackMd),
-                ],
+                }, label: tr('Back')),
+                // No heart here: dishes cannot be saved, and a button that
+                // only vibrated said otherwise (audit CA-40).
+                actions: const [SizedBox(width: TastySpacing.stackMd)],
                 flexibleSpace: FlexibleSpaceBar(
                   background: TastyFoodImage(path: 
                     _item.image,
@@ -364,10 +430,13 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
                           ),
                           IconButton(
                             icon: const Icon(Icons.add),
-                            onPressed: () {
-                              HapticFeedback.selectionClick();
-                              setState(() => _quantity++);
-                            },
+                            // The server's limit per line (NF-094).
+                            onPressed: _quantity < CartController.maxQuantity
+                                ? () {
+                                    HapticFeedback.selectionClick();
+                                    setState(() => _quantity++);
+                                  }
+                                : null,
                           ),
                         ],
                       ),
@@ -375,8 +444,13 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: FilledButton(
-                        onPressed: () {
+                        key: const Key('customize-add'),
+                        onPressed: _blockedReason != null
+                            ? null
+                            : () async {
                           HapticFeedback.mediumImpact();
+                          if (!await _bindCartToRestaurant()) return;
+                          if (!context.mounted) return;
                           CartController.instance.add(
                             CartItem(
                               id: _item.id,
@@ -407,7 +481,8 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
                           children: [
                             Flexible(
                               child: Text(
-                                tr('Add to Cart  ·  {amount}', {'amount': formatFc(total.round())}),
+                                _blockedReason ??
+                                    tr('Add to Cart  ·  {amount}', {'amount': formatFc(total.round())}),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: text.titleSmall?.copyWith(

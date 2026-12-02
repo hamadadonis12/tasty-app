@@ -5,13 +5,18 @@ declare(strict_types=1);
 namespace App\Application\Drivers;
 
 use App\Application\Audit\AuditLogger;
+use App\Application\Deliveries\DeliveryStateMachine;
+use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Drivers\KycStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Models\DispatchOffer;
 use App\Models\Driver;
+use App\Models\DriverDocument;
 use App\Models\DriverKycEvent;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Driver verification decisions.
@@ -49,10 +54,41 @@ final class KycService
 
         return DB::transaction(function () use ($driver, $to, $actor, $reason): Driver {
             $driver = Driver::whereKey($driver->id)->lockForUpdate()->firstOrFail();
+            /** @var KycStatus $from */
             $from = $driver->kyc_status;
 
             if ($from === $to) {
                 return $driver;
+            }
+
+            if (! $from->canMoveTo($to)) {
+                throw DomainException::of(ErrorCode::InvalidStageTransition, [
+                    'hint' => __('A rejected driver has to send new documents and be checked again before they can be approved.'),
+                    'from' => $from->value,
+                    'allowed' => array_map(fn (KycStatus $s): string => $s->value, $from->allowedNext()),
+                ]);
+            }
+
+            /*
+             * Nobody is approved unseen (audits AP-02, G-157): approval needs
+             * at least one identity document on file. And a decision marks the
+             * documents waiting for review as reviewed (audit NF-038).
+             */
+            $waiting = DriverDocument::where('driver_id', $driver->id)->where('status', 'pending');
+
+            // A rejected or replaced document does not count (audit G-157).
+            if ($to === KycStatus::Approved && ! DriverDocument::where('driver_id', $driver->id)->whereIn('status', ['pending', 'approved'])->exists()) {
+                throw DomainException::of(ErrorCode::ValidationFailed, [
+                    'decision' => [__('A driver cannot be approved before they upload an identity document.')],
+                ]);
+            }
+
+            if (in_array($to, [KycStatus::Approved, KycStatus::Rejected], true)) {
+                (clone $waiting)->update([
+                    'status' => $to === KycStatus::Approved ? 'approved' : 'rejected',
+                    'reviewed_by' => $actor->id,
+                    'reviewed_at' => now(),
+                ]);
             }
 
             $driver->forceFill([
@@ -71,6 +107,11 @@ final class KycService
              */
             if (! $to->permitsWork()) {
                 $driver->forceFill(['availability' => 'offline', 'idle_since' => null])->save();
+
+                // Nobody keeps being asked to deliver for us (audit NF-040).
+                DispatchOffer::where('driver_id', $driver->id)
+                    ->where('status', 'offered')
+                    ->update(['status' => 'expired', 'responded_at' => now(), 'updated_at' => now()]);
             }
 
             DriverKycEvent::create([
@@ -92,6 +133,41 @@ final class KycService
                 before: ['kyc_status' => $from->value],
                 after: ['kyc_status' => $to->value],
             );
+
+            /*
+             * The delivery they hold (audit NF-040).
+             *
+             * Before pickup it goes to another driver at once. Once they are
+             * carrying the food it cannot be taken back from here, so the
+             * decision stands but is loudly flagged for the admin to
+             * follow up by phone.
+             */
+            if (! $to->permitsWork()) {
+                $live = $driver->activeDelivery();
+
+                if ($live !== null) {
+                    /** @var DeliveryStage $stage */
+                    $stage = $live->stage;
+
+                    if ($stage->hasCustomerOrder()) {
+                        $this->audit->record(
+                            action: 'driver.suspended_with_food',
+                            subject: $live,
+                            actor: $actor,
+                            reason: $reason,
+                        );
+                        Log::warning('A driver lost approval while carrying an order.', [
+                            'driver_id' => $driver->id, 'delivery_id' => $live->id,
+                        ]);
+                    } else {
+                        app(DeliveryStateMachine::class)->reassign(
+                            $live,
+                            $actor,
+                            __('The driver is no longer approved: :reason', ['reason' => (string) $reason]),
+                        );
+                    }
+                }
+            }
 
             return $driver->fresh();
         });

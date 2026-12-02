@@ -28,7 +28,7 @@ final class TwoFactorTest extends TestCase
     /** Turn two-factor on through the API; returns [secret, recovery codes]. */
     private function enable(User $user): array
     {
-        $secret = $this->actingAs($user)->postJson('/api/v1/auth/two-factor')->assertCreated()->json('data.secret');
+        $secret = $this->actingAs($user)->postJson('/api/v1/auth/two-factor', ['password' => 'correct-horse-battery'])->assertCreated()->json('data.secret');
 
         $codes = $this->actingAs($user)->postJson('/api/v1/auth/two-factor/confirm', [
             'code' => Totp::at($secret, Totp::currentStep()),
@@ -62,7 +62,7 @@ final class TwoFactorTest extends TestCase
     #[Test]
     public function setup_gives_a_secret_the_authenticator_app_can_read(): void
     {
-        $response = $this->actingAs($this->admin())->postJson('/api/v1/auth/two-factor')->assertCreated();
+        $response = $this->actingAs($this->admin())->postJson('/api/v1/auth/two-factor', ['password' => 'correct-horse-battery'])->assertCreated();
 
         $this->assertMatchesRegularExpression('/^[A-Z2-7]{32}$/', $response->json('data.secret'));
         $this->assertStringStartsWith('otpauth://totp/TastyLife%3Aops%40tastylife.test?secret=', $response->json('data.otpauth_uri'));
@@ -72,7 +72,7 @@ final class TwoFactorTest extends TestCase
     public function it_is_not_on_until_a_code_confirms_it(): void
     {
         $user = $this->admin();
-        $this->actingAs($user)->postJson('/api/v1/auth/two-factor')->assertCreated();
+        $this->actingAs($user)->postJson('/api/v1/auth/two-factor', ['password' => 'correct-horse-battery'])->assertCreated();
         $this->actingAs($user)->postJson('/api/v1/auth/two-factor/confirm', ['code' => '000000'])->assertStatus(422);
         $this->app['auth']->forgetGuards();
 
@@ -117,6 +117,38 @@ final class TwoFactorTest extends TestCase
 
         $this->postJson('/api/v1/auth/login/two-factor', ['challenge' => $this->login()->json('data.challenge'), 'code' => $code])->assertOk();
         $this->postJson('/api/v1/auth/login/two-factor', ['challenge' => $this->login()->json('data.challenge'), 'code' => $code])->assertStatus(422);
+    }
+
+    #[Test]
+    public function setting_it_up_needs_the_password_so_a_stolen_session_cannot(): void
+    {
+        $user = $this->admin();
+
+        // Audit NF-005: someone holding only a token cannot attach their
+        // own authenticator and lock the owner out.
+        $this->actingAs($user)->postJson('/api/v1/auth/two-factor', ['password' => 'guess'])
+            ->assertStatus(422)
+            ->assertJsonStructure(['error' => ['details' => ['password']]]);
+        $this->actingAs($user)->postJson('/api/v1/auth/two-factor')->assertStatus(422);
+
+        $this->assertNull($user->fresh()->two_factor_secret);
+    }
+
+    #[Test]
+    public function four_wrong_codes_still_leave_a_fifth_try(): void
+    {
+        [$secret] = $this->enable($this->admin());
+        $challenge = $this->login()->json('data.challenge');
+
+        // Audit NF-015: the count is now an atomic counter; the limit is
+        // still five tries, and the fifth may be the right one.
+        foreach (range(1, 4) as $_) {
+            $this->postJson('/api/v1/auth/login/two-factor', ['challenge' => $challenge, 'code' => '000000'])->assertStatus(422);
+        }
+
+        $this->travel(61)->seconds();
+        $this->postJson('/api/v1/auth/login/two-factor', ['challenge' => $challenge, 'code' => Totp::at($secret, Totp::currentStep())])
+            ->assertOk();
     }
 
     #[Test]

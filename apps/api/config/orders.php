@@ -20,6 +20,17 @@ return [
     'delivery_fee_per_ring_centimes' => (int) env('ORDER_DELIVERY_FEE_PER_RING_CENTIMES', 50000),
 
     /*
+     * Limits for branches nobody has drawn a delivery zone for (audit NF-025).
+     *
+     * Without them an unzoned branch was orderable from anywhere on Earth,
+     * and the fee grew with the distance with no ceiling - a wrong pin gave a
+     * huge fee or an order no driver could carry. 15 rings at the default
+     * resolution is roughly 12 km.
+     */
+    'unzoned_max_rings' => (int) env('ORDER_UNZONED_MAX_RINGS', 15),
+    'delivery_fee_max_centimes' => (int) env('ORDER_DELIVERY_FEE_MAX_CENTIMES', 900000),
+
+    /*
      * How long a placed order stays idempotent.
      *
      * Long enough to cover a retry on a bad connection and a customer tapping
@@ -27,4 +38,10 @@ return [
      * order half an hour later is a second order.
      */
     'idempotency_window_minutes' => (int) env('ORDER_IDEMPOTENCY_WINDOW_MINUTES', 10),
+
+    /*
+     * An order the restaurant has not accepted within this many minutes is
+     * cancelled automatically and the customer's points are returned.
+     */
+    'accept_within_minutes' => (int) env('ORDER_ACCEPT_WITHIN_MINUTES', 15),
 ];

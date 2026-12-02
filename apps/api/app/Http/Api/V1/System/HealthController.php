@@ -47,7 +47,15 @@ final class HealthController extends Controller
 
         $ready = $h3Ready && $databaseReady && $redisReady;
 
+        if (! config('monitoring.public_health_detail')) {
+            return ApiResponse::data([
+                'status' => $ready ? 'ready' : 'degraded',
+                'version' => config('app.version'),
+            ], status: $ready ? 200 : 503);
+        }
+
         return ApiResponse::data([
+            'version' => config('app.version'),
             'status' => $ready ? 'ready' : 'degraded',
             'dispatch_available' => $h3Ready,
             'database' => $databaseReady ? 'ok' : 'unavailable',

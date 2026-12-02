@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../api/api_error.dart';
+import '../../api/app_version.dart';
 import '../../api/result.dart';
 import '../../domain/models/catalogue_models.dart';
 import '../../domain/models/customer_models.dart';
+import '../../domain/models/notification_models.dart';
 import '../../domain/models/order_models.dart';
 import '../../domain/repositories/customer_repositories.dart';
 import '../../services/location_provider.dart';
@@ -142,11 +144,38 @@ class CustomerSession extends ChangeNotifier {
   /// Always resolves to something browsable. A failed restore is a guest, not
   /// an error screen: somebody opening a food app on a bad connection should
   /// still reach the menu.
+  bool _updateRequired = false;
+
+  /// The server no longer serves this version (audit G-116).
+  bool get updateRequired => _updateRequired;
+
   Future<void> bootstrap() async {
+    // Asked first; no answer (no signal) lets the customer carry on.
+    try {
+      if ((await _discovery.updateRequired(appVersion)).valueOrNull == true) {
+        _updateRequired = true;
+      }
+    } catch (_) {
+      // Never a reason to keep a customer out.
+    }
+
     Result<RestoredSession> restored;
 
     try {
       restored = await _auth.restore();
+
+      /*
+       * No signal at launch is not a signed-out customer (audit CA-05).
+       * A failure that could be the network is tried again a couple of times
+       * before giving up for this launch; the token is kept either way, so the
+       * next launch restores the session.
+       */
+      for (final wait in const [Duration(seconds: 1), Duration(seconds: 3)]) {
+        final failure = restored.failureOrNull;
+        if (failure == null || !failure.code.isRetryable) break;
+        await Future<void>.delayed(wait);
+        restored = await _auth.restore();
+      }
     } catch (_) {
       /*
        * Anything at all - secure storage unavailable, a platform channel that
@@ -274,6 +303,8 @@ class CustomerSession extends ChangeNotifier {
   /// The previous results are cleared first, deliberately. Leaving them on
   /// screen while the new answer loads means a customer can tap a restaurant
   /// that does not deliver to the address they just switched to.
+  int _discoveryRequest = 0;
+
   Future<void> refreshDiscovery() async {
     final point = _point;
 
@@ -289,7 +320,12 @@ class CustomerSession extends ChangeNotifier {
     _discoveryFailure = null;
     notifyListeners();
 
+    final asked = ++_discoveryRequest;
     final result = await _discovery.restaurants(lat: point.lat, lng: point.lng);
+
+    // Only the newest question's answer counts (audit CA-19): a slow answer
+    // for the previous point used to overwrite the list for the new one.
+    if (asked != _discoveryRequest) return;
 
     result.fold(
       (list) {
@@ -327,8 +363,14 @@ class CustomerSession extends ChangeNotifier {
   Future<Result<CustomerProfile>> verifySignup({
     required String phone,
     required String code,
+    String? registrationId,
   }) async {
-    final result = await _auth.verifySignup(phone: phone, code: code, deviceName: deviceName);
+    final result = await _auth.verifySignup(
+      phone: phone,
+      code: code,
+      deviceName: deviceName,
+      registrationId: registrationId,
+    );
 
     return _adopt(result);
   }
@@ -453,11 +495,18 @@ class CustomerSession extends ChangeNotifier {
     result.fold(
       (order) {
         _activeOrder = order;
+        _activeOrderFailure = null;
         notifyListeners();
       },
-      (_) {},
+      (failure) => _activeOrderFailure = failure,
     );
   }
+
+  ApiFailure? _activeOrderFailure;
+
+  /// Why the active order could not be read, until the next success
+  /// (audit CA-25): "nothing on its way" is only true when the server said so.
+  ApiFailure? get activeOrderFailure => _activeOrderFailure;
 
   /// Remember the order that was just placed without another round trip.
   void adoptPlacedOrder(CustomerOrder order) {
@@ -472,17 +521,72 @@ class CustomerSession extends ChangeNotifier {
     _becomeGuest();
   }
 
+  /// Delete the account (audit G-61). On success the customer is a guest
+  /// on this phone, with nothing of theirs left behind.
+  Future<Result<String?>> requestDeletionCode() => _auth.requestDeletionCode();
+
+  Future<ApiFailure?> deleteAccount({required String code}) async {
+    final result = await _auth.deleteAccount(code: code);
+    final failure = result.failureOrNull;
+    if (failure == null) _becomeGuest();
+    return failure;
+  }
+
+  Future<Result<Map<String, dynamic>>> exportData() => _auth.exportData();
+
+  /// Save name and email on the account (audit CA-28). Null on success.
+  Future<ApiFailure?> updateProfile({required String firstName, required String lastName, String? email}) async {
+    final result = await _auth.updateProfile(firstName: firstName, lastName: lastName, email: email);
+    return result.fold<ApiFailure?>((profile) {
+      _profile = profile;
+      notifyListeners();
+      return null;
+    }, (f) => f);
+  }
+
+  Future<Result<List<String>>> favourites() => _auth.favourites();
+
+  Future<Result<List<InboxNotification>>> notifications() => _auth.notifications();
+
+  Future<Result<void>> markNotificationsRead({String? id}) => _auth.markNotificationsRead(id: id);
+
+  Future<Result<NotificationSettings>> notificationSettings() => _auth.notificationSettings();
+
+  Future<Result<NotificationSettings>> updateNotificationSettings({bool? orderUpdates, bool? offers}) =>
+      _auth.updateNotificationSettings(orderUpdates: orderUpdates, offers: offers);
+
+  Future<Result<void>> setFavourite(String restaurantId, {required bool favourite}) =>
+      _auth.setFavourite(restaurantId, favourite: favourite);
+
   /// The token stopped working - revoked, expired, or the account suspended.
   ///
   /// Not an error screen and not a forced sign-in: the customer drops back to
   /// browsing, keeping whatever they had in their cart, and is asked to sign
   /// in again only when they try to confirm.
+  /// The backend said this account is suspended (audit NF-096). Kept until
+  /// the app has told the customer, once.
+  bool _suspendedNotice = false;
+
+  void markSuspended() {
+    _suspendedNotice = true;
+    notifyListeners();
+  }
+
+  /// True once after a suspension, so the message is shown a single time.
+  bool takeSuspendedNotice() {
+    final pending = _suspendedNotice;
+    _suspendedNotice = false;
+    return pending;
+  }
+
   void onSessionEnded() {
     if (_status == SessionStatus.guest) return;
     _becomeGuest();
   }
 
   void _becomeGuest() {
+    // A signed-out phone keeps no handover codes (audit NF-087).
+    HandoverCodeKeeper.clear();
     _profile = null;
     _addresses = const [];
     _loyaltyBalance = null;
@@ -496,15 +600,16 @@ class CustomerSession extends ChangeNotifier {
      * saved-address identity has to go, or the next person to use the phone
      * sees the previous customer's street.
      */
+    /*
+     * A saved address goes entirely, coordinates included (audit CA-09): a
+     * "current location" built from them was still the previous customer's
+     * home, used to browse and shown on the map. The app asks where the
+     * person is again instead.
+     */
     final point = _point;
 
     if (point != null && point.isSaved) {
-      _point = DeliveryPoint(
-        lat: point.lat,
-        lng: point.lng,
-        label: 'Current location',
-        line: '',
-      );
+      _point = null;
     }
 
     notifyListeners();

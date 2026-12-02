@@ -2,11 +2,13 @@ import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../domain/models/delivery_models.dart';
 import '../../domain/models/driver_models.dart';
 import '../../services/location_service.dart';
 import '../../services/realtime_synchroniser.dart';
 import '../../ui/driver_ui.dart';
 import '../session/driver_session.dart';
+import '../signup/documents_screen.dart';
 import '../../l10n/app_localizations.dart';
 import '../../app/locale_controller.dart';
 
@@ -70,6 +72,11 @@ class DriverDashboardScreen extends StatelessWidget {
                 const SizedBox(height: 16),
               ],
 
+              if (session.endedNotice != null) ...[
+                _EndedNotice(ended: session.endedNotice!, onDismiss: session.dismissEnded),
+                const SizedBox(height: 16),
+              ],
+
               _Greeting(name: profile?.name ?? ''),
               const SizedBox(height: 20),
 
@@ -83,6 +90,48 @@ class DriverDashboardScreen extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Why the delivery left this screen (audit DA-08), and what to do with
+/// the food if the driver already has it.
+class _EndedNotice extends StatelessWidget {
+  const _EndedNotice({required this.ended, required this.onDismiss});
+
+  final EndedDelivery ended;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final reference = ended.orderReference ?? '';
+    final headline = ended.reassigned ? l.deliveryReassigned(reference) : l.deliveryCancelled(reference);
+    final reason = ended.reason;
+
+    return Container(
+      key: const Key('ended-notice'),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: TastyColors.warningContainer, borderRadius: TastyRadii.mdRadius),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(headline, style: const TextStyle(fontWeight: FontWeight.w700, color: TastyColors.onWarningContainer)),
+          if (reason != null && reason.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(l.endedReason(reason), style: const TextStyle(color: TastyColors.onWarningContainer)),
+          ],
+          if (ended.hadFood) ...[
+            const SizedBox(height: 8),
+            Text(l.endedWithFood, style: const TextStyle(color: TastyColors.onWarningContainer)),
+            DriverCallButton(label: l.callOperations, number: supportPhone),
+          ],
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(onPressed: onDismiss, child: Text(l.understood)),
+          ),
+        ],
       ),
     );
   }
@@ -153,6 +202,18 @@ class _KycBlocked extends StatelessWidget {
           Text(profile.kycMessage, style: const TextStyle(height: 1.4)),
           const SizedBox(height: 14),
           Text(l.cannotGoOnline, style: TextStyle(fontSize: 12, color: TastyColors.brandMute)),
+          // Where the documents are sent from (audit DA-20).
+          if (profile.kycStatus == KycStatus.pending || profile.kycStatus == KycStatus.rejected) ...[
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              key: const Key('kyc-documents'),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const DriverDocumentsScreen()),
+              ),
+              icon: const Icon(Icons.badge_outlined),
+              label: Text(l.myDocuments),
+            ),
+          ],
         ],
       ),
     );
@@ -232,6 +293,7 @@ class _LocationCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final reading = session.location;
+    final availability = reading?.availability;
     final serverSaysFresh = session.hasFreshLocation;
 
     final (icon, title, body, tone) = switch (reading?.availability) {
@@ -321,6 +383,17 @@ class _LocationCard extends StatelessWidget {
 
           if (needsAttention) ...[
             const SizedBox(height: 14),
+            // Refused for good, or switched off: only the phone's settings
+            // can fix it, so the button goes there (audit DA-14).
+            if (availability == LocationAvailability.permissionDeniedForever ||
+                availability == LocationAvailability.serviceDisabled) ...[
+              DriverSecondaryAction(
+                key: const Key('open-location-settings'),
+                label: l.openSettings,
+                onPressed: session.openLocationSettings,
+              ),
+              const SizedBox(height: 8),
+            ],
             DriverSecondaryAction(
               label: l.refreshLocation,
               onPressed: session.isBusy ? null : session.updateLocation,

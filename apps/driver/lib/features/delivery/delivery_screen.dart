@@ -94,6 +94,13 @@ class DeliveryScreen extends StatelessWidget {
                             label: l.address,
                             value: delivery.pickup.address!,
                           ),
+                        // The number was always sent and never shown (DA-06).
+                        if ((delivery.pickup.phone ?? '').isNotEmpty)
+                          DriverCallButton(
+                            key: const Key('call-restaurant'),
+                            label: l.callRestaurant,
+                            number: delivery.pickup.phone!,
+                          ),
                         if (delivery.pickupEtaAt != null) ...[
                           DriverDetailRow(
                             icon: Icons.schedule,
@@ -240,7 +247,18 @@ class _DropoffCard extends StatelessWidget {
       title: l.deliverTo,
       children: [
         DriverDetailRow(icon: Icons.person_outline, label: l.customer, value: dropoff.title),
+        // What to collect at the door (audit G-109).
+        if (delivery.cashToCollectCentimes > 0)
+          DriverDetailRow(
+            key: const Key('cash-to-collect'),
+            icon: Icons.payments_outlined,
+            label: l.cashToCollect,
+            value: formatCdf(delivery.cashToCollectCentimes),
+          ),
         DriverDetailRow(icon: Icons.place_outlined, label: l.address, value: dropoff.address ?? ''),
+        // Shown once number masking gives a number to call (DA-06).
+        if ((dropoff.phone ?? '').isNotEmpty)
+          DriverCallButton(key: const Key('call-customer'), label: l.callCustomer, number: dropoff.phone!),
         if (dropoff.instructions != null && dropoff.instructions!.isNotEmpty)
           DriverDetailRow(
             icon: Icons.sticky_note_2_outlined,

@@ -196,4 +196,32 @@ void main() {
     expect(sync.isRunning, isFalse);
     expect(sync.status, SyncStatus.idle);
   });
+
+  group('how often the feed is read (DA-12)', () {
+    RealtimeBatch batch({int wait = 3, bool more = false}) =>
+        RealtimeBatch(events: const [], cursor: 0, hasMore: more, pollAfterSeconds: wait);
+
+    test('follows the interval the server asks for', () async {
+      repository.eventsResult = Success(batch(wait: 7));
+      await sync.pollOnce();
+      expect(sync.nextDelay, const Duration(seconds: 7));
+    });
+
+    test('fetches again at once when the server says more is waiting', () async {
+      repository.eventsResult = Success(batch(more: true));
+      await sync.pollOnce();
+      expect(sync.nextDelay, Duration.zero);
+    });
+
+    test('slows right down while the driver is off shift with nothing in hand', () async {
+      var idle = true;
+      final quiet = RealtimeSynchroniser(repository: repository, isIdle: () => idle);
+      repository.eventsResult = Success(batch());
+      await quiet.pollOnce();
+      expect(quiet.nextDelay, RealtimeSynchroniser.idleWait);
+
+      idle = false;
+      expect(quiet.nextDelay, const Duration(seconds: 3));
+    });
+  });
 }

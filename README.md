@@ -98,8 +98,9 @@ curl -s http://127.0.0.1:8000/api/v1/health
 
 ### Who to sign in as
 
-The seeder prints this table. Every account uses the same password, which is
-visibly a demo value and is set by `DEMO_PASSWORD`.
+The seeder prints this table. Every account uses the same password, set by
+`DEMO_PASSWORD` (the local `apps/api/.env.example` fills in a demo value; there
+is no default in the code, and the seeder refuses to run on a live server).
 
 | Role | Sign in with | Where |
 | --- | --- | --- |

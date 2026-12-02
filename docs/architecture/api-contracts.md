@@ -174,7 +174,7 @@ Redis pub/sub, with an HTTP fallback the demo relies on:
 cursor. Clients poll it at 3 s when the socket is down.
 
 Events: `offer.created`, `offer.expired`, `offer.taken`, `delivery.assigned`,
-`delivery.stage_changed`, `order.changed`, `driver.location_freshness_changed`,
+`delivery.stage_changed`, `order.changed`,
 `promotion.state_changed`, `restaurant.availability_changed`.
 
 **Events are notifications, not state.** On reconnect every client refetches

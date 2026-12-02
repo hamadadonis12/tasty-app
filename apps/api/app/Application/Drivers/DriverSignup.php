@@ -30,6 +30,11 @@ use Illuminate\Support\Str;
  *
  * The password is hashed before it is held, so the pending application never
  * contains it in a usable form.
+ *
+ * Each application is held under a random id that only its sender receives.
+ * Starting an application for someone else's number therefore cannot
+ * overwrite or delete theirs, and the code they receive can only finish the
+ * application they sent (audit: driver sign-up takeover).
  */
 final class DriverSignup
 {
@@ -46,24 +51,18 @@ final class DriverSignup
     {
         $phone = PhoneNumber::parse($attributes['phone']);
 
-        if (User::where('phone', $phone->e164)->exists()) {
-            throw DomainException::of(ErrorCode::ValidationFailed, [
-                'phone' => [__('This number already has an account. Sign in instead.')],
-                'hint' => 'use_login',
-            ]);
-        }
-
+        /*
+         * No "already has an account" / "email in use" answer here (audit
+         * NF-003). This endpoint is public, and those answers let anyone
+         * confirm which phones and emails - admins and owners included - have
+         * accounts. Both are checked after the code, for the phone's holder.
+         */
         $email = isset($attributes['email']) ? mb_strtolower(trim($attributes['email'])) : null;
 
-        if ($email !== null && User::where('email', $email)->exists()) {
-            throw DomainException::of(ErrorCode::ValidationFailed, [
-                'email' => [__('This email is already in use.')],
-            ]);
-        }
-
         $ttl = now()->addMinutes((int) config('otp.registration_ttl_minutes'));
+        $applicationId = Str::random(40);
 
-        Cache::put($this->key($phone), [
+        Cache::put($this->key($phone, $applicationId), [
             'name' => trim($attributes['name']),
             'email' => $email,
             'password_hash' => Hash::make($attributes['password']),
@@ -73,23 +72,32 @@ final class DriverSignup
         try {
             $result = $this->otp->issue($phone, OtpPurpose::DriverSignup, ip: $ip);
         } catch (\Throwable $e) {
-            Cache::forget($this->key($phone));
+            Cache::forget($this->key($phone, $applicationId));
 
             throw $e;
         }
 
-        return $result + ['phone' => $phone->masked()];
+        return $result + ['phone' => $phone->masked(), 'application_id' => $applicationId];
     }
 
     /**
      * @return array{driver: Driver, token: string}
      */
-    public function complete(string $phoneInput, string $code, string $deviceName): array
+    public function complete(string $phoneInput, string $code, string $deviceName, string $applicationId): array
     {
         $phone = PhoneNumber::parse($phoneInput);
+
+        // Checked before the code is spent, so a wrong id cannot burn the
+        // real applicant's code.
+        if (! Cache::has($this->key($phone, $applicationId))) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'code' => [__('This application has expired. Please start again.')],
+            ]);
+        }
+
         $this->otp->verify($phone, OtpPurpose::DriverSignup, $code);
 
-        $application = Cache::pull($this->key($phone));
+        $application = Cache::pull($this->key($phone, $applicationId));
 
         if ($application === null) {
             throw DomainException::of(ErrorCode::ValidationFailed, [
@@ -103,6 +111,13 @@ final class DriverSignup
             if (User::where('phone', $phone->e164)->lockForUpdate()->exists()) {
                 throw DomainException::of(ErrorCode::ValidationFailed, [
                     'phone' => [__('This number already has an account. Sign in instead.')],
+                    'hint' => 'use_login',
+                ]);
+            }
+
+            if ($application['email'] !== null && User::where('email', $application['email'])->exists()) {
+                throw DomainException::of(ErrorCode::ValidationFailed, [
+                    'email' => [__('This email is already in use.')],
                 ]);
             }
 
@@ -139,8 +154,8 @@ final class DriverSignup
         });
     }
 
-    private function key(PhoneNumber $phone): string
+    private function key(PhoneNumber $phone, string $applicationId): string
     {
-        return 'driver-signup:'.hash('sha256', $phone->e164);
+        return 'driver-signup:'.hash('sha256', $phone->e164.'|'.$applicationId);
     }
 }

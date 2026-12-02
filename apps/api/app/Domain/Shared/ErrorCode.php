@@ -23,6 +23,7 @@ enum ErrorCode: string
     case MethodNotAllowed = 'METHOD_NOT_ALLOWED';
     case ValidationFailed = 'VALIDATION_FAILED';
     case IdempotencyKeyReused = 'IDEMPOTENCY_KEY_REUSED';
+    case RequestInProgress = 'REQUEST_IN_PROGRESS';
     case OfferExpired = 'OFFER_EXPIRED';
     case OfferTakenByAnotherDriver = 'OFFER_TAKEN_BY_ANOTHER_DRIVER';
     case OfferNoLongerEligible = 'OFFER_NO_LONGER_ELIGIBLE';
@@ -39,6 +40,7 @@ enum ErrorCode: string
     case ItemUnavailable = 'ITEM_UNAVAILABLE';
     case ModifierSelectionInvalid = 'MODIFIER_SELECTION_INVALID';
     case PriceChanged = 'PRICE_CHANGED';
+    case StockChanged = 'STOCK_CHANGED';
     case InsufficientLoyaltyPoints = 'INSUFFICIENT_LOYALTY_POINTS';
     case OrderAlreadyActive = 'ORDER_ALREADY_ACTIVE';
     case PaymentAlreadyMade = 'PAYMENT_ALREADY_MADE';
@@ -67,6 +69,7 @@ enum ErrorCode: string
             self::InsufficientLoyaltyPoints,
             self::ModifierSelectionInvalid => 422,
             self::IdempotencyKeyReused,
+            self::RequestInProgress,
             self::OfferExpired,
             self::OfferTakenByAnotherDriver,
             self::OfferNoLongerEligible,
@@ -78,6 +81,7 @@ enum ErrorCode: string
             self::BranchClosed,
             self::ItemUnavailable,
             self::PriceChanged,
+            self::StockChanged,
             self::OrderAlreadyActive,
             self::PaymentAlreadyMade,
             self::PaymentNotPossible => 409,
@@ -108,6 +112,7 @@ enum ErrorCode: string
             self::MethodNotAllowed => __('That action is not available here.'),
             self::ValidationFailed => __('Please check the highlighted fields.'),
             self::IdempotencyKeyReused => __('This request was already sent with different details.'),
+            self::RequestInProgress => __('This request is still being processed. Try again in a moment.'),
             self::OfferExpired => __('This offer has expired.'),
             self::OfferTakenByAnotherDriver => __('Another driver took this order.'),
             self::OfferNoLongerEligible => __('This order is no longer available to you.'),
@@ -122,6 +127,7 @@ enum ErrorCode: string
             self::ItemUnavailable => __('Something in your order is no longer available.'),
             self::ModifierSelectionInvalid => __('Please check the options chosen for your items.'),
             self::PriceChanged => __('Prices have changed since you added these items.'),
+            self::StockChanged => __('Orders have changed this stock since you looked. Check the new number and save again.'),
             self::InsufficientLoyaltyPoints => __('You do not have enough points for that.'),
             self::OrderAlreadyActive => __('You already have an order on the way.'),
             self::PaymentAlreadyMade => __('This order has already been paid.'),

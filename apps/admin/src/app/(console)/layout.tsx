@@ -2,18 +2,24 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { IdleSignOut } from "@/components/idle-sign-out";
 import { LiveRefresh } from "@/components/live-refresh";
 import { SignOutButton } from "@/components/sign-out-button";
 import { currentUser, requireSession } from "@/lib/session";
 import { getT } from "@/lib/i18n/server";
 
+/** Each page and the permission it needs (audit AP-06). */
 const NAV = [
-  { href: "/", label: "src_layout.overview" },
-  { href: "/deliveries", label: "src_layout.deliveries" },
-  { href: "/drivers", label: "src_layout.drivers" },
-  { href: "/restaurants", label: "src_layout.restaurants" },
-  { href: "/promotions", label: "src_layout.promotions" },
-  { href: "/audit", label: "src_layout.audit" },
+  { href: "/", label: "src_layout.overview", needs: "admin.dashboard.view" },
+  { href: "/deliveries", label: "src_layout.deliveries", needs: "admin.delivery.view" },
+  { href: "/orders", label: "orders.title", needs: "admin.order.view" },
+  { href: "/drivers", label: "src_layout.drivers", needs: "admin.driver.view" },
+  { href: "/restaurants", label: "src_layout.restaurants", needs: "admin.restaurant.manage" },
+  { href: "/promotions", label: "src_layout.promotions", needs: "admin.promotion.manage" },
+  { href: "/dispatch", label: "nav.dispatch", needs: "admin.dispatch.view" },
+  { href: "/features", label: "nav.features", needs: "admin.feature.manage" },
+  { href: "/accounts", label: "nav.accounts", needs: "admin.owner.manage" },
+  { href: "/audit", label: "src_layout.audit", needs: "admin.audit.view" },
 ] as const;
 
 /**
@@ -29,6 +35,12 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
 
   const user = await currentUser();
 
+  // Any account type could sign in and see the console's shell (audit
+  // NF-142). The API refuses every admin call anyway; this ends the session.
+  if (user !== null && user.role !== "tastylife_admin") {
+    redirect("/signout?reason=denied");
+  }
+
   // Closed until two-factor is on, when the server requires it. The API
   // refuses these pages regardless; this sends the person where they can fix
   // it instead of to a wall of errors.
@@ -41,11 +53,11 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
       <header className="border-b border-black/10 bg-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
           <Link href="/" className="text-base font-semibold">
-            {t("src_layout.tastylife")} <span className="font-normal text-black/50">{t("src_layout.admin")}</span>
+            {t("src_layout.tastylife")} <span className="font-normal text-black/65">{t("src_layout.admin")}</span>
           </Link>
 
           <nav className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-            {NAV.map((item) => (
+            {NAV.filter((item) => user === null || user.permissions.includes(item.needs)).map((item) => (
               <Link key={item.href} href={item.href} className="text-black/70 hover:text-black">
                 {t(item.label)}
               </Link>
@@ -53,6 +65,7 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
           </nav>
 
           <LiveRefresh />
+          <IdleSignOut />
 
           <div className="ml-auto flex items-center gap-3 text-sm">
             {user && (

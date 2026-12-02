@@ -171,7 +171,14 @@ final class EnforcesIdempotency
          * caller actually asked for this time.
          */
         if ($record->request_hash !== $hash) {
-            return ApiResponse::error(ErrorCode::IdempotencyKeyReused);
+            $refused = ApiResponse::error(ErrorCode::IdempotencyKeyReused);
+
+            // Says the other request was still running when this one came.
+            if ($record->completed_at === null) {
+                $refused->headers->set('Idempotent-In-Flight', 'true');
+            }
+
+            return $refused;
         }
 
         if ($record->completed_at !== null) {
@@ -182,11 +189,46 @@ final class EnforcesIdempotency
         }
 
         /*
-         * Recorded but not finished: the first attempt is still in flight, or
-         * it died. Let this one through rather than blocking - it is the same
-         * request, and the domain services are individually idempotent, so the
-         * duplicate is absorbed there.
+         * Recorded but not finished: the first attempt is still running.
+         *
+         * Letting the second one through ran the same write twice at once
+         * (audit G-147) - two payment prompts on one phone for one order. So
+         * the second waits for the first and is handed its answer, which is
+         * what a retry of a slow request wants. If the first fails it frees
+         * the key and this one runs instead; if it is still busy after the
+         * wait, the caller is told to try again rather than run it twice.
          */
-        return $next($request);
+        $deadline = microtime(true) + (float) config('idempotency.wait_seconds', 8);
+
+        while (microtime(true) < $deadline) {
+            usleep(100_000);
+
+            $fresh = IdempotencyKey::query()->whereKey($record->getKey())->first();
+
+            if ($fresh === null) {
+                // The first attempt failed and released the key.
+                return $this->handle($request, $next);
+            }
+
+            if ($fresh->completed_at !== null) {
+                // Says it waited on a request running alongside it.
+                $answer = $this->answerFor($fresh, $hash, $request, $next);
+                $answer->headers->set('Idempotent-Waited', 'true');
+
+                return $answer;
+            }
+        }
+
+        /*
+         * A record this old with no answer belongs to a request that died
+         * (a killed worker, a deploy). Nobody else is running it, so this one
+         * takes over rather than leaving the key stuck.
+         */
+        $startedAt = $record->created_at;
+        if ($startedAt !== null && $startedAt->lt(now()->subSeconds((int) config('idempotency.abandoned_after_seconds', 120)))) {
+            return $next($request);
+        }
+
+        return ApiResponse::error(ErrorCode::RequestInProgress)->header('Retry-After', '2');
     }
 }

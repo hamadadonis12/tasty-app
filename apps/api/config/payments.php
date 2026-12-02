@@ -28,4 +28,11 @@ return [
     // be replayed later.
     'webhook_tolerance_seconds' => (int) env('PAYMENT_WEBHOOK_TOLERANCE_SECONDS', 300),
 
+    /*
+     * A payment the provider never answers for is given up after this long
+     * so the customer can try again (audit NF-021). A success that arrives
+     * later is not applied: it is logged for reconciliation and flagged for
+     * a refund.
+     */
+    'processing_timeout_minutes' => (int) env('PAYMENT_PROCESSING_TIMEOUT_MINUTES', 15),
 ];

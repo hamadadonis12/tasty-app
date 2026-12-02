@@ -1,7 +1,8 @@
 import { ApiError, api } from "@/lib/api";
 import { Card, Empty, ErrorPanel, ReadOnlyNotice } from "@/components/ui";
 import { MenuItemRow } from "@/components/menu-item-row";
-import { ownedRestaurants, selectedBranch } from "@/lib/session";
+import { AddCategoryForm, AddItemForm, PhotoUpload } from "@/components/menu-editor";
+import { myPermissions, ownedRestaurants, selectedBranch } from "@/lib/session";
 import type { Menu } from "@/lib/types";
 import { getT } from "@/lib/i18n/server";
 
@@ -42,9 +43,15 @@ export default async function MenuPage() {
     );
   }
 
+  // Adding dishes is the owner's (menu.manage); staff only mark stock.
+  const permissions = await myPermissions();
+  const canEdit = permissions === null || permissions.includes("owner.menu.manage");
+
   return (
     <>
       <h1 className="text-xl font-semibold">{t("menu.titleFor", { branch: branch.name })}</h1>
+
+      {canEdit && <AddCategoryForm branchId={branch.id} />}
 
       {menu.categories.length === 0 && <Empty title={t("menu.noCategories")} />}
 
@@ -52,11 +59,13 @@ export default async function MenuPage() {
         <Card key={category.id} title={category.name}>
           <ul className="divide-y divide-black/10">
             {category.items.map((item) => (
-              <li key={item.id} className="py-3">
-                <MenuItemRow branchId={branch.id} item={item} />
+              <li key={item.id} className="space-y-2 py-3">
+                <MenuItemRow key={`${branch.id}-${item.id}`} branchId={branch.id} item={item} canEdit={canEdit} />
+                {canEdit && <PhotoUpload branchId={branch.id} itemId={item.id} itemName={item.name} imageUrl={item.image_url} />}
               </li>
             ))}
           </ul>
+          {canEdit && <AddItemForm branchId={branch.id} categoryId={category.id} />}
         </Card>
       ))}
     </>

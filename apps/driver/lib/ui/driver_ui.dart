@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../l10n/app_localizations.dart';
 
 /// Shared Driver widgets.
@@ -242,6 +243,21 @@ class _OfferCountdownState extends State<OfferCountdown> {
     _notifyIfExpired();
   }
 
+  /*
+   * A second offer can replace the first in the same place on screen, and
+   * Flutter then keeps this state. Without resetting, the "already told"
+   * flag from the first offer stopped the second from ever reporting that it
+   * ran out, so it sat at 0 s (audit DA-10).
+   */
+  @override
+  void didUpdateWidget(covariant OfferCountdown oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.expiresAt != widget.expiresAt) {
+      _notified = false;
+      _notifyIfExpired();
+    }
+  }
+
   void _notifyIfExpired() {
     if (_notified) return;
     if (_remaining.inSeconds > 0) return;
@@ -412,6 +428,46 @@ class DriverPlaceholder extends StatelessWidget {
             if (action != null) ...[const SizedBox(height: 20), action!],
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The operations line, for a driver who is stuck (audit NF-102). Set per
+/// build with --dart-define=SUPPORT_PHONE=...
+const supportPhone = String.fromEnvironment('SUPPORT_PHONE', defaultValue: '+243897005500');
+
+/// Opens the phone app on [number] (audits NF-102, DA-06). Says so when the
+/// phone cannot place calls, rather than doing nothing.
+Future<void> callNumber(BuildContext context, String number) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  final message = AppLocalizations.of(context).couldNotCall(number);
+  var opened = false;
+  try {
+    opened = await launchUrl(Uri(scheme: 'tel', path: number.replaceAll(' ', '')));
+  } catch (_) {
+    opened = false;
+  }
+  if (!opened) {
+    messenger?.showSnackBar(SnackBar(content: Text(message)));
+  }
+}
+
+/// A small "Call" button beside a detail row.
+class DriverCallButton extends StatelessWidget {
+  const DriverCallButton({super.key, required this.label, required this.number});
+
+  final String label;
+  final String number;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: TextButton.icon(
+        onPressed: () => callNumber(context, number),
+        icon: const Icon(Icons.call),
+        label: Text(label),
       ),
     );
   }

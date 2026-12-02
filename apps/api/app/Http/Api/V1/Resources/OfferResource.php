@@ -51,7 +51,7 @@ final class OfferResource
              * including everyone who declined.
              */
             'dropoff' => [
-                'area' => $order->address->label ?? 'Customer address',
+                'area' => $order->dropoffArea(),
                 'grid_distance' => $delivery->dropoff_grid_distance,
                 'eta_at' => $delivery->dropoff_eta_at?->toIso8601String(),
             ],

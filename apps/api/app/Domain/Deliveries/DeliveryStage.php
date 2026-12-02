@@ -97,12 +97,32 @@ enum DeliveryStage: string
     {
         return match ($this) {
             self::Assigned => __('Start heading to the restaurant'),
-            self::ToRestaurant => "I've arrived at the restaurant",
-            self::AtRestaurant => "I've collected the order",
+            // Translated like the others (audit DA-09).
+            self::ToRestaurant => __('I’ve arrived at the restaurant'),
+            self::AtRestaurant => __('I’ve collected the order'),
             self::PickedUp => __('Start heading to the customer'),
-            self::ToCustomer => "I've arrived at the customer",
+            self::ToCustomer => __('I’ve arrived at the customer'),
             self::Arrived => __('Enter the customer code'),
             default => null,
+        };
+    }
+
+    /**
+     * What the customer reads (audit CA-27).
+     *
+     * The driver's own stage names - "offer pending", "confirming handover",
+     * "reassigned" - mean nothing to the person waiting for their food.
+     */
+    public function customerLabel(): string
+    {
+        return match ($this) {
+            self::Offline, self::Idle, self::OfferPending, self::Reassigned => __('Finding a driver'),
+            self::Assigned, self::ToRestaurant => __('A driver is on the way to the restaurant'),
+            self::AtRestaurant => __('Your driver is at the restaurant'),
+            self::PickedUp, self::ToCustomer => __('Your order is on its way'),
+            self::Arrived, self::Handover => __('Your driver has arrived'),
+            self::Delivered => __('Delivered'),
+            self::Cancelled => __('Cancelled'),
         };
     }
 

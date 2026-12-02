@@ -8,11 +8,15 @@ use App\Application\Dispatch\DispatchService;
 use App\Application\Dispatch\OfferAcceptance;
 use App\Domain\Menus\Availability;
 use App\Domain\Orders\OrderStatus;
+use App\Models\AuditLog;
 use App\Models\Branch;
+use App\Models\BranchClosure;
 use App\Models\BranchHour;
+use App\Models\BranchMenuItem;
 use App\Models\Driver;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
+use App\Models\MenuItemModifier;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Restaurant;
@@ -192,6 +196,86 @@ final class OwnerEndpointTest extends TestCase
     // --- Menu and availability ---------------------------------------------
 
     #[Test]
+    public function an_owner_builds_option_groups_and_extras_that_customers_see(): void
+    {
+        // Audit NF-027.
+        $base = "/api/v1/owner/branches/{$this->gombe->public_id}/menu";
+
+        $created = $this->asOwner()->postJson("{$base}/items/{$this->burger->public_id}/option-groups", [
+            'name' => 'Size', 'required' => true, 'min_select' => 1, 'max_select' => 1,
+            'options' => [
+                ['name' => 'Regular', 'price_delta_centimes' => 0],
+                ['name' => 'Large', 'price_delta_centimes' => 150000],
+            ],
+        ])->assertCreated()->assertJsonPath('data.modifier_groups.0.name', 'Size');
+
+        $groupId = $created->json('data.modifier_groups.0.id');
+        $largeId = $created->json('data.modifier_groups.0.modifiers.1.id');
+
+        // Customers see it at once.
+        $this->app['auth']->forgetGuards();
+        $this->getJson("/api/v1/customer/branches/{$this->gombe->public_id}/menu?lat={$this->gombe->lat}&lng={$this->gombe->lng}")
+            ->assertOk()
+            ->assertSee('Large');
+
+        // A price change on an extra is audited like any price.
+        $this->asOwner()->patchJson("{$base}/options/{$largeId}", ['price_delta_centimes' => 200000])
+            ->assertOk()->assertJsonPath('data.modifier_groups.0.modifiers.1.price_delta_centimes', 200000);
+        $this->assertSame(1, AuditLog::where('action', 'menu.option_updated')->count());
+
+        // A rule nobody could satisfy is refused.
+        $this->asOwner()->patchJson("{$base}/option-groups/{$groupId}", ['min_select' => 3])->assertStatus(422);
+
+        // A required group keeps enough options to choose from.
+        $this->asOwner()->deleteJson("{$base}/options/{$largeId}")->assertOk();
+        $regularId = MenuItemModifier::where('name', 'Regular')->value('public_id');
+        $this->asOwner()->deleteJson("{$base}/options/{$regularId}")->assertStatus(422);
+
+        $this->asOwner()->deleteJson("{$base}/option-groups/{$groupId}")->assertOk()->assertJsonCount(0, 'data.modifier_groups');
+    }
+
+    #[Test]
+    public function another_restaurants_owner_cannot_touch_these_options(): void
+    {
+        $group = $this->burger->modifierGroups()->create(['name' => 'Sauce', 'min_select' => 0, 'max_select' => 2]);
+
+        $this->actingAs($this->rivalOwner)
+            ->patchJson("/api/v1/owner/branches/{$this->rivalBranch->public_id}/menu/option-groups/{$group->public_id}", ['name' => 'Mine'])
+            ->assertNotFound();
+
+        $this->assertSame('Sauce', $group->fresh()->name);
+    }
+
+    #[Test]
+    public function a_removed_dish_leaves_every_menu_but_old_orders_keep_its_name(): void
+    {
+        $this->asOwner()->deleteJson("/api/v1/owner/branches/{$this->gombe->public_id}/menu/items/{$this->burger->public_id}")
+            ->assertNoContent();
+
+        $this->assertSoftDeleted($this->burger);
+        $this->app['auth']->forgetGuards();
+        $this->getJson("/api/v1/customer/branches/{$this->gombe->public_id}/menu?lat={$this->gombe->lat}&lng={$this->gombe->lng}")->assertOk()->assertDontSee('Lab Classic');
+    }
+
+    #[Test]
+    public function every_menu_change_is_recorded_with_who_and_what_it_was(): void
+    {
+        // Audit NF-008.
+        $url = "/api/v1/owner/branches/{$this->gombe->public_id}/menu/items/{$this->burger->public_id}";
+
+        $this->asOwner()->patchJson($url, ['price_centimes' => 900000])->assertOk();
+        $this->asOwner()->patchJson("{$url}/availability", ['availability' => Availability::OutOfStockUntilOpen->value])->assertOk();
+
+        $price = AuditLog::where('action', 'menu.item_updated')->sole();
+        $this->assertSame($this->owner->id, $price->actor_id);
+        $this->assertSame(['price_centimes' => 850000], $price->before);
+        $this->assertSame(['price_centimes' => 900000], $price->after);
+
+        $this->assertSame(Availability::OutOfStockUntilOpen->value,
+            AuditLog::where('action', 'menu.item_availability_set')->sole()->after['availability']);
+    }
+
+    #[Test]
     public function an_owner_edits_a_price_and_the_change_is_saved(): void
     {
         $this->asOwner()->patchJson(
@@ -256,6 +340,28 @@ final class OwnerEndpointTest extends TestCase
     }
 
     #[Test]
+    public function a_stock_save_does_not_wipe_out_sales_made_since_the_owner_looked(): void
+    {
+        $url = "/api/v1/owner/branches/{$this->gombe->public_id}/menu/items/{$this->burger->public_id}/inventory";
+
+        $this->asOwner()->patchJson($url, ['stock_count' => 10, 'expected_stock_count' => null])->assertOk();
+
+        // Two portions sell while the owner is typing.
+        BranchMenuItem::where('branch_id', $this->gombe->id)->update(['stock_count' => 8]);
+
+        // Audit G-172: saving "12" over the 10 they saw would hand back the
+        // two sold portions; the save is refused and the new count shown.
+        $this->asOwner()->patchJson($url, ['stock_count' => 12, 'expected_stock_count' => 10])
+            ->assertStatus(409)
+            ->assertJsonPath('error.code', 'STOCK_CHANGED')
+            ->assertJsonPath('error.details.current_stock_count', 8);
+
+        $this->assertSame(8, BranchMenuItem::where('branch_id', $this->gombe->id)->value('stock_count'));
+
+        $this->asOwner()->patchJson($url, ['stock_count' => 12, 'expected_stock_count' => 8])->assertOk();
+    }
+
+    #[Test]
     public function menu_writes_are_validated(): void
     {
         $this->asOwner()->patchJson(
@@ -303,18 +409,68 @@ final class OwnerEndpointTest extends TestCase
     }
 
     #[Test]
-    public function cancelling_an_order_requires_a_reason(): void
+    public function cancelling_an_order_requires_a_reason_from_the_list(): void
     {
         $order = Order::factory()->create(['branch_id' => $this->gombe->id]);
 
         $this->asOwner()->postJson("/api/v1/owner/orders/{$order->public_id}/stage", ['to_status' => 'cancelled'])
             ->assertStatus(422)->assertJsonPath('error.code', 'VALIDATION_FAILED');
+        $this->asOwner()->postJson("/api/v1/owner/orders/{$order->public_id}/stage", [
+            'to_status' => 'cancelled', 'reason_code' => 'because',
+        ])->assertStatus(422);
 
         $this->asOwner()->postJson("/api/v1/owner/orders/{$order->public_id}/stage", [
-            'to_status' => 'cancelled', 'reason' => 'Kitchen fire',
+            'to_status' => 'cancelled', 'reason_code' => 'kitchen_closed', 'reason' => 'Kitchen fire',
         ])->assertOk();
 
+        // The note stays internal; the customer reads the translated reason
+        // (audit NF-026), and the cancellation is audited.
         $this->assertSame('Kitchen fire', $order->fresh()->cancellation_reason);
+        $this->assertSame('kitchen_closed', $order->fresh()->cancellation_code);
+        $this->assertSame(1, AuditLog::where('action', 'order.cancelled_by_restaurant')->count());
+    }
+
+    #[Test]
+    public function staff_cannot_cancel_unless_an_owner_lets_them(): void
+    {
+        $order = Order::factory()->create(['branch_id' => $this->gombe->id]);
+        $staff = User::factory()->staff()->create();
+        RestaurantUser::create(['restaurant_id' => $this->gombe->restaurant_id, 'user_id' => $staff->id, 'role' => 'staff']);
+
+        $this->forgetAuthenticatedUser();
+        $this->actingAs($staff)->getJson("/api/v1/owner/orders/{$order->public_id}")
+            ->assertOk()->assertJsonPath('data.available_stages', ['accepted']);
+        $this->actingAs($staff)->postJson("/api/v1/owner/orders/{$order->public_id}/stage", [
+            'to_status' => 'cancelled', 'reason_code' => 'too_busy',
+        ])->assertStatus(403);
+
+        $this->assertNotSame(OrderStatus::Cancelled, $order->fresh()->status);
+    }
+
+    #[Test]
+    public function the_kitchen_is_offered_cancel_until_the_driver_has_the_food(): void
+    {
+        $order = Order::factory()->create(['branch_id' => $this->gombe->id]);
+
+        $this->asOwner()->getJson("/api/v1/owner/orders/{$order->public_id}")
+            ->assertOk()->assertJsonPath('data.available_stages', ['accepted', 'cancelled']);
+
+        $order->forceFill(['status' => OrderStatus::PickedUp])->save();
+
+        $this->asOwner()->getJson("/api/v1/owner/orders/{$order->public_id}")
+            ->assertOk()->assertJsonPath('data.available_stages', []);
+    }
+
+    #[Test]
+    public function the_kitchen_cannot_cancel_an_order_the_driver_already_has(): void
+    {
+        $order = Order::factory()->status(OrderStatus::PickedUp)->create(['branch_id' => $this->gombe->id]);
+
+        $this->asOwner()->postJson("/api/v1/owner/orders/{$order->public_id}/stage", [
+            'to_status' => 'cancelled', 'reason_code' => 'other', 'reason' => 'Changed our mind',
+        ])->assertStatus(409);
+
+        $this->assertSame(OrderStatus::PickedUp, $order->fresh()->status);
     }
 
     #[Test]
@@ -410,6 +566,86 @@ final class OwnerEndpointTest extends TestCase
             ->assertOk()->assertJsonPath('data.is_open', true);
     }
 
+    #[Test]
+    public function closing_for_some_minutes_ends_by_itself_and_shows_as_active(): void
+    {
+        $url = "/api/v1/owner/branches/{$this->gombe->public_id}";
+
+        $created = $this->asOwner()->postJson("{$url}/closures", ['reason' => 'Fryer broke', 'minutes' => 30])
+            ->assertStatus(201);
+        $this->assertFalse($created->json('data.branch.is_open'));
+
+        $closure = BranchClosure::where('public_id', $created->json('data.id'))->sole();
+        $this->assertEqualsWithDelta(30, now()->diffInMinutes($closure->ends_at), 1);
+
+        $hours = $this->asOwner()->getJson("{$url}/hours")->assertOk();
+        $this->assertTrue($hours->json('data.closures.0.active'));
+
+        // After the 30 minutes the branch is open again with nobody doing anything.
+        $this->travel(31)->minutes();
+        $this->assertSame([], $this->asOwner()->getJson("{$url}/hours")->json('data.closures'));
+    }
+
+    #[Test]
+    public function a_closure_can_be_reopened_from_the_list(): void
+    {
+        $url = "/api/v1/owner/branches/{$this->gombe->public_id}";
+        $id = $this->asOwner()->postJson("{$url}/closures", ['reason' => 'Stock', 'minutes' => 120])->json('data.id');
+
+        $this->asOwner()->postJson("{$url}/closures/{$id}/end")->assertOk()->assertJsonPath('data.is_open', true);
+        $this->assertSame([], $this->asOwner()->getJson("{$url}/hours")->json('data.closures'));
+    }
+
+    #[Test]
+    public function closing_and_reopening_are_audited(): void
+    {
+        $url = "/api/v1/owner/branches/{$this->gombe->public_id}";
+        $id = $this->asOwner()->postJson("{$url}/closures", ['reason' => 'Stock', 'minutes' => 60])->json('data.id');
+        $this->asOwner()->postJson("{$url}/closures/{$id}/end")->assertOk();
+
+        $this->assertDatabaseHas('audit_logs', ['action' => 'branch.closed']);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'branch.reopened']);
+    }
+
+    #[Test]
+    public function a_closure_cannot_end_in_the_past(): void
+    {
+        $this->asOwner()->postJson("/api/v1/owner/branches/{$this->gombe->public_id}/closures", [
+            'reason' => 'Oops', 'ends_at' => now()->subHour()->toIso8601String(),
+        ])->assertStatus(422);
+    }
+
+    #[Test]
+    public function overlapping_shifts_and_zero_length_shifts_are_refused(): void
+    {
+        $url = "/api/v1/owner/branches/{$this->gombe->public_id}/hours";
+
+        $this->asOwner()->putJson($url, ['hours' => [
+            ['weekday' => 2, 'opens_at' => '11:00', 'closes_at' => '15:00'],
+            ['weekday' => 2, 'opens_at' => '14:00', 'closes_at' => '22:00'],
+        ]])->assertStatus(422);
+
+        $this->asOwner()->putJson($url, ['hours' => [
+            ['weekday' => 2, 'opens_at' => '10:00', 'closes_at' => '10:00'],
+        ]])->assertStatus(422);
+
+        // A shift past midnight next to an evening one is fine.
+        $this->asOwner()->putJson($url, ['hours' => [
+            ['weekday' => 4, 'opens_at' => '12:00', 'closes_at' => '16:00'],
+            ['weekday' => 4, 'opens_at' => '19:00', 'closes_at' => '02:00'],
+        ]])->assertOk();
+    }
+
+    #[Test]
+    public function changing_the_hours_is_audited(): void
+    {
+        $this->asOwner()->putJson("/api/v1/owner/branches/{$this->gombe->public_id}/hours", ['hours' => [
+            ['weekday' => 0, 'opens_at' => '09:00', 'closes_at' => '17:00'],
+        ]])->assertOk();
+
+        $this->assertDatabaseHas('audit_logs', ['action' => 'branch.hours_changed']);
+    }
+
     // --- Staff ---------------------------------------------------------------
 
     #[Test]
@@ -433,6 +669,45 @@ final class OwnerEndpointTest extends TestCase
         }
 
         $this->assertSame(0, User::where('name', 'Escalated')->count());
+    }
+
+    #[Test]
+    public function only_someone_allowed_to_add_staff_learns_whether_an_email_is_taken(): void
+    {
+        // Audit NF-004: a stranger used to get "email taken" for any address.
+        User::factory()->admin()->create(['email' => 'boss@tastylife.test']);
+        $stranger = User::factory()->owner()->create();
+        $url = "/api/v1/owner/restaurants/{$this->burgerLab->public_id}/staff";
+        $probe = ['name' => 'Probe', 'email' => 'boss@tastylife.test', 'role' => 'staff'];
+
+        $answer = $this->actingAs($stranger)->postJson($url, $probe);
+        $this->assertContains($answer->status(), [403, 404]);
+        $answer->assertJsonMissingPath('error.details.email');
+
+        $this->app['auth']->forgetGuards();
+
+        // The owner of the restaurant is told only that the address cannot be used.
+        $this->asOwner()->postJson($url, $probe)
+            ->assertStatus(422)
+            ->assertJsonPath('error.details.email.0', 'This email address cannot be used for a new account.');
+    }
+
+    #[Test]
+    public function removing_a_staff_members_last_branch_does_not_open_every_branch(): void
+    {
+        $url = "/api/v1/owner/restaurants/{$this->burgerLab->public_id}/staff";
+        $this->asOwner()->postJson($url, [
+            'name' => 'Cashier', 'email' => 'cashier@burgerlab.test', 'role' => 'staff',
+            'branch_ids' => [$this->gombe->public_id],
+        ])->assertStatus(201);
+        $member = RestaurantUser::whereHas('user', fn ($q) => $q->where('email', 'cashier@burgerlab.test'))->sole();
+
+        $this->asOwner()->patchJson("{$url}/{$member->user->public_id}", ['branch_ids' => []])->assertStatus(422);
+        $this->assertSame(1, $member->branches()->count());
+
+        // Asking for every branch on purpose still works.
+        $this->asOwner()->patchJson("{$url}/{$member->user->public_id}", ['branch_ids' => [], 'all_branches' => true])->assertOk();
+        $this->assertTrue($member->fresh()->coversEveryBranch());
     }
 
     #[Test]
@@ -478,6 +753,36 @@ final class OwnerEndpointTest extends TestCase
     }
 
     #[Test]
+    public function francs_and_dollars_are_never_added_together(): void
+    {
+        // Audit NF-127.
+        Order::factory()->create([
+            'branch_id' => $this->gombe->id, 'status' => OrderStatus::Delivered,
+            'delivered_at' => now(), 'total_centimes' => 1100000, 'currency' => 'CDF',
+        ]);
+        Order::factory()->create([
+            'branch_id' => $this->gombe->id, 'status' => OrderStatus::Delivered,
+            'delivered_at' => now(), 'total_centimes' => 2500, 'currency' => 'USD',
+        ]);
+        Order::factory()->create([
+            'branch_id' => $this->gombe->id, 'status' => OrderStatus::Cancelled,
+            'cancelled_at' => now(), 'total_centimes' => 999999, 'currency' => 'CDF',
+        ]);
+
+        $report = $this->asOwner()->getJson("/api/v1/owner/branches/{$this->gombe->public_id}/reports")->assertOk();
+
+        $this->assertSame(1100000, $report->json('data.revenue_centimes'));
+        $this->assertSame(['CDF' => 1100000, 'USD' => 2500], $report->json('data.revenue_by_currency'));
+        $this->assertSame(1100000, $report->json('data.average_order_centimes'));
+        // A cancelled order is not revenue on the per-branch line either.
+        $this->assertSame(1100000, $report->json('data.by_branch.0.revenue_centimes'));
+
+        $dashboard = $this->asOwner()->getJson("/api/v1/owner/branches/{$this->gombe->public_id}/dashboard")->assertOk();
+        $this->assertSame(1100000, $dashboard->json('data.revenue_today_centimes'));
+        $this->assertSame(2500, $dashboard->json('data.revenue_today_by_currency.USD'));
+    }
+
+    #[Test]
     public function an_empty_reporting_period_does_not_divide_by_zero(): void
     {
         $report = $this->asOwner()->getJson(
@@ -513,5 +818,52 @@ final class OwnerEndpointTest extends TestCase
 
         $this->assertSame('Cheese Burger', $report->json('data.top_items.0.name'));
         $this->assertSame(2, $report->json('data.top_items.0.quantity'));
+    }
+
+    #[Test]
+    public function the_live_list_is_filtered_by_the_server_and_pages(): void
+    {
+        Order::factory()->count(30)->create(['branch_id' => $this->gombe->id, 'status' => OrderStatus::Delivered]);
+        $live = Order::factory()->create(['branch_id' => $this->gombe->id, 'placed_at' => now()->subDay()]);
+
+        // Audit OP-07: an older order still in the kitchen is not lost
+        // behind 25 newer finished ones.
+        $this->asOwner()->getJson("/api/v1/owner/branches/{$this->gombe->public_id}/orders?live=1")
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $live->public_id);
+
+        $this->asOwner()->getJson("/api/v1/owner/branches/{$this->gombe->public_id}/orders?status=delivered&page=2&per_page=25")
+            ->assertOk()
+            ->assertJsonCount(5, 'data')
+            ->assertJsonPath('meta.total', 30);
+    }
+
+    #[Test]
+    public function staff_do_not_see_revenue_on_the_dashboard(): void
+    {
+        $staff = User::factory()->staff()->create();
+        RestaurantUser::create(['restaurant_id' => $this->gombe->restaurant_id, 'user_id' => $staff->id, 'role' => 'staff']);
+
+        $this->forgetAuthenticatedUser();
+        // Audit OP-06.
+        $this->actingAs($staff)->getJson("/api/v1/owner/branches/{$this->gombe->public_id}/dashboard")
+            ->assertOk()
+            ->assertJsonPath('data.revenue_today_centimes', null);
+
+        $this->forgetAuthenticatedUser();
+        $this->assertIsInt($this->asOwner()->getJson("/api/v1/owner/branches/{$this->gombe->public_id}/dashboard")->json('data.revenue_today_centimes'));
+    }
+
+    #[Test]
+    public function a_report_period_is_at_most_a_year(): void
+    {
+        // Audit NF-009: decades of days used to be built row by row.
+        $this->asOwner()->getJson("/api/v1/owner/branches/{$this->gombe->public_id}/reports?from=1990-01-01&to=2026-01-01")
+            ->assertStatus(422)
+            ->assertJsonStructure(['error' => ['details' => ['to']]]);
+
+        $this->asOwner()->getJson("/api/v1/owner/branches/{$this->gombe->public_id}/reports?from=2026-01-01&to=2026-06-30")
+            ->assertOk();
     }
 }

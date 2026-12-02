@@ -73,12 +73,6 @@ parameters:
 			path: app/Application/Customers/CartValidator.php
 
 		-
-			message: '#^Access to an undefined property App\\Models\\Customer\:\:\$email\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Application/Customers/CustomerAuthService.php
-
-		-
 			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:createToken\(\)\.$#'
 			identifier: method.notFound
 			count: 1
@@ -103,26 +97,8 @@ parameters:
 			path: app/Application/Customers/CustomerAuthService.php
 
 		-
-			message: '#^Cannot access property \$value on string\.$#'
-			identifier: property.nonObject
-			count: 1
-			path: app/Application/Customers/LoyaltyLedger.php
-
-		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
 			identifier: property.notFound
-			count: 1
-			path: app/Application/Customers/OrderPlacement.php
-
-		-
-			message: '#^Strict comparison using \!\=\= between string and App\\Domain\\Orders\\OrderStatus\:\:Delivered will always evaluate to true\.$#'
-			identifier: notIdentical.alwaysTrue
-			count: 1
-			path: app/Application/Customers/OrderPlacement.php
-
-		-
-			message: '#^Unreachable statement \- code above always terminates\.$#'
-			identifier: deadCode.unreachable
 			count: 1
 			path: app/Application/Customers/OrderPlacement.php
 
@@ -195,7 +171,7 @@ parameters:
 		-
 			message: '#^Cannot access property \$value on string\.$#'
 			identifier: property.nonObject
-			count: 9
+			count: 6
 			path: app/Application/Deliveries/DeliveryStateMachine.php
 
 		-
@@ -213,7 +189,7 @@ parameters:
 		-
 			message: '#^Cannot call method isTerminal\(\) on string\.$#'
 			identifier: method.nonObject
-			count: 2
+			count: 1
 			path: app/Application/Deliveries/DeliveryStateMachine.php
 
 		-
@@ -231,7 +207,7 @@ parameters:
 		-
 			message: '#^Parameter \#2 \$from of method App\\Application\\Deliveries\\DeliveryStateMachine\:\:record\(\) expects App\\Domain\\Deliveries\\DeliveryStage, string given\.$#'
 			identifier: argument.type
-			count: 3
+			count: 2
 			path: app/Application/Deliveries/DeliveryStateMachine.php
 
 		-
@@ -303,7 +279,7 @@ parameters:
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$h3_cell\.$#'
 			identifier: property.notFound
-			count: 5
+			count: 4
 			path: app/Application/Dispatch/DispatchService.php
 
 		-
@@ -439,30 +415,6 @@ parameters:
 			path: app/Application/Dispatch/OfferAcceptance.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$driver_id\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Application/Dispatch/OfferSweeper.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$stage\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Application/Dispatch/OfferSweeper.php
-
-		-
-			message: '#^Parameter \#1 \$delivery of method App\\Application\\Dispatch\\DispatchService\:\:redispatch\(\) expects App\\Models\\Delivery, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Application/Dispatch/OfferSweeper.php
-
-		-
-			message: '#^Property App\\Application\\Dispatch\\OfferSweeper\:\:\$events is never read, only written\.$#'
-			identifier: property.onlyWritten
-			count: 1
-			path: app/Application/Dispatch/OfferSweeper.php
-
-		-
 			message: '#^Call to function in_array\(\) with arguments string, array\{App\\Domain\\Drivers\\KycStatus\:\:Pending, App\\Domain\\Drivers\\KycStatus\:\:Rejected\} and true will always evaluate to false\.$#'
 			identifier: function.impossibleType
 			count: 1
@@ -473,18 +425,6 @@ parameters:
 			identifier: deadCode.unreachable
 			count: 1
 			path: app/Application/Drivers/DriverDocuments.php
-
-		-
-			message: '#^Cannot access property \$value on string\.$#'
-			identifier: property.nonObject
-			count: 2
-			path: app/Application/Drivers/KycService.php
-
-		-
-			message: '#^Strict comparison using \=\=\= between string and App\\Domain\\Drivers\\KycStatus will always evaluate to false\.$#'
-			identifier: identical.alwaysFalse
-			count: 1
-			path: app/Application/Drivers/KycService.php
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$currency\.$#'
@@ -579,19 +519,7 @@ parameters:
 		-
 			message: '#^Cannot access property \$value on string\.$#'
 			identifier: property.nonObject
-			count: 4
-			path: app/Application/Orders/OrderStateMachine.php
-
-		-
-			message: '#^Cannot call method allowedNext\(\) on string\.$#'
-			identifier: method.nonObject
 			count: 2
-			path: app/Application/Orders/OrderStateMachine.php
-
-		-
-			message: '#^Cannot call method canTransitionTo\(\) on string\.$#'
-			identifier: method.nonObject
-			count: 1
 			path: app/Application/Orders/OrderStateMachine.php
 
 		-
@@ -619,68 +547,8 @@ parameters:
 			path: app/Application/Orders/OrderStateMachine.php
 
 		-
-			message: '#^Property App\\Models\\Order\:\:\$status \(string\) does not accept App\\Domain\\Orders\\OrderStatus\.$#'
-			identifier: assign.propertyType
-			count: 1
-			path: app/Application/Orders/OrderStateMachine.php
-
-		-
-			message: '#^Strict comparison using \=\=\= between string and App\\Domain\\Orders\\OrderStatus will always evaluate to false\.$#'
-			identifier: identical.alwaysFalse
-			count: 1
-			path: app/Application/Orders/OrderStateMachine.php
-
-		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$public_id\.$#'
 			identifier: property.notFound
-			count: 1
-			path: app/Application/Payments/PaymentService.php
-
-		-
-			message: '#^Cannot access property \$value on string\.$#'
-			identifier: property.nonObject
-			count: 2
-			path: app/Application/Payments/PaymentService.php
-
-		-
-			message: '#^Cannot call method canTransitionTo\(\) on string\.$#'
-			identifier: method.nonObject
-			count: 2
-			path: app/Application/Payments/PaymentService.php
-
-		-
-			message: '#^Parameter \#2 \$from of method App\\Application\\Payments\\PaymentService\:\:record\(\) expects App\\Domain\\Payments\\PaymentStatus\|null, string given\.$#'
-			identifier: argument.type
-			count: 2
-			path: app/Application/Payments/PaymentService.php
-
-		-
-			message: '#^Parameter \#3 \$to of method App\\Application\\Payments\\PaymentService\:\:record\(\) expects App\\Domain\\Payments\\PaymentStatus, string given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Application/Payments/PaymentService.php
-
-		-
-			message: '#^Strict comparison using \!\=\= between string and App\\Domain\\Payments\\PaymentStatus\:\:Pending will always evaluate to true\.$#'
-			identifier: notIdentical.alwaysTrue
-			count: 1
-			path: app/Application/Payments/PaymentService.php
-
-		-
-			message: '#^Strict comparison using \=\=\= between string and App\\Domain\\Orders\\OrderStatus\:\:Cancelled will always evaluate to false\.$#'
-			identifier: identical.alwaysFalse
-			count: 1
-			path: app/Application/Payments/PaymentService.php
-
-		-
-			message: '#^Strict comparison using \=\=\= between string\|null and App\\Domain\\Payments\\PaymentStatus\:\:Succeeded will always evaluate to false\.$#'
-			identifier: identical.alwaysFalse
-			count: 1
-			path: app/Application/Payments/PaymentService.php
-
-		-
-			message: '#^Unreachable statement \- code above always terminates\.$#'
-			identifier: deadCode.unreachable
 			count: 1
 			path: app/Application/Payments/PaymentService.php
 
@@ -857,12 +725,6 @@ parameters:
 			identifier: property.notFound
 			count: 1
 			path: app/Console/Commands/DispatchDemoOrder.php
-
-		-
-			message: '#^Cannot access property \$value on string\.$#'
-			identifier: property.nonObject
-			count: 1
-			path: app/Console/Commands/SimulatePayment.php
 
 		-
 			message: '#^Unsafe usage of new static\(\)\.$#'
@@ -1093,12 +955,6 @@ parameters:
 			path: app/Http/Api/V1/Admin/OrderController.php
 
 		-
-			message: '#^Cannot access property \$value on string\.$#'
-			identifier: property.nonObject
-			count: 2
-			path: app/Http/Api/V1/Admin/OrderController.php
-
-		-
 			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\Order\>\:\:map\(\) contains unresolvable type\.$#'
 			identifier: argument.unresolvableType
 			count: 1
@@ -1107,30 +963,6 @@ parameters:
 		-
 			message: '#^Parameter \#1 \$collection of method Illuminate\\Pagination\\AbstractPaginator\<int,App\\Models\\Order\>\:\:setCollection\(\) contains unresolvable type\.$#'
 			identifier: argument.unresolvableType
-			count: 1
-			path: app/Http/Api/V1/Admin/OrderController.php
-
-		-
-			message: '#^Property App\\Http\\Api\\V1\\Admin\\OrderController\:\:\$audit is never read, only written\.$#'
-			identifier: property.onlyWritten
-			count: 1
-			path: app/Http/Api/V1/Admin/OrderController.php
-
-		-
-			message: '#^Property App\\Http\\Api\\V1\\Admin\\OrderController\:\:\$dispatch is never read, only written\.$#'
-			identifier: property.onlyWritten
-			count: 1
-			path: app/Http/Api/V1/Admin/OrderController.php
-
-		-
-			message: '#^Strict comparison using \!\=\= between string and App\\Domain\\Orders\\OrderStatus\:\:Ready will always evaluate to true\.$#'
-			identifier: notIdentical.alwaysTrue
-			count: 1
-			path: app/Http/Api/V1/Admin/OrderController.php
-
-		-
-			message: '#^Unreachable statement \- code above always terminates\.$#'
-			identifier: deadCode.unreachable
 			count: 1
 			path: app/Http/Api/V1/Admin/OrderController.php
 
@@ -1425,7 +1257,7 @@ parameters:
 		-
 			message: '#^Cannot access property \$value on string\.$#'
 			identifier: property.nonObject
-			count: 2
+			count: 1
 			path: app/Http/Api/V1/Customer/PaymentController.php
 
 		-
@@ -1541,24 +1373,6 @@ parameters:
 			identifier: method.nonObject
 			count: 1
 			path: app/Http/Api/V1/Driver/DriverProfileController.php
-
-		-
-			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
-			identifier: method.nonObject
-			count: 2
-			path: app/Http/Api/V1/Owner/BranchController.php
-
-		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) contains unresolvable type\.$#'
-			identifier: argument.unresolvableType
-			count: 1
-			path: app/Http/Api/V1/Owner/BranchController.php
-
-		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{id\: string, starts_at\: mixed, ends_at\: mixed, reason\: string\}, Closure\(App\\Models\\BranchClosure\)\: array\{id\: string, starts_at\: mixed, ends_at\: mixed, reason\: string\} given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Api/V1/Owner/BranchController.php
 
 		-
 			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{weekday\: int\<0, max\>, opens_at\: string, closes_at\: string\}, Closure\(App\\Models\\BranchHour\)\: array\{weekday\: int\<0, max\>, opens_at\: string, closes_at\: string\} given\.$#'
@@ -1745,12 +1559,6 @@ parameters:
 			identifier: property.onlyWritten
 			count: 1
 			path: app/Http/Api/V1/Owner/StaffController.php
-
-		-
-			message: '#^Cannot access property \$value on string\.$#'
-			identifier: property.nonObject
-			count: 1
-			path: app/Http/Api/V1/Payments/PaymentWebhookController.php
 
 		-
 			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
@@ -1965,7 +1773,13 @@ parameters:
 		-
 			message: '#^Cannot access property \$value on string\.$#'
 			identifier: property.nonObject
-			count: 3
+			count: 1
+			path: app/Http/Api/V1/Resources/CustomerOrderResource.php
+
+		-
+			message: '#^Cannot call method customerLabel\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
 			path: app/Http/Api/V1/Resources/CustomerOrderResource.php
 
 		-
@@ -1975,39 +1789,9 @@ parameters:
 			path: app/Http/Api/V1/Resources/CustomerOrderResource.php
 
 		-
-			message: '#^Cannot call method isTerminal\(\) on string\.$#'
-			identifier: method.nonObject
-			count: 2
-			path: app/Http/Api/V1/Resources/CustomerOrderResource.php
-
-		-
-			message: '#^Cannot call method label\(\) on string\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: app/Http/Api/V1/Resources/CustomerOrderResource.php
-
-		-
 			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
 			identifier: method.nonObject
 			count: 7
-			path: app/Http/Api/V1/Resources/CustomerOrderResource.php
-
-		-
-			message: '#^Offset ''address'' on string\|null on left side of \?\? does not exist\.$#'
-			identifier: nullCoalesce.offset
-			count: 1
-			path: app/Http/Api/V1/Resources/CustomerOrderResource.php
-
-		-
-			message: '#^Offset ''lat'' on string\|null on left side of \?\? does not exist\.$#'
-			identifier: nullCoalesce.offset
-			count: 1
-			path: app/Http/Api/V1/Resources/CustomerOrderResource.php
-
-		-
-			message: '#^Offset ''lng'' on string\|null on left side of \?\? does not exist\.$#'
-			identifier: nullCoalesce.offset
-			count: 1
 			path: app/Http/Api/V1/Resources/CustomerOrderResource.php
 
 		-
@@ -2027,12 +1811,6 @@ parameters:
 			identifier: property.notFound
 			count: 1
 			path: app/Http/Api/V1/Resources/CustomerResource.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$address\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Api/V1/Resources/DriverDeliveryResource.php
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$branch\.$#'
@@ -2259,19 +2037,13 @@ parameters:
 		-
 			message: '#^Cannot access property \$value on string\.$#'
 			identifier: property.nonObject
-			count: 2
-			path: app/Http/Api/V1/Resources/OwnerOrderResource.php
-
-		-
-			message: '#^Cannot call method allowedNext\(\) on string\.$#'
-			identifier: method.nonObject
 			count: 1
 			path: app/Http/Api/V1/Resources/OwnerOrderResource.php
 
 		-
 			message: '#^Cannot call method label\(\) on string\.$#'
 			identifier: method.nonObject
-			count: 2
+			count: 1
 			path: app/Http/Api/V1/Resources/OwnerOrderResource.php
 
 		-
@@ -2305,12 +2077,6 @@ parameters:
 			path: app/Http/Api/V1/System/HealthController.php
 
 		-
-			message: '#^Using nullsafe method call on non\-nullable type Laravel\\Sanctum\\PersonalAccessToken\. Use \-\> instead\.$#'
-			identifier: nullsafe.neverNull
-			count: 1
-			path: app/Http/Middleware/EnsureAccountIsActive.php
-
-		-
 			message: '#^Expression on left side of \?\? is not nullable\.$#'
 			identifier: nullCoalesce.expr
 			count: 1
@@ -2319,24 +2085,6 @@ parameters:
 		-
 			message: '#^Cannot call method isTerminal\(\) on string\.$#'
 			identifier: method.nonObject
-			count: 1
-			path: app/Jobs/DispatchReadyOrder.php
-
-		-
-			message: '#^Result of \|\| is always true\.$#'
-			identifier: booleanOr.alwaysTrue
-			count: 1
-			path: app/Jobs/DispatchReadyOrder.php
-
-		-
-			message: '#^Strict comparison using \!\=\= between string and App\\Domain\\Orders\\OrderStatus\:\:Ready will always evaluate to true\.$#'
-			identifier: notIdentical.alwaysTrue
-			count: 1
-			path: app/Jobs/DispatchReadyOrder.php
-
-		-
-			message: '#^Unreachable statement \- code above always terminates\.$#'
-			identifier: deadCode.unreachable
 			count: 1
 			path: app/Jobs/DispatchReadyOrder.php
 
@@ -2409,12 +2157,6 @@ parameters:
 		-
 			message: '#^Cannot call method diffInMinutes\(\) on string\.$#'
 			identifier: method.nonObject
-			count: 1
-			path: app/Models/Driver.php
-
-		-
-			message: '#^Method App\\Models\\Driver\:\:activeDelivery\(\) should return App\\Models\\Delivery\|null but returns Illuminate\\Database\\Eloquent\\Model\|null\.$#'
-			identifier: return.type
 			count: 1
 			path: app/Models/Driver.php
 

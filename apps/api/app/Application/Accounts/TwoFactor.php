@@ -31,8 +31,16 @@ final class TwoFactor
     public function __construct(private readonly AuditLogger $audit) {}
 
     /** @return array{secret: string, otpauth_uri: string} */
-    public function begin(User $user): array
+    public function begin(User $user, string $password): array
     {
+        if (! Hash::check($password, (string) $user->getAuthPassword())) {
+            $this->audit->record('auth.two_factor.setup_refused', $user, $user);
+
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'password' => [__('That password is not correct.')],
+            ]);
+        }
+
         if ($user->hasTwoFactor()) {
             throw DomainException::of(ErrorCode::ValidationFailed, [
                 'two_factor' => [__('Two-factor sign-in is already on. Turn it off first to set it up again.')],
@@ -112,19 +120,35 @@ final class TwoFactor
 
         $user = User::find($pending['user']);
 
-        if ($user === null || $user->isSuspended() || ! $this->acceptCode($user, $code)) {
-            $pending['attempts']++;
+        /*
+         * Each try is counted before the code is checked, with an atomic
+         * increment (audit NF-015). Reading the count, checking, then writing
+         * it back let parallel requests all see the same count and try far
+         * more than five codes per password.
+         */
+        $attempts = Cache::increment($this->key($challenge).':attempts');
 
+        if ($attempts === 1) {
+            Cache::put($this->key($challenge).':attempts', 1, self::CHALLENGE_TTL_SECONDS);
+        }
+
+        if ($attempts > self::CHALLENGE_ATTEMPTS) {
+            Cache::forget($this->key($challenge));
+
+            throw DomainException::of(ErrorCode::Unauthenticated, message: __('This sign-in has expired. Enter your password again.'));
+        }
+
+        if ($user === null || $user->isSuspended() || ! $this->acceptCode($user, $code)) {
             // Five wrong codes and the password has to be entered again, so
             // guessing a six-digit code means guessing the password each time.
-            if ($pending['attempts'] >= self::CHALLENGE_ATTEMPTS) {
+            if ($attempts >= self::CHALLENGE_ATTEMPTS) {
                 Cache::forget($this->key($challenge));
-            } else {
-                Cache::put($this->key($challenge), $pending, self::CHALLENGE_TTL_SECONDS);
             }
 
             throw DomainException::of(ErrorCode::ValidationFailed, ['code' => [__('That code is not correct.')]]);
         }
+
+        Cache::forget($this->key($challenge).':attempts');
 
         Cache::forget($this->key($challenge));
 

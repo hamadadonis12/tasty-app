@@ -211,10 +211,16 @@ class _LineRow extends StatelessWidget {
                   ),
                   padding: EdgeInsets.zero,
                   icon: const Icon(Icons.add),
-                  onPressed: () {
-                    HapticFeedback.selectionClick();
-                    cart.inc(index);
-                  },
+                  // At the limit the button says why rather than going quiet.
+                  tooltip: cart.canIncrease(index)
+                      ? null
+                      : tr('Up to {max} of one dish per order', {'max': CartController.maxQuantity}),
+                  onPressed: cart.canIncrease(index)
+                      ? () {
+                          HapticFeedback.selectionClick();
+                          cart.inc(index);
+                        }
+                      : null,
                 ),
               ],
             ),

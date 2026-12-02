@@ -38,23 +38,35 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     super.dispose();
   }
 
-  void _save() {
+  bool _saving = false;
+
+  /// Saved on the account (audit CA-28), not just on this phone.
+  Future<void> _save() async {
+    if (_saving) return;
     if (!_formKey.currentState!.validate()) {
       HapticFeedback.heavyImpact();
       return;
     }
-    AppState.instance.updateProfile(
+    setState(() => _saving = true);
+    final error = await AppState.instance.updateProfile(
       name: _name.text,
       email: _email.text,
-      phone: _phone.text,
     );
+    if (!mounted) return;
+    setState(() => _saving = false);
+    final messenger = ScaffoldMessenger.of(context);
+    if (error != null) {
+      HapticFeedback.heavyImpact();
+      messenger.showSnackBar(
+        SnackBar(content: Text(error), behavior: SnackBarBehavior.floating),
+      );
+      return;
+    }
     HapticFeedback.mediumImpact();
     Navigator.of(context).pop();
-    ScaffoldMessenger.of(context).showSnackBar(
+    messenger.showSnackBar(
       SnackBar(
-        // The API has no profile update: this changes what this device
-        // shows, not the account, and says so.
-        content: Text(tr('Saved on this device only. Your account details are unchanged.')),
+        content: Text(tr('Your details are saved.')),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -88,29 +100,32 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               icon: Icons.email_outlined,
               keyboardType: TextInputType.emailAddress,
               validator: (v) {
-                if (v == null || v.trim().isEmpty) return tr('Enter your email');
+                // Optional: a customer signs in by phone.
+                if (v == null || v.trim().isEmpty) return null;
                 final ok = RegExp(
                   r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
                 ).hasMatch(v.trim());
                 return ok ? null : tr('Enter a valid email');
               },
             ),
+            // The phone number is how the customer signs in, so it is
+            // shown but changed only through support.
             _Field(
               controller: _phone,
               label: tr('Phone number'),
               icon: Icons.phone_outlined,
-              keyboardType: TextInputType.phone,
-              validator: (v) => (v == null || v.trim().length < 8)
-                  ? tr('Enter a valid phone number')
-                  : null,
+              readOnly: true,
+              helper: tr('Your phone number is your sign-in. Contact support to change it.'),
             ),
             const SizedBox(height: TastySpacing.sectionGap),
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
-                onPressed: _save,
-                icon: const Icon(Icons.check),
-                label: Text(tr('Save changes')),
+                onPressed: _saving ? null : _save,
+                icon: _saving
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.check),
+                label: Text(_saving ? tr('Saving…') : tr('Save changes')),
                 style: FilledButton.styleFrom(
                   backgroundColor: scheme.primary,
                   foregroundColor: scheme.onPrimary,
@@ -133,6 +148,8 @@ class _Field extends StatelessWidget {
     this.keyboardType,
     this.textCapitalization = TextCapitalization.none,
     this.validator,
+    this.readOnly = false,
+    this.helper,
   });
   final TextEditingController controller;
   final String label;
@@ -140,6 +157,8 @@ class _Field extends StatelessWidget {
   final TextInputType? keyboardType;
   final TextCapitalization textCapitalization;
   final String? Function(String?)? validator;
+  final bool readOnly;
+  final String? helper;
 
   @override
   Widget build(BuildContext context) {
@@ -150,7 +169,8 @@ class _Field extends StatelessWidget {
         keyboardType: keyboardType,
         textCapitalization: textCapitalization,
         validator: validator,
-        decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon)),
+        readOnly: readOnly,
+        decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon), helperText: helper, helperMaxLines: 2),
       ),
     );
   }

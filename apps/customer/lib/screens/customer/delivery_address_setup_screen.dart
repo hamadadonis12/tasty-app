@@ -2,6 +2,7 @@ import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../features/session/customer_services.dart';
 import '../../state/app_state.dart';
 import '../../widgets/tasty_density.dart';
 import '../../l10n/tr.dart';
@@ -32,6 +33,10 @@ class _DeliveryAddressSetupScreenState
   late String? _editingId = AppState.instance.selectedAddressId;
 
   static const _quickLabels = ['Home', 'Work', 'Other'];
+
+  /// Where this address is, when the customer located it here (CA-02).
+  double? _pickedLat;
+  double? _pickedLng;
 
   @override
   void dispose() {
@@ -102,7 +107,8 @@ class _DeliveryAddressSetupScreenState
       );
       return;
     }
-    final label = _label.text.trim().isEmpty ? 'Other' : _label.text.trim();
+    final chosen = _label.text.trim();
+    final label = _quickLabels.contains(chosen) ? chosen : 'Other';
     // One address source of truth: AppState. The home header, checkout, the
     // order snapshot, the receipt and order history all read the selected
     // address from there.
@@ -112,7 +118,7 @@ class _DeliveryAddressSetupScreenState
       // Saved against the account, at the coordinates the customer's chosen
       // point is at. An address with no coordinates finds nobody, so this
       // refuses rather than saving a street line at a guessed position.
-      AppState.instance.addAddress(label: label, line: line).then((saved) {
+      AppState.instance.addAddress(label: label, line: line, lat: _pickedLat, lng: _pickedLng).then((saved) {
         if (!mounted) return;
         if (!saved) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -133,7 +139,7 @@ class _DeliveryAddressSetupScreenState
 
     // An edit goes to the backend: this is the customer's address, and the
     // copy that matters is the one the driver will be given.
-    AppState.instance.updateAddress(id, label: label, line: line).then((saved) {
+    AppState.instance.updateAddress(id, label: label, line: line, lat: _pickedLat, lng: _pickedLng).then((saved) {
       if (!mounted) return;
 
       if (!saved) {
@@ -309,27 +315,18 @@ class _DeliveryAddressSetupScreenState
                         ),
                       ),
                       const SizedBox(height: TastySpacing.stackSm),
-                      // Name it, so several addresses stay tellable apart in
-                      // the header and at checkout.
-                      TextField(
-                        controller: _label,
-                        textInputAction: TextInputAction.done,
-                        decoration: InputDecoration(
-                          prefixIcon: Icon(
-                            Icons.bookmark_outline,
-                            color: scheme.primary,
-                          ),
-                          hintText: tr('Name this address'),
-                          labelText: tr('Label'),
-                        ),
-                      ),
+                      // Home, Work or Other: the three labels the server keeps
+                      // (audit CA-03). A typed name used to be refused at
+                      // Save with a vague error.
+                      Text(tr('Label'), style: text.labelLarge),
                       const SizedBox(height: 8),
                       Wrap(
                         spacing: 8,
                         children: [
                           for (final l in _quickLabels)
                             ChoiceChip(
-                              label: Text(l),
+                              key: Key('address-label-$l'),
+                              label: Text(tr(l)),
                               selected: _label.text.trim() == l,
                               onSelected: (_) {
                                 HapticFeedback.selectionClick();
@@ -343,11 +340,29 @@ class _DeliveryAddressSetupScreenState
                         icon: Icons.my_location,
                         title: tr('Current Location'),
                         sub: tr('Using GPS coordinates'),
-                        onTap: () {
+                        onTap: () async {
                           HapticFeedback.selectionClick();
-                          // No geocoding yet; fill the field with the detected
-                          // city so Confirm still saves something real.
-                          setState(() => _search.text = 'Gombe, Kinshasa');
+                          // The phone's real position, for this address (audit
+                          // CA-02). It used to fill in "Gombe, Kinshasa" and
+                          // save whatever point was selected before.
+                          final session = CustomerServices.instance.session;
+                          final messenger = ScaffoldMessenger.of(context);
+                          final problem = await session.useCurrentLocation();
+                          final point = session.deliveryPoint;
+                          if (!mounted) return;
+                          if (problem != null || point == null) {
+                            messenger.showSnackBar(SnackBar(
+                              content: Text(tr('We could not read your location. Check that location is on, then try again.')),
+                            ));
+                            return;
+                          }
+                          setState(() {
+                            _pickedLat = point.lat;
+                            _pickedLng = point.lng;
+                          });
+                          messenger.showSnackBar(SnackBar(
+                            content: Text(tr('Location found. Type the street or a landmark so the driver can find you.')),
+                          ));
                         },
                       ),
                       const SizedBox(height: TastySpacing.stackMd),

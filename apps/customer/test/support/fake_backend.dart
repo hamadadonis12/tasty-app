@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'package:customer/api/api_error.dart';
 import 'package:customer/api/app_config.dart';
 import 'package:customer/api/result.dart';
 import 'package:customer/domain/models/catalogue_models.dart';
 import 'package:customer/domain/models/customer_models.dart';
 import 'package:customer/domain/models/order_models.dart';
+import 'package:customer/domain/models/notification_models.dart';
 import 'package:customer/domain/repositories/customer_repositories.dart';
 import 'package:customer/features/session/customer_services.dart';
 import 'package:customer/features/session/customer_session.dart';
@@ -28,11 +30,30 @@ class FakeBackend {
 
   // What the fake API has been asked to do, for tests that care.
   final List<String> calls = [];
+
+  /// The inbox and its settings "on the server" (audit G-112).
+  List<InboxNotification> inbox = [];
+  NotificationSettings notificationSettings = const NotificationSettings(orderUpdates: true, offers: false);
+
+  /// Favourite restaurants held "on the server" (audit G-103).
+  final Set<String> favourites = {};
+
+  /// What the version check answers (audit G-116).
+  bool updateRequired = false;
   final Map<String, CustomerOrder> ordersByKey = {};
   final List<CustomerOrder> orders = [];
 
   /// Flipped by a test to make the next call fail in a specific way.
   ApiFailure? nextFailure;
+
+  /// The bill the app said the customer confirmed (audit G-155).
+  int? lastClientTotalCentimes;
+
+  /// What the app sent back with the last sign-up code (audit G-168).
+  String? lastRegistrationId;
+
+  /// The last sign-up sent, to check what went with it.
+  SignupDraft? lastSignupDraft;
 
   /// Cart validation's answer. Tests override it to produce changes.
   CartValidation Function(List<CartLineRequest> lines)? cartAnswer;
@@ -55,6 +76,8 @@ class FakeBackend {
   /// The delivery as the tests want it.
   String deliveryStage = 'toCustomer';
   String orderStatus = 'dispatched';
+  Completer<void>? holdNextRestaurants;
+  List<SearchDish> searchResults = const [];
   bool trackingActive = true;
   String? trackingDriverFirstName = 'Papy';
   double? trackingDriverLat = -4.317;
@@ -116,7 +139,7 @@ class FakeBackend {
   }
   int loyaltyPoints = 0;
 
-  final _profile = const CustomerProfile(
+  CustomerProfile _profile = const CustomerProfile(
     id: 'customer-1',
     firstName: 'Jérôme',
     lastName: 'Kalala',
@@ -301,6 +324,12 @@ class FakeAuthRepository implements AuthRepository {
   }) async {
     backend.calls.add('verifyLoginCode');
 
+    final failure = backend.nextFailure;
+    if (failure != null) {
+      backend.nextFailure = null;
+      return Failure(failure);
+    }
+
     if (code != backend.otp) {
       return const Failure(
         ApiFailure(
@@ -322,6 +351,7 @@ class FakeAuthRepository implements AuthRepository {
   @override
   Future<Result<OtpChallenge>> beginSignup(SignupDraft draft) async {
     backend.calls.add('beginSignup');
+    backend.lastSignupDraft = draft;
 
     final failure = backend.nextFailure;
     if (failure != null) {
@@ -330,7 +360,7 @@ class FakeAuthRepository implements AuthRepository {
     }
 
     return Success(
-      OtpChallenge(sent: true, simulated: true, code: backend.otp),
+      OtpChallenge(sent: true, simulated: true, code: backend.otp, registrationId: 'reg-1'),
     );
   }
 
@@ -339,8 +369,10 @@ class FakeAuthRepository implements AuthRepository {
     required String phone,
     required String code,
     required String deviceName,
+    String? registrationId,
   }) async {
     backend.calls.add('verifySignup');
+    backend.lastRegistrationId = registrationId;
 
     if (code != backend.otp) {
       return const Failure(
@@ -386,6 +418,82 @@ class FakeAuthRepository implements AuthRepository {
     backend.calls.add('logout');
     backend.token = null;
     return const Success<void>(null);
+  }
+
+  @override
+  Future<Result<String?>> requestDeletionCode() async {
+    backend.calls.add('requestDeletionCode');
+    return const Success('123456');
+  }
+
+  @override
+  Future<Result<void>> deleteAccount({required String code}) async {
+    backend.calls.add('deleteAccount:$code');
+    backend.token = null;
+    return const Success<void>(null);
+  }
+
+  @override
+  Future<Result<List<InboxNotification>>> notifications() async =>
+      Success(List.of(backend.inbox));
+
+  @override
+  Future<Result<void>> markNotificationsRead({String? id}) async {
+    backend.calls.add('markRead:${id ?? 'all'}');
+    backend.inbox = [
+      for (final n in backend.inbox)
+        (id == null || n.id == id)
+            ? InboxNotification(id: n.id, type: n.type, title: n.title, body: n.body, read: true, createdAt: n.createdAt)
+            : n,
+    ];
+    return const Success<void>(null);
+  }
+
+  @override
+  Future<Result<NotificationSettings>> notificationSettings() async => Success(backend.notificationSettings);
+
+  @override
+  Future<Result<NotificationSettings>> updateNotificationSettings({bool? orderUpdates, bool? offers}) async {
+    backend.notificationSettings = NotificationSettings(
+      orderUpdates: orderUpdates ?? backend.notificationSettings.orderUpdates,
+      offers: offers ?? backend.notificationSettings.offers,
+    );
+    return Success(backend.notificationSettings);
+  }
+
+  @override
+  Future<Result<List<String>>> favourites() async {
+    backend.calls.add('favourites');
+    return Success(backend.favourites.toList());
+  }
+
+  @override
+  Future<Result<void>> setFavourite(String restaurantId, {required bool favourite}) async {
+    backend.calls.add('setFavourite:$restaurantId:$favourite');
+    favourite ? backend.favourites.add(restaurantId) : backend.favourites.remove(restaurantId);
+    return const Success<void>(null);
+  }
+
+  @override
+  Future<Result<CustomerProfile>> updateProfile({required String firstName, required String lastName, String? email}) async {
+    backend.calls.add('updateProfile');
+    final name = [firstName, lastName].where((p) => p.isNotEmpty).join(' ');
+    backend._profile = CustomerProfile(
+      id: backend._profile.id,
+      firstName: firstName,
+      lastName: lastName,
+      name: name,
+      phone: backend._profile.phone,
+      phoneVerified: backend._profile.phoneVerified,
+      email: email,
+    );
+    return Success(backend._profile);
+  }
+
+  @override
+  Future<Result<Map<String, dynamic>>> exportData() async {
+    backend.calls.add('exportData');
+    return const Success({'profile': {'name': 'Test'}, 'orders': [], 'addresses': [], 'loyalty': []});
   }
 
   @override
@@ -457,6 +565,10 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
   final FakeBackend backend;
 
   @override
+  Future<Result<bool>> updateRequired(String version) async =>
+      Success(backend.updateRequired);
+
+  @override
   Future<Result<Serviceability>> serviceability({
     required double lat,
     required double lng,
@@ -472,6 +584,13 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
   }) async {
     backend.calls.add('restaurants');
 
+    // Lets a test hold one answer back while a newer question is answered.
+    final hold = backend.holdNextRestaurants;
+    if (hold != null) {
+      backend.holdNextRestaurants = null;
+      await hold.future;
+    }
+
     final failure = backend.nextFailure;
     if (failure != null) {
       backend.nextFailure = null;
@@ -479,6 +598,16 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
     }
 
     return Success(backend.restaurantsFor(lat, lng));
+  }
+
+  @override
+  Future<Result<List<SearchDish>>> search({
+    required String query,
+    required double lat,
+    required double lng,
+  }) async {
+    backend.calls.add('search:$query');
+    return Success(backend.searchResults);
   }
 
   @override
@@ -573,8 +702,10 @@ class FakeOrderingRepository implements OrderingRepository {
     int loyaltyPoints = 0,
     String? deliveryInstructions,
     int? clientSubtotalCentimes,
+    int? clientTotalCentimes,
   }) async {
     backend.calls.add('placeOrder');
+    backend.lastClientTotalCentimes = clientTotalCentimes;
     backend.placeOrderCalls++;
 
     // The guarantee the real backend provides through a unique index: the same
@@ -657,6 +788,42 @@ class FakeOrderingRepository implements OrderingRepository {
       Paged(items: List.of(backend.orders.reversed), page: page, perPage: perPage,
           total: backend.orders.length),
     );
+  }
+
+  @override
+  Future<Result<CustomerOrder>> cancelOrder(String orderId, {required String idempotencyKey}) async {
+    backend.calls.add('cancelOrder');
+
+    final failure = backend.nextFailure;
+    if (failure != null) {
+      backend.nextFailure = null;
+      return Failure(failure);
+    }
+
+    final index = backend.orders.indexWhere((o) => o.id == orderId);
+    if (index < 0) {
+      return const Failure(ApiFailure(code: ApiErrorCode.notFound, message: 'Not found.'));
+    }
+
+    final old = backend.orders[index];
+    final cancelled = CustomerOrder(
+      id: old.id,
+      reference: old.reference,
+      status: 'cancelled',
+      isActive: false,
+      totalCentimes: old.totalCentimes,
+      itemCount: old.itemCount,
+      restaurant: old.restaurant,
+      branch: old.branch,
+      placedAt: old.placedAt,
+      items: old.items,
+      totals: old.totals,
+      address: old.address,
+      cancellationReason: 'You cancelled this order.',
+    );
+    backend.orders[index] = cancelled;
+
+    return Success(cancelled);
   }
 
   @override

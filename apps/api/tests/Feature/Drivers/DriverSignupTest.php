@@ -36,8 +36,8 @@ final class DriverSignupTest extends TestCase
         return $this->postJson('/api/v1/driver/signup', array_merge([
             'name' => 'Patrick Mbuyi',
             'phone' => '0850000042',
-            'password' => 'a-long-password',
-            'password_confirmation' => 'a-long-password',
+            'password' => 'a-long-password-42',
+            'password_confirmation' => 'a-long-password-42',
             'vehicle' => ['type' => 'moto', 'plate' => '9821 AB/05'],
         ], $overrides));
     }
@@ -45,10 +45,11 @@ final class DriverSignupTest extends TestCase
     /** @return array{token: string, driver: Driver} */
     private function signedUp(): array
     {
-        $code = $this->apply()->assertStatus(202)->json('data.code');
+        $begun = $this->apply()->assertStatus(202);
 
         $token = $this->postJson('/api/v1/driver/signup/verify', [
-            'phone' => '+243850000042', 'code' => $code, 'device_name' => 'driver-app',
+            'phone' => '+243850000042', 'code' => $begun->json('data.code'), 'device_name' => 'driver-app',
+            'application_id' => $begun->json('data.application_id'),
         ])->assertCreated()->json('data.token');
 
         return ['token' => $token, 'driver' => Driver::sole()];
@@ -71,13 +72,13 @@ final class DriverSignupTest extends TestCase
         $this->assertTrue($driver->user->hasRole(Role::Driver->value));
         $this->assertSame('+243850000042', $driver->user->phone);
         $this->assertSame('moto', $driver->vehicles()->sole()->type->value);
-        $this->assertNotSame('a-long-password', $driver->user->password);
+        $this->assertNotSame('a-long-password-42', $driver->user->password);
 
         $this->withToken($token)->getJson('/api/v1/driver/profile')->assertOk();
 
         // Their password works through the ordinary sign-in.
         $this->postJson('/api/v1/auth/login', [
-            'identifier' => '+243850000042', 'password' => 'a-long-password', 'device_name' => 'driver-app',
+            'identifier' => '+243850000042', 'password' => 'a-long-password-42', 'device_name' => 'driver-app',
         ])->assertOk();
     }
 
@@ -93,10 +94,10 @@ final class DriverSignupTest extends TestCase
     #[Test]
     public function a_wrong_code_creates_nothing(): void
     {
-        $this->apply()->assertStatus(202);
+        $id = $this->apply()->assertStatus(202)->json('data.application_id');
 
         $this->postJson('/api/v1/driver/signup/verify', [
-            'phone' => '+243850000042', 'code' => '000000', 'device_name' => 'driver-app',
+            'phone' => '+243850000042', 'code' => '000000', 'device_name' => 'driver-app', 'application_id' => $id,
         ])->assertStatus(422);
 
         $this->assertSame(0, User::count());
@@ -105,24 +106,84 @@ final class DriverSignupTest extends TestCase
     #[Test]
     public function a_customer_signup_code_cannot_finish_a_driver_application(): void
     {
-        $this->apply()->assertStatus(202);
+        $id = $this->apply()->assertStatus(202)->json('data.application_id');
         $customerCode = $this->postJson('/api/v1/customer/auth/signup', [
             'first_name' => 'A', 'last_name' => 'B', 'email' => 'ab@example.test', 'phone' => '+243850000042',
         ])->json('data.code');
 
         $this->postJson('/api/v1/driver/signup/verify', [
-            'phone' => '+243850000042', 'code' => $customerCode, 'device_name' => 'driver-app',
+            'phone' => '+243850000042', 'code' => $customerCode, 'device_name' => 'driver-app', 'application_id' => $id,
         ])->assertStatus(422);
 
         $this->assertSame(0, Driver::count());
     }
 
     #[Test]
-    public function a_number_that_already_has_an_account_is_sent_to_sign_in(): void
+    public function a_stranger_cannot_take_over_someone_elses_application(): void
+    {
+        // The real driver applies and receives a code on their phone.
+        $real = $this->apply()->assertStatus(202);
+
+        // Someone else starts an application for the same number with their own password.
+        $this->travel(2)->minutes();
+        $stranger = $this->apply([
+            'name' => 'Not Patrick', 'password' => 'stranger-password-7', 'password_confirmation' => 'stranger-password-7',
+        ])->assertStatus(202);
+        $this->assertNotSame($real->json('data.application_id'), $stranger->json('data.application_id'));
+
+        // The real driver finishes their own application with the latest code they received.
+        $this->postJson('/api/v1/driver/signup/verify', [
+            'phone' => '+243850000042', 'code' => $stranger->json('data.code'), 'device_name' => 'driver-app',
+            'application_id' => $real->json('data.application_id'),
+        ])->assertCreated();
+
+        $user = User::sole();
+        $this->assertSame('Patrick Mbuyi', $user->name);
+
+        // The stranger's password does not open the account.
+        $this->postJson('/api/v1/auth/login', [
+            'identifier' => '+243850000042', 'password' => 'stranger-password-7', 'device_name' => 'x',
+        ])->assertStatus(401);
+    }
+
+    #[Test]
+    public function a_code_without_the_matching_application_id_is_refused(): void
+    {
+        $code = $this->apply()->assertStatus(202)->json('data.code');
+
+        $this->postJson('/api/v1/driver/signup/verify', [
+            'phone' => '+243850000042', 'code' => $code, 'device_name' => 'driver-app',
+            'application_id' => str_repeat('x', 40),
+        ])->assertStatus(422);
+
+        $this->assertSame(0, User::count());
+    }
+
+    #[Test]
+    public function a_number_that_already_has_an_account_is_sent_to_sign_in_after_the_code(): void
     {
         User::factory()->driver()->create(['phone' => '+243850000042']);
 
-        $this->apply()->assertStatus(422)->assertJsonPath('error.details.hint', 'use_login');
+        // Applying looks the same as for a new number (audit NF-003)...
+        $started = $this->apply()->assertStatus(202);
+
+        // ...and only the phone's holder learns the account exists.
+        $this->postJson('/api/v1/driver/signup/verify', [
+            'phone' => '+243850000042', 'code' => $started->json('data.code'), 'device_name' => 'driver-app',
+            'application_id' => $started->json('data.application_id'),
+        ])->assertStatus(422)->assertJsonPath('error.details.hint', 'use_login');
+    }
+
+    #[Test]
+    public function applying_does_not_reveal_whether_an_email_has_an_account(): void
+    {
+        User::factory()->create(['email' => 'boss@tastylife.test']);
+
+        $taken = $this->apply(['email' => 'boss@tastylife.test'])->assertStatus(202);
+        $this->travel(2)->minutes();
+        $free = $this->apply(['phone' => '+243850000043', 'email' => 'nobody@tastylife.test'])->assertStatus(202);
+
+        $this->assertSame(array_keys($free->json('data')), array_keys($taken->json('data')));
     }
 
     #[Test]
@@ -173,6 +234,34 @@ final class DriverSignupTest extends TestCase
 
         $this->assertSame(['superseded', 'pending'], DriverDocument::orderBy('id')->pluck('status')->all());
         $this->withToken($token)->getJson('/api/v1/driver/documents')->assertJsonCount(1, 'data');
+
+        // Audit NF-039: the replaced file is deleted, the new one kept.
+        [$old, $new] = DriverDocument::orderBy('id')->pluck('file_path')->all();
+        Storage::disk('documents')->assertMissing($old);
+        Storage::disk('documents')->assertExists($new);
+    }
+
+    #[Test]
+    public function uploads_are_capped_per_day(): void
+    {
+        // Audit NF-039.
+        ['token' => $token, 'driver' => $driver] = $this->signedUp();
+
+        foreach (range(1, 20) as $n) {
+            DriverDocument::create([
+                'driver_id' => $driver->id, 'type' => 'photo', 'file_path' => "x/{$n}", 'status' => 'superseded',
+            ]);
+        }
+
+        $this->withToken($token)->post('/api/v1/driver/documents', [
+            'type' => 'photo', 'file' => UploadedFile::fake()->image('me.jpg'),
+        ], ['Accept' => 'application/json'])->assertStatus(429);
+
+        $this->travel(1)->days();
+
+        $this->withToken($token)->post('/api/v1/driver/documents', [
+            'type' => 'photo', 'file' => UploadedFile::fake()->image('me.jpg'),
+        ], ['Accept' => 'application/json'])->assertCreated();
     }
 
     #[Test]

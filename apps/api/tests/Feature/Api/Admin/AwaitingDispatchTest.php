@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Api\Admin;
 
+use App\Application\Deliveries\DeliveryStateMachine;
 use App\Application\Dispatch\DispatchService;
+use App\Application\Dispatch\OfferAcceptance;
 use App\Domain\Deliveries\DeliveryStage;
+use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\BranchHour;
 use App\Models\Driver;
@@ -165,6 +168,44 @@ final class AwaitingDispatchTest extends TestCase
             ->assertJsonPath('error.code', 'INVALID_STAGE_TRANSITION');
 
         $this->assertSame(0, $order->deliveries()->count());
+    }
+
+    #[Test]
+    public function dispatching_with_no_driver_available_says_so(): void
+    {
+        $this->driver->forceFill(['availability' => 'offline'])->save();
+        $order = Order::factory()->ready()->create(['branch_id' => $this->gombe->id]);
+
+        // Audit N-07: no "success" when nobody was asked.
+        $this->actingAs($this->admin)
+            ->postJson("/api/v1/admin/orders/{$order->public_id}/dispatch")
+            ->assertStatus(202)
+            ->assertJsonPath('data.drivers_asked', 0);
+
+        $this->assertSame(1, AuditLog::where('action', 'order.dispatch_no_driver')->count());
+        $this->assertSame(0, AuditLog::where('action', 'order.dispatched')->count());
+    }
+
+    #[Test]
+    public function a_reassigned_order_nobody_has_taken_is_back_in_the_queue(): void
+    {
+        $order = Order::factory()->ready()->create(['branch_id' => $this->gombe->id]);
+        $delivery = app(DispatchService::class)->dispatch($order);
+        $delivery = app(OfferAcceptance::class)->accept($delivery->offers()->sole(), $this->driver);
+        $this->assertSame('dispatched', $order->fresh()->status->value);
+
+        app(DeliveryStateMachine::class)->reassign($delivery, $this->admin, 'Driver unreachable');
+
+        // Audit NF-034: still "dispatched", but nobody is carrying it.
+        $this->actingAs($this->admin)
+            ->getJson('/api/v1/admin/orders/awaiting-dispatch')
+            ->assertOk()
+            ->assertJsonPath('data.0.reference', $order->reference);
+
+        // And the operator can send it out again from there.
+        $this->actingAs($this->admin)
+            ->postJson("/api/v1/admin/orders/{$order->public_id}/dispatch")
+            ->assertStatus(202);
     }
 
     #[Test]

@@ -40,6 +40,12 @@ export function TwoFactorSetup() {
     return (
       <form action={start} className="space-y-3">
         <p className="text-sm text-black/70">{t("security.intro")}</p>
+        <div>
+          <label htmlFor="tf-password" className="block text-sm font-medium">
+            {t("security.passwordToStart")}
+          </label>
+          <input id="tf-password" name="password" type="password" autoComplete="current-password" required className={input} />
+        </div>
         {started.error && <ErrorPanel title={t("security.failed")} detail={started.error} />}
         <button type="submit" disabled={starting} className={primary}>
           {t("security.turnOn")}
@@ -53,6 +59,18 @@ export function TwoFactorSetup() {
       <ol className="list-decimal space-y-2 pl-5 text-sm text-black/80">
         <li>{t("security.step1")}</li>
         <li>
+          {started.qrSvg && (
+            <>
+              {t("security.scan")}
+              <div
+                className="my-2 h-48 w-48 rounded-lg bg-white p-2 [&>svg]:h-full [&>svg]:w-full"
+                role="img"
+                aria-label={t("security.qrLabel")}
+                // Generated on our server from the API's otpauth URI.
+                dangerouslySetInnerHTML={{ __html: started.qrSvg }}
+              />
+            </>
+          )}
           {t("security.step2")}
           <code className="mt-2 block break-all rounded-lg bg-black/5 px-3 py-2 font-mono text-base tracking-wider">
             {started.secret.match(/.{1,4}/g)?.join(" ")}

@@ -181,6 +181,8 @@ class CustomerOrder {
     required this.itemCount,
     this.restaurant,
     this.branch,
+    this.branchId,
+    this.firstItem,
     this.placedAt,
     this.deliveredAt,
     this.items = const [],
@@ -197,6 +199,8 @@ class CustomerOrder {
       isActive: json['is_active'] as bool? ?? false,
       restaurant: json['restaurant'] as String?,
       branch: json['branch'] as String?,
+      branchId: json['branch_id'] as String?,
+      firstItem: json['first_item'] as String?,
       itemCount: json['item_count'] as int? ?? 0,
       totalCentimes: json['total_centimes'] as int? ?? 0,
       placedAt: _parseDate(json['placed_at']),
@@ -219,6 +223,12 @@ class CustomerOrder {
   final bool isActive;
   final String? restaurant;
   final String? branch;
+
+  /// The branch it came from, so "Order again" opens the same kitchen.
+  final String? branchId;
+
+  /// The main dish, for "Order again".
+  final String? firstItem;
   final int itemCount;
   final int totalCentimes;
   final DateTime? placedAt;

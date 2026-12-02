@@ -14,6 +14,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Driver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Watching drivers move, for operations.
@@ -42,7 +43,15 @@ final class DriverLocationController extends Controller
             ->with(['user:id,name', 'currentLocation', 'activeVehicle'])
             ->get();
 
-        $this->audit->record('drivers.live_location.view', actor: $request->user());
+        /*
+         * Once per administrator per ten minutes (audit AP-01). The live map
+         * refreshes every few seconds, and an entry per refresh buried every
+         * other action in the audit log. Who watched, and when they started,
+         * is what an investigation needs.
+         */
+        if (Cache::add('audit:live-map:'.$request->user()?->getAuthIdentifier(), true, now()->addMinutes(10))) {
+            $this->audit->record('drivers.live_location.view', actor: $request->user());
+        }
 
         return ApiResponse::data(
             $drivers->map(fn (Driver $driver): array => $this->position($driver))->values()->all()

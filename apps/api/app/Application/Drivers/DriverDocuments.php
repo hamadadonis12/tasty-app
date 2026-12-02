@@ -30,6 +30,9 @@ use Illuminate\Support\Str;
  */
 final class DriverDocuments
 {
+    /** Uploads a driver may make in one day: every document, several times over. */
+    public const DAILY_UPLOADS = 20;
+
     public const TYPES = ['id_card', 'licence', 'insurance', 'photo'];
 
     public function __construct(private readonly AuditLogger $audit) {}
@@ -38,6 +41,15 @@ final class DriverDocuments
     {
         if (! in_array($driver->kyc_status, [KycStatus::Pending, KycStatus::Rejected], true)) {
             throw DomainException::of(ErrorCode::Forbidden, message: __('Your documents have already been approved. Contact support to change them.'));
+        }
+
+        /*
+         * A daily cap per driver (audit NF-039). Any self-registered pending
+         * driver could otherwise upload 8 MB files without end.
+         */
+        $today = DriverDocument::where('driver_id', $driver->id)->where('created_at', '>=', now()->startOfDay())->count();
+        if ($today >= self::DAILY_UPLOADS) {
+            throw DomainException::of(ErrorCode::RateLimited, message: __('You have sent many documents today. Try again tomorrow.'));
         }
 
         $extension = match ($file->getMimeType()) {
@@ -60,10 +72,18 @@ final class DriverDocuments
 
         try {
             return DB::transaction(function () use ($driver, $type, $path): DriverDocument {
-                DriverDocument::where('driver_id', $driver->id)
+                $replaced = DriverDocument::where('driver_id', $driver->id)
                     ->where('type', $type)
-                    ->where('status', 'pending')
-                    ->update(['status' => 'superseded']);
+                    ->where('status', 'pending');
+
+                /*
+                 * A replaced file is deleted once the new one is saved (audit
+                 * NF-039). It was only marked superseded and kept forever:
+                 * identity papers nobody would review again.
+                 */
+                $oldFiles = (clone $replaced)->pluck('file_path')->all();
+                $replaced->update(['status' => 'superseded']);
+                DB::afterCommit(fn () => Storage::disk('documents')->delete($oldFiles));
 
                 $document = DriverDocument::create([
                     'driver_id' => $driver->id,
@@ -93,6 +113,11 @@ final class DriverDocuments
         $this->audit->record('driver.document_viewed', $document, $reviewer, after: ['type' => $document->type]);
 
         $stored = Storage::disk('documents')->get($document->file_path);
+
+        // A replaced document's file is deleted when the new one arrives.
+        if ($stored === null) {
+            throw DomainException::of(ErrorCode::NotFound, message: __('This document was replaced and its file removed.'));
+        }
         $encrypted = str_ends_with($document->file_path, '.enc');
         $extension = pathinfo(preg_replace('/\.enc$/', '', $document->file_path), PATHINFO_EXTENSION);
 

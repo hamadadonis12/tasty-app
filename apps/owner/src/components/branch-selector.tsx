@@ -66,7 +66,7 @@ export function BranchSelector({
         ))}
         {branches.length > 1 && <option value="all">{t("branch.all")}</option>}
       </select>
-      {pending && <span className="text-xs text-black/50">{t("branch.switching")}</span>}
+      {pending && <span className="text-xs text-black/65">{t("branch.switching")}</span>}
     </label>
   );
 }

@@ -9,10 +9,12 @@ use App\Application\Customers\OtpService;
 use App\Domain\Customers\OtpPurpose;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Providers\SmsSender;
+use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Models\Customer;
 use App\Models\OtpCode;
 use App\Models\PendingRegistration;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
@@ -293,7 +295,7 @@ final class CustomerAuthTest extends TestCase
     public function verifying_creates_the_customer_and_their_first_address(): void
     {
         $begin = $this->auth->beginSignup($this->signupPayload());
-        $result = $this->auth->verifySignup('+243850000001', $begin['code'], 'customer-app');
+        $result = $this->auth->verifySignup('+243850000001', $begin['code'], 'customer-app', $begin['registration_id']);
 
         $customer = $result['customer'];
 
@@ -313,33 +315,69 @@ final class CustomerAuthTest extends TestCase
     }
 
     #[Test]
-    public function a_registered_number_is_sent_to_sign_in_rather_than_told_it_is_taken(): void
+    public function a_registered_number_is_sent_to_sign_in_only_after_proving_the_phone(): void
     {
         $begin = $this->auth->beginSignup($this->signupPayload());
-        $this->auth->verifySignup('+243850000001', $begin['code'], 'customer-app');
+        $this->auth->verifySignup('+243850000001', $begin['code'], 'customer-app', $begin['registration_id']);
+
+        Carbon::setTestNow(now()->addMinutes(5));
+
+        // Starting looks exactly like it does for a new number (audit G-143).
+        $again = $this->auth->beginSignup($this->signupPayload(['email' => 'other@example.test']));
+        $fresh = $this->auth->beginSignup($this->signupPayload(['phone' => '+243850000055', 'email' => 'x@example.test']));
+        $this->assertSame(array_keys($fresh), array_keys($again));
 
         try {
-            $this->auth->beginSignup($this->signupPayload(['email' => 'other@example.test']));
+            $this->auth->verifySignup('+243850000001', $again['code'], 'customer-app', $again['registration_id']);
             $this->fail('A second registration for the same number should be refused.');
         } catch (DomainException $e) {
             $this->assertSame('use_login', $e->details['hint']);
         }
+
+        Carbon::setTestNow();
     }
 
     #[Test]
-    public function a_duplicate_email_is_refused(): void
+    public function a_duplicate_email_is_refused_only_after_the_code(): void
     {
         $begin = $this->auth->beginSignup($this->signupPayload());
-        $this->auth->verifySignup('+243850000001', $begin['code'], 'customer-app');
+        $this->auth->verifySignup('+243850000001', $begin['code'], 'customer-app', $begin['registration_id']);
 
+        // No answer about the email to whoever asks (audit G-143)...
+        $other = $this->auth->beginSignup($this->signupPayload(['phone' => '+243850000099']));
+
+        // ...only to the person holding the phone.
         try {
-            $this->auth->beginSignup($this->signupPayload([
-                'phone' => '+243850000099',
-            ]));
+            $this->auth->verifySignup('+243850000099', $other['code'], 'customer-app', $other['registration_id']);
             $this->fail('A duplicate email should be refused.');
         } catch (DomainException $e) {
             $this->assertArrayHasKey('email', $e->details);
         }
+    }
+
+    #[Test]
+    public function a_restarted_signup_cannot_take_over_the_real_persons_code(): void
+    {
+        // The real person starts signing up...
+        $real = $this->auth->beginSignup($this->signupPayload());
+
+        Carbon::setTestNow(now()->addMinutes(2));
+
+        // ...a stranger restarts it for the same number with their own details.
+        $stranger = $this->auth->beginSignup($this->signupPayload(['email' => 'stranger@example.test', 'first_name' => 'Stranger']));
+
+        // The real person types the code their phone received, from their own
+        // registration screen: it must not create the stranger's account.
+        try {
+            $this->auth->verifySignup('+243850000001', $stranger['code'], 'customer-app', $real['registration_id']);
+            $this->fail('The code belongs to someone else\'s registration.');
+        } catch (DomainException $e) {
+            $this->assertArrayHasKey('code', $e->details);
+        }
+
+        $this->assertSame(0, Customer::count());
+
+        Carbon::setTestNow();
     }
 
     #[Test]
@@ -350,7 +388,7 @@ final class CustomerAuthTest extends TestCase
         PendingRegistration::sole()->forceFill(['expires_at' => now()->subMinute()])->save();
 
         $this->expectException(DomainException::class);
-        $this->auth->verifySignup('+243850000001', $begin['code'], 'customer-app');
+        $this->auth->verifySignup('+243850000001', $begin['code'], 'customer-app', $begin['registration_id']);
     }
 
     // --- Login ----------------------------------------------------------------
@@ -359,7 +397,7 @@ final class CustomerAuthTest extends TestCase
     public function an_existing_customer_signs_in_with_a_code(): void
     {
         $begin = $this->auth->beginSignup($this->signupPayload());
-        $this->auth->verifySignup('+243850000001', $begin['code'], 'customer-app');
+        $this->auth->verifySignup('+243850000001', $begin['code'], 'customer-app', $begin['registration_id']);
 
         Carbon::setTestNow(now()->addMinutes(5));
 
@@ -373,10 +411,59 @@ final class CustomerAuthTest extends TestCase
     }
 
     #[Test]
+    public function a_suspended_customer_gets_no_new_sign_in(): void
+    {
+        // Audit G-169.
+        $begin = $this->auth->beginSignup($this->signupPayload());
+        $signedUp = $this->auth->verifySignup('+243850000001', $begin['code'], 'customer-app', $begin['registration_id']);
+        $signedUp['customer']->user->forceFill(['suspended_at' => now(), 'suspended_reason' => 'Fraud review'])->save();
+
+        Carbon::setTestNow(now()->addMinutes(5));
+        $request = $this->auth->requestLoginCode('+243850000001');
+
+        try {
+            $this->auth->verifyLoginCode('+243850000001', $request['code'] ?? '000000', 'customer-app');
+            $this->fail('A suspended account was signed in.');
+        } catch (DomainException $e) {
+            $this->assertSame(ErrorCode::AccountSuspended, $e->errorCode);
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    #[Test]
+    public function a_customer_edits_their_name_and_email_on_the_server(): void
+    {
+        // Audit CA-28: edits used to stay on the phone.
+        $begin = $this->auth->beginSignup($this->signupPayload());
+        $result = $this->auth->verifySignup('+243850000001', $begin['code'], 'customer-app', $begin['registration_id']);
+
+        $this->withToken($result['token'])->patchJson('/api/v1/customer/me', [
+            'first_name' => 'Jérôme', 'last_name' => 'Mbuyi', 'email' => 'Jerome.Mbuyi@Example.test',
+        ])->assertOk()
+            ->assertJsonPath('data.customer.name', 'Jérôme Mbuyi')
+            ->assertJsonPath('data.customer.email', 'jerome.mbuyi@example.test');
+
+        $this->assertSame('Jérôme Mbuyi', $result['customer']->user->fresh()->name);
+    }
+
+    #[Test]
+    public function a_customer_account_does_not_take_the_email_away_from_staff_invitations(): void
+    {
+        // Audit NF-011.
+        $begin = $this->auth->beginSignup($this->signupPayload(['email' => 'future.owner@example.test']));
+        $result = $this->auth->verifySignup('+243850000001', $begin['code'], 'customer-app', $begin['registration_id']);
+
+        $this->assertStringEndsWith('@customers.tastylife.local', $result['customer']->user->fresh()->email);
+        $this->assertSame('future.owner@example.test', $result['customer']->fresh()->email);
+        $this->assertFalse(User::where('email', 'future.owner@example.test')->exists());
+    }
+
+    #[Test]
     public function requesting_a_code_does_not_reveal_whether_an_account_exists(): void
     {
         $begin = $this->auth->beginSignup($this->signupPayload());
-        $this->auth->verifySignup('+243850000001', $begin['code'], 'customer-app');
+        $this->auth->verifySignup('+243850000001', $begin['code'], 'customer-app', $begin['registration_id']);
 
         Carbon::setTestNow(now()->addMinutes(5));
 
@@ -411,7 +498,7 @@ final class CustomerAuthTest extends TestCase
     public function a_customer_account_carries_the_customer_role_and_no_other(): void
     {
         $begin = $this->auth->beginSignup($this->signupPayload());
-        $result = $this->auth->verifySignup('+243850000001', $begin['code'], 'customer-app');
+        $result = $this->auth->verifySignup('+243850000001', $begin['code'], 'customer-app', $begin['registration_id']);
 
         $user = $result['customer']->user;
 
@@ -425,7 +512,7 @@ final class CustomerAuthTest extends TestCase
     public function signing_in_again_on_the_same_device_replaces_the_token(): void
     {
         $begin = $this->auth->beginSignup($this->signupPayload());
-        $first = $this->auth->verifySignup('+243850000001', $begin['code'], 'customer-app');
+        $first = $this->auth->verifySignup('+243850000001', $begin['code'], 'customer-app', $begin['registration_id']);
 
         Carbon::setTestNow(now()->addMinutes(5));
         $request = $this->auth->requestLoginCode('+243850000001');
@@ -443,7 +530,7 @@ final class CustomerAuthTest extends TestCase
     private function registered(): void
     {
         $begin = $this->auth->beginSignup($this->signupPayload());
-        $this->auth->verifySignup('+243850000001', $begin['code'], 'customer-app');
+        $this->auth->verifySignup('+243850000001', $begin['code'], 'customer-app', $begin['registration_id']);
         Carbon::setTestNow(now()->addMinutes(5));
     }
 
@@ -530,5 +617,34 @@ final class CustomerAuthTest extends TestCase
 
         $this->expectException(DomainException::class);
         $auth->verifyLoginCode('+243850000001', $this->wrongCodeFor($request['code']), 'customer-app');
+    }
+
+    #[Test]
+    public function demo_mode_is_ignored_on_a_production_server(): void
+    {
+        config(['otp.demo_accept_any_code' => true]);
+        $this->registered();
+        $request = $this->auth->requestLoginCode('+243850000001');
+
+        $this->app['env'] = 'production';
+
+        try {
+            $this->expectException(DomainException::class);
+            $this->auth->verifyLoginCode('+243850000001', $this->wrongCodeFor($request['code']), 'customer-app');
+        } finally {
+            $this->app['env'] = 'testing';
+            Carbon::setTestNow();
+        }
+    }
+
+    #[Test]
+    public function codes_are_not_sent_to_countries_tastylife_does_not_serve(): void
+    {
+        try {
+            $this->auth->requestLoginCode('+447700900123');
+            $this->fail('A code was sent to a UK number.');
+        } catch (DomainException $e) {
+            $this->assertSame('VALIDATION_FAILED', $e->errorCode->value);
+        }
     }
 }

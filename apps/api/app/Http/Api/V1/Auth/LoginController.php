@@ -7,9 +7,12 @@ namespace App\Http\Api\V1\Auth;
 use App\Application\Accounts\TwoFactor;
 use App\Application\Audit\AuditLogger;
 use App\Domain\Accounts\Role;
+use App\Domain\Customers\PhoneNumber;
 use App\Domain\Shared\ErrorCode;
 use App\Http\Api\V1\Support\ApiResponse;
+use App\Http\Api\V1\Support\CurrentCredential;
 use App\Http\Controllers\Controller;
+use App\Models\Driver;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -38,16 +41,39 @@ final class LoginController extends Controller
             'device_name' => ['nullable', 'string', 'max:255'],
         ]);
 
+        /*
+         * A phone typed the way people write it - "089 123 4567" - is the
+         * same number as +243891234567 (audit DA-15). Only the stored E.164
+         * form used to match.
+         */
+        $phone = $credentials['identifier'];
+        if (! str_contains($phone, '@')) {
+            try {
+                $phone = PhoneNumber::parse($phone)->e164;
+            } catch (\Throwable) {
+                // Not a phone number either; matches nothing below.
+            }
+        }
+
         $user = User::query()
             // Case-insensitive: addresses are stored lowercase, and somebody
             // typing "Didier@" at sign-in is still Didier.
             ->where('email', mb_strtolower(trim($credentials['identifier'])))
-            ->orWhere('phone', $credentials['identifier'])
+            ->orWhere('phone', $phone)
             ->first();
 
         // One branch for "no such account" and "wrong password", so response
         // timing and content cannot be used to enumerate who has an account.
-        if (! $user || ! Hash::check($credentials['password'], $user->password)) {
+        // An unknown account still pays for one hash check: skipping it made
+        // "no such account" answer measurably faster (audit G-144).
+        $matches = Hash::check($credentials['password'], $user === null ? self::dummyHash() : (string) $user->getAuthPassword());
+
+        if (! $user || ! $matches) {
+            if ($user) {
+                // Never the password itself. Lets an operator see guessing.
+                $this->audit->record('auth.login.failed', $user, $user);
+            }
+
             return ApiResponse::error(ErrorCode::Unauthenticated, [], __('Those details do not match our records.'));
         }
 
@@ -100,7 +126,16 @@ final class LoginController extends Controller
             // Driver app: one live token per device. Re-issuing replaces the
             // previous one so a lost handset cannot keep a working credential.
             $user->tokens()->where('name', $deviceName)->delete();
-            $payload['token'] = $user->createToken($deviceName)->plainTextToken;
+            $payload['token'] = $user->createToken($deviceName, ['*'], self::expiryFor($deviceName))->plainTextToken;
+
+            /*
+             * The portals name each browser sign-in separately, so a second
+             * browser no longer signs the first one out (audits OP-03,
+             * AP-04). The newest few stay live; older ones are retired so
+             * sign-ins cannot pile up working credentials.
+             */
+            $keep = $user->tokens()->orderByDesc('id')->limit(self::LIVE_TOKENS_PER_ACCOUNT)->pluck('id');
+            $user->tokens()->whereNotIn('id', $keep)->delete();
         } elseif ($request->hasSession()) {
             auth('web')->login($user, remember: false);
             // Rotate the id so a session fixed before sign-in cannot be reused.
@@ -121,7 +156,19 @@ final class LoginController extends Controller
     {
         $user = $request->user();
 
-        $user?->currentAccessToken()?->delete();
+        CurrentCredential::revoke($request);
+
+        /*
+         * A driver who signs out is not available for work (audit NF-110).
+         * They used to stay "online" on the server, so dispatch kept
+         * offering them orders nobody would see. Only when this was their
+         * last live session - a second phone may still be working.
+         */
+        if ($user !== null && $user->tokens()->count() === 0) {
+            Driver::where('user_id', $user->id)
+                ->where('availability', 'online')
+                ->update(['availability' => 'offline', 'idle_since' => null]);
+        }
 
         if ($request->hasSession()) {
             auth('web')->logout();
@@ -155,5 +202,31 @@ final class LoginController extends Controller
             'two_factor_required' => (bool) config('auth.two_factor.required_for_admins')
                 && $user->hasRole(Role::TastyLifeAdmin->value),
         ];
+    }
+
+    private const LIVE_TOKENS_PER_ACCOUNT = 10;
+
+    /**
+     * Portal tokens last as long as the portal's cookie (audits AP-14, OP-09).
+     *
+     * They used to live 30 days while the browser forgot them after 4 or 12
+     * hours, so a copied cookie kept working for weeks. Apps keep the
+     * long-lived default.
+     */
+    private static function expiryFor(string $deviceName): ?\DateTimeInterface
+    {
+        return match (true) {
+            str_starts_with($deviceName, 'admin-console') => now()->addHours(4),
+            str_starts_with($deviceName, 'owner-portal') => now()->addHours(12),
+            default => null,
+        };
+    }
+
+    /** A real hash of a random value, made once per process. */
+    private static function dummyHash(): string
+    {
+        static $hash = null;
+
+        return $hash ??= Hash::make(bin2hex(random_bytes(16)));
     }
 }

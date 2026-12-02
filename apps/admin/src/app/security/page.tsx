@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { SignOutButton } from "@/components/sign-out-button";
 import { TwoFactorDisable, TwoFactorSetup } from "@/components/two-factor-setup";
 import { Card } from "@/components/ui";
 import { getT } from "@/lib/i18n/server";
@@ -21,7 +22,11 @@ export default async function SecurityPage() {
   return (
     <main className="mx-auto max-w-xl space-y-5 px-4 py-10">
       <div>
-        <h1 className="text-2xl font-semibold">{t("security.title")}</h1>
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="text-2xl font-semibold">{t("security.title")}</h1>
+          {/* A way out of the forced setup page too (audit NF-144). */}
+          <SignOutButton />
+        </div>
         {user?.two_factor_required && !enabled && (
           <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">{t("security.required")}</p>
         )}

@@ -77,7 +77,32 @@ export type DeliveryEvent = {
  */
 export type Delivery = DeliveryRow & {
   events: DeliveryEvent[];
-  handover?: { required: boolean; attempts_remaining: number; locked: boolean };
+  /** The driver asked operations for help (audit NF-102). */
+  help_requested_at?: string | null;
+  help_reason?: string | null;
+  handover?: {
+    locked: boolean;
+    attempts_remaining: number | null;
+    attempts?: { result: string; attempted_at: string }[];
+  };
+  /** Who was asked to take it (audit NF-137). */
+  offers?: {
+    id: string;
+    driver: string;
+    rank: number;
+    status: string;
+    offered_at: string;
+    expires_at: string;
+    responded_at: string | null;
+  }[];
+  /** Each search for a driver, and why drivers were passed over. */
+  dispatch_attempts?: {
+    ring_reached: number;
+    candidates_found: number;
+    outcome: string;
+    occurred_at: string;
+    rejections: { driver: string; reason: string }[];
+  }[];
 };
 
 /** A finished order that no driver is carrying yet. */
@@ -205,6 +230,9 @@ export type AuditEntry = {
   actor: string | null;
   actor_role: string | null;
   subject_type: string | null;
+  /** Which record (audit NF-139). Absent from older API builds. */
+  subject_id?: string | null;
+  subject_label?: string | null;
   reason: string | null;
   before: Record<string, unknown> | null;
   after: Record<string, unknown> | null;
@@ -223,3 +251,66 @@ export type AdminUser = {
   /** This console is closed to the account until two-factor is on. */
   two_factor_required?: boolean;
 };
+
+/** One row of the order search (audit NF-135). */
+export type AdminOrderRow = {
+  id: string;
+  reference: string;
+  status: string;
+  status_label: string;
+  restaurant: string | null;
+  branch: string | null;
+  customer_name: string | null;
+  item_count: number;
+  total_centimes: number;
+  currency: string;
+  placed_at: string | null;
+};
+
+export type AdminOrderDetail = {
+  id: string;
+  reference: string;
+  status: string;
+  status_label: string;
+  restaurant: string | null;
+  branch: string | null;
+  customer: { name: string; phone: string | null } | null;
+  delivery_area: string;
+  payment_state: string;
+  currency: string;
+  subtotal_centimes: number;
+  delivery_fee_centimes: number;
+  total_centimes: number;
+  placed_at: string | null;
+  delivered_at: string | null;
+  cancelled_at: string | null;
+  cancellation_reason: string | null;
+  cancellation_code: string | null;
+  cancellation_message: string | null;
+  items: {
+    name: string;
+    quantity: number;
+    unit_price_centimes: number;
+    line_total_centimes: number;
+    notes: string | null;
+    modifiers: { name: string; price_delta_centimes: number }[];
+  }[];
+  events: { from: string | null; to: string; by: string | null; by_name: string | null; reason: string | null; occurred_at: string }[];
+  deliveries: { id: string; stage: string; stage_label: string; driver: string | null }[];
+};
+
+export type FeatureFlag = {
+  name: string;
+  description: string;
+  rollout_percent: number;
+  override: "on" | "off" | null;
+};
+
+export type PromotionPreviewRow = {
+  restaurant: string;
+  branch: string;
+  promoted: boolean;
+  priority: number | null;
+  orderable: boolean;
+};
+

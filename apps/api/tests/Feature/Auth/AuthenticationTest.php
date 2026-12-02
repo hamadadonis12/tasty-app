@@ -220,4 +220,80 @@ final class AuthenticationTest extends TestCase
             $this->assertSame('UNAUTHENTICATED', $response->json('error.code'), $path);
         }
     }
+
+    #[Test]
+    public function a_wrong_password_on_a_real_account_is_recorded_without_the_password(): void
+    {
+        $user = User::factory()->owner()->create(['email' => 'owner@burgerlab.test']);
+
+        $this->postJson('/api/v1/auth/login', ['identifier' => 'owner@burgerlab.test', 'password' => 'not-it-123'])
+            ->assertStatus(401);
+
+        $log = AuditLog::where('action', 'auth.login.failed')->sole();
+        $this->assertSame($user->id, $log->actor_id);
+        $this->assertStringNotContainsString('not-it-123', json_encode($log->toArray()));
+    }
+
+    #[Test]
+    public function sending_the_identifier_as_a_list_is_a_validation_error_not_a_crash(): void
+    {
+        $this->postJson('/api/v1/auth/login', ['identifier' => ['a', 'b'], 'password' => 'x'])
+            ->assertStatus(422);
+    }
+
+    #[Test]
+    public function signing_in_on_a_second_browser_does_not_end_the_first(): void
+    {
+        $owner = User::factory()->owner()->create(['email' => 'two-browsers@burgerlab.test']);
+        $sign = fn (string $device) => $this->postJson('/api/v1/auth/login', [
+            'identifier' => 'two-browsers@burgerlab.test', 'password' => 'password', 'device_name' => $device,
+        ])->assertOk()->json('data.token');
+
+        // Audits OP-03 / AP-04: the portals now name each sign-in.
+        $first = $sign('owner-portal:aaaa');
+        $this->travel(61)->seconds();
+        $second = $sign('owner-portal:bbbb');
+
+        $this->assertNotSame($first, $second);
+        $this->assertSame(2, $owner->tokens()->count());
+
+        // Sign-ins cannot pile up working credentials: the newest ten stay.
+        foreach (range(1, 12) as $n) {
+            $this->travel(61)->seconds(); // past the per-minute sign-in limit
+            $sign("owner-portal:{$n}");
+        }
+
+        $this->assertSame(10, $owner->tokens()->count());
+        $this->assertSame(0, $owner->tokens()->where('name', 'owner-portal:aaaa')->count());
+    }
+
+    #[Test]
+    public function portal_tokens_expire_with_the_portal_session(): void
+    {
+        $owner = User::factory()->owner()->create(['email' => 'lifetime@burgerlab.test']);
+        $sign = fn (string $device) => $this->postJson('/api/v1/auth/login', [
+            'identifier' => 'lifetime@burgerlab.test', 'password' => 'password', 'device_name' => $device,
+        ])->assertOk();
+
+        // Audits AP-14 / OP-09: a copied portal cookie stops working when the
+        // portal's own session would have ended.
+        $plain = $sign('owner-portal:abc')->json('data.token');
+        $token = $owner->tokens()->sole();
+        $this->assertEqualsWithDelta(now()->addHours(12)->getTimestamp(), $token->expires_at->getTimestamp(), 5);
+
+        $this->travel(13)->hours();
+        $this->forgetAuthenticatedUser();
+        $this->withToken($plain)->getJson('/api/v1/auth/me')->assertStatus(401);
+    }
+
+    #[Test]
+    public function a_driver_can_sign_in_with_the_number_as_people_write_it(): void
+    {
+        User::factory()->driver()->create(['phone' => '+243891234567']);
+
+        // Audit DA-15.
+        $this->postJson('/api/v1/auth/login', [
+            'identifier' => '089 123 4567', 'password' => 'password', 'device_name' => 'pixel',
+        ])->assertOk()->assertJsonStructure(['data' => ['token']]);
+    }
 }

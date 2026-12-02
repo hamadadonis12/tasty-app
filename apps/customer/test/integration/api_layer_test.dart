@@ -29,12 +29,18 @@ void main() {
     });
   }
 
-  ApiClient clientWith(MockClient http_, {TokenStore? tokens, void Function()? onSessionEnded}) {
+  ApiClient clientWith(
+    MockClient http_, {
+    TokenStore? tokens,
+    void Function()? onSessionEnded,
+    void Function()? onAccountSuspended,
+  }) {
     return ApiClient(
       baseUrl: 'https://example.test/api/v1',
       tokenStore: tokens ?? InMemoryTokenStore(),
       httpClient: http_,
       onSessionEnded: onSessionEnded,
+      onAccountSuspended: onAccountSuspended,
     );
   }
 
@@ -131,6 +137,21 @@ void main() {
 
       expect(ended, 1);
     });
+
+    test('says when the reason is a suspended account (NF-096)', () async {
+      var ended = 0;
+      var suspended = 0;
+      final client = clientWith(
+        respond(403, {'error': {'code': 'ACCOUNT_SUSPENDED', 'message': 'Suspended.'}}),
+        onSessionEnded: () => ended++,
+        onAccountSuspended: () => suspended++,
+      );
+
+      await client.get('/customer/me');
+
+      expect(ended, 1);
+      expect(suspended, 1);
+    });
   });
 
   group('authentication', () {
@@ -161,6 +182,35 @@ void main() {
       expect(await tokens.read(), 'secret-token');
     });
 
+    test('each install signs in under its own name (NF-086)', () async {
+      final tokens = InMemoryTokenStore();
+      Map<String, dynamic>? posted;
+      final repo = ApiAuthRepository(
+        client: clientWith(
+          MockClient((request) async {
+            posted = jsonDecode(request.body) as Map<String, dynamic>;
+            return http.Response(
+              jsonEncode({
+                'data': {
+                  'customer': {'id': 'c1', 'first_name': 'Jérôme', 'name': 'Jérôme Kalala'},
+                  'token': 't',
+                },
+              }),
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }),
+          tokens: tokens,
+        ),
+        tokens: tokens,
+      );
+
+      await repo.verifyLoginCode(phone: '+243850000001', code: '123456', deviceName: 'customer-app');
+
+      // Signing in on a second phone no longer signs the first one out.
+      expect(posted?['device_name'], 'customer-app:test-install');
+    });
+
     test('restoring without a token never reaches the network', () async {
       final repo = ApiAuthRepository(
         client: clientWith(respond(200, {'data': {}})),
@@ -171,6 +221,35 @@ void main() {
 
       expect(result.failureOrNull!.code, ApiErrorCode.unauthenticated);
       expect(sent, isEmpty);
+    });
+
+    test('a token the server no longer accepts is removed at launch (audit CA-37)', () async {
+      final tokens = InMemoryTokenStore('dead-token');
+      final repo = ApiAuthRepository(
+        client: clientWith(
+          respond(401, {
+            'error': {'code': 'UNAUTHENTICATED', 'message': 'Sign in again.', 'details': {}},
+          }),
+          tokens: tokens,
+        ),
+        tokens: tokens,
+      );
+
+      await repo.restore();
+
+      expect(await tokens.read(), isNull);
+    });
+
+    test('no signal at launch keeps the token (audit CA-05)', () async {
+      final tokens = InMemoryTokenStore('good-token');
+      final repo = ApiAuthRepository(
+        client: clientWith(MockClient((_) => throw const SocketishException()), tokens: tokens),
+        tokens: tokens,
+      );
+
+      await repo.restore();
+
+      expect(await tokens.read(), 'good-token');
     });
 
     test('logging out clears the token even when the request fails', () async {
@@ -243,7 +322,9 @@ void main() {
       // Coverage is re-decided for the menu; a branch that cannot reach the
       // customer must not be orderable just because they held a link.
       expect(sent.single.url.path, endsWith('/customer/branches/b1/menu'));
-      expect(sent.single.url.queryParameters['lat'], '-4.3167');
+      // Rounded to about 100 m: the address line ends up in logs (NF-092).
+      expect(sent.single.url.queryParameters['lat'], '-4.317');
+      expect(sent.single.url.queryParameters['lng'], '15.300');
     });
   });
 

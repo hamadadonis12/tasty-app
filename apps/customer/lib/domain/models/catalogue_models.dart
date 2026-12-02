@@ -247,3 +247,27 @@ class ModifierDto {
   final String name;
   final int priceDeltaCentimes;
 }
+
+/// A dish found by the server's search (audit CA-32), in a branch that can
+/// reach the customer - whether or not its menu was opened on this phone.
+class SearchDish {
+  const SearchDish({
+    required this.id,
+    required this.name,
+    required this.priceCentimes,
+    required this.branchId,
+  });
+
+  factory SearchDish.fromJson(Map<String, dynamic> json) => SearchDish(
+        id: json['id'] as String? ?? '',
+        name: json['name'] as String? ?? '',
+        priceCentimes: json['price_centimes'] as int? ?? 0,
+        branchId: json['branch_id'] as String? ?? '',
+      );
+
+  final String id;
+  final String name;
+  final int priceCentimes;
+  final String branchId;
+}
+

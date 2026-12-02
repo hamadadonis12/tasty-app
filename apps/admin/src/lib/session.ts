@@ -1,9 +1,11 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
+
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { ApiError, API_BASE_URL, SESSION_COOKIE, api } from "./api";
+import { ApiError, SESSION_COOKIE, api } from "./api";
 import { getT } from "./i18n/server";
 import type { AdminUser } from "./types";
 
@@ -35,7 +37,9 @@ export async function signIn(_state: SignInState, formData: FormData): Promise<S
       "/auth/login",
       {
         method: "POST",
-        body: { identifier, password, device_name: "admin-console" },
+        // One name per sign-in, so signing in on a second browser does not
+        // end the first session (audit AP-04).
+        body: { identifier, password, device_name: `admin-console:${randomUUID()}` },
         token: "",
       },
     );
@@ -65,7 +69,7 @@ export async function signIn(_state: SignInState, formData: FormData): Promise<S
       return { error: error.message };
     }
 
-    return { error: (await getT())("login.unreachable", { url: API_BASE_URL }) };
+    return { error: (await getT())("login.unreachable") };
   }
 
   await startSession(token);
@@ -108,7 +112,7 @@ export async function answerTwoFactor(_state: SignInState, formData: FormData): 
       return { error: detail ?? error.message, needsCode: true };
     }
 
-    return { error: t("login.unreachable", { url: API_BASE_URL }), needsCode: true };
+    return { error: t("login.unreachable"), needsCode: true };
   }
 
   store.delete({ name: CHALLENGE_COOKIE, path: "/login" });

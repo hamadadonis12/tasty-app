@@ -1,4 +1,5 @@
 import '../../api/result.dart';
+import '../models/notification_models.dart';
 import '../models/catalogue_models.dart';
 import '../models/customer_models.dart';
 import '../models/order_models.dart';
@@ -16,6 +17,7 @@ class OtpChallenge {
     this.expiresAt,
     this.resendAfter,
     this.code,
+    this.registrationId,
   });
 
   factory OtpChallenge.fromJson(Map<String, dynamic> json) => OtpChallenge(
@@ -24,6 +26,7 @@ class OtpChallenge {
         expiresAt: DateTime.tryParse(json['expires_at'] as String? ?? '')?.toLocal(),
         resendAfter: DateTime.tryParse(json['resend_after'] as String? ?? '')?.toLocal(),
         code: json['code'] as String?,
+        registrationId: json['registration_id'] as String?,
       );
 
   final bool sent;
@@ -36,6 +39,11 @@ class OtpChallenge {
   final DateTime? expiresAt;
   final DateTime? resendAfter;
   final String? code;
+
+  /// Sign-up only: which registration this code belongs to. Sent back with
+  /// the code so someone who restarts the sign-up for the same number cannot
+  /// have this person's code complete *their* registration (audit G-168).
+  final String? registrationId;
 
   int get resendInSeconds {
     if (resendAfter == null) return 0;
@@ -63,7 +71,13 @@ class SignupDraft {
     required this.email,
     required this.phone,
     this.address,
+    this.termsVersion,
   });
+
+  /// The terms and privacy policy the customer accepted (audit G-116).
+  static const currentTermsVersion = '2026-12';
+
+  final String? termsVersion;
 
   final String firstName;
   final String lastName;
@@ -77,6 +91,7 @@ class SignupDraft {
         'email': email,
         'phone': phone,
         if (address != null) 'address': address!.toJson(),
+        'terms_version': ?termsVersion,
       };
 }
 
@@ -147,6 +162,7 @@ abstract class AuthRepository {
     required String phone,
     required String code,
     required String deviceName,
+    String? registrationId,
   });
 
   /// Restores the session behind a stored token, or fails if it is no longer
@@ -154,6 +170,36 @@ abstract class AuthRepository {
   Future<Result<RestoredSession>> restore();
 
   Future<Result<void>> logout();
+
+  /// Send a code to the account's phone to confirm a deletion (audit
+  /// NF-018). Returns the code only where codes are simulated.
+  Future<Result<String?>> requestDeletionCode();
+
+  /// Delete the account for good (audit G-61), with the code just sent.
+  /// Orders keep their history without the person's name; the sign-in on
+  /// this phone is removed.
+  Future<Result<void>> deleteAccount({required String code});
+
+  /// Everything held about the customer, for them to keep (audit G-128).
+  Future<Result<Map<String, dynamic>>> exportData();
+
+  /// Name and email, saved on the account (audit CA-28). The phone number is
+  /// the sign-in and is not changed here.
+  Future<Result<CustomerProfile>> updateProfile({required String firstName, required String lastName, String? email});
+
+  /// The in-app inbox and its settings (audit G-112).
+  Future<Result<List<InboxNotification>>> notifications();
+
+  Future<Result<void>> markNotificationsRead({String? id});
+
+  Future<Result<NotificationSettings>> notificationSettings();
+
+  Future<Result<NotificationSettings>> updateNotificationSettings({bool? orderUpdates, bool? offers});
+
+  /// Favourite restaurants, kept with the account (audit G-103).
+  Future<Result<List<String>>> favourites();
+
+  Future<Result<void>> setFavourite(String restaurantId, {required bool favourite});
 
   Future<Result<List<CustomerAddress>>> addresses();
 
@@ -180,6 +226,10 @@ abstract class AuthRepository {
 /// Every answer comes from the backend for a specific coordinate. The app
 /// never decides that a restaurant can reach somebody.
 abstract class DiscoveryRepository {
+  /// Whether this version of the app must be updated first (audit G-116).
+  /// A failure here never blocks the customer.
+  Future<Result<bool>> updateRequired(String version);
+
   Future<Result<Serviceability>> serviceability({required double lat, required double lng});
 
   Future<Result<List<ServiceableRestaurant>>> restaurants({
@@ -189,6 +239,14 @@ abstract class DiscoveryRepository {
 
   Future<Result<BranchMenu>> menu({
     required String branchId,
+    required double lat,
+    required double lng,
+  });
+
+  /// Dishes matching [query] in every branch that reaches this point
+  /// (audit CA-32).
+  Future<Result<List<SearchDish>>> search({
+    required String query,
     required double lat,
     required double lng,
   });
@@ -217,12 +275,16 @@ abstract class OrderingRepository {
     int loyaltyPoints = 0,
     String? deliveryInstructions,
     int? clientSubtotalCentimes,
+    int? clientTotalCentimes,
   });
 
   Future<Result<Paged<CustomerOrder>>> history({int page = 1, int perPage = 20});
 
   /// The one order still on its way, or null. Null is a normal answer.
   Future<Result<CustomerOrder?>> activeOrder();
+
+  /// Cancel an order the restaurant has not accepted yet (audit CA-11).
+  Future<Result<CustomerOrder>> cancelOrder(String orderId, {required String idempotencyKey});
 
   Future<Result<CustomerOrder>> order(String orderId);
 
@@ -269,6 +331,37 @@ class HandoverCode {
   final String code;
   final DateTime? expiresAt;
   final int? attemptsRemaining;
+
+  bool get isExpired => expiresAt != null && DateTime.now().isAfter(expiresAt!);
+}
+
+/// The handover code for each live order, kept while the app runs
+/// (audit NF-087).
+///
+/// It lived only in the tracking screen, so leaving the screen and coming
+/// back meant asking for a new one - which cancels the code the customer
+/// may already have read to the driver. Memory only: it is a credential and
+/// is never written to the phone's storage.
+class HandoverCodeKeeper {
+  HandoverCodeKeeper._();
+
+  static final Map<String, HandoverCode> _codes = {};
+
+  static HandoverCode? forOrder(String orderId) {
+    final code = _codes[orderId];
+    if (code == null) return null;
+    if (code.isExpired) {
+      _codes.remove(orderId);
+      return null;
+    }
+    return code;
+  }
+
+  static void keep(String orderId, HandoverCode code) => _codes[orderId] = code;
+
+  static void forget(String orderId) => _codes.remove(orderId);
+
+  static void clear() => _codes.clear();
 }
 
 abstract class LoyaltyRepository {

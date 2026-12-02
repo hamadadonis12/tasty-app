@@ -32,7 +32,11 @@ final class H3IndexTest extends TestCase
 
     private function h3(): H3Index
     {
-        return new FfiH3Index(self::RES);
+        // The same library path the application uses. The H3 binding keeps
+        // one loaded library per process and refuses a second path, so a
+        // unit test loading it without the path broke every feature test
+        // that ran after it in the same process.
+        return new FfiH3Index(self::RES, getenv('H3_LIBRARY_PATH') ?: null);
     }
 
     #[Test]

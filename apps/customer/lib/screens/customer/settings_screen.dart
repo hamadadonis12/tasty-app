@@ -4,6 +4,9 @@ import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
     show GlassAppBar;
 
+import '../../api/app_version.dart';
+import '../../domain/models/notification_models.dart';
+import '../../features/session/customer_services.dart';
 import '../../main.dart';
 import '../../state/app_state.dart';
 import '../../state/cart_controller.dart';
@@ -25,6 +28,35 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  /// Saved with the account (audit G-112). Null for a guest or until loaded.
+  NotificationSettings? _notify;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadNotify();
+  }
+
+  Future<void> _loadNotify() async {
+    final session = CustomerServices.instance.session;
+    if (!session.isAuthenticated) return;
+    final settings = (await session.notificationSettings()).valueOrNull;
+    if (mounted && settings != null) setState(() => _notify = settings);
+  }
+
+  Future<void> _setNotify({bool? orderUpdates, bool? offers}) async {
+    final result = await CustomerServices.instance.session
+        .updateNotificationSettings(orderUpdates: orderUpdates, offers: offers);
+    final saved = result.valueOrNull;
+    if (!mounted) return;
+    if (saved != null) {
+      setState(() => _notify = saved);
+    } else {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text(result.failureOrNull?.message ?? tr('Not saved. Try again.'))),
+      );
+    }
+  }
 
   void _push(Widget screen) {
     HapticFeedback.selectionClick();
@@ -78,8 +110,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ]),
               _SectionLabel('NOTIFICATIONS'),
               _Card([
-                // No push / email / sound switches: they were held only
-                // while this screen was open and changed nothing anywhere.
+                // Saved with the account, so they hold on every phone.
+                if (_notify != null) ...[
+                  SwitchListTile(
+                    key: const Key('settings-notify-orders'),
+                    value: _notify!.orderUpdates,
+                    onChanged: (v) => _setNotify(orderUpdates: v),
+                    title: Text(tr('Order updates')),
+                    subtitle: Text(tr('When your order is accepted, on its way and delivered')),
+                  ),
+                  SwitchListTile(
+                    key: const Key('settings-notify-offers'),
+                    value: _notify!.offers,
+                    onChanged: (v) => _setNotify(offers: v),
+                    title: Text(tr('Offers and news')),
+                  ),
+                ],
                 _NavTile(
                   icon: Icons.tune,
                   title: tr('Notification center'),
@@ -106,7 +152,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _NavTile(
                   icon: Icons.info_outline,
                   title: tr('App version'),
-                  value: '2.4.0',
+                  // The real version (audit CA-34).
+                  value: appVersion,
                 ),
               ]),
               const SizedBox(height: TastySpacing.stackLg),

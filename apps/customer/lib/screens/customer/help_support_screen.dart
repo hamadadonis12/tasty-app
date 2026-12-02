@@ -1,6 +1,7 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../domain/models/order_models.dart';
 import '../../features/session/customer_services.dart';
@@ -66,6 +67,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
     IconData icon, {
     bool copyable = true,
     String? note,
+    Uri? open,
   }) {
     showModalBottomSheet<void>(
       context: context,
@@ -133,6 +135,31 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                   ),
                 ),
               ],
+              // Opens the phone or mail app (audit NF-093). Copying the
+              // number stays for phones where that does not work.
+              if (open != null) ...[
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    key: const Key('support-open-channel'),
+                    icon: Icon(icon),
+                    label: Text(label),
+                    onPressed: () async {
+                      Navigator.pop(ctx);
+                      var opened = false;
+                      try {
+                        opened = await launchUrl(open);
+                      } catch (_) {
+                        opened = false;
+                      }
+                      if (!opened && mounted) {
+                        _toast(tr('Could not open that here. Copy the details above instead.'));
+                      }
+                    },
+                  ),
+                ),
+              ],
             ],
           ),
         );
@@ -154,6 +181,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
       note: tr('Give support your order reference: {reference}.', {
         'reference': order.reference,
       }),
+      open: _telUri,
     );
   }
 
@@ -223,8 +251,12 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                   icon: Icons.call,
                   label: tr('Call us'),
                   sub: '+243 …',
-                  onTap: () =>
-                      _openChannel(tr('Call us'), _supportPhone, Icons.call),
+                  onTap: () => _openChannel(
+                    tr('Call us'),
+                    _supportPhone,
+                    Icons.call,
+                    open: _telUri,
+                  ),
                 ),
               ),
               const SizedBox(width: 10),
@@ -235,8 +267,9 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
                   sub: 'support@…',
                   onTap: () => _openChannel(
                     tr('Email'),
-                    'support@tastylife.cd',
+                    _supportEmail,
                     Icons.mail_outline,
+                    open: Uri(scheme: 'mailto', path: _supportEmail),
                   ),
                 ),
               ),
@@ -383,6 +416,8 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
 
 /// The support line. Confirm with the business before launch.
 const _supportPhone = '+243 89 700 5500';
+const _supportEmail = 'support@tastylife.cd';
+final _telUri = Uri(scheme: 'tel', path: _supportPhone.replaceAll(' ', ''));
 
 /// Only answers that are true of the app and API today. Removed: late-order
 /// credits, wallet refunds "within 1 hour", scheduling, cash and tiers - none

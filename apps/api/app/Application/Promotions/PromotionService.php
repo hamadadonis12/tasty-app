@@ -14,6 +14,7 @@ use App\Models\Promotion;
 use App\Models\PromotionEvent;
 use App\Models\Restaurant;
 use App\Models\User;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -114,6 +115,32 @@ final class PromotionService
     public function update(Promotion $promotion, array $attributes, User $actor): Promotion
     {
         return DB::transaction(function () use ($promotion, $attributes, $actor): Promotion {
+            /*
+             * Locked, and checked against what is saved now (audit G-158):
+             * two administrators editing at once could each pass the checks
+             * on a stale copy. A stopped or expired promotion is finished and
+             * is not edited back to life; the end must stay after the start.
+             */
+            $promotion = Promotion::whereKey($promotion->getKey())->lockForUpdate()->firstOrFail();
+
+            $state = $promotion->getAttribute('state');
+            $state = $state instanceof PromotionState ? $state : PromotionState::from((string) $state);
+            if (in_array($state, [PromotionState::Stopped, PromotionState::Expired], true)) {
+                throw DomainException::of(ErrorCode::ValidationFailed, [
+                    'state' => [__('This promotion has ended and can no longer be changed. Create a new one.')],
+                ]);
+            }
+
+            $startsAt = Carbon::parse($attributes['starts_at'] ?? $promotion->getAttribute('starts_at'));
+            $end = array_key_exists('ends_at', $attributes) ? $attributes['ends_at'] : $promotion->getAttribute('ends_at');
+            $endsAt = $end === null ? null : Carbon::parse($end);
+
+            if ($endsAt !== null && ! $endsAt->gt($startsAt)) {
+                throw DomainException::of(ErrorCode::ValidationFailed, [
+                    'ends_at' => [__('The end must be after the start.')],
+                ]);
+            }
+
             $before = $promotion->only(['placement', 'priority', 'starts_at', 'ends_at']);
 
             $promotion->forceFill($attributes + ['updated_by' => $actor->id])->save();
@@ -143,18 +170,42 @@ final class PromotionService
      */
     public function reconcileSchedules(): array
     {
-        $activated = Promotion::query()
+        /*
+         * One row at a time, each audited (audit G-156): a promotion that
+         * started or ended on its own used to leave no trace of when or why.
+         */
+        $activated = 0;
+        $toStart = Promotion::query()
             ->where('state', PromotionState::Scheduled)
             ->where('starts_at', '<=', now())
             ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))
             ->whereHas('restaurant', fn ($q) => $q->where('status', RestaurantStatus::Active))
-            ->update(['state' => PromotionState::Active, 'updated_at' => now()]);
+            ->get();
 
-        $expired = Promotion::query()
+        foreach ($toStart as $promotion) {
+            $promotion->forceFill(['state' => PromotionState::Active])->save();
+            $this->audit->record('promotion.started_on_schedule', subject: $promotion,
+                before: ['state' => PromotionState::Scheduled->value], after: ['state' => PromotionState::Active->value],
+                reason: 'Start time reached');
+            $activated++;
+        }
+
+        $expired = 0;
+        $toEnd = Promotion::query()
             ->whereIn('state', [PromotionState::Scheduled, PromotionState::Active, PromotionState::Paused])
             ->whereNotNull('ends_at')
             ->where('ends_at', '<=', now())
-            ->update(['state' => PromotionState::Expired, 'updated_at' => now()]);
+            ->get();
+
+        foreach ($toEnd as $promotion) {
+            $before = $promotion->getAttribute('state');
+            $promotion->forceFill(['state' => PromotionState::Expired])->save();
+            $this->audit->record('promotion.ended_on_schedule', subject: $promotion,
+                before: ['state' => $before instanceof \BackedEnum ? $before->value : (string) $before],
+                after: ['state' => PromotionState::Expired->value],
+                reason: 'End time reached');
+            $expired++;
+        }
 
         return ['activated' => $activated, 'expired' => $expired];
     }

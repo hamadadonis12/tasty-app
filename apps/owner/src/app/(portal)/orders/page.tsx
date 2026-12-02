@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { ApiError, api, money, shortTime } from "@/lib/api";
+import { ApiError, apiPage, money, shortTime } from "@/lib/api";
 import { Card, Empty, ErrorPanel, Pill } from "@/components/ui";
 import { ownedRestaurants, selectedBranch } from "@/lib/session";
 import type { OrderSummary } from "@/lib/types";
@@ -13,29 +13,29 @@ const TABS = ["live", "delivered", "cancelled"] as const;
 export default async function OrdersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; page?: string }>;
 }) {
-  const { status = "live" } = await searchParams;
+  const { status = "live", page: pageParam } = await searchParams;
+  const page = Math.max(1, Number.parseInt(pageParam ?? "1", 10) || 1);
   const t = await getT();
   const locale = await getLocale();
   const restaurants = await ownedRestaurants();
   const branch = await selectedBranch(restaurants);
 
   let orders: OrderSummary[];
+  let total: number | null = null;
+  let perPage = 25;
 
   try {
     /*
-     * "Live" is not a backend status - it is everything that has not finished.
-     * Delivered and cancelled are real statuses and are filtered by the server,
-     * which matters once a branch has more orders than one page.
+     * "Live" is everything not yet finished; the server filters it, and every
+     * tab pages (audit OP-07) - a branch's 26th order used to be invisible.
      */
-    const query = status === "live" ? "" : `?status=${encodeURIComponent(status)}`;
-    const all = await api<OrderSummary[]>(`/owner/branches/${branch.id}/orders${query}`);
-
-    orders =
-      status === "live"
-        ? all.filter((order) => order.status !== "delivered" && order.status !== "cancelled")
-        : all;
+    const filter = status === "live" ? "live=1" : `status=${encodeURIComponent(status)}`;
+    const result = await apiPage<OrderSummary>(`/owner/branches/${branch.id}/orders?${filter}&page=${page}&per_page=25`);
+    orders = result.items;
+    total = result.total;
+    perPage = result.perPage;
   } catch (error) {
     return (
       <ErrorPanel
@@ -104,6 +104,26 @@ export default async function OrdersPage({
           </ul>
         )}
       </Card>
+
+      {(page > 1 || (total !== null && page * perPage < total)) && (
+        <nav className="flex items-center justify-between text-sm" aria-label={t("orders.pages")}>
+          {page > 1 ? (
+            <Link href={`/orders?status=${status}&page=${page - 1}`} className="min-h-11 rounded-xl border border-black/15 bg-white px-3 py-2">
+              {t("orders.newer")}
+            </Link>
+          ) : (
+            <span />
+          )}
+          <span className="text-black/60">{t("orders.pageOf", { page, pages: total === null ? page : Math.max(1, Math.ceil(total / perPage)) })}</span>
+          {total !== null && page * perPage < total ? (
+            <Link href={`/orders?status=${status}&page=${page + 1}`} className="min-h-11 rounded-xl border border-black/15 bg-white px-3 py-2">
+              {t("orders.older")}
+            </Link>
+          ) : (
+            <span />
+          )}
+        </nav>
+      )}
     </>
   );
 }

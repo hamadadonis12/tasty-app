@@ -56,8 +56,15 @@ final class RealtimeAudiences
             $audiences[] = ['customer', (int) $customer->id];
         }
 
-        foreach (RestaurantUser::where('user_id', $user->id)->pluck('restaurant_id') as $restaurantId) {
-            $audiences[] = ['restaurant', (int) $restaurantId];
+        /*
+         * The restaurant-wide channel carries every branch's orders, so only
+         * members who cover every branch join it (audit NF-014). Staff kept
+         * to one branch hear only their branches, below.
+         */
+        foreach (RestaurantUser::where('user_id', $user->id)->withCount('branches')->get() as $membership) {
+            if ((int) $membership->getAttribute('branches_count') === 0) {
+                $audiences[] = ['restaurant', (int) $membership->getAttribute('restaurant_id')];
+            }
         }
 
         foreach ($this->access->branchesFor($user)->pluck('id') as $branchId) {

@@ -58,6 +58,13 @@ final class BranchPolicy
             && $this->access->canAccessBranch($user, $branch);
     }
 
+    /** Cancelling is separate from moving stages (audit NF-026). */
+    public function cancelOrders(User $user, Branch $branch): bool
+    {
+        return $user->hasPermissionTo(Permission::OwnerOrderCancel->value)
+            && $this->access->canAccessBranch($user, $branch);
+    }
+
     public function stageOrders(User $user, Branch $branch): bool
     {
         return $user->hasPermissionTo(Permission::OwnerOrderStage->value)

@@ -128,6 +128,40 @@ final class AuthAbuseLimitsTest extends TestCase
         $this->assertSame(429, $codes[2], json_encode($codes));
     }
 
+    #[Test]
+    public function someone_else_using_up_a_number_does_not_lock_its_owner_out(): void
+    {
+        // Audit NF-001: the allowance was the number's alone, so anyone could
+        // spend it and the real person got no code all day.
+        config(['otp.daily_per_phone' => 2]);
+
+        foreach (range(1, 3) as $_) {
+            Carbon::setTestNow(now()->addMinutes(5));
+            $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.9'])
+                ->postJson('/api/v1/customer/auth/login/request', ['phone' => '+243850000001']);
+        }
+
+        Carbon::setTestNow(now()->addMinutes(5));
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.7'])
+            ->postJson('/api/v1/customer/auth/login/request', ['phone' => '+243850000001'])
+            ->assertOk();
+    }
+
+    #[Test]
+    public function a_number_still_has_a_ceiling_across_addresses(): void
+    {
+        config(['otp.daily_per_phone' => 10, 'otp.daily_per_phone_all_addresses' => 2]);
+
+        $codes = [];
+        foreach (['203.0.113.1', '203.0.113.2', '203.0.113.3'] as $ip) {
+            Carbon::setTestNow(now()->addMinutes(5));
+            $codes[] = $this->withServerVariables(['REMOTE_ADDR' => $ip])
+                ->postJson('/api/v1/customer/auth/login/request', ['phone' => '+243850000001'])->status();
+        }
+
+        $this->assertSame(429, $codes[2], json_encode($codes));
+    }
+
     // --- Row 15 and row 32 ---------------------------------------------------
 
     #[Test]
@@ -144,7 +178,7 @@ final class AuthAbuseLimitsTest extends TestCase
             'email' => $driverUser->email, 'phone' => '+243850000077',
         ]);
 
-        $result = $auth->verifySignup('+243850000077', $started['code'], 'phone');
+        $result = $auth->verifySignup('+243850000077', $started['code'], 'phone', $started['registration_id']);
 
         $this->assertNotEmpty($result['token']);
 
@@ -173,12 +207,15 @@ final class AuthAbuseLimitsTest extends TestCase
             'email' => 'Grace@Example.test', 'phone' => '+243850000010',
         ]);
 
-        $result = $auth->verifySignup('+243850000010', $started['code'], 'phone');
+        $result = $auth->verifySignup('+243850000010', $started['code'], 'phone', $started['registration_id']);
 
         $user = $result['customer']->user;
 
         $this->assertNull($user->email_verified_at);
-        $this->assertSame('grace@example.test', $user->email);
+        // The real address stays on the customer record; the login account
+        // carries a placeholder so it never blocks a staff invitation (NF-011).
+        $this->assertSame('grace@example.test', $result['customer']->email);
+        $this->assertStringEndsWith('@customers.tastylife.local', $user->email);
     }
 
     // --- Row 14 --------------------------------------------------------------

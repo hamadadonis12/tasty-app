@@ -17,6 +17,28 @@ enum KycStatus: string
         return $this === self::Approved;
     }
 
+    /**
+     * Where a decision may go from here (audit G-157). A rejected driver goes
+     * back to "pending" when they send new documents; they are never approved
+     * straight from a rejection.
+     *
+     * @return list<self>
+     */
+    public function allowedNext(): array
+    {
+        return match ($this) {
+            self::Pending => [self::Approved, self::Rejected, self::Suspended],
+            self::Approved => [self::Suspended, self::Rejected],
+            self::Suspended => [self::Approved, self::Rejected],
+            self::Rejected => [self::Pending],
+        };
+    }
+
+    public function canMoveTo(self $to): bool
+    {
+        return in_array($to, $this->allowedNext(), true);
+    }
+
     /** Every decision an administrator makes must carry a reason. */
     public function requiresReason(): bool
     {

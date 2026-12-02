@@ -32,6 +32,9 @@ final class MenuImages
     /** Longest edge. A phone screen never shows more, and it bounds storage. */
     private const MAX_EDGE = 1600;
 
+    /** About 40 megapixels: any phone photo, and well inside the memory limit. */
+    private const MAX_PIXELS = 40_000_000;
+
     public function replace(MenuItem $item, UploadedFile $upload): string
     {
         $image = $this->decode($upload);
@@ -69,6 +72,24 @@ final class MenuImages
 
     private function decode(UploadedFile $upload): GdImage
     {
+        /*
+         * Size checked from the file header before decoding (audit NF-010).
+         * A small file can claim enormous dimensions; decoding it whole blew
+         * the memory limit and crashed the request.
+         */
+        $size = @getimagesize($upload->getRealPath());
+        if ($size === false || $size[0] < 1 || $size[1] < 1) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'image' => [__('That file could not be read as a photograph.')],
+            ]);
+        }
+
+        if ($size[0] * $size[1] > self::MAX_PIXELS) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'image' => [__('That photograph is too large. Use one under 40 megapixels.')],
+            ]);
+        }
+
         $image = @imagecreatefromstring((string) file_get_contents($upload->getRealPath()));
 
         if ($image === false) {

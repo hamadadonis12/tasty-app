@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Auth;
 
+use App\Jobs\SendPasswordReset;
 use App\Mail\AccountInvitation;
 use App\Mail\PasswordResetLink;
 use App\Models\Restaurant;
@@ -13,6 +14,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -60,7 +62,7 @@ final class AccountInvitationTest extends TestCase
         ])->assertCreated()->assertJsonPath('data.invitation_sent', true);
 
         $link = null;
-        Mail::assertSent(AccountInvitation::class, function (AccountInvitation $mail) use (&$link): bool {
+        Mail::assertQueued(AccountInvitation::class, function (AccountInvitation $mail) use (&$link): bool {
             $link = $mail->link;
 
             return $mail->hasTo('didier@burgerlab.test');
@@ -141,7 +143,7 @@ final class AccountInvitationTest extends TestCase
             'name' => 'Grace Ilunga', 'email' => 'grace@burgerlab.test', 'role' => 'staff',
         ])->assertCreated()->assertJsonPath('data.invitation_sent', true);
 
-        Mail::assertSent(AccountInvitation::class, fn ($mail) => $mail->hasTo('grace@burgerlab.test')
+        Mail::assertQueued(AccountInvitation::class, fn ($mail) => $mail->hasTo('grace@burgerlab.test')
             && $mail->invitedBy === $owner->name);
     }
 
@@ -158,6 +160,22 @@ final class AccountInvitationTest extends TestCase
         $this->assertSame($known->json('data'), $unknown->json('data'));
 
         Mail::assertSent(PasswordResetLink::class, 1);
+    }
+
+    #[Test]
+    public function forgot_password_answers_before_looking_anything_up(): void
+    {
+        // Audit NF-013: the lookup and the email happen in the background, so
+        // a real address cannot be told apart by how long the answer takes.
+        Queue::fake();
+        User::factory()->owner()->create(['email' => 'real@burgerlab.test']);
+
+        foreach (['real@burgerlab.test', 'nobody@burgerlab.test'] as $email) {
+            $this->postJson('/api/v1/auth/password/forgot', ['email' => $email])->assertStatus(202);
+        }
+
+        Queue::assertPushed(SendPasswordReset::class, 2);
+        Mail::assertNothingSent();
     }
 
     #[Test]
@@ -248,6 +266,24 @@ final class AccountInvitationTest extends TestCase
 
         // The account still exists: they can use "forgot password" later.
         $this->assertDatabaseHas('users', ['email' => 'didier@burgerlab.test']);
+    }
+
+    #[Test]
+    public function a_live_server_with_no_mail_service_never_logs_the_link(): void
+    {
+        // Audit G-5: the "log" mailer wrote the live password link into the
+        // log, where anyone reading it could take over the account.
+        $this->app['env'] = 'production';
+        config(['mail.default' => 'log']);
+
+        $restaurant = Restaurant::factory()->create();
+
+        $this->actingAs(User::factory()->admin()->create())->postJson('/api/v1/admin/owners', [
+            'name' => 'Didier', 'email' => 'didier@burgerlab.test', 'restaurant_id' => $restaurant->public_id,
+        ])->assertCreated()->assertJsonPath('data.invitation_sent', false);
+
+        Mail::assertNothingSent();
+        $this->assertDatabaseMissing('account_invitation_tokens', ['email' => 'didier@burgerlab.test']);
     }
 
     #[Test]

@@ -88,6 +88,13 @@ class ApiFailure implements Exception {
   final Map<String, dynamic> details;
   final int? status;
 
+  /// What to do about it, when the server says - "get closer to the
+  /// restaurant", "turn on your location" (audit G-150).
+  String? get hint {
+    final value = details['hint'];
+    return value is String && value.trim().isNotEmpty ? value : null;
+  }
+
   int? get attemptsRemaining {
     final value = details['attempts_remaining'];
     return value is int ? value : null;

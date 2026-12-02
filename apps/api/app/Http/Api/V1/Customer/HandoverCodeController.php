@@ -70,7 +70,7 @@ final class HandoverCodeController extends Controller
          * would mean the customer holds a credential for an hour before anyone
          * needs it. The app shows a waiting state instead of a number.
          */
-        if ($delivery === null || ! $delivery->stage->hasCustomerOrder()) {
+        if ($delivery === null || ! $delivery->stage->hasCustomerOrder() || $model->status->isTerminal()) {
             throw DomainException::of(ErrorCode::InvalidStageTransition, [
                 'hint' => 'no_delivery_yet',
                 'stage' => $delivery?->stage->value,

@@ -10,6 +10,7 @@ use App\Application\Dispatch\OfferAcceptance;
 use App\Application\Handover\HandoverService;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Resources\DriverDeliveryResource;
 use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\Delivery;
@@ -18,8 +19,10 @@ use App\Models\DriverEarning;
 use App\Models\HandoverAttempt;
 use App\Models\HandoverCode;
 use App\Models\Order;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -111,6 +114,26 @@ final class HandoverVerificationTest extends TestCase
     }
 
     #[Test]
+    public function cash_collected_at_the_door_is_recorded_against_the_driver(): void
+    {
+        // Audit G-109: an unpaid order is cash on delivery.
+        $this->handover->verify($this->delivery, $this->driver, $this->code);
+
+        $order = $this->delivery->order->fresh();
+        $this->assertSame($order->total_centimes, $order->cash_collected_centimes);
+        $this->assertSame($this->driver->id, $order->cash_collected_by_driver_id);
+        $this->assertNotNull($order->cash_collected_at);
+    }
+
+    #[Test]
+    public function the_driver_is_told_how_much_cash_to_collect(): void
+    {
+        $data = DriverDeliveryResource::make($this->delivery->fresh());
+
+        $this->assertSame((int) $this->delivery->order->total_centimes, $data['order']['cash_to_collect_centimes']);
+    }
+
+    #[Test]
     public function a_wrong_code_does_not_complete_the_delivery(): void
     {
         $wrong = $this->code === '0000' ? '1111' : '0000';
@@ -159,6 +182,50 @@ final class HandoverVerificationTest extends TestCase
         }
 
         $this->assertSame(DeliveryStage::Arrived, $this->delivery->fresh()->stage);
+    }
+
+    private function lockByGuessing(): void
+    {
+        $wrong = $this->code === '0000' ? '1111' : '0000';
+
+        for ($i = 0; $i < (int) config('handover.max_attempts'); $i++) {
+            try {
+                $this->handover->verify($this->delivery->fresh(), $this->driver, $wrong);
+            } catch (DomainException) {
+            }
+        }
+    }
+
+    #[Test]
+    public function asking_for_a_new_code_does_not_reset_the_guess_limit(): void
+    {
+        $this->lockByGuessing();
+
+        $fresh = $this->handover->issue($this->delivery->fresh());
+
+        try {
+            $this->handover->verify($this->delivery->fresh(), $this->driver, $fresh);
+            $this->fail('A new code must not lift the lock.');
+        } catch (DomainException $e) {
+            $this->assertSame('HANDOVER_LOCKED', $e->errorCode->value);
+        }
+    }
+
+    #[Test]
+    public function an_administrator_can_lift_the_lock_with_a_reason_and_it_is_audited(): void
+    {
+        $this->lockByGuessing();
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)
+            ->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson("/api/v1/admin/deliveries/{$this->delivery->public_id}/handover/unlock", ['reason' => 'Customer confirmed by phone'])
+            ->assertOk();
+
+        $this->assertSame(1, AuditLog::where('action', 'delivery.handover_unlocked')->count());
+
+        $this->handover->verify($this->delivery->fresh(), $this->driver, $this->code);
+        $this->assertSame(DeliveryStage::Delivered, $this->delivery->fresh()->stage);
     }
 
     #[Test]

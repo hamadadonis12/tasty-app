@@ -33,6 +33,7 @@ class Delivery extends Model
             'pickup_eta_at' => 'datetime',
             'dropoff_eta_at' => 'datetime',
             'assigned_at' => 'datetime',
+            'help_requested_at' => 'datetime',
             'picked_up_at' => 'datetime',
             'delivered_at' => 'datetime',
             'cancelled_at' => 'datetime',

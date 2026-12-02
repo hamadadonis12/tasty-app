@@ -14,7 +14,10 @@ use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Models\Delivery;
 use App\Models\DeliveryEvent;
+use App\Models\DispatchOffer;
 use App\Models\Driver;
+use App\Models\DriverLocation;
+use App\Models\Order;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -69,6 +72,8 @@ final class DeliveryStateMachine
                 ]);
             }
 
+            $this->requireNearby($delivery, $to, $driver);
+
             $this->apply($delivery, $to);
             $this->record($delivery, $from, $to, 'driver', $driver->id);
             $this->syncOrder($delivery, $to);
@@ -76,6 +81,68 @@ final class DeliveryStateMachine
 
             return $delivery->fresh();
         });
+    }
+
+    /**
+     * The driver has to be near the place the step is about (audit G-150).
+     */
+    private function requireNearby(Delivery $delivery, DeliveryStage $to, Driver $driver): void
+    {
+        if (! (bool) config('dispatch.stage_location_check', true)) {
+            return;
+        }
+
+        $order = Order::query()->with('branch')->find($delivery->order_id);
+        if (! $order instanceof Order) {
+            return;
+        }
+        $branch = $order->getRelationValue('branch');
+
+        $target = match ($to) {
+            DeliveryStage::AtRestaurant, DeliveryStage::PickedUp => [
+                'lat' => $branch?->getAttribute('lat'), 'lng' => $branch?->getAttribute('lng'), 'place' => __('the restaurant'),
+            ],
+            DeliveryStage::Arrived => [
+                'lat' => $order->dropoff()['lat'], 'lng' => $order->dropoff()['lng'], 'place' => __('the customer'),
+            ],
+            default => null,
+        };
+
+        // Nowhere to compare against (an old order with no coordinates).
+        if ($target === null || $target['lat'] === null || $target['lng'] === null) {
+            return;
+        }
+
+        $here = DriverLocation::query()->whereKey($driver->current_location_id)->first();
+
+        if ($here === null || ! $here->isFresh((int) config('dispatch.stage_location_ttl_seconds', 300))) {
+            throw DomainException::of(ErrorCode::LocationStale, [
+                'hint' => __('Turn on your location so TastyLife can see you are at :place.', ['place' => $target['place']]),
+            ]);
+        }
+
+        $metres = 1000 * self::kilometres((float) $here->lat, (float) $here->lng, (float) $target['lat'], (float) $target['lng']);
+        $radius = (int) config('dispatch.stage_check_radius_m', 750);
+
+        if ($metres > $radius) {
+            throw DomainException::of(ErrorCode::InvalidStageTransition, [
+                'hint' => __('You look :distance km from :place. Get closer, then try again.', [
+                    'distance' => number_format($metres / 1000, 1),
+                    'place' => $target['place'],
+                ]),
+                'distance_m' => (int) round($metres),
+                'allowed_m' => $radius,
+            ]);
+        }
+    }
+
+    private static function kilometres(float $lat1, float $lng1, float $lat2, float $lng2): float
+    {
+        $rad = M_PI / 180;
+        $a = sin(($lat2 - $lat1) * $rad / 2) ** 2
+            + cos($lat1 * $rad) * cos($lat2 * $rad) * sin(($lng2 - $lng1) * $rad / 2) ** 2;
+
+        return 6371.0 * 2 * atan2(sqrt($a), sqrt(1 - $a));
     }
 
     /**
@@ -151,6 +218,14 @@ final class DeliveryStateMachine
 
             $delivery->driver?->forceFill(['idle_since' => now()])->save();
 
+            // The order goes with it: a cancelled delivery used to leave the
+            // order stuck at dispatched or picked up for ever (audit G-133).
+            $order = Order::query()->find($delivery->order_id);
+
+            if ($order !== null && $order->status->canTransitionTo(OrderStatus::Cancelled)) {
+                $this->orders->transition($order, OrderStatus::Cancelled, $actor, $reason);
+            }
+
             // Written inside the transaction, so an un-audited intervention is
             // not representable: if this fails, the cancellation rolls back.
             $this->audit->record(
@@ -181,6 +256,7 @@ final class DeliveryStateMachine
 
         return DB::transaction(function () use ($delivery, $actor, $reason): Delivery {
             $delivery = Delivery::whereKey($delivery->id)->lockForUpdate()->firstOrFail();
+            /** @var DeliveryStage $from */
             $from = $delivery->stage;
             $previousDriver = $delivery->driver;
 
@@ -189,6 +265,22 @@ final class DeliveryStateMachine
                     'from' => $from->value,
                     'to' => DeliveryStage::Reassigned->value,
                     'allowed' => [],
+                ]);
+            }
+
+            /*
+             * Not once the food has left the restaurant (audit NF-035).
+             *
+             * A new driver would be sent to collect food that is already in
+             * the first driver's bag, and the first driver would get nothing
+             * for the trip. Contact the driver, or cancel the order.
+             */
+            if ($from->hasCustomerOrder()) {
+                throw DomainException::of(ErrorCode::InvalidStageTransition, [
+                    'from' => $from->value,
+                    'to' => DeliveryStage::Reassigned->value,
+                    'allowed' => [],
+                    'hint' => __('The driver has already collected the food. Contact the driver, or cancel the order.'),
                 ]);
             }
 
@@ -208,6 +300,11 @@ final class DeliveryStateMachine
             ])->save();
 
             $previousDriver?->forceFill(['idle_since' => now()])->save();
+
+            // Anyone still being asked about the old delivery is released.
+            DispatchOffer::where('delivery_id', $delivery->id)
+                ->where('status', 'offered')
+                ->update(['status' => 'expired', 'responded_at' => now(), 'updated_at' => now()]);
 
             $replacement = Delivery::create([
                 'order_id' => $delivery->order_id,

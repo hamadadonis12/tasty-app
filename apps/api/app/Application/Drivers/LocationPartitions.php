@@ -17,7 +17,7 @@ final class LocationPartitions
 {
     public const RETENTION_DAYS = 30;
 
-    /** @return array{created: array<int, string>, dropped: array<int, string>} */
+    /** @return array{created: array<int, string>, dropped: array<int, string>, purged: int} */
     public function maintain(?Carbon $today = null): array
     {
         $today = ($today ?? Carbon::now('UTC'))->copy()->setTimezone('UTC')->startOfDay();
@@ -48,7 +48,17 @@ final class LocationPartitions
             }
         }
 
-        return ['created' => $created, 'dropped' => $dropped];
+        /*
+         * The catch-all partition holds fixes dated outside every day's
+         * partition. It is never dropped, so its old rows are deleted here
+         * (audit NF-045): otherwise they escaped the 30-day limit for good.
+         */
+        $purged = DB::delete(
+            'delete from driver_location_history_default where recorded_at < ?',
+            [$today->copy()->subDays(self::RETENTION_DAYS)->toDateTimeString()],
+        );
+
+        return ['created' => $created, 'dropped' => $dropped, 'purged' => $purged];
     }
 
     private function name(Carbon $day): string

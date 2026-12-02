@@ -32,9 +32,9 @@ export function Card({
 export function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="rounded-2xl border border-black/10 bg-white p-4">
-      <p className="text-xs uppercase tracking-wide text-black/50">{label}</p>
+      <p className="text-xs uppercase tracking-wide text-black/65">{label}</p>
       <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
-      {hint && <p className="mt-1 text-xs text-black/50">{hint}</p>}
+      {hint && <p className="mt-1 text-xs text-black/65">{hint}</p>}
     </div>
   );
 }
@@ -107,7 +107,7 @@ export function Table({
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[640px] border-collapse text-sm">
-        <thead className="text-left text-xs uppercase tracking-wide text-black/50">{head}</thead>
+        <thead className="text-left text-xs uppercase tracking-wide text-black/65">{head}</thead>
         <tbody className="divide-y divide-black/5">{children}</tbody>
       </table>
     </div>

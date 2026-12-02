@@ -11,6 +11,7 @@ use App\Domain\Shared\Exceptions\DomainException;
 use App\Mail\AccountInvitation;
 use App\Mail\PasswordResetLink;
 use App\Models\User;
+use Illuminate\Auth\Passwords\PasswordBroker;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
@@ -43,10 +44,18 @@ final class PasswordSetup
      */
     public function invite(User $user, ?User $invitedBy = null): bool
     {
-        $token = Password::broker('invites')->createToken($user);
+        if (! self::mailCanDeliver()) {
+            return false;
+        }
+
+        /** @var PasswordBroker $invites */
+        $invites = Password::broker('invites');
+        $token = $invites->createToken($user);
 
         try {
-            Mail::to($user->email)->send(new AccountInvitation(
+            // Queued: a slow mail service must not hold the administrator's
+            // request open (audit NF-013). The link is encrypted on the queue.
+            Mail::to($user->email)->queue(new AccountInvitation(
                 user: $user,
                 link: $this->link($user, $token, 'invite'),
                 invitedBy: $invitedBy?->name,
@@ -81,11 +90,16 @@ final class PasswordSetup
             return;
         }
 
+        /** @var PasswordBroker $broker */
         $broker = Password::broker('users');
 
         // The broker's own throttle: one link per address per minute, so the
         // endpoint cannot be used to flood somebody's inbox.
         if ($broker->getRepository()->recentlyCreatedToken($user)) {
+            return;
+        }
+
+        if (! self::mailCanDeliver()) {
             return;
         }
 
@@ -109,6 +123,27 @@ final class PasswordSetup
     }
 
     /**
+     * Whether an email would reach anyone (audit G-5).
+     *
+     * On a live server with no mail service set up, the "log" mailer wrote the
+     * whole email - live password link included - into the log, where anyone
+     * reading logs could take over an owner or admin account. There, nothing
+     * is written and the caller is told the email did not go.
+     */
+    public static function mailCanDeliver(): bool
+    {
+        $mailer = (string) config('mail.default');
+
+        if (app()->environment('production') && in_array($mailer, ['log', 'array'], true)) {
+            Log::warning('Account emails are not sent: no mail service is set up (MAIL_MAILER).');
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
      * Set a password from a link, whichever kind of link it was.
      *
      * Every existing session ends: if the reset was needed because somebody
@@ -122,9 +157,14 @@ final class PasswordSetup
             throw $this->invalidLink();
         }
 
+        /** @var PasswordBroker $invites */
+        $invites = Password::broker('invites');
+        /** @var PasswordBroker $resets */
+        $resets = Password::broker('users');
+
         $kind = match (true) {
-            Password::broker('invites')->tokenExists($user, $token) => 'invites',
-            Password::broker('users')->tokenExists($user, $token) => 'users',
+            $invites->tokenExists($user, $token) => 'invites',
+            $resets->tokenExists($user, $token) => 'users',
             default => null,
         };
 
@@ -132,14 +172,14 @@ final class PasswordSetup
             throw $this->invalidLink();
         }
 
-        DB::transaction(function () use ($user, $password, $kind): void {
+        DB::transaction(function () use ($user, $password, $kind, $invites, $resets): void {
             $user->forceFill(['password' => Hash::make($password)])->save();
             $user->tokens()->delete();
 
             // Single use, and both kinds at once: setting a password through
             // an invitation also retires any reset link sent meanwhile.
-            Password::broker('invites')->deleteToken($user);
-            Password::broker('users')->deleteToken($user);
+            $invites->deleteToken($user);
+            $resets->deleteToken($user);
 
             $this->audit->record(
                 action: $kind === 'invites' ? 'auth.invitation.accepted' : 'auth.password.reset',

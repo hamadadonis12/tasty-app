@@ -52,6 +52,21 @@ final class MonitorHealth extends Command
             $alerts['failed_jobs'] = sprintf('%d queued job(s) failed in the last %d minutes.', $signals['failed_jobs'], $signals['window_minutes']);
         }
 
+        // A backup that silently stopped is found out here, not on the day
+        // it is needed (audit NF-071).
+        $backup = $this->backupProblem();
+
+        if ($backup !== null) {
+            $alerts['backup'] = $backup;
+        }
+
+        // The worker stopped handling jobs (audit NF-069).
+        $workerBeat = Cache::get('ops:heartbeat:worker');
+
+        if (is_int($workerBeat) && $workerBeat < now()->getTimestamp() - 600) {
+            $alerts['worker'] = 'The queue worker has not handled a job for over 10 minutes. Dispatch, SMS and push are not going out.';
+        }
+
         foreach ($alerts as $name => $message) {
             $this->raise($name, $message, $signals);
         }
@@ -59,6 +74,35 @@ final class MonitorHealth extends Command
         $this->line($alerts === [] ? 'All clear.' : count($alerts).' alert(s) raised.');
 
         return self::SUCCESS;
+    }
+
+    private function backupProblem(): ?string
+    {
+        $path = (string) config('monitoring.backups_path');
+
+        if ($path === '' || ! is_dir($path)) {
+            return null;
+        }
+
+        if (is_file($path.'/LAST_FAILURE')) {
+            return 'The last backup failed: '.trim((string) file_get_contents($path.'/LAST_FAILURE'));
+        }
+
+        $newest = 0;
+
+        foreach (glob($path.'/tastylife-*.dump') ?: [] as $file) {
+            $newest = max($newest, (int) filemtime($file));
+        }
+
+        $maxAge = (int) config('monitoring.alerts.backup_max_age_hours');
+
+        if ($newest < now()->subHours($maxAge)->getTimestamp()) {
+            return $newest === 0
+                ? 'There is no database backup on the server.'
+                : sprintf('The newest database backup is more than %d hours old.', $maxAge);
+        }
+
+        return null;
     }
 
     /** @param  array<string, mixed>  $signals */

@@ -24,10 +24,12 @@ use Illuminate\Validation\Rule;
  */
 final class DeviceController extends Controller
 {
+    private const MAX_DEVICES = 10;
+
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'token' => ['required', 'string', 'max:4096'],
+            'token' => ['required', 'string', 'max:512'],
             'platform' => ['required', Rule::in(['ios', 'android', 'web'])],
             'app' => ['required', Rule::in(['customer', 'driver'])],
         ]);
@@ -48,12 +50,24 @@ final class DeviceController extends Controller
             'last_seen_at' => now(),
         ]);
 
+        /*
+         * At most ten phones per account (audit NF-059): the oldest seen are
+         * let go. One account could otherwise register any number of tokens.
+         * Real push tokens are far under 512 characters; longer ones used to
+         * break the database index and give a server error.
+         */
+        $keep = DeviceToken::where('user_id', $user->id)
+            ->orderByDesc('last_seen_at')->orderByDesc('id')
+            ->limit(self::MAX_DEVICES)->pluck('id');
+
+        DeviceToken::where('user_id', $user->id)->whereNotIn('id', $keep)->delete();
+
         return ApiResponse::data(['registered' => true], status: 201);
     }
 
     public function destroy(Request $request): JsonResponse
     {
-        $validated = $request->validate(['token' => ['required', 'string', 'max:4096']]);
+        $validated = $request->validate(['token' => ['required', 'string', 'max:512']]);
 
         // Only the caller's own: unregistering someone else's phone would be a
         // way to silence their notifications.

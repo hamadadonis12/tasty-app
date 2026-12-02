@@ -2,8 +2,9 @@
 
 import { useActionState } from "react";
 
-import { cancelDelivery, reassignDelivery, type ActionResult } from "@/lib/actions";
+import { cancelDelivery, reassignDelivery, unlockHandover, type ActionResult } from "@/lib/actions";
 import { Card, ErrorPanel } from "./ui";
+import { ConfirmSubmit } from "@/components/confirm-submit";
 import { useT } from "@/components/i18n-provider";
 
 /**
@@ -14,10 +15,20 @@ import { useT } from "@/components/i18n-provider";
  * a rider's evening and a customer waiting for dinner, so the form asks for
  * the reason before it will submit at all.
  */
-export function DeliveryControls({ deliveryId }: { deliveryId: string }) {
+export function DeliveryControls({ deliveryId, handoverLocked = false }: { deliveryId: string; handoverLocked?: boolean }) {
   const t = useT();
   return (
     <div className="grid gap-4 md:grid-cols-2">
+      {handoverLocked && (
+        <Intervention
+          title={t("delivery.unlockTitle")}
+          explanation={t("delivery.unlockExplain")}
+          verb={t("delivery.unlockVerb")}
+          action={unlockHandover}
+          deliveryId={deliveryId}
+          destructive={false}
+        />
+      )}
       <Intervention
         title={t("src_c_delivery_controls.reassign")}
         explanation={t("src_c_delivery_controls.takes_the_delivery_off_this_driver_and_o")}
@@ -84,15 +95,14 @@ function Intervention({
           </p>
         )}
 
-        <button
-          type="submit"
-          disabled={pending}
+        <ConfirmSubmit
+          label={verb}
+          pendingLabel={t("src_c_delivery_controls.working")}
+          pending={pending}
           className={`w-full rounded-xl px-4 py-2 text-sm font-semibold disabled:opacity-60 ${
             destructive ? "bg-red-700 text-white" : "border border-black/20"
           }`}
-        >
-          {pending ? t("src_c_delivery_controls.working") : verb}
-        </button>
+        />
       </form>
     </Card>
   );

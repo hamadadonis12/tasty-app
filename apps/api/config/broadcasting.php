@@ -42,7 +42,12 @@ return [
                 'useTLS' => env('REVERB_SCHEME', 'https') === 'https',
             ],
             'client_options' => [
-                // Guzzle client options: https://docs.guzzlephp.org/en/stable/request-options.html
+                // Short limits (audit NF-042). Events go out during the user's
+                // request; with no limit a hung WebSocket server hung every
+                // stage change and every accept with it. A missed push is
+                // harmless: the event is stored and the apps also poll.
+                'timeout' => (float) env('REVERB_TIMEOUT_SECONDS', 2),
+                'connect_timeout' => (float) env('REVERB_CONNECT_TIMEOUT_SECONDS', 1),
             ],
         ],
 

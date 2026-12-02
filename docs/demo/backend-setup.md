@@ -97,8 +97,8 @@ with a known shared password.
 
 ## Demo accounts
 
-Password for all of them: `DEMO_PASSWORD` in `.env`, default
-`tastylife-demo-only`.
+Password for all of them: `DEMO_PASSWORD` in `.env` (the local
+`.env.example` sets `tastylife-demo-only`; the code has no default).
 
 | Who | Sign in with |
 |---|---|

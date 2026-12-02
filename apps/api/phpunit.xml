@@ -30,6 +30,9 @@
         <ini name="memory_limit" value="512M"/>
 
         <env name="APP_ENV" value="testing"/>
+        <!-- Most tests walk a delivery through its stages without moving the
+             driver; the proximity rule has its own test (audit G-150). -->
+        <env name="DISPATCH_STAGE_LOCATION_CHECK" value="false"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>

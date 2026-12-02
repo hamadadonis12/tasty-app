@@ -18,6 +18,11 @@ x-api-env: &api-env
   APP_NAME: TastyLife
   APP_ENV: production
   APP_DEBUG: "false"
+  # Which release is running (audit NF-072); set by deploy/release.sh.
+  APP_VERSION: ${IMAGE_TAG:-unknown}
+  # Daily files kept 30 days, plus the container output (audit NF-067).
+  LOG_STACK: daily,stderr
+  LOG_DAILY_DAYS: "30"
   APP_KEY: ${APP_KEY:?Set APP_KEY}
   APP_URL: https://${API_HOST}
   APP_TIMEZONE: UTC
@@ -27,8 +32,10 @@ x-api-env: &api-env
   DB_HOST: postgres
   DB_PORT: 5432
   DB_DATABASE: tastylife
-  DB_USERNAME: tastylife
-  DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+  # A limited account that owns no table, so it cannot switch off the audit
+  # log's protection (audits G-70, N-02). Created by the migrate step.
+  DB_USERNAME: tastylife_app
+  DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD (deploy/release.sh creates one)}
   DB_TIMEZONE: UTC
   REDIS_CLIENT: predis
   REDIS_HOST: redis
@@ -40,7 +47,10 @@ x-api-env: &api-env
   FILESYSTEM_DISK: public
   MENU_IMAGE_DISK: public
   H3_LIBRARY_PATH: /usr/local/lib/libh3.so
-  TRUSTED_PROXIES: "*"
+  # Caddy and the two portals, on the private Docker network - never "*",
+  # which let any client choose the address rate limits and the audit log
+  # see (audit N-11). The portals forward the visitor's address (G-162).
+  TRUSTED_PROXIES: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
   OWNER_PORTAL_URL: https://${RESTAURANT_HOST}
   ADMIN_PORTAL_URL: https://${ADMIN_HOST}
   FRONTEND_OWNER_URL: https://${RESTAURANT_HOST}
@@ -53,20 +63,46 @@ x-api-env: &api-env
   REVERB_HOST: reverb
   REVERB_PORT: 8085
   REVERB_SCHEME: http
-  DEMO_PASSWORD: ${DEMO_PASSWORD:?Set DEMO_PASSWORD}
   DEMO_ENDPOINTS_ENABLED: "false"
-  # Any 6-digit sign-in code works while no SMS provider is connected.
-  OTP_DEMO_ACCEPT_ANY_CODE: ${OTP_DEMO_ACCEPT_ANY_CODE:-false}
+  # Invitations and password resets (audit G-5). Until a mail service is
+  # set, these emails are not sent at all - never written to the log.
+  MAIL_MAILER: ${MAIL_MAILER:-log}
+  MAIL_SCHEME: ${MAIL_SCHEME:-}
+  MAIL_HOST: ${MAIL_HOST:-}
+  MAIL_PORT: ${MAIL_PORT:-587}
+  MAIL_USERNAME: ${MAIL_USERNAME:-}
+  MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+  MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-no-reply@tastylife.cd}
+  MAIL_FROM_NAME: TastyLife
+  # Provider settings reach the containers (audit N-03). Each stays off until
+  # its value is set in deploy/.env; nothing here needs changing.
+  SENTRY_LARAVEL_DSN: ${SENTRY_LARAVEL_DSN:-}
+  SENTRY_ENVIRONMENT: production
+  SMS_DRIVER: ${SMS_DRIVER:-log}
+  AFRICASTALKING_USERNAME: ${AFRICASTALKING_USERNAME:-}
+  AFRICASTALKING_API_KEY: ${AFRICASTALKING_API_KEY:-}
+  AFRICASTALKING_SENDER_ID: ${AFRICASTALKING_SENDER_ID:-}
+  AFRICASTALKING_SANDBOX: ${AFRICASTALKING_SANDBOX:-false}
+  FCM_CREDENTIALS: ${FCM_CREDENTIALS:-}
+  FEATURE_PUSH_NOTIFICATIONS_PERCENT: ${FEATURE_PUSH_NOTIFICATIONS_PERCENT:-100}
+  LOG_SLACK_WEBHOOK_URL: ${LOG_SLACK_WEBHOOK_URL:-}
+  METRICS_TOKEN: ${METRICS_TOKEN:-}
+  PAYMENT_GATEWAY: ${PAYMENT_GATEWAY:-}
   # How long a driver has to accept an offer before it moves on.
   DISPATCH_OFFER_TTL_SECONDS: ${DISPATCH_OFFER_TTL_SECONDS:-120}
   SKIP_DISPATCH_CHECK: "false"
 
 x-api: &api
-  image: tastylife-api:prod
+  image: tastylife-api:${IMAGE_TAG:-prod}
   logging: *logging
   environment: *api-env
   volumes:
     - api-storage:/app/storage/app
+    # Application logs survive a redeploy (audit NF-067).
+    - api-logs:/app/storage/logs
+    # Read-only view of the backups, so ops:monitor can say when the last
+    # one is missing or failed (audit NF-071).
+    - /var/backups/tastylife:/backups:ro
   restart: unless-stopped
   depends_on:
     migrate:
@@ -110,13 +146,17 @@ services:
     build:
       context: ../apps/api
       target: app
-    image: tastylife-api:prod
+    image: tastylife-api:${IMAGE_TAG:-prod}
     environment:
       <<: *api-env
       SKIP_DISPATCH_CHECK: "true"
+      # Schema changes need the owner; it then sets up the app's account.
+      DB_USERNAME: tastylife
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
     volumes:
       - api-storage:/app/storage/app
-    command: ["sh", "-c", "php artisan migrate --force && php artisan db:seed --force"]
+    command: ["sh", "-c", "php artisan migrate --force && php artisan db:seed --force && php artisan db:app-role"]
     restart: "no"
     depends_on:
       postgres:
@@ -139,7 +179,7 @@ services:
     build:
       context: ../apps/api
       target: web
-    image: tastylife-api-web:prod
+    image: tastylife-api-web:${IMAGE_TAG:-prod}
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/v1/health/live"]
@@ -153,10 +193,23 @@ services:
   worker:
     <<: *api
     command: ["php", "artisan", "queue:work", "--sleep=1", "--tries=25", "--max-time=3600"]
+    # Handled a heartbeat job in the last 5 minutes (audit NF-069).
+    healthcheck:
+      test: ["CMD", "php", "artisan", "ops:service-check", "worker"]
+      interval: 60s
+      timeout: 20s
+      retries: 3
+      start_period: 180s
 
   scheduler:
     <<: *api
     command: ["php", "artisan", "schedule:work"]
+    healthcheck:
+      test: ["CMD", "php", "artisan", "ops:service-check", "scheduler"]
+      interval: 60s
+      timeout: 20s
+      retries: 3
+      start_period: 180s
 
   reverb:
     <<: *api
@@ -164,6 +217,12 @@ services:
       <<: *api-env
       SKIP_DISPATCH_CHECK: "true"
     command: ["php", "artisan", "reverb:start", "--host=0.0.0.0", "--port=8085"]
+    healthcheck:
+      test: ["CMD", "php", "artisan", "ops:service-check", "reverb", "--port=8085"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
 
   owner:
     logging: *logging
@@ -172,10 +231,17 @@ services:
       dockerfile: deploy/portal.Dockerfile
       args:
         APP: owner
-    image: tastylife-restaurant-portal:prod
+    image: tastylife-restaurant-portal:${IMAGE_TAG:-prod}
     environment:
       TASTYLIFE_API_URL: http://web:8080/api/v1
     restart: unless-stopped
+    # The portal answers its sign-in page (audits NF-148, NF-069).
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
     depends_on:
       web:
         condition: service_healthy
@@ -187,10 +253,17 @@ services:
       dockerfile: deploy/portal.Dockerfile
       args:
         APP: admin
-    image: tastylife-admin:prod
+    image: tastylife-admin:${IMAGE_TAG:-prod}
     environment:
       TASTYLIFE_API_URL: http://web:8080/api/v1
     restart: unless-stopped
+    # The portal answers its sign-in page (audits NF-148, NF-069).
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
     depends_on:
       web:
         condition: service_healthy
@@ -204,6 +277,9 @@ services:
       - "443:443/udp"
     environment:
       ADMIN_HOST: ${ADMIN_HOST:?Set ADMIN_HOST}
+      # Who may open the admin console (audit NF-140). Open to all only
+      # until set; release.sh warns while it is.
+      ADMIN_ALLOWED_IPS: ${ADMIN_ALLOWED_IPS:-0.0.0.0/0 ::/0}
       RESTAURANT_HOST: ${RESTAURANT_HOST:?Set RESTAURANT_HOST}
       API_HOST: ${API_HOST:?Set API_HOST}
     volumes:
@@ -221,5 +297,6 @@ volumes:
   postgres-data:
   redis-data:
   api-storage:
+  api-logs:
   caddy-data:
   caddy-config:

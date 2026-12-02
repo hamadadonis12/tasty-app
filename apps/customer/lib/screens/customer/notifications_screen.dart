@@ -1,6 +1,7 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
+import '../../features/session/customer_services.dart';
 import '../../state/cart_controller.dart';
 import '../../l10n/tr.dart';
 
@@ -20,8 +21,55 @@ class NotificationsScreen extends StatefulWidget {
 class _NotificationsScreenState extends State<NotificationsScreen> {
   final Set<String> _readIds = <String>{};
 
+  /// The account's inbox, from the server (audit G-112). Null for a guest,
+  /// and before it has loaded.
+  List<NotificationEvent>? _remote;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final session = CustomerServices.instance.session;
+    if (!session.isAuthenticated) return;
+
+    final result = await session.notifications();
+    final items = result.valueOrNull;
+    if (!mounted || items == null) return;
+
+    setState(() {
+      _remote = [
+        for (final n in items)
+          NotificationEvent(
+            id: n.id,
+            title: n.title,
+            subtitle: n.body,
+            iconCodePoint: Icons.receipt_long.codePoint,
+            iconFontFamily: Icons.receipt_long.fontFamily,
+            timestamp: n.createdAt,
+          ),
+      ];
+      _readIds.addAll(items.where((n) => n.read).map((n) => n.id));
+    });
+  }
+
+  List<NotificationEvent> get _all => _remote ?? CartController.instance.notifications;
+
+  void _markRead(String id) {
+    setState(() => _readIds.add(id));
+    if (_remote != null) {
+      CustomerServices.instance.session.markNotificationsRead(id: id);
+    }
+  }
+
   void _markAllRead(List<String> ids) {
     setState(() => _readIds.addAll(ids));
+    // Saved, so they stay read next time (audit G-112).
+    if (_remote != null) {
+      CustomerServices.instance.session.markNotificationsRead();
+    }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(tr('All notifications marked as read')),
@@ -48,12 +96,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           ListenableBuilder(
             listenable: CartController.instance,
             builder: (ctx, _) {
-              if (CartController.instance.notifications.isEmpty) {
+              if (_all.isEmpty) {
                 return const SizedBox.shrink();
               }
-              void markAll() => _markAllRead(
-                CartController.instance.notifications.map((e) => e.id).toList(),
-              );
+              void markAll() => _markAllRead(_all.map((e) => e.id).toList());
               // At large text scales the back button, title and a text action
               // cannot share a 320px bar. Collapse the action to its icon —
               // still reachable, still labelled for screen readers.
@@ -81,7 +127,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       body: ListenableBuilder(
         listenable: CartController.instance,
         builder: (context, _) {
-          final all = CartController.instance.notifications;
+          final all = _all;
           if (all.isEmpty) {
             return ListView(
               padding: const EdgeInsets.all(TastySpacing.marginPage),
@@ -135,7 +181,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     child: _Item(
                       event: n,
                       unread: !_readIds.contains(n.id),
-                      onTap: () => setState(() => _readIds.add(n.id)),
+                      onTap: () => _markRead(n.id),
                     ),
                   ),
               if (weekItems.isNotEmpty) ...[
@@ -146,7 +192,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     child: _Item(
                       event: n,
                       unread: !_readIds.contains(n.id),
-                      onTap: () => setState(() => _readIds.add(n.id)),
+                      onTap: () => _markRead(n.id),
                     ),
                   ),
               ],
@@ -158,7 +204,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     child: _Item(
                       event: n,
                       unread: !_readIds.contains(n.id),
-                      onTap: () => setState(() => _readIds.add(n.id)),
+                      onTap: () => _markRead(n.id),
                     ),
                   ),
               ],

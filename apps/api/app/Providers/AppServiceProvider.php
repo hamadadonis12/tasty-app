@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Application\Customers\CatalogueCache;
+use App\Application\Customers\OtpService;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Payments\PaymentGateway;
 use App\Domain\Providers\H3Index;
@@ -49,10 +50,17 @@ use Dedoc\Scramble\Support\Generator\SecurityScheme;
 use Dedoc\Scramble\Support\Generator\Types\StringType;
 use Dedoc\Scramble\Support\RouteInfo;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Validation\UncompromisedVerifier;
+use Illuminate\Database\Events\ConnectionEstablished;
+use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\NotPwnedVerifier;
+use Illuminate\Validation\Rules\Password;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -164,7 +172,7 @@ class AppServiceProvider extends ServiceProvider
             // Demo sign-in (config/otp.php) has no way to deliver a code and
             // does not need one; it is the one other place a code may go
             // unsent without that being a fault.
-            if (app()->environment(['local', 'testing']) || config('otp.demo_accept_any_code')) {
+            if (app()->environment(['local', 'testing']) || OtpService::demoModeAllowed()) {
                 return new LoggingSmsSender;
             }
 
@@ -174,9 +182,67 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // migrate:fresh, migrate:reset and db:wipe refuse to run on a
+        // production server, even with --force: each drops every table.
+        DB::prohibitDestructiveCommands($this->app->isProduction());
+
+        $this->limitQueryTime();
+        $this->configurePasswordRules();
         $this->invalidateCatalogueOnChange();
         $this->configureRateLimiting();
         $this->configureApiDocumentation();
+    }
+
+    /**
+     * Time limits on every database session (audit NF-053).
+     *
+     * With none, one slow report or a migration waiting on a lock could hold
+     * connections and freeze checkout and dispatch for everyone. Web requests
+     * get a short limit, workers and commands a longer one, and migrations no
+     * statement limit (an index build may be long) but a short wait for locks,
+     * so a release fails fast instead of queueing every request behind it.
+     */
+    private function limitQueryTime(): void
+    {
+        Event::listen(ConnectionEstablished::class, function (ConnectionEstablished $event): void {
+            if ($event->connection->getDriverName() !== 'pgsql') {
+                return;
+            }
+
+            $command = (string) ($_SERVER['argv'][1] ?? '');
+            $migrating = $this->app->runningInConsole() && str_starts_with($command, 'migrate');
+
+            [$statement, $lock] = match (true) {
+                $migrating => [0, (int) config('database.limits.migration_lock_ms', 10000)],
+                $this->app->runningInConsole() => [(int) config('database.limits.worker_statement_ms', 300000), (int) config('database.limits.lock_ms', 5000)],
+                default => [(int) config('database.limits.web_statement_ms', 15000), (int) config('database.limits.lock_ms', 5000)],
+            };
+
+            $event->connection->statement("set statement_timeout = {$statement}");
+            $event->connection->statement("set lock_timeout = {$lock}");
+        });
+    }
+
+    /**
+     * One password rule for every account that has a password (audit NF-017).
+     *
+     * Drivers needed 10 characters of any kind and staff 10 with letters and
+     * numbers. Now everyone needs 12 with letters and numbers, and on a live
+     * server the password is also checked against the public list of leaked
+     * passwords (only the first five characters of its fingerprint leave the
+     * server; if that service cannot be reached the check is skipped).
+     */
+    private function configurePasswordRules(): void
+    {
+        // Three seconds, not the default thirty: a slow outside service must
+        // not hold a sign-up or reset open.
+        $this->app->singleton(UncompromisedVerifier::class, fn ($app): NotPwnedVerifier => new NotPwnedVerifier($app->make(HttpFactory::class), 3));
+
+        Password::defaults(function (): Password {
+            $rule = Password::min(12)->letters()->numbers()->max(128);
+
+            return $this->app->isProduction() ? $rule->uncompromised() : $rule;
+        });
     }
 
     /**
@@ -188,7 +254,10 @@ class AppServiceProvider extends ServiceProvider
      */
     private function invalidateCatalogueOnChange(): void
     {
-        $bump = fn () => app(CatalogueCache::class)->bump();
+        // After the save is final (audit NF-029). Clearing the cache inside an
+        // open transaction let a request in between store the old menu again
+        // for five minutes. Outside a transaction this runs at once.
+        $bump = fn () => DB::afterCommit(fn () => app(CatalogueCache::class)->bump());
 
         foreach ([
             Restaurant::class,
@@ -275,6 +344,29 @@ class AppServiceProvider extends ServiceProvider
                 if (! collect($middleware)->contains('auth:sanctum')) {
                     $operation->addSecurity([]);
                 }
+
+                /*
+                 * The refusals every route can give, listed in the document
+                 * (audit G-161), each only where it can actually happen.
+                 */
+                $has = fn (int $code): bool => collect($operation->responses ?? [])
+                    ->contains(fn ($r): bool => (int) ($r->code ?? 0) === $code);
+                $add = function (int $code, string $text) use ($operation, $has): void {
+                    if (! $has($code)) {
+                        $operation->addResponse(OpenApiResponse::make($code)->description($text));
+                    }
+                };
+
+                if (collect($middleware)->contains('auth:sanctum')) {
+                    $add(401, 'UNAUTHENTICATED or SESSION_EXPIRED - sign in again.');
+                    $add(403, 'FORBIDDEN - this account may not do this.');
+                }
+                if (str_contains($info->route->uri, '{')) {
+                    $add(404, 'NOT_FOUND - nothing with that id, or not yours.');
+                }
+                if (collect($middleware)->contains(fn ($m): bool => is_string($m) && str_starts_with($m, 'throttle'))) {
+                    $add(429, 'RATE_LIMITED - too many requests; wait for the Retry-After header.');
+                }
             });
     }
 
@@ -286,8 +378,12 @@ class AppServiceProvider extends ServiceProvider
          * own account by submitting bad passwords for their phone number.
          */
         RateLimiter::for('login', fn (Request $request) => [
-            Limit::perMinute(5)->by($request->input('identifier').'|'.$request->ip()),
+            Limit::perMinute(5)->by(self::text($request, 'identifier').'|'.$request->ip()),
             Limit::perMinute(20)->by($request->ip()),
+            // Per account across every address, so guessing spread over many
+            // addresses is still slowed down (audit G-144). Generous enough
+            // that a person mistyping is never affected.
+            Limit::perHour(50)->by('login-account:'.mb_strtolower(trim(self::text($request, 'identifier')))),
         ]);
 
         /*
@@ -302,9 +398,20 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(3)->by('phone:'.self::phoneKey($request)),
             Limit::perMinute(10)->by('ip:'.$request->ip()),
 
-            // The bill's guard. A script that stays under the per-minute
-            // limits all day still pays for every message it triggers.
-            Limit::perDay((int) config('otp.daily_per_phone'))->by('phone-day:'.self::phoneKey($request)),
+            /*
+             * The bill's guard. A script that stays under the per-minute
+             * limits all day still pays for every message it triggers.
+             *
+             * Per number *and address*, and per kind of code (audit NF-001).
+             * Keyed on the number alone, about ten requests from anyone used
+             * up the real person's allowance for the day, across sign-in,
+             * sign-up and driver sign-up at once. A wider per-number ceiling
+             * still caps the bill from a script hopping addresses.
+             */
+            Limit::perDay((int) config('otp.daily_per_phone'))
+                ->by('phone-day:'.self::phoneKey($request).'|'.$request->ip().'|'.$request->path()),
+            Limit::perDay((int) config('otp.daily_per_phone_all_addresses'))
+                ->by('phone-day-all:'.self::phoneKey($request).'|'.$request->path()),
             Limit::perDay((int) config('otp.daily_per_ip'))->by('ip-day:'.$request->ip()),
         ]);
 
@@ -341,7 +448,7 @@ class AppServiceProvider extends ServiceProvider
          * second stops one host guessing reset tokens across many accounts.
          */
         RateLimiter::for('password', fn (Request $request) => [
-            Limit::perMinute(5)->by('email:'.mb_strtolower((string) $request->input('email'))),
+            Limit::perMinute(5)->by('email:'.mb_strtolower(self::text($request, 'email'))),
             Limit::perMinute(20)->by('ip:'.$request->ip()),
         ]);
 
@@ -374,7 +481,7 @@ class AppServiceProvider extends ServiceProvider
          * runs a menu query and an H3 lookup per call.
          */
         RateLimiter::for('cart', fn (Request $request) => Limit::perMinute(60)
-            ->by($request->user()?->id ?: $request->ip()));
+            ->by(self::who($request)));
 
         /*
          * Asking for a handover code.
@@ -390,7 +497,27 @@ class AppServiceProvider extends ServiceProvider
         // Every API request, per account or per IP for guests. Configurable so
         // a staging target can be load-tested from one machine.
         RateLimiter::for('api', fn (Request $request) => Limit::perMinute((int) config('services.rate_limits.api_per_minute'))
-            ->by($request->user()?->id ?: $request->ip()));
+            ->by(self::who($request)));
+    }
+
+    /**
+     * Who a limit counts against: the account when the request carries a
+     * valid token, otherwise the network address (audit NF-012).
+     *
+     * These limits run before the route resolves its user, so a signed-in
+     * customer on a guest route was counted by address. In Kinshasa many
+     * customers share one carrier address, and so shared one limit and got
+     * "too many requests" at checkout. The token is read here instead.
+     */
+    private static function who(Request $request): string
+    {
+        $user = $request->user();
+
+        if ($user === null && $request->bearerToken() !== null) {
+            $user = auth('sanctum')->user();
+        }
+
+        return $user !== null ? 'user:'.$user->getAuthIdentifier() : 'ip:'.$request->ip();
     }
 
     /**
@@ -404,12 +531,25 @@ class AppServiceProvider extends ServiceProvider
      */
     private static function phoneKey(Request $request): string
     {
-        $raw = (string) $request->input('phone', '');
+        $raw = self::text($request, 'phone');
 
         try {
             return PhoneNumber::parse($raw)->e164;
         } catch (\Throwable) {
             return 'raw:'.$raw;
         }
+    }
+
+    /**
+     * A request value used as a rate-limit key, as text.
+     *
+     * Sending a field as a list instead of text used to crash the request
+     * with a server error before validation could answer (audit G-167).
+     */
+    private static function text(Request $request, string $key): string
+    {
+        $value = $request->input($key);
+
+        return is_string($value) || is_int($value) ? (string) $value : '';
     }
 }
