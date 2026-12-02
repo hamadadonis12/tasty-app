@@ -69,6 +69,22 @@ void main() {
       expect(item.priceCentimes, 850000);
     });
 
+    test("the restaurant's own photo is shown when it uploaded one (CA-22)", () {
+      const uploaded = MenuItemDto(
+        id: 'item-new',
+        name: 'Fresh dish',
+        priceCentimes: 500000,
+        available: true,
+        modifierGroups: [],
+        assetKey: 'bl-cheese-burger-ek',
+        imageUrl: 'https://cdn.tastylife.test/menu-items/x.jpg',
+      );
+
+      final item = CatalogueAssembler.menuItem(uploaded, 'Burgers', 'burger-lab');
+
+      expect(item.image, 'https://cdn.tastylife.test/menu-items/x.jpg');
+    });
+
     test('modifier options keep their backend ids', () {
       final item = CatalogueAssembler.menuItem(FakeBackend.burger, 'Burgers', 'burger-lab');
 

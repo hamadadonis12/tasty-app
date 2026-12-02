@@ -110,8 +110,13 @@ final class DriverEligibility
     {
         $zone = $branch->deliveryZone;
 
-        if ($zone === null || ! $zone->active) {
+        if ($zone === null) {
             return true;
+        }
+
+        // A switched-off zone is not "anywhere" (audit G-141).
+        if (! $zone->active) {
+            return false;
         }
 
         $cell = $driver->currentLocation?->h3_cell;

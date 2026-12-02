@@ -60,6 +60,20 @@ void main() {
     expect(find.byType(GoogleMap), findsOneWidget);
   });
 
+  testWidgets('with nothing to show yet it waits instead of opening on 0,0 (CA-35)',
+      (tester) async {
+    installFakeBackend(FakeBackend());
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: CustomerMap(markers: [], configuredOverride: true)),
+      ),
+    );
+
+    expect(find.byKey(const Key('map-waiting')), findsOneWidget);
+    expect(find.byType(GoogleMap), findsNothing);
+  });
+
   testWidgets('the real map is given the backend markers and no route',
       (tester) async {
     installFakeBackend(FakeBackend());

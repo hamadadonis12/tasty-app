@@ -3,11 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
     show LiquidGlassWidgets;
 
+import 'api/app_config.dart';
 import 'features/session/customer_services.dart';
 import 'features/session/customer_session.dart';
 import 'services/live_order_notification.dart';
 import 'l10n/tr.dart';
 import 'state/app_state.dart';
+import 'state/basket_store.dart';
+import 'state/cart_controller.dart';
 import 'screens/customer/home_shell.dart';
 import 'features/tracking/live_tracking_screen.dart';
 import 'screens/customer/splash_screen_1.dart';
@@ -23,11 +26,18 @@ import 'screens/customer/splash_screen_1.dart';
 /// The standalone gallery lives at `lib/gallery_app.dart`.
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final problem = AppConfig.releaseProblem(AppConfig.fromEnvironment().apiBaseUrl);
+  if (problem != null) {
+    runApp(MaterialApp(home: Scaffold(body: Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(problem))))));
+    return;
+  }
   // Pre-warm the Liquid Glass shaders so the first glass surface renders
   // without a white flash.
   await LiquidGlassWidgets.initialize();
   // Before the first frame, so the splash is already in the chosen language.
   await AppState.instance.restoreLanguage();
+  // The basket survives Android closing the app (audit CA-20).
+  await BasketStore().attach(CartController.instance);
   // Lock-screen live order card. Tapping it (or its "Track order" action)
   // opens the tracker. Permission is requested later, at order placement.
   await LiveOrderNotification.instance.init(
@@ -46,6 +56,10 @@ void main() async {
 /// Lets the lock-screen notification tap handler push a route without a
 /// BuildContext of its own.
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
+
+/// Lets a message that is not about any one screen - "your account is
+/// suspended" - be shown wherever the customer is.
+final GlobalKey<ScaffoldMessengerState> rootMessengerKey = GlobalKey<ScaffoldMessengerState>();
 
 /// Bumped by "Reset demo" in Settings. [CustomerBootstrap] is keyed on it, so
 /// a reset replays the launch - splash, session restore, Home - rather than
@@ -66,11 +80,30 @@ class _CustomerAppState extends State<CustomerApp> {
   void initState() {
     super.initState();
     AppState.instance.addListener(_relabelOnLanguageChange);
+    AppState.instance.addListener(_announceSuspension);
+  }
+
+  /// A suspended account used to drop to guest with no word of why, so the
+  /// customer kept trying to sign in (audit NF-096).
+  void _announceSuspension() {
+    final session = AppState.instance.session;
+    if (session == null || !session.takeSuspendedNotice()) return;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      rootMessengerKey.currentState?.showSnackBar(
+        SnackBar(
+          key: const Key('account-suspended-notice'),
+          content: Text(tr('Your account is suspended. Please contact TastyLife support.')),
+          duration: const Duration(seconds: 10),
+        ),
+      );
+    });
   }
 
   @override
   void dispose() {
     AppState.instance.removeListener(_relabelOnLanguageChange);
+    AppState.instance.removeListener(_announceSuspension);
     super.dispose();
   }
 
@@ -104,6 +137,7 @@ class _CustomerAppState extends State<CustomerApp> {
       builder: (context, _) => MaterialApp(
         title: 'TastyLife',
         navigatorKey: rootNavigatorKey,
+        scaffoldMessengerKey: rootMessengerKey,
         debugShowCheckedModeBanner: false,
         theme: TastyTheme.lightTheme,
         darkTheme: TastyTheme.darkTheme,
@@ -165,7 +199,9 @@ class _CustomerBootstrapState extends State<CustomerBootstrap> {
       builder: (context, _) {
         final waiting = !_splashFinished || _session.isStarting;
 
-        final child = waiting
+        final child = _session.updateRequired
+            ? const _UpdateRequired(key: ValueKey('update'))
+            : waiting
             ? SplashScreen1(
                 key: const ValueKey('splash'),
                 onContinue: () {
@@ -182,6 +218,37 @@ class _CustomerBootstrapState extends State<CustomerBootstrap> {
           child: child,
         );
       },
+    );
+  }
+}
+
+/// This version is no longer served (audit G-116).
+class _UpdateRequired extends StatelessWidget {
+  const _UpdateRequired({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Icon(Icons.system_update, size: 56),
+              const SizedBox(height: 16),
+              Text(tr('Please update the app'), textAlign: TextAlign.center, style: text.headlineSmall),
+              const SizedBox(height: 8),
+              Text(
+                tr('This version of TastyLife is no longer supported. Install the latest version from the store to keep ordering.'),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

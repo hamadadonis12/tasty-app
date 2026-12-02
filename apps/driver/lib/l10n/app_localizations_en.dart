@@ -329,4 +329,202 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get language => 'Language';
+
+  @override
+  String get oneDelivery => '1 delivery';
+
+  @override
+  String manyDeliveries(int count) {
+    return '$count deliveries';
+  }
+
+  @override
+  String deliveredEarned(String amount) {
+    return 'Delivered. You earned $amount.';
+  }
+
+  @override
+  String get loadMore => 'Load more';
+
+  @override
+  String get updateRequiredTitle => 'Please update the app';
+
+  @override
+  String get updateRequiredBody => 'This version of TastyLife Driver is no longer supported. Install the latest version from the store to keep working.';
+
+  @override
+  String get callRestaurant => 'Call the restaurant';
+
+  @override
+  String get callCustomer => 'Call the customer';
+
+  @override
+  String get callOperations => 'Call operations';
+
+  @override
+  String get askOperationsForHelp => 'Ask operations for help';
+
+  @override
+  String get helpRequested => 'Operations have been told';
+
+  @override
+  String get handoverStuck => 'Customer cannot show the code?';
+
+  @override
+  String get handoverStuckLocked => 'The code is locked after too many tries. Operations can unlock it.';
+
+  @override
+  String couldNotCall(String number) {
+    return 'This phone cannot place the call. The number is $number.';
+  }
+
+  @override
+  String get cashToCollect => 'Collect in cash';
+
+  @override
+  String get applyToDrive => 'New driver? Apply to drive';
+
+  @override
+  String get fullName => 'Full name';
+
+  @override
+  String get enterYourName => 'Enter your full name.';
+
+  @override
+  String get mobileNumber => 'Mobile number';
+
+  @override
+  String get enterYourPhone => 'Enter your mobile number.';
+
+  @override
+  String get emailOptional => 'Email (optional)';
+
+  @override
+  String get choosePassword => 'Choose a password';
+
+  @override
+  String get passwordRule => 'At least 12 characters, with letters and numbers.';
+
+  @override
+  String get vehicleMoto => 'Motorbike';
+
+  @override
+  String get vehicleBicycle => 'Bicycle';
+
+  @override
+  String get vehicleCar => 'Car';
+
+  @override
+  String get plateOptional => 'Number plate (optional)';
+
+  @override
+  String get vehicleModelOptional => 'Vehicle model (optional)';
+
+  @override
+  String get sendCode => 'Send me a code';
+
+  @override
+  String get codeSentToPhone => 'We sent a code to your phone by text message. Enter it to create your account.';
+
+  @override
+  String get code => 'Code';
+
+  @override
+  String get createAccount => 'Create my account';
+
+  @override
+  String get myDocuments => 'My documents';
+
+  @override
+  String get documentsIntro => 'Send a clear photo of each document. TastyLife checks them before you can go online.';
+
+  @override
+  String get couldNotOpenCamera => 'The camera or photos could not be opened.';
+
+  @override
+  String get documentIdCard => 'Identity card';
+
+  @override
+  String get documentLicence => 'Driving licence';
+
+  @override
+  String get documentPhoto => 'Photo of you';
+
+  @override
+  String get documentInsurance => 'Insurance (optional)';
+
+  @override
+  String get documentApproved => 'Approved';
+
+  @override
+  String get documentRejected => 'Refused - please send it again';
+
+  @override
+  String get documentWaiting => 'Sent - being checked';
+
+  @override
+  String get documentNotSent => 'Not sent yet';
+
+  @override
+  String get takePhoto => 'Take a photo';
+
+  @override
+  String get chooseFromPhotos => 'Choose from photos';
+
+  @override
+  String deliveryCancelled(String reference) {
+    return 'Delivery $reference was cancelled.';
+  }
+
+  @override
+  String deliveryReassigned(String reference) {
+    return 'Delivery $reference was given to another driver.';
+  }
+
+  @override
+  String endedReason(String reason) {
+    return 'Reason: $reason';
+  }
+
+  @override
+  String get endedWithFood => 'You have the food. Keep it safe and call operations for what to do with it.';
+
+  @override
+  String get understood => 'Understood';
+
+  @override
+  String get thisMonth => 'This month';
+
+  @override
+  String get earningsLoadFailed => 'Earnings could not be loaded.';
+
+  @override
+  String get pullToRetry => 'Pull down to try again.';
+
+  @override
+  String get locationNeededToGoOnline => 'Your location is needed to go online. Turn it on, then try again.';
+
+  @override
+  String get openSettings => 'Open settings';
+
+  @override
+  String get forgotPassword => 'Forgot password?';
+
+  @override
+  String get forgotPasswordIntro => 'Enter the phone number you sign in with. We will text you a code.';
+
+  @override
+  String get forgotPasswordCodeSent => 'If this number belongs to a driver, a code is on its way. Enter it and choose a new password.';
+
+  @override
+  String get smsCode => 'Code from the SMS';
+
+  @override
+  String get newPassword => 'New password';
+
+  @override
+  String get setNewPassword => 'Set new password';
+
+  @override
+  String get passwordResetDone => 'Your password is set. Sign in with it now.';
 }

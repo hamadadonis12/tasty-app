@@ -41,8 +41,6 @@ final class EventBus
 
     public const ORDER_CHANGED = 'order.changed';
 
-    public const DRIVER_LOCATION_FRESHNESS_CHANGED = 'driver.location_freshness_changed';
-
     public const PROMOTION_STATE_CHANGED = 'promotion.state_changed';
 
     public const RESTAURANT_AVAILABILITY_CHANGED = 'restaurant.availability_changed';
@@ -124,6 +122,17 @@ final class EventBus
         $this->publish(self::OFFER_TAKEN, [
             'delivery_id' => $delivery->public_id,
         ], [['driver', $loser->id]]);
+    }
+
+    /**
+     * The driver's offer ran out (audit NF-043). Phones used to rely on their
+     * own clock to drop it; one with a wrong clock kept showing it.
+     */
+    public function offerExpired(Driver $driver, Delivery $delivery): void
+    {
+        $this->publish(self::OFFER_EXPIRED, [
+            'delivery_id' => $delivery->public_id,
+        ], [['driver', $driver->id]]);
     }
 
     public function deliveryAssigned(Delivery $delivery): void

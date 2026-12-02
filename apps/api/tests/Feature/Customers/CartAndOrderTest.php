@@ -8,7 +8,9 @@ use App\Application\Customers\CartValidator;
 use App\Application\Customers\LoyaltyLedger;
 use App\Application\Customers\OrderPlacement;
 use App\Application\Menus\AvailabilityService;
+use App\Application\Orders\OrderStateMachine;
 use App\Domain\Menus\Availability;
+use App\Domain\Orders\OrderStatus;
 use App\Domain\Providers\H3Index;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Models\Branch;
@@ -172,6 +174,35 @@ final class CartAndOrderTest extends TestCase
         $this->assertCount(0, $result['lines'][0]['modifiers']);
         $this->assertFalse($result['orderable']);
         $this->assertSame('modifier_unknown', $result['changes'][0]['type']);
+    }
+
+    #[Test]
+    public function the_delivery_fee_has_a_ceiling(): void
+    {
+        config(['orders.delivery_fee_max_centimes' => 200000]);
+
+        $result = $this->cart->validate($this->branch, [$this->line(1)], -4.3667, 15.3667);
+
+        // Audit NF-025: it no longer grows without limit with the distance.
+        $this->assertSame(200000, $result['delivery_fee_centimes']);
+    }
+
+    #[Test]
+    public function a_large_negative_option_never_makes_a_line_negative(): void
+    {
+        $discount = MenuItemModifier::create([
+            'menu_item_modifier_group_id' => $this->cheese->menu_item_modifier_group_id,
+            'name' => 'Mistyped discount',
+            'price_delta_centimes' => -9000000,
+        ]);
+
+        $result = $this->cart->validate($this->branch, [$this->line(2, [$discount->public_id])], ...self::HOME);
+
+        // Audit G-173: floored at zero instead of a negative total (and then
+        // a server error from the database rule).
+        $this->assertSame(0, $result['lines'][0]['unit_price_centimes']);
+        $this->assertSame(0, $result['subtotal_centimes']);
+        $this->assertGreaterThanOrEqual(0, $result['total_centimes']);
     }
 
     #[Test]
@@ -563,6 +594,45 @@ final class CartAndOrderTest extends TestCase
             $order->subtotal_centimes + $order->delivery_fee_centimes,
             $order->total_centimes,
         );
+    }
+
+    #[Test]
+    public function only_the_points_the_capped_discount_uses_are_spent(): void
+    {
+        LoyaltyEntry::create([
+            'customer_id' => $this->customer->id, 'reason' => 'bonus',
+            'points' => 100000, 'occurred_at' => now(),
+        ]);
+
+        $order = $this->orders->place(
+            $this->customer, $this->branch, $this->address, [$this->line()], 'k',
+            loyaltyPointsToRedeem: 100000,
+        );
+
+        // The discount stops at the food total; the rest stays with the customer.
+        $this->assertLessThanOrEqual($order->subtotal_centimes, $order->discount_centimes);
+        $this->assertSame(intdiv($order->discount_centimes, 100), $order->loyalty_points_redeemed);
+        $this->assertSame(100000 - $order->loyalty_points_redeemed, $this->loyalty->balanceFor($this->customer));
+    }
+
+    #[Test]
+    public function cancelling_an_order_gives_the_spent_points_back(): void
+    {
+        LoyaltyEntry::create([
+            'customer_id' => $this->customer->id, 'reason' => 'bonus',
+            'points' => 1000, 'occurred_at' => now(),
+        ]);
+
+        $order = $this->orders->place(
+            $this->customer, $this->branch, $this->address, [$this->line()], 'k',
+            loyaltyPointsToRedeem: 200,
+        );
+        $this->assertSame(800, $this->loyalty->balanceFor($this->customer));
+
+        app(OrderStateMachine::class)
+            ->transition($order, OrderStatus::Cancelled, null, 'Customer called');
+
+        $this->assertSame(1000, $this->loyalty->balanceFor($this->customer));
     }
 
     #[Test]

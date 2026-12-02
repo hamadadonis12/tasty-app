@@ -1,5 +1,6 @@
 "use server";
 
+import QRCode from "qrcode";
 import { redirect } from "next/navigation";
 
 import { ApiError, api } from "./api";
@@ -9,22 +10,41 @@ export type SetupState = {
   error: string | null;
   secret?: string;
   uri?: string;
+  /** The same URI as a QR code, drawn here as SVG (audit AP-11). */
+  qrSvg?: string;
   recoveryCodes?: string[];
 };
 
 function fieldError(error: unknown): string | null {
   if (error instanceof ApiError) {
     const details = error.details as Record<string, string[] | undefined>;
-    return details.code?.[0] ?? details.two_factor?.[0] ?? error.message;
+    return details.code?.[0] ?? details.password?.[0] ?? details.two_factor?.[0] ?? error.message;
   }
   return null;
 }
 
-/** Step one: a secret for the authenticator app. */
-export async function startTwoFactor(): Promise<SetupState> {
+/**
+ * Step one: a secret for the authenticator app.
+ *
+ * Needs the account password, so a stolen session cannot attach its own
+ * authenticator and lock the real person out (audit NF-005).
+ */
+export async function startTwoFactor(_state: SetupState, formData: FormData): Promise<SetupState> {
   try {
-    const result = await api<{ secret: string; otpauth_uri: string }>("/auth/two-factor", { method: "POST" });
-    return { error: null, secret: result.secret, uri: result.otpauth_uri };
+    const result = await api<{ secret: string; otpauth_uri: string }>("/auth/two-factor", {
+      method: "POST",
+      body: { password: String(formData.get("password") ?? "") },
+    });
+    // Drawn on the server from the API's own URI, so nothing leaves for a
+    // third-party QR service. A failure only costs the picture.
+    let qrSvg: string | undefined;
+    try {
+      qrSvg = await QRCode.toString(result.otpauth_uri, { type: "svg", margin: 1, errorCorrectionLevel: "M" });
+    } catch {
+      qrSvg = undefined;
+    }
+
+    return { error: null, secret: result.secret, uri: result.otpauth_uri, qrSvg };
   } catch (error) {
     return { error: fieldError(error) ?? (await getT())("common.unreachable") };
   }

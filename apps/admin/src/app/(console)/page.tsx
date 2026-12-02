@@ -43,7 +43,7 @@ export default async function OverviewPage() {
     <>
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">{t("src_layout.overview")}</h1>
-        <p className="text-xs text-black/50">{t("src_page.every_figure_comes_from_the_api")}</p>
+        <p className="text-xs text-black/65">{t("src_page.every_figure_comes_from_the_api")}</p>
       </div>
 
       <StatRow>

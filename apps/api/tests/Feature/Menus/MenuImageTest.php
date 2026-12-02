@@ -126,6 +126,22 @@ final class MenuImageTest extends TestCase
     }
 
     #[Test]
+    public function a_small_file_claiming_huge_dimensions_is_refused_before_decoding(): void
+    {
+        // Audit NF-010: a few bytes declaring 20000 x 20000 pixels.
+        $ihdr = pack('NNCCCCC', 20000, 20000, 8, 2, 0, 0, 0);
+        $png = "\x89PNG\r\n\x1a\n".pack('N', 13).'IHDR'.$ihdr.pack('N', crc32('IHDR'.$ihdr));
+        $path = tempnam(sys_get_temp_dir(), 'bomb').'.png';
+        file_put_contents($path, $png);
+
+        $this->upload(new UploadedFile($path, 'bomb.png', 'image/png', null, true))
+            ->assertStatus(422)
+            ->assertJsonPath('error.details.image.0', 'That photograph is too large. Use one under 40 megapixels.');
+
+        $this->assertNull($this->item->fresh()->image_path);
+    }
+
+    #[Test]
     public function a_file_that_only_claims_to_be_an_image_is_refused(): void
     {
         $path = tempnam(sys_get_temp_dir(), 'fake').'.jpg';

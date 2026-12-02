@@ -1,0 +1,11 @@
+# Secret scanning (CI "Secret scan" job). Uses gitleaks' default rules and
+# allows only the published test vector below, which is not a secret.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Known non-secrets"
+regexes = [
+  # RFC 6238 appendix B test key (base32 of "12345678901234567890").
+  '''GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ''',
+]

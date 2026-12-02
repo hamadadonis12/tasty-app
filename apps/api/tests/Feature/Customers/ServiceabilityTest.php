@@ -112,13 +112,28 @@ final class ServiceabilityTest extends TestCase
     }
 
     #[Test]
-    public function a_branch_with_no_zone_serves_everywhere(): void
+    public function a_branch_with_no_zone_serves_the_city_around_it(): void
     {
         // Not yet zoned by an operator. Being invisible until someone draws a
         // polygon would be a worse default than serving the city.
-        $this->openBranch('Shawarmama');
+        $branch = $this->openBranch('Shawarmama');
 
         $this->assertCount(1, $this->service->serviceableBranches(...self::FAR_AWAY));
+        $this->assertTrue($this->service->branchCovers($branch, ...self::FAR_AWAY));
+    }
+
+    #[Test]
+    public function a_branch_with_no_zone_does_not_deliver_across_the_country(): void
+    {
+        $branch = $this->openBranch('Shawarmama');
+
+        // Lubumbashi, about 1,500 km away (audit NF-025).
+        $this->assertCount(0, $this->service->serviceableBranches(-11.6609, 27.4794));
+        $this->assertFalse($this->service->branchCovers($branch, -11.6609, 27.4794));
+
+        // And the reach is a setting.
+        config(['orders.unzoned_max_rings' => 5]);
+        $this->assertCount(0, $this->service->serviceableBranches(...self::FAR_AWAY));
     }
 
     #[Test]
@@ -224,15 +239,17 @@ final class ServiceabilityTest extends TestCase
     }
 
     #[Test]
-    public function an_inactive_zone_stops_restricting(): void
+    public function an_inactive_zone_delivers_nowhere(): void
     {
         $zone = $this->zoneCovering(self::HOME);
         $branch = $this->openBranch('Burger Lab', $zone);
 
         $zone->forceFill(['active' => false])->save();
 
-        // A zone switched off is an operator saying "stop restricting this",
-        // not "make this restaurant unreachable".
-        $this->assertTrue($this->service->branchCovers($branch->fresh(), ...self::FAR_AWAY));
+        // A switched-off zone used to mean "deliver anywhere" for carts and
+        // dispatch while the restaurant list hid the branch (audit G-141).
+        // Now every part of the system agrees: it delivers nowhere.
+        $this->assertFalse($this->service->branchCovers($branch->fresh(), ...self::FAR_AWAY));
+        $this->assertFalse($this->service->branchCovers($branch->fresh(), ...self::HOME));
     }
 }

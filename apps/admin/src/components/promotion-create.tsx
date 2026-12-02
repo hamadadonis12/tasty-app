@@ -95,7 +95,7 @@ export function PromotionCreate({ restaurants }: { restaurants: RestaurantRow[] 
 
         <div>
           <label htmlFor="ends_at" className="block text-sm font-medium">
-            {t("src_c_promotion_create.ends")} <span className="text-black/50">{t("src_c_restaurant_status.optional")}</span>
+            {t("src_c_promotion_create.ends")} <span className="text-black/65">{t("src_c_restaurant_status.optional")}</span>
           </label>
           <input
             id="ends_at"

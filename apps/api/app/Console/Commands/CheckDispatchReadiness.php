@@ -10,6 +10,7 @@ use App\Infrastructure\Dispatch\FfiH3Index;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redis;
+use Illuminate\Support\Facades\Schema;
 use Throwable;
 
 /**
@@ -42,6 +43,7 @@ final class CheckDispatchReadiness extends Command
                 : 'unavailable'),
             'database_timezone' => $this->checkDatabaseTimezone(),
             'redis' => $this->check(fn (): string => (string) Redis::connection()->ping()),
+            'stored_cells' => $this->check(fn (): string => $this->checkStoredCells()),
         ];
 
         $failed = collect($checks)->reject(fn (array $c): bool => $c['ok']);
@@ -86,6 +88,49 @@ final class CheckDispatchReadiness extends Command
      * vouching for, so it has to judge the setting rather than its own
      * experience of it.
      */
+    /**
+     * Branches and addresses were stored at the resolution configured now
+     * (audit G-178). After a change of DISPATCH_H3_RESOLUTION the old cells
+     * no longer match anything a driver reports, and dispatch quietly found
+     * nobody.
+     */
+    private function checkStoredCells(): string
+    {
+        $wanted = (int) config('dispatch.h3.resolution');
+        $wrong = [];
+
+        foreach (['branches', 'customer_addresses'] as $table) {
+            // Before the first migration there is nothing stored to check.
+            if (! Schema::hasTable($table)) {
+                continue;
+            }
+
+            $cells = DB::table($table)->whereNotNull('h3_cell')->distinct()->limit(500)->pluck('h3_cell');
+
+            foreach ($cells as $cell) {
+                if (self::resolutionOf((string) $cell) !== $wanted) {
+                    $wrong[$table] = ($wrong[$table] ?? 0) + 1;
+                }
+            }
+        }
+
+        if ($wrong !== []) {
+            throw new \RuntimeException(sprintf(
+                'Stored cells are not at resolution %d (%s). Recompute them: php artisan h3:recompute.',
+                $wanted,
+                collect($wrong)->map(fn (int $n, string $t): string => "{$t}: {$n}")->implode(', '),
+            ));
+        }
+
+        return "all at resolution {$wanted}";
+    }
+
+    /** An H3 cell's resolution lives in bits 52-55 of its 64-bit index. */
+    public static function resolutionOf(string $cell): int
+    {
+        return (int) ((hexdec($cell) >> 52) & 0xF);
+    }
+
     private function checkFfiEnable(): array
     {
         $value = (string) ini_get('ffi.enable');

@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../../widgets/demo_mode.dart';
 
-import '../../widgets/tasty_food_image.dart';
 import '../../state/app_state.dart';
 import 'package:flutter/services.dart';
 
@@ -61,9 +60,8 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
   @override
   void initState() {
     super.initState();
-    // If the user landed here directly (gallery preview), seed a couple of
-    // line items so the summary isn't empty.
-    CartController.instance.seedIfEmpty();
+    // No demo items any more (audit CA-38): an empty basket stays empty
+    // rather than gaining two invented lines with no menu behind them.
     // Ask the server for the real price straight away - cart pricing is open
     // to guests - so the totals shown are the totals charged.
     _refreshQuote();
@@ -103,7 +101,21 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
   /// before it - browsing, choosing a location, building a cart, customising
   /// an item - happens as a guest, because an order is the first thing that
   /// actually has to go somewhere and be paid for.
+  /// Never leaves the button spinning (audit CA-18): anything unexpected
+  /// ends the wait with a message the customer can act on.
   Future<void> _confirmOrder() async {
+    try {
+      await _confirmOrderSteps();
+    } catch (_) {
+      if (!mounted || !_placing) return;
+      setState(() {
+        _placing = false;
+        _placeError = tr('We could not place your order. Check your connection and tap Confirm Order to try again.');
+      });
+    }
+  }
+
+  Future<void> _confirmOrderSteps() async {
     if (_placing) return;
 
     final session = CustomerServices.instance.session;
@@ -132,8 +144,10 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
     // delivery_instructions); empty keeps the saved address's own note.
     _checkout.setDeliveryInstructions(_instructionsCtrl.text);
 
-    // Priced by the server, inside the transaction that will write the order.
-    await _checkout.prepare();
+    // Priced on opening; asked again only when that price is old or the
+    // basket changed (audit CA-17). The order itself is priced again by the
+    // server inside the transaction that writes it.
+    if (!_checkout.hasFreshQuote) await _checkout.prepare();
 
     if (!mounted) return;
 
@@ -168,6 +182,21 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
     if (!mounted) return;
 
     if (!placed) {
+      /*
+       * Only a lost answer is recovered (audit CA-04). A refusal that came
+       * back - "you already have an order on its way" among them - is shown
+       * as it is, with the cart kept: treating it as a lost response cleared
+       * the basket and presented the old order as the one just placed.
+       */
+      final failure = _checkout.failure;
+      if (failure != null && !failure.code.isRetryable) {
+        setState(() {
+          _placing = false;
+          _placeError = failure.message;
+        });
+        return;
+      }
+
       /*
        * The answer never arrived, so we do not know whether it landed.
        *
@@ -492,7 +521,7 @@ class _AddressCard extends StatelessWidget {
         children: [
           Stack(
             children: [
-              // Map strip
+              // Address band
               ClipRRect(
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(TastyRadii.xxl),
@@ -500,17 +529,15 @@ class _AddressCard extends StatelessWidget {
                 child: SizedBox(
                   height: 100,
                   width: double.infinity,
-                  child: TastyFoodImage(path: 
-                    'assets/restaurants/sandwich-au-chimichurri.jpg',
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            scheme.surfaceContainer,
-                            scheme.primaryContainer.withValues(alpha: 0.25),
-                          ],
-                        ),
+                  // A plain band, not a photo (audit NF-097): a food picture
+                  // with a pin on it read as a map of the address.
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          scheme.surfaceContainer,
+                          scheme.primaryContainer.withValues(alpha: 0.25),
+                        ],
                       ),
                     ),
                   ),

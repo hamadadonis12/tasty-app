@@ -21,6 +21,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 final class StaffController extends Controller
 {
@@ -41,7 +42,9 @@ final class StaffController extends Controller
             ->get();
 
         return ApiResponse::data($members->map(fn (RestaurantUser $m): array => [
-            'id' => $m->id,
+            // The person's random public id (audit G-160), not a running
+            // number anyone could count through.
+            'id' => $m->user?->getAttribute('public_id'),
             'name' => $m->user->name,
             'email' => $m->user->email,
             'role' => $m->role,
@@ -56,6 +59,12 @@ final class StaffController extends Controller
 
     public function store(Request $request, string $restaurant): JsonResponse
     {
+        // Access first (audit NF-004): the email check below answers whether
+        // an address has an account, so only someone allowed to add staff to
+        // this restaurant may ask it.
+        $model = $this->restaurantFor($request, $restaurant);
+        $this->authorizeStaff($request);
+
         // Lowercased before the uniqueness check, which compares exactly; the
         // database compares lower(email), so "Didier@" must be caught here.
         $request->merge(['email' => mb_strtolower(trim((string) $request->input('email')))]);
@@ -66,10 +75,10 @@ final class StaffController extends Controller
             'role' => ['required', Rule::in(['staff'])],
             'branch_ids' => ['nullable', 'array', 'max:50'],
             'branch_ids.*' => ['uuid'],
+        ], [
+            // Neutral: says the address cannot be used, not whose it is.
+            'email.unique' => __('This email address cannot be used for a new account.'),
         ]);
-
-        $model = $this->restaurantFor($request, $restaurant);
-        $this->authorizeStaff($request);
 
         /*
          * Only 'staff' can be created here.
@@ -113,22 +122,32 @@ final class StaffController extends Controller
         $invited = app(PasswordSetup::class)->invite($membership->user, $request->user());
 
         return ApiResponse::data([
-            'id' => $membership->id,
+            'id' => $membership->user?->getAttribute('public_id'),
             'invitation_sent' => $invited,
         ], status: 201);
     }
 
-    public function update(Request $request, string $restaurant, int $member): JsonResponse
+    public function update(Request $request, string $restaurant, string $member): JsonResponse
     {
         $validated = $request->validate([
             'branch_ids' => ['present', 'array', 'max:50'],
             'branch_ids.*' => ['uuid'],
+            // An empty branch list means every branch. That used to happen by
+            // accident when the last branch was removed (audit G-145), so it
+            // now has to be asked for explicitly.
+            'all_branches' => ['sometimes', 'boolean'],
         ]);
+
+        if ($validated['branch_ids'] === [] && ! ($validated['all_branches'] ?? false)) {
+            throw ValidationException::withMessages([
+                'branch_ids' => [__('Choose at least one branch, or give access to every branch.')],
+            ]);
+        }
 
         $model = $this->restaurantFor($request, $restaurant);
         $this->authorizeStaff($request);
 
-        $membership = RestaurantUser::where('id', $member)->where('restaurant_id', $model->id)
+        $membership = RestaurantUser::whereHas('user', fn ($q) => $q->where('public_id', $member))->where('restaurant_id', $model->id)
             ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
 
         if ($membership->role === 'owner') {
@@ -152,12 +171,12 @@ final class StaffController extends Controller
         return $this->index($request, $restaurant);
     }
 
-    public function destroy(Request $request, string $restaurant, int $member): JsonResponse
+    public function destroy(Request $request, string $restaurant, string $member): JsonResponse
     {
         $model = $this->restaurantFor($request, $restaurant);
         $this->authorizeStaff($request);
 
-        $membership = RestaurantUser::where('id', $member)->where('restaurant_id', $model->id)
+        $membership = RestaurantUser::whereHas('user', fn ($q) => $q->where('public_id', $member))->where('restaurant_id', $model->id)
             ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
 
         if ($membership->role === 'owner') {

@@ -22,7 +22,13 @@ export function money(centimes: number, currency: string = "CDF"): string {
   // ones, so the string is the same wherever it is compared or tested.
   const digits = whole.toLocaleString("fr-FR").replace(/ | /g, " ");
 
-  return currency === "USD" ? `$${digits}` : `${digits} FC`;
+  // Dollars keep their cents (audit NF-138 / NF-127).
+  if (currency === "USD") {
+    const cents = String(Math.abs(centimes) % 100).padStart(2, "0");
+    return `$${digits}.${cents}`;
+  }
+
+  return `${digits} FC`;
 }
 
 export function shortTime(iso: string | null | undefined, locale: Locale = "fr"): string {

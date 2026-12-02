@@ -62,6 +62,7 @@ final class OrderPlacement
         int $loyaltyPointsToRedeem = 0,
         ?string $deliveryInstructions = null,
         ?int $clientSubtotalCentimes = null,
+        ?int $clientTotalCentimes = null,
     ): Order {
         /*
          * An existing order for this key ends the request here.
@@ -77,7 +78,7 @@ final class OrderPlacement
 
         return DB::transaction(function () use (
             $customer, $branch, $address, $lines, $idempotencyKey,
-            $loyaltyPointsToRedeem, $deliveryInstructions, $clientSubtotalCentimes
+            $loyaltyPointsToRedeem, $deliveryInstructions, $clientSubtotalCentimes, $clientTotalCentimes
         ): Order {
             /*
              * The customer row is locked for the rest of the transaction.
@@ -128,6 +129,7 @@ final class OrderPlacement
                 (float) $address->lat,
                 (float) $address->lng,
                 $clientSubtotalCentimes,
+                $clientTotalCentimes,
             );
 
             /*
@@ -171,6 +173,12 @@ final class OrderPlacement
                     $this->loyalty->centimesFor($loyaltyPointsToRedeem),
                     $validated['subtotal_centimes'],
                 );
+
+                // Only the points the discount actually used are spent. When
+                // the discount is capped at the food total, asking for more
+                // points used to take all of them (audit G-142).
+                $loyaltyPointsToRedeem = $this->loyalty->pointsFor($discount);
+                $discount = $this->loyalty->centimesFor($loyaltyPointsToRedeem);
             }
 
             $total = max(0, $validated['total_centimes'] - $discount);

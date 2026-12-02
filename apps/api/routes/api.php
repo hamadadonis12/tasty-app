@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Api\V1\Admin\AccountController as AdminAccountController;
 use App\Http\Api\V1\Admin\AuditController as AdminAuditController;
 use App\Http\Api\V1\Admin\DashboardController as AdminDashboardController;
 use App\Http\Api\V1\Admin\DeliveryController as AdminDeliveryController;
@@ -18,8 +19,10 @@ use App\Http\Api\V1\Auth\TwoFactorController;
 use App\Http\Api\V1\Customer\AddressController as CustomerAddressController;
 use App\Http\Api\V1\Customer\AuthController as CustomerAuthController;
 use App\Http\Api\V1\Customer\DiscoveryController as CustomerDiscoveryController;
+use App\Http\Api\V1\Customer\FavouriteController as CustomerFavouriteController;
 use App\Http\Api\V1\Customer\HandoverCodeController as CustomerHandoverCodeController;
 use App\Http\Api\V1\Customer\LoyaltyController as CustomerLoyaltyController;
+use App\Http\Api\V1\Customer\NotificationController as CustomerNotificationController;
 use App\Http\Api\V1\Customer\OrderController as CustomerOrderController;
 use App\Http\Api\V1\Customer\PaymentController as CustomerPaymentController;
 use App\Http\Api\V1\Devices\DeviceController;
@@ -27,6 +30,7 @@ use App\Http\Api\V1\Driver\DriverDeliveryController;
 use App\Http\Api\V1\Driver\DriverDocumentController;
 use App\Http\Api\V1\Driver\DriverEarningsController;
 use App\Http\Api\V1\Driver\DriverOfferController;
+use App\Http\Api\V1\Driver\DriverPasswordController;
 use App\Http\Api\V1\Driver\DriverProfileController;
 use App\Http\Api\V1\Driver\DriverSignupController;
 use App\Http\Api\V1\Owner\BranchController as OwnerBranchController;
@@ -110,6 +114,7 @@ Route::prefix('customer')->name('customer.')->group(function (): void {
     Route::middleware('throttle:discovery')->group(function (): void {
         Route::get('serviceability', [CustomerDiscoveryController::class, 'check'])->name('serviceability');
         Route::get('restaurants', [CustomerDiscoveryController::class, 'restaurants'])->name('restaurants');
+        Route::get('search', [CustomerDiscoveryController::class, 'search'])->name('search');
         Route::get('branches/{branch}/menu', [CustomerDiscoveryController::class, 'menu'])
             ->whereUuid('branch')->name('menu');
     });
@@ -129,6 +134,15 @@ Route::prefix('customer')->name('customer.')->group(function (): void {
         // so a perfectly good token looked like no token at all.
         ->middleware(['throttle:cart', 'optional-customer'])->name('cart.validate');
 });
+
+/*
+ * A driver who forgot their password (audit NF-106). Sends an SMS, so behind
+ * the same limits as a sign-in code.
+ */
+Route::post('driver/password/forgot', [DriverPasswordController::class, 'forgot'])
+    ->middleware('throttle:otp-request')->name('driver.password.forgot');
+Route::post('driver/password/reset', [DriverPasswordController::class, 'reset'])
+    ->middleware('throttle:otp-verify')->name('driver.password.reset');
 
 /*
  * Applying to deliver.
@@ -232,6 +246,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
          */
         Route::post('delivery/{delivery}/handover', [DriverDeliveryController::class, 'handover'])
             ->whereUuid('delivery')->middleware('throttle:handover')->name('delivery.handover');
+        // Stuck at the door: ask operations for help (audit NF-102).
+        Route::post('delivery/{delivery}/help', [DriverDeliveryController::class, 'help'])
+            ->whereUuid('delivery')->middleware('throttle:account-actions')->name('delivery.help');
 
         Route::get('documents', [DriverDocumentController::class, 'index'])->name('documents.index');
         Route::post('documents', [DriverDocumentController::class, 'store'])
@@ -251,9 +268,31 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
      */
     Route::prefix('customer')->name('customer.')->group(function (): void {
         Route::get('me', [CustomerAuthController::class, 'me'])->name('me');
+        Route::patch('me', [CustomerAuthController::class, 'update'])->name('me.update');
         Route::post('logout', [CustomerAuthController::class, 'logout'])->name('logout');
+        Route::post('account/deletion-code', [CustomerAuthController::class, 'deletionCode'])
+            ->middleware('throttle:account-actions')->name('account.deletion-code');
         Route::delete('account', [CustomerAuthController::class, 'destroy'])
             ->middleware('throttle:account-actions')->name('account.destroy');
+        // The notifications inbox and its settings (audit G-112).
+        Route::get('notifications', [CustomerNotificationController::class, 'index'])->name('notifications.index');
+        Route::post('notifications/read-all', [CustomerNotificationController::class, 'readAll'])->name('notifications.read-all');
+        Route::post('notifications/{notification}/read', [CustomerNotificationController::class, 'read'])
+            ->whereUuid('notification')->name('notifications.read');
+        Route::get('notification-settings', [CustomerNotificationController::class, 'settings'])->name('notification-settings.show');
+        Route::patch('notification-settings', [CustomerNotificationController::class, 'updateSettings'])
+            ->middleware('throttle:cart')->name('notification-settings.update');
+
+        // Favourite restaurants, kept with the account (audit G-103).
+        Route::get('favourites', [CustomerFavouriteController::class, 'index'])->name('favourites.index');
+        Route::put('favourites/{restaurant}', [CustomerFavouriteController::class, 'store'])
+            ->whereUuid('restaurant')->middleware('throttle:cart')->name('favourites.store');
+        Route::delete('favourites/{restaurant}', [CustomerFavouriteController::class, 'destroy'])
+            ->whereUuid('restaurant')->middleware('throttle:cart')->name('favourites.destroy');
+
+        // Everything held about the customer, for them to keep (audit G-128).
+        Route::get('account/export', [CustomerAuthController::class, 'export'])
+            ->middleware('throttle:account-actions')->name('account.export');
 
         Route::get('addresses', [CustomerAddressController::class, 'index'])->name('addresses.index');
         Route::post('addresses', [CustomerAddressController::class, 'store'])
@@ -280,6 +319,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->whereUuid('order')->name('orders.show');
         Route::get('orders/{order}/tracking', [CustomerOrderController::class, 'tracking'])
             ->whereUuid('order')->name('orders.tracking');
+        Route::post('orders/{order}/cancel', [CustomerOrderController::class, 'cancel'])
+            ->whereUuid('order')->middleware('idempotency')->name('orders.cancel');
 
         /*
          * The handover code, for the customer's own live delivery.
@@ -337,7 +378,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::post('branches/{branch}/closures', [OwnerBranchController::class, 'closure'])
             ->where($branchScope, $scopePattern)->middleware('idempotency')->name('branches.closures.store');
         Route::post('branches/{branch}/closures/{closure}/end', [OwnerBranchController::class, 'endClosure'])
-            ->where($branchScope, $scopePattern)->whereUuid('closure')->name('branches.closures.end');
+            ->where($branchScope, $scopePattern)->whereUuid('closure')->middleware('idempotency')->name('branches.closures.end');
 
         Route::get('orders/{order}', [OwnerOrderController::class, 'show'])
             ->whereUuid('order')->name('orders.show');
@@ -361,14 +402,31 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::patch('branches/{branch}/menu/items/{item}/inventory', [OwnerMenuController::class, 'setInventory'])
             ->where($branchScope, $scopePattern)->whereUuid('item')->name('menu.items.inventory');
 
+        Route::delete('branches/{branch}/menu/items/{item}', [OwnerMenuController::class, 'destroyItem'])
+            ->where($branchScope, $scopePattern)->whereUuid('item')->name('menu.items.destroy');
+
+        // Option groups and extras (audit NF-027).
+        Route::post('branches/{branch}/menu/items/{item}/option-groups', [OwnerMenuController::class, 'storeOptionGroup'])
+            ->where($branchScope, $scopePattern)->whereUuid('item')->name('menu.option-groups.store');
+        Route::patch('branches/{branch}/menu/option-groups/{group}', [OwnerMenuController::class, 'updateOptionGroup'])
+            ->where($branchScope, $scopePattern)->whereUuid('group')->name('menu.option-groups.update');
+        Route::delete('branches/{branch}/menu/option-groups/{group}', [OwnerMenuController::class, 'destroyOptionGroup'])
+            ->where($branchScope, $scopePattern)->whereUuid('group')->name('menu.option-groups.destroy');
+        Route::post('branches/{branch}/menu/option-groups/{group}/options', [OwnerMenuController::class, 'storeOption'])
+            ->where($branchScope, $scopePattern)->whereUuid('group')->name('menu.options.store');
+        Route::patch('branches/{branch}/menu/options/{option}', [OwnerMenuController::class, 'updateOption'])
+            ->where($branchScope, $scopePattern)->whereUuid('option')->name('menu.options.update');
+        Route::delete('branches/{branch}/menu/options/{option}', [OwnerMenuController::class, 'destroyOption'])
+            ->where($branchScope, $scopePattern)->whereUuid('option')->name('menu.options.destroy');
+
         Route::get('restaurants/{restaurant}/staff', [OwnerStaffController::class, 'index'])
             ->whereUuid('restaurant')->name('staff.index');
         Route::post('restaurants/{restaurant}/staff', [OwnerStaffController::class, 'store'])
             ->whereUuid('restaurant')->name('staff.store');
         Route::patch('restaurants/{restaurant}/staff/{member}', [OwnerStaffController::class, 'update'])
-            ->whereUuid('restaurant')->whereNumber('member')->name('staff.update');
+            ->whereUuid('restaurant')->whereUuid('member')->name('staff.update');
         Route::delete('restaurants/{restaurant}/staff/{member}', [OwnerStaffController::class, 'destroy'])
-            ->whereUuid('restaurant')->whereNumber('member')->name('staff.destroy');
+            ->whereUuid('restaurant')->whereUuid('member')->name('staff.destroy');
     });
 
     /*
@@ -391,7 +449,24 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->whereUuid('restaurant')->name('restaurants.show');
         Route::post('restaurants/{restaurant}/status', [AdminRestaurantController::class, 'changeStatus'])
             ->whereUuid('restaurant')->middleware('idempotency')->name('restaurants.status');
-        Route::post('owners', [AdminRestaurantController::class, 'storeOwner'])->name('owners.store');
+        Route::post('owners', [AdminRestaurantController::class, 'storeOwner'])->middleware('idempotency')->name('owners.store');
+
+        // Stopping an account and managing administrators (audit NF-006).
+        Route::get('accounts', [AdminAccountController::class, 'index'])->name('accounts.index');
+        Route::middleware('throttle:account-actions')->group(function (): void {
+            Route::post('accounts/{user}/suspend', [AdminAccountController::class, 'suspend'])
+                ->whereUuid('user')->name('accounts.suspend');
+            Route::post('accounts/{user}/reinstate', [AdminAccountController::class, 'reinstate'])
+                ->whereUuid('user')->name('accounts.reinstate');
+            Route::post('accounts/{user}/sign-out-everywhere', [AdminAccountController::class, 'signOutEverywhere'])
+                ->whereUuid('user')->name('accounts.sign-out-everywhere');
+            Route::post('accounts/{user}/two-factor/reset', [AdminAccountController::class, 'resetTwoFactor'])
+                ->whereUuid('user')->name('accounts.two-factor.reset');
+            Route::post('administrators', [AdminAccountController::class, 'storeAdministrator'])
+                ->name('administrators.store');
+            Route::delete('administrators/{user}', [AdminAccountController::class, 'removeAdministrator'])
+                ->whereUuid('user')->name('administrators.destroy');
+        });
 
         Route::get('drivers', [AdminDriverController::class, 'index'])->name('drivers.index');
         Route::get('drivers/{driver}', [AdminDriverController::class, 'show'])
@@ -422,8 +497,12 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
          */
         Route::get('orders/awaiting-dispatch', [AdminOrderController::class, 'awaitingDispatch'])
             ->name('orders.awaiting-dispatch');
+        // Any order, by reference, customer name or phone (audit NF-135).
+        Route::get('orders', [AdminOrderController::class, 'index'])->name('orders.index');
+        Route::get('orders/{order}', [AdminOrderController::class, 'show'])
+            ->whereUuid('order')->name('orders.show');
         Route::post('orders/{order}/dispatch', [AdminOrderController::class, 'dispatchOrder'])
-            ->whereUuid('order')->name('orders.dispatch');
+            ->whereUuid('order')->middleware('idempotency')->name('orders.dispatch');
 
         Route::get('deliveries', [AdminDeliveryController::class, 'index'])->name('deliveries.index');
         Route::get('deliveries/{delivery}', [AdminDeliveryController::class, 'show'])
@@ -432,6 +511,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->whereUuid('delivery')->middleware('idempotency')->name('deliveries.cancel');
         Route::post('deliveries/{delivery}/reassign', [AdminDeliveryController::class, 'reassign'])
             ->whereUuid('delivery')->middleware('idempotency')->name('deliveries.reassign');
+        Route::post('deliveries/{delivery}/handover/unlock', [AdminDeliveryController::class, 'unlockHandover'])
+            ->whereUuid('delivery')->middleware('idempotency')->name('deliveries.handover.unlock');
 
         Route::get('dispatch/offers', [AdminDeliveryController::class, 'offers'])->name('dispatch.offers');
 

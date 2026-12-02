@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Api\Customer;
 
+use App\Application\Customers\CartValidator;
 use App\Application\Customers\CustomerAuthService;
 use App\Models\AuditLog;
 use App\Models\Branch;
@@ -109,7 +110,7 @@ final class ConcurrentOrderCreationOverHttpTest extends TestCase
             ],
         ]);
 
-        $result = $auth->verifySignup('+243850000009', $begin['code'], 'race');
+        $result = $auth->verifySignup('+243850000009', $begin['code'], 'race', $begin['registration_id']);
         $this->customer = $result['customer'];
         $this->token = $result['token'];
         $this->addressId = $this->customer->addresses()->first()->public_id;
@@ -228,10 +229,23 @@ final class ConcurrentOrderCreationOverHttpTest extends TestCase
     {
         $multi = curl_multi_init();
         $handles = [];
+        $waited = [];
 
         foreach ($requests as $index => [$url, $token, $key, $payload]) {
             $handle = curl_init($url);
+            $waited[$index] = false;
             curl_setopt_array($handle, [
+                // The server says when a request waited on another one with
+                // the same key that was running at that moment (audit G-147):
+                // proof the two overlapped, even though the second never
+                // reached the database.
+                CURLOPT_HEADERFUNCTION => function ($h, string $line) use (&$waited, $index): int {
+                    if (stripos($line, 'Idempotent-Waited: true') === 0 || stripos($line, 'Idempotent-In-Flight: true') === 0) {
+                        $waited[$index] = true;
+                    }
+
+                    return strlen($line);
+                },
                 CURLOPT_POST => true,
                 CURLOPT_POSTFIELDS => json_encode($payload),
                 CURLOPT_RETURNTRANSFER => true,
@@ -285,7 +299,7 @@ final class ConcurrentOrderCreationOverHttpTest extends TestCase
 
         curl_multi_close($multi);
 
-        return ['responses' => $responses, 'peak_backends' => $peak, 'lock_waits' => $lockWaits];
+        return ['responses' => $responses, 'peak_backends' => $peak, 'lock_waits' => $lockWaits, 'waited' => in_array(true, $waited, true)];
     }
 
     /**
@@ -316,7 +330,7 @@ final class ConcurrentOrderCreationOverHttpTest extends TestCase
 
             $race = $this->fireTogether($requests);
 
-            if ($race['peak_backends'] >= 2) {
+            if ($race['peak_backends'] >= 2 || $race['waited']) {
                 return $race;
             }
         }
@@ -345,14 +359,20 @@ final class ConcurrentOrderCreationOverHttpTest extends TestCase
 
     private function payload(int $quantity = 1): array
     {
+        $lines = [[
+            'item_id' => $this->burger->public_id,
+            'quantity' => $quantity,
+            'modifier_ids' => [],
+        ]];
+        $address = $this->customer->addresses()->first();
+
         return [
             'branch_id' => $this->branch->public_id,
             'address_id' => $this->addressId,
-            'lines' => [[
-                'item_id' => $this->burger->public_id,
-                'quantity' => $quantity,
-                'modifier_ids' => [],
-            ]],
+            'lines' => $lines,
+            // The bill the customer confirmed, as the app sends it (G-155).
+            'client_total_centimes' => app(CartValidator::class)
+                ->validate($this->branch->fresh(['restaurant']), $lines, (float) $address->lat, (float) $address->lng)['total_centimes'],
         ];
     }
 

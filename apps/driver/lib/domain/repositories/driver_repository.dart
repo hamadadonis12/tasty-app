@@ -2,6 +2,9 @@ import '../../core/result.dart';
 import '../models/delivery_models.dart';
 import '../models/driver_models.dart';
 
+/// How many past deliveries one page holds (audit NF-114).
+const historyPageSize = 25;
+
 /// Everything the Driver app can ask the backend for.
 ///
 /// Note what is not here. There is no `createOffer`, no `assignSelf`, no
@@ -54,9 +57,43 @@ abstract class DriverRepository {
   /// locally; this hands the digits to the server and renders the answer.
   Future<Result<ActiveDelivery>> verifyHandover(String deliveryId, {required String code});
 
+  /// Apply to drive (audit DA-20): sends a code to the phone and returns the
+  /// application id the code is tied to.
+  Future<Result<String>> beginSignup(DriverApplication application);
+
+  /// A forgotten password (audit NF-106): a code to the phone, then a new
+  /// password with it. The first step returns the code only where codes are
+  /// simulated.
+  Future<Result<String?>> forgotPassword(String phone);
+
+  Future<Result<void>> resetPassword({
+    required String phone,
+    required String code,
+    required String password,
+  });
+
+  /// The code from the text message; signs the new driver in.
+  Future<Result<DriverProfile>> completeSignup({
+    required String phone,
+    required String code,
+    required String applicationId,
+  });
+
+  Future<Result<List<DriverDocumentStatus>>> documents();
+
+  Future<Result<DriverDocumentStatus>> uploadDocument(String type, List<int> bytes, String filename);
+
+  /// Stuck at the door - tell operations (audit NF-102).
+  Future<Result<String>> requestHelp(String deliveryId, {String? reason});
+
   Future<Result<EarningsSummary>> earnings({String period = 'today'});
 
-  Future<Result<List<DeliveryHistoryEntry>>> history();
+  /// One page of past deliveries, newest first; [historyPageSize] a page.
+  Future<Result<List<DeliveryHistoryEntry>>> history({int page = 1});
+
+  /// Whether this version of the app must be updated before it is used
+  /// (audit G-116). A failure here never blocks the driver.
+  Future<Result<bool>> updateRequired(String version);
 
   /// The durable event feed. See RealtimeSynchroniser for how it is used.
   Future<Result<RealtimeBatch>> events({required int since});

@@ -142,8 +142,12 @@ void main() {
   group('placing', () {
     test('places one order and clears the cart once', () async {
       await checkout.prepare();
+      final shown = checkout.quote!.totalCentimes;
 
       expect(await checkout.place(), isTrue);
+
+      // The order carries the bill the customer was shown (audit G-155).
+      expect(backend.lastClientTotalCentimes, shown);
 
       expect(checkout.stage, CheckoutStage.placed);
       expect(checkout.order!.reference, isNotEmpty);

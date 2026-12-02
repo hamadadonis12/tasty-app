@@ -42,6 +42,7 @@ class _HandoverSheetState extends State<HandoverSheet> {
   final _controller = TextEditingController();
   final _focus = FocusNode();
   bool _submitting = false;
+  bool _askedForHelp = false;
 
   @override
   void initState() {
@@ -71,7 +72,21 @@ class _HandoverSheetState extends State<HandoverSheet> {
     setState(() => _submitting = false);
 
     if (accepted) {
+      // Say it counted, and what it earned (audit NF-113): the server returns
+      // the payout and the app used to drop it and jump straight home.
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      final earned = widget.session.delivery?.payoutCentimes;
+      final l = AppLocalizations.of(context);
       Navigator.of(context).pop();
+      if (earned != null) {
+        messenger?.showSnackBar(
+          SnackBar(
+            key: const Key('handover-earned'),
+            content: Text(l.deliveredEarned(formatCdf(earned))),
+            duration: const Duration(seconds: 6),
+          ),
+        );
+      }
       return;
     }
 
@@ -85,7 +100,7 @@ class _HandoverSheetState extends State<HandoverSheet> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final delivery = widget.session.delivery;
-    final attemptsRemaining = delivery?.handover.attemptsRemaining;
+    final attemptsRemaining = widget.session.handoverAttemptsRemaining;
     final locked = delivery?.handover.locked ?? false;
 
     return Padding(
@@ -186,6 +201,40 @@ class _HandoverSheetState extends State<HandoverSheet> {
               DriverSecondaryAction(
                 label: l.notNow,
                 onPressed: _submitting ? null : () => Navigator.of(context).pop(),
+              ),
+
+              /*
+               * A way out when the code is locked, expired or the customer
+               * cannot show it (audit NF-102). The driver used to be left
+               * holding the food with a disabled button and no number.
+               */
+              const SizedBox(height: 12),
+              const Divider(),
+              Text(
+                locked ? l.handoverStuckLocked : l.handoverStuck,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 13, color: TastyColors.brandMute),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                key: const Key('handover-call-operations'),
+                onPressed: () => callNumber(context, supportPhone),
+                icon: const Icon(Icons.call),
+                label: Text(l.callOperations),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                key: const Key('handover-ask-help'),
+                onPressed: _askedForHelp
+                    ? null
+                    : () async {
+                        final ok = await widget.session.requestHelp(
+                          reason: locked ? 'Handover code locked' : 'Customer cannot show the code',
+                        );
+                        if (mounted && ok) setState(() => _askedForHelp = true);
+                      },
+                icon: const Icon(Icons.support_agent),
+                label: Text(_askedForHelp ? l.helpRequested : l.askOperationsForHelp),
               ),
             ],
           ),

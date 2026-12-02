@@ -33,7 +33,9 @@ final class ResolvesOptionalCustomer
         if ($request->user() === null && $request->bearerToken() !== null) {
             $user = $request->user('sanctum');
 
-            if ($user !== null) {
+            // A suspended account is treated as a guest here (audit G-169):
+            // this route is open to guests anyway, but must not act as them.
+            if ($user !== null && ! $user->isSuspended()) {
                 // Bound for the rest of the request, so controllers and
                 // policies see the same caller the token names.
                 $request->setUserResolver(fn () => $user);

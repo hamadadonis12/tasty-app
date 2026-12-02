@@ -1,10 +1,12 @@
 import Link from "next/link";
+import { codeLabel } from "@/lib/labels";
 
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
+import { Pager, pageParam } from "@/components/pager";
 import { ApiError, ago, api, apiPage } from "@/lib/api";
 import type { DriverLocation, DriverRow, KycStatus } from "@/lib/types";
-import { getT } from "@/lib/i18n/server";
+import { getLocale, getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -19,21 +21,26 @@ function kycTone(status: KycStatus) {
 export default async function DriversPage({
   searchParams,
 }: {
-  searchParams: Promise<{ kyc_status?: string; availability?: string }>;
+  searchParams: Promise<{ kyc_status?: string; availability?: string; page?: string }>;
 }) {
   const t = await getT();
+  const locale = await getLocale();
   const filters = await searchParams;
 
-  const query = new URLSearchParams({ per_page: "50" });
+  const pageNumber = pageParam(filters.page);
+  const query = new URLSearchParams({ per_page: "50", page: String(pageNumber) });
   if (filters.kyc_status && filters.kyc_status !== "all") {
     query.set("kyc_status", filters.kyc_status);
   }
   if (filters.availability) query.set("availability", filters.availability);
 
   let drivers: DriverRow[];
+  let paging: { perPage: number; total: number | null };
 
   try {
-    drivers = (await apiPage<DriverRow>(`/admin/drivers?${query}`)).items;
+    const result = await apiPage<DriverRow>(`/admin/drivers?${query}`);
+    drivers = result.items;
+    paging = { perPage: result.perPage, total: result.total };
   } catch (error) {
     return (
       <LoadFailure
@@ -94,10 +101,10 @@ export default async function DriversPage({
                   <Link href={`/drivers/${driver.id}`} className="underline">
                     {driver.name}
                   </Link>
-                  <span className="block text-xs text-black/50">{driver.phone ?? "—"}</span>
+                  <span className="block text-xs text-black/65">{driver.phone ?? "—"}</span>
                 </td>
                 <td className="py-2 pr-3">
-                  <Pill tone={kycTone(driver.kyc_status)}>{driver.kyc_status}</Pill>
+                  <Pill tone={kycTone(driver.kyc_status)}>{codeLabel(t, "kyc", driver.kyc_status)}</Pill>
                 </td>
                 <td className="py-2 pr-3">
                   {driver.is_online ? t("src_page.online") : t("src_page.offline")}
@@ -106,7 +113,7 @@ export default async function DriversPage({
                   )}
                 </td>
                 <td className="py-2 pr-3 text-black/60">
-                  {driver.location?.recorded_at ? ago(driver.location.recorded_at) : "never"}
+                  {driver.location?.recorded_at ? ago(driver.location.recorded_at, locale) : "never"}
                   {driver.location && !driver.location.is_fresh && (
                     <span className="block text-xs text-amber-800">
                       {t("src_drivers_page.too_old_for_dispatch")}
@@ -114,7 +121,7 @@ export default async function DriversPage({
                   )}
                 </td>
                 <td className="py-2 pr-3 text-black/60">
-                  {driver.vehicle?.type ?? "—"}
+                  {codeLabel(t, "vehicle", driver.vehicle?.type)}
                   {driver.vehicle?.plate && (
                     <span className="block text-xs">{driver.vehicle.plate}</span>
                   )}
@@ -123,6 +130,14 @@ export default async function DriversPage({
             ))}
           </Table>
         )}
+        <Pager
+          path="/drivers"
+          params={{ kyc_status: filters.kyc_status, availability: filters.availability }}
+          page={pageNumber}
+          perPage={paging.perPage}
+          total={paging.total}
+          shown={drivers.length}
+        />
       </Card>
 
       <Card title={t("src_drivers_page.live_positions")}>
@@ -159,13 +174,13 @@ export default async function DriversPage({
                     {position.location?.accuracy_m ? `${position.location.accuracy_m} m` : "—"}
                   </td>
                   <td className="py-2 pr-3 text-black/60">
-                    {position.location ? ago(position.location.recorded_at) : "—"}
+                    {position.location ? ago(position.location.recorded_at, locale) : "—"}
                   </td>
                 </tr>
               ))}
             </Table>
 
-            <p className="mt-3 text-xs text-black/50">
+            <p className="mt-3 text-xs text-black/65">
               {t("src_drivers_page.coordinates_not_a_map_drawing_these_on_a")}
             </p>
           </>

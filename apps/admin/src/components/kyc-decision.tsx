@@ -3,8 +3,9 @@
 import { useActionState, useState } from "react";
 
 import { decideKyc } from "@/lib/actions";
-import { kycNeedsReason } from "@/lib/rules";
+import { kycAllowedNext, kycNeedsReason } from "@/lib/rules";
 import { Card, ErrorPanel } from "./ui";
+import { ConfirmSubmit } from "@/components/confirm-submit";
 import { useT } from "@/components/i18n-provider";
 
 const DECISIONS = [
@@ -23,10 +24,20 @@ const DECISIONS = [
  * re-reads the driver from the API, so what is on screen afterwards is what
  * was actually recorded.
  */
-export function KycDecision({ driverId, current }: { driverId: string; current: string }) {
+export function KycDecision({
+  driverId,
+  current,
+  hasDocuments,
+}: {
+  driverId: string;
+  current: string;
+  hasDocuments: boolean;
+}) {
   const t = useT();
   const [state, submit, pending] = useActionState(decideKyc, null);
-  const [decision, setDecision] = useState("approved");
+  // Nothing is chosen in advance: one click used to approve a driver nobody
+  // had checked (audit AP-02).
+  const [decision, setDecision] = useState("");
 
   const chosen = DECISIONS.find((option) => option.value === decision);
 
@@ -50,18 +61,21 @@ export function KycDecision({ driverId, current }: { driverId: string; current: 
             onChange={(event) => setDecision(event.target.value)}
             className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-sm"
           >
-            {DECISIONS.map((option) => (
-              <option key={option.value} value={option.value}>
+            <option value="" disabled>
+              {t("kyc.choose")}
+            </option>
+            {DECISIONS.filter((option) => kycAllowedNext(current).includes(option.value)).map((option) => (
+              <option key={option.value} value={option.value} disabled={option.value === "approved" && !hasDocuments}>
                 {t(option.label)}
               </option>
             ))}
           </select>
-          {chosen && <p className="mt-1 text-xs text-black/50">{t(chosen.hint)}</p>}
+          {chosen && <p className="mt-1 text-xs text-black/65">{t(chosen.hint)}</p>}
         </div>
 
         <div>
           <label htmlFor="reason" className="block text-sm font-medium">
-            Reason {kycNeedsReason(decision) ? null : <span className="text-black/50">{t("src_c_restaurant_status.optional")}</span>}
+            Reason {kycNeedsReason(decision) ? null : <span className="text-black/65">{t("src_c_restaurant_status.optional")}</span>}
           </label>
           <input
             id="reason"
@@ -79,13 +93,16 @@ export function KycDecision({ driverId, current }: { driverId: string; current: 
           </p>
         )}
 
-        <button
-          type="submit"
-          disabled={pending}
+        {decision === "" ? (
+          <p className="text-sm text-black/60">{t("kyc.chooseFirst")}</p>
+        ) : (
+        <ConfirmSubmit
+          label={t("src_c_kyc_decision.record_decision")}
+          pendingLabel={t("src_c_kyc_decision.recording")}
+          pending={pending}
           className="rounded-xl bg-ink px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
-        >
-          {pending ? t("src_c_kyc_decision.recording") : t("src_c_kyc_decision.record_decision")}
-        </button>
+        />
+        )}
       </form>
     </Card>
   );

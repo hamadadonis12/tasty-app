@@ -41,14 +41,22 @@ final class AccountDeletionTest extends TestCase
             'phone' => '+243850000001',
             'address' => ['label' => 'Home', 'address' => 'Avenue Kasa-Vubu 45', 'lat' => -4.33, 'lng' => 15.29],
         ]);
-        $result = $auth->verifySignup('+243850000001', $begin['code'], 'customer-app');
+        $result = $auth->verifySignup('+243850000001', $begin['code'], 'customer-app', $begin['registration_id']);
 
         $this->customer = $result['customer'];
         $this->token = $result['token'];
     }
 
-    private function deleteAccount(array $body = ['confirm' => true])
+    /** Asks for the code first, as the app does (audit NF-018). */
+    private function deleteAccount(?array $body = null)
     {
+        if ($body === null) {
+            $code = $this->withToken($this->token)->postJson('/api/v1/customer/account/deletion-code')
+                ->assertStatus(202)->json('data.code');
+            $this->app['auth']->forgetGuards();
+            $body = ['confirm' => true, 'code' => $code];
+        }
+
         return $this->withToken($this->token)->deleteJson('/api/v1/customer/account', $body);
     }
 
@@ -60,6 +68,47 @@ final class AccountDeletionTest extends TestCase
             'customer_address_id' => $this->customer->addresses()->first()->id,
             'status' => $status,
         ]);
+    }
+
+    #[Test]
+    public function accepting_the_terms_at_sign_up_is_recorded(): void
+    {
+        // Audit G-116.
+        $auth = app(CustomerAuthService::class);
+        $begin = $auth->beginSignup([
+            'first_name' => 'Nadia', 'last_name' => 'Mbuyi', 'email' => 'nadia@example.test',
+            'phone' => '+243850000099', 'terms_version' => '2026-12',
+        ]);
+        $result = $auth->verifySignup('+243850000099', $begin['code'], 'customer-app', $begin['registration_id']);
+
+        $customer = $result['customer']->fresh();
+        $this->assertSame('2026-12', $customer->terms_version);
+        $this->assertNotNull($customer->terms_accepted_at);
+    }
+
+    #[Test]
+    public function a_customer_can_download_everything_held_about_them(): void
+    {
+        // Audit G-128.
+        $this->order(OrderStatus::Delivered);
+
+        $export = $this->withToken($this->token)->getJson('/api/v1/customer/account/export')
+            ->assertOk()
+            ->assertJsonStructure(['data' => ['exported_at', 'profile', 'addresses', 'orders', 'loyalty']]);
+
+        $this->assertSame('Avenue Kasa-Vubu 45', $export->json('data.addresses.0.address'));
+        $this->assertCount(1, $export->json('data.orders'));
+        $this->assertTrue(AuditLog::where('action', 'customer.data_exported')->exists());
+    }
+
+    #[Test]
+    public function a_token_alone_cannot_delete_the_account(): void
+    {
+        // Audit NF-018: an unlocked phone or a leaked token is not enough.
+        $this->deleteAccount(['confirm' => true])->assertStatus(422);
+        $this->deleteAccount(['confirm' => true, 'code' => '000000'])->assertStatus(422);
+
+        $this->assertNotNull($this->customer->fresh());
     }
 
     #[Test]
@@ -105,6 +154,10 @@ final class AccountDeletionTest extends TestCase
     public function past_orders_stay_for_the_restaurants_records_without_saying_whose_they_were(): void
     {
         $order = $this->order(OrderStatus::Delivered);
+        $order->forceFill(['address_snapshot' => [
+            'address' => 'Avenue Kasa-Vubu 45', 'commune' => 'Kasa-Vubu', 'landmark' => 'Blue gate',
+            'instructions' => 'Call when outside', 'lat' => -4.33, 'lng' => 15.29,
+        ]])->save();
 
         $this->deleteAccount()->assertNoContent();
 
@@ -112,6 +165,9 @@ final class AccountDeletionTest extends TestCase
         $this->assertSame($this->customer->id, $order->customer_id);
         $this->assertNull($order->customer_address_id);
         $this->assertSame('Deleted customer', $order->customer->name);
+
+        // Audit NF-048: the order no longer says where they live.
+        $this->assertSame(['commune' => 'Kasa-Vubu'], $order->address_snapshot);
     }
 
     #[Test]
@@ -137,7 +193,7 @@ final class AccountDeletionTest extends TestCase
         $begin = $auth->beginSignup([
             'first_name' => 'Nouveau', 'last_name' => 'Client', 'email' => 'jerome@example.test', 'phone' => '+243850000001',
         ]);
-        $result = $auth->verifySignup('+243850000001', $begin['code'], 'customer-app');
+        $result = $auth->verifySignup('+243850000001', $begin['code'], 'customer-app', $begin['registration_id']);
 
         $this->assertNotSame($this->customer->id, $result['customer']->id);
         $this->assertSame('Nouveau', $result['customer']->first_name);

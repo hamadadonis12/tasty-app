@@ -6,6 +6,9 @@ namespace App\Http\Api\V1\Customer;
 
 use App\Application\Customers\CartValidator;
 use App\Application\Customers\OrderPlacement;
+use App\Application\Orders\OrderStateMachine;
+use App\Domain\Orders\CancellationReason;
+use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Http\Api\V1\Resources\CustomerOrderResource;
@@ -33,6 +36,7 @@ final class OrderController extends Controller
     public function __construct(
         private readonly CartValidator $cart,
         private readonly OrderPlacement $orders,
+        private readonly OrderStateMachine $stateMachine,
     ) {}
 
     /**
@@ -105,9 +109,13 @@ final class OrderController extends Controller
             'address_id' => ['required', 'uuid'],
             'loyalty_points' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'delivery_instructions' => ['nullable', 'string', 'max:500'],
-            // Optional, and only ever used to detect disagreement. It is never
-            // what the customer is charged.
+            // Only ever used to detect disagreement; never what the customer
+            // is charged.
             'client_subtotal_centimes' => ['nullable', 'integer', 'min:0'],
+            // The full bill (food + delivery fee) from the quote the customer
+            // confirmed. Required: an order is never placed at a total nobody
+            // was shown (audit G-155).
+            'client_total_centimes' => ['required', 'integer', 'min:0'],
         ] + $this->lineRules());
 
         $customer = $this->customer($request);
@@ -124,6 +132,7 @@ final class OrderController extends Controller
             clientSubtotalCentimes: isset($validated['client_subtotal_centimes'])
                 ? (int) $validated['client_subtotal_centimes']
                 : null,
+            clientTotalCentimes: (int) $validated['client_total_centimes'],
         );
 
         return ApiResponse::data(CustomerOrderResource::make($order), status: 201);
@@ -165,6 +174,40 @@ final class OrderController extends Controller
 
     public function show(Request $request, string $order): JsonResponse
     {
+        return ApiResponse::data(CustomerOrderResource::make($this->ownOrder($request, $order)));
+    }
+
+    /**
+     * The customer cancels their own order.
+     *
+     * Only while the restaurant has not accepted it. After that the kitchen
+     * may already be cooking, and cancelling is for the restaurant or
+     * TastyLife support (audit G-137).
+     */
+    public function cancel(Request $request, string $order): JsonResponse
+    {
+        $validated = $request->validate([
+            'reason' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $model = $this->ownOrder($request, $order);
+
+        if ($model->status !== OrderStatus::Placed) {
+            throw DomainException::of(ErrorCode::InvalidStageTransition, [
+                'from' => $model->status->value,
+                'to' => OrderStatus::Cancelled->value,
+                'hint' => 'restaurant_already_accepted',
+            ], __('The restaurant has already accepted this order. Contact TastyLife support to cancel it.'));
+        }
+
+        $this->stateMachine->transition(
+            $model,
+            OrderStatus::Cancelled,
+            $request->user(),
+            trim((string) ($validated['reason'] ?? '')) ?: 'Cancelled by the customer',
+            CancellationReason::CustomerCancelled,
+        );
+
         return ApiResponse::data(CustomerOrderResource::make($this->ownOrder($request, $order)));
     }
 

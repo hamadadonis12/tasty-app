@@ -9,8 +9,13 @@ use App\Domain\Payments\PaymentStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
+/**
+ * @property PaymentStatus $status
+ * @property Carbon|null $refund_required_at
+ */
 final class Payment extends Model
 {
     protected $guarded = [];
@@ -26,6 +31,7 @@ final class Payment extends Model
             'status' => PaymentStatus::class,
             'method' => PaymentMethod::class,
             'succeeded_at' => 'datetime',
+            'refund_required_at' => 'datetime',
         ];
     }
 

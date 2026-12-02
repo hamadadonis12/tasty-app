@@ -669,6 +669,378 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Language'**
   String get language;
+
+  /// 1 delivery
+  ///
+  /// In en, this message translates to:
+  /// **'1 delivery'**
+  String get oneDelivery;
+
+  /// {count} deliveries
+  ///
+  /// In en, this message translates to:
+  /// **'{count} deliveries'**
+  String manyDeliveries(int count);
+
+  /// Delivered. You earned {amount}.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivered. You earned {amount}.'**
+  String deliveredEarned(String amount);
+
+  /// Load more
+  ///
+  /// In en, this message translates to:
+  /// **'Load more'**
+  String get loadMore;
+
+  /// Please update the app
+  ///
+  /// In en, this message translates to:
+  /// **'Please update the app'**
+  String get updateRequiredTitle;
+
+  /// This version of TastyLife Driver is no longer supported. Install the latest version from the store to keep working.
+  ///
+  /// In en, this message translates to:
+  /// **'This version of TastyLife Driver is no longer supported. Install the latest version from the store to keep working.'**
+  String get updateRequiredBody;
+
+  /// Call the restaurant
+  ///
+  /// In en, this message translates to:
+  /// **'Call the restaurant'**
+  String get callRestaurant;
+
+  /// Call the customer
+  ///
+  /// In en, this message translates to:
+  /// **'Call the customer'**
+  String get callCustomer;
+
+  /// Call operations
+  ///
+  /// In en, this message translates to:
+  /// **'Call operations'**
+  String get callOperations;
+
+  /// Ask operations for help
+  ///
+  /// In en, this message translates to:
+  /// **'Ask operations for help'**
+  String get askOperationsForHelp;
+
+  /// Operations have been told
+  ///
+  /// In en, this message translates to:
+  /// **'Operations have been told'**
+  String get helpRequested;
+
+  /// Customer cannot show the code?
+  ///
+  /// In en, this message translates to:
+  /// **'Customer cannot show the code?'**
+  String get handoverStuck;
+
+  /// The code is locked after too many tries. Operations can unlock it.
+  ///
+  /// In en, this message translates to:
+  /// **'The code is locked after too many tries. Operations can unlock it.'**
+  String get handoverStuckLocked;
+
+  /// This phone cannot place the call. The number is {number}.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone cannot place the call. The number is {number}.'**
+  String couldNotCall(String number);
+
+  /// Collect in cash
+  ///
+  /// In en, this message translates to:
+  /// **'Collect in cash'**
+  String get cashToCollect;
+
+  /// New driver? Apply to drive
+  ///
+  /// In en, this message translates to:
+  /// **'New driver? Apply to drive'**
+  String get applyToDrive;
+
+  /// Full name
+  ///
+  /// In en, this message translates to:
+  /// **'Full name'**
+  String get fullName;
+
+  /// Enter your full name.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your full name.'**
+  String get enterYourName;
+
+  /// Mobile number
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile number'**
+  String get mobileNumber;
+
+  /// Enter your mobile number.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your mobile number.'**
+  String get enterYourPhone;
+
+  /// Email (optional)
+  ///
+  /// In en, this message translates to:
+  /// **'Email (optional)'**
+  String get emailOptional;
+
+  /// Choose a password
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a password'**
+  String get choosePassword;
+
+  /// At least 12 characters, with letters and numbers.
+  ///
+  /// In en, this message translates to:
+  /// **'At least 12 characters, with letters and numbers.'**
+  String get passwordRule;
+
+  /// Motorbike
+  ///
+  /// In en, this message translates to:
+  /// **'Motorbike'**
+  String get vehicleMoto;
+
+  /// Bicycle
+  ///
+  /// In en, this message translates to:
+  /// **'Bicycle'**
+  String get vehicleBicycle;
+
+  /// Car
+  ///
+  /// In en, this message translates to:
+  /// **'Car'**
+  String get vehicleCar;
+
+  /// Number plate (optional)
+  ///
+  /// In en, this message translates to:
+  /// **'Number plate (optional)'**
+  String get plateOptional;
+
+  /// Vehicle model (optional)
+  ///
+  /// In en, this message translates to:
+  /// **'Vehicle model (optional)'**
+  String get vehicleModelOptional;
+
+  /// Send me a code
+  ///
+  /// In en, this message translates to:
+  /// **'Send me a code'**
+  String get sendCode;
+
+  /// We sent a code to your phone by text message. Enter it to create your account.
+  ///
+  /// In en, this message translates to:
+  /// **'We sent a code to your phone by text message. Enter it to create your account.'**
+  String get codeSentToPhone;
+
+  /// Code
+  ///
+  /// In en, this message translates to:
+  /// **'Code'**
+  String get code;
+
+  /// Create my account
+  ///
+  /// In en, this message translates to:
+  /// **'Create my account'**
+  String get createAccount;
+
+  /// My documents
+  ///
+  /// In en, this message translates to:
+  /// **'My documents'**
+  String get myDocuments;
+
+  /// Send a clear photo of each document. TastyLife checks them before you can go online.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a clear photo of each document. TastyLife checks them before you can go online.'**
+  String get documentsIntro;
+
+  /// The camera or photos could not be opened.
+  ///
+  /// In en, this message translates to:
+  /// **'The camera or photos could not be opened.'**
+  String get couldNotOpenCamera;
+
+  /// Identity card
+  ///
+  /// In en, this message translates to:
+  /// **'Identity card'**
+  String get documentIdCard;
+
+  /// Driving licence
+  ///
+  /// In en, this message translates to:
+  /// **'Driving licence'**
+  String get documentLicence;
+
+  /// Photo of you
+  ///
+  /// In en, this message translates to:
+  /// **'Photo of you'**
+  String get documentPhoto;
+
+  /// Insurance (optional)
+  ///
+  /// In en, this message translates to:
+  /// **'Insurance (optional)'**
+  String get documentInsurance;
+
+  /// Approved
+  ///
+  /// In en, this message translates to:
+  /// **'Approved'**
+  String get documentApproved;
+
+  /// Refused - please send it again
+  ///
+  /// In en, this message translates to:
+  /// **'Refused - please send it again'**
+  String get documentRejected;
+
+  /// Sent - being checked
+  ///
+  /// In en, this message translates to:
+  /// **'Sent - being checked'**
+  String get documentWaiting;
+
+  /// Not sent yet
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent yet'**
+  String get documentNotSent;
+
+  /// Take a photo
+  ///
+  /// In en, this message translates to:
+  /// **'Take a photo'**
+  String get takePhoto;
+
+  /// Choose from photos
+  ///
+  /// In en, this message translates to:
+  /// **'Choose from photos'**
+  String get chooseFromPhotos;
+
+  /// Delivery {reference} was cancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery {reference} was cancelled.'**
+  String deliveryCancelled(String reference);
+
+  /// Delivery {reference} was given to another driver.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery {reference} was given to another driver.'**
+  String deliveryReassigned(String reference);
+
+  /// Reason: {reason}
+  ///
+  /// In en, this message translates to:
+  /// **'Reason: {reason}'**
+  String endedReason(String reason);
+
+  /// You have the food. Keep it safe and call operations for what to do with it.
+  ///
+  /// In en, this message translates to:
+  /// **'You have the food. Keep it safe and call operations for what to do with it.'**
+  String get endedWithFood;
+
+  /// Understood
+  ///
+  /// In en, this message translates to:
+  /// **'Understood'**
+  String get understood;
+
+  /// This month
+  ///
+  /// In en, this message translates to:
+  /// **'This month'**
+  String get thisMonth;
+
+  /// Earnings could not be loaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Earnings could not be loaded.'**
+  String get earningsLoadFailed;
+
+  /// Pull down to try again.
+  ///
+  /// In en, this message translates to:
+  /// **'Pull down to try again.'**
+  String get pullToRetry;
+
+  /// Your location is needed to go online. Turn it on, then try again.
+  ///
+  /// In en, this message translates to:
+  /// **'Your location is needed to go online. Turn it on, then try again.'**
+  String get locationNeededToGoOnline;
+
+  /// Open settings
+  ///
+  /// In en, this message translates to:
+  /// **'Open settings'**
+  String get openSettings;
+
+  /// Forgot password?
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot password?'**
+  String get forgotPassword;
+
+  /// Enter the phone number you sign in with. We will text you a code.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the phone number you sign in with. We will text you a code.'**
+  String get forgotPasswordIntro;
+
+  /// If this number belongs to a driver, a code is on its way. Enter it and choose a new password.
+  ///
+  /// In en, this message translates to:
+  /// **'If this number belongs to a driver, a code is on its way. Enter it and choose a new password.'**
+  String get forgotPasswordCodeSent;
+
+  /// Code from the SMS
+  ///
+  /// In en, this message translates to:
+  /// **'Code from the SMS'**
+  String get smsCode;
+
+  /// New password
+  ///
+  /// In en, this message translates to:
+  /// **'New password'**
+  String get newPassword;
+
+  /// Set new password
+  ///
+  /// In en, this message translates to:
+  /// **'Set new password'**
+  String get setNewPassword;
+
+  /// Your password is set. Sign in with it now.
+  ///
+  /// In en, this message translates to:
+  /// **'Your password is set. Sign in with it now.'**
+  String get passwordResetDone;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

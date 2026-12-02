@@ -24,6 +24,8 @@ class DriverShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final session = context.watch<DriverSession>();
 
+    if (session.updateRequired) return const _UpdateRequired();
+
     return switch (session.authState) {
       AuthState.unknown => const _Splash(),
       AuthState.signedOut => const DriverLoginScreen(),
@@ -48,6 +50,40 @@ class DriverShell extends StatelessWidget {
     }
 
     return const DriverDashboardScreen();
+  }
+}
+
+/// This version is no longer served (audit G-116).
+class _UpdateRequired extends StatelessWidget {
+  const _UpdateRequired();
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return Scaffold(
+      backgroundColor: TastyColors.paper,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            key: const Key('update-required'),
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Icon(Icons.system_update, size: 56),
+              const SizedBox(height: 16),
+              Text(
+                l.updateRequiredTitle,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
+              Text(l.updateRequiredBody, textAlign: TextAlign.center),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

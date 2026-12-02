@@ -46,15 +46,23 @@ final class HealthSignals
      */
     private function strandedOrders(): int
     {
+        $threshold = now()->subMinutes((int) config('monitoring.alerts.stranded_order_minutes'));
+        $waiting = fn ($d) => $d
+            ->whereNull('driver_id')
+            ->whereDoesntHave('offers', fn ($o) => $o
+                ->where('status', 'offered')->where('expires_at', '>', now()));
+
         return Order::query()
-            ->where('status', OrderStatus::Ready->value)
-            ->where('ready_at', '<=', now()->subMinutes((int) config('monitoring.alerts.stranded_order_minutes')))
             ->where(fn ($q) => $q
-                ->whereDoesntHave('delivery')
-                ->orWhereHas('delivery', fn ($d) => $d
-                    ->whereNull('driver_id')
-                    ->whereDoesntHave('offers', fn ($o) => $o
-                        ->where('status', 'offered')->where('expires_at', '>', now()))))
+                // Ready and waiting...
+                ->where(fn ($r) => $r
+                    ->where('status', OrderStatus::Ready->value)
+                    ->where('ready_at', '<=', $threshold)
+                    ->where(fn ($w) => $w->whereDoesntHave('delivery')->orWhereHas('delivery', $waiting)))
+                // ...or reassigned and taken by nobody since (audit NF-034).
+                ->orWhere(fn ($r) => $r
+                    ->whereIn('status', [OrderStatus::Dispatched->value, OrderStatus::PickedUp->value])
+                    ->whereHas('delivery', fn ($d) => $waiting($d)->where('created_at', '<=', $threshold))))
             ->count();
     }
 

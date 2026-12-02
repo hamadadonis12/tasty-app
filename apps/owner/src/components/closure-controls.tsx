@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 
 import { closeBranch, endClosure } from "@/lib/actions";
+import { useIntentKey } from "@/lib/intent-key";
 import { ErrorPanel, Pill } from "@/components/ui";
 import type { Closure } from "@/lib/types";
 import { useT } from "@/components/i18n-provider";
@@ -29,6 +30,8 @@ export function ClosureControls({
   const [reason, setReason] = useState("");
 
   const active = closures.filter((closure) => closure.active);
+  const closing = useIntentKey();
+  const reopening = useIntentKey();
 
   function close(minutes: number) {
     if (reason.trim() === "") {
@@ -41,9 +44,12 @@ export function ClosureControls({
     setError(null);
 
     startTransition(async () => {
-      const result = await closeBranch(branchId, reason.trim(), minutes);
+      const result = await closeBranch(branchId, reason.trim(), minutes, closing.key(`${minutes}|${reason.trim()}`));
       if (!result.ok) setError(result.message);
-      else setReason("");
+      else {
+        setReason("");
+        closing.done();
+      }
     });
   }
 
@@ -61,8 +67,9 @@ export function ClosureControls({
                 onClick={() => {
                   if (!window.confirm(t("closure.reopenConfirm"))) return;
                   startTransition(async () => {
-                    const result = await endClosure(branchId, closure.id);
+                    const result = await endClosure(branchId, closure.id, reopening.key(closure.id));
                     if (!result.ok) setError(result.message);
+                    else reopening.done();
                   });
                 }}
                 className="min-h-11 rounded-xl border border-black/15 bg-white px-3 text-sm font-medium"

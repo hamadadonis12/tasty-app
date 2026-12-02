@@ -3,10 +3,11 @@ import Link from "next/link";
 import { DispatchButton } from "@/components/dispatch-button";
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
+import { Pager, pageParam } from "@/components/pager";
 import { ApiError, apiPage, money, shortDateTime } from "@/lib/api";
 import { stageTone } from "@/lib/rules";
 import type { AwaitingDispatch, DeliveryRow } from "@/lib/types";
-import { getT } from "@/lib/i18n/server";
+import { getLocale, getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -27,24 +28,30 @@ const STAGES = [
 export default async function DeliveriesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ stage?: string; stuck?: string }>;
+  searchParams: Promise<{ stage?: string; stuck?: string; needs_help?: string; page?: string }>;
 }) {
   const t = await getT();
+  const locale = await getLocale();
   const filters = await searchParams;
 
-  const query = new URLSearchParams({ per_page: "50" });
+  const pageNumber = pageParam(filters.page);
+  const query = new URLSearchParams({ per_page: "50", page: String(pageNumber) });
   // Only stages the backend knows: an unrecognised one is a 422, and a filter
   // typed into the address bar should not break the page.
   if (filters.stage && STAGES.includes(filters.stage)) query.set("stage", filters.stage);
   if (filters.stuck === "1") query.set("stuck", "1");
+  // Drivers who asked for help at the door (audit NF-102).
+  if (filters.needs_help === "1") query.set("needs_help", "1");
 
   let deliveries: DeliveryRow[];
   let total: number | null;
+  let perPage = 50;
 
   try {
     const page = await apiPage<DeliveryRow>(`/admin/deliveries?${query}`);
     deliveries = page.items;
     total = page.total;
+    perPage = page.perPage;
   } catch (error) {
     return (
       <LoadFailure
@@ -61,7 +68,7 @@ export default async function DeliveriesPage({
    */
   let waiting: AwaitingDispatch[] | null = null;
   try {
-    waiting = (await apiPage<AwaitingDispatch>("/admin/orders/awaiting-dispatch")).items;
+    waiting = (await apiPage<AwaitingDispatch>("/admin/orders/awaiting-dispatch?per_page=100")).items;
   } catch {
     waiting = null;
   }
@@ -70,7 +77,7 @@ export default async function DeliveriesPage({
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">{t("src_layout.deliveries")}</h1>
-        <p className="text-sm text-black/50">
+        <p className="text-sm text-black/65">
           {total === null
             ? t("manual.shown", { count: deliveries.length })
             : t("manual.inTotal", { count: total })}
@@ -109,7 +116,7 @@ export default async function DeliveriesPage({
                   <td className="py-2 pr-3">
                     {order.restaurant ?? "—"}
                     {order.branch && (
-                      <span className="block text-xs text-black/50">{order.branch}</span>
+                      <span className="block text-xs text-black/65">{order.branch}</span>
                     )}
                   </td>
                   <td className="py-2 pr-3 tabular-nums">{money(order.total_centimes)}</td>
@@ -135,6 +142,12 @@ export default async function DeliveriesPage({
             className={`rounded-full px-3 py-1 ${!filters.stage && filters.stuck !== "1" ? "bg-ink text-white" : "bg-black/5"}`}
           >
             {t("src_deliveries_page.all")}
+          </Link>
+          <Link
+            href="/deliveries?needs_help=1"
+            className={`rounded-full px-3 py-1 ${filters.needs_help === "1" ? "bg-red-700 text-white" : "bg-red-50 text-red-900"}`}
+          >
+            {t("delivery.needsHelp")}
           </Link>
           <Link
             href="/deliveries?stuck=1"
@@ -186,20 +199,32 @@ export default async function DeliveriesPage({
                 <td className="py-2 pr-3">
                   {delivery.restaurant ?? "—"}
                   {delivery.branch && (
-                    <span className="block text-xs text-black/50">{delivery.branch}</span>
+                    <span className="block text-xs text-black/65">{delivery.branch}</span>
                   )}
                 </td>
                 <td className="py-2 pr-3">
                   {delivery.driver?.name ?? (
-                    <span className="text-black/50">{t("src_deliveries_page.not_assigned")}</span>
+                    <span className="text-black/65">{t("src_deliveries_page.not_assigned")}</span>
                   )}
                 </td>
                 <td className="py-2 pr-3 tabular-nums">{money(delivery.payout_centimes)}</td>
-                <td className="py-2 pr-3 text-black/60">{shortDateTime(delivery.updated_at)}</td>
+                <td className="py-2 pr-3 text-black/60">{shortDateTime(delivery.updated_at, locale)}</td>
               </tr>
             ))}
           </Table>
         )}
+        <Pager
+          path="/deliveries"
+          params={{
+            stage: query.get("stage") ?? undefined,
+            stuck: query.get("stuck") ?? undefined,
+            needs_help: query.get("needs_help") ?? undefined,
+          }}
+          page={pageNumber}
+          perPage={perPage}
+          total={total}
+          shown={deliveries.length}
+        />
       </Card>
     </>
   );

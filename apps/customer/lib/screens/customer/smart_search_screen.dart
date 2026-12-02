@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
+import '../../domain/models/catalogue_models.dart';
 import '../../features/session/customer_services.dart';
 import '../../widgets/tasty_brand_logos.dart';
 import '../../models/menu_item.dart';
@@ -32,17 +35,47 @@ class _SmartSearchScreenState extends State<SmartSearchScreen> {
   bool _speechAvailable = false;
   bool _listening = false;
 
+  /// Dishes the server found in menus this phone never opened (audit CA-32).
+  List<SearchDish> _serverDishes = const [];
+  Timer? _searchDebounce;
+  String _askedFor = '';
+
   @override
   void initState() {
     super.initState();
-    _ctrl.addListener(() => setState(() => _query = _ctrl.text.trim()));
+    _ctrl.addListener(() {
+      final next = _ctrl.text.trim();
+      if (next == _query) return;
+      setState(() => _query = next);
+      _searchServerSoon(next);
+    });
   }
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _speech.stop();
     _ctrl.dispose();
     super.dispose();
+  }
+
+  /// Asks the server once typing pauses, for the point being browsed.
+  void _searchServerSoon(String query) {
+    _searchDebounce?.cancel();
+    if (query.length < 2) {
+      if (_serverDishes.isNotEmpty) setState(() => _serverDishes = const []);
+      return;
+    }
+    _searchDebounce = Timer(const Duration(milliseconds: 350), () async {
+      final session = CustomerServices.instance.session;
+      final point = session.deliveryPoint;
+      if (point == null) return;
+      _askedFor = query;
+      final result = await session.discovery.search(query: query, lat: point.lat, lng: point.lng);
+      // Only the answer to what is typed now.
+      if (!mounted || _askedFor != _query) return;
+      setState(() => _serverDishes = result.valueOrNull ?? const []);
+    });
   }
 
   /// Start/stop voice dictation into the search field. Initializes the engine
@@ -129,6 +162,19 @@ class _SmartSearchScreenState extends State<SmartSearchScreen> {
           out.add(_SearchHit.dish(r, m));
         }
       }
+    }
+
+    // Then what the server found in menus not yet opened here.
+    final shown = out.map((h) => h.dish?.id).whereType<String>().toSet();
+    final catalogue = CustomerServices.instance.catalogue;
+    for (final d in _serverDishes) {
+      if (shown.contains(d.id)) continue;
+      final r = catalogue.byBranchId(d.branchId);
+      if (r == null) continue;
+      out.add(_SearchHit.dish(
+        r,
+        MenuItem(id: d.id, name: d.name, description: '', price: d.priceCentimes / 100, image: '', priceCentimes: d.priceCentimes),
+      ));
     }
     return out;
   }

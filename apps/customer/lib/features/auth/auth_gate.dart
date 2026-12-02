@@ -64,6 +64,7 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
   final _building = TextEditingController();
   final _floor = TextEditingController();
   final _landmark = TextEditingController();
+  bool _acceptedTerms = false;
 
   OtpChallenge? _challenge;
   Timer? _resendTimer;
@@ -113,7 +114,9 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
   }
 
   void _fail(ApiFailure failure, {String? field}) {
-    setState(() => _error = failure.firstErrorFor(field ?? '') ?? failure.message);
+    setState(
+      () => _error = failure.firstErrorFor(field ?? '') ?? failure.firstFieldError ?? failure.message,
+    );
   }
 
   // --- Steps ------------------------------------------------------------------
@@ -158,9 +161,23 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
 
         result.fold(
           (_) => Navigator.of(context).pop(true),
-          // The code stays on screen: a mistyped digit should be correctable,
-          // not retyped from scratch.
-          (failure) => _fail(failure, field: 'code'),
+          (failure) {
+            // The code was right and the number has no account yet: the API
+            // only says so here, after the code (audit CA-07). Registration,
+            // not a dead end.
+            if (failure.hint == 'no_account') {
+              setState(() {
+                _error = null;
+                _code.clear();
+                _step = _Step.signUpDetails;
+              });
+              return;
+            }
+
+            // The code stays on screen: a mistyped digit should be
+            // correctable, not retyped from scratch.
+            _fail(failure, field: 'code');
+          },
         );
       });
 
@@ -182,6 +199,11 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
           return;
         }
 
+        if (!_acceptedTerms) {
+          setState(() => _error = tr('Please accept the terms and privacy policy to create an account.'));
+          return;
+        }
+
         final point = _session.deliveryPoint;
 
         final result = await _session.beginSignup(
@@ -190,6 +212,7 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
             lastName: _lastName.text.trim(),
             email: _email.text.trim(),
             phone: phone.e164,
+            termsVersion: SignupDraft.currentTermsVersion,
             // Registered with the address only when we know where it is.
             // Coordinates decide coverage, dispatch and tracking; a street
             // line on its own finds nobody.
@@ -222,7 +245,11 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
   Future<void> _verifySignUp() => _run(() async {
         final phone = PhoneNumber.tryParse(_phone.text)!;
 
-        final result = await _session.verifySignup(phone: phone.e164, code: _code.text.trim());
+        final result = await _session.verifySignup(
+          phone: phone.e164,
+          code: _code.text.trim(),
+          registrationId: _challenge?.registrationId,
+        );
 
         result.fold(
           (_) {
@@ -235,7 +262,20 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
 
             Navigator.of(context).pop(true);
           },
-          (failure) => _fail(failure, field: 'code'),
+          (failure) {
+            // The number already has an account; the API says so only now,
+            // to whoever holds the phone (audit G-143). Sign in instead.
+            if (failure.hint == 'use_login') {
+              setState(() {
+                _error = failure.firstFieldError ?? failure.message;
+                _code.clear();
+                _step = _Step.signInPhone;
+              });
+              return;
+            }
+
+            _fail(failure, field: 'code');
+          },
         );
       });
 
@@ -373,8 +413,19 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
             const SizedBox(height: TastySpacing.stackSm),
             _field(_floor, tr('Floor or unit (optional)'), key: 'auth-floor'),
             const SizedBox(height: TastySpacing.stackSm),
-            _field(_landmark, tr('Delivery notes (optional)'), key: 'auth-landmark'),
-            const SizedBox(height: TastySpacing.stackMd),
+            // Saved as the address's landmark, so it is labelled as one (NF-095).
+            _field(_landmark, tr('Nearby landmark (optional)'), key: 'auth-landmark'),
+            const SizedBox(height: TastySpacing.stackSm),
+            // Recorded with the account (audit G-116).
+            CheckboxListTile(
+              key: const Key('auth-accept-terms'),
+              value: _acceptedTerms,
+              onChanged: (v) => setState(() => _acceptedTerms = v ?? false),
+              controlAffinity: ListTileControlAffinity.leading,
+              contentPadding: EdgeInsets.zero,
+              title: Text(tr('I accept the terms of use and the privacy policy')),
+            ),
+            const SizedBox(height: TastySpacing.stackSm),
             _primary(tr('Send code'), _requestSignUpCode),
             _switchTo(tr('Already have an account?'), tr('Sign in'), _Step.signInPhone),
           ],
@@ -392,7 +443,8 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
 
     return [
       if (challenge != null && challenge.simulated) _simulatedNotice(challenge),
-      _field(_code, tr('Six-digit code'), keyboard: TextInputType.number, key: 'auth-code'),
+      // The phone offers the code from the SMS (audit CA-20).
+      _field(_code, tr('Six-digit code'), keyboard: TextInputType.number, key: 'auth-code', autofill: const [AutofillHints.oneTimeCode]),
       const SizedBox(height: TastySpacing.stackMd),
       _primary(tr('Verify'), verify),
       const SizedBox(height: TastySpacing.stackSm),
@@ -501,11 +553,13 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
     String label, {
     TextInputType? keyboard,
     String? key,
+    Iterable<String>? autofill,
   }) {
     return TextField(
       key: key == null ? null : Key(key),
       controller: controller,
       keyboardType: keyboard,
+      autofillHints: autofill,
       textInputAction: TextInputAction.next,
       decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
     );

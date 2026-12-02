@@ -4,11 +4,18 @@ declare(strict_types=1);
 
 namespace App\Application\Dispatch;
 
+use App\Application\Orders\OrderStateMachine;
 use App\Application\Realtime\EventBus;
 use App\Domain\Deliveries\DeliveryStage;
+use App\Domain\Orders\CancellationReason;
+use App\Domain\Orders\OrderStatus;
 use App\Models\Delivery;
 use App\Models\DispatchOffer;
+use App\Models\Driver;
+use App\Models\Order;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Closes offers whose deadline has passed, and re-dispatches their deliveries.
@@ -38,41 +45,107 @@ final class OfferSweeper
         $lapsed = DispatchOffer::query()
             ->where('status', 'offered')
             ->where('expires_at', '<=', now())
-            ->with(['delivery.order.branch', 'driver'])
+            ->with(['driver', 'delivery'])
             ->get();
 
-        $redispatched = $this->retryStarved();
+        $expired = 0;
+        $touched = [];
 
-        if ($lapsed->isEmpty()) {
-            return ['expired' => 0, 'redispatched' => $redispatched];
-        }
-
+        /*
+         * Lapsed offers are closed first, then every delivery left without a
+         * live offer is retried once (audit NF-032).
+         *
+         * The old order - retry starved deliveries, then close lapsed offers
+         * and re-offer each of those too - offered a delivery whose offer had
+         * just lapsed twice in the same run, to the second and third best
+         * drivers, even with one driver at a time configured.
+         */
         foreach ($lapsed as $offer) {
-            DB::transaction(function () use ($offer): void {
+            $closed = DB::transaction(function () use ($offer): bool {
                 // Conditional, so an acceptance that landed in the same moment
                 // wins rather than being overwritten by the sweeper.
-                DispatchOffer::whereKey($offer->id)
+                $updated = DispatchOffer::whereKey($offer->id)
                     ->where('status', 'offered')
                     ->update(['status' => 'expired', 'responded_at' => now(), 'updated_at' => now()]);
 
-                // The driver is available again immediately, rather than after
-                // whatever timeout they imagined they were serving.
-                $offer->driver?->forceFill(['idle_since' => now()])->save();
+                // The driver is available again immediately - but only if
+                // this sweep is what closed the offer; an acceptance that won
+                // the race must not have its driver's waiting time reset
+                // (audit G-152).
+                if ($updated > 0) {
+                    $offer->driver?->forceFill(['idle_since' => now()])->save();
+
+                    $driver = $offer->getRelationValue('driver');
+                    $delivery = $offer->getRelationValue('delivery');
+                    if ($driver instanceof Driver && $delivery instanceof Delivery) {
+                        $this->events->offerExpired($driver, $delivery);
+                    }
+                }
+
+                return $updated > 0;
             });
 
-            $delivery = $offer->delivery->fresh();
-
-            // Only if nobody has taken it in the meantime.
-            if ($delivery->driver_id !== null || $delivery->stage->isTerminal()) {
-                continue;
-            }
-
-            if ($this->dispatch->redispatch($delivery) !== null) {
-                $redispatched++;
+            if ($closed) {
+                $expired++;
+                $touched[$offer->delivery_id] = true;
             }
         }
 
-        return ['expired' => $lapsed->count(), 'redispatched' => $redispatched];
+        $redispatched = $this->retryStarved(array_keys($touched));
+
+        $this->cancelLongStarved();
+
+        return ['expired' => $expired, 'redispatched' => $redispatched];
+    }
+
+    /**
+     * An order nobody would take is not left waiting for ever (audit G-134).
+     *
+     * Once every nearby driver has declined, the order used to be asked
+     * about every minute indefinitely, with no message to the customer.
+     * After the configured wait (`dispatch.starved_cancel_after_minutes`,
+     * 0 = never) it is cancelled with a reason the customer is shown, which
+     * also gives back their points and stock. Only orders still at the
+     * restaurant: food a driver is carrying is never cancelled here.
+     */
+    private function cancelLongStarved(): void
+    {
+        $minutes = (int) config('dispatch.starved_cancel_after_minutes');
+
+        if ($minutes <= 0) {
+            return;
+        }
+
+        $stuck = Delivery::query()
+            ->whereNull('driver_id')
+            ->where('stage', DeliveryStage::OfferPending->value)
+            ->where('created_at', '<', now()->subMinutes($minutes))
+            ->whereHas('order', fn ($q) => $q->where('status', OrderStatus::Ready->value))
+            ->whereDoesntHave('offers', fn ($q) => $q->where('status', 'offered')->where('expires_at', '>', now()))
+            ->with('order')
+            ->get();
+
+        foreach ($stuck as $delivery) {
+            $this->safely(function () use ($delivery): void {
+                $order = Order::query()->find($delivery->order_id);
+
+                if ($order === null || ! $order->status->canTransitionTo(OrderStatus::Cancelled)) {
+                    return;
+                }
+
+                Log::warning('No driver accepted a ready order; cancelling it.', [
+                    'order_id' => $order->id,
+                    'delivery_id' => $delivery->id,
+                ]);
+
+                app(OrderStateMachine::class)->transition(
+                    $order,
+                    OrderStatus::Cancelled,
+                    reason: 'No driver accepted the order',
+                    code: CancellationReason::NoDriver,
+                );
+            }, $delivery);
+        }
     }
 
     /**
@@ -88,7 +161,12 @@ final class OfferSweeper
      * Thirty seconds' grace, so this does not race the job that is already
      * retrying a delivery it has just created.
      */
-    private function retryStarved(): int
+    /**
+     * @param  array<int, int>  $justLapsed  deliveries whose offer this sweep
+     *                                       just closed: retried at once,
+     *                                       without the grace period
+     */
+    private function retryStarved(array $justLapsed = []): int
     {
         $starved = Delivery::query()
             ->whereNull('driver_id')
@@ -97,7 +175,14 @@ final class OfferSweeper
                 DeliveryStage::Cancelled->value,
                 DeliveryStage::Reassigned->value,
             ])
-            ->where('created_at', '<', now()->subSeconds(30))
+            ->where(fn ($q) => $q->where('created_at', '<', now()->subSeconds(30))
+                ->when($justLapsed !== [], fn ($q) => $q->orWhereIn('id', $justLapsed)))
+            // A cancelled or finished order must never be offered again:
+            // a driver could accept it, hand it over and be paid (audit N-04).
+            ->whereHas('order', fn ($q) => $q->whereNotIn('status', [
+                OrderStatus::Cancelled->value,
+                OrderStatus::Delivered->value,
+            ]))
             ->whereDoesntHave('offers', fn ($q) => $q->where('status', 'offered')->where('expires_at', '>', now()))
             ->with('order.branch')
             ->get();
@@ -105,11 +190,29 @@ final class OfferSweeper
         $count = 0;
 
         foreach ($starved as $delivery) {
-            if ($this->dispatch->redispatch($delivery) !== null) {
+            if ($this->safely(fn () => $this->dispatch->redispatch($delivery), $delivery) !== null) {
                 $count++;
             }
         }
 
         return $count;
+    }
+
+    /**
+     * One broken delivery must not stop the sweep for every other order.
+     */
+    private function safely(callable $work, Delivery $delivery): mixed
+    {
+        try {
+            return $work();
+        } catch (Throwable $e) {
+            Log::error('Offer sweep: re-dispatch failed for one delivery.', [
+                'delivery_id' => $delivery->id,
+                'error' => $e->getMessage(),
+            ]);
+            report($e);
+
+            return null;
+        }
     }
 }

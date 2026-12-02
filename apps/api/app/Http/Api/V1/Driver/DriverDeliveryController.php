@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Driver;
 
+use App\Application\Audit\AuditLogger;
 use App\Application\Deliveries\DeliveryStateMachine;
 use App\Application\Handover\HandoverService;
 use App\Domain\Deliveries\DeliveryStage;
@@ -45,6 +46,7 @@ final class DriverDeliveryController extends Controller
                     ? DeliveryStage::Idle->label()
                     : DeliveryStage::Offline->label(),
                 'delivery' => null,
+                'ended' => $this->recentlyEnded($driver),
             ]);
         }
 
@@ -53,6 +55,43 @@ final class DriverDeliveryController extends Controller
             'stage_label' => $delivery->stage->label(),
             'delivery' => DriverDeliveryResource::make($this->loaded($delivery)),
         ]);
+    }
+
+    /**
+     * A delivery that operations or the customer took away in the last
+     * fifteen minutes (audit DA-08).
+     *
+     * The app used to drop back to the home screen with no word of why; a
+     * driver holding the food had no instruction at all.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function recentlyEnded(Driver $driver): ?array
+    {
+        $ended = Delivery::query()
+            ->where('driver_id', $driver->id)
+            ->whereIn('stage', [DeliveryStage::Cancelled->value, DeliveryStage::Reassigned->value])
+            ->where('cancelled_at', '>', now()->subMinutes(15))
+            ->latest('cancelled_at')
+            ->with('order')
+            ->first();
+
+        if ($ended === null) {
+            return null;
+        }
+
+        return [
+            'id' => $ended->public_id,
+            'outcome' => $ended->getAttribute('stage') instanceof DeliveryStage
+                ? $ended->getAttribute('stage')->value
+                : (string) $ended->getAttribute('stage'),
+            'reason' => $ended->getAttribute('cancellation_reason'),
+            'order_reference' => $ended->order?->getAttribute('reference'),
+            // Collected and not handed over: the app tells the driver what to
+            // do with the food.
+            'had_food' => $ended->getAttribute('picked_up_at') !== null,
+            'ended_at' => $ended->getAttribute('cancelled_at')?->toIso8601String(),
+        ];
     }
 
     public function advance(Request $request, string $delivery): JsonResponse
@@ -101,6 +140,43 @@ final class DriverDeliveryController extends Controller
                 'amount_centimes' => $completed->earning->amount_centimes,
                 'earned_at' => $completed->earning->earned_at->toIso8601String(),
             ],
+        ]);
+    }
+
+    /**
+     * Ask operations for help with this delivery (audit NF-102): the code is
+     * locked, expired, or the customer cannot show it. The driver used to be
+     * left holding the food with no way to reach anyone.
+     */
+    public function help(Request $request, string $delivery): JsonResponse
+    {
+        $validated = $request->validate([
+            'reason' => ['nullable', 'string', 'max:300'],
+        ]);
+
+        $model = $this->findOwn($request, $delivery);
+
+        /** @var DeliveryStage $stage */
+        $stage = $model->getAttribute('stage');
+        if ($stage->isTerminal()) {
+            throw DomainException::of(ErrorCode::InvalidStageTransition);
+        }
+
+        $model->forceFill([
+            'help_requested_at' => now(),
+            'help_reason' => $validated['reason'] ?? null,
+        ])->save();
+
+        app(AuditLogger::class)->record(
+            'delivery.help_requested',
+            subject: $model,
+            actor: $request->user(),
+            reason: $validated['reason'] ?? null,
+        );
+
+        return ApiResponse::data([
+            'help_requested_at' => now()->toIso8601String(),
+            'message' => __('Operations have been told and will contact you.'),
         ]);
     }
 

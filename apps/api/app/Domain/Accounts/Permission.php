@@ -18,6 +18,7 @@ enum Permission: string
     case OwnerBranchView = 'owner.branch.view';
     case OwnerOrderView = 'owner.order.view';
     case OwnerOrderStage = 'owner.order.stage';
+    case OwnerOrderCancel = 'owner.order.cancel';
     case OwnerMenuManage = 'owner.menu.manage';
     case OwnerInventoryManage = 'owner.inventory.manage';
     case OwnerHoursManage = 'owner.hours.manage';
@@ -71,6 +72,7 @@ enum Permission: string
             self::OwnerBranchView => __('View assigned restaurants and branches'),
             self::OwnerOrderView => 'View orders for an assigned branch',
             self::OwnerOrderStage => 'Move kitchen-owned order stages',
+            self::OwnerOrderCancel => __('Cancel an order'),
             self::OwnerMenuManage => 'Create and edit menu categories and products',
             self::OwnerInventoryManage => 'Manage availability, stock and thresholds',
             self::OwnerHoursManage => 'Manage opening hours and temporary closures',

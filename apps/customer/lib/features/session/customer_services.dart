@@ -34,6 +34,7 @@ class CustomerServices {
       baseUrl: config.apiBaseUrl,
       tokenStore: tokens,
       onSessionEnded: () => session.onSessionEnded(),
+      onAccountSuspended: () => session.markSuspended(),
     );
 
     session = CustomerSession(

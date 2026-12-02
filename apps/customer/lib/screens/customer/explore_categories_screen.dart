@@ -259,13 +259,22 @@ class _CategoryItem extends StatelessWidget {
         : tr('{count} places', {'count': count});
   }
 
-  /// Opens the cuisine. Filters the catalogue by tag; with no match it falls
-  /// back to the first restaurant rather than always Shawar’Mama.
+  /// Opens the cuisine's restaurant. With no match it says so, rather than
+  /// opening an unrelated restaurant - or crashing when none are loaded
+  /// (audit CA-24).
   void open(BuildContext context) {
     HapticFeedback.selectionClick();
     final matches = CustomerServices.instance.catalogue.forTag(tag);
-    final target =
-        matches.isEmpty ? CustomerServices.instance.catalogue.restaurants.first : matches.first;
+    if (matches.isEmpty) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(
+          content: Text(tr('No restaurant near you serves this yet.')),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+    final target = matches.first;
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => RestaurantDetailScreen(restaurant: target),

@@ -217,6 +217,36 @@ class CartItem {
 
   double get lineTotal => price * quantity;
 
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'menu_item_id': menuItemId,
+        'modifier_ids': modifierIds,
+        'name': name,
+        'price': price,
+        'image': image,
+        'asset_key': assetKey,
+        'modifier': modifier,
+        'quantity': quantity,
+      };
+
+  static CartItem? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final id = json['id'];
+    final name = json['name'];
+    if (id is! String || name is! String) return null;
+    return CartItem(
+      id: id,
+      menuItemId: json['menu_item_id'] as String?,
+      modifierIds: ((json['modifier_ids'] as List?) ?? const []).whereType<String>().toList(),
+      name: name,
+      price: (json['price'] as num?)?.toDouble() ?? 0,
+      image: json['image'] as String? ?? '',
+      assetKey: json['asset_key'] as String?,
+      modifier: json['modifier'] as String?,
+      quantity: (json['quantity'] as int?)?.clamp(1, CartController.maxQuantity) ?? 1,
+    );
+  }
+
   CartItem copyWith({int? quantity}) => CartItem(
         id: id,
         menuItemId: menuItemId,
@@ -435,9 +465,23 @@ class CartController extends ChangeNotifier {
   bool isFavorite(String restaurantId) => _favoriteRestaurantIds.contains(restaurantId);
   int get favoriteCount => _favoriteRestaurantIds.length;
   void toggleFavorite(String restaurantId) {
-    if (!_favoriteRestaurantIds.add(restaurantId)) {
+    final nowFavourite = _favoriteRestaurantIds.add(restaurantId);
+    if (!nowFavourite) {
       _favoriteRestaurantIds.remove(restaurantId);
     }
+    notifyListeners();
+    onFavoriteChanged?.call(restaurantId, nowFavourite);
+  }
+
+  /// Told about each change so a signed-in customer's favourites are saved
+  /// with their account (audit G-103). Set by AppState.
+  void Function(String restaurantId, bool favourite)? onFavoriteChanged;
+
+  /// The account's favourites, after signing in.
+  void replaceFavorites(Iterable<String> restaurantIds) {
+    _favoriteRestaurantIds
+      ..clear()
+      ..addAll(restaurantIds);
     notifyListeners();
   }
 
@@ -463,6 +507,16 @@ class CartController extends ChangeNotifier {
       driverStars: driverStars,
       note: note.trim(),
     );
+    notifyListeners();
+  }
+
+  /// Forget what belonged to the person who just signed out (audit CA-09):
+  /// favourites, ratings and recent searches. The basket itself is kept - a
+  /// guest browsing on is still the same person at the counter.
+  void forgetPerson() {
+    _favoriteRestaurantIds.clear();
+    _ratings.clear();
+    _recentSearches.clear();
     notifyListeners();
   }
 
@@ -740,6 +794,31 @@ class CartController extends ChangeNotifier {
   String? _branchId;
   String? _restaurantAssetKey;
 
+  /// The basket as it can be written down (audit CA-20). Prices are only
+  /// what was shown; the server prices every line again at checkout.
+  Map<String, dynamic> basketToJson() => {
+        'restaurant_id': _restaurantId,
+        'restaurant_name': _restaurantName,
+        'branch_id': _branchId,
+        'asset_key': _restaurantAssetKey,
+        'items': _items.map((i) => i.toJson()).toList(),
+      };
+
+  /// Put back a basket saved before Android closed the app. Ignored when the
+  /// customer has already started a new one.
+  void restoreBasket(Map<String, dynamic> json) {
+    if (_items.isNotEmpty) return;
+    final items = ((json['items'] as List?) ?? const []).map(CartItem.fromJson).whereType<CartItem>().toList();
+    final restaurantId = json['restaurant_id'] as String?;
+    if (items.isEmpty || restaurantId == null) return;
+    _restaurantId = restaurantId;
+    _restaurantName = json['restaurant_name'] as String?;
+    _branchId = json['branch_id'] as String?;
+    _restaurantAssetKey = json['asset_key'] as String?;
+    _items.addAll(items);
+    notifyListeners();
+  }
+
   /// The branch the cart's items came from, when they came from the backend.
   String? get branchId => _branchId;
 
@@ -773,12 +852,22 @@ class CartController extends ChangeNotifier {
           : e.id == item.id && e.modifier == item.modifier,
     );
     if (i == -1) {
-      _items.add(item);
+      _items.add(item.quantity > maxQuantity ? item.copyWith(quantity: maxQuantity) : item);
     } else {
-      _items[i] = _items[i].copyWith(quantity: _items[i].quantity + item.quantity);
+      final total = _items[i].quantity + item.quantity;
+      _items[i] = _items[i].copyWith(quantity: total > maxQuantity ? maxQuantity : total);
     }
     notifyListeners();
   }
+
+  /// The most of one line an order may carry - the API's own limit (audit
+  /// NF-094). Going past it used to end in a vague "check the highlighted
+  /// fields" at Confirm.
+  static const maxQuantity = 50;
+
+  /// Whether one more of this line is allowed.
+  bool canIncrease(int index) =>
+      index >= 0 && index < _items.length && _items[index].quantity < maxQuantity;
 
   static bool _sameModifiers(List<String> a, List<String> b) {
     if (a.length != b.length) return false;
@@ -794,7 +883,7 @@ class CartController extends ChangeNotifier {
   }
 
   void inc(int index) {
-    if (index < 0 || index >= _items.length) return;
+    if (!canIncrease(index)) return;
     _items[index] = _items[index].copyWith(quantity: _items[index].quantity + 1);
     notifyListeners();
   }

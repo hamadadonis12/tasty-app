@@ -46,7 +46,7 @@ final class DriverController extends Controller
                 fn ($u) => $u->where('name', 'ilike', '%'.$validated['search'].'%')
                     ->orWhere('phone', 'ilike', '%'.$validated['search'].'%')
             ))
-            ->with(['user', 'activeVehicle', 'currentLocation'])
+            ->with(['user', 'activeVehicle', 'currentLocation', 'currentDelivery.order'])
             ->orderBy('id')
             ->paginate(min((int) ($validated['per_page'] ?? 25), 100));
 
@@ -75,6 +75,14 @@ final class DriverController extends Controller
     public function decide(Request $request, string $driver): JsonResponse
     {
         $this->requirePermission($request, Permission::AdminDriverKycDecide);
+
+        /*
+         * Approving or rejecting is a judgement on the documents, so it needs
+         * the right to see them too (audit G-157). Suspending does not.
+         */
+        if (in_array($request->input('decision'), ['approved', 'rejected'], true)) {
+            $this->requirePermission($request, Permission::AdminDriverKycReview);
+        }
 
         $validated = $request->validate([
             'decision' => ['required', Rule::in(['approved', 'rejected', 'suspended', 'pending'])],

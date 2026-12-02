@@ -4,20 +4,26 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Api\Driver;
 
+use App\Application\Deliveries\DeliveryStateMachine;
 use App\Application\Dispatch\DispatchService;
 use App\Application\Dispatch\OfferAcceptance;
 use App\Domain\Deliveries\DeliveryStage;
+use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\Delivery;
 use App\Models\DispatchOffer;
 use App\Models\Driver;
 use App\Models\DriverEarning;
+use App\Models\DriverLocation;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -116,6 +122,18 @@ final class DriverEndpointTest extends TestCase
     }
 
     #[Test]
+    public function signing_out_takes_the_driver_off_the_road(): void
+    {
+        $token = $this->driver->user->createToken('pixel-7')->plainTextToken;
+        $this->assertTrue($this->driver->fresh()->isOnline());
+
+        $this->withToken($token)->postJson('/api/v1/auth/logout')->assertNoContent();
+
+        // Audit NF-110: not left "online" for dispatch to keep offering.
+        $this->assertFalse($this->driver->fresh()->isOnline());
+    }
+
+    #[Test]
     public function logging_out_revokes_the_token_for_the_driver_api(): void
     {
         $token = $this->driver->user->createToken('pixel-7')->plainTextToken;
@@ -207,6 +225,61 @@ final class DriverEndpointTest extends TestCase
         // Otherwise a device could keep itself permanently "fresh" and stay
         // dispatchable long after its real position went stale.
         $this->assertTrue($this->driver->fresh()->currentLocation->recorded_at->lte(now()->addMinute()));
+    }
+
+    #[Test]
+    public function a_vague_or_impossible_fix_does_not_move_the_driver(): void
+    {
+        // Audit G-151.
+        $this->asDriver()->postJson('/api/v1/driver/location', [
+            'lat' => -4.3167, 'lng' => 15.3000, 'accuracy_m' => 10,
+        ])->assertOk()->assertJsonPath('data.accepted', true);
+
+        $this->travel(5)->seconds();
+
+        // Twenty kilometres in five seconds.
+        $this->asDriver()->postJson('/api/v1/driver/location', [
+            'lat' => -4.5000, 'lng' => 15.3000, 'accuracy_m' => 10,
+        ])->assertOk()
+            ->assertJsonPath('data.accepted', false)
+            ->assertJsonPath('data.rejected_because', 'implausible_jump');
+
+        // A fix two kilometres wide.
+        $this->asDriver()->postJson('/api/v1/driver/location', [
+            'lat' => -4.3170, 'lng' => 15.3002, 'accuracy_m' => 2000,
+        ])->assertOk()->assertJsonPath('data.rejected_because', 'too_inaccurate');
+
+        $current = $this->driver->fresh()->currentLocation;
+        $this->assertEqualsWithDelta(-4.3167, (float) $current->lat, 0.0001);
+
+        // An ordinary ride still moves them: 1.5 km in five minutes.
+        $this->travel(5)->minutes();
+        $this->asDriver()->postJson('/api/v1/driver/location', [
+            'lat' => -4.3302, 'lng' => 15.3000, 'accuracy_m' => 10,
+        ])->assertOk()->assertJsonPath('data.accepted', true);
+    }
+
+    #[Test]
+    public function a_fix_hours_old_is_not_kept_and_a_driver_has_one_current_position(): void
+    {
+        // Audit NF-045: a fix older than every day's history escaped the limit.
+        $before = DB::table('driver_location_history')->count();
+
+        $this->asDriver()->postJson('/api/v1/driver/location', [
+            'lat' => -4.3167, 'lng' => 15.3000,
+            'recorded_at' => now()->subHours(3)->toIso8601String(),
+        ])->assertOk()
+            ->assertJsonPath('data.accepted', false)
+            ->assertJsonPath('data.rejected_because', 'too_old');
+
+        $this->assertSame($before, DB::table('driver_location_history')->count());
+
+        // Audit NF-060: the database refuses a second current-position row.
+        $this->expectException(QueryException::class);
+        DriverLocation::create([
+            'driver_id' => $this->driver->id, 'lat' => -4.3, 'lng' => 15.3,
+            'h3_cell' => '88838e32c9fffff', 'recorded_at' => now(),
+        ]);
     }
 
     #[Test]
@@ -476,6 +549,42 @@ final class DriverEndpointTest extends TestCase
         $this->assertSame($order->customer->name, $afterPickup['dropoff']['name']);
     }
 
+    #[Test]
+    public function the_driver_goes_where_the_order_was_placed_for_even_if_the_address_changes(): void
+    {
+        $order = $this->readyOrder();
+        $live = $order->address;
+
+        // The copy taken when the order was placed.
+        $order->forceFill(['address_snapshot' => [
+            'address' => 'Avenue du Commerce 12', 'commune' => 'Gombe', 'neighbourhood' => 'Centre-ville',
+            'instructions' => 'Blue gate', 'landmark' => null,
+            'lat' => (float) $live->lat, 'lng' => (float) $live->lng,
+        ]])->save();
+
+        // The customer then edits and deletes their saved address (audit G-136).
+        $live->forceFill(['address' => 'Somewhere else entirely'])->save();
+        $live->delete();
+
+        // Dispatch still works...
+        app(DispatchService::class)->dispatch($order->fresh());
+        $offer = DispatchOffer::where('driver_id', $this->driver->id)->firstOrFail();
+
+        // ...the offer names the part of town, not "Home" (audit NF-103)...
+        $offers = $this->asDriver()->getJson('/api/v1/driver/offers')->assertOk()->json('data');
+        $this->assertSame('Centre-ville', $offers[0]['dropoff']['area']);
+
+        $delivery = app(OfferAcceptance::class)->accept($offer, $this->driver);
+        foreach (['toRestaurant', 'atRestaurant', 'pickedUp'] as $stage) {
+            $this->asDriver()->postJson("/api/v1/driver/delivery/{$delivery->public_id}/advance", ['to_stage' => $stage])->assertOk();
+        }
+
+        // ...and the driver is sent to the address the order was placed for.
+        $dropoff = $this->asDriver()->getJson('/api/v1/driver/delivery/current')->json('data.delivery.dropoff');
+        $this->assertSame('Avenue du Commerce 12', $dropoff['address']);
+        $this->assertSame('Blue gate', $dropoff['instructions']);
+    }
+
     // --- Earnings -----------------------------------------------------------
 
     #[Test]
@@ -504,6 +613,64 @@ final class DriverEndpointTest extends TestCase
             ->assertOk()
             ->assertJsonStructure(['data', 'meta' => ['page', 'per_page', 'total', 'request_id']])
             ->assertJsonPath('meta.per_page', 5);
+    }
+
+    #[Test]
+    public function a_driver_stuck_at_the_door_can_ask_operations_for_help(): void
+    {
+        // Audit NF-102.
+        $delivery = $this->assignedDelivery();
+
+        $this->asDriver()->postJson("/api/v1/driver/delivery/{$delivery->public_id}/help", [
+            'reason' => 'Customer cannot find the code',
+        ])->assertOk()->assertJsonStructure(['data' => ['help_requested_at', 'message']]);
+
+        $this->assertNotNull($delivery->fresh()->help_requested_at);
+        $this->assertTrue(AuditLog::where('action', 'delivery.help_requested')->exists());
+
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin)->getJson('/api/v1/admin/deliveries?needs_help=1')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $delivery->public_id)
+            ->assertJsonPath('data.0.help_reason', 'Customer cannot find the code');
+    }
+
+    #[Test]
+    public function today_starts_at_midnight_in_kinshasa(): void
+    {
+        // Audit DA-13. 23:30 UTC is already the next day in Kinshasa (UTC+1).
+        Carbon::setTestNow(Carbon::parse('2026-09-21 23:30:00', 'UTC'));
+
+        $this->asDriver()->getJson('/api/v1/driver/earnings?period=today')
+            ->assertOk()
+            ->assertJsonPath('data.since', '2026-09-21T23:00:00+00:00');
+
+        $this->asDriver()->getJson('/api/v1/driver/earnings?period=month')
+            ->assertOk()
+            ->assertJsonPath('data.since', '2026-08-31T23:00:00+00:00');
+
+        Carbon::setTestNow();
+    }
+
+    #[Test]
+    public function a_driver_is_told_why_a_delivery_was_taken_away(): void
+    {
+        // Audit DA-08: the app used to go silently back to the home screen.
+        $delivery = $this->assignedDelivery();
+        $delivery->forceFill(['picked_up_at' => now()])->save();
+
+        app(DeliveryStateMachine::class)->cancel($delivery->fresh(), User::factory()->admin()->create(), 'Customer unreachable, return the food');
+
+        $this->asDriver()->getJson('/api/v1/driver/delivery/current')
+            ->assertOk()
+            ->assertJsonPath('data.delivery', null)
+            ->assertJsonPath('data.ended.outcome', 'cancelled')
+            ->assertJsonPath('data.ended.reason', 'Customer unreachable, return the food')
+            ->assertJsonPath('data.ended.had_food', true);
+
+        // Not for ever: after a quarter of an hour it is no longer news.
+        $this->travel(16)->minutes();
+        $this->asDriver()->getJson('/api/v1/driver/delivery/current')->assertJsonPath('data.ended', null);
     }
 
     private function assignedDelivery(): Delivery

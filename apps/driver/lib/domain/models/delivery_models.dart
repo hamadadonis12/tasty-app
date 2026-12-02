@@ -79,6 +79,7 @@ class ActiveDelivery {
     this.dropoff,
     this.dropoffArea,
     this.orderReference,
+    this.cashToCollectCentimes = 0,
   });
 
   final String id;
@@ -107,6 +108,9 @@ class ActiveDelivery {
   final HandoverState handover;
   final List<DeliveryOrderLine> orderLines;
   final String? orderReference;
+
+  /// Cash to take at the door; 0 when the customer already paid (G-109).
+  final int cashToCollectCentimes;
 
   factory ActiveDelivery.fromJson(Map<String, dynamic> json) {
     final pickup = json['pickup'] as Map<String, dynamic>? ?? const {};
@@ -155,6 +159,7 @@ class ActiveDelivery {
           .map((e) => DeliveryOrderLine.fromJson(e as Map<String, dynamic>))
           .toList(),
       orderReference: order['reference'] as String?,
+      cashToCollectCentimes: (order['cash_to_collect_centimes'] as num?)?.toInt() ?? 0,
     );
   }
 }
@@ -165,11 +170,14 @@ class ActiveDelivery {
 /// a server-supplied state to render and never has to decide for itself
 /// whether "no delivery" means offline or idle.
 class DriverActivity {
-  const DriverActivity({required this.stage, required this.stageLabel, this.delivery});
+  const DriverActivity({required this.stage, required this.stageLabel, this.delivery, this.ended});
 
   final DeliveryStage stage;
   final String stageLabel;
   final ActiveDelivery? delivery;
+
+  /// A delivery taken away in the last few minutes, and why (audit DA-08).
+  final EndedDelivery? ended;
 
   factory DriverActivity.fromJson(Map<String, dynamic> json) => DriverActivity(
     stage: DeliveryStage.fromWire(json['stage'] as String?),
@@ -177,6 +185,38 @@ class DriverActivity {
     delivery: json['delivery'] == null
         ? null
         : ActiveDelivery.fromJson(json['delivery'] as Map<String, dynamic>),
+    ended: json['ended'] is Map<String, dynamic>
+        ? EndedDelivery.fromJson(json['ended'] as Map<String, dynamic>)
+        : null,
+  );
+}
+
+/// A delivery operations or the customer cancelled or moved to someone else.
+class EndedDelivery {
+  const EndedDelivery({
+    required this.id,
+    required this.reassigned,
+    required this.hadFood,
+    this.reason,
+    this.orderReference,
+  });
+
+  final String id;
+
+  /// Moved to another driver, rather than cancelled.
+  final bool reassigned;
+
+  /// The driver had collected the food: they need an instruction.
+  final bool hadFood;
+  final String? reason;
+  final String? orderReference;
+
+  factory EndedDelivery.fromJson(Map<String, dynamic> json) => EndedDelivery(
+    id: json['id'] as String? ?? '',
+    reassigned: json['outcome'] == 'reassigned',
+    hadFood: json['had_food'] as bool? ?? false,
+    reason: json['reason'] as String?,
+    orderReference: json['order_reference'] as String?,
   );
 }
 

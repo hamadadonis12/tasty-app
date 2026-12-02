@@ -20,6 +20,7 @@ class ApiClient {
     http.Client? httpClient,
     this.timeout = const Duration(seconds: 15),
     this.onSessionEnded,
+    this.onAccountSuspended,
   })  : _tokenStore = tokenStore,
         _http = httpClient ?? http.Client();
 
@@ -35,6 +36,10 @@ class ApiClient {
   /// whichever screen they happened to be on - without losing their cart.
   final void Function()? onSessionEnded;
 
+  /// Called, as well, when the reason is a suspended account, so the customer
+  /// can be told why rather than silently becoming a guest (audit NF-096).
+  final void Function()? onAccountSuspended;
+
   Future<Result<Map<String, dynamic>>> get(String path, {Map<String, String>? query}) =>
       _send('GET', path, query: query);
 
@@ -45,10 +50,14 @@ class ApiClient {
   }) =>
       _send('POST', path, body: body, idempotencyKey: idempotencyKey);
 
+  Future<Result<Map<String, dynamic>>> put(String path, {Map<String, dynamic>? body}) =>
+      _send('PUT', path, body: body);
+
   Future<Result<Map<String, dynamic>>> patch(String path, {Map<String, dynamic>? body}) =>
       _send('PATCH', path, body: body);
 
-  Future<Result<Map<String, dynamic>>> delete(String path) => _send('DELETE', path);
+  Future<Result<Map<String, dynamic>>> delete(String path, {Map<String, dynamic>? body}) =>
+      _send('DELETE', path, body: body);
 
   Future<Result<Map<String, dynamic>>> _send(
     String method,
@@ -60,24 +69,29 @@ class ApiClient {
     final uri = Uri.parse('$baseUrl$path')
         .replace(queryParameters: query == null || query.isEmpty ? null : query);
 
-    final token = await _tokenStore.read();
-
-    final headers = <String, String>{
-      'Accept': 'application/json',
-      'Content-Type': 'application/json',
-      // The server's own messages - a refused code, a closed restaurant -
-      // come back in the language on screen.
-      'Accept-Language': AppLocale.active,
-      if (token != null) 'Authorization': 'Bearer $token',
-      'Idempotency-Key': ?idempotencyKey,
-    };
-
     try {
+      // Inside the error handling (audit CA-18): a secure-storage error used
+      // to escape and leave the screen spinning.
+      final token = await _tokenStore.read();
+
+      final headers = <String, String>{
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+        // The server's own messages - a refused code, a closed restaurant -
+        // come back in the language on screen.
+        'Accept-Language': AppLocale.active,
+        if (token != null) 'Authorization': 'Bearer $token',
+        'Idempotency-Key': ?idempotencyKey,
+      };
+
       final request = http.Request(method, uri)..headers.addAll(headers);
       request.body = body == null ? '' : jsonEncode(body);
 
-      final streamed = await _http.send(request).timeout(timeout);
-      final response = await http.Response.fromStream(streamed);
+      // The limit covers the whole answer, body included (audit CA-18).
+      final response = await _http
+          .send(request)
+          .then(http.Response.fromStream)
+          .timeout(timeout);
 
       return _decode(response);
     } on TimeoutException {
@@ -137,6 +151,7 @@ class ApiClient {
     final code = ApiErrorCode.fromWire(error?['code'] as String?);
 
     if (code.endsSession) onSessionEnded?.call();
+    if (code == ApiErrorCode.accountSuspended) onAccountSuspended?.call();
 
     return Failure(
       ApiFailure(

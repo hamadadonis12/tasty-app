@@ -59,6 +59,7 @@ class _EarningsScreenState extends State<EarningsScreen> {
                 segments: [
                   ButtonSegment(value: 'today', label: Text(l.today)),
                   ButtonSegment(value: 'week', label: Text(l.thisWeek)),
+                  ButtonSegment(value: 'month', label: Text(l.thisMonth)),
                 ],
                 selected: {_period},
                 onSelectionChanged: (selection) {
@@ -68,6 +69,14 @@ class _EarningsScreenState extends State<EarningsScreen> {
               ),
               const SizedBox(height: 20),
 
+              if (session.earningsFailed)
+                DriverPlaceholder(
+                  key: const Key('earnings-failed'),
+                  icon: Icons.cloud_off_outlined,
+                  title: l.earningsLoadFailed,
+                  body: l.pullToRetry,
+                )
+              else
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(20),
@@ -93,7 +102,10 @@ class _EarningsScreenState extends State<EarningsScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${earnings?.deliveryCount ?? 0} ${(earnings?.deliveryCount ?? 0) == 1 ? 'delivery' : 'deliveries'}',
+                      // In the driver's language (audit NF-115).
+                      (earnings?.deliveryCount ?? 0) == 1
+                          ? l.oneDelivery
+                          : l.manyDeliveries(earnings?.deliveryCount ?? 0),
                       style: const TextStyle(color: TastyColors.brandMuteSoft),
                     ),
                   ],
@@ -122,7 +134,18 @@ class _EarningsScreenState extends State<EarningsScreen> {
                   body: l.completedDeliveriesAppear,
                 )
               else
+              ...[
                 for (final entry in session.history) _HistoryTile(entry: entry),
+                if (session.historyHasMore)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: OutlinedButton(
+                      key: const Key('history-load-more'),
+                      onPressed: session.loadingMoreHistory ? null : session.loadMoreHistory,
+                      child: Text(l.loadMore),
+                    ),
+                  ),
+              ],
             ],
           ),
         ),

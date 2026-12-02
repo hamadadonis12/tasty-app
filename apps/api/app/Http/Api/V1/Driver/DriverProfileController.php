@@ -11,6 +11,7 @@ use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Driver;
 use App\Models\DriverLocation;
+use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -91,20 +92,49 @@ final class DriverProfileController extends Controller
             'recorded_at' => $recordedAt,
         ];
 
-        $location = DB::transaction(function () use ($driver, $attributes, $recordedAt): DriverLocation {
+        $rejected = null;
+
+        /*
+         * A fix more than half an hour old is not kept at all (audit NF-045).
+         * Older fixes fell outside the daily history and escaped the limit on
+         * how long positions are kept; a phone's buffer after a signal gap is
+         * minutes, not hours.
+         */
+        $tooOld = $recordedAt->lt(now()->subMinutes(30));
+
+        $location = DB::transaction(function () use ($driver, $attributes, $recordedAt, $tooOld, &$rejected): ?DriverLocation {
+            /*
+             * The driver row is locked first (audit NF-060): two first reports
+             * arriving together each saw no current position and each created
+             * one. Now the second waits, then finds the first.
+             */
+            $locked = Driver::whereKey($driver->id)->lockForUpdate()->firstOrFail();
+
+            $current = DriverLocation::whereKey($locked->current_location_id)->lockForUpdate()->first()
+                ?? DriverLocation::where('driver_id', $driver->id)->lockForUpdate()->first();
+
+            if ($tooOld) {
+                $rejected = 'too_old';
+
+                return $current;
+            }
+
             // Every fix is history, in the day-partitioned table.
             DB::table('driver_location_history')->insert($attributes + [
                 'driver_id' => $driver->id,
                 'created_at' => now(),
             ]);
 
-            $current = DriverLocation::whereKey($driver->current_location_id)->lockForUpdate()->first();
-
             if ($current === null) {
                 $current = DriverLocation::create($attributes + ['driver_id' => $driver->id]);
-                $driver->forceFill(['current_location_id' => $current->id])->save();
+                $locked->forceFill(['current_location_id' => $current->id])->save();
+                $driver->setAttribute('current_location_id', $current->id);
 
                 return $current;
+            }
+
+            if ((int) $locked->current_location_id !== (int) $current->id) {
+                $locked->forceFill(['current_location_id' => $current->id])->save();
             }
 
             /*
@@ -117,7 +147,11 @@ final class DriverProfileController extends Controller
              * left. Late fixes are still kept as history; they just do not
              * overwrite a newer one.
              */
-            if ($recordedAt->gte($current->recorded_at)) {
+            $rejected = $recordedAt->lt($current->recorded_at)
+                ? 'older_than_current'
+                : self::implausible($attributes, $current, $recordedAt);
+
+            if ($rejected === null) {
                 $current->update($attributes);
             }
 
@@ -125,10 +159,50 @@ final class DriverProfileController extends Controller
         });
 
         return ApiResponse::data([
-            'recorded_at' => $location->recorded_at->toIso8601String(),
-            'h3_cell' => $location->h3_cell,
-            'is_fresh' => $location->isFresh(),
+            'recorded_at' => $location?->recorded_at->toIso8601String(),
+            'h3_cell' => $location?->h3_cell,
+            'is_fresh' => $location?->isFresh() ?? false,
+            // Whether this fix became the driver's position, and if not why
+            // (audit G-151). History keeps it either way.
+            'accepted' => $rejected === null,
+            'rejected_because' => $rejected,
         ]);
+    }
+
+    /**
+     * Why a fix should not move the driver, or null when it is fine.
+     *
+     * @param  array<string, mixed>  $fix
+     */
+    private static function implausible(array $fix, DriverLocation $current, CarbonInterface $at): ?string
+    {
+        $accuracy = $fix['accuracy_m'];
+        if ($accuracy !== null && $accuracy > (int) config('dispatch.location_max_accuracy_m', 300)) {
+            return 'too_inaccurate';
+        }
+
+        $km = self::kilometres(
+            (float) $current->lat, (float) $current->lng,
+            (float) $fix['lat'], (float) $fix['lng'],
+        );
+
+        // Under a kilometre is GPS wobble or a short ride, whatever the clock says.
+        if ($km < 1.0) {
+            return null;
+        }
+
+        $hours = max(1, abs($at->diffInSeconds($current->recorded_at))) / 3600;
+
+        return $km / $hours > (float) config('dispatch.location_max_speed_kmh', 150) ? 'implausible_jump' : null;
+    }
+
+    private static function kilometres(float $lat1, float $lng1, float $lat2, float $lng2): float
+    {
+        $rad = M_PI / 180;
+        $a = sin(($lat2 - $lat1) * $rad / 2) ** 2
+            + cos($lat1 * $rad) * cos($lat2 * $rad) * sin(($lng2 - $lng1) * $rad / 2) ** 2;
+
+        return 6371.0 * 2 * atan2(sqrt($a), sqrt(1 - $a));
     }
 
     private function driver(Request $request): Driver

@@ -54,11 +54,35 @@ return [
      */
     'location_ttl_seconds' => (int) env('DISPATCH_LOCATION_TTL_SECONDS', 90),
 
+    // A driver with no position for this long, and nothing to carry, is set
+    // offline by drivers:offline-when-silent (audit NF-044).
+    'offline_after_silent_minutes' => (int) env('DISPATCH_OFFLINE_AFTER_SILENT_MINUTES', 10),
+
     /*
-     * Dispatch may start this long before the kitchen marks the order ready,
-     * so the driver arrives as the food does rather than after it.
+     * Fixes too vague, or too far from the last one to have been travelled,
+     * are kept as history but do not move the driver (audit G-151). Dispatch
+     * offered orders on the strength of a fix 2 km wide, or one that jumped
+     * across the city in a second.
      */
-    'prep_window_minutes' => (int) env('DISPATCH_PREP_WINDOW_MINUTES', 10),
+    'location_max_accuracy_m' => (int) env('DISPATCH_LOCATION_MAX_ACCURACY_M', 300),
+    'location_max_speed_kmh' => (float) env('DISPATCH_LOCATION_MAX_SPEED_KMH', 150),
+
+    /*
+     * Where a driver has to be to say "at the restaurant", "picked up" or
+     * "arrived" (audit G-150). Without it a driver could tap through to
+     * "picked up" from anywhere and receive the customer's name and address.
+     * Generous on purpose: GPS in a dense block is not precise, and a refusal
+     * here holds up a real delivery. An operator can still reassign.
+     */
+    'stage_location_check' => (bool) env('DISPATCH_STAGE_LOCATION_CHECK', true),
+    'stage_check_radius_m' => (int) env('DISPATCH_STAGE_CHECK_RADIUS_M', 750),
+    'stage_location_ttl_seconds' => (int) env('DISPATCH_STAGE_LOCATION_TTL_SECONDS', 300),
+
+    /*
+     * There is deliberately no "start dispatch before the food is ready"
+     * setting (audit NF-047). One existed and nothing read it, so it promised
+     * behaviour the system did not have. Dispatch starts at Ready.
+     */
 
     /*
      * How long a driver has to answer an offer. The backend owns this deadline
@@ -143,4 +167,9 @@ return [
      */
     'auto_dispatch' => (bool) env('DISPATCH_AUTO', true),
 
+    /*
+     * A ready order that no driver has taken after this many minutes is
+     * cancelled, and the customer is told why (audit G-134). 0 turns it off.
+     */
+    'starved_cancel_after_minutes' => (int) env('DISPATCH_STARVED_CANCEL_AFTER_MINUTES', 45),
 ];

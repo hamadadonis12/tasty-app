@@ -46,6 +46,17 @@ final class OtpService
         ?int $pendingRegistrationId = null,
         ?string $ip = null,
     ): array {
+        // Codes cost money to send. Only countries TastyLife operates in are
+        // served, so a script cannot run up an SMS bill to premium foreign
+        // numbers (audit G-146).
+        $allowed = array_filter(array_map('trim', explode(',', (string) config('otp.allowed_country_codes'))));
+
+        if ($allowed !== [] && ! collect($allowed)->contains(fn (string $cc): bool => str_starts_with($phone->e164, '+'.$cc))) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'phone' => [__('Sign-in codes can only be sent to numbers in the countries TastyLife serves.')],
+            ]);
+        }
+
         [$record, $code] = DB::transaction(function () use ($phone, $purpose, $pendingRegistrationId, $ip): array {
             /*
              * A locked code keeps the number locked.
@@ -274,7 +285,7 @@ final class OtpService
      */
     private function matches(string $submitted, OtpCode $record, PhoneNumber $phone): bool
     {
-        if (config('otp.demo_accept_any_code') && ! $this->sms->isConfigured()) {
+        if (self::demoModeAllowed() && ! $this->sms->isConfigured()) {
             $accepted = preg_match('/^\d{'.(int) config('otp.length').'}$/', $submitted) === 1;
 
             if ($accepted) {
@@ -285,6 +296,17 @@ final class OtpService
         }
 
         return Hash::check($submitted, $record->code_hash);
+    }
+
+    /**
+     * Demo sign-in is never honoured in production, whatever the setting says.
+     *
+     * A production server holds real customers; accepting any code there lets
+     * anyone who knows a phone number sign in as that customer (audit N-01).
+     */
+    public static function demoModeAllowed(): bool
+    {
+        return (bool) config('otp.demo_accept_any_code') && ! app()->environment('production');
     }
 
     /**

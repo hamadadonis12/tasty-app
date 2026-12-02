@@ -44,7 +44,7 @@ export default async function HoursPage() {
         <Pill tone={hours.is_open ? "good" : "warn"}>
           {hours.is_open ? t("hours.openNow") : t("hours.closedNow")}
         </Pill>
-        <span className="text-sm text-black/50">{hours.timezone}</span>
+        <span className="text-sm text-black/65">{hours.timezone}</span>
       </div>
 
       {!hours.is_open && hours.next_opening_at && (
@@ -54,11 +54,11 @@ export default async function HoursPage() {
       )}
 
       <Card title={t("hours.weekly")}>
-        <HoursEditor branchId={branch.id} hours={hours.hours} />
+        <HoursEditor key={branch.id} branchId={branch.id} hours={hours.hours} />
       </Card>
 
       <Card title={t("hours.closeTemporarily")}>
-        <ClosureControls branchId={branch.id} closures={hours.closures ?? []} />
+        <ClosureControls key={branch.id} branchId={branch.id} closures={hours.closures ?? []} />
       </Card>
     </>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 
 import { setPassword } from "@/lib/password";
 import { ErrorPanel } from "./ui";
@@ -10,6 +10,15 @@ import { useT } from "@/components/i18n-provider";
 export function SetPasswordForm({ token, email }: { token: string; email: string }) {
   const t = useT();
   const [state, action, pending] = useActionState(setPassword, { error: null, done: null });
+
+  /*
+   * The link's token is now held by this form; take it out of the address
+   * bar and the browser history, which on a shared kitchen machine anyone
+   * can open (audit NF-133).
+   */
+  useEffect(() => {
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
 
   if (state.done) {
     return (
@@ -45,11 +54,11 @@ export function SetPasswordForm({ token, email }: { token: string; email: string
           name="password"
           type="password"
           autoComplete="new-password"
-          minLength={10}
+          minLength={12}
           required
           className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-3 text-base"
         />
-        <p className="mt-1 text-xs text-black/50">{t("setPassword.rules")}</p>
+        <p className="mt-1 text-xs text-black/65">{t("setPassword.rules")}</p>
       </div>
 
       <div>
@@ -61,7 +70,7 @@ export function SetPasswordForm({ token, email }: { token: string; email: string
           name="password_confirmation"
           type="password"
           autoComplete="new-password"
-          minLength={10}
+          minLength={12}
           required
           className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-3 text-base"
         />

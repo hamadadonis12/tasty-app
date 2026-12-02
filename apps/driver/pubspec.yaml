@@ -41,6 +41,10 @@ dependencies:
   geolocator: ^14.1.1
   provider: ^6.1.5+1
   url_launcher: ^6.3.2
+  # Keeps the screen on while an offer is waiting (audit DA-04).
+  wakelock_plus: ^1.3.2
+  # Identity document photos for sign-up (audit DA-20).
+  image_picker: ^1.2.2
 
 dev_dependencies:
   flutter_test:

@@ -75,6 +75,17 @@ describe("times are Kinshasa's", () => {
 describe("money", () => {
   it("shows the currency the order is in", () => {
     assert.equal(money(1_400_000), "14 000 FC");
-    assert.equal(money(1_250, "USD"), "$12");
+    // Cents kept for dollars (audit NF-138).
+    assert.equal(money(1_250, "USD"), "$12.50");
+    assert.equal(money(1_299, "USD"), "$12.99");
+  });
+});
+
+describe("the browser's language list (G-53)", () => {
+  it("uses the first language we have, not only the first listed", () => {
+    assert.equal(pickLocale(undefined, "ln, en;q=0.8"), "en");
+    assert.equal(pickLocale(undefined, "de, fr;q=0.5, en;q=0.4"), "fr");
+    assert.equal(pickLocale(undefined, "en;q=0.2, fr;q=0.9"), "fr");
+    assert.equal(pickLocale(undefined, null), "fr");
   });
 });

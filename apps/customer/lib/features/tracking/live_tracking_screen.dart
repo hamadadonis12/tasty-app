@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../../domain/models/order_models.dart';
 import '../../domain/repositories/customer_repositories.dart';
 import '../auth/sign_in_invitation.dart';
+import '../checkout/idempotency_key.dart';
 import '../session/customer_services.dart';
 import 'customer_map.dart';
 import 'tracking_controller.dart';
@@ -56,6 +57,11 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
   HandoverAvailability? _handoverState;
   bool _issuing = false;
 
+  /// One key per cancel intention, kept for a retry (audit CA-11).
+  String? _cancelKey;
+  bool _cancelling = false;
+  String? _cancelError;
+
   @override
   void initState() {
     super.initState();
@@ -83,27 +89,49 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
      * read out a credential that no longer means anything.
      */
     if (!_tracking.handoverCodeIsValid && _handover != null) {
+      if (order != null) HandoverCodeKeeper.forget(order.id);
       _handover = null;
       _handoverState = null;
     }
 
+    // The code already given for this order, shown again rather than
+    // replaced (audit NF-087).
+    if (_handover == null && order != null && _tracking.handoverCodeIsValid) {
+      _handover = HandoverCodeKeeper.forOrder(order.id);
+    }
+
     // Ask whether a code can be shown as soon as there is an order to ask
-    // about, and again whenever the stage moves.
+    // about, and again whenever the stage moves - not on every tracking
+    // update. It used to be asked 2-3 times every 5-second poll until a code
+    // was issued (audit CA-26).
+    final stageKey = order == null ? null : '${order.id}|${order.status}|${_tracking.tracking?.stage}';
     if (order != null &&
         _handover == null &&
         !_issuing &&
+        !_checkingHandover &&
+        stageKey != _checkedStage &&
         !_tracking.isFinished) {
+      _checkedStage = stageKey;
       _checkHandover(order.id);
     }
 
     setState(() {});
   }
 
+  /// The stage the handover code was last asked about (audit CA-26).
+  String? _checkedStage;
+  bool _checkingHandover = false;
+
   Future<void> _checkHandover(String orderId) async {
+    _checkingHandover = true;
     final result = await CustomerServices.instance.session.ordering
         .handoverCodeAvailability(orderId);
+    _checkingHandover = false;
 
     if (!mounted) return;
+
+    // A failed check is asked again on the next update, not never.
+    if (result.valueOrNull == null) _checkedStage = null;
 
     setState(() => _handoverState = result.valueOrNull);
   }
@@ -119,9 +147,12 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
 
     if (!mounted) return;
 
+    final issued = result.valueOrNull;
+    if (issued != null) HandoverCodeKeeper.keep(order.id, issued);
+
     setState(() {
       _issuing = false;
-      _handover = result.valueOrNull;
+      _handover = issued;
     });
   }
 
@@ -157,6 +188,25 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
         child: Center(
           child: _tracking.isLoading
               ? const CircularProgressIndicator()
+              // A failed load says so, with a retry (audit CA-25), instead of
+              // claiming nothing is on its way.
+              : _tracking.failure != null
+              ? Column(
+                  key: const Key('tracking-load-failed'),
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      _tracking.failure!.message,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyLarge,
+                    ),
+                    const SizedBox(height: TastySpacing.stackMd),
+                    FilledButton(
+                      onPressed: () => _tracking.start(orderId: widget.orderId),
+                      child: Text(tr('Try again')),
+                    ),
+                  ],
+                )
               : Text(
                   tr('Nothing on its way right now.'),
                   key: const Key('tracking-no-order'),
@@ -184,6 +234,12 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
           ],
           if (!_tracking.isFinished) ...[
             _handoverCard(context),
+            const SizedBox(height: TastySpacing.gutterCard),
+          ],
+          // Until the restaurant accepts, the customer can still change
+          // their mind (audit CA-11).
+          if (order.status == 'placed') ...[
+            _cancelCard(context, order),
             const SizedBox(height: TastySpacing.gutterCard),
           ],
           _receipt(context, order),
@@ -399,6 +455,76 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     );
   }
 
+  Widget _cancelCard(BuildContext context, CustomerOrder order) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        OutlinedButton(
+          key: const Key('tracking-cancel'),
+          onPressed: _cancelling ? null : () => _confirmCancel(context, order),
+          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+          child: Text(_cancelling ? tr('Cancelling…') : tr('Cancel order')),
+        ),
+        if (_cancelError != null) ...[
+          const SizedBox(height: TastySpacing.stackSm),
+          Text(
+            _cancelError!,
+            key: const Key('tracking-cancel-error'),
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Future<void> _confirmCancel(BuildContext context, CustomerOrder order) async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(tr('Cancel this order?')),
+        content: Text(tr('The restaurant has not started on it yet. Nothing is charged.')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(tr('Keep my order')),
+          ),
+          FilledButton(
+            key: const Key('tracking-cancel-confirm'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(tr('Cancel order')),
+          ),
+        ],
+      ),
+    );
+
+    if (sure != true || !mounted) return;
+
+    setState(() {
+      _cancelling = true;
+      _cancelError = null;
+    });
+
+    _cancelKey ??= newIdempotencyKey();
+    final result = await CustomerServices.instance.session.ordering
+        .cancelOrder(order.id, idempotencyKey: _cancelKey!);
+
+    if (!mounted) return;
+
+    await result.fold(
+      (_) async {
+        _cancelKey = null;
+        await _tracking.refresh();
+      },
+      (failure) async {
+        // The restaurant may have accepted it a moment ago; the backend's
+        // sentence says so.
+        _cancelError = failure.message;
+      },
+    );
+
+    if (mounted) setState(() => _cancelling = false);
+  }
+
   Widget _handoverCard(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
@@ -444,6 +570,16 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
               ),
             ),
           if (code != null) ...[
+            if (code.expiresAt != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                tr('Valid until {time}', {
+                  'time': MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(code.expiresAt!)),
+                }),
+                key: const Key('tracking-handover-expiry'),
+                style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ],
             const SizedBox(height: TastySpacing.stackSm),
             Text(
               tr('Read this out to your driver. Asking again gives you a new code and stops this one working.'),
@@ -504,7 +640,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
               const SizedBox(height: TastySpacing.stackSm),
               Text(
                 // Said where somebody reads the number, not only in the docs.
-                tr('Delivery pricing is a demo placeholder based on hexagonal grid distance, not road distance or travel time.'),
+                tr('The delivery fee depends on how far you are from the restaurant.'),
                 key: const Key('tracking-fee-basis'),
                 style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
               ),

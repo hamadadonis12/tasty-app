@@ -1,16 +1,18 @@
 import Link from "next/link";
+import { codeLabel } from "@/lib/labels";
 
 import { KycDecision } from "@/components/kyc-decision";
 import { Card, Pill, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
 import { ApiError, ago, api, shortDateTime } from "@/lib/api";
 import type { Driver } from "@/lib/types";
-import { getT } from "@/lib/i18n/server";
+import { getLocale, getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
 export default async function DriverPage({ params }: { params: Promise<{ driver: string }> }) {
   const t = await getT();
+  const locale = await getLocale();
   const { driver: id } = await params;
 
   let driver: Driver;
@@ -36,7 +38,7 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
           <h1 className="text-xl font-semibold">{driver.name}</h1>
           <p className="text-sm text-black/60">{driver.phone ?? t("src_drivers_driver_page.no_phone_on_file")}</p>
         </div>
-        <Pill tone={driver.kyc_status === "approved" ? "good" : "warn"}>{driver.kyc_status}</Pill>
+        <Pill tone={driver.kyc_status === "approved" ? "good" : "warn"}>{codeLabel(t, "kyc", driver.kyc_status)}</Pill>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -45,11 +47,11 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
             <Row label={t("src_drivers_page.availability")} value={driver.is_online ? t("src_page.online") : t("src_page.offline")} />
             <Row label={t("src_page.suspended")} value={driver.suspended ? t("src_restaurants_page.yes") : t("src_restaurants_page.no")} />
             <Row label={t("src_drivers_driver_page.managed_by")} value={driver.managed_by ?? "—"} />
-            <Row label={t("src_drivers_driver_page.kyc_decided")} value={shortDateTime(driver.kyc_decided_at)} />
+            <Row label={t("src_drivers_driver_page.kyc_decided")} value={shortDateTime(driver.kyc_decided_at, locale)} />
             {driver.kyc_reason && <Row label={t("src_drivers_driver_page.reason_on_file")} value={driver.kyc_reason} />}
             <Row
               label={t("src_drivers_page.last_position")}
-              value={driver.location?.recorded_at ? ago(driver.location.recorded_at) : "never"}
+              value={driver.location?.recorded_at ? ago(driver.location.recorded_at, locale) : "never"}
             />
             <Row label={t("src_drivers_driver_page.dispatch_cell")} value={driver.location?.h3_cell ?? "—"} />
           </dl>
@@ -71,8 +73,8 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
               {driver.vehicles.map((vehicle) => (
                 <li key={vehicle.id} className="flex items-center justify-between gap-3">
                   <span>
-                    {vehicle.type}
-                    {vehicle.plate && <span className="text-black/50"> · {vehicle.plate}</span>}
+                    {codeLabel(t, "vehicle", vehicle.type)}
+                    {vehicle.plate && <span className="text-black/65"> · {vehicle.plate}</span>}
                   </span>
                   {vehicle.active && <Pill tone="good">{t("src_drivers_driver_page.in_use")}</Pill>}
                 </li>
@@ -82,7 +84,32 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
         </Card>
       </div>
 
-      <KycDecision driverId={driver.id} current={driver.kyc_status} />
+      {/* The documents come first, so a decision is made after looking at them (audit AP-02). */}
+      <Card title={t("kyc.documents")}>
+        {driver.documents.length === 0 ? (
+          <p className="text-sm text-black/60">{t("kyc.noDocuments")}</p>
+        ) : (
+          <ul className="space-y-2 text-sm">
+            {driver.documents.map((doc) => (
+              <li key={doc.id} className="flex flex-wrap items-center justify-between gap-3">
+                <span>
+                  {doc.kind} <span className="text-black/60">· {shortDateTime(doc.uploaded_at, locale)}</span>
+                </span>
+                <a
+                  href={`/documents/${driver.id}/${doc.id}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-lg border border-black/20 px-3 py-1 font-medium underline"
+                >
+                  {t("kyc.open")}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      <KycDecision driverId={driver.id} current={driver.kyc_status} hasDocuments={driver.documents.length > 0} />
 
       <Card title={t("src_drivers_driver_page.verification_history")}>
         {driver.kyc_history.length === 0 ? (
@@ -103,9 +130,9 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
             {driver.kyc_history.map((entry, index) => (
               <tr key={`${entry.decided_at}-${index}`}>
                 <td className="py-2 pr-3 whitespace-nowrap text-black/60">
-                  {shortDateTime(entry.decided_at)}
+                  {shortDateTime(entry.decided_at, locale)}
                 </td>
-                <td className="py-2 pr-3 font-medium">{entry.status}</td>
+                <td className="py-2 pr-3 font-medium">{codeLabel(t, "kyc", entry.status)}</td>
                 <td className="py-2 pr-3">{entry.decided_by ?? "—"}</td>
                 <td className="py-2 pr-3 text-black/70">{entry.reason ?? "—"}</td>
               </tr>
@@ -120,7 +147,7 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex justify-between gap-4">
-      <dt className="text-black/50">{label}</dt>
+      <dt className="text-black/65">{label}</dt>
       <dd className="text-right font-medium">{value}</dd>
     </div>
   );

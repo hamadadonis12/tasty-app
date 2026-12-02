@@ -17,6 +17,7 @@ use App\Models\DeliveryEvent;
 use App\Models\DispatchOffer;
 use App\Models\Driver;
 use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -48,6 +49,26 @@ final class OfferAcceptance
             throw DomainException::of(ErrorCode::NotFound);
         }
 
+        try {
+            return $this->claim($offer, $driver);
+        } catch (UniqueConstraintViolationException) {
+            /*
+             * A clash the conditional update cannot see (audit G-154): the
+             * same driver accepting two offers at once trips the one live
+             * delivery per driver rule, or an old offer revived a delivery
+             * whose order already has another. Both are "you did not get
+             * this one", not a server error.
+             */
+            throw DomainException::of(
+                $driver->fresh()?->hasActiveDelivery()
+                    ? ErrorCode::DriverHasActiveDelivery
+                    : ErrorCode::OfferTakenByAnotherDriver
+            );
+        }
+    }
+
+    private function claim(DispatchOffer $offer, Driver $driver): Delivery
+    {
         return DB::transaction(function () use ($offer, $driver): Delivery {
             /*
              * Idempotency first, and by (offer, driver) rather than by request

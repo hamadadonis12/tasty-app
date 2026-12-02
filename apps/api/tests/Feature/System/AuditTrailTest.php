@@ -112,6 +112,13 @@ final class AuditTrailTest extends TestCase
         $this->assertStringContainsString('"action":"test.action"', $body);
         $this->assertStringStartsWith(hash('sha256', $body), Storage::disk('audit_archive')->get("{$path}.sha256"));
 
+        // Signed, and a quiet edit is caught even with a matching .sha256
+        // (audit G-70).
+        $this->artisan('audit:verify')->assertSuccessful();
+        Storage::disk('audit_archive')->put($path, $body.'{"action":"forged"}'."\n");
+        Storage::disk('audit_archive')->put("{$path}.sha256", hash('sha256', $body.'{"action":"forged"}'."\n"));
+        $this->artisan('audit:verify')->expectsOutputToContain('Changed or unsigned')->assertFailed();
+
         // Never overwritten.
         Storage::disk('audit_archive')->put($path, 'sealed');
         $this->artisan('audit:archive')->expectsOutputToContain('Already archived')->assertSuccessful();

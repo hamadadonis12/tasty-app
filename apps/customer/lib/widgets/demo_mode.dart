@@ -52,7 +52,7 @@ class DemoMode {
 
   /// Delivery pricing.
   static String get deliveryFeeNotice =>
-      tr('Delivery pricing is a demo placeholder based on hexagonal grid distance, not road distance or travel time.');
+      tr('The delivery fee depends on how far you are from the restaurant.');
 
   /// The handover code.
   ///

@@ -30,7 +30,8 @@ export function translate(
   key: MessageKey,
   vars: Record<string, string | number> = {},
 ): string {
-  let template: string = DICTIONARIES[locale][key] ?? en[key];
+  // An unknown key shows itself rather than crashing the page.
+  let template: string = DICTIONARIES[locale][key] ?? en[key] ?? String(key);
 
   if (template.includes("|")) {
     const [one, other] = template.split("|");
@@ -57,7 +58,25 @@ export function translatorFor(locale: Locale): Translator {
 export function pickLocale(stored: string | undefined, acceptLanguage: string | null): Locale {
   if (stored === "fr" || stored === "en") return stored;
 
-  const first = (acceptLanguage ?? "").split(",")[0]?.trim().toLowerCase() ?? "";
+  /*
+   * Every language the browser lists, in its order of preference (audit
+   * G-53): "ln, en;q=0.8" is an English reader whose first choice we do not
+   * have, not a French one. The first we support wins; French otherwise.
+   */
+  const wanted = (acceptLanguage ?? "")
+    .split(",")
+    .map((part) => {
+      const [tag, ...params] = part.trim().toLowerCase().split(";");
+      const q = params.map((p) => p.trim()).find((p) => p.startsWith("q="));
+      return { tag: tag.trim(), q: q ? Number(q.slice(2)) || 0 : 1 };
+    })
+    .filter((entry) => entry.tag !== "" && entry.q > 0)
+    .sort((a, b) => b.q - a.q);
 
-  return first.startsWith("en") ? "en" : "fr";
+  for (const { tag } of wanted) {
+    if (tag.startsWith("fr")) return "fr";
+    if (tag.startsWith("en")) return "en";
+  }
+
+  return "fr";
 }

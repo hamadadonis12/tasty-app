@@ -11,10 +11,29 @@ import '../l10n/app_localizations.dart';
 /// carries the same language as the screen, and the server's messages - a
 /// refused code, an expired offer - arrive in it rather than in English.
 class LocaleController extends ChangeNotifier {
-  LocaleController({LanguageStore? store, Locale initial = const Locale('fr')})
-    : _store = store ?? SecureLanguageStore(),
-      _locale = initial {
+  LocaleController({
+    LanguageStore? store,
+    Locale initial = const Locale('fr'),
+    List<Locale> Function()? deviceLocales,
+  }) : _store = store ?? SecureLanguageStore(),
+       _deviceLocales = deviceLocales ?? _phoneLocales,
+       _locale = initial {
     current = this;
+  }
+
+  final List<Locale> Function() _deviceLocales;
+
+  static List<Locale> _phoneLocales() => WidgetsBinding.instance.platformDispatcher.locales;
+
+  /// The first of the phone's languages that the app has, if any (audits
+  /// G-52, DA-21). The app used to start in French whatever the phone said.
+  static Locale? fromPhone(List<Locale> phone) {
+    for (final locale in phone) {
+      for (final ours in supported) {
+        if (ours.languageCode == locale.languageCode) return ours;
+      }
+    }
+    return null;
   }
 
   /// French first: it is the language most drivers in Kinshasa read.
@@ -35,6 +54,14 @@ class LocaleController extends ChangeNotifier {
 
     if (saved != null && supported.any((l) => l.languageCode == saved)) {
       _locale = Locale(saved);
+      notifyListeners();
+      return;
+    }
+
+    // Nothing chosen yet: follow the phone, French if it speaks none of ours.
+    final phone = fromPhone(_deviceLocales());
+    if (phone != null && phone != _locale) {
+      _locale = phone;
       notifyListeners();
     }
   }

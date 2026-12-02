@@ -1,54 +1,82 @@
 <?php
 
-use Illuminate\Foundation\Inspiring;
-use Illuminate\Support\Facades\Artisan;
+use App\Jobs\WorkerHeartbeat;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schedule;
 
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
+/*
+ * Every task below locks for a few minutes at most. The default lock lasts
+ * 24 hours and lives in Redis, so a scheduler stopped mid-run by a deploy
+ * could silently stop the offer sweep and the alerts for a whole day.
+ */
 
 /*
  * Offers that lapse must be closed, or the delivery is stranded: dispatch will
  * not re-offer to a driver who still holds an open offer, so an order whose
  * offer merely timed out stops being dispatched to anyone at all.
  */
-Schedule::command('dispatch:sweep')->everyMinute()->withoutOverlapping();
+Schedule::command('dispatch:sweep')->everyMinute()->withoutOverlapping(5);
+
+// Drivers whose app went quiet stop showing as online (audit NF-044).
+Schedule::command('drivers:offline-when-silent')->everyFiveMinutes()->withoutOverlapping(10);
 
 /*
  * Promotions start and expire on their schedule. The ordering re-checks the
  * window itself, so a late run cannot honour an expired promotion - this keeps
  * what an administrator sees in the portal honest.
  */
-Schedule::command('promotions:reconcile')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('promotions:reconcile')->everyFiveMinutes()->withoutOverlapping(10);
 
 /*
  * Expired tokens are refused at once, but their rows stay until removed.
  */
-Schedule::command('sanctum:prune-expired --hours=24')->daily()->withoutOverlapping();
+Schedule::command('sanctum:prune-expired --hours=24')->daily()->withoutOverlapping(60);
 
 /*
  * Automatic clean-up of the tables that otherwise grow forever: realtime
  * events, idempotency keys, one-time codes, abandoned signups and position
  * history. Each model states its own retention in prunable().
  */
-Schedule::command('model:prune')->daily()->withoutOverlapping();
+Schedule::command('model:prune')->daily()->withoutOverlapping(60);
 
 /*
  * Position history is partitioned by day. Run often enough that tomorrow's
  * partition always exists before midnight, and expired days are dropped whole.
  */
-Schedule::command('locations:partitions')->hourly()->withoutOverlapping();
+Schedule::command('locations:partitions')->hourly()->withoutOverlapping(30);
 
 /*
  * Alerts: error rate, slow responses, stranded orders, failed jobs. See
  * config/monitoring.php for the thresholds.
  */
-Schedule::command('ops:monitor')->everyMinute()->withoutOverlapping();
+Schedule::command('ops:monitor')->everyMinute()->withoutOverlapping(5);
 
 /*
  * The audit trail: each day copied to the archive store after it ends, and
  * rows past the retention period (and archived) removed monthly.
  */
-Schedule::command('audit:archive')->dailyAt('00:30')->timezone('UTC')->withoutOverlapping();
-Schedule::command('audit:prune')->monthlyOn(1, '02:00')->timezone('UTC')->withoutOverlapping();
+Schedule::command('audit:archive')->dailyAt('00:30')->timezone('UTC')->withoutOverlapping(60);
+// Every archived day still carries a good signature (audit G-70).
+Schedule::command('audit:verify')->dailyAt('01:00')->timezone('UTC')->withoutOverlapping(60);
+Schedule::command('audit:prune')->monthlyOn(1, '02:00')->timezone('UTC')->withoutOverlapping(60);
+
+/*
+ * Failed jobs are kept for a week for investigation, then removed, so the
+ * table does not grow for ever.
+ */
+Schedule::command('queue:prune-failed --hours=168')->daily()->withoutOverlapping(60);
+
+/*
+ * Orders no restaurant accepted in time are cancelled, so the customer can
+ * order elsewhere (config/orders.php accept_within_minutes).
+ */
+Schedule::command('orders:cancel-unaccepted')->everyMinute()->withoutOverlapping(5);
+
+// A payment the provider never answers for stops blocking the customer
+// (audit NF-021).
+Schedule::command('payments:expire-stuck')->everyFiveMinutes()->withoutOverlapping(10);
+
+// Heartbeats for the scheduler and worker health checks (audit NF-069).
+Schedule::call(fn () => Cache::put('ops:heartbeat:scheduler', now()->getTimestamp(), now()->addHour()))
+    ->name('ops:heartbeat')->everyMinute()->withoutOverlapping(5);
+Schedule::job(new WorkerHeartbeat)->name('ops:worker-heartbeat')->everyMinute();

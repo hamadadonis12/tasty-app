@@ -37,6 +37,8 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
 
   /// Whether the branch's menu is still on its way.
   bool _loadingMenu = false;
+  bool _menuFailed = false;
+  String? _menuFailureMessage;
 
   /// Fetch the menu for this branch from the backend.
   ///
@@ -55,9 +57,12 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
 
     if (!mounted) return;
 
+    final failure = CustomerServices.instance.catalogue.menuFailure(branchId);
     setState(() {
       _loadingMenu = false;
       if (loaded != null) _r = loaded;
+      _menuFailed = failure != null;
+      _menuFailureMessage = failure?.message;
     });
   }
 
@@ -89,14 +94,20 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
   /// Fixed 40px circular glass button for the hero app bar — identical to the
   /// item detail screen so back/favorite look consistent and never balloon as
   /// the SliverAppBar collapses.
-  Widget _circleButton(IconData icon, VoidCallback onPressed) {
+  Widget _circleButton(IconData icon, VoidCallback onPressed, {required String label}) {
     return Padding(
       padding: const EdgeInsets.all(8),
       // Real iOS 26 Liquid Glass floating control over the hero image.
-      child: GlassIconButton(
-        icon: Icon(icon, size: 20),
-        onPressed: onPressed,
-        size: 40,
+      // Named for screen readers (audit CA-40).
+      child: Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        child: GlassIconButton(
+          icon: Icon(icon, size: 20),
+          onPressed: onPressed,
+          size: 40,
+        ),
       ),
     );
   }
@@ -120,11 +131,22 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                 leading: _circleButton(Icons.arrow_back, () {
                   HapticFeedback.lightImpact();
                   Navigator.of(context).maybePop();
-                }),
+                }, label: tr('Back')),
                 actions: [
-                  _circleButton(
-                    Icons.favorite_border,
-                    HapticFeedback.lightImpact,
+                  // Saves the restaurant (audit G-103); the heart used to do
+                  // nothing on this page.
+                  ListenableBuilder(
+                    listenable: CartController.instance,
+                    builder: (context, _) => _circleButton(
+                      CartController.instance.isFavorite(_r.id) ? Icons.favorite : Icons.favorite_border,
+                      () {
+                        HapticFeedback.lightImpact();
+                        CartController.instance.toggleFavorite(_r.id);
+                      },
+                      label: CartController.instance.isFavorite(_r.id)
+                          ? tr('Remove from favourites')
+                          : tr('Add to favourites'),
+                    ),
                   ),
                   const SizedBox(width: TastySpacing.stackMd),
                 ],
@@ -251,6 +273,28 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                 // list it was first given.
                 _loadingMenu && _r.menu.isEmpty
                     ? const Center(child: CircularProgressIndicator())
+                    : _menuFailed && _r.menu.isEmpty
+                    // Says so, with a way to try again (audit CA-21); it
+                    // used to show an empty menu as if the kitchen had none.
+                    ? Center(
+                        key: const Key('menu-load-failed'),
+                        child: Padding(
+                          padding: const EdgeInsets.all(TastySpacing.marginPage),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.cloud_off_outlined, size: 40, color: scheme.onSurfaceVariant),
+                              const SizedBox(height: TastySpacing.stackSm),
+                              Text(
+                                _menuFailureMessage ?? tr('The menu could not be loaded.'),
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: TastySpacing.stackMd),
+                              FilledButton(onPressed: _loadMenu, child: Text(tr('Try again'))),
+                            ],
+                          ),
+                        ),
+                      )
                     : _MenuList(
                         key: ValueKey('menu-${_r.branchId}-${_r.menu.length}'),
                         restaurant: _r,
@@ -958,6 +1002,7 @@ class _MenuItemTile extends StatelessWidget {
               builder: (_) => CustomizeOrderScreen(
                 item: item,
                 restaurantName: restaurant.name,
+                restaurant: restaurant,
               ),
             ),
           );

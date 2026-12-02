@@ -179,9 +179,22 @@ final class AdminEndpointTest extends TestCase
     {
         $pending = Driver::factory()->withVehicle()->at(-4.3167, 15.3000)->create();
 
+        // Audit AP-02 / G-157: not before there is a document to look at.
+        $this->asAdmin()->postJson("/api/v1/admin/drivers/{$pending->public_id}/kyc", [
+            'decision' => 'approved',
+        ])->assertStatus(422);
+
+        $document = DriverDocument::create([
+            'driver_id' => $pending->id, 'type' => 'id_card', 'file_path' => 'kyc/x.jpg',
+        ]);
+
         $this->asAdmin()->postJson("/api/v1/admin/drivers/{$pending->public_id}/kyc", [
             'decision' => 'approved',
         ])->assertOk()->assertJsonPath('data.kyc_status', 'approved');
+
+        // Audit NF-038: the document is marked reviewed by the decision.
+        $this->assertSame('approved', $document->fresh()->status);
+        $this->assertNotNull($document->fresh()->reviewed_at);
 
         $this->assertSame('approved', $pending->fresh()->kyc_status->value);
         $this->assertSame(1, AuditLog::where('action', 'driver.kyc.approved')->count());
@@ -352,6 +365,31 @@ final class AdminEndpointTest extends TestCase
     }
 
     #[Test]
+    public function an_edit_keeps_the_end_after_the_start_and_cannot_revive_a_stopped_promotion(): void
+    {
+        // Audit G-158.
+        $id = $this->asAdmin()->postJson('/api/v1/admin/promotions', [
+            'restaurant_id' => $this->burgerLab->public_id,
+            'placement' => PromotionPlacement::ExploreFeatured->value,
+            'priority' => 40,
+            'starts_at' => now()->toIso8601String(),
+            'ends_at' => now()->addWeek()->toIso8601String(),
+        ])->assertStatus(201)->json('data.id');
+
+        $this->asAdmin()->patchJson("/api/v1/admin/promotions/{$id}", [
+            'ends_at' => now()->subDay()->toIso8601String(),
+        ])->assertStatus(422)->assertJsonStructure(['error' => ['details' => ['ends_at']]]);
+
+        $this->asAdmin()->patchJson("/api/v1/admin/promotions/{$id}", ['priority' => 50])->assertOk();
+
+        $this->asAdmin()->postJson("/api/v1/admin/promotions/{$id}/state", ['state' => 'stopped'])->assertOk();
+
+        $this->asAdmin()->patchJson("/api/v1/admin/promotions/{$id}", [
+            'ends_at' => now()->addMonth()->toIso8601String(),
+        ])->assertStatus(422)->assertJsonStructure(['error' => ['details' => ['state']]]);
+    }
+
+    #[Test]
     public function a_suspended_restaurant_cannot_be_promoted_through_the_api(): void
     {
         $suspended = Restaurant::factory()->suspended()->create();
@@ -455,6 +493,14 @@ final class AdminEndpointTest extends TestCase
         $this->assertSame($this->admin->name, $response->json('data.0.actor'));
         $this->assertSame('tastylife_admin', $response->json('data.0.actor_role'));
         $this->assertSame('Test cancellation', $response->json('data.0.reason'));
+        // Which delivery, by its order's reference (audit NF-139).
+        $this->assertNotNull($response->json('data.0.subject_id'));
+        $this->assertMatchesRegularExpression('/\S/', (string) $response->json('data.0.subject_label'));
+
+        // Whole days: an entry made today is inside "to today" (audit AP-12).
+        $today = now('Africa/Kinshasa')->toDateString();
+        $this->asAdmin()->getJson("/api/v1/admin/audit-logs?action=delivery.&from={$today}&to={$today}")
+            ->assertOk()->assertJsonPath('data.0.action', 'delivery.cancelled');
     }
 
     #[Test]

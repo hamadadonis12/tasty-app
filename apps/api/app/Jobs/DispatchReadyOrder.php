@@ -55,6 +55,7 @@ final class DispatchReadyOrder implements ShouldBeUnique, ShouldQueue
             return;
         }
 
+        /** @var Delivery|null $delivery */
         $delivery = $order->delivery;
 
         if ($delivery === null) {
@@ -65,13 +66,23 @@ final class DispatchReadyOrder implements ShouldBeUnique, ShouldQueue
             return;
         }
 
-        if (self::isStarved($delivery->fresh())) {
+        $current = Delivery::query()->find($delivery->id);
+
+        if ($current !== null && self::isStarved($current)) {
             Log::info('No driver available for a ready order; trying again shortly.', [
                 'order_id' => $order->id,
                 'attempt' => $this->attempts(),
             ]);
 
-            $this->release(30);
+            /*
+             * The last try ends normally (audit NF-046). Releasing it again
+             * marked the job failed, so every order that waited over ten
+             * minutes added a failed job and set off the failed-jobs alert.
+             * The scheduled sweep keeps looking after this.
+             */
+            if ($this->attempts() < $this->tries) {
+                $this->release(30);
+            }
         }
     }
 

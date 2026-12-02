@@ -56,7 +56,19 @@ class ApiDriverRepository implements DriverRepository {
 
     // The login response describes the user account, not the driver record,
     // so the profile is fetched rather than half-populated from it.
-    return profile();
+    final driver = await profile();
+
+    /*
+     * An account that is not a driver (an owner, an admin) gets a "forbidden"
+     * here. It used to stay signed in with a live token on the phone (audit
+     * NF-108); the token is given back and the sign-in refused.
+     */
+    final refused = driver.failureOrNull;
+    if (refused != null && refused.code == ApiErrorCode.forbidden) {
+      await logout();
+    }
+
+    return driver;
   }
 
   @override
@@ -78,6 +90,13 @@ class ApiDriverRepository implements DriverRepository {
   @override
   Future<Result<DriverProfile>> profile() async {
     final result = await _client.get('/driver/profile');
+
+    // A token the server no longer accepts is removed, not resent on every
+    // request (audit NF-109).
+    final failure = result.failureOrNull;
+    if (failure != null && failure.code.endsSession) {
+      await _tokenStore.clear();
+    }
 
     return result.fold(
       (json) => Success(DriverProfile.fromJson(json['data'] as Map<String, dynamic>)),
@@ -187,6 +206,109 @@ class ApiDriverRepository implements DriverRepository {
   }
 
   @override
+  Future<Result<String?>> forgotPassword(String phone) async {
+    final result = await _client.post('/driver/password/forgot', body: {'phone': phone});
+    return result.fold(
+      (json) => Success((json['data'] as Map?)?['code'] as String?),
+      (failure) => Failure(failure),
+    );
+  }
+
+  @override
+  Future<Result<void>> resetPassword({
+    required String phone,
+    required String code,
+    required String password,
+  }) async {
+    final result = await _client.post('/driver/password/reset', body: {
+      'phone': phone,
+      'code': code,
+      'password': password,
+      'password_confirmation': password,
+    });
+    return result.fold((_) => const Success<void>(null), (failure) => Failure(failure));
+  }
+
+  @override
+  Future<Result<String>> beginSignup(DriverApplication application) async {
+    final result = await _client.post('/driver/signup', body: application.toJson());
+
+    return result.fold(
+      (json) => Success(((json['data'] as Map?)?['application_id'] as String?) ?? ''),
+      (failure) => Failure(failure),
+    );
+  }
+
+  @override
+  Future<Result<DriverProfile>> completeSignup({
+    required String phone,
+    required String code,
+    required String applicationId,
+  }) async {
+    final result = await _client.post(
+      '/driver/signup/verify',
+      body: {'phone': phone, 'code': code, 'device_name': 'tastylife-driver', 'application_id': applicationId},
+    );
+
+    final failure = result.failureOrNull;
+    if (failure != null) return Failure<DriverProfile>(failure);
+
+    final token = (result.valueOrNull?['data'] as Map?)?['token'] as String?;
+    if (token == null) {
+      return Failure<DriverProfile>(
+        ApiFailure(code: ApiErrorCode.serverError, message: LocaleController.strings().signInNoSession),
+      );
+    }
+
+    await _tokenStore.write(token);
+    return profile();
+  }
+
+  @override
+  Future<Result<List<DriverDocumentStatus>>> documents() async {
+    final result = await _client.get('/driver/documents');
+
+    return result.fold(
+      (json) => Success(
+        ((json['data'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((e) => DriverDocumentStatus.fromJson(e.cast<String, dynamic>()))
+            .toList(),
+      ),
+      (failure) => Failure(failure),
+    );
+  }
+
+  @override
+  Future<Result<DriverDocumentStatus>> uploadDocument(String type, List<int> bytes, String filename) async {
+    final result = await _client.upload(
+      '/driver/documents',
+      fields: {'type': type},
+      fileField: 'file',
+      bytes: bytes,
+      filename: filename,
+    );
+
+    return result.fold(
+      (json) => Success(DriverDocumentStatus.fromJson((json['data'] as Map?)?.cast<String, dynamic>() ?? const {})),
+      (failure) => Failure(failure),
+    );
+  }
+
+  @override
+  Future<Result<String>> requestHelp(String deliveryId, {String? reason}) async {
+    final result = await _client.post(
+      '/driver/delivery/${Uri.encodeComponent(deliveryId)}/help',
+      body: {'reason': ?reason},
+    );
+
+    return result.fold(
+      (json) => Success(((json['data'] as Map?)?['message'] as String?) ?? ''),
+      (failure) => Failure(failure),
+    );
+  }
+
+  @override
   Future<Result<ActiveDelivery>> verifyHandover(String deliveryId, {required String code}) async {
     /*
      * Deliberately not idempotency-wrapped.
@@ -218,8 +340,11 @@ class ApiDriverRepository implements DriverRepository {
   }
 
   @override
-  Future<Result<List<DeliveryHistoryEntry>>> history() async {
-    final result = await _client.get('/driver/deliveries');
+  Future<Result<List<DeliveryHistoryEntry>>> history({int page = 1}) async {
+    final result = await _client.get(
+      '/driver/deliveries',
+      query: {'page': '$page', 'per_page': '$historyPageSize'},
+    );
 
     return result.fold(
       (json) => Success(
@@ -227,6 +352,16 @@ class ApiDriverRepository implements DriverRepository {
             .map((e) => DeliveryHistoryEntry.fromJson(e as Map<String, dynamic>))
             .toList(),
       ),
+      (failure) => Failure(failure),
+    );
+  }
+
+  @override
+  Future<Result<bool>> updateRequired(String version) async {
+    final result = await _client.get('/app/version', query: {'app': 'driver', 'version': version});
+
+    return result.fold(
+      (json) => Success(((json['data'] as Map?)?['update_required'] as bool?) ?? false),
       (failure) => Failure(failure),
     );
   }

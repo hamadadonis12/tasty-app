@@ -6,6 +6,8 @@ namespace App\Http\Api\V1\Resources;
 
 use App\Domain\Providers\PhoneMasker;
 use App\Models\Delivery;
+use App\Models\Order;
+use Illuminate\Database\Eloquent\Model;
 
 /**
  * The delivery as its assigned driver sees it.
@@ -21,7 +23,8 @@ final class DriverDeliveryResource
     {
         $order = $delivery->order;
         $branch = $order->branch;
-        $address = $order->address;
+        // The copy taken at placement, not the live saved address (G-136).
+        $address = self::placedOrder($order)->dropoff();
         $stage = $delivery->stage;
 
         return [
@@ -56,10 +59,11 @@ final class DriverDeliveryResource
              */
             'dropoff' => $stage->hasCustomerOrder() ? [
                 'name' => $order->customer->name,
-                'address' => $address->address,
-                'instructions' => $address->instructions,
-                'lat' => $address->lat,
-                'lng' => $address->lng,
+                'address' => $address['address'],
+                'instructions' => $address['instructions'],
+                'landmark' => $address['landmark'],
+                'lat' => $address['lat'],
+                'lng' => $address['lng'],
                 /*
                  * A proxy number, never the customer's own.
                  *
@@ -70,12 +74,21 @@ final class DriverDeliveryResource
                 'phone' => self::maskedCustomerNumber($delivery),
                 'call' => self::callAvailability(),
             ] : [
-                'area' => $address->label ?? __('Customer address'),
+                'area' => self::placedOrder($order)->dropoffArea(),
                 'grid_distance' => $delivery->dropoff_grid_distance,
             ],
 
             'order' => [
                 'reference' => $order->reference,
+                /*
+                 * What to collect at the door (audit G-109). Zero when the
+                 * customer already paid by mobile money; the driver used to
+                 * be told nothing either way.
+                 */
+                'cash_to_collect_centimes' => self::placedOrder($order)->paymentState() === 'cash_on_delivery'
+                    ? (int) $order->getAttribute('total_centimes')
+                    : 0,
+                'currency' => $order->getAttribute('currency') ?? 'CDF',
                 'items' => $order->items->map(fn ($item): array => [
                     'name' => $item->name,
                     'quantity' => $item->quantity,
@@ -118,5 +131,12 @@ final class DriverDeliveryResource
         return $masker->isConfigured()
             ? ['available' => true, 'method' => $masker->name()]
             : ['available' => false, 'reason' => 'masking_not_configured'];
+    }
+
+    private static function placedOrder(Model $order): Order
+    {
+        assert($order instanceof Order);
+
+        return $order;
     }
 }

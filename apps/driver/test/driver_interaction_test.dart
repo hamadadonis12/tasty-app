@@ -5,6 +5,8 @@ import 'package:driver/app/app_config.dart';
 import 'package:driver/core/api_error.dart';
 import 'package:driver/core/result.dart';
 import 'package:driver/data/token_store.dart';
+import 'package:driver/domain/models/delivery_models.dart';
+import 'package:driver/domain/models/driver_models.dart';
 import 'package:driver/features/dashboard/dashboard_screen.dart';
 import 'package:driver/features/handover/handover_sheet.dart';
 import 'package:driver/features/offers/offer_screen.dart';
@@ -96,6 +98,54 @@ void main() {
       expect(widget.expiresAt, expiry);
       expect(identical(widget.expiresAt, expiry), isTrue);
     });
+
+    testWidgets('a second offer in the same place still reports running out (DA-10)', (tester) async {
+      var expiredCount = 0;
+      final now = DateTime.utc(2026, 9, 29, 12);
+
+      Widget host(DateTime expiry) => MaterialApp(
+        locale: const Locale('en'),
+        supportedLocales: LocaleController.supported,
+        localizationsDelegates: LocaleController.delegates,
+        home: Scaffold(
+          body: OfferCountdown(expiresAt: expiry, clock: () => now, onExpired: () => expiredCount++),
+        ),
+      );
+
+      await tester.pumpWidget(host(now.subtract(const Duration(seconds: 1))));
+      await tester.pump();
+      expect(expiredCount, 1);
+
+      // A different offer, already out of time, takes the same slot.
+      await tester.pumpWidget(host(now.subtract(const Duration(seconds: 2))));
+      await tester.pump();
+      expect(expiredCount, 2);
+    });
+  });
+
+  group('the offer deadline (DA-03)', () {
+    test('comes from the seconds left, so a phone clock that is wrong does not hide the offer', () {
+      // The phone thinks it is two minutes later than the server does.
+      final phoneNow = DateTime.utc(2026, 9, 29, 12, 2);
+      final offer = DispatchOffer.fromJson({
+        'id': 'o1',
+        'expires_at': DateTime.utc(2026, 9, 29, 12, 0, 45).toIso8601String(),
+        'seconds_remaining': 45,
+      }, clock: () => phoneNow);
+
+      expect(offer.hasExpired(phoneNow), isFalse);
+      expect(offer.remaining(phoneNow), const Duration(seconds: 45));
+    });
+
+    test('falls back to the timestamp from an older server', () {
+      final now = DateTime.utc(2026, 9, 29, 12);
+      final offer = DispatchOffer.fromJson({
+        'id': 'o1',
+        'expires_at': now.add(const Duration(seconds: 20)).toIso8601String(),
+      }, clock: () => now);
+
+      expect(offer.remaining(now), const Duration(seconds: 20));
+    });
   });
 
   group('double tap protection', () {
@@ -171,18 +221,35 @@ void main() {
       final session = buildSession(repository);
       await session.restore();
 
+      // A Scaffold, as in the app: the sheet opens over a screen, which is
+      // where the "you earned" message appears afterwards (NF-113).
       await mount(
         tester,
-        Material(child: HandoverSheet(session: session)),
+        Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              key: const Key('open-handover'),
+              onPressed: () => showModalBottomSheet<void>(
+                context: context,
+                isScrollControlled: true,
+                builder: (_) => HandoverSheet(session: session),
+              ),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
         session: session,
       );
+      await tester.tap(find.byKey(const Key('open-handover')));
       await tester.pumpAndSettle();
 
       await tester.enterText(find.byKey(const Key('handover-code-field')), '4821');
       await tester.tap(find.byKey(const Key('handover-submit')));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
 
       expect(repository.submittedCodes, ['4821']);
+      expect(find.byKey(const Key('handover-earned')), findsOneWidget);
     });
 
     testWidgets('a wrong code clears the field for the next attempt', (tester) async {
@@ -312,8 +379,11 @@ void main() {
 
   group('location states', () {
     Future<void> pumpWith(WidgetTester tester, LocationReading reading) async {
+      // The server's answer to the report says the fix is not fresh; the app
+      // takes freshness from that answer (audit NF-107).
       final repository = FakeDriverRepository()
-        ..profileResult = Success(profileFixture(freshLocation: false));
+        ..profileResult = Success(profileFixture(freshLocation: false))
+        ..locationResult = const Success(DriverLocationStatus(recordedAt: null, isFresh: false, h3Cell: 'x'));
       final session = buildSession(repository, location: FakeLocationService(reading));
       await session.restore();
       await session.updateLocation();
@@ -340,6 +410,25 @@ void main() {
 
       // Asking again would do nothing; only Settings can undo this.
       expect(find.textContaining('Settings'), findsOneWidget);
+      // And the button goes straight there (audit DA-14).
+      expect(find.byKey(const Key('open-location-settings')), findsOneWidget);
+    });
+
+    test('going online without any position is refused with a reason (DA-14)', () async {
+      final repository = FakeDriverRepository()
+        ..profileResult = Success(profileFixture(freshLocation: false));
+      final session = buildSession(
+        repository,
+        location: FakeLocationService(
+          const LocationReading(availability: LocationAvailability.serviceDisabled),
+        ),
+      );
+      await session.restore();
+
+      await session.setOnline(true);
+
+      expect(repository.calls.where((c) => c.startsWith('availability')), isEmpty);
+      expect(session.banner, contains('location'));
     });
 
     testWidgets('location switched off is distinguished from permission', (tester) async {
@@ -436,6 +525,40 @@ void main() {
       // Not an error dialog: being out of signal is normal in this job, and
       // the delivery is unaffected.
       expect(find.byKey(const Key('availability-toggle')), findsOneWidget);
+    });
+  });
+
+  group('a delivery taken away (DA-08)', () {
+    testWidgets('says why, tells a driver with the food what to do, and can be closed', (tester) async {
+      final repository = FakeDriverRepository(
+        profileResult: Success(profileFixture()),
+        activityResult: const Success(
+          DriverActivity(
+            stage: DeliveryStage.idle,
+            stageLabel: 'Waiting for an order',
+            ended: EndedDelivery(
+              id: 'd-9',
+              reassigned: false,
+              hadFood: true,
+              reason: 'Customer unreachable',
+              orderReference: 'TL-1042',
+            ),
+          ),
+        ),
+      );
+      final session = buildSession(repository);
+      await session.restore();
+
+      await mount(tester, const DriverDashboardScreen(), session: session);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Delivery TL-1042 was cancelled.'), findsOneWidget);
+      expect(find.text('Reason: Customer unreachable'), findsOneWidget);
+      expect(find.text('Call operations'), findsOneWidget);
+
+      await tester.tap(find.text('Understood'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('ended-notice')), findsNothing);
     });
   });
 }

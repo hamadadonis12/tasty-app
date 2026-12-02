@@ -50,6 +50,7 @@ final class CartValidator
         float $lat,
         float $lng,
         ?int $clientSubtotalCentimes = null,
+        ?int $clientTotalCentimes = null,
     ): array {
         $changes = [];
 
@@ -89,11 +90,23 @@ final class CartValidator
         $priced = [];
         $subtotal = 0;
 
+        /*
+         * Every item and its branch setting in two queries, not two per line
+         * (audit G-159): a 20-line basket ran 40 lookups at every checkout.
+         */
+        $items = MenuItem::whereIn('public_id', collect($lines)->pluck('item_id')->filter()->unique()->values())
+            ->whereHas('category', fn ($q) => $q->where('restaurant_id', $branch->restaurant_id))
+            ->with('modifierGroups.modifiers')
+            ->get()
+            ->keyBy('public_id');
+
+        $settings = BranchMenuItem::where('branch_id', $branch->id)
+            ->whereIn('menu_item_id', $items->pluck('id'))
+            ->get()
+            ->keyBy('menu_item_id');
+
         foreach ($lines as $line) {
-            $item = MenuItem::where('public_id', $line['item_id'])
-                ->whereHas('category', fn ($q) => $q->where('restaurant_id', $branch->restaurant_id))
-                ->with('modifierGroups.modifiers')
-                ->first();
+            $item = $items->get($line['item_id']);
 
             if ($item === null) {
                 // An item that is not on this restaurant's menu at all - a
@@ -107,9 +120,7 @@ final class CartValidator
                 continue;
             }
 
-            $setting = BranchMenuItem::where('branch_id', $branch->id)
-                ->where('menu_item_id', $item->id)
-                ->first();
+            $setting = $settings->get($item->id);
 
             if ($setting !== null && ! $setting->isOrderable()) {
                 $changes[] = [
@@ -139,7 +150,7 @@ final class CartValidator
                     'item' => $item->name,
                     'detail' => $setting->stock_count === 0
                         ? __('Sold out.')
-                        : 'Only '.$setting->stock_count.' left.',
+                        : __('Only :count left.', ['count' => $setting->stock_count]),
                     'available' => $setting->stock_count,
                 ];
 
@@ -164,7 +175,9 @@ final class CartValidator
             ));
 
             // Priced from the current menu row, never from what the app sent.
-            $unit = $item->price_centimes + $modifierTotal;
+            // Never below zero: a large negative option used to make the
+            // whole order negative, then a server error (audit G-173).
+            $unit = max(0, $item->price_centimes + $modifierTotal);
             $lineTotal = $unit * $quantity;
             $subtotal += $lineTotal;
 
@@ -209,6 +222,21 @@ final class CartValidator
         }
 
         $deliveryFee = $this->deliveryFeeFor($branch, $lat, $lng);
+
+        /*
+         * The whole bill the customer saw, delivery fee included (audit G-155).
+         *
+         * Checking only the food total let the delivery fee - which moves
+         * with the address - change between the quote and the order without
+         * anyone being told.
+         */
+        if ($clientTotalCentimes !== null && $clientTotalCentimes !== $subtotal + $deliveryFee) {
+            $changes[] = [
+                'type' => 'price_changed',
+                'item' => __('Delivery fee'),
+                'detail' => __('The total has changed since you last saw it.'),
+            ];
+        }
 
         return [
             'branch' => $branch,
@@ -289,7 +317,7 @@ final class CartValidator
                     'item_id' => $item->public_id,
                     'modifier_id' => $id,
                     'group' => $modifier->group?->name,
-                    'detail' => $modifier->name.' was chosen more than once.',
+                    'detail' => __(':option was chosen more than once.', ['option' => $modifier->name]),
                 ];
 
                 // Counted once whatever happens, so a repeated id can never
@@ -320,8 +348,8 @@ final class CartValidator
                     'required_min' => $minimum,
                     'chosen' => $chosenInGroup,
                     'detail' => $minimum === 1
-                        ? 'Choose an option from '.$group->name.'.'
-                        : 'Choose at least '.$minimum.' options from '.$group->name.'.',
+                        ? __('Choose an option from :group.', ['group' => $group->name])
+                        : __('Choose at least :count options from :group.', ['count' => $minimum, 'group' => $group->name]),
                 ];
             }
 
@@ -337,7 +365,7 @@ final class CartValidator
                     'group_id' => $group->public_id,
                     'allowed_max' => $maximum,
                     'chosen' => $chosenInGroup,
-                    'detail' => 'Choose at most '.$maximum.' options from '.$group->name.'.',
+                    'detail' => __('Choose at most :count options from :group.', ['count' => $maximum, 'group' => $group->name]),
                 ];
             }
         }
@@ -370,6 +398,8 @@ final class CartValidator
         $base = (int) config('orders.delivery_fee_base_centimes');
         $perRing = (int) config('orders.delivery_fee_per_ring_centimes');
 
-        return $base + ($rings * $perRing);
+        // Capped (audit NF-025): a fee that grows without limit is never
+        // what a customer agreed to.
+        return min($base + ($rings * $perRing), (int) config('orders.delivery_fee_max_centimes'));
     }
 }

@@ -1,0 +1,49 @@
+"use client";
+
+import { useActionState } from "react";
+
+import { setFeatureOverride } from "@/lib/actions";
+import { useT } from "@/components/i18n-provider";
+
+/** On for everyone, off for everyone, or back to the gradual rollout. */
+export function FeatureOverride({ feature, current }: { feature: string; current: "on" | "off" | null }) {
+  const t = useT();
+  const [state, submit, pending] = useActionState(setFeatureOverride, null);
+
+  return (
+    <form action={submit} className="space-y-2 text-sm">
+      <input type="hidden" name="feature" value={feature} />
+      <label className="block">
+        <span className="sr-only">{t("features.setting")}</span>
+        <select name="override" defaultValue={current ?? ""} className="rounded-lg border border-black/20 px-2 py-1">
+          <option value="">{t("features.followRollout")}</option>
+          <option value="on">{t("features.onForAll")}</option>
+          <option value="off">{t("features.offForAll")}</option>
+        </select>
+      </label>
+      <label className="block">
+        <span className="sr-only">{t("features.reason")}</span>
+        <input
+          name="reason"
+          required
+          minLength={3}
+          maxLength={500}
+          placeholder={t("features.reason")}
+          className="w-full rounded-lg border border-black/20 px-2 py-1"
+        />
+      </label>
+      <button
+        type="submit"
+        disabled={pending}
+        className="rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60"
+      >
+        {pending ? t("common.saving") : t("common.save")}
+      </button>
+      {state && (
+        <p role="status" className={state.ok ? "text-xs text-emerald-800" : "text-xs text-red-800"}>
+          {state.message}
+        </p>
+      )}
+    </form>
+  );
+}

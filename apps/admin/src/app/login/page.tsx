@@ -26,7 +26,9 @@ export default function LoginPage() {
 
 function LoginForm() {
   const t = useT();
-  const expired = useSearchParams().get("expired") === "1";
+  const params = useSearchParams();
+  const expired = params.get("expired") === "1";
+  const session = params.get("session");
   const [state, action, pending] = useActionState(signIn, { error: null });
   const [codeState, answer, answering] = useActionState(answerTwoFactor, { error: null, needsCode: true });
 
@@ -68,7 +70,10 @@ function LoginForm() {
     );
   }
 
-  const shownError = state.error ?? (expired ? t("login.challengeExpired") : null);
+  const shownError =
+    state.error ??
+    (expired ? t("login.challengeExpired") : null) ??
+    (session === "denied" ? t("login.denied") : session === "expired" ? t("login.sessionEnded") : null);
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">
@@ -118,10 +123,6 @@ function LoginForm() {
       <Link href="/forgot-password" className="mt-4 text-sm underline">
         {t("src_forgot_password_page.forgot_your_password")}
       </Link>
-
-      <p className="mt-8 text-xs text-black/50">
-        {t("src_login_page.demo_build_sign_in_is_real_and_every_per")}
-      </p>
     </main>
   );
 }

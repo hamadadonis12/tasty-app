@@ -2,6 +2,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
+import '../domain/models/order_models.dart';
 import '../state/cart_controller.dart';
 
 /// Builds a real, branded PDF receipt for a past order and opens the system
@@ -145,3 +146,69 @@ String _fmtFc(int fc) {
   }
   return '$buf FC';
 }
+
+/// The receipt of a real order, as a PDF to share, save or print
+/// (audit CA-29). Built from what the server recorded - lines, options and
+/// totals - never from what the phone remembers.
+Future<void> shareOrderReceiptPdf(
+  CustomerOrder order, {
+  required String title,
+  required String dateLabel,
+  required String statusLabel,
+  required Map<String, String> labels,
+}) async {
+  const orange = PdfColor.fromInt(0xFF895100);
+  const muted = PdfColor.fromInt(0xFF6B6B6B);
+  final totals = order.totals;
+
+  String fc(int centimes) => _fmtFc((centimes / 100).round());
+
+  final doc = pw.Document();
+  doc.addPage(
+    pw.Page(
+      pageFormat: PdfPageFormat.a5,
+      margin: const pw.EdgeInsets.all(28),
+      build: (context) => pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            children: [
+              pw.Text('TastyLife', style: pw.TextStyle(fontSize: 24, fontWeight: pw.FontWeight.bold, color: orange)),
+              pw.Text(order.reference, style: const pw.TextStyle(fontSize: 11, color: muted)),
+            ],
+          ),
+          pw.Divider(color: PdfColors.grey300),
+          _metaRow(labels['restaurant']!, order.restaurant ?? title),
+          _metaRow(labels['date']!, dateLabel),
+          _metaRow(labels['status']!, statusLabel),
+          if (order.addressLine != null) _metaRow(labels['deliveredTo']!, order.addressLine!),
+          pw.SizedBox(height: 12),
+          for (final line in order.items) ...[
+            pw.Row(
+              children: [
+                pw.Expanded(child: pw.Text('${line.quantity}x ${line.name}', style: const pw.TextStyle(fontSize: 11))),
+                pw.Text(fc(line.lineTotalCentimes), style: const pw.TextStyle(fontSize: 11)),
+              ],
+            ),
+            for (final modifier in line.modifiers)
+              pw.Padding(
+                padding: const pw.EdgeInsets.only(left: 12),
+                child: pw.Text(modifier.name, style: const pw.TextStyle(fontSize: 9, color: muted)),
+              ),
+          ],
+          if (totals != null) ...[
+            pw.Divider(color: PdfColors.grey300),
+            _metaRow(labels['subtotal']!, fc(totals.subtotalCentimes)),
+            _metaRow(labels['delivery']!, fc(totals.deliveryFeeCentimes)),
+            if (totals.discountCentimes > 0) _metaRow(labels['discount']!, '-${fc(totals.discountCentimes)}'),
+            _metaRow(labels['total']!, fc(totals.totalCentimes)),
+          ],
+        ],
+      ),
+    ),
+  );
+
+  await Printing.sharePdf(bytes: await doc.save(), filename: 'TastyLife-${order.reference}.pdf');
+}
+

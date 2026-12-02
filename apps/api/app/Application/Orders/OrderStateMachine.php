@@ -5,11 +5,19 @@ declare(strict_types=1);
 namespace App\Application\Orders;
 
 use App\Application\Customers\CatalogueCache;
+use App\Application\Customers\LoyaltyLedger;
+use App\Application\Payments\PaymentService;
 use App\Application\Realtime\EventBus;
+use App\Domain\Deliveries\DeliveryStage;
+use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Events\OrderBecameReady;
+use App\Models\Delivery;
+use App\Models\DeliveryEvent;
+use App\Models\DispatchOffer;
+use App\Models\Driver;
 use App\Models\Order;
 use App\Models\OrderEvent;
 use App\Models\User;
@@ -30,8 +38,9 @@ final class OrderStateMachine
         OrderStatus $to,
         ?User $actor = null,
         ?string $reason = null,
+        ?CancellationReason $code = null,
     ): Order {
-        return DB::transaction(function () use ($order, $to, $actor, $reason): Order {
+        return DB::transaction(function () use ($order, $to, $actor, $reason, $code): Order {
             // Locked for the duration: two staff tapping "Ready" at once must
             // not both pass the check and write two events.
             $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
@@ -52,7 +61,7 @@ final class OrderStateMachine
             }
 
             $order->status = $to;
-            $this->stampTimestamp($order, $to, $reason);
+            $this->stampTimestamp($order, $to, $reason, $code);
             $order->save();
 
             OrderEvent::create([
@@ -69,6 +78,15 @@ final class OrderStateMachine
                 /** @var OrderStatus $previous cast by the model, see Order::casts() */
                 $previous = $from;
                 $this->returnStock($order, $previous);
+                $this->closeLiveDeliveries($order, $actor, $reason);
+
+                // Points spent on an order that did not happen go back to the
+                // customer (audit G-135).
+                app(LoyaltyLedger::class)->reverse($order);
+
+                // And money: a waiting payment is stopped, a completed one
+                // flagged for refund (audit NF-022).
+                app(PaymentService::class)->orderCancelled($order);
             }
 
             $this->events->orderChanged($order, $from->value, $to->value);
@@ -81,6 +99,57 @@ final class OrderStateMachine
 
             return $order->fresh();
         });
+    }
+
+    /**
+     * A cancelled order takes its delivery with it.
+     *
+     * Before this, cancelling an order left its delivery open: drivers kept
+     * being offered it and could be paid for food nobody wanted (audit G-133,
+     * N-04). Open offers are closed and the driver is freed at once.
+     */
+    private function closeLiveDeliveries(Order $order, ?User $actor, ?string $reason): void
+    {
+        $live = Delivery::where('order_id', $order->id)
+            ->whereNotIn('stage', [DeliveryStage::Delivered->value, DeliveryStage::Cancelled->value, DeliveryStage::Reassigned->value])
+            ->lockForUpdate()
+            ->get();
+
+        foreach ($live as $delivery) {
+            $from = $delivery->stage;
+
+            $delivery->forceFill([
+                'stage' => DeliveryStage::Cancelled,
+                'cancelled_at' => now(),
+                'cancellation_reason' => $reason ?? 'Order cancelled',
+            ])->save();
+
+            DeliveryEvent::create([
+                'delivery_id' => $delivery->id,
+                'from_stage' => $from->value,
+                'to_stage' => DeliveryStage::Cancelled->value,
+                'actor_type' => $actor === null ? 'system' : 'user',
+                'actor_id' => $actor?->id,
+                'reason' => 'Order cancelled'.($reason ? ': '.$reason : ''),
+                'occurred_at' => now(),
+            ]);
+
+            $offered = DispatchOffer::where('delivery_id', $delivery->id)->where('status', 'offered');
+            $askedDrivers = (clone $offered)->pluck('driver_id');
+            $offered->update(['status' => 'expired', 'responded_at' => now(), 'updated_at' => now()]);
+
+            // Drivers who were being asked are free for other orders at once,
+            // and told, so the offer leaves their screen (audit NF-043).
+            Driver::whereIn('id', $askedDrivers)->update(['idle_since' => now()]);
+
+            foreach (Driver::whereIn('id', $askedDrivers)->get() as $asked) {
+                $this->events->offerTaken($asked, $delivery);
+            }
+
+            $delivery->driver?->forceFill(['idle_since' => now()])->save();
+
+            $this->events->deliveryStageChanged($delivery, $from->value, DeliveryStage::Cancelled->value);
+        }
     }
 
     /**
@@ -153,15 +222,17 @@ final class OrderStateMachine
         }
     }
 
-    private function stampTimestamp(Order $order, OrderStatus $to, ?string $reason): void
+    private function stampTimestamp(Order $order, OrderStatus $to, ?string $reason, ?CancellationReason $code): void
     {
         match ($to) {
             OrderStatus::Accepted => $order->accepted_at = now(),
             OrderStatus::Ready => $order->ready_at = now(),
             OrderStatus::Delivered => $order->delivered_at = now(),
-            OrderStatus::Cancelled => tap($order, function (Order $o) use ($reason): void {
+            OrderStatus::Cancelled => tap($order, function (Order $o) use ($reason, $code): void {
                 $o->cancelled_at = now();
+                // The note is internal; the code is what the customer reads.
                 $o->cancellation_reason = $reason;
+                $o->cancellation_code = ($code ?? CancellationReason::Operations)->value;
             }),
             default => null,
         };

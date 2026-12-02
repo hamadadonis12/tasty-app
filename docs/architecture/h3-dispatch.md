@@ -88,7 +88,7 @@ a candidate only when **all** hold:
 | No active delivery | no `deliveries` row for the driver in a non-terminal stage |
 | Allowed in the zone | branch's zone ∈ driver's permitted zones |
 | Vehicle eligible | `driver_vehicles.type` ∈ the order's `allowed_vehicle_types` |
-| Order in window | order is `ready`, or `ready_at <= now() + dispatch.prep_window` |
+| Order ready | order is `ready` (dispatch starts when the kitchen marks it ready; there is no early-start window) |
 
 Every rejection is recorded on the `dispatch_attempts` row with its reason, so
 Admin can answer "why did nobody get this order".

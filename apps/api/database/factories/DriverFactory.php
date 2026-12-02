@@ -80,8 +80,7 @@ class DriverFactory extends Factory
     public function at(float $lat, float $lng, int $secondsAgo = 5): static
     {
         return $this->afterCreating(function (Driver $driver) use ($lat, $lng, $secondsAgo): void {
-            $location = DriverLocation::create([
-                'driver_id' => $driver->id,
+            $location = DriverLocation::updateOrCreate(['driver_id' => $driver->id], [
                 'lat' => $lat,
                 'lng' => $lng,
                 'h3_cell' => app(H3Index::class)

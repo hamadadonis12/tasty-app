@@ -36,8 +36,17 @@ return [
      * The per-minute limits stop a burst; they do not stop a script running
      * all day, and every message is paid for. These are the bill's guard.
      */
+    // Per number, per address, per kind of code (audit NF-001).
     'daily_per_phone' => (int) env('OTP_DAILY_PER_PHONE', 10),
+    // Per number from anywhere: the bill's ceiling when addresses change.
+    'daily_per_phone_all_addresses' => (int) env('OTP_DAILY_PER_PHONE_ALL_ADDRESSES', 30),
     'daily_per_ip' => (int) env('OTP_DAILY_PER_IP', 200),
+
+    /*
+     * Country calling codes a code may be sent to, comma separated.
+     * DR Congo only by default. Empty allows every country.
+     */
+    'allowed_country_codes' => env('OTP_ALLOWED_COUNTRY_CODES', '243'),
 
     'registration_ttl_minutes' => (int) env('OTP_REGISTRATION_TTL_MINUTES', 30),
 
@@ -63,7 +72,7 @@ return [
      * once a real SMS provider is configured - a deployment that can send
      * codes always checks them. Anyone who knows a customer's phone number can
      * sign in as that customer while this is on: never on a server holding
-     * real customers.
+     * real customers. Ignored when APP_ENV=production (OtpService::demoModeAllowed).
      */
     'demo_accept_any_code' => (bool) env('OTP_DEMO_ACCEPT_ANY_CODE', false),
 ];

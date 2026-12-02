@@ -14,6 +14,7 @@ use App\Models\DispatchAttemptRejection;
 use App\Models\DispatchOffer;
 use App\Models\Driver;
 use App\Models\Order;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -165,20 +166,50 @@ final class DispatchService
             return null;
         }
 
-        $offer = DB::transaction(fn (): DispatchOffer => DispatchOffer::create([
-            'delivery_id' => $delivery->id,
-            'driver_id' => $driver->id,
-            'status' => 'offered',
-            'rank' => $index + 1,
-            'score' => $entry['score'],
-            /*
-             * The deadline is set here and sent to the app as an absolute
-             * instant. The phone renders a countdown from it; there is no path
-             * by which it can extend, refresh or reinterpret it.
-             */
-            'expires_at' => now()->addSeconds((int) config('dispatch.offer_ttl_seconds')),
-            'offered_at' => now(),
-        ]));
+        try {
+            $offer = DB::transaction(function () use ($delivery, $driver, $entry, $index): ?DispatchOffer {
+                /*
+                 * The driver row is locked and the rule checked again inside
+                 * (audit G-152): two sweeps, or a sweep and the dispatch job,
+                 * could otherwise both pass the check above and send the same
+                 * driver two offers.
+                 */
+                Driver::whereKey($driver->id)->lockForUpdate()->first();
+
+                // An offer of theirs that lapsed but has not been swept yet
+                // is closed now, so it does not hold the one open slot.
+                DispatchOffer::where('driver_id', $driver->id)
+                    ->where('status', 'offered')
+                    ->where('expires_at', '<=', now())
+                    ->update(['status' => 'expired', 'responded_at' => now(), 'updated_at' => now()]);
+
+                if (! $this->mayBeOffered($delivery, $driver->id)) {
+                    return null;
+                }
+
+                return DispatchOffer::create([
+                    'delivery_id' => $delivery->id,
+                    'driver_id' => $driver->id,
+                    'status' => 'offered',
+                    'rank' => $index + 1,
+                    'score' => $entry['score'],
+                    /*
+                     * The deadline is set here and sent to the app as an absolute
+                     * instant. The phone renders a countdown from it; there is no path
+                     * by which it can extend, refresh or reinterpret it.
+                     */
+                    'expires_at' => now()->addSeconds((int) config('dispatch.offer_ttl_seconds')),
+                    'offered_at' => now(),
+                ]);
+            });
+        } catch (UniqueConstraintViolationException) {
+            // Another dispatch gave this driver an offer in the same instant.
+            return null;
+        }
+
+        if ($offer === null) {
+            return null;
+        }
 
         $this->events->offerCreated($driver, $delivery);
 
@@ -201,6 +232,35 @@ final class DispatchService
             ->where('driver_id', $driverId);
 
         if ($offers()->whereIn('status', ['declined', 'accepted', 'offered'])->exists()) {
+            return false;
+        }
+
+        /*
+         * Someone already being asked about another order is busy (audit
+         * NF-033). Otherwise the closest driver was the only person asked
+         * about several orders at once; they could take one, and the rest
+         * waited out the whole deadline before anyone else was asked.
+         */
+        $askedElsewhere = DispatchOffer::query()
+            ->where('driver_id', $driverId)
+            ->where('delivery_id', '!=', $delivery->id)
+            ->where('status', 'offered')
+            ->where('expires_at', '>', now())
+            ->exists();
+
+        if ($askedElsewhere) {
+            return false;
+        }
+
+        // A driver taken off this order by an administrator is not offered
+        // the replacement delivery (audit G-153).
+        $removed = Delivery::where('order_id', $delivery->order_id)
+            ->where('id', '!=', $delivery->id)
+            ->where('stage', DeliveryStage::Reassigned->value)
+            ->where('driver_id', $driverId)
+            ->exists();
+
+        if ($removed) {
             return false;
         }
 
@@ -248,7 +308,7 @@ final class DispatchService
         $seen = [];
 
         for ($ring = 0; $ring <= $maxRing; $ring++) {
-            foreach ($this->driversInCells($this->h3->gridDisk($branch->h3_cell, $ring), $seen) as $driver) {
+            foreach ($this->driversInCells($this->h3->gridDisk($branch->h3_cell, $ring), $seen, onlyReady: true) as $driver) {
                 $seen[] = $driver->id;
 
                 if ($this->eligibility->isEligible($driver, $order, $branch)) {
@@ -273,11 +333,25 @@ final class DispatchService
      *
      * @return Collection<int, Driver>
      */
-    private function driversInCells(array $cells, array $exclude): Collection
+    private function driversInCells(array $cells, array $exclude, bool $onlyReady = false): Collection
     {
+        /*
+         * Narrowed in the database (audit NF-041). Every driver whose last
+         * position ever fell here used to be loaded - including drivers off
+         * for weeks - with several lookups each, on every dispatch and sweep.
+         *
+         * Re-offers only need drivers online with a fresh position. The first
+         * dispatch also keeps drivers seen in the last day, so the operator's
+         * "why nobody was asked" still shows who was nearby but offline.
+         */
         return Driver::query()
             ->join('driver_locations', 'drivers.current_location_id', '=', 'driver_locations.id')
             ->whereIn('driver_locations.h3_cell', $cells)
+            ->when($onlyReady, fn ($q) => $q
+                ->where('drivers.availability', 'online')
+                ->where('driver_locations.recorded_at', '>', now()->subSeconds((int) config('dispatch.location_ttl_seconds'))))
+            ->when(! $onlyReady, fn ($q) => $q
+                ->where('driver_locations.recorded_at', '>', now()->subDay()))
             ->when($exclude !== [], fn ($q) => $q->whereNotIn('drivers.id', $exclude))
             ->select('drivers.*')
             ->with(['user', 'activeVehicle', 'currentLocation'])
@@ -294,20 +368,49 @@ final class DispatchService
         }
 
         $branch = $order->branch;
-        $customerCell = $order->address->h3_cell;
+        // The address as it was when the order was placed (audit G-136).
+        $dropoff = $order->dropoff();
+        $customerCell = $this->h3->latLngToCell(
+            (float) $dropoff['lat'],
+            (float) $dropoff['lng'],
+            (int) config('dispatch.h3.resolution'),
+        );
 
         $pickupToDropoff = $this->h3->gridDistance($branch->h3_cell, $customerCell);
         $dropoff = $this->routes->estimate($branch->h3_cell, $customerCell);
 
-        return Delivery::create([
-            'order_id' => $order->id,
-            'stage' => DeliveryStage::OfferPending,
-            'branch_h3' => $branch->h3_cell,
-            'customer_h3' => $customerCell,
-            'dropoff_grid_distance' => $pickupToDropoff,
-            'dropoff_eta_at' => now()->addMinutes((int) ceil((float) $dropoff['minutes'])),
-            'payout_centimes' => $this->payoutFor($pickupToDropoff),
-        ]);
+        try {
+            // Its own savepoint, so a lost race does not poison an outer
+            // transaction.
+            return DB::transaction(fn (): Delivery => Delivery::create([
+                'order_id' => $order->id,
+                'stage' => DeliveryStage::OfferPending,
+                'branch_h3' => $branch->h3_cell,
+                'customer_h3' => $customerCell,
+                'dropoff_grid_distance' => $pickupToDropoff,
+                'dropoff_eta_at' => now()->addMinutes((int) ceil((float) $dropoff['minutes'])),
+                'payout_centimes' => $this->payoutFor($pickupToDropoff),
+            ]));
+        } catch (UniqueConstraintViolationException $e) {
+            /*
+             * Admin dispatch and the background job ran at the same moment
+             * (audit G-154). One live delivery per order is the rule; the
+             * loser uses the winner's delivery instead of answering 500.
+             */
+            $winner = Delivery::where('order_id', $order->id)
+                ->whereNotIn('stage', [
+                    DeliveryStage::Delivered->value,
+                    DeliveryStage::Cancelled->value,
+                    DeliveryStage::Reassigned->value,
+                ])
+                ->first();
+
+            if ($winner === null) {
+                throw $e;
+            }
+
+            return $winner;
+        }
     }
 
     /**

@@ -16,9 +16,30 @@ import '../session/customer_session.dart';
 /// A guest has no history at all - not an empty list that looks like a lapsed
 /// account, and certainly not the seeded orders the app used to ship.
 class OrdersController extends ChangeNotifier {
-  OrdersController({required CustomerSession session}) : _session = session;
+  OrdersController({required CustomerSession session}) : _session = session {
+    _session.addListener(_onSessionChanged);
+  }
 
   final CustomerSession _session;
+
+  @override
+  void dispose() {
+    _session.removeListener(_onSessionChanged);
+    super.dispose();
+  }
+
+  /// Nothing of the previous customer's orders survives a sign-out or an
+  /// account switch on the same phone (audit CA-09). Help's "last order"
+  /// reads this list, so it is cleared with it.
+  void _onSessionChanged() {
+    if (isGuest && (_orders.isNotEmpty || _total != null || _failure != null)) {
+      _orders.clear();
+      _total = null;
+      _page = 0;
+      _failure = null;
+      notifyListeners();
+    }
+  }
 
   final List<CustomerOrder> _orders = [];
   ApiFailure? _failure;

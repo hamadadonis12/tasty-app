@@ -129,6 +129,10 @@ class _CustomerMapState extends State<CustomerMap> {
   GoogleMapController? _controller;
   List<MapMarker> _framed = const [];
 
+  /// The customer moved the map themselves (audit CA-35). From then on a
+  /// moving driver no longer drags the camera back; a button re-centres.
+  bool _userMoved = false;
+
   bool get _configured =>
       widget.configuredOverride ?? CustomerServices.instance.config.googleMapsConfigured;
 
@@ -163,6 +167,9 @@ class _CustomerMapState extends State<CustomerMap> {
 
     if (controller == null || bounds == null) return;
     if (_sameMarkers(_framed, widget.markers)) return;
+    // A new kind of place (the driver appearing) is still shown; the driver
+    // merely moving is not worth taking the map away from the customer.
+    if (_userMoved && _framed.length == widget.markers.length) return;
 
     _framed = List.of(widget.markers);
 
@@ -197,6 +204,24 @@ class _CustomerMapState extends State<CustomerMap> {
 
     final bounds = CustomerMap.boundsFor(widget.markers);
 
+    // Nothing to show yet: a calm placeholder, not a world map centred on
+    // the Gulf of Guinea (audit CA-35).
+    if (bounds == null) {
+      return Container(
+        key: const Key('map-waiting'),
+        height: widget.height,
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          borderRadius: TastyRadii.xxlRadius,
+        ),
+        alignment: Alignment.center,
+        child: Semantics(
+          label: tr('Map with no locations to show yet'),
+          child: const CircularProgressIndicator(),
+        ),
+      );
+    }
+
     return ClipRRect(
       borderRadius: TastyRadii.xxlRadius,
       child: SizedBox(
@@ -207,18 +232,18 @@ class _CustomerMapState extends State<CustomerMap> {
           label: widget.markers.isEmpty
               ? tr('Map with no locations to show yet')
               : 'Map showing ${widget.markers.map((m) => m.kind.role).join(', ')}',
-          child: GoogleMap(
+          child: Stack(
+            children: [
+              Listener(
+                // Any touch on the map is the customer taking over the camera.
+                onPointerDown: (_) => _userMoved = true,
+                child: GoogleMap(
             initialCameraPosition: CameraPosition(
-              // Opens on something real or on nothing: with no markers the
-              // camera has nowhere honest to point, so it sits at zero zoom
-              // rather than pretending to know the customer's city.
-              target: bounds == null
-                  ? const LatLng(0, 0)
-                  : LatLng(
-                      (bounds.south + bounds.north) / 2,
-                      (bounds.west + bounds.east) / 2,
-                    ),
-              zoom: bounds == null ? 1 : 13,
+              target: LatLng(
+                (bounds.south + bounds.north) / 2,
+                (bounds.west + bounds.east) / 2,
+              ),
+              zoom: 13,
             ),
             markers: CustomerMap.markersFor(widget.markers),
             // Deliberately empty. A route between two points is a guess about
@@ -232,6 +257,23 @@ class _CustomerMapState extends State<CustomerMap> {
               _controller = controller;
               _frame();
             },
+                ),
+              ),
+              Positioned(
+                right: 8,
+                bottom: 8,
+                child: IconButton.filledTonal(
+                  key: const Key('map-recentre'),
+                  tooltip: tr('Show everyone on the map'),
+                  icon: const Icon(Icons.center_focus_strong),
+                  onPressed: () {
+                    setState(() => _userMoved = false);
+                    _framed = const [];
+                    _frame();
+                  },
+                ),
+              ),
+            ],
           ),
         ),
       ),

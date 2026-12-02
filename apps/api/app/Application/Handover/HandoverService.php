@@ -14,6 +14,7 @@ use App\Models\Delivery;
 use App\Models\Driver;
 use App\Models\HandoverAttempt;
 use App\Models\HandoverCode;
+use App\Models\Order;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
@@ -56,14 +57,16 @@ final class HandoverService
         // predictable one is no better than the constant it replaces.
         $code = str_pad((string) random_int(0, $max), $length, '0', STR_PAD_LEFT);
 
+        // The failed-guess counter and any lock carry over to the new code.
+        // Resetting them let someone guess five times, ask the customer for a
+        // new code, and guess five more, for ever (audit G-149). Only an
+        // administrator lifts a lock (unlock() below).
         HandoverCode::updateOrCreate(
             ['delivery_id' => $delivery->id],
             [
                 'code_hash' => Hash::make($code),
                 'algo' => 'argon2id',
                 'expires_at' => now()->addMinutes((int) config('handover.ttl_minutes')),
-                'failed_attempts' => 0,
-                'locked_at' => null,
                 'verified_at' => null,
             ],
         );
@@ -121,6 +124,19 @@ final class HandoverService
             // Guarded by a unique index on delivery_id, so a retried
             // completion cannot pay twice.
             $this->earnings->recordFor($completed);
+
+            /*
+             * An unpaid order was paid in cash at the door (audit G-109):
+             * recorded against the driver who collected it, once.
+             */
+            $order = Order::query()->whereKey($completed->order_id)->lockForUpdate()->first();
+            if ($order !== null && $order->getAttribute('cash_collected_at') === null && $order->paymentState() === 'cash_on_delivery') {
+                $order->forceFill([
+                    'cash_collected_centimes' => $order->total_centimes,
+                    'cash_collected_at' => now(),
+                    'cash_collected_by_driver_id' => $driver->id,
+                ])->save();
+            }
 
             return $completed->fresh();
         });

@@ -333,4 +333,202 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get language => 'Langue';
+
+  @override
+  String get oneDelivery => '1 livraison';
+
+  @override
+  String manyDeliveries(int count) {
+    return '$count livraisons';
+  }
+
+  @override
+  String deliveredEarned(String amount) {
+    return 'Livrée. Vous avez gagné $amount.';
+  }
+
+  @override
+  String get loadMore => 'Voir plus';
+
+  @override
+  String get updateRequiredTitle => 'Veuillez mettre à jour l’application';
+
+  @override
+  String get updateRequiredBody => 'Cette version de TastyLife Driver n’est plus prise en charge. Installez la dernière version depuis la boutique pour continuer à travailler.';
+
+  @override
+  String get callRestaurant => 'Appeler le restaurant';
+
+  @override
+  String get callCustomer => 'Appeler le client';
+
+  @override
+  String get callOperations => 'Appeler les opérations';
+
+  @override
+  String get askOperationsForHelp => 'Demander l’aide des opérations';
+
+  @override
+  String get helpRequested => 'Les opérations sont prévenues';
+
+  @override
+  String get handoverStuck => 'Le client ne peut pas montrer le code ?';
+
+  @override
+  String get handoverStuckLocked => 'Le code est bloqué après trop d’essais. Les opérations peuvent le débloquer.';
+
+  @override
+  String couldNotCall(String number) {
+    return 'Ce téléphone ne peut pas appeler. Le numéro est $number.';
+  }
+
+  @override
+  String get cashToCollect => 'À encaisser en espèces';
+
+  @override
+  String get applyToDrive => 'Nouveau livreur ? Postulez';
+
+  @override
+  String get fullName => 'Nom complet';
+
+  @override
+  String get enterYourName => 'Saisissez votre nom complet.';
+
+  @override
+  String get mobileNumber => 'Numéro de mobile';
+
+  @override
+  String get enterYourPhone => 'Saisissez votre numéro de mobile.';
+
+  @override
+  String get emailOptional => 'Email (facultatif)';
+
+  @override
+  String get choosePassword => 'Choisissez un mot de passe';
+
+  @override
+  String get passwordRule => 'Au moins 12 caractères, avec des lettres et des chiffres.';
+
+  @override
+  String get vehicleMoto => 'Moto';
+
+  @override
+  String get vehicleBicycle => 'Vélo';
+
+  @override
+  String get vehicleCar => 'Voiture';
+
+  @override
+  String get plateOptional => 'Plaque (facultatif)';
+
+  @override
+  String get vehicleModelOptional => 'Modèle du véhicule (facultatif)';
+
+  @override
+  String get sendCode => 'Recevoir un code';
+
+  @override
+  String get codeSentToPhone => 'Nous avons envoyé un code par SMS. Saisissez-le pour créer votre compte.';
+
+  @override
+  String get code => 'Code';
+
+  @override
+  String get createAccount => 'Créer mon compte';
+
+  @override
+  String get myDocuments => 'Mes documents';
+
+  @override
+  String get documentsIntro => 'Envoyez une photo nette de chaque document. TastyLife les vérifie avant que vous puissiez vous mettre en ligne.';
+
+  @override
+  String get couldNotOpenCamera => 'Impossible d’ouvrir l’appareil photo ou les photos.';
+
+  @override
+  String get documentIdCard => 'Carte d’identité';
+
+  @override
+  String get documentLicence => 'Permis de conduire';
+
+  @override
+  String get documentPhoto => 'Photo de vous';
+
+  @override
+  String get documentInsurance => 'Assurance (facultatif)';
+
+  @override
+  String get documentApproved => 'Approuvé';
+
+  @override
+  String get documentRejected => 'Refusé - renvoyez-le';
+
+  @override
+  String get documentWaiting => 'Envoyé - en vérification';
+
+  @override
+  String get documentNotSent => 'Pas encore envoyé';
+
+  @override
+  String get takePhoto => 'Prendre une photo';
+
+  @override
+  String get chooseFromPhotos => 'Choisir une photo';
+
+  @override
+  String deliveryCancelled(String reference) {
+    return 'La livraison $reference a été annulée.';
+  }
+
+  @override
+  String deliveryReassigned(String reference) {
+    return 'La livraison $reference a été confiée à un autre livreur.';
+  }
+
+  @override
+  String endedReason(String reason) {
+    return 'Motif : $reason';
+  }
+
+  @override
+  String get endedWithFood => 'Vous avez la commande. Gardez-la en sécurité et appelez les opérations pour savoir quoi en faire.';
+
+  @override
+  String get understood => 'Compris';
+
+  @override
+  String get thisMonth => 'Ce mois-ci';
+
+  @override
+  String get earningsLoadFailed => 'Les gains n’ont pas pu être chargés.';
+
+  @override
+  String get pullToRetry => 'Tirez vers le bas pour réessayer.';
+
+  @override
+  String get locationNeededToGoOnline => 'Votre position est nécessaire pour vous mettre en ligne. Activez-la, puis réessayez.';
+
+  @override
+  String get openSettings => 'Ouvrir les réglages';
+
+  @override
+  String get forgotPassword => 'Mot de passe oublié ?';
+
+  @override
+  String get forgotPasswordIntro => 'Saisissez le numéro avec lequel vous vous connectez. Nous vous enverrons un code par SMS.';
+
+  @override
+  String get forgotPasswordCodeSent => 'Si ce numéro appartient à un livreur, un code est en route. Saisissez-le et choisissez un nouveau mot de passe.';
+
+  @override
+  String get smsCode => 'Code reçu par SMS';
+
+  @override
+  String get newPassword => 'Nouveau mot de passe';
+
+  @override
+  String get setNewPassword => 'Enregistrer le mot de passe';
+
+  @override
+  String get passwordResetDone => 'Votre mot de passe est enregistré. Connectez-vous avec maintenant.';
 }

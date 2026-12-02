@@ -74,6 +74,12 @@ final class CustomerAuthService
             ], __('There is no TastyLife account for this number yet.'));
         }
 
+        // No new sign-in for a suspended account (audit G-169).
+        $account = $customer->getRelationValue('user') ?? $customer->user()->first();
+        if ($account instanceof User && $account->isSuspended()) {
+            throw DomainException::of(ErrorCode::AccountSuspended, ['reason' => $account->getAttribute('suspended_reason')]);
+        }
+
         $token = $this->issueToken($customer, $deviceName);
 
         return ['customer' => $customer->fresh(), 'token' => $token];
@@ -87,23 +93,14 @@ final class CustomerAuthService
         $phone = PhoneNumber::parse($attributes['phone']);
 
         /*
-         * A number that already has an account is sent to sign in rather than
-         * being told "that phone is taken" - the outcome is the same for them
-         * and it does not confirm the number is registered to anyone probing.
+         * No "already registered" answer here (audit G-143).
+         *
+         * Saying "that number has an account" or "that email is in use" to
+         * whoever asks told a stranger who is a customer. The request now
+         * looks the same either way; whether the number or email is taken is
+         * said only after the code is verified - to the person holding the
+         * phone - in verifySignup.
          */
-        if (Customer::where('phone', $phone->e164)->exists()) {
-            throw DomainException::of(ErrorCode::ValidationFailed, [
-                'phone' => [__('This number already has an account. Sign in instead.')],
-                'hint' => 'use_login',
-            ]);
-        }
-
-        if (Customer::whereRaw('lower(email) = ?', [mb_strtolower($attributes['email'])])->exists()) {
-            throw DomainException::of(ErrorCode::ValidationFailed, [
-                'email' => [__('This email is already in use.')],
-            ]);
-        }
-
         $pending = DB::transaction(function () use ($attributes, $phone): PendingRegistration {
             // Any earlier attempt for this number is abandoned, so a half
             // finished signup does not compete with the new one.
@@ -117,6 +114,8 @@ final class CustomerAuthService
                 'email' => mb_strtolower($attributes['email']),
                 'phone' => $phone->e164,
                 'address' => $attributes['address'] ?? null,
+                'terms_version' => $attributes['terms_version'] ?? null,
+                'terms_accepted_at' => isset($attributes['terms_version']) ? now() : null,
                 'expires_at' => now()->addMinutes((int) config('otp.registration_ttl_minutes')),
             ]);
         });
@@ -146,7 +145,7 @@ final class CustomerAuthService
      *
      * @return array{customer: Customer, token: string, address: ?CustomerAddress}
      */
-    public function verifySignup(string $phoneInput, string $code, string $deviceName): array
+    public function verifySignup(string $phoneInput, string $code, string $deviceName, string $registrationId): array
     {
         $phone = PhoneNumber::parse($phoneInput);
 
@@ -154,7 +153,16 @@ final class CustomerAuthService
 
         $pending = PendingRegistration::find($record->pending_registration_id);
 
-        if ($pending === null || ! $pending->isLive()) {
+        /*
+         * The code must belong to the registration this person started.
+         *
+         * Anyone could restart the sign-up for a number with their own name
+         * and email; the real owner then received the code for *that*
+         * registration and, by typing it, created the stranger's account on
+         * their phone (audit G-168). Checked after the code, so a guessed id
+         * reveals nothing.
+         */
+        if ($pending === null || ! $pending->isLive() || ! hash_equals((string) $pending->public_id, $registrationId)) {
             throw DomainException::of(ErrorCode::ValidationFailed, [
                 'code' => [__('This registration has expired. Please start again.')],
             ]);
@@ -163,9 +171,17 @@ final class CustomerAuthService
         return DB::transaction(function () use ($pending, $phone, $deviceName): array {
             // Re-checked inside the transaction: the address could have been
             // claimed between the code being sent and being verified.
-            if (Customer::where('phone', $phone->e164)->orWhereRaw('lower(email) = ?', [mb_strtolower((string) $pending->email)])->exists()) {
+            // Said only now, to whoever holds the phone (audit G-143).
+            if (Customer::where('phone', $phone->e164)->exists()) {
                 throw DomainException::of(ErrorCode::ValidationFailed, [
                     'phone' => [__('This number already has an account. Sign in instead.')],
+                    'hint' => 'use_login',
+                ]);
+            }
+
+            if (Customer::whereRaw('lower(email) = ?', [mb_strtolower((string) $pending->email)])->exists()) {
+                throw DomainException::of(ErrorCode::ValidationFailed, [
+                    'email' => [__('This email is already in use.')],
                 ]);
             }
 
@@ -177,6 +193,8 @@ final class CustomerAuthService
                 'phone' => $phone->e164,
                 // Only ever set here, by a verified code.
                 'phone_verified_at' => now(),
+                'terms_version' => $pending->getAttribute('terms_version'),
+                'terms_accepted_at' => $pending->getAttribute('terms_accepted_at'),
             ]);
 
             $address = null;
@@ -254,6 +272,12 @@ final class CustomerAuthService
      * it carries the suspension machinery every other role already relies on -
      * a suspended customer loses access on their next request like anyone else.
      */
+    /** The placeholder address a customer's login account carries. */
+    public static function loginEmailFor(Customer $customer): string
+    {
+        return $customer->public_id.'@customers.tastylife.local';
+    }
+
     private function issueToken(Customer $customer, string $deviceName): string
     {
         $user = $customer->user;
@@ -276,10 +300,13 @@ final class CustomerAuthService
              * not something this flow has verified.
              */
             $phoneTaken = User::where('phone', $customer->phone)->exists();
-            $email = $customer->email !== null
-                && ! User::whereRaw('lower(email) = ?', [mb_strtolower($customer->email)])->exists()
-                    ? mb_strtolower($customer->email)
-                    : $customer->public_id.'@customers.tastylife.local';
+            /*
+             * Never the customer's real email (audit NF-011). Claiming it here
+             * blocked that person from ever being invited as owner or staff,
+             * and let anyone block a future owner by signing up with their
+             * address. The real address stays on the customer record.
+             */
+            $email = self::loginEmailFor($customer);
 
             $user = User::create([
                 'name' => $customer->name,

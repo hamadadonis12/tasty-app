@@ -114,6 +114,24 @@ class ApiFailure implements Exception {
 
   String? firstErrorFor(String field) => fieldErrors[field]?.first;
 
+  /// The first field message, whatever field it is on (audit CA-06).
+  ///
+  /// "Please check the highlighted fields" with nothing highlighted told the
+  /// customer nothing; the real reason - number already registered, email in
+  /// use, attempts left - is in one of these.
+  String? get firstFieldError {
+    for (final messages in fieldErrors.values) {
+      if (messages.isNotEmpty) return messages.first;
+    }
+    return null;
+  }
+
+  /// A machine-readable hint from the backend, such as `no_account`.
+  String? get hint {
+    final value = details['hint'];
+    return value is String ? value : null;
+  }
+
   /// The structured cart changes behind a refusal, when there are any.
   List<Map<String, dynamic>> get changes {
     final value = details['changes'];

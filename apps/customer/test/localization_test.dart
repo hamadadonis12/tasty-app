@@ -55,6 +55,15 @@ void main() {
     expect(missing, isEmpty, reason: 'Add these to lib/l10n/strings_fr.dart');
   });
 
+  test('with nothing chosen, the phone\'s language is followed (G-51)', () {
+    expect(
+      AppState.languageFromPhone(const [Locale('de'), Locale('en', 'US')]),
+      AppLanguage.english,
+    );
+    expect(AppState.languageFromPhone(const [Locale('ln')]), AppLanguage.lingala);
+    expect(AppState.languageFromPhone(const [Locale('de')]), isNull);
+  });
+
   test('French is used before anything is chosen', () {
     expect(tr('Try again'), 'Réessayer');
   });

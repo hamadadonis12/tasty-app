@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Admin;
 
+use App\Application\Audit\AuditLogger;
 use App\Application\Deliveries\DeliveryStateMachine;
 use App\Application\Dispatch\DispatchService;
+use App\Application\Handover\HandoverService;
 use App\Domain\Accounts\Permission;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Shared\ErrorCode;
@@ -27,6 +29,8 @@ final class DeliveryController extends Controller
     public function __construct(
         private readonly DeliveryStateMachine $stages,
         private readonly DispatchService $dispatch,
+        private readonly HandoverService $handover,
+        private readonly AuditLogger $audit,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -36,6 +40,7 @@ final class DeliveryController extends Controller
         $validated = $request->validate([
             'stage' => ['nullable', Rule::in(array_map(fn ($s) => $s->value, DeliveryStage::cases()))],
             'stuck' => ['nullable', 'boolean'],
+            'needs_help' => ['nullable', 'boolean'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
@@ -50,6 +55,10 @@ final class DeliveryController extends Controller
             ->when($request->boolean('stuck'), fn ($q) => $q
                 ->whereNotIn('stage', ['delivered', 'cancelled', 'reassigned'])
                 ->where('updated_at', '<', now()->subMinutes(15)))
+            // Drivers who asked for help and are still waiting (NF-102).
+            ->when($request->boolean('needs_help'), fn ($q) => $q
+                ->whereNotNull('help_requested_at')
+                ->whereNotIn('stage', ['delivered', 'cancelled', 'reassigned']))
             ->with(['order.branch.restaurant', 'driver.user', 'driver.activeVehicle'])
             ->orderByDesc('id')
             ->paginate(min((int) ($validated['per_page'] ?? 25), 100));
@@ -123,6 +132,28 @@ final class DeliveryController extends Controller
         $cancelled = $this->stages->cancel($this->find($delivery), $request->user(), $validated['reason']);
 
         return ApiResponse::data($this->summary($cancelled->fresh()->load(['order.branch.restaurant', 'driver.user'])));
+    }
+
+    /**
+     * Lift a handover-code lock after too many wrong codes.
+     *
+     * A person decides, with a reason, and it is audited: the lock exists to
+     * stop guessing, so nobody else can lift it (audit G-149).
+     */
+    public function unlockHandover(Request $request, string $delivery): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminDeliveryIntervene);
+
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'min:3', 'max:500'],
+        ]);
+
+        $model = $this->find($delivery);
+        $this->handover->unlock($model);
+        $model->forceFill(['help_requested_at' => null, 'help_reason' => null])->save();
+        $this->audit->record('delivery.handover_unlocked', $model, $request->user(), $validated['reason']);
+
+        return ApiResponse::data($this->summary($model->fresh()->load(['order.branch.restaurant', 'driver.user'])));
     }
 
     /**
@@ -205,6 +236,8 @@ final class DeliveryController extends Controller
             'assigned_at' => $delivery->assigned_at?->toIso8601String(),
             'delivered_at' => $delivery->delivered_at?->toIso8601String(),
             'cancellation_reason' => $delivery->cancellation_reason,
+            'help_requested_at' => $delivery->getAttribute('help_requested_at')?->toIso8601String(),
+            'help_reason' => $delivery->getAttribute('help_reason'),
             'updated_at' => $delivery->updated_at->toIso8601String(),
         ];
     }

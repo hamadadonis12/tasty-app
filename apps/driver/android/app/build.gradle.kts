@@ -20,7 +20,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
+        // The store identity; never change it after the first release.
         applicationId = "com.tastylife.driver"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
@@ -30,11 +30,37 @@ android {
         versionName = flutter.versionName
     }
 
+    /*
+     * Store builds are signed with the TastyLife upload key (audits CA-12,
+     * DA-02), read from android/key.properties - which is never committed.
+     * Without that file a release build falls back to the debug key so
+     * `flutter run --release` still works on a laptop, and says so.
+     */
+    val keyProperties = java.util.Properties()
+    val keyFile = rootProject.file("key.properties")
+    if (keyFile.exists()) {
+        keyFile.inputStream().use { keyProperties.load(it) }
+    }
+
+    signingConfigs {
+        if (keyFile.exists()) {
+            create("release") {
+                keyAlias = keyProperties.getProperty("keyAlias")
+                keyPassword = keyProperties.getProperty("keyPassword")
+                storeFile = file(keyProperties.getProperty("storeFile"))
+                storePassword = keyProperties.getProperty("storePassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (keyFile.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                logger.warn("android/key.properties is missing: this release build is signed with the DEBUG key and cannot go to the store.")
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }

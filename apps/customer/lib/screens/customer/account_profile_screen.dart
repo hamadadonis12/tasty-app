@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../features/auth/auth_gate.dart';
 import '../../features/auth/sign_in_invitation.dart';
@@ -17,6 +20,116 @@ import '../../features/orders/order_history_screen.dart';
 import 'profile_photo_picker.dart';
 import 'settings_screen.dart';
 import '../../l10n/tr.dart';
+
+/// "Download my data" (audit G-128): everything held about the customer,
+/// shown as text they can copy and keep.
+Future<void> _exportData(BuildContext context) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final result = await CustomerServices.instance.session.exportData();
+  if (!context.mounted) return;
+
+  final failure = result.failureOrNull;
+  if (failure != null) {
+    messenger.showSnackBar(SnackBar(content: Text(failure.message)));
+    return;
+  }
+
+  final text = const JsonEncoder.withIndent('  ').convert(result.valueOrNull);
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(tr('Your data')),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: SingleChildScrollView(
+          child: SelectableText(text, style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: text));
+            if (ctx.mounted) Navigator.pop(ctx);
+            messenger.showSnackBar(SnackBar(content: Text(tr('Copied. Paste it somewhere safe to keep it.'))));
+          },
+          child: Text(tr('Copy all')),
+        ),
+        FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Close'))),
+      ],
+    ),
+  );
+}
+
+/// "Delete my account" (audit G-61), behind a clear warning.
+Future<void> _confirmDelete(BuildContext context) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(tr('Delete your account?')),
+      content: Text(tr('This cannot be undone. Your profile, saved addresses and points are removed. Past orders are kept for the restaurant\'s records without your name.')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
+        FilledButton(
+          key: const Key('confirm-delete-account'),
+          style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: Text(tr('Delete my account')),
+        ),
+      ],
+    ),
+  );
+  if (ok != true || !context.mounted) return;
+
+  final messenger = ScaffoldMessenger.of(context);
+  final session = CustomerServices.instance.session;
+
+  // A code to the account's phone first (audit NF-018): a sign-in alone
+  // could erase the account from an unlocked or stolen phone.
+  final sent = await session.requestDeletionCode();
+  if (!context.mounted) return;
+  final sendFailure = sent.failureOrNull;
+  if (sendFailure != null) {
+    messenger.showSnackBar(SnackBar(content: Text(sendFailure.message)));
+    return;
+  }
+
+  final controller = TextEditingController(text: sent.valueOrNull ?? '');
+  final code = await showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(tr('Enter the code we sent')),
+      content: TextField(
+        key: const Key('delete-account-code'),
+        controller: controller,
+        keyboardType: TextInputType.number,
+        autofillHints: const [AutofillHints.oneTimeCode],
+        decoration: InputDecoration(labelText: tr('Code')),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
+        FilledButton(
+          key: const Key('confirm-delete-code'),
+          style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
+          onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+          child: Text(tr('Delete my account')),
+        ),
+      ],
+    ),
+  );
+  controller.dispose();
+  if (code == null || code.isEmpty || !context.mounted) return;
+
+  final failure = await session.deleteAccount(code: code);
+  if (!context.mounted) return;
+
+  if (failure != null) {
+    messenger.showSnackBar(SnackBar(content: Text(failure.message)));
+    return;
+  }
+
+  Navigator.of(context).popUntil((route) => route.isFirst);
+  messenger.showSnackBar(SnackBar(content: Text(tr('Your account is deleted.'))));
+}
 
 void _confirmLogout(BuildContext context) async {
   final ok = await showDialog<bool>(
@@ -238,12 +351,27 @@ class AccountProfileScreen extends StatelessWidget {
               title: tr('Legal'),
               onTap: () => _push(context, const LegalScreen()),
             ),
+            if (CustomerServices.instance.session.isAuthenticated) ...[
+              _Tile(
+                icon: Icons.download_outlined,
+                title: tr('Download my data'),
+                onTap: () => _exportData(context),
+              ),
+            ],
             _Tile(
               icon: Icons.logout,
               title: tr('Log out'),
               danger: true,
               onTap: () => _confirmLogout(context),
             ),
+            if (CustomerServices.instance.session.isAuthenticated)
+              _Tile(
+                key: const Key('delete-account'),
+                icon: Icons.delete_forever_outlined,
+                title: tr('Delete my account'),
+                danger: true,
+                onTap: () => _confirmDelete(context),
+              ),
           ]),
         ],
       ),
@@ -295,6 +423,7 @@ void _push(BuildContext context, Widget destination) {
 
 class _Tile extends StatelessWidget {
   const _Tile({
+    super.key,
     required this.icon,
     required this.title,
     this.value,

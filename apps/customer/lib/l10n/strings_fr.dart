@@ -49,7 +49,7 @@ const frenchStrings = <String, String>{
   'Commune or neighbourhood (optional)': 'Commune ou quartier (facultatif)',
   'Building (optional)': 'Immeuble (facultatif)',
   'Floor or unit (optional)': 'Étage ou appartement (facultatif)',
-  'Delivery notes (optional)': 'Instructions de livraison (facultatif)',
+  'Nearby landmark (optional)': 'Point de repère proche (facultatif)',
   'Already have an account?': 'Vous avez déjà un compte ?',
   'Save address': 'Enregistrer l\'adresse',
   'Six-digit code': 'Code à six chiffres',
@@ -71,6 +71,19 @@ const frenchStrings = <String, String>{
   'Check your connection and try again.':
       'Vérifiez votre connexion et réessayez.',
   'Try again': 'Réessayer',
+  'Enter the code we sent': 'Saisissez le code envoyé',
+  'Code': 'Code',
+  'Show everyone on the map': 'Montrer tout le monde sur la carte',
+  'Back': 'Retour',
+  'Add to favourites': 'Ajouter aux favoris',
+  'Date': 'Date',
+  'Status': 'Statut',
+  'Share receipt (PDF)': 'Partager le reçu (PDF)',
+  'Valid until {time}': 'Valable jusqu\'à {time}',
+  'Choose {group}': 'Choisissez : {group}',
+  'Up to 1 option': 'Jusqu\'à 1 option',
+  'Choose at least {min}': 'Choisissez-en au moins {min}',
+  'The menu could not be loaded.': 'Le menu n\'a pas pu être chargé.',
   'Nobody delivers here yet': 'Personne ne livre encore ici',
   'Choose another location': 'Choisir un autre lieu',
   'We need your location to show who delivers nearby. You can allow it, or type your address instead.':
@@ -116,8 +129,8 @@ const frenchStrings = <String, String>{
   'Delivery': 'Livraison',
   '{loyaltyPointsRedeemed} points': '{loyaltyPointsRedeemed} points',
   'Total': 'Total',
-  'Delivery pricing is a demo placeholder based on hexagonal grid distance, not road distance or travel time.':
-      'Le prix de livraison est une estimation de démonstration basée sur une grille hexagonale, pas sur la distance routière ni le temps de trajet.',
+  'The delivery fee depends on how far you are from the restaurant.':
+      'Les frais de livraison dépendent de votre distance au restaurant.',
   'Cancelled: {cancellationReason}': 'Annulée : {cancellationReason}',
   'Rewards': 'Récompenses',
   'Sign in to earn points': 'Connectez-vous pour gagner des points',
@@ -409,8 +422,6 @@ const frenchStrings = <String, String>{
   'See full plan details': 'Voir tous les détails de l\'offre',
   'Choose your language': 'Choisissez votre langue',
   'Language set to {langLabel}': 'Langue : {langLabel}',
-  'Effective 1 June 2026 · Version 2.4.0':
-      'En vigueur au 1er juin 2026 · Version 2.4.0',
   'Open-source licenses': 'Licences open source',
   'Terms of Service': 'Conditions d\'utilisation',
   'By using TastyLife you agree to order food and groceries through our marketplace for personal use. Orders are fulfilled by independent restaurants and delivered by independent couriers. Prices include applicable taxes; delivery and service fees are shown before you pay.':
@@ -541,8 +552,11 @@ const frenchStrings = <String, String>{
   'Pick a few moods and we will show restaurants that match.':
       'Choisissez quelques humeurs et nous vous montrerons les restaurants qui y correspondent.',
   'Browse by cuisine': 'Parcourir par cuisine',
-  'Saved on this device only. Your account details are unchanged.':
-      'Enregistré sur cet appareil uniquement. Les informations de votre compte ne changent pas.',
+  'Your details are saved.': 'Vos informations sont enregistrées.',
+  'Sign in to save your details.': 'Connectez-vous pour enregistrer vos informations.',
+  'Saving…': 'Enregistrement…',
+  'Your phone number is your sign-in. Contact support to change it.':
+      'Votre numéro de téléphone sert à vous connecter. Contactez le support pour le changer.',
   'No notifications yet.\nYour order updates are on the Orders tab.':
       'Aucune notification pour l\'instant.\nLe suivi de vos commandes est dans l\'onglet Commandes.',
   'No new notifications today.': 'Aucune nouvelle notification aujourd\'hui.',
@@ -580,4 +594,88 @@ const frenchStrings = <String, String>{
   '{restaurantName} logo': 'Logo de {restaurantName}',
   'Cart, empty': 'Panier, vide',
   'Cart': 'Panier',
+  // Cancelling before the restaurant accepts (audit CA-11).
+  'Cancel order': 'Annuler la commande',
+  'Cancelling…': 'Annulation…',
+  'Cancel this order?': 'Annuler cette commande ?',
+  'The restaurant has not started on it yet. Nothing is charged.':
+      'Le restaurant ne l\'a pas encore commencée. Rien n\'est débité.',
+  'Keep my order': 'Garder ma commande',
+  'Could not open that here. Copy the details above instead.':
+      'Impossible de l’ouvrir ici. Copiez plutôt les coordonnées ci-dessus.',
+  'Up to {max} of one dish per order': 'Jusqu’à {max} du même plat par commande',
+  'Your account is suspended. Please contact TastyLife support.':
+      'Votre compte est suspendu. Veuillez contacter le support TastyLife.',
+  'From {restaurant}': 'Chez {restaurant}',
+  '{restaurant} is not delivering to you right now.': '{restaurant} ne livre pas chez vous pour le moment.',
+  'This restaurant': 'Ce restaurant',
+  'No restaurant near you serves this yet.': 'Aucun restaurant près de chez vous ne propose cela pour l\'instant.',
+  '{restaurant} does not deliver to {place}.': '{restaurant} ne livre pas à {place}.',
+  '{item} is no longer on this menu.': '{item} n\'est plus sur ce menu.',
+  'An item': 'Un article',
+  '{count} items': '{count} articles',
+  'Your data':
+      'Vos données',
+  'Copy all':
+      'Tout copier',
+  'Close':
+      'Fermer',
+  'Copied. Paste it somewhere safe to keep it.':
+      'Copié. Collez-le dans un endroit sûr pour le garder.',
+  'Delete your account?':
+      'Supprimer votre compte ?',
+  'This cannot be undone. Your profile, saved addresses and points are removed. Past orders are kept for the restaurant\'s records without your name.':
+      'Action définitive. Votre profil, vos adresses et vos points sont supprimés. Les commandes passées restent dans les registres du restaurant, sans votre nom.',
+  'Delete my account':
+      'Supprimer mon compte',
+  'Your account is deleted.':
+      'Votre compte est supprimé.',
+  'Download my data':
+      'Télécharger mes données',
+  'Please update the app':
+      'Veuillez mettre à jour l’application',
+  'This version of TastyLife is no longer supported. Install the latest version from the store to keep ordering.':
+      'Cette version de TastyLife n’est plus prise en charge. Installez la dernière version depuis la boutique pour continuer à commander.',
+  'Please accept the terms and privacy policy to create an account.':
+      'Veuillez accepter les conditions et la politique de confidentialité pour créer un compte.',
+  'I accept the terms of use and the privacy policy':
+      'J’accepte les conditions d’utilisation et la politique de confidentialité',
+  'Order updates':
+      'Suivi des commandes',
+  'When your order is accepted, on its way and delivered':
+      'Quand votre commande est acceptée, en route et livrée',
+  'Offers and news':
+      'Offres et nouveautés',
+  'Not saved. Try again.':
+      'Non enregistré. Réessayez.',
+  'Work': 'Travail',
+  'Other': 'Autre',
+  'Sold out':
+      'Épuisé',
+  'Closed now':
+      'Fermé pour le moment',
+  'Start a new basket?':
+      'Commencer un nouveau panier ?',
+  'Your basket has items from {restaurant}. One order comes from one restaurant.':
+      'Votre panier contient des articles de {restaurant}. Une commande vient d’un seul restaurant.',
+  'another restaurant':
+      'un autre restaurant',
+  'Keep my basket':
+      'Garder mon panier',
+  'Start new basket':
+      'Nouveau panier',
+  'We could not read your location. Check that location is on, then try again.':
+      'Impossible de lire votre position. Vérifiez que la localisation est activée, puis réessayez.',
+  'Location found. Type the street or a landmark so the driver can find you.':
+      'Position trouvée. Indiquez la rue ou un point de repère pour que le livreur vous trouve.',
+  'Effective 2 December 2026 · Version 2026-12':
+      'En vigueur le 2 décembre 2026 · Version 2026-12',
+  'By using TastyLife you agree to order food through our marketplace for personal use. Orders are prepared by independent restaurants and delivered by TastyLife drivers. The price, the delivery fee and the total are shown before you confirm.':
+      'En utilisant TastyLife, vous acceptez de commander des repas via notre plateforme pour un usage personnel. Les commandes sont préparées par des restaurants indépendants et livrées par des livreurs TastyLife. Le prix, les frais de livraison et le total sont affichés avant votre confirmation.',
+  'We keep your name, phone number, email, saved addresses, orders and points to run the service. Your location is read when you ask the app to find you, to show the restaurants that can deliver to you and to save an address. The microphone is used only for voice search when you tap it, and the camera or photos only when you choose a profile picture; the picture stays on your phone. We do not sell your personal data. In Account you can download everything we hold about you or delete your account at any time.':
+      'Nous conservons votre nom, numéro de téléphone, email, adresses enregistrées, commandes et points pour faire fonctionner le service. Votre position est lue quand vous demandez à l’application de vous localiser, pour afficher les restaurants qui livrent chez vous et enregistrer une adresse. Le micro sert uniquement à la recherche vocale quand vous l’activez, et l’appareil photo ou les photos uniquement quand vous choisissez une photo de profil ; la photo reste sur votre téléphone. Nous ne vendons pas vos données. Dans Compte, vous pouvez télécharger toutes vos données ou supprimer votre compte à tout moment.',
+  'Today you pay the driver in cash when your order arrives; the driver is shown the amount to collect. Mobile money (M-Pesa, Orange Money, Airtel Money) will be offered in the app when it is available. If an order is cancelled before it reaches you, you do not pay for it. Problems with an order are reviewed by our support team.':
+      'Aujourd’hui, vous payez le livreur en espèces à la livraison ; le montant à encaisser lui est indiqué. Le mobile money (M-Pesa, Orange Money, Airtel Money) sera proposé dans l’application dès qu’il sera disponible. Une commande annulée avant de vous parvenir n’est pas payée. Les problèmes de commande sont examinés par notre équipe support.',
+  'Drivers and restaurants follow our standards for hygiene, safety and respectful conduct. Report any concern by phone or email from Help & Support and our Kinshasa operations team will follow up.':
+      'Les livreurs et les restaurants respectent nos règles d’hygiène, de sécurité et de respect. Signalez tout problème par téléphone ou email depuis Aide et support et notre équipe à Kinshasa assurera le suivi.',
 };

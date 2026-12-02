@@ -2,6 +2,7 @@ import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
 import '../../domain/models/order_models.dart';
+import '../../services/receipt_pdf.dart';
 import '../session/customer_services.dart';
 import '../../l10n/tr.dart';
 
@@ -76,6 +77,14 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                         order.branch!,
                         style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
                       ),
+                    // When and how it ended (audit CA-29): the receipt had
+                    // neither a date nor a status.
+                    const SizedBox(height: TastySpacing.stackSm),
+                    Text(
+                      '${_dateLabel(context, order)} · ${_statusLabel(order.status)}',
+                      key: const Key('receipt-date-status'),
+                      style: text.bodyMedium,
+                    ),
                     const SizedBox(height: TastySpacing.gutterCard),
                     if (order.addressLine != null) ...[
                       Text(tr('Delivered to'), style: text.labelMedium),
@@ -131,12 +140,34 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                       if (order.totals!.deliveryFeeIsPlaceholder) ...[
                         const SizedBox(height: TastySpacing.stackSm),
                         Text(
-                          tr('Delivery pricing is a demo placeholder based on hexagonal grid distance, not road distance or travel time.'),
+                          tr('The delivery fee depends on how far you are from the restaurant.'),
                           key: const Key('receipt-fee-basis'),
                           style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                         ),
                       ],
                     ],
+                    const SizedBox(height: TastySpacing.gutterCard),
+                    OutlinedButton.icon(
+                      key: const Key('receipt-share-pdf'),
+                      icon: const Icon(Icons.picture_as_pdf_outlined),
+                      label: Text(tr('Share receipt (PDF)')),
+                      onPressed: () => shareOrderReceiptPdf(
+                        order,
+                        title: tr('Your order'),
+                        dateLabel: _dateLabel(context, order),
+                        statusLabel: _statusLabel(order.status),
+                        labels: {
+                          'restaurant': tr('Restaurant'),
+                          'date': tr('Date'),
+                          'status': tr('Status'),
+                          'deliveredTo': tr('Delivered to'),
+                          'subtotal': tr('Subtotal'),
+                          'delivery': tr('Delivery'),
+                          'discount': tr('Points discount'),
+                          'total': tr('Total'),
+                        },
+                      ),
+                    ),
                     if (order.cancellationReason != null) ...[
                       const SizedBox(height: TastySpacing.gutterCard),
                       Text(
@@ -148,6 +179,26 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                 ),
     );
   }
+
+  static String _dateLabel(BuildContext context, CustomerOrder order) {
+    final at = order.deliveredAt ?? order.placedAt;
+    if (at == null) return '';
+    final local = at.toLocal();
+    final l = MaterialLocalizations.of(context);
+    return '${l.formatMediumDate(local)} ${l.formatTimeOfDay(TimeOfDay.fromDateTime(local))}';
+  }
+
+  static String _statusLabel(String status) => switch (status) {
+        'placed' => tr('Sent to the restaurant'),
+        'accepted' => tr('Accepted'),
+        'preparing' => tr('Being prepared'),
+        'ready' => tr('Ready'),
+        'dispatched' => tr('With a driver'),
+        'picked_up' => tr('On the way'),
+        'delivered' => tr('Delivered'),
+        'cancelled' => tr('Cancelled'),
+        _ => status,
+      };
 
   Widget _row(BuildContext context, String label, String value, {bool emphasis = false}) {
     final style = emphasis

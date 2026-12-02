@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Orders\OrderStatus;
+use App\Domain\Payments\PaymentStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,6 +14,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Str;
 
+/**
+ * @property OrderStatus $status
+ * @property array<string, mixed>|null $address_snapshot
+ */
 class Order extends Model
 {
     use HasFactory;
@@ -43,6 +48,8 @@ class Order extends Model
             'ready_at' => 'datetime',
             'delivered_at' => 'datetime',
             'cancelled_at' => 'datetime',
+            'cash_collected_at' => 'datetime',
+            'cash_collected_centimes' => 'integer',
         ];
     }
 
@@ -90,5 +97,77 @@ class Order extends Model
     public function deliveries(): HasMany
     {
         return $this->hasMany(Delivery::class);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
+
+    /**
+     * Whether the order has been paid for, for the kitchen and operations
+     * (audit NF-023): 'paid', 'awaiting_payment', 'refund_required', or
+     * 'cash_on_delivery' when no mobile-money payment was ever started.
+     */
+    public function paymentState(): string
+    {
+        $latest = Payment::query()->where('order_id', $this->id)->orderByDesc('id')->first();
+
+        if ($latest === null) {
+            return 'cash_on_delivery';
+        }
+
+        if ($latest->refund_required_at !== null) {
+            return 'refund_required';
+        }
+
+        return match ($latest->status) {
+            PaymentStatus::Succeeded => 'paid',
+            PaymentStatus::Pending, PaymentStatus::Processing => 'awaiting_payment',
+            default => 'cash_on_delivery',
+        };
+    }
+
+    /**
+     * Where this order goes: the copy taken when it was placed.
+     *
+     * Dispatch and the driver used to read the customer's live saved address,
+     * so editing it sent the driver somewhere new and deleting it broke
+     * dispatch and the driver's offer list (audit G-136). Orders from before
+     * the copy existed fall back to the saved address.
+     *
+     * @return array{address: ?string, commune: ?string, neighbourhood: ?string, instructions: ?string, landmark: ?string, lat: ?float, lng: ?float}
+     */
+    public function dropoff(): array
+    {
+        $snapshot = is_array($this->address_snapshot) ? $this->address_snapshot : [];
+        $live = $snapshot === [] ? $this->address : null;
+
+        $pick = fn (string $key) => $snapshot[$key] ?? $live?->{$key};
+
+        $lat = $pick('lat');
+        $lng = $pick('lng');
+
+        return [
+            'address' => $pick('address'),
+            'commune' => $pick('commune'),
+            'neighbourhood' => $pick('neighbourhood'),
+            'instructions' => $pick('instructions'),
+            'landmark' => $pick('landmark'),
+            'lat' => $lat === null ? null : (float) $lat,
+            'lng' => $lng === null ? null : (float) $lng,
+        ];
+    }
+
+    /**
+     * The part of town, for a driver who has not accepted yet (audit NF-103).
+     *
+     * "Home" or "Work" told a driver nothing about where the job is.
+     */
+    public function dropoffArea(): string
+    {
+        $dropoff = $this->dropoff();
+
+        return (string) ($dropoff['neighbourhood'] ?: ($dropoff['commune'] ?: __('Customer address')));
     }
 }
