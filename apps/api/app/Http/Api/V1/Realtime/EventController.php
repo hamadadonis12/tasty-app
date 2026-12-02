@@ -84,8 +84,24 @@ final class EventController extends Controller
          */
         $rows = $query->orderBy('id')->limit(($limit * 2) + 1)->get();
 
+        /*
+         * The cursor only passes rows old enough to be settled (audit G-140).
+         *
+         * Ids are handed out when a row is written, not when its transaction
+         * commits. A row written by a slower transaction can therefore appear
+         * after a higher id has already been read; a cursor moved straight to
+         * the highest id read skipped it for good. Recent rows are still
+         * delivered at once, but the cursor stays before the first of them,
+         * so the next poll reads them again together with anything that
+         * committed late in between. The app drops the repeats by event_id.
+         * A transaction that writes events is far shorter than the window.
+         */
+        $settledBefore = now()->subSeconds(max(0, (int) config('realtime.poll_settle_seconds', 30)));
+
         $events = collect();
         $lastConsumedId = $since;
+        $settledCursor = $since;
+        $holdingBack = false;
         $hasMore = false;
 
         foreach ($rows as $row) {
@@ -95,6 +111,12 @@ final class EventController extends Controller
             }
 
             $lastConsumedId = $row->id;
+
+            if (! $holdingBack && $row->created_at !== null && $row->created_at->lte($settledBefore)) {
+                $settledCursor = $row->id;
+            } else {
+                $holdingBack = true;
+            }
 
             if ($events->contains(fn (RealtimeEvent $e): bool => $e->event_id === $row->event_id)) {
                 continue;
@@ -115,10 +137,12 @@ final class EventController extends Controller
                 'created_at' => $e->created_at->toIso8601String(),
             ])->values()->all(),
 
-            // The last row consumed, not the last event returned: duplicate
-            // rows that were skipped must not be re-delivered next poll.
-            'cursor' => $lastConsumedId,
-            'has_more' => $hasMore,
+            // The last settled row consumed, not the last event returned:
+            // duplicate rows that were skipped must not be re-delivered next
+            // poll, and recent rows are read again until settled (G-140).
+            'cursor' => $settledCursor,
+            // Asking again at once would only return the same recent rows.
+            'has_more' => $hasMore && ! $holdingBack,
 
             // Told by the server rather than hard-coded in three clients.
             'poll_after_seconds' => 3,

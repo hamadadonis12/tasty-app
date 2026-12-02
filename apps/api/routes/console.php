@@ -34,8 +34,10 @@ Schedule::command('sanctum:prune-expired --hours=24')->daily()->withoutOverlappi
 
 /*
  * Automatic clean-up of the tables that otherwise grow forever: realtime
- * events, idempotency keys, one-time codes, abandoned signups and position
- * history. Each model states its own retention in prunable().
+ * events, idempotency keys, one-time codes, abandoned signups, position
+ * history, and for finished deliveries driver offers, dispatch runs and
+ * handover attempts (audit NF-058, periods in config/retention.php). Each
+ * model states its own retention in prunable().
  */
 Schedule::command('model:prune')->daily()->withoutOverlapping(60);
 
@@ -64,7 +66,7 @@ Schedule::command('audit:prune')->monthlyOn(1, '02:00')->timezone('UTC')->withou
  * Failed jobs are kept for a week for investigation, then removed, so the
  * table does not grow for ever.
  */
-Schedule::command('queue:prune-failed --hours=168')->daily()->withoutOverlapping(60);
+Schedule::command('queue:prune-failed', ['--hours' => (int) config('retention.failed_jobs_hours', 168)])->daily()->withoutOverlapping(60);
 
 /*
  * Orders no restaurant accepted in time are cancelled, so the customer can

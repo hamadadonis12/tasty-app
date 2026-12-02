@@ -72,6 +72,15 @@ enum DeliveryStage: string
         return in_array($this, [self::Delivered, self::Cancelled, self::Reassigned], true);
     }
 
+    /** @return list<string> the stored values of the terminal stages */
+    public static function terminalValues(): array
+    {
+        return array_values(array_map(
+            fn (self $s): string => $s->value,
+            array_filter(self::cases(), fn (self $s): bool => $s->isTerminal()),
+        ));
+    }
+
     /** Whether a delivery in this stage occupies the driver. */
     public function isActive(): bool
     {
