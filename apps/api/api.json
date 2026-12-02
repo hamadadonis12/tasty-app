@@ -9021,12 +9021,21 @@
                                                                 },
                                                                 "is_fresh": {
                                                                     "type": "boolean"
+                                                                },
+                                                                "accepted": {
+                                                                    "type": "boolean",
+                                                                    "description": "Whether this fix became the driver's position, and if not why\n(audit G-151). History keeps it either way."
+                                                                },
+                                                                "rejected_because": {
+                                                                    "type": "null"
                                                                 }
                                                             },
                                                             "required": [
                                                                 "recorded_at",
                                                                 "h3_cell",
-                                                                "is_fresh"
+                                                                "is_fresh",
+                                                                "accepted",
+                                                                "rejected_because"
                                                             ]
                                                         }
                                                     ]

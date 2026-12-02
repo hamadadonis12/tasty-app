@@ -36,7 +36,10 @@ return [
      * The per-minute limits stop a burst; they do not stop a script running
      * all day, and every message is paid for. These are the bill's guard.
      */
+    // Per number, per address, per kind of code (audit NF-001).
     'daily_per_phone' => (int) env('OTP_DAILY_PER_PHONE', 10),
+    // Per number from anywhere: the bill's ceiling when addresses change.
+    'daily_per_phone_all_addresses' => (int) env('OTP_DAILY_PER_PHONE_ALL_ADDRESSES', 30),
     'daily_per_ip' => (int) env('OTP_DAILY_PER_IP', 200),
 
     /*

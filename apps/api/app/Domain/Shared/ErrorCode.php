@@ -23,6 +23,7 @@ enum ErrorCode: string
     case MethodNotAllowed = 'METHOD_NOT_ALLOWED';
     case ValidationFailed = 'VALIDATION_FAILED';
     case IdempotencyKeyReused = 'IDEMPOTENCY_KEY_REUSED';
+    case RequestInProgress = 'REQUEST_IN_PROGRESS';
     case OfferExpired = 'OFFER_EXPIRED';
     case OfferTakenByAnotherDriver = 'OFFER_TAKEN_BY_ANOTHER_DRIVER';
     case OfferNoLongerEligible = 'OFFER_NO_LONGER_ELIGIBLE';
@@ -68,6 +69,7 @@ enum ErrorCode: string
             self::InsufficientLoyaltyPoints,
             self::ModifierSelectionInvalid => 422,
             self::IdempotencyKeyReused,
+            self::RequestInProgress,
             self::OfferExpired,
             self::OfferTakenByAnotherDriver,
             self::OfferNoLongerEligible,
@@ -110,6 +112,7 @@ enum ErrorCode: string
             self::MethodNotAllowed => __('That action is not available here.'),
             self::ValidationFailed => __('Please check the highlighted fields.'),
             self::IdempotencyKeyReused => __('This request was already sent with different details.'),
+            self::RequestInProgress => __('This request is still being processed. Try again in a moment.'),
             self::OfferExpired => __('This offer has expired.'),
             self::OfferTakenByAnotherDriver => __('Another driver took this order.'),
             self::OfferNoLongerEligible => __('This order is no longer available to you.'),

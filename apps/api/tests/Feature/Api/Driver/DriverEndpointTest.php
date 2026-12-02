@@ -222,6 +222,38 @@ final class DriverEndpointTest extends TestCase
     }
 
     #[Test]
+    public function a_vague_or_impossible_fix_does_not_move_the_driver(): void
+    {
+        // Audit G-151.
+        $this->asDriver()->postJson('/api/v1/driver/location', [
+            'lat' => -4.3167, 'lng' => 15.3000, 'accuracy_m' => 10,
+        ])->assertOk()->assertJsonPath('data.accepted', true);
+
+        $this->travel(5)->seconds();
+
+        // Twenty kilometres in five seconds.
+        $this->asDriver()->postJson('/api/v1/driver/location', [
+            'lat' => -4.5000, 'lng' => 15.3000, 'accuracy_m' => 10,
+        ])->assertOk()
+            ->assertJsonPath('data.accepted', false)
+            ->assertJsonPath('data.rejected_because', 'implausible_jump');
+
+        // A fix two kilometres wide.
+        $this->asDriver()->postJson('/api/v1/driver/location', [
+            'lat' => -4.3170, 'lng' => 15.3002, 'accuracy_m' => 2000,
+        ])->assertOk()->assertJsonPath('data.rejected_because', 'too_inaccurate');
+
+        $current = $this->driver->fresh()->currentLocation;
+        $this->assertEqualsWithDelta(-4.3167, (float) $current->lat, 0.0001);
+
+        // An ordinary ride still moves them: 1.5 km in five minutes.
+        $this->travel(5)->minutes();
+        $this->asDriver()->postJson('/api/v1/driver/location', [
+            'lat' => -4.3302, 'lng' => 15.3000, 'accuracy_m' => 10,
+        ])->assertOk()->assertJsonPath('data.accepted', true);
+    }
+
+    #[Test]
     public function location_is_validated(): void
     {
         $this->asDriver()->postJson('/api/v1/driver/location', ['lat' => 900, 'lng' => 15.3])

@@ -95,7 +95,9 @@ final class ReliabilityTest extends TestCase
         Artisan::call('model:prune');
 
         $this->assertSame(['new'], RealtimeEvent::all()->map(fn ($e) => $e->payload['label'])->all());
-        $this->assertSame(0, IdempotencyKey::count());
+        // This test's own row: other tests' HTTP workers can leave rows of
+        // their own behind in the shared database.
+        $this->assertFalse(IdempotencyKey::where('key', 'k-old')->exists());
         $this->assertSame(0, OtpCode::count());
     }
 

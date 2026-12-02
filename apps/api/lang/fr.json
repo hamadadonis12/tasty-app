@@ -221,5 +221,10 @@
     "Your driver is at the restaurant": "Votre livreur est au restaurant",
     "Your order is on its way": "Votre commande est en route",
     "Your password is set. Sign in with it now.": "Votre mot de passe est enregistré. Connectez-vous avec dès maintenant.",
-    "Your session has ended. Please sign in again.": "Votre session a pris fin. Veuillez vous reconnecter."
+    "Your session has ended. Please sign in again.": "Votre session a pris fin. Veuillez vous reconnecter.",
+    "This request is still being processed. Try again in a moment.": "Cette requête est encore en cours. Réessayez dans un instant.",
+    "the restaurant": "le restaurant",
+    "the customer": "le client",
+    "Turn on your location so TastyLife can see you are at :place.": "Activez votre localisation pour que TastyLife voie que vous êtes chez :place.",
+    "You look :distance km from :place. Get closer, then try again.": "Vous semblez être à :distance km de :place. Rapprochez-vous, puis réessayez."
 }

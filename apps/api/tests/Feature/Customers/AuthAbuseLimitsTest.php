@@ -128,6 +128,40 @@ final class AuthAbuseLimitsTest extends TestCase
         $this->assertSame(429, $codes[2], json_encode($codes));
     }
 
+    #[Test]
+    public function someone_else_using_up_a_number_does_not_lock_its_owner_out(): void
+    {
+        // Audit NF-001: the allowance was the number's alone, so anyone could
+        // spend it and the real person got no code all day.
+        config(['otp.daily_per_phone' => 2]);
+
+        foreach (range(1, 3) as $_) {
+            Carbon::setTestNow(now()->addMinutes(5));
+            $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.9'])
+                ->postJson('/api/v1/customer/auth/login/request', ['phone' => '+243850000001']);
+        }
+
+        Carbon::setTestNow(now()->addMinutes(5));
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.7'])
+            ->postJson('/api/v1/customer/auth/login/request', ['phone' => '+243850000001'])
+            ->assertOk();
+    }
+
+    #[Test]
+    public function a_number_still_has_a_ceiling_across_addresses(): void
+    {
+        config(['otp.daily_per_phone' => 10, 'otp.daily_per_phone_all_addresses' => 2]);
+
+        $codes = [];
+        foreach (['203.0.113.1', '203.0.113.2', '203.0.113.3'] as $ip) {
+            Carbon::setTestNow(now()->addMinutes(5));
+            $codes[] = $this->withServerVariables(['REMOTE_ADDR' => $ip])
+                ->postJson('/api/v1/customer/auth/login/request', ['phone' => '+243850000001'])->status();
+        }
+
+        $this->assertSame(429, $codes[2], json_encode($codes));
+    }
+
     // --- Row 15 and row 32 ---------------------------------------------------
 
     #[Test]

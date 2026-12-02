@@ -626,7 +626,10 @@ class DriverSession extends ChangeNotifier {
       return;
     }
 
-    if (!silent) _banner = failure.message;
+    if (!silent) {
+      final hint = failure.hint;
+      _banner = hint == null ? failure.message : '${failure.message} $hint';
+    }
   }
 
   void _resetToSignedOut(AuthState state) {

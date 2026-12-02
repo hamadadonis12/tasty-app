@@ -312,9 +312,20 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(3)->by('phone:'.self::phoneKey($request)),
             Limit::perMinute(10)->by('ip:'.$request->ip()),
 
-            // The bill's guard. A script that stays under the per-minute
-            // limits all day still pays for every message it triggers.
-            Limit::perDay((int) config('otp.daily_per_phone'))->by('phone-day:'.self::phoneKey($request)),
+            /*
+             * The bill's guard. A script that stays under the per-minute
+             * limits all day still pays for every message it triggers.
+             *
+             * Per number *and address*, and per kind of code (audit NF-001).
+             * Keyed on the number alone, about ten requests from anyone used
+             * up the real person's allowance for the day, across sign-in,
+             * sign-up and driver sign-up at once. A wider per-number ceiling
+             * still caps the bill from a script hopping addresses.
+             */
+            Limit::perDay((int) config('otp.daily_per_phone'))
+                ->by('phone-day:'.self::phoneKey($request).'|'.$request->ip().'|'.$request->path()),
+            Limit::perDay((int) config('otp.daily_per_phone_all_addresses'))
+                ->by('phone-day-all:'.self::phoneKey($request).'|'.$request->path()),
             Limit::perDay((int) config('otp.daily_per_ip'))->by('ip-day:'.$request->ip()),
         ]);
 

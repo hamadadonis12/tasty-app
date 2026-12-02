@@ -2,6 +2,9 @@ import '../../core/result.dart';
 import '../models/delivery_models.dart';
 import '../models/driver_models.dart';
 
+/// How many past deliveries one page holds (audit NF-114).
+const historyPageSize = 25;
+
 /// Everything the Driver app can ask the backend for.
 ///
 /// Note what is not here. There is no `createOffer`, no `assignSelf`, no

@@ -828,4 +828,15 @@ void main() {
       expect(repository.calls.where((c) => c.startsWith('history')), ['history']);
     });
   });
+
+  test('a refusal says what to do about it when the server does (G-150)', () {
+    const failure = ApiFailure(
+      code: ApiErrorCode.invalidStageTransition,
+      message: 'That step is not available yet.',
+      details: {'hint': 'You look 2.3 km from the restaurant. Get closer, then try again.'},
+    );
+
+    expect(failure.hint, contains('2.3 km'));
+    expect(const ApiFailure(code: ApiErrorCode.unknown, message: 'x').hint, isNull);
+  });
 }
