@@ -9,12 +9,38 @@
  */
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 
+// happy-dom brings its own fetch; the API stand-in in next.ts must keep its.
+const apiFetch = globalThis.fetch;
 if (!("document" in globalThis)) GlobalRegistrator.register({ url: "http://localhost/" });
+globalThis.fetch = apiFetch;
 
 // Tells React these renders happen inside act(), so updates are flushed.
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-import type { ReactNode } from "react";
+import { isValidElement, type ReactElement, type ReactNode } from "react";
+
+/**
+ * Render the server components in a tree (async functions, as Next.js runs
+ * them) so the rest can be rendered like any client tree. Server-only
+ * components that are not async are left to React.
+ */
+export async function resolveServer(node: ReactNode): Promise<ReactNode> {
+  if (Array.isArray(node)) return Promise.all(node.map(resolveServer));
+  if (!isValidElement(node)) return node;
+
+  const element = node as ReactElement<Record<string, unknown>>;
+  const kind = element.type;
+
+  if (typeof kind === "function" && kind.constructor.name === "AsyncFunction") {
+    return resolveServer(await (kind as (props: unknown) => Promise<ReactNode>)(element.props));
+  }
+
+  const children = element.props.children as ReactNode | undefined;
+  if (children === undefined) return element;
+
+  const { cloneElement } = await import("react");
+  return cloneElement(element, undefined, await resolveServer(children));
+}
 
 export type Rendered = {
   container: HTMLElement;
@@ -31,12 +57,13 @@ export async function render(ui: ReactNode, locale: "en" | "fr" = "en"): Promise
   const { createRoot } = await import("react-dom/client");
   const { I18nProvider } = await import("../../src/components/i18n-provider.tsx");
 
+  const resolved = await resolveServer(ui);
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
 
   await act(async () => {
-    root.render(<I18nProvider locale={locale}>{ui}</I18nProvider>);
+    root.render(<I18nProvider locale={locale}>{resolved}</I18nProvider>);
   });
 
   const get = (selector: string): HTMLElement => {
