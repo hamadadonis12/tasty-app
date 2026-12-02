@@ -2611,12 +2611,16 @@
                                                                 },
                                                                 "revenue_today_centimes": {
                                                                     "type": "null"
+                                                                },
+                                                                "revenue_today_by_currency": {
+                                                                    "type": "null"
                                                                 }
                                                             },
                                                             "required": [
                                                                 "scope",
                                                                 "read_only",
-                                                                "revenue_today_centimes"
+                                                                "revenue_today_centimes",
+                                                                "revenue_today_by_currency"
                                                             ],
                                                             "additionalProperties": {}
                                                         }
@@ -16476,9 +16480,16 @@
                                                                 "revenue_centimes": {
                                                                     "type": "integer"
                                                                 },
+                                                                "currency": {
+                                                                    "type": "string",
+                                                                    "const": "CDF"
+                                                                },
+                                                                "revenue_by_currency": {
+                                                                    "type": "string"
+                                                                },
                                                                 "average_order_centimes": {
                                                                     "type": "integer",
-                                                                    "description": "Guarded, because an empty period is a real and common case and\nan average over zero orders is not a number."
+                                                                    "description": "Guarded, because an empty period is a real and common case and\nan average over zero orders is not a number. Francs only."
                                                                 },
                                                                 "by_branch": {
                                                                     "type": "array",
@@ -16597,6 +16608,8 @@
                                                                 "orders_delivered",
                                                                 "orders_cancelled",
                                                                 "revenue_centimes",
+                                                                "currency",
+                                                                "revenue_by_currency",
                                                                 "average_order_centimes",
                                                                 "by_branch",
                                                                 "daily",

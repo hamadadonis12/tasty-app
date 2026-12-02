@@ -93,7 +93,12 @@ export default async function DashboardPage() {
           hint={t("dashboard.cancelledCount", { count: dashboard.cancelled_today })}
         />
         {dashboard.revenue_today_centimes !== null && (
-          <Kpi label={t("dashboard.revenueToday")} value={money(dashboard.revenue_today_centimes)} />
+          <Kpi
+            label={t("dashboard.revenueToday")}
+            value={money(dashboard.revenue_today_centimes)}
+            // Other currencies beside the francs, never added in (NF-127).
+            hint={otherCurrencies(dashboard.revenue_today_by_currency)}
+          />
         )}
         <Kpi
           label={t("dashboard.averageOrder")}
@@ -187,6 +192,14 @@ export default async function DashboardPage() {
       </div>
     </>
   );
+}
+
+/** "+ $25.00" for takings in currencies other than francs, or nothing. */
+function otherCurrencies(byCurrency: Record<string, number> | null | undefined): string | undefined {
+  const parts = Object.entries(byCurrency ?? {})
+    .filter(([currency, amount]) => currency !== "CDF" && amount > 0)
+    .map(([currency, amount]) => `+ ${money(amount, currency)}`);
+  return parts.length > 0 ? parts.join(" · ") : undefined;
 }
 
 /** A headline number. "attention" draws the eye when the kitchen has work waiting. */

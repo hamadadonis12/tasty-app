@@ -36,6 +36,8 @@ export type Dashboard = {
   orders_by_status: Record<string, number>;
   /** Null for people who may not see money (audit OP-06). */
   revenue_today_centimes: number | null;
+  /** Each currency apart, never added together (audit NF-127). */
+  revenue_today_by_currency?: Record<string, number> | null;
   delivered_today: number;
   cancelled_today: number;
   alerts: DashboardAlert[];
@@ -172,7 +174,9 @@ export type Report = {
   orders_placed: number;
   orders_delivered: number;
   orders_cancelled: number;
+  /** Francs only (audit NF-127). */
   revenue_centimes: number;
+  revenue_by_currency?: Record<string, number>;
   average_order_centimes: number;
   by_branch: { branch: string; orders: number; revenue_centimes: number }[];
   cancellations: { reason: string; count: number }[];
