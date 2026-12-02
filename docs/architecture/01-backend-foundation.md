@@ -1,6 +1,6 @@
 # Phase 1–3 — Backend foundation
 
-`apps/api`, Laravel 13 on PHP 8.3, PostgreSQL 17, Redis. Starts from the stock
+`apps/api`, Laravel 13 on PHP 8.4, PostgreSQL 17, Redis. Starts from the stock
 skeleton: 27 files, one default web route, no `vendor/`.
 
 ## Layout

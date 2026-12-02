@@ -22,8 +22,14 @@ sooner.
 1. Database: `select * from pg_stat_activity where state <> 'idle' order by query_start;`
    — a long-running query or a lock queue.
 2. Redis memory and latency (`redis-cli info`, `--latency`).
-3. Web workers: are all PHP-FPM children busy? Scale the `app` service out.
-4. A load spike from one source is a rate-limit question; check the
+3. Web workers: are all PHP-FPM children busy (`pm.max_children = 24` in
+   `apps/api/docker/fpm.conf`)? The server runs one `app` container; there is
+   no scaling out. Raise `pm.max_children` if the server has memory to spare,
+   or move to a larger server.
+4. Slow queries: PostgreSQL logs every query over 500 ms
+   (`tl logs postgres | grep duration`), and `pg_stat_statements` ranks them:
+   `tl exec postgres psql -U tastylife -c "select calls, round(mean_exec_time) ms, query from pg_stat_statements order by total_exec_time desc limit 20"`.
+5. A load spike from one source is a rate-limit question; check the
    `429` share in the access log.
 
 ## `stranded_orders` — a ready order has had nobody to carry it for 10 minutes
@@ -34,8 +40,9 @@ sooner.
 3. `GET /api/v1/health/ready` → `dispatch_available: false` means the H3
    library is not loading; dispatch cannot run at all. Check
    `H3_LIBRARY_PATH` and `ffi.enable` on the `app` and `worker` services.
-4. Is the queue worker running? `docker compose ps worker`; automatic
-   dispatch runs there.
+4. Is the dispatch worker running? `tl ps worker`; automatic dispatch runs
+   there, on the `dispatch` queue. `tl ps worker-notifications` runs pushes
+   and emails.
 5. Dispatch by hand meanwhile: Admin console → the order → Dispatch.
 
 ## `failed_jobs` — a queued job failed
@@ -55,5 +62,5 @@ sooner.
 |---|---|
 | A feature is broken | `PUT /admin/features/{name}` `override: off` |
 | Signup abuse | `driver-self-signup` off; customer OTP limits are in `config/otp.php` |
-| A payment provider is misbehaving | `mobile-money-payments` off — customers pay the driver in cash |
+| A payment provider is misbehaving | `mobile-money-payments` off. There is no cash-on-delivery fallback in this build: ordering continues, but nobody can pay by mobile money until it is back on |
 | Stop everything for maintenance | `php artisan down --secret=<token>`; clients get `503 MAINTENANCE` |

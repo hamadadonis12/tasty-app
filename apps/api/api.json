@@ -10687,6 +10687,10 @@
                                             "null"
                                         ],
                                         "format": "date-time"
+                                    },
+                                    "is_mocked": {
+                                        "type": "boolean",
+                                        "description": "The phone's own flag for a position made up by a mock-location\napp (Android's isMock). Optional; older apps do not send it."
                                     }
                                 },
                                 "required": [
@@ -11311,7 +11315,7 @@
                                                                 },
                                                                 "cursor": {
                                                                     "type": "string",
-                                                                    "description": "The last row consumed, not the last event returned: duplicate\nrows that were skipped must not be re-delivered next poll."
+                                                                    "description": "The last settled row consumed, not the last event returned:\nduplicate rows that were skipped must not be re-delivered next\npoll, and recent rows are read again until settled (G-140)."
                                                                 },
                                                                 "has_more": {
                                                                     "type": "boolean"

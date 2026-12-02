@@ -44,19 +44,34 @@ final class DemoEndpointAbsentInProductionTest extends TestCase
      * quietly. Pinning them keeps "run as production" a statement about the
      * environment name and nothing else.
      */
+    /** @var array<string, string|false> what each pinned variable was before */
+    private array $before = [];
+
     public function createApplication(): Application
     {
+        // The database the suite was started with (phpunit.xml, or a
+        // DB_DATABASE given for a parallel run), never a fixed name.
+        $database = getenv('DB_DATABASE') ?: 'tastylife_test';
+
         foreach ([
             'APP_ENV' => 'production',
             'APP_DEBUG' => 'false',
             'DB_CONNECTION' => 'pgsql',
-            'DB_DATABASE' => 'tastylife_test',
+            'DB_DATABASE' => $database,
             'DB_TIMEZONE' => 'UTC',
             'CACHE_STORE' => 'array',
             'SESSION_DRIVER' => 'array',
             'QUEUE_CONNECTION' => 'sync',
             'BCRYPT_ROUNDS' => '4',
+            // A production server refuses to start with localhost origins
+            // (audit NF-078), so it is given real-looking portal addresses.
+            'OWNER_PORTAL_URL' => 'https://restaurant.example.test',
+            'ADMIN_PORTAL_URL' => 'https://admin.example.test',
+            // Pinned too, so a developer's .env with localhost cannot leak in.
+            'CORS_ALLOWED_ORIGINS' => 'https://restaurant.example.test,https://admin.example.test',
+            'SANCTUM_STATEFUL_DOMAINS' => 'restaurant.example.test,admin.example.test',
         ] as $key => $value) {
+            $this->before[$key] ??= getenv($key);
             putenv("{$key}={$value}");
             $_ENV[$key] = $value;
             $_SERVER[$key] = $value;
@@ -73,11 +88,16 @@ final class DemoEndpointAbsentInProductionTest extends TestCase
         parent::tearDown();
 
         // Hand the process back as it was found, so the rest of the suite is
-        // not silently running as production.
-        foreach (['APP_ENV' => 'testing', 'APP_DEBUG' => 'true'] as $key => $value) {
-            putenv("{$key}={$value}");
-            $_ENV[$key] = $value;
-            $_SERVER[$key] = $value;
+        // not silently running as production - or against another database.
+        foreach ($this->before as $key => $value) {
+            if ($value === false) {
+                putenv($key);
+                unset($_ENV[$key], $_SERVER[$key]);
+            } else {
+                putenv("{$key}={$value}");
+                $_ENV[$key] = $value;
+                $_SERVER[$key] = $value;
+            }
         }
     }
 
@@ -88,7 +108,7 @@ final class DemoEndpointAbsentInProductionTest extends TestCase
         $this->assertSame('production', app()->environment());
 
         // And against the test database, not the developer's.
-        $this->assertSame('tastylife_test', config('database.connections.pgsql.database'));
+        $this->assertSame(getenv('DB_DATABASE') ?: 'tastylife_test', config('database.connections.pgsql.database'));
     }
 
     #[Test]

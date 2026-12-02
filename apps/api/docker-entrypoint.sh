@@ -22,4 +22,8 @@ if [ "${SKIP_DISPATCH_CHECK:-false}" != "true" ]; then
     php artisan dispatch:check
 fi
 
+# Browser origins and cookie-session hosts are real addresses, not localhost
+# (audit NF-078). Every role, the migration job included.
+php artisan ops:check-origins
+
 exec "$@"
