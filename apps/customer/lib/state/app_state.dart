@@ -424,7 +424,13 @@ class AppState extends ChangeNotifier {
     List<Locale>? phoneLocales,
   }) async {
     try {
-      final saved = await (prefs ?? SharedPreferencesAsync()).getString(_languageKey);
+      final store = prefs ?? SharedPreferencesAsync();
+      // The theme choice is kept with the language (audit NF-098); it used to
+      // reset to the default on every launch.
+      final savedTheme = await store.getString(_themeKey);
+      final themeMatch = ThemeMode.values.where((m) => m.name == savedTheme).firstOrNull;
+      if (themeMatch != null) _themeMode = themeMatch;
+      final saved = await store.getString(_languageKey);
       // Nothing chosen yet: the phone's own languages, in its order (audit
       // G-51). The app used to start in French whatever the phone said.
       final language = AppLanguageX.fromCode(saved) ??
@@ -456,9 +462,18 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  static const _themeKey = 'tastylife.theme';
+
   void setThemeMode(ThemeMode m) {
     _themeMode = m;
     notifyListeners();
+    unawaited(() async {
+      try {
+        await SharedPreferencesAsync().setString(_themeKey, m.name);
+      } catch (e) {
+        debugPrint('Theme preference not saved: $e');
+      }
+    }());
   }
 
   // ─── Wallet ─────────────────────────────────────────────────────────

@@ -82,9 +82,11 @@ final class DriverDeliveryController extends Controller
 
         return [
             'id' => $ended->public_id,
-            'outcome' => $ended->stage->value,
+            'outcome' => $ended->getAttribute('stage') instanceof DeliveryStage
+                ? $ended->getAttribute('stage')->value
+                : (string) $ended->getAttribute('stage'),
             'reason' => $ended->getAttribute('cancellation_reason'),
-            'order_reference' => $ended->order?->reference,
+            'order_reference' => $ended->order?->getAttribute('reference'),
             // Collected and not handed over: the app tells the driver what to
             // do with the food.
             'had_food' => $ended->getAttribute('picked_up_at') !== null,

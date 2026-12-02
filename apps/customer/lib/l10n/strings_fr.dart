@@ -409,8 +409,6 @@ const frenchStrings = <String, String>{
   'See full plan details': 'Voir tous les détails de l\'offre',
   'Choose your language': 'Choisissez votre langue',
   'Language set to {langLabel}': 'Langue : {langLabel}',
-  'Effective 1 June 2026 · Version 2.4.0':
-      'En vigueur au 1er juin 2026 · Version 2.4.0',
   'Open-source licenses': 'Licences open source',
   'Terms of Service': 'Conditions d\'utilisation',
   'By using TastyLife you agree to order food and groceries through our marketplace for personal use. Orders are fulfilled by independent restaurants and delivered by independent couriers. Prices include applicable taxes; delivery and service fees are shown before you pay.':
@@ -598,6 +596,7 @@ const frenchStrings = <String, String>{
   'From {restaurant}': 'Chez {restaurant}',
   '{restaurant} is not delivering to you right now.': '{restaurant} ne livre pas chez vous pour le moment.',
   'This restaurant': 'Ce restaurant',
+  'No restaurant near you serves this yet.': 'Aucun restaurant près de chez vous ne propose cela pour l\'instant.',
   '{restaurant} does not deliver to {place}.': '{restaurant} ne livre pas à {place}.',
   '{item} is no longer on this menu.': '{item} n\'est plus sur ce menu.',
   'An item': 'Un article',

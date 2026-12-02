@@ -1,5 +1,6 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
+import '../../api/app_version.dart';
 import '../../l10n/tr.dart';
 
 /// `legal` — Terms of Service, Privacy Policy and licenses. Real, scrollable
@@ -31,7 +32,8 @@ class LegalScreen extends StatelessWidget {
               onPressed: () => showLicensePage(
                 context: context,
                 applicationName: 'TastyLife',
-                applicationVersion: '2.4.0',
+                // The real version (audit CA-34), not a made-up 2.4.0.
+                applicationVersion: appVersion,
               ),
               icon: const Icon(Icons.description_outlined),
               label: Text(tr('Open-source licenses')),

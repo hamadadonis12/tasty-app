@@ -73,7 +73,7 @@ class ApiAuthRepository with _Envelope implements AuthRepository {
   }) async {
     final result = await _client.post(
       '/customer/auth/login/verify',
-      body: {'phone': phone, 'code': code, 'device_name': deviceName},
+      body: {'phone': phone, 'code': code, 'device_name': await _installName(deviceName)},
     );
 
     return _session(result);
@@ -99,12 +99,22 @@ class ApiAuthRepository with _Envelope implements AuthRepository {
       body: {
         'phone': phone,
         'code': code,
-        'device_name': deviceName,
+        'device_name': await _installName(deviceName),
         'registration_id': ?registrationId,
       },
     );
 
     return _session(result);
+  }
+
+  /// "customer-app" plus this install's own id (audit NF-086), so each phone
+  /// keeps its own sign-in. Falls back to the plain name if storage fails.
+  Future<String> _installName(String base) async {
+    try {
+      return '$base:${await _tokens.installId()}';
+    } catch (_) {
+      return base;
+    }
   }
 
   /// Store the token before anything else touches it.
@@ -367,9 +377,12 @@ class ApiDiscoveryRepository with _Envelope implements DiscoveryRepository {
     );
   }
 
+  /// Rounded to about 100 metres for browsing (audit NF-092). These go in
+  /// the address line, which lands in server and proxy logs; the exact spot
+  /// is sent only in the body of the order itself.
   static Map<String, String> _point(double lat, double lng) => {
-        'lat': lat.toString(),
-        'lng': lng.toString(),
+        'lat': lat.toStringAsFixed(3),
+        'lng': lng.toStringAsFixed(3),
       };
 
   @override

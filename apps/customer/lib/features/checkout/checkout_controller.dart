@@ -115,13 +115,13 @@ class CheckoutController extends ChangeNotifier {
   bool get hasFreshQuote =>
       _stage == CheckoutStage.ready &&
       _quotedAt != null &&
-      _quotedFor == _fingerprint() &&
+      _quotedFor == _basketFingerprint() &&
       DateTime.now().difference(_quotedAt!) < const Duration(minutes: 2);
 
   String? _quotedFor;
 
   /// What the price was for: the basket and where it goes.
-  String _fingerprint() {
+  String _basketFingerprint() {
     final point = _session.deliveryPoint;
     return [
       _cart.branchId,
@@ -240,7 +240,7 @@ class CheckoutController extends ChangeNotifier {
       (quote) {
         _quote = quote;
         _quotedAt = DateTime.now();
-        _quotedFor = _fingerprint();
+        _quotedFor = _basketFingerprint();
         _stage = quote.orderable ? CheckoutStage.ready : CheckoutStage.needsReview;
         _rekeyIfChanged(branch!.branchId, lines, point);
         notifyListeners();

@@ -379,8 +379,11 @@ void main() {
 
   group('location states', () {
     Future<void> pumpWith(WidgetTester tester, LocationReading reading) async {
+      // The server's answer to the report says the fix is not fresh; the app
+      // takes freshness from that answer (audit NF-107).
       final repository = FakeDriverRepository()
-        ..profileResult = Success(profileFixture(freshLocation: false));
+        ..profileResult = Success(profileFixture(freshLocation: false))
+        ..locationResult = const Success(DriverLocationStatus(recordedAt: null, isFresh: false, h3Cell: 'x'));
       final session = buildSession(repository, location: FakeLocationService(reading));
       await session.restore();
       await session.updateLocation();

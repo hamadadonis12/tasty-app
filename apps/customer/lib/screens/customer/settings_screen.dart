@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
     show GlassAppBar;
 
+import '../../api/app_version.dart';
 import '../../domain/models/notification_models.dart';
 import '../../features/session/customer_services.dart';
 import '../../main.dart';
@@ -151,7 +152,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _NavTile(
                   icon: Icons.info_outline,
                   title: tr('App version'),
-                  value: '2.4.0',
+                  // The real version (audit CA-34).
+                  value: appVersion,
                 ),
               ]),
               const SizedBox(height: TastySpacing.stackLg),

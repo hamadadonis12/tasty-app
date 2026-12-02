@@ -182,6 +182,35 @@ void main() {
       expect(await tokens.read(), 'secret-token');
     });
 
+    test('each install signs in under its own name (NF-086)', () async {
+      final tokens = InMemoryTokenStore();
+      Map<String, dynamic>? posted;
+      final repo = ApiAuthRepository(
+        client: clientWith(
+          MockClient((request) async {
+            posted = jsonDecode(request.body) as Map<String, dynamic>;
+            return http.Response(
+              jsonEncode({
+                'data': {
+                  'customer': {'id': 'c1', 'first_name': 'Jérôme', 'name': 'Jérôme Kalala'},
+                  'token': 't',
+                },
+              }),
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }),
+          tokens: tokens,
+        ),
+        tokens: tokens,
+      );
+
+      await repo.verifyLoginCode(phone: '+243850000001', code: '123456', deviceName: 'customer-app');
+
+      // Signing in on a second phone no longer signs the first one out.
+      expect(posted?['device_name'], 'customer-app:test-install');
+    });
+
     test('restoring without a token never reaches the network', () async {
       final repo = ApiAuthRepository(
         client: clientWith(respond(200, {'data': {}})),
@@ -293,7 +322,9 @@ void main() {
       // Coverage is re-decided for the menu; a branch that cannot reach the
       // customer must not be orderable just because they held a link.
       expect(sent.single.url.path, endsWith('/customer/branches/b1/menu'));
-      expect(sent.single.url.queryParameters['lat'], '-4.3167');
+      // Rounded to about 100 m: the address line ends up in logs (NF-092).
+      expect(sent.single.url.queryParameters['lat'], '-4.317');
+      expect(sent.single.url.queryParameters['lng'], '15.300');
     });
   });
 

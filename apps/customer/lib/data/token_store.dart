@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 /// Where the bearer token lives.
@@ -10,6 +12,11 @@ abstract class TokenStore {
   Future<void> write(String token);
 
   Future<void> clear();
+
+  /// A random name for this install, made once and kept (audit NF-086).
+  /// Every phone sent "customer-app", so signing in on one phone signed the
+  /// customer out of every other.
+  Future<String> installId();
 }
 
 /// Keychain on iOS, EncryptedSharedPreferences on Android.
@@ -24,7 +31,10 @@ class SecureTokenStore implements TokenStore {
       : _storage = storage ??
             const FlutterSecureStorage(
               aOptions: AndroidOptions(),
-              iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock),
+              // This device only (audit NF-091): with plain first_unlock the
+              // token went into iCloud and encrypted backups and came back
+              // signed in on a new phone.
+              iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock_this_device),
             );
 
   static const _key = 'tastylife.customer.token';
@@ -39,6 +49,18 @@ class SecureTokenStore implements TokenStore {
 
   @override
   Future<void> clear() => _storage.delete(key: _key);
+
+  static const _installKey = 'tastylife.customer.install';
+
+  @override
+  Future<String> installId() async {
+    final existing = await _storage.read(key: _installKey);
+    if (existing != null && existing.isNotEmpty) return existing;
+    final random = Random.secure();
+    final id = List.generate(16, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+    await _storage.write(key: _installKey, value: id);
+    return id;
+  }
 }
 
 /// For tests and widget previews.
@@ -55,4 +77,7 @@ class InMemoryTokenStore implements TokenStore {
 
   @override
   Future<void> clear() async => _token = null;
+
+  @override
+  Future<String> installId() async => 'test-install';
 }
