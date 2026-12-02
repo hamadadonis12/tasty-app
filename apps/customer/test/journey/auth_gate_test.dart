@@ -1,4 +1,5 @@
 import 'package:customer/api/api_error.dart';
+import 'package:customer/domain/repositories/customer_repositories.dart';
 import 'package:customer/features/auth/auth_gate.dart';
 import 'package:customer/features/auth/phone_number.dart';
 import 'package:customer/features/session/customer_session.dart';
@@ -227,8 +228,10 @@ void main() {
       await tester.enterText(find.byKey(const Key('auth-email')), 'm@example.cd');
       await tester.enterText(find.byKey(const Key('auth-phone')), '089 123 4567');
 
+      await tester.ensureVisible(find.byKey(const Key('auth-switch-signInPhone')));
       await tester.tap(find.byKey(const Key('auth-switch-signInPhone')));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('auth-switch-signUpDetails')));
       await tester.tap(find.byKey(const Key('auth-switch-signUpDetails')));
       await tester.pumpAndSettle();
 
@@ -251,8 +254,15 @@ void main() {
       await tester.enterText(find.byKey(const Key('auth-last-name')), 'Kabanga');
       await tester.enterText(find.byKey(const Key('auth-email')), 'm@example.cd');
       await tester.enterText(find.byKey(const Key('auth-phone')), '089 123 4567');
+      await tester.ensureVisible(find.byKey(const Key('auth-accept-terms')));
+      await tester.tap(find.byKey(const Key('auth-accept-terms')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('auth-primary-signUpDetails')));
       await tester.tap(find.byKey(const Key('auth-primary-signUpDetails')));
       await tester.pumpAndSettle();
+
+      // The terms version goes with the sign-up (G-116).
+      expect(backend.lastSignupDraft?.termsVersion, SignupDraft.currentTermsVersion);
 
       await tester.enterText(find.byKey(const Key('auth-code')), '000000');
       await tester.tap(find.byKey(const Key('auth-primary-signUpCode')));
@@ -281,6 +291,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.enterText(find.byKey(const Key('auth-phone')), '089 123 4567');
+      await tester.ensureVisible(find.byKey(const Key('auth-primary-signUpDetails')));
       await tester.tap(find.byKey(const Key('auth-primary-signUpDetails')));
       await tester.pumpAndSettle();
 

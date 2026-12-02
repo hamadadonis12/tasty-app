@@ -349,4 +349,10 @@ class AppLocalizationsLn extends AppLocalizations {
 
   @override
   String get loadMore => 'Voir plus';
+
+  @override
+  String get updateRequiredTitle => 'Veuillez mettre à jour l’application';
+
+  @override
+  String get updateRequiredBody => 'Cette version de TastyLife Driver n’est plus prise en charge. Installez la dernière version depuis la boutique pour continuer à travailler.';
 }

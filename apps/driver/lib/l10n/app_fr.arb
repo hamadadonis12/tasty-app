@@ -99,5 +99,7 @@
   "oneDelivery": "1 livraison",
   "manyDeliveries": "{count} livraisons",
   "deliveredEarned": "Livrée. Vous avez gagné {amount}.",
-  "loadMore": "Voir plus"
+  "loadMore": "Voir plus",
+  "updateRequiredTitle": "Veuillez mettre à jour l’application",
+  "updateRequiredBody": "Cette version de TastyLife Driver n’est plus prise en charge. Installez la dernière version depuis la boutique pour continuer à travailler."
 }

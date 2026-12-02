@@ -78,6 +78,9 @@ final class AuthController extends Controller
             // decide coverage, dispatch or tracking.
             'address.lat' => ['required_with:address', 'numeric', 'between:-90,90'],
             'address.lng' => ['required_with:address', 'numeric', 'between:-180,180'],
+
+            // Which terms and privacy policy were accepted (audit G-116).
+            'terms_version' => ['nullable', 'string', 'max:20'],
         ]);
 
         return ApiResponse::data(

@@ -439,5 +439,13 @@
   "loadMore": "Load more",
   "@loadMore": {
     "description": "Load more"
+  },
+  "updateRequiredTitle": "Please update the app",
+  "@updateRequiredTitle": {
+    "description": "Please update the app"
+  },
+  "updateRequiredBody": "This version of TastyLife Driver is no longer supported. Install the latest version from the store to keep working.",
+  "@updateRequiredBody": {
+    "description": "This version of TastyLife Driver is no longer supported. Install the latest version from the store to keep working."
   }
 }

@@ -254,6 +254,16 @@ class ApiDriverRepository implements DriverRepository {
   }
 
   @override
+  Future<Result<bool>> updateRequired(String version) async {
+    final result = await _client.get('/app/version', query: {'app': 'driver', 'version': version});
+
+    return result.fold(
+      (json) => Success(((json['data'] as Map?)?['update_required'] as bool?) ?? false),
+      (failure) => Failure(failure),
+    );
+  }
+
+  @override
   Future<Result<RealtimeBatch>> events({required int since}) async {
     final result = await _client.get('/events', query: {'since': '$since'});
 

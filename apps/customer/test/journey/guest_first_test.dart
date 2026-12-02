@@ -313,6 +313,14 @@ void main() {
       expect(CartController.instance.recentSearches, isEmpty);
     });
 
+    test('a version the server no longer serves asks for an update (G-116)', () async {
+      backend.updateRequired = true;
+      final session = installFakeBackend(backend);
+      await session.bootstrap();
+
+      expect(session.updateRequired, isTrue);
+    });
+
     test('a customer can delete their account from the app (G-61)', () async {
       final session = installFakeBackend(backend, signedIn: true);
       await session.bootstrap();

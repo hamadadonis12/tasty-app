@@ -614,4 +614,12 @@ const frenchStrings = <String, String>{
       'Votre compte est supprimé.',
   'Download my data':
       'Télécharger mes données',
+  'Please update the app':
+      'Veuillez mettre à jour l’application',
+  'This version of TastyLife is no longer supported. Install the latest version from the store to keep ordering.':
+      'Cette version de TastyLife n’est plus prise en charge. Installez la dernière version depuis la boutique pour continuer à commander.',
+  'Please accept the terms and privacy policy to create an account.':
+      'Veuillez accepter les conditions et la politique de confidentialité pour créer un compte.',
+  'I accept the terms of use and the privacy policy':
+      'J’accepte les conditions d’utilisation et la politique de confidentialité',
 };

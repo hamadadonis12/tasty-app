@@ -63,6 +63,22 @@ final class AccountDeletionTest extends TestCase
     }
 
     #[Test]
+    public function accepting_the_terms_at_sign_up_is_recorded(): void
+    {
+        // Audit G-116.
+        $auth = app(CustomerAuthService::class);
+        $begin = $auth->beginSignup([
+            'first_name' => 'Nadia', 'last_name' => 'Mbuyi', 'email' => 'nadia@example.test',
+            'phone' => '+243850000099', 'terms_version' => '2026-12',
+        ]);
+        $result = $auth->verifySignup('+243850000099', $begin['code'], 'customer-app', $begin['registration_id']);
+
+        $customer = $result['customer']->fresh();
+        $this->assertSame('2026-12', $customer->terms_version);
+        $this->assertNotNull($customer->terms_accepted_at);
+    }
+
+    #[Test]
     public function a_customer_can_download_everything_held_about_them(): void
     {
         // Audit G-128.

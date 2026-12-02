@@ -279,6 +279,16 @@ class ApiDiscoveryRepository with _Envelope implements DiscoveryRepository {
 
   final ApiClient _client;
 
+  @override
+  Future<Result<bool>> updateRequired(String version) async {
+    final result = await _client.get('/app/version', query: {'app': 'customer', 'version': version});
+
+    return result.fold(
+      (json) => Success(((json['data'] as Map?)?['update_required'] as bool?) ?? false),
+      (failure) => Failure(failure),
+    );
+  }
+
   static Map<String, String> _point(double lat, double lng) => {
         'lat': lat.toString(),
         'lng': lng.toString(),

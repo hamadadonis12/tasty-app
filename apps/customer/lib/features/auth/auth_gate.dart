@@ -64,6 +64,7 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
   final _building = TextEditingController();
   final _floor = TextEditingController();
   final _landmark = TextEditingController();
+  bool _acceptedTerms = false;
 
   OtpChallenge? _challenge;
   Timer? _resendTimer;
@@ -198,6 +199,11 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
           return;
         }
 
+        if (!_acceptedTerms) {
+          setState(() => _error = tr('Please accept the terms and privacy policy to create an account.'));
+          return;
+        }
+
         final point = _session.deliveryPoint;
 
         final result = await _session.beginSignup(
@@ -206,6 +212,7 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
             lastName: _lastName.text.trim(),
             email: _email.text.trim(),
             phone: phone.e164,
+            termsVersion: SignupDraft.currentTermsVersion,
             // Registered with the address only when we know where it is.
             // Coordinates decide coverage, dispatch and tracking; a street
             // line on its own finds nobody.
@@ -408,7 +415,17 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
             const SizedBox(height: TastySpacing.stackSm),
             // Saved as the address's landmark, so it is labelled as one (NF-095).
             _field(_landmark, tr('Nearby landmark (optional)'), key: 'auth-landmark'),
-            const SizedBox(height: TastySpacing.stackMd),
+            const SizedBox(height: TastySpacing.stackSm),
+            // Recorded with the account (audit G-116).
+            CheckboxListTile(
+              key: const Key('auth-accept-terms'),
+              value: _acceptedTerms,
+              onChanged: (v) => setState(() => _acceptedTerms = v ?? false),
+              controlAffinity: ListTileControlAffinity.leading,
+              contentPadding: EdgeInsets.zero,
+              title: Text(tr('I accept the terms of use and the privacy policy')),
+            ),
+            const SizedBox(height: TastySpacing.stackSm),
             _primary(tr('Send code'), _requestSignUpCode),
             _switchTo(tr('Already have an account?'), tr('Sign in'), _Step.signInPhone),
           ],

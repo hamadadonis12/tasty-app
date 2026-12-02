@@ -70,7 +70,13 @@ class SignupDraft {
     required this.email,
     required this.phone,
     this.address,
+    this.termsVersion,
   });
+
+  /// The terms and privacy policy the customer accepted (audit G-116).
+  static const currentTermsVersion = '2026-12';
+
+  final String? termsVersion;
 
   final String firstName;
   final String lastName;
@@ -84,6 +90,7 @@ class SignupDraft {
         'email': email,
         'phone': phone,
         if (address != null) 'address': address!.toJson(),
+        'terms_version': ?termsVersion,
       };
 }
 
@@ -195,6 +202,10 @@ abstract class AuthRepository {
 /// Every answer comes from the backend for a specific coordinate. The app
 /// never decides that a restaurant can reach somebody.
 abstract class DiscoveryRepository {
+  /// Whether this version of the app must be updated first (audit G-116).
+  /// A failure here never blocks the customer.
+  Future<Result<bool>> updateRequired(String version);
+
   Future<Result<Serviceability>> serviceability({required double lat, required double lng});
 
   Future<Result<List<ServiceableRestaurant>>> restaurants({

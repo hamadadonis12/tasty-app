@@ -108,6 +108,8 @@ final class CustomerAuthService
                 'email' => mb_strtolower($attributes['email']),
                 'phone' => $phone->e164,
                 'address' => $attributes['address'] ?? null,
+                'terms_version' => $attributes['terms_version'] ?? null,
+                'terms_accepted_at' => isset($attributes['terms_version']) ? now() : null,
                 'expires_at' => now()->addMinutes((int) config('otp.registration_ttl_minutes')),
             ]);
         });
@@ -185,6 +187,8 @@ final class CustomerAuthService
                 'phone' => $phone->e164,
                 // Only ever set here, by a verified code.
                 'phone_verified_at' => now(),
+                'terms_version' => $pending->getAttribute('terms_version'),
+                'terms_accepted_at' => $pending->getAttribute('terms_accepted_at'),
             ]);
 
             $address = null;

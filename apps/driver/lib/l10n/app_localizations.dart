@@ -693,6 +693,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Load more'**
   String get loadMore;
+
+  /// Please update the app
+  ///
+  /// In en, this message translates to:
+  /// **'Please update the app'**
+  String get updateRequiredTitle;
+
+  /// This version of TastyLife Driver is no longer supported. Install the latest version from the store to keep working.
+  ///
+  /// In en, this message translates to:
+  /// **'This version of TastyLife Driver is no longer supported. Install the latest version from the store to keep working.'**
+  String get updateRequiredBody;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

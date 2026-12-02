@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../api/api_error.dart';
+import '../../api/app_version.dart';
 import '../../api/result.dart';
 import '../../domain/models/catalogue_models.dart';
 import '../../domain/models/customer_models.dart';
@@ -142,7 +143,21 @@ class CustomerSession extends ChangeNotifier {
   /// Always resolves to something browsable. A failed restore is a guest, not
   /// an error screen: somebody opening a food app on a bad connection should
   /// still reach the menu.
+  bool _updateRequired = false;
+
+  /// The server no longer serves this version (audit G-116).
+  bool get updateRequired => _updateRequired;
+
   Future<void> bootstrap() async {
+    // Asked first; no answer (no signal) lets the customer carry on.
+    try {
+      if ((await _discovery.updateRequired(appVersion)).valueOrNull == true) {
+        _updateRequired = true;
+      }
+    } catch (_) {
+      // Never a reason to keep a customer out.
+    }
+
     Result<RestoredSession> restored;
 
     try {

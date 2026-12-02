@@ -28,6 +28,9 @@ class FakeBackend {
 
   // What the fake API has been asked to do, for tests that care.
   final List<String> calls = [];
+
+  /// What the version check answers (audit G-116).
+  bool updateRequired = false;
   final Map<String, CustomerOrder> ordersByKey = {};
   final List<CustomerOrder> orders = [];
 
@@ -39,6 +42,9 @@ class FakeBackend {
 
   /// What the app sent back with the last sign-up code (audit G-168).
   String? lastRegistrationId;
+
+  /// The last sign-up sent, to check what went with it.
+  SignupDraft? lastSignupDraft;
 
   /// Cart validation's answer. Tests override it to produce changes.
   CartValidation Function(List<CartLineRequest> lines)? cartAnswer;
@@ -334,6 +340,7 @@ class FakeAuthRepository implements AuthRepository {
   @override
   Future<Result<OtpChallenge>> beginSignup(SignupDraft draft) async {
     backend.calls.add('beginSignup');
+    backend.lastSignupDraft = draft;
 
     final failure = backend.nextFailure;
     if (failure != null) {
@@ -482,6 +489,10 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
   FakeDiscoveryRepository(this.backend);
 
   final FakeBackend backend;
+
+  @override
+  Future<Result<bool>> updateRequired(String version) async =>
+      Success(backend.updateRequired);
 
   @override
   Future<Result<Serviceability>> serviceability({

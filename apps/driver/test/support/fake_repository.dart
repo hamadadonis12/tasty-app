@@ -167,6 +167,15 @@ class FakeDriverRepository implements DriverRepository {
     return historyResult ?? const Success(<DeliveryHistoryEntry>[]);
   }
 
+  /// What the version check answers; "no update needed" by default.
+  Result<bool> updateRequiredResult = const Success(false);
+
+  @override
+  Future<Result<bool>> updateRequired(String version) async {
+    calls.add('version');
+    return updateRequiredResult;
+  }
+
   @override
   Future<Result<RealtimeBatch>> events({required int since}) async {
     calls.add('events:$since');

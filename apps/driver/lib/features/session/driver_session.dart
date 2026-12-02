@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../app/app_config.dart';
+import '../../app/app_version.dart';
 import '../../core/api_error.dart';
 import '../../core/result.dart';
 import '../../domain/models/delivery_models.dart';
@@ -133,6 +134,11 @@ class DriverSession extends ChangeNotifier {
 
   bool get isOnline => _profile?.isOnline ?? false;
 
+  bool _updateRequired = false;
+
+  /// The server no longer serves this version; the shell asks for an update.
+  bool get updateRequired => _updateRequired;
+
   bool get canWork => _profile?.kycStatus.permitsWork ?? false;
 
   bool get hasFreshLocation => _profile?.location?.isFresh ?? false;
@@ -149,6 +155,21 @@ class DriverSession extends ChangeNotifier {
 
   /// Try to pick up an existing session on launch.
   Future<void> restore() async {
+    // An app the server no longer serves stops here, with a clear message
+    // rather than failing in strange ways later (audit G-116). No answer -
+    // no signal - lets the driver carry on.
+    try {
+      final check = await _repository.updateRequired(appVersion);
+      if (check.valueOrNull == true) {
+        _updateRequired = true;
+        _authState = AuthState.signedOut;
+        notifyListeners();
+        return;
+      }
+    } catch (_) {
+      // Never a reason to keep a driver off the road.
+    }
+
     Result<DriverProfile> result;
 
     try {

@@ -62,6 +62,10 @@ abstract class DriverRepository {
   /// One page of past deliveries, newest first; [historyPageSize] a page.
   Future<Result<List<DeliveryHistoryEntry>>> history({int page = 1});
 
+  /// Whether this version of the app must be updated before it is used
+  /// (audit G-116). A failure here never blocks the driver.
+  Future<Result<bool>> updateRequired(String version);
+
   /// The durable event feed. See RealtimeSynchroniser for how it is used.
   Future<Result<RealtimeBatch>> events({required int since});
 }

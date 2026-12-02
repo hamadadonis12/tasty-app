@@ -189,7 +189,9 @@ class _CustomerBootstrapState extends State<CustomerBootstrap> {
       builder: (context, _) {
         final waiting = !_splashFinished || _session.isStarting;
 
-        final child = waiting
+        final child = _session.updateRequired
+            ? const _UpdateRequired(key: ValueKey('update'))
+            : waiting
             ? SplashScreen1(
                 key: const ValueKey('splash'),
                 onContinue: () {
@@ -206,6 +208,37 @@ class _CustomerBootstrapState extends State<CustomerBootstrap> {
           child: child,
         );
       },
+    );
+  }
+}
+
+/// This version is no longer served (audit G-116).
+class _UpdateRequired extends StatelessWidget {
+  const _UpdateRequired({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Icon(Icons.system_update, size: 56),
+              const SizedBox(height: 16),
+              Text(tr('Please update the app'), textAlign: TextAlign.center, style: text.headlineSmall),
+              const SizedBox(height: 8),
+              Text(
+                tr('This version of TastyLife is no longer supported. Install the latest version from the store to keep ordering.'),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -839,4 +839,26 @@ void main() {
     expect(failure.hint, contains('2.3 km'));
     expect(const ApiFailure(code: ApiErrorCode.unknown, message: 'x').hint, isNull);
   });
+
+  test('a version the server no longer serves asks for an update (G-116)', () async {
+    repository.updateRequiredResult = const Success(true);
+    repository.profileResult = Success(profileFixture());
+
+    await session.restore();
+
+    expect(session.updateRequired, isTrue);
+    expect(session.authState, isNot(AuthState.signedIn));
+  });
+
+  test('no answer to the version check does not keep the driver out', () async {
+    repository.updateRequiredResult = const Failure(
+      ApiFailure(code: ApiErrorCode.network, message: 'offline'),
+    );
+    repository.profileResult = Success(profileFixture());
+
+    await session.restore();
+
+    expect(session.updateRequired, isFalse);
+    expect(session.authState, AuthState.signedIn);
+  });
 }

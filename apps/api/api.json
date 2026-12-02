@@ -2036,6 +2036,14 @@
                                                 "maximum": 180
                                             }
                                         }
+                                    },
+                                    "terms_version": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "description": "Which terms and privacy policy were accepted (audit G-116).",
+                                        "maxLength": 20
                                     }
                                 },
                                 "required": [
