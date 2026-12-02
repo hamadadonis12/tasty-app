@@ -28,7 +28,9 @@ void main() {
         find.byType(TextField).first,
         '77 Avenue Kasa-Vubu',
       );
-      await tester.scrollUntilVisible(find.byKey(const Key('address-confirm')), 200);
+      // The confirm button sits below the map.
+      await tester.drag(find.byType(ListView), const Offset(0, -500));
+      await tester.pump();
       expect(find.text('Update & deliver here'), findsOneWidget);
       await tester.tap(find.byKey(const Key('address-confirm')));
       await tester.pump();
