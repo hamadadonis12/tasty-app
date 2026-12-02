@@ -112,6 +112,15 @@ export default async function DeliveryPage({
         )}
       </Card>
 
+      {delivery.help_requested_at && (
+        <Card title={t("delivery.needsHelp")}>
+          <p className="text-sm font-medium text-red-800">
+            {t("delivery.helpAsked", { when: shortDateTime(delivery.help_requested_at, locale) })}
+            {delivery.help_reason ? ` — ${delivery.help_reason}` : ""}
+          </p>
+        </Card>
+      )}
+
       {delivery.handover?.locked && (
         <Card title={t("delivery.handoverTitle")}>
           <p className="text-sm font-medium text-red-800">{t("delivery.handoverLocked")}</p>

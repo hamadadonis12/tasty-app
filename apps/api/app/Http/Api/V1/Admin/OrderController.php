@@ -200,6 +200,8 @@ final class OrderController extends Controller
             'delivery_fee_centimes' => $model->getAttribute('delivery_fee_centimes'),
             'delivered_at' => self::iso($model->getAttribute('delivered_at')),
             'cancelled_at' => self::iso($model->getAttribute('cancelled_at')),
+            'cash_collected_centimes' => $model->getAttribute('cash_collected_centimes'),
+            'cash_collected_at' => self::iso($model->getAttribute('cash_collected_at')),
             'cancellation_reason' => $model->getAttribute('cancellation_reason'),
             'cancellation_code' => $code,
             'cancellation_message' => $code === null

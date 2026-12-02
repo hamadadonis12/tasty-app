@@ -450,6 +450,24 @@ class DriverSession extends ChangeNotifier {
     });
   }
 
+  /// Ask operations for help with the current delivery (audit NF-102). The
+  /// server's reply is shown as the banner either way.
+  Future<bool> requestHelp({String? reason}) async {
+    final current = delivery;
+    if (current == null) return false;
+
+    final result = await _repository.requestHelp(current.id, reason: reason);
+    return result.fold((message) {
+      _banner = message.isEmpty ? null : message;
+      notifyListeners();
+      return true;
+    }, (failure) {
+      _fail(failure);
+      notifyListeners();
+      return false;
+    });
+  }
+
   Future<bool> submitHandoverCode(String code) async {
     final current = delivery;
     if (current == null) return false;

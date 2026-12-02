@@ -14,6 +14,7 @@ use App\Models\Delivery;
 use App\Models\Driver;
 use App\Models\HandoverAttempt;
 use App\Models\HandoverCode;
+use App\Models\Order;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
@@ -123,6 +124,19 @@ final class HandoverService
             // Guarded by a unique index on delivery_id, so a retried
             // completion cannot pay twice.
             $this->earnings->recordFor($completed);
+
+            /*
+             * An unpaid order was paid in cash at the door (audit G-109):
+             * recorded against the driver who collected it, once.
+             */
+            $order = Order::query()->whereKey($completed->order_id)->lockForUpdate()->first();
+            if ($order !== null && $order->getAttribute('cash_collected_at') === null && $order->paymentState() === 'cash_on_delivery') {
+                $order->forceFill([
+                    'cash_collected_centimes' => $order->total_centimes,
+                    'cash_collected_at' => now(),
+                    'cash_collected_by_driver_id' => $driver->id,
+                ])->save();
+            }
 
             return $completed->fresh();
         });

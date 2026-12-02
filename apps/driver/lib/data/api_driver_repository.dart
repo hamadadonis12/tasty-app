@@ -206,6 +206,19 @@ class ApiDriverRepository implements DriverRepository {
   }
 
   @override
+  Future<Result<String>> requestHelp(String deliveryId, {String? reason}) async {
+    final result = await _client.post(
+      '/driver/delivery/${Uri.encodeComponent(deliveryId)}/help',
+      body: {'reason': ?reason},
+    );
+
+    return result.fold(
+      (json) => Success(((json['data'] as Map?)?['message'] as String?) ?? ''),
+      (failure) => Failure(failure),
+    );
+  }
+
+  @override
   Future<Result<ActiveDelivery>> verifyHandover(String deliveryId, {required String code}) async {
     /*
      * Deliberately not idempotency-wrapped.

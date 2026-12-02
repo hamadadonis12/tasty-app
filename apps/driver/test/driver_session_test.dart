@@ -861,4 +861,16 @@ void main() {
     expect(session.updateRequired, isFalse);
     expect(session.authState, AuthState.signedIn);
   });
+
+  test('a driver stuck at the door can ask operations for help (NF-102)', () async {
+    repository.profileResult = Success(profileFixture());
+    repository.activityResult = Success(activityFixture(stage: 'arrived', delivery: deliveryFixture(stage: 'arrived')));
+    await session.restore();
+
+    final ok = await session.requestHelp(reason: 'Handover code locked');
+
+    expect(ok, isTrue);
+    expect(repository.calls.any((c) => c.startsWith('help:')), isTrue);
+    expect(session.banner, contains('Operations'));
+  });
 }

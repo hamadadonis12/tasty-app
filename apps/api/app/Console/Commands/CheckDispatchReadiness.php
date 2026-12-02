@@ -10,6 +10,7 @@ use App\Infrastructure\Dispatch\FfiH3Index;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redis;
+use Illuminate\Support\Facades\Schema;
 use Throwable;
 
 /**
@@ -99,6 +100,11 @@ final class CheckDispatchReadiness extends Command
         $wrong = [];
 
         foreach (['branches', 'customer_addresses'] as $table) {
+            // Before the first migration there is nothing stored to check.
+            if (! Schema::hasTable($table)) {
+                continue;
+            }
+
             $cells = DB::table($table)->whereNotNull('h3_cell')->distinct()->limit(500)->pluck('h3_cell');
 
             foreach ($cells as $cell) {

@@ -447,5 +447,46 @@
   "updateRequiredBody": "This version of TastyLife Driver is no longer supported. Install the latest version from the store to keep working.",
   "@updateRequiredBody": {
     "description": "This version of TastyLife Driver is no longer supported. Install the latest version from the store to keep working."
+  },
+  "callRestaurant": "Call the restaurant",
+  "@callRestaurant": {
+    "description": "Call the restaurant"
+  },
+  "callCustomer": "Call the customer",
+  "@callCustomer": {
+    "description": "Call the customer"
+  },
+  "callOperations": "Call operations",
+  "@callOperations": {
+    "description": "Call operations"
+  },
+  "askOperationsForHelp": "Ask operations for help",
+  "@askOperationsForHelp": {
+    "description": "Ask operations for help"
+  },
+  "helpRequested": "Operations have been told",
+  "@helpRequested": {
+    "description": "Operations have been told"
+  },
+  "handoverStuck": "Customer cannot show the code?",
+  "@handoverStuck": {
+    "description": "Customer cannot show the code?"
+  },
+  "handoverStuckLocked": "The code is locked after too many tries. Operations can unlock it.",
+  "@handoverStuckLocked": {
+    "description": "The code is locked after too many tries. Operations can unlock it."
+  },
+  "couldNotCall": "This phone cannot place the call. The number is {number}.",
+  "@couldNotCall": {
+    "description": "This phone cannot place the call. The number is {number}.",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "cashToCollect": "Collect in cash",
+  "@cashToCollect": {
+    "description": "Collect in cash"
   }
 }

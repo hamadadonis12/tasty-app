@@ -7,6 +7,7 @@ namespace Tests\Feature\Api\Driver;
 use App\Application\Dispatch\DispatchService;
 use App\Application\Dispatch\OfferAcceptance;
 use App\Domain\Deliveries\DeliveryStage;
+use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\Delivery;
 use App\Models\DispatchOffer;
@@ -584,6 +585,26 @@ final class DriverEndpointTest extends TestCase
             ->assertOk()
             ->assertJsonStructure(['data', 'meta' => ['page', 'per_page', 'total', 'request_id']])
             ->assertJsonPath('meta.per_page', 5);
+    }
+
+    #[Test]
+    public function a_driver_stuck_at_the_door_can_ask_operations_for_help(): void
+    {
+        // Audit NF-102.
+        $delivery = $this->assignedDelivery();
+
+        $this->asDriver()->postJson("/api/v1/driver/delivery/{$delivery->public_id}/help", [
+            'reason' => 'Customer cannot find the code',
+        ])->assertOk()->assertJsonStructure(['data' => ['help_requested_at', 'message']]);
+
+        $this->assertNotNull($delivery->fresh()->help_requested_at);
+        $this->assertTrue(AuditLog::where('action', 'delivery.help_requested')->exists());
+
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin)->getJson('/api/v1/admin/deliveries?needs_help=1')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $delivery->public_id)
+            ->assertJsonPath('data.0.help_reason', 'Customer cannot find the code');
     }
 
     private function assignedDelivery(): Delivery

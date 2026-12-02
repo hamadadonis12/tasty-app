@@ -28,7 +28,7 @@ const STAGES = [
 export default async function DeliveriesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ stage?: string; stuck?: string; page?: string }>;
+  searchParams: Promise<{ stage?: string; stuck?: string; needs_help?: string; page?: string }>;
 }) {
   const t = await getT();
   const locale = await getLocale();
@@ -40,6 +40,8 @@ export default async function DeliveriesPage({
   // typed into the address bar should not break the page.
   if (filters.stage && STAGES.includes(filters.stage)) query.set("stage", filters.stage);
   if (filters.stuck === "1") query.set("stuck", "1");
+  // Drivers who asked for help at the door (audit NF-102).
+  if (filters.needs_help === "1") query.set("needs_help", "1");
 
   let deliveries: DeliveryRow[];
   let total: number | null;
@@ -142,6 +144,12 @@ export default async function DeliveriesPage({
             {t("src_deliveries_page.all")}
           </Link>
           <Link
+            href="/deliveries?needs_help=1"
+            className={`rounded-full px-3 py-1 ${filters.needs_help === "1" ? "bg-red-700 text-white" : "bg-red-50 text-red-900"}`}
+          >
+            {t("delivery.needsHelp")}
+          </Link>
+          <Link
             href="/deliveries?stuck=1"
             className={`rounded-full px-3 py-1 ${filters.stuck === "1" ? "bg-ink text-white" : "bg-black/5"}`}
           >
@@ -207,7 +215,11 @@ export default async function DeliveriesPage({
         )}
         <Pager
           path="/deliveries"
-          params={{ stage: query.get("stage") ?? undefined, stuck: query.get("stuck") ?? undefined }}
+          params={{
+            stage: query.get("stage") ?? undefined,
+            stuck: query.get("stuck") ?? undefined,
+            needs_help: query.get("needs_help") ?? undefined,
+          }}
           page={pageNumber}
           perPage={perPage}
           total={total}

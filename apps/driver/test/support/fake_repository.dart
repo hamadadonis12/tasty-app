@@ -139,6 +139,12 @@ class FakeDriverRepository implements DriverRepository {
   }
 
   @override
+  Future<Result<String>> requestHelp(String deliveryId, {String? reason}) async {
+    calls.add('help:$deliveryId');
+    return const Success('Operations have been told and will contact you.');
+  }
+
+  @override
   Future<Result<ActiveDelivery>> verifyHandover(String deliveryId, {required String code}) async {
     calls.add('handover');
     submittedCodes.add(code);

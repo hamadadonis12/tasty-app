@@ -705,6 +705,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This version of TastyLife Driver is no longer supported. Install the latest version from the store to keep working.'**
   String get updateRequiredBody;
+
+  /// Call the restaurant
+  ///
+  /// In en, this message translates to:
+  /// **'Call the restaurant'**
+  String get callRestaurant;
+
+  /// Call the customer
+  ///
+  /// In en, this message translates to:
+  /// **'Call the customer'**
+  String get callCustomer;
+
+  /// Call operations
+  ///
+  /// In en, this message translates to:
+  /// **'Call operations'**
+  String get callOperations;
+
+  /// Ask operations for help
+  ///
+  /// In en, this message translates to:
+  /// **'Ask operations for help'**
+  String get askOperationsForHelp;
+
+  /// Operations have been told
+  ///
+  /// In en, this message translates to:
+  /// **'Operations have been told'**
+  String get helpRequested;
+
+  /// Customer cannot show the code?
+  ///
+  /// In en, this message translates to:
+  /// **'Customer cannot show the code?'**
+  String get handoverStuck;
+
+  /// The code is locked after too many tries. Operations can unlock it.
+  ///
+  /// In en, this message translates to:
+  /// **'The code is locked after too many tries. Operations can unlock it.'**
+  String get handoverStuckLocked;
+
+  /// This phone cannot place the call. The number is {number}.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone cannot place the call. The number is {number}.'**
+  String couldNotCall(String number);
+
+  /// Collect in cash
+  ///
+  /// In en, this message translates to:
+  /// **'Collect in cash'**
+  String get cashToCollect;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

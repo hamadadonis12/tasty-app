@@ -4112,6 +4112,16 @@
                         }
                     },
                     {
+                        "name": "needs_help",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "boolean",
+                                "null"
+                            ]
+                        }
+                    },
+                    {
                         "name": "per_page",
                         "in": "query",
                         "schema": {
@@ -4393,6 +4403,13 @@
                                                                         "null"
                                                                     ]
                                                                 },
+                                                                "help_requested_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "help_reason": {},
                                                                 "updated_at": {
                                                                     "type": "string"
                                                                 }
@@ -4413,6 +4430,8 @@
                                                                 "assigned_at",
                                                                 "delivered_at",
                                                                 "cancellation_reason",
+                                                                "help_requested_at",
+                                                                "help_reason",
                                                                 "updated_at"
                                                             ]
                                                         }
@@ -4623,6 +4642,13 @@
                                                                         "null"
                                                                     ]
                                                                 },
+                                                                "help_requested_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "help_reason": {},
                                                                 "updated_at": {
                                                                     "type": "string"
                                                                 }
@@ -4643,6 +4669,8 @@
                                                                 "assigned_at",
                                                                 "delivered_at",
                                                                 "cancellation_reason",
+                                                                "help_requested_at",
+                                                                "help_reason",
                                                                 "updated_at"
                                                             ]
                                                         }
@@ -4854,6 +4882,13 @@
                                                                         "null"
                                                                     ]
                                                                 },
+                                                                "help_requested_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "help_reason": {},
                                                                 "updated_at": {
                                                                     "type": "string"
                                                                 }
@@ -4874,6 +4909,8 @@
                                                                 "assigned_at",
                                                                 "delivered_at",
                                                                 "cancellation_reason",
+                                                                "help_requested_at",
+                                                                "help_reason",
                                                                 "updated_at"
                                                             ]
                                                         }
@@ -6717,6 +6754,11 @@
                                                                                 "reference": {
                                                                                     "type": "string"
                                                                                 },
+                                                                                "cash_to_collect_centimes": {
+                                                                                    "type": "integer",
+                                                                                    "description": "What to collect at the door (audit G-109). Zero when the\ncustomer already paid by mobile money; the driver used to\nbe told nothing either way."
+                                                                                },
+                                                                                "currency": {},
                                                                                 "items": {
                                                                                     "type": "array",
                                                                                     "items": {
@@ -6745,6 +6787,8 @@
                                                                             },
                                                                             "required": [
                                                                                 "reference",
+                                                                                "cash_to_collect_centimes",
+                                                                                "currency",
                                                                                 "items"
                                                                             ]
                                                                         },
@@ -7172,6 +7216,11 @@
                                                                         "reference": {
                                                                             "type": "string"
                                                                         },
+                                                                        "cash_to_collect_centimes": {
+                                                                            "type": "integer",
+                                                                            "description": "What to collect at the door (audit G-109). Zero when the\ncustomer already paid by mobile money; the driver used to\nbe told nothing either way."
+                                                                        },
+                                                                        "currency": {},
                                                                         "items": {
                                                                             "type": "array",
                                                                             "items": {
@@ -7200,6 +7249,8 @@
                                                                     },
                                                                     "required": [
                                                                         "reference",
+                                                                        "cash_to_collect_centimes",
+                                                                        "currency",
                                                                         "items"
                                                                     ]
                                                                 },
@@ -7564,6 +7615,11 @@
                                                                                 "reference": {
                                                                                     "type": "string"
                                                                                 },
+                                                                                "cash_to_collect_centimes": {
+                                                                                    "type": "integer",
+                                                                                    "description": "What to collect at the door (audit G-109). Zero when the\ncustomer already paid by mobile money; the driver used to\nbe told nothing either way."
+                                                                                },
+                                                                                "currency": {},
                                                                                 "items": {
                                                                                     "type": "array",
                                                                                     "items": {
@@ -7592,6 +7648,8 @@
                                                                             },
                                                                             "required": [
                                                                                 "reference",
+                                                                                "cash_to_collect_centimes",
+                                                                                "currency",
                                                                                 "items"
                                                                             ]
                                                                         },
@@ -7653,6 +7711,129 @@
                                                             "required": [
                                                                 "delivery",
                                                                 "earning"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    },
+                    "429": {
+                        "description": "RATE_LIMITED - too many requests; wait for the Retry-After header."
+                    }
+                }
+            }
+        },
+        "/driver/delivery/{delivery}/help": {
+            "post": {
+                "operationId": "driver.delivery.help",
+                "summary": "Ask operations for help with this delivery (audit NF-102): the code is\nlocked, expired, or the customer cannot show it. The driver used to be\nleft holding the food with no way to reach anyone",
+                "tags": [
+                    "DriverDelivery"
+                ],
+                "parameters": [
+                    {
+                        "name": "delivery",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "reason": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 300
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "help_requested_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "message": {
+                                                                    "type": "string",
+                                                                    "const": "Les op\u00e9rations ont \u00e9t\u00e9 pr\u00e9venues et vont vous contacter."
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "help_requested_at",
+                                                                "message"
                                                             ]
                                                         }
                                                     ]
@@ -8873,6 +9054,11 @@
                                                                         "reference": {
                                                                             "type": "string"
                                                                         },
+                                                                        "cash_to_collect_centimes": {
+                                                                            "type": "integer",
+                                                                            "description": "What to collect at the door (audit G-109). Zero when the\ncustomer already paid by mobile money; the driver used to\nbe told nothing either way."
+                                                                        },
+                                                                        "currency": {},
                                                                         "items": {
                                                                             "type": "array",
                                                                             "items": {
@@ -8901,6 +9087,8 @@
                                                                     },
                                                                     "required": [
                                                                         "reference",
+                                                                        "cash_to_collect_centimes",
+                                                                        "currency",
                                                                         "items"
                                                                     ]
                                                                 },
@@ -15808,6 +15996,13 @@
                                                                         "null"
                                                                     ]
                                                                 },
+                                                                "cash_collected_centimes": {},
+                                                                "cash_collected_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
                                                                 "cancellation_reason": {},
                                                                 "cancellation_code": {},
                                                                 "cancellation_message": {
@@ -15967,6 +16162,8 @@
                                                                 "delivery_fee_centimes",
                                                                 "delivered_at",
                                                                 "cancelled_at",
+                                                                "cash_collected_centimes",
+                                                                "cash_collected_at",
                                                                 "cancellation_reason",
                                                                 "cancellation_code",
                                                                 "cancellation_message",
@@ -19581,6 +19778,25 @@
                             "string",
                             "null"
                         ]
+                    },
+                    "cash_collected_centimes": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "cash_collected_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "cash_collected_by_driver_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
                     }
                 },
                 "required": [
@@ -19610,7 +19826,10 @@
                     "branch_name",
                     "address_snapshot",
                     "currency",
-                    "cancellation_code"
+                    "cancellation_code",
+                    "cash_collected_centimes",
+                    "cash_collected_at",
+                    "cash_collected_by_driver_id"
                 ],
                 "title": "Order"
             },

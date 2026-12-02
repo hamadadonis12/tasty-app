@@ -48,6 +48,8 @@ class Order extends Model
             'ready_at' => 'datetime',
             'delivered_at' => 'datetime',
             'cancelled_at' => 'datetime',
+            'cash_collected_at' => 'datetime',
+            'cash_collected_centimes' => 'integer',
         ];
     }
 

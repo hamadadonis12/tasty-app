@@ -481,6 +481,8 @@ export const en = {
   "audit.promotion.ended_on_schedule": "Promotion ended on schedule",
   "audit.auth.invitation.sent": "Invitation sent",
   "audit.auth.password.reset": "Password reset",
+  "delivery.needsHelp": "Driver asked for help",
+  "delivery.helpAsked": "Asked {when}",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -957,4 +959,6 @@ export const fr: Messages = {
   "audit.promotion.ended_on_schedule": "Promotion terminée à l’heure prévue",
   "audit.auth.invitation.sent": "Invitation envoyée",
   "audit.auth.password.reset": "Mot de passe réinitialisé",
+  "delivery.needsHelp": "Livreur demande de l’aide",
+  "delivery.helpAsked": "Demandé {when}",
 };

@@ -80,6 +80,15 @@ final class DriverDeliveryResource
 
             'order' => [
                 'reference' => $order->reference,
+                /*
+                 * What to collect at the door (audit G-109). Zero when the
+                 * customer already paid by mobile money; the driver used to
+                 * be told nothing either way.
+                 */
+                'cash_to_collect_centimes' => self::placedOrder($order)->paymentState() === 'cash_on_delivery'
+                    ? (int) $order->getAttribute('total_centimes')
+                    : 0,
+                'currency' => $order->getAttribute('currency') ?? 'CDF',
                 'items' => $order->items->map(fn ($item): array => [
                     'name' => $item->name,
                     'quantity' => $item->quantity,

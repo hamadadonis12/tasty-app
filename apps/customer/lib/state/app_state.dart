@@ -353,11 +353,13 @@ class AppState extends ChangeNotifier {
 
   /// Change a saved address. Returns false when there is no account to change
   /// it on.
-  Future<bool> updateAddress(String id, {String? label, String? line}) async {
+  Future<bool> updateAddress(String id, {String? label, String? line, double? lat, double? lng}) async {
     final session = _session;
     if (session == null || !session.isAuthenticated) return false;
 
-    final result = await session.updateAddress(id, address: line, label: label);
+    // New coordinates when the customer moved the address (audit CA-02); an
+    // edit used to change the text and keep the old position.
+    final result = await session.updateAddress(id, address: line, label: label, lat: lat, lng: lng);
 
     return result.isSuccess;
   }

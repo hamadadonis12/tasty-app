@@ -966,6 +966,7 @@ class _MenuItemTile extends StatelessWidget {
               builder: (_) => CustomizeOrderScreen(
                 item: item,
                 restaurantName: restaurant.name,
+                restaurant: restaurant,
               ),
             ),
           );

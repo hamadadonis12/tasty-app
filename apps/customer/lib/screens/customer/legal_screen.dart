@@ -20,7 +20,7 @@ class LegalScreen extends StatelessWidget {
           Text('TastyLife · Kinshasa', style: text.titleMedium),
           const SizedBox(height: 4),
           Text(
-            tr('Effective 1 June 2026 · Version 2.4.0'),
+            tr('Effective 2 December 2026 · Version 2026-12'),
             style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
           ),
           const SizedBox(height: TastySpacing.sectionGap),
@@ -45,19 +45,19 @@ class LegalScreen extends StatelessWidget {
   static List<(String, String)> get _sections => [
     (
       tr('Terms of Service'),
-      tr('By using TastyLife you agree to order food and groceries through our marketplace for personal use. Orders are fulfilled by independent restaurants and delivered by independent couriers. Prices include applicable taxes; delivery and service fees are shown before you pay.'),
+      tr('By using TastyLife you agree to order food through our marketplace for personal use. Orders are prepared by independent restaurants and delivered by TastyLife drivers. The price, the delivery fee and the total are shown before you confirm.'),
     ),
     (
       tr('Privacy Policy'),
-      tr('We collect your name, contact details, delivery address and order history to operate the service. Location is used only while an order is active, to match you with nearby restaurants and couriers. We do not sell your personal data. You can request export or deletion of your data from Help & Support at any time.'),
+      tr('We keep your name, phone number, email, saved addresses, orders and points to run the service. Your location is read when you ask the app to find you, to show the restaurants that can deliver to you and to save an address. The microphone is used only for voice search when you tap it, and the camera or photos only when you choose a profile picture; the picture stays on your phone. We do not sell your personal data. In Account you can download everything we hold about you or delete your account at any time.'),
     ),
     (
       tr('Payments & Refunds'),
-      tr('Payments are processed via Orange Money, Airtel Money, card, or cash on delivery. If an order is cancelled before the restaurant accepts it, you are refunded in full to your TastyLife wallet. Quality issues are reviewed case by case within 48 hours.'),
+      tr('Today you pay the driver in cash when your order arrives; the driver is shown the amount to collect. Mobile money (M-Pesa, Orange Money, Airtel Money) will be offered in the app when it is available. If an order is cancelled before it reaches you, you do not pay for it. Problems with an order are reviewed by our support team.'),
     ),
     (
       tr('Courier & Restaurant Conduct'),
-      tr('Couriers and restaurants are bound by our community standards covering hygiene, safety and respectful conduct. Report any concern through the in-app chat or Help & Support and our Kinshasa operations team will follow up.'),
+      tr('Drivers and restaurants follow our standards for hygiene, safety and respectful conduct. Report any concern by phone or email from Help & Support and our Kinshasa operations team will follow up.'),
     ),
   ];
 }

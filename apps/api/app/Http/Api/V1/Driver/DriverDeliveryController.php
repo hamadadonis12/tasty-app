@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Driver;
 
+use App\Application\Audit\AuditLogger;
 use App\Application\Deliveries\DeliveryStateMachine;
 use App\Application\Handover\HandoverService;
 use App\Domain\Deliveries\DeliveryStage;
@@ -101,6 +102,43 @@ final class DriverDeliveryController extends Controller
                 'amount_centimes' => $completed->earning->amount_centimes,
                 'earned_at' => $completed->earning->earned_at->toIso8601String(),
             ],
+        ]);
+    }
+
+    /**
+     * Ask operations for help with this delivery (audit NF-102): the code is
+     * locked, expired, or the customer cannot show it. The driver used to be
+     * left holding the food with no way to reach anyone.
+     */
+    public function help(Request $request, string $delivery): JsonResponse
+    {
+        $validated = $request->validate([
+            'reason' => ['nullable', 'string', 'max:300'],
+        ]);
+
+        $model = $this->findOwn($request, $delivery);
+
+        /** @var DeliveryStage $stage */
+        $stage = $model->getAttribute('stage');
+        if ($stage->isTerminal()) {
+            throw DomainException::of(ErrorCode::InvalidStageTransition);
+        }
+
+        $model->forceFill([
+            'help_requested_at' => now(),
+            'help_reason' => $validated['reason'] ?? null,
+        ])->save();
+
+        app(AuditLogger::class)->record(
+            'delivery.help_requested',
+            subject: $model,
+            actor: $request->user(),
+            reason: $validated['reason'] ?? null,
+        );
+
+        return ApiResponse::data([
+            'help_requested_at' => now()->toIso8601String(),
+            'message' => __('Operations have been told and will contact you.'),
         ]);
     }
 

@@ -10,6 +10,7 @@ use App\Application\Dispatch\OfferAcceptance;
 use App\Application\Handover\HandoverService;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Resources\DriverDeliveryResource;
 use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\Delivery;
@@ -110,6 +111,26 @@ final class HandoverVerificationTest extends TestCase
         $stages = $completed->events()->pluck('to_stage')->all();
         $this->assertContains('handover', $stages);
         $this->assertContains('delivered', $stages);
+    }
+
+    #[Test]
+    public function cash_collected_at_the_door_is_recorded_against_the_driver(): void
+    {
+        // Audit G-109: an unpaid order is cash on delivery.
+        $this->handover->verify($this->delivery, $this->driver, $this->code);
+
+        $order = $this->delivery->order->fresh();
+        $this->assertSame($order->total_centimes, $order->cash_collected_centimes);
+        $this->assertSame($this->driver->id, $order->cash_collected_by_driver_id);
+        $this->assertNotNull($order->cash_collected_at);
+    }
+
+    #[Test]
+    public function the_driver_is_told_how_much_cash_to_collect(): void
+    {
+        $data = DriverDeliveryResource::make($this->delivery->fresh());
+
+        $this->assertSame((int) $this->delivery->order->total_centimes, $data['order']['cash_to_collect_centimes']);
     }
 
     #[Test]

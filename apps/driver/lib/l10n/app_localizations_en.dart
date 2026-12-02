@@ -351,4 +351,33 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get updateRequiredBody => 'This version of TastyLife Driver is no longer supported. Install the latest version from the store to keep working.';
+
+  @override
+  String get callRestaurant => 'Call the restaurant';
+
+  @override
+  String get callCustomer => 'Call the customer';
+
+  @override
+  String get callOperations => 'Call operations';
+
+  @override
+  String get askOperationsForHelp => 'Ask operations for help';
+
+  @override
+  String get helpRequested => 'Operations have been told';
+
+  @override
+  String get handoverStuck => 'Customer cannot show the code?';
+
+  @override
+  String get handoverStuckLocked => 'The code is locked after too many tries. Operations can unlock it.';
+
+  @override
+  String couldNotCall(String number) {
+    return 'This phone cannot place the call. The number is $number.';
+  }
+
+  @override
+  String get cashToCollect => 'Collect in cash';
 }

@@ -18,9 +18,13 @@ import '../../l10n/tr.dart';
 /// shows Plateau mix shawarma (not the Swiss Mushroom Burger). Falls back to
 /// the demo burger when constructed without arguments (gallery mode).
 class CustomizeOrderScreen extends StatefulWidget {
-  const CustomizeOrderScreen({super.key, this.item, this.restaurantName});
+  const CustomizeOrderScreen({super.key, this.item, this.restaurantName, this.restaurant});
   final MenuItem? item;
   final String? restaurantName;
+
+  /// Where the item comes from: one basket holds one restaurant, and a
+  /// closed restaurant cannot be ordered from (audit CA-08).
+  final Restaurant? restaurant;
   @override
   State<CustomizeOrderScreen> createState() => _CustomizeOrderScreenState();
 }
@@ -31,6 +35,50 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
   // hold exactly one index; multi-select groups hold zero or more.
   late final List<Set<int>> _selections;
   int _quantity = 1;
+
+  /// Why this cannot go in the basket right now, or null (audit CA-08):
+  /// sold-out items and closed restaurants used to look orderable until
+  /// Confirm refused them.
+  String? get _blockedReason {
+    if (!_item.available) return tr('Sold out');
+    final r = widget.restaurant;
+    if (r != null && (!r.isOpen || !r.orderable)) return tr('Closed now');
+    return null;
+  }
+
+  /// One restaurant per basket (audit CA-08). Asks before replacing a basket
+  /// from somewhere else; true when the item may be added.
+  Future<bool> _bindCartToRestaurant() async {
+    final r = widget.restaurant;
+    if (r == null) return true;
+
+    final cart = CartController.instance;
+    if (cart.setRestaurant(id: r.id, name: r.name, branchId: r.branchId, assetKey: r.assetKey)) {
+      return true;
+    }
+
+    final replace = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Start a new basket?')),
+        content: Text(tr('Your basket has items from {restaurant}. One order comes from one restaurant.', {
+          'restaurant': cart.restaurantName ?? tr('another restaurant'),
+        })),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Keep my basket'))),
+          FilledButton(
+            key: const Key('replace-basket'),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(tr('Start new basket')),
+          ),
+        ],
+      ),
+    );
+    if (replace != true) return false;
+
+    cart.clear();
+    return cart.setRestaurant(id: r.id, name: r.name, branchId: r.branchId, assetKey: r.assetKey);
+  }
 
   @override
   void initState() {
@@ -364,10 +412,13 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
                           ),
                           IconButton(
                             icon: const Icon(Icons.add),
-                            onPressed: () {
-                              HapticFeedback.selectionClick();
-                              setState(() => _quantity++);
-                            },
+                            // The server's limit per line (NF-094).
+                            onPressed: _quantity < CartController.maxQuantity
+                                ? () {
+                                    HapticFeedback.selectionClick();
+                                    setState(() => _quantity++);
+                                  }
+                                : null,
                           ),
                         ],
                       ),
@@ -375,8 +426,13 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: FilledButton(
-                        onPressed: () {
+                        key: const Key('customize-add'),
+                        onPressed: _blockedReason != null
+                            ? null
+                            : () async {
                           HapticFeedback.mediumImpact();
+                          if (!await _bindCartToRestaurant()) return;
+                          if (!context.mounted) return;
                           CartController.instance.add(
                             CartItem(
                               id: _item.id,
@@ -407,7 +463,8 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
                           children: [
                             Flexible(
                               child: Text(
-                                tr('Add to Cart  ·  {amount}', {'amount': formatFc(total.round())}),
+                                _blockedReason ??
+                                    tr('Add to Cart  ·  {amount}', {'amount': formatFc(total.round())}),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: text.titleSmall?.copyWith(

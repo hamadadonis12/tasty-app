@@ -77,6 +77,9 @@ export type DeliveryEvent = {
  */
 export type Delivery = DeliveryRow & {
   events: DeliveryEvent[];
+  /** The driver asked operations for help (audit NF-102). */
+  help_requested_at?: string | null;
+  help_reason?: string | null;
   handover?: {
     locked: boolean;
     attempts_remaining: number | null;

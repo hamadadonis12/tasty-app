@@ -101,5 +101,14 @@
   "deliveredEarned": "Livrée. Vous avez gagné {amount}.",
   "loadMore": "Voir plus",
   "updateRequiredTitle": "Veuillez mettre à jour l’application",
-  "updateRequiredBody": "Cette version de TastyLife Driver n’est plus prise en charge. Installez la dernière version depuis la boutique pour continuer à travailler."
+  "updateRequiredBody": "Cette version de TastyLife Driver n’est plus prise en charge. Installez la dernière version depuis la boutique pour continuer à travailler.",
+  "callRestaurant": "Appeler le restaurant",
+  "callCustomer": "Appeler le client",
+  "callOperations": "Appeler les opérations",
+  "askOperationsForHelp": "Demander l’aide des opérations",
+  "helpRequested": "Les opérations sont prévenues",
+  "handoverStuck": "Le client ne peut pas montrer le code ?",
+  "handoverStuckLocked": "Le code est bloqué après trop d’essais. Les opérations peuvent le débloquer.",
+  "couldNotCall": "Ce téléphone ne peut pas appeler. Le numéro est {number}.",
+  "cashToCollect": "À encaisser en espèces"
 }

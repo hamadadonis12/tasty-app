@@ -57,6 +57,9 @@ abstract class DriverRepository {
   /// locally; this hands the digits to the server and renders the answer.
   Future<Result<ActiveDelivery>> verifyHandover(String deliveryId, {required String code});
 
+  /// Stuck at the door - tell operations (audit NF-102).
+  Future<Result<String>> requestHelp(String deliveryId, {String? reason});
+
   Future<Result<EarningsSummary>> earnings({String period = 'today'});
 
   /// One page of past deliveries, newest first; [historyPageSize] a page.

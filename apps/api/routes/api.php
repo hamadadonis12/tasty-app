@@ -235,6 +235,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
          */
         Route::post('delivery/{delivery}/handover', [DriverDeliveryController::class, 'handover'])
             ->whereUuid('delivery')->middleware('throttle:handover')->name('delivery.handover');
+        // Stuck at the door: ask operations for help (audit NF-102).
+        Route::post('delivery/{delivery}/help', [DriverDeliveryController::class, 'help'])
+            ->whereUuid('delivery')->middleware('throttle:account-actions')->name('delivery.help');
 
         Route::get('documents', [DriverDocumentController::class, 'index'])->name('documents.index');
         Route::post('documents', [DriverDocumentController::class, 'store'])

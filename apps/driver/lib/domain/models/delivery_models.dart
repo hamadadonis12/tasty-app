@@ -79,6 +79,7 @@ class ActiveDelivery {
     this.dropoff,
     this.dropoffArea,
     this.orderReference,
+    this.cashToCollectCentimes = 0,
   });
 
   final String id;
@@ -107,6 +108,9 @@ class ActiveDelivery {
   final HandoverState handover;
   final List<DeliveryOrderLine> orderLines;
   final String? orderReference;
+
+  /// Cash to take at the door; 0 when the customer already paid (G-109).
+  final int cashToCollectCentimes;
 
   factory ActiveDelivery.fromJson(Map<String, dynamic> json) {
     final pickup = json['pickup'] as Map<String, dynamic>? ?? const {};
@@ -155,6 +159,7 @@ class ActiveDelivery {
           .map((e) => DeliveryOrderLine.fromJson(e as Map<String, dynamic>))
           .toList(),
       orderReference: order['reference'] as String?,
+      cashToCollectCentimes: (order['cash_to_collect_centimes'] as num?)?.toInt() ?? 0,
     );
   }
 }

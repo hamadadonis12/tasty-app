@@ -630,4 +630,34 @@ const frenchStrings = <String, String>{
       'Offres et nouveautés',
   'Not saved. Try again.':
       'Non enregistré. Réessayez.',
+  'Work': 'Travail',
+  'Other': 'Autre',
+  'Sold out':
+      'Épuisé',
+  'Closed now':
+      'Fermé pour le moment',
+  'Start a new basket?':
+      'Commencer un nouveau panier ?',
+  'Your basket has items from {restaurant}. One order comes from one restaurant.':
+      'Votre panier contient des articles de {restaurant}. Une commande vient d’un seul restaurant.',
+  'another restaurant':
+      'un autre restaurant',
+  'Keep my basket':
+      'Garder mon panier',
+  'Start new basket':
+      'Nouveau panier',
+  'We could not read your location. Check that location is on, then try again.':
+      'Impossible de lire votre position. Vérifiez que la localisation est activée, puis réessayez.',
+  'Location found. Type the street or a landmark so the driver can find you.':
+      'Position trouvée. Indiquez la rue ou un point de repère pour que le livreur vous trouve.',
+  'Effective 2 December 2026 · Version 2026-12':
+      'En vigueur le 2 décembre 2026 · Version 2026-12',
+  'By using TastyLife you agree to order food through our marketplace for personal use. Orders are prepared by independent restaurants and delivered by TastyLife drivers. The price, the delivery fee and the total are shown before you confirm.':
+      'En utilisant TastyLife, vous acceptez de commander des repas via notre plateforme pour un usage personnel. Les commandes sont préparées par des restaurants indépendants et livrées par des livreurs TastyLife. Le prix, les frais de livraison et le total sont affichés avant votre confirmation.',
+  'We keep your name, phone number, email, saved addresses, orders and points to run the service. Your location is read when you ask the app to find you, to show the restaurants that can deliver to you and to save an address. The microphone is used only for voice search when you tap it, and the camera or photos only when you choose a profile picture; the picture stays on your phone. We do not sell your personal data. In Account you can download everything we hold about you or delete your account at any time.':
+      'Nous conservons votre nom, numéro de téléphone, email, adresses enregistrées, commandes et points pour faire fonctionner le service. Votre position est lue quand vous demandez à l’application de vous localiser, pour afficher les restaurants qui livrent chez vous et enregistrer une adresse. Le micro sert uniquement à la recherche vocale quand vous l’activez, et l’appareil photo ou les photos uniquement quand vous choisissez une photo de profil ; la photo reste sur votre téléphone. Nous ne vendons pas vos données. Dans Compte, vous pouvez télécharger toutes vos données ou supprimer votre compte à tout moment.',
+  'Today you pay the driver in cash when your order arrives; the driver is shown the amount to collect. Mobile money (M-Pesa, Orange Money, Airtel Money) will be offered in the app when it is available. If an order is cancelled before it reaches you, you do not pay for it. Problems with an order are reviewed by our support team.':
+      'Aujourd’hui, vous payez le livreur en espèces à la livraison ; le montant à encaisser lui est indiqué. Le mobile money (M-Pesa, Orange Money, Airtel Money) sera proposé dans l’application dès qu’il sera disponible. Une commande annulée avant de vous parvenir n’est pas payée. Les problèmes de commande sont examinés par notre équipe support.',
+  'Drivers and restaurants follow our standards for hygiene, safety and respectful conduct. Report any concern by phone or email from Help & Support and our Kinshasa operations team will follow up.':
+      'Les livreurs et les restaurants respectent nos règles d’hygiène, de sécurité et de respect. Signalez tout problème par téléphone ou email depuis Aide et support et notre équipe à Kinshasa assurera le suivi.',
 };
