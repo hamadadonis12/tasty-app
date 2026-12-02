@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import '../../models/restaurant.dart';
 import '../../state/cart_controller.dart';
 import 'restaurant_detail_screen.dart';
+import '../../widgets/listenable_selector.dart';
 import '../../l10n/tr.dart';
 
 /// Lightweight "all restaurants in category X" screen. Used by the home
@@ -158,13 +159,12 @@ class _RestaurantTile extends StatelessWidget {
                       Positioned(
                         top: 4,
                         right: 4,
-                        child: ListenableBuilder(
+                        child: ListenableSelector<bool>(
                           listenable: CartController.instance,
-                          builder: (ctx, _) {
+                          // Only this heart rebuilds, and only when it flips (audit CA-39).
+                          select: () => CartController.instance.isFavorite(restaurant.id),
+                          builder: (ctx, fav, _) {
                             // Identity is the stable id, not the display name.
-                            final fav = CartController.instance.isFavorite(
-                              restaurant.id,
-                            );
                             return Material(
                               color: Colors.black.withValues(alpha: 0.45),
                               shape: const CircleBorder(),

@@ -49,9 +49,10 @@ class CatalogueAssembler {
       // read as US dollars in a franc market.
       priceLevel: '',
 
-      // The backend's estimate when it gave one; the delivery fee is quoted
-      // at checkout and deliberately not guessed here.
-      etaMinutes: source.etaMinutes ?? local?.etaMinutes ?? 0,
+      // The backend's estimate, or none (audit N-08): the bundled catalogue's
+      // minutes were made up. The delivery fee is quoted at checkout and
+      // deliberately not guessed here either.
+      etaMinutes: source.etaMinutes ?? 0,
       deliveryFee: 0,
 
       menu: menu == null ? const [] : items(menu, assetKey),
@@ -80,7 +81,9 @@ class CatalogueAssembler {
       id: item.id,
       assetKey: item.assetKey,
       name: item.name,
-      description: item.description ?? local?.description ?? '',
+      // The restaurant's own words only (audit N-08). The bundled catalogue's
+      // descriptions were written for a demo, not by the kitchen.
+      description: item.description ?? '',
       priceCentimes: item.priceCentimes,
       // Shown while browsing; the server prices the order.
       price: item.priceCentimes / 100,
@@ -93,8 +96,8 @@ class CatalogueAssembler {
       available: item.available,
       availabilityNote: item.available ? null : _availabilityNote(item),
       category: categoryName,
-      badge: local?.badge,
-      featured: local?.featured ?? false,
+      // No badge: "#1 THIS MONTH" and "HOUSE FAVOURITE" were claims about
+      // sales nobody had measured (audit N-08).
       modifiers: item.modifierGroups.map(_group).toList(growable: false),
     );
   }

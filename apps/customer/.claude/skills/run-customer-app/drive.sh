@@ -10,7 +10,6 @@
 #   stop        stop the background server
 #   screenshot  build (if needed) → serve → headless Chrome PNG → stop
 #   dev         flutter run -d chrome (PRODUCTION onboarding flow → home)
-#   gallery     flutter run -d chrome -t lib/gallery_app.dart (browse all screens)
 #   doctor      flutter doctor + tool probes (Chrome, Python)
 #
 # The script CDs up to apps/customer/ regardless of caller cwd. Output paths
@@ -161,10 +160,6 @@ cmd_dev() {
   "$(flutter_bin)" run -d chrome --web-port "$PORT"
 }
 
-cmd_gallery() {
-  "$(flutter_bin)" run -d chrome --web-port "$PORT" -t lib/gallery_app.dart
-}
-
 cmd_doctor() {
   echo "--- flutter ---"
   "$(flutter_bin)" --version | head -2
@@ -180,7 +175,7 @@ cmd_doctor() {
 cmd="${1:-help}"
 shift || true
 case "$cmd" in
-  setup|analyze|test|build|serve|stop|screenshot|dev|gallery|doctor)
+  setup|analyze|test|build|serve|stop|screenshot|dev|doctor)
     "cmd_$cmd" "$@"
     ;;
   help|*)

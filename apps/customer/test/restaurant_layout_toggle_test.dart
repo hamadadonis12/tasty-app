@@ -16,7 +16,7 @@ void main() {
 
   setUp(() {
     installFakeNetworkImages();
-    AppState.instance.resetDemo();
+    AppState.instance.setRestaurantLayout(RestaurantListLayout.list);
   });
 
   Finder badgeFor(String id) => find.byWidgetPredicate(
@@ -33,7 +33,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
-      const MaterialApp(home: ImmersiveHomeScreen(hideBottomNav: true)),
+      const MaterialApp(home: ImmersiveHomeScreen()),
     );
     await tester.pump();
 
@@ -53,15 +53,12 @@ void main() {
     }
   }
 
-  test('the list layout is the default and Reset demo restores it', () {
+  test('the layout follows the customer\'s choice', () {
     final s = AppState.instance;
     expect(s.restaurantLayout, RestaurantListLayout.list);
 
     s.setRestaurantLayout(RestaurantListLayout.card);
     expect(s.restaurantLayout, RestaurantListLayout.card);
-
-    s.resetDemo();
-    expect(s.restaurantLayout, RestaurantListLayout.list);
   });
 
   testWidgets('the toggle offers both views, with the active one marked', (
