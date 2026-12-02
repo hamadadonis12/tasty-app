@@ -54,6 +54,7 @@ final class BranchController extends Controller
          */
         if (! $this->user($request)->hasPermissionTo(Permission::OwnerReportView->value)) {
             $data['revenue_today_centimes'] = null;
+            $data['revenue_today_by_currency'] = null;
         }
 
         return ApiResponse::data($data);

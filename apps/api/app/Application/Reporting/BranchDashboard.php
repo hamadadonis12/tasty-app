@@ -51,7 +51,15 @@ final class BranchDashboard
                 ->selectRaw('status, count(*) as total')
                 ->groupBy('status')
                 ->pluck('total', 'status'),
-            'revenue_today_centimes' => (int) (clone $delivered)->sum('total_centimes'),
+            // Francs only; other currencies are listed apart (audit NF-127).
+            'revenue_today_centimes' => (int) (clone $delivered)->where(fn ($q) => $q->where('currency', 'CDF')->orWhereNull('currency'))->sum('total_centimes'),
+            'revenue_today_by_currency' => (clone $delivered)
+                ->selectRaw("coalesce(currency, 'CDF') as cur, coalesce(sum(total_centimes), 0) as revenue")
+                ->groupBy('cur')
+                ->toBase()
+                ->pluck('revenue', 'cur')
+                ->map(fn ($v): int => (int) $v)
+                ->all(),
             'delivered_today' => (clone $delivered)->count(),
             'cancelled_today' => Order::whereIn('branch_id', $branchIds)
                 ->where('status', OrderStatus::Cancelled)

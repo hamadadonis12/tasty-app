@@ -240,7 +240,7 @@ final class ConcurrentOrderCreationOverHttpTest extends TestCase
                 // proof the two overlapped, even though the second never
                 // reached the database.
                 CURLOPT_HEADERFUNCTION => function ($h, string $line) use (&$waited, $index): int {
-                    if (stripos($line, 'Idempotent-Waited: true') === 0) {
+                    if (stripos($line, 'Idempotent-Waited: true') === 0 || stripos($line, 'Idempotent-In-Flight: true') === 0) {
                         $waited[$index] = true;
                     }
 

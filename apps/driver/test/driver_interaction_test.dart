@@ -220,18 +220,35 @@ void main() {
       final session = buildSession(repository);
       await session.restore();
 
+      // A Scaffold, as in the app: the sheet opens over a screen, which is
+      // where the "you earned" message appears afterwards (NF-113).
       await mount(
         tester,
-        Material(child: HandoverSheet(session: session)),
+        Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              key: const Key('open-handover'),
+              onPressed: () => showModalBottomSheet<void>(
+                context: context,
+                isScrollControlled: true,
+                builder: (_) => HandoverSheet(session: session),
+              ),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
         session: session,
       );
+      await tester.tap(find.byKey(const Key('open-handover')));
       await tester.pumpAndSettle();
 
       await tester.enterText(find.byKey(const Key('handover-code-field')), '4821');
       await tester.tap(find.byKey(const Key('handover-submit')));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
 
       expect(repository.submittedCodes, ['4821']);
+      expect(find.byKey(const Key('handover-earned')), findsOneWidget);
     });
 
     testWidgets('a wrong code clears the field for the next attempt', (tester) async {

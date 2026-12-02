@@ -171,7 +171,14 @@ final class EnforcesIdempotency
          * caller actually asked for this time.
          */
         if ($record->request_hash !== $hash) {
-            return ApiResponse::error(ErrorCode::IdempotencyKeyReused);
+            $refused = ApiResponse::error(ErrorCode::IdempotencyKeyReused);
+
+            // Says the other request was still running when this one came.
+            if ($record->completed_at === null) {
+                $refused->headers->set('Idempotent-In-Flight', 'true');
+            }
+
+            return $refused;
         }
 
         if ($record->completed_at !== null) {

@@ -651,6 +651,36 @@ final class OwnerEndpointTest extends TestCase
     }
 
     #[Test]
+    public function francs_and_dollars_are_never_added_together(): void
+    {
+        // Audit NF-127.
+        Order::factory()->create([
+            'branch_id' => $this->gombe->id, 'status' => OrderStatus::Delivered,
+            'delivered_at' => now(), 'total_centimes' => 1100000, 'currency' => 'CDF',
+        ]);
+        Order::factory()->create([
+            'branch_id' => $this->gombe->id, 'status' => OrderStatus::Delivered,
+            'delivered_at' => now(), 'total_centimes' => 2500, 'currency' => 'USD',
+        ]);
+        Order::factory()->create([
+            'branch_id' => $this->gombe->id, 'status' => OrderStatus::Cancelled,
+            'cancelled_at' => now(), 'total_centimes' => 999999, 'currency' => 'CDF',
+        ]);
+
+        $report = $this->asOwner()->getJson("/api/v1/owner/branches/{$this->gombe->public_id}/reports")->assertOk();
+
+        $this->assertSame(1100000, $report->json('data.revenue_centimes'));
+        $this->assertSame(['CDF' => 1100000, 'USD' => 2500], $report->json('data.revenue_by_currency'));
+        $this->assertSame(1100000, $report->json('data.average_order_centimes'));
+        // A cancelled order is not revenue on the per-branch line either.
+        $this->assertSame(1100000, $report->json('data.by_branch.0.revenue_centimes'));
+
+        $dashboard = $this->asOwner()->getJson("/api/v1/owner/branches/{$this->gombe->public_id}/dashboard")->assertOk();
+        $this->assertSame(1100000, $dashboard->json('data.revenue_today_centimes'));
+        $this->assertSame(2500, $dashboard->json('data.revenue_today_by_currency.USD'));
+    }
+
+    #[Test]
     public function an_empty_reporting_period_does_not_divide_by_zero(): void
     {
         $report = $this->asOwner()->getJson(
