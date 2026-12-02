@@ -12,8 +12,8 @@ dependencies:
     sdk: flutter
   # Firebase is configured from --dart-define values (see README), so no
   # google-services.json or GoogleService-Info.plist is committed or required.
-  firebase_core: ">=4.0.0 <6.0.0"
-  firebase_messaging: ">=16.0.0 <18.0.0"
+  firebase_core: ">=5.1.0 <6.0.0"
+  firebase_messaging: ">=17.1.0 <18.0.0"
   # Model, OS version, and whether the phone is a Huawei.
   device_info_plus: ">=12.0.0 <14.0.0"
 

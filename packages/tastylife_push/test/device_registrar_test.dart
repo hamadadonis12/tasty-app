@@ -14,10 +14,10 @@ class _FixedInfo implements DeviceInfoReader {
 }
 
 class _FakePush implements PushProvider {
-  _FakePush({this.service = 'fcm', this.currentToken = 'token-1', this.allow = true});
+  _FakePush({this.currentToken = 'token-1', this.allow = true});
 
   @override
-  final String? service;
+  String? get service => 'fcm';
   String? currentToken;
   final bool allow;
   int permissionRequests = 0;

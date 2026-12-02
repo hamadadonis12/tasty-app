@@ -125,16 +125,21 @@ class FirebasePushProvider implements PushProvider {
           await Future<void>.delayed(const Duration(seconds: 1));
         }
       }
-      final token = await _messaging.getToken();
-      return token == null || token.isEmpty ? null : token;
+      // The token arrives on onRegistered once registration completes;
+      // listen first so it cannot be missed.
+      final registered = _messaging.onRegistered.first;
+      await _messaging.register();
+      final token = await registered.timeout(const Duration(seconds: 15));
+      return token.isEmpty ? null : token;
     } catch (e) {
       debugPrint('Firebase token unavailable: $e');
       return null;
     }
   }
 
+  /// Firebase reports each registration, including a replaced token.
   @override
-  Stream<String> get tokenRefreshes => _messaging.onTokenRefresh;
+  Stream<String> get tokenRefreshes => _messaging.onRegistered;
 
   @override
   Stream<PushNotice> get notices => FirebaseMessaging.onMessage.map(_notice);

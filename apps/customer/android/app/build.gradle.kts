@@ -60,7 +60,8 @@ android {
      * Without that file a release build falls back to the debug key so
      * `flutter run --release` still works on a laptop, and says so.
      */
-    val keyProperties = java.util.Properties()
+    // `java` inside android {} is the Java extension, not the package.
+    val keyProperties = Properties()
     val keyFile = rootProject.file("key.properties")
     if (keyFile.exists()) {
         keyFile.inputStream().use { keyProperties.load(it) }
