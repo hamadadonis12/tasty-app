@@ -157,5 +157,20 @@
   "smsCode": "Code reçu par SMS",
   "newPassword": "Nouveau mot de passe",
   "setNewPassword": "Enregistrer le mot de passe",
-  "passwordResetDone": "Votre mot de passe est enregistré. Connectez-vous avec maintenant."
+  "passwordResetDone": "Votre mot de passe est enregistré. Connectez-vous avec maintenant.",
+  "twoStepCodeNeeded": "Saisissez le code de votre application d’authentification.",
+  "twoStepTitle": "Connexion en deux étapes",
+  "twoStepCodeLabel": "Code de l’application, ou code de secours",
+  "twoStepEnterCode": "Saisissez le code",
+  "twoStepConfirm": "Confirmer",
+  "twoStepStartAgain": "Revenir au téléphone et au mot de passe",
+  "pendingActionRefused": "Non envoyé : {message}",
+  "pendingTitle": "En attente de réseau",
+  "pendingExplain": "Enregistré sur ce téléphone. Envoyé automatiquement, dans cet ordre, dès qu’il y a du réseau. La livraison n’est pas mise à jour avant.",
+  "pendingSending": "Envoi…",
+  "pendingSendNow": "Réessayer maintenant",
+  "pendingHandover": "Code du client",
+  "pendingHelp": "Demande d’aide",
+  "pendingStage": "Étape suivante",
+  "handoverCodeSaved": "Pas de réseau. Le code est enregistré et sera envoyé dès qu’il y aura du réseau. La livraison n’est pas encore confirmée."
 }
