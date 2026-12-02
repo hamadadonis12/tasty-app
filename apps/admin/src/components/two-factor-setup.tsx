@@ -40,6 +40,12 @@ export function TwoFactorSetup() {
     return (
       <form action={start} className="space-y-3">
         <p className="text-sm text-black/70">{t("security.intro")}</p>
+        <div>
+          <label htmlFor="tf-password" className="block text-sm font-medium">
+            {t("security.passwordToStart")}
+          </label>
+          <input id="tf-password" name="password" type="password" autoComplete="current-password" required className={input} />
+        </div>
         {started.error && <ErrorPanel title={t("security.failed")} detail={started.error} />}
         <button type="submit" disabled={starting} className={primary}>
           {t("security.turnOn")}

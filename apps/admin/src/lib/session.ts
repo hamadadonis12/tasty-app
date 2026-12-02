@@ -1,5 +1,7 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
+
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -35,7 +37,9 @@ export async function signIn(_state: SignInState, formData: FormData): Promise<S
       "/auth/login",
       {
         method: "POST",
-        body: { identifier, password, device_name: "admin-console" },
+        // One name per sign-in, so signing in on a second browser does not
+        // end the first session (audit AP-04).
+        body: { identifier, password, device_name: `admin-console:${randomUUID()}` },
         token: "",
       },
     );

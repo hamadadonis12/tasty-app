@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Api\V1\Admin\AccountController as AdminAccountController;
 use App\Http\Api\V1\Admin\AuditController as AdminAuditController;
 use App\Http\Api\V1\Admin\DashboardController as AdminDashboardController;
 use App\Http\Api\V1\Admin\DeliveryController as AdminDeliveryController;
@@ -394,6 +395,23 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::post('restaurants/{restaurant}/status', [AdminRestaurantController::class, 'changeStatus'])
             ->whereUuid('restaurant')->middleware('idempotency')->name('restaurants.status');
         Route::post('owners', [AdminRestaurantController::class, 'storeOwner'])->name('owners.store');
+
+        // Stopping an account and managing administrators (audit NF-006).
+        Route::get('accounts', [AdminAccountController::class, 'index'])->name('accounts.index');
+        Route::middleware('throttle:account-actions')->group(function (): void {
+            Route::post('accounts/{user}/suspend', [AdminAccountController::class, 'suspend'])
+                ->whereUuid('user')->name('accounts.suspend');
+            Route::post('accounts/{user}/reinstate', [AdminAccountController::class, 'reinstate'])
+                ->whereUuid('user')->name('accounts.reinstate');
+            Route::post('accounts/{user}/sign-out-everywhere', [AdminAccountController::class, 'signOutEverywhere'])
+                ->whereUuid('user')->name('accounts.sign-out-everywhere');
+            Route::post('accounts/{user}/two-factor/reset', [AdminAccountController::class, 'resetTwoFactor'])
+                ->whereUuid('user')->name('accounts.two-factor.reset');
+            Route::post('administrators', [AdminAccountController::class, 'storeAdministrator'])
+                ->name('administrators.store');
+            Route::delete('administrators/{user}', [AdminAccountController::class, 'removeAdministrator'])
+                ->whereUuid('user')->name('administrators.destroy');
+        });
 
         Route::get('drivers', [AdminDriverController::class, 'index'])->name('drivers.index');
         Route::get('drivers/{driver}', [AdminDriverController::class, 'show'])

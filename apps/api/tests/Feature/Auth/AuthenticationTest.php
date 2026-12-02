@@ -240,4 +240,30 @@ final class AuthenticationTest extends TestCase
         $this->postJson('/api/v1/auth/login', ['identifier' => ['a', 'b'], 'password' => 'x'])
             ->assertStatus(422);
     }
+
+    #[Test]
+    public function signing_in_on_a_second_browser_does_not_end_the_first(): void
+    {
+        $owner = User::factory()->owner()->create(['email' => 'two-browsers@burgerlab.test']);
+        $sign = fn (string $device) => $this->postJson('/api/v1/auth/login', [
+            'identifier' => 'two-browsers@burgerlab.test', 'password' => 'password', 'device_name' => $device,
+        ])->assertOk()->json('data.token');
+
+        // Audits OP-03 / AP-04: the portals now name each sign-in.
+        $first = $sign('owner-portal:aaaa');
+        $this->travel(61)->seconds();
+        $second = $sign('owner-portal:bbbb');
+
+        $this->assertNotSame($first, $second);
+        $this->assertSame(2, $owner->tokens()->count());
+
+        // Sign-ins cannot pile up working credentials: the newest ten stay.
+        foreach (range(1, 12) as $n) {
+            $this->travel(61)->seconds(); // past the per-minute sign-in limit
+            $sign("owner-portal:{$n}");
+        }
+
+        $this->assertSame(10, $owner->tokens()->count());
+        $this->assertSame(0, $owner->tokens()->where('name', 'owner-portal:aaaa')->count());
+    }
 }

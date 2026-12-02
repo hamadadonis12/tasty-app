@@ -1,5 +1,7 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
+
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -32,7 +34,9 @@ export async function signIn(
   try {
     const result = await api<{ token: string; user: { name: string } }>("/auth/login", {
       method: "POST",
-      body: { identifier, password, device_name: "owner-portal" },
+      // One name per sign-in, so signing in on a second browser does not
+      // end the first session (audit OP-03).
+      body: { identifier, password, device_name: `owner-portal:${randomUUID()}` },
       token: "",
     });
 

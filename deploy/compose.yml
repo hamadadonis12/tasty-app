@@ -40,7 +40,10 @@ x-api-env: &api-env
   FILESYSTEM_DISK: public
   MENU_IMAGE_DISK: public
   H3_LIBRARY_PATH: /usr/local/lib/libh3.so
-  TRUSTED_PROXIES: "*"
+  # Caddy and the two portals, on the private Docker network - never "*",
+  # which let any client choose the address rate limits and the audit log
+  # see (audit N-11). The portals forward the visitor's address (G-162).
+  TRUSTED_PROXIES: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
   OWNER_PORTAL_URL: https://${RESTAURANT_HOST}
   ADMIN_PORTAL_URL: https://${ADMIN_HOST}
   FRONTEND_OWNER_URL: https://${RESTAURANT_HOST}

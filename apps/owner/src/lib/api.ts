@@ -1,4 +1,4 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 
 import { ApiError, type ApiErrorCode } from "./errors";
 import { getLocale } from "./i18n/server";
@@ -29,6 +29,27 @@ export const BRANCH_COOKIE = "tastylife_owner_branch";
 
 export { ApiError, type ApiErrorCode } from "./errors";
 export { ago, money, shortDateTime, shortTime } from "./format";
+
+/**
+ * The person's address, passed on to the API (audits G-162, AP-16).
+ *
+ * The API is called from this server, so without this every sign-in came
+ * from the portal's own address: twenty wrong passwords a minute from anyone
+ * locked every user out, and the audit log's "From" was always the portal.
+ * Caddy sets X-Forwarded-For to the visitor's address; the API trusts it
+ * only from the private network the portal runs on.
+ */
+async function forwardedFor(): Promise<Record<string, string>> {
+  try {
+    const incoming = await headers();
+    const first = (incoming.get("x-forwarded-for") ?? incoming.get("x-real-ip") ?? "").split(",")[0]?.trim() ?? "";
+
+    return /^[0-9a-fA-F:.]{3,45}$/.test(first) ? { "X-Forwarded-For": first } : {};
+  } catch {
+    // Outside a request (build time): nobody to forward.
+    return {};
+  }
+}
 
 export async function sessionToken(): Promise<string | undefined> {
   const store = await cookies();
@@ -63,6 +84,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
       method: options.method ?? "GET",
       headers: {
         Accept: "application/json",
+        ...(await forwardedFor()),
         // The API answers in this language, so its messages match the page.
         "Accept-Language": await getLocale(),
         "Content-Type": "application/json",
@@ -119,6 +141,7 @@ export async function apiPage<T>(
     method: options.method ?? "GET",
     headers: {
       Accept: "application/json",
+      ...(await forwardedFor()),
       "Accept-Language": await getLocale(),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },

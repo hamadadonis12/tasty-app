@@ -17,10 +17,18 @@ final class TwoFactorController extends Controller
 {
     public function __construct(private readonly TwoFactor $twoFactor) {}
 
-    /** Step one: a secret to add to the authenticator app. */
+    /**
+     * Step one: a secret to add to the authenticator app.
+     *
+     * The current password is required (audit NF-005): a stolen token or a
+     * leaked invitation link could otherwise attach its holder's own
+     * authenticator and lock the real person out.
+     */
     public function store(Request $request): JsonResponse
     {
-        return ApiResponse::data($this->twoFactor->begin($request->user()), status: 201);
+        $validated = $request->validate(['password' => ['required', 'string', 'max:200']]);
+
+        return ApiResponse::data($this->twoFactor->begin($request->user(), $validated['password']), status: 201);
     }
 
     /** Step two: a code from the app proves it was added. */

@@ -5449,7 +5449,10 @@
                                                                                             "type": "string"
                                                                                         },
                                                                                         "address": {
-                                                                                            "type": "string"
+                                                                                            "type": [
+                                                                                                "string",
+                                                                                                "null"
+                                                                                            ]
                                                                                         },
                                                                                         "instructions": {
                                                                                             "type": [
@@ -5457,11 +5460,23 @@
                                                                                                 "null"
                                                                                             ]
                                                                                         },
+                                                                                        "landmark": {
+                                                                                            "type": [
+                                                                                                "string",
+                                                                                                "null"
+                                                                                            ]
+                                                                                        },
                                                                                         "lat": {
-                                                                                            "type": "number"
+                                                                                            "type": [
+                                                                                                "number",
+                                                                                                "null"
+                                                                                            ]
                                                                                         },
                                                                                         "lng": {
-                                                                                            "type": "number"
+                                                                                            "type": [
+                                                                                                "number",
+                                                                                                "null"
+                                                                                            ]
                                                                                         },
                                                                                         "phone": {
                                                                                             "type": [
@@ -5510,6 +5525,7 @@
                                                                                         "name",
                                                                                         "address",
                                                                                         "instructions",
+                                                                                        "landmark",
                                                                                         "lat",
                                                                                         "lng",
                                                                                         "phone",
@@ -5885,7 +5901,10 @@
                                                                                     "type": "string"
                                                                                 },
                                                                                 "address": {
-                                                                                    "type": "string"
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
                                                                                 },
                                                                                 "instructions": {
                                                                                     "type": [
@@ -5893,11 +5912,23 @@
                                                                                         "null"
                                                                                     ]
                                                                                 },
+                                                                                "landmark": {
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
+                                                                                },
                                                                                 "lat": {
-                                                                                    "type": "number"
+                                                                                    "type": [
+                                                                                        "number",
+                                                                                        "null"
+                                                                                    ]
                                                                                 },
                                                                                 "lng": {
-                                                                                    "type": "number"
+                                                                                    "type": [
+                                                                                        "number",
+                                                                                        "null"
+                                                                                    ]
                                                                                 },
                                                                                 "phone": {
                                                                                     "type": [
@@ -5946,6 +5977,7 @@
                                                                                 "name",
                                                                                 "address",
                                                                                 "instructions",
+                                                                                "landmark",
                                                                                 "lat",
                                                                                 "lng",
                                                                                 "phone",
@@ -6255,7 +6287,10 @@
                                                                                             "type": "string"
                                                                                         },
                                                                                         "address": {
-                                                                                            "type": "string"
+                                                                                            "type": [
+                                                                                                "string",
+                                                                                                "null"
+                                                                                            ]
                                                                                         },
                                                                                         "instructions": {
                                                                                             "type": [
@@ -6263,11 +6298,23 @@
                                                                                                 "null"
                                                                                             ]
                                                                                         },
+                                                                                        "landmark": {
+                                                                                            "type": [
+                                                                                                "string",
+                                                                                                "null"
+                                                                                            ]
+                                                                                        },
                                                                                         "lat": {
-                                                                                            "type": "number"
+                                                                                            "type": [
+                                                                                                "number",
+                                                                                                "null"
+                                                                                            ]
                                                                                         },
                                                                                         "lng": {
-                                                                                            "type": "number"
+                                                                                            "type": [
+                                                                                                "number",
+                                                                                                "null"
+                                                                                            ]
                                                                                         },
                                                                                         "phone": {
                                                                                             "type": [
@@ -6316,6 +6363,7 @@
                                                                                         "name",
                                                                                         "address",
                                                                                         "instructions",
+                                                                                        "landmark",
                                                                                         "lat",
                                                                                         "lng",
                                                                                         "phone",
@@ -7512,7 +7560,10 @@
                                                                                     "type": "string"
                                                                                 },
                                                                                 "address": {
-                                                                                    "type": "string"
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
                                                                                 },
                                                                                 "instructions": {
                                                                                     "type": [
@@ -7520,11 +7571,23 @@
                                                                                         "null"
                                                                                     ]
                                                                                 },
+                                                                                "landmark": {
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
+                                                                                },
                                                                                 "lat": {
-                                                                                    "type": "number"
+                                                                                    "type": [
+                                                                                        "number",
+                                                                                        "null"
+                                                                                    ]
                                                                                 },
                                                                                 "lng": {
-                                                                                    "type": "number"
+                                                                                    "type": [
+                                                                                        "number",
+                                                                                        "null"
+                                                                                    ]
                                                                                 },
                                                                                 "phone": {
                                                                                     "type": [
@@ -7573,6 +7636,7 @@
                                                                                 "name",
                                                                                 "address",
                                                                                 "instructions",
+                                                                                "landmark",
                                                                                 "lat",
                                                                                 "lng",
                                                                                 "phone",
@@ -13640,91 +13704,12 @@
                     }
                 ],
                 "responses": {
-                    "201": {
+                    "200": {
                         "description": "",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "anyOf": [
-                                        {
-                                            "type": "object",
-                                            "properties": {
-                                                "data": {
-                                                    "anyOf": [
-                                                        {
-                                                            "type": "string"
-                                                        },
-                                                        {
-                                                            "type": "object",
-                                                            "properties": {
-                                                                "delivery_id": {
-                                                                    "type": "string"
-                                                                },
-                                                                "stage": {
-                                                                    "type": "string"
-                                                                },
-                                                                "stage_label": {
-                                                                    "type": "string",
-                                                                    "enum": [
-                                                                        "Hors ligne",
-                                                                        "En attente d\u2019une commande",
-                                                                        "Nouvelle commande propos\u00e9e",
-                                                                        "Commande attribu\u00e9e",
-                                                                        "En route vers le restaurant",
-                                                                        "Au restaurant",
-                                                                        "Commande r\u00e9cup\u00e9r\u00e9e",
-                                                                        "En route vers le client",
-                                                                        "Chez le client",
-                                                                        "Remise en cours de confirmation",
-                                                                        "Livr\u00e9e",
-                                                                        "Annul\u00e9e",
-                                                                        "R\u00e9attribu\u00e9e"
-                                                                    ]
-                                                                },
-                                                                "offers": {
-                                                                    "type": "integer",
-                                                                    "minimum": 0
-                                                                }
-                                                            },
-                                                            "required": [
-                                                                "delivery_id",
-                                                                "stage",
-                                                                "stage_label",
-                                                                "offers"
-                                                            ]
-                                                        }
-                                                    ]
-                                                },
-                                                "meta": {
-                                                    "type": "array",
-                                                    "items": {}
-                                                }
-                                            },
-                                            "required": [
-                                                "data",
-                                                "meta"
-                                            ]
-                                        },
-                                        {
-                                            "type": "object",
-                                            "properties": {
-                                                "data": {
-                                                    "type": "object",
-                                                    "additionalProperties": {
-                                                        "type": "string"
-                                                    }
-                                                },
-                                                "meta": {
-                                                    "type": "array",
-                                                    "items": {}
-                                                }
-                                            },
-                                            "required": [
-                                                "data",
-                                                "meta"
-                                            ]
-                                        }
-                                    ]
+                                    "type": "string"
                                 }
                             }
                         }

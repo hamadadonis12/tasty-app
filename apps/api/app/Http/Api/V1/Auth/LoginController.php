@@ -49,7 +49,7 @@ final class LoginController extends Controller
         // timing and content cannot be used to enumerate who has an account.
         // An unknown account still pays for one hash check: skipping it made
         // "no such account" answer measurably faster (audit G-144).
-        $matches = Hash::check($credentials['password'], $user->password ?? self::dummyHash());
+        $matches = Hash::check($credentials['password'], $user === null ? self::dummyHash() : (string) $user->getAuthPassword());
 
         if (! $user || ! $matches) {
             if ($user) {
@@ -110,6 +110,15 @@ final class LoginController extends Controller
             // previous one so a lost handset cannot keep a working credential.
             $user->tokens()->where('name', $deviceName)->delete();
             $payload['token'] = $user->createToken($deviceName)->plainTextToken;
+
+            /*
+             * The portals name each browser sign-in separately, so a second
+             * browser no longer signs the first one out (audits OP-03,
+             * AP-04). The newest few stay live; older ones are retired so
+             * sign-ins cannot pile up working credentials.
+             */
+            $keep = $user->tokens()->orderByDesc('id')->limit(self::LIVE_TOKENS_PER_ACCOUNT)->pluck('id');
+            $user->tokens()->whereNotIn('id', $keep)->delete();
         } elseif ($request->hasSession()) {
             auth('web')->login($user, remember: false);
             // Rotate the id so a session fixed before sign-in cannot be reused.
@@ -165,6 +174,8 @@ final class LoginController extends Controller
                 && $user->hasRole(Role::TastyLifeAdmin->value),
         ];
     }
+
+    private const LIVE_TOKENS_PER_ACCOUNT = 10;
 
     /** A real hash of a random value, made once per process. */
     private static function dummyHash(): string
