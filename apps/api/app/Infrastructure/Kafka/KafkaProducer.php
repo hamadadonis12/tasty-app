@@ -11,9 +11,13 @@ use FFI\CData;
  *
  * Idempotent with acknowledgement from every in-sync replica, so a message
  * reported sent is stored, and a retry inside the library never duplicates
- * it. send() returns only when each message is confirmed, and throws if any
- * was refused or the cluster could not be reached in time; the queued job
- * that called it then retries.
+ * it. Messages sharing a key keep their order (the library never reorders
+ * within a partition when idempotence is on).
+ *
+ * publish() reports per message which were stored and which were not, so the
+ * outbox relay can retry exactly the ones that failed. send() is the
+ * all-or-nothing form the push job uses: it throws if any message was refused
+ * or the cluster could not be reached in time, and the queued job retries.
  */
 final class KafkaProducer
 {
@@ -21,8 +25,19 @@ final class KafkaProducer
 
     private ?CData $queue = null;
 
-    /** @var array<string, CData> */
-    private array $topics = [];
+    /**
+     * The numbers carried with messages still waiting for a report, by
+     * number. Kept here rather than per call, so a report that arrives after
+     * a call gave up waiting never reads freed memory.
+     *
+     * @var array<int, CData>
+     */
+    private array $cells = [];
+
+    private int $sequence = 0;
+
+    /** @var array<int, int> message number => position in the current call */
+    private array $positions = [];
 
     /**
      * @param  list<string>  $brokers
@@ -35,45 +50,75 @@ final class KafkaProducer
     ) {}
 
     /**
-     * @param  list<array{key: string, value: string}>  $messages
+     * @param  list<array{key: string, value: string, headers?: array<string, string>}>  $messages
      *
      * @throws KafkaException
      */
     public function send(string $topic, array $messages): void
     {
+        $failures = $this->publish(array_map(
+            fn (array $m): KafkaMessage => new KafkaMessage($topic, $m['key'], $m['value'], $m['headers'] ?? []),
+            $messages,
+        ));
+
+        if ($failures !== []) {
+            throw new KafkaException("Kafka did not store messages for {$topic}: ".implode('; ', array_unique($failures)));
+        }
+    }
+
+    /**
+     * Writes the messages and waits for the cluster's answer on each.
+     *
+     * @param  list<KafkaMessage>  $messages
+     * @return array<int, string> the reason for each message (by position)
+     *                            that was not stored; empty when all were
+     *
+     * @throws KafkaException when the client cannot be created or stops
+     */
+    public function publish(array $messages): array
+    {
         if ($messages === []) {
-            return;
+            return [];
         }
 
         $lib = Librdkafka::load($this->libraryPath);
         $client = $this->client($lib);
-        $handle = $this->topics[$topic] ??= $lib->rd_kafka_topic_new($client, $topic, null)
-            ?? throw new KafkaException("Kafka topic handle for {$topic} could not be created.");
 
-        foreach ($messages as $message) {
+        $failures = [];
+        $waiting = 0;
+        $this->positions = [];
+
+        foreach ($messages as $index => $message) {
             $deadline = microtime(true) + $this->timeoutMs / 1000;
+            $number = ++$this->sequence;
+            $cell = $lib->opaque($number);
 
-            while ($lib->rd_kafka_produce(
-                $handle,
-                Librdkafka::PARTITION_UNASSIGNED,
-                Librdkafka::MSG_F_COPY,
-                $message['value'],
-                strlen($message['value']),
-                $message['key'],
-                strlen($message['key']),
-                null,
-            ) === -1) {
-                $error = $lib->rd_kafka_last_error();
+            while (true) {
+                [$error, $reason] = $lib->produce($client, $message->topic, $message->key, $message->value, $message->headers, $cell);
+
+                if ($error === 0) {
+                    $this->cells[$number] = $cell;
+                    $this->positions[$number] = $index;
+                    $waiting++;
+                    break;
+                }
 
                 // The local buffer is full: let reports drain, then try again.
                 if ($error !== Librdkafka::ERR_QUEUE_FULL || microtime(true) > $deadline) {
-                    throw new KafkaException("Kafka refused a message for {$topic}: ".Librdkafka::error($lib, $error));
+                    Librdkafka::freeOpaque($cell);
+                    $failures[$index] = "Kafka refused a message for {$message->topic}: {$reason}";
+                    break;
                 }
-                $this->drain($lib, 100);
+
+                $waiting -= $this->collect($lib, 100, $failures);
             }
         }
 
-        $this->awaitReports($lib, count($messages), $topic);
+        $this->awaitReports($lib, $waiting, $failures);
+
+        ksort($failures);
+
+        return $failures;
     }
 
     public function __destruct()
@@ -85,11 +130,12 @@ final class KafkaProducer
         $lib = Librdkafka::load($this->libraryPath);
         $lib->rd_kafka_flush($this->client, 2_000);
 
+        foreach ($this->cells as $cell) {
+            Librdkafka::freeOpaque($cell);
+        }
+
         if ($this->queue !== null) {
             $lib->rd_kafka_queue_destroy($this->queue);
-        }
-        foreach ($this->topics as $handle) {
-            $lib->rd_kafka_topic_destroy($handle);
         }
         $lib->rd_kafka_destroy($this->client);
     }
@@ -119,43 +165,38 @@ final class KafkaProducer
     }
 
     /**
-     * Waits for one delivery report per message just written.
+     * Waits for one delivery report per message queued. A message the
+     * cluster never answered for is a failure too: the caller retries it.
+     *
+     * @param  array<int, string>  $failures
      *
      * @throws KafkaException
      */
-    private function awaitReports(Librdkafka $lib, int $expected, string $topic): void
+    private function awaitReports(Librdkafka $lib, int $expected, array &$failures): void
     {
         $deadline = microtime(true) + ($this->timeoutMs + 5_000) / 1000;
-        $confirmed = 0;
-        $failures = [];
+        $reported = 0;
 
-        while ($confirmed + count($failures) < $expected) {
+        while ($reported < $expected) {
             if (microtime(true) > $deadline) {
-                throw new KafkaException("Kafka did not confirm messages for {$topic} in time.");
+                throw new KafkaException('Kafka did not confirm messages in time.');
             }
 
-            [$ok, $failed] = $this->drain($lib, 200);
-            $confirmed += $ok;
-            array_push($failures, ...$failed);
-        }
-
-        if ($failures !== []) {
-            throw new KafkaException("Kafka did not store messages for {$topic}: ".implode('; ', array_unique($failures)));
+            $reported += $this->collect($lib, 200, $failures);
         }
     }
 
     /**
      * Reads what is waiting on the client's event queue.
      *
-     * @return array{0: int, 1: list<string>} confirmed count, failure reasons
+     * @param  array<int, string>  $failures  filled in by message position
+     * @return int how many reports for this call's messages were read
      *
      * @throws KafkaException on a fatal client error
      */
-    private function drain(Librdkafka $lib, int $timeoutMs): array
+    private function collect(Librdkafka $lib, int $timeoutMs, array &$failures): int
     {
-        $ok = 0;
-        $failed = [];
-
+        $count = 0;
         $event = $lib->rd_kafka_queue_poll($this->queue, $timeoutMs);
 
         while ($event !== null) {
@@ -163,8 +204,27 @@ final class KafkaProducer
 
             if ($type === Librdkafka::EVENT_DR) {
                 while (($message = $lib->rd_kafka_event_message_next($event)) !== null) {
+                    $number = $lib->opaqueOf($message);
                     $err = Librdkafka::read($message)['err'];
-                    $err === 0 ? $ok++ : $failed[] = Librdkafka::error($lib, $err);
+
+                    if (isset($this->cells[$number])) {
+                        Librdkafka::freeOpaque($this->cells[$number]);
+                        unset($this->cells[$number]);
+                    }
+
+                    // A late report for a call that already gave up is
+                    // dropped: that call told its caller to retry.
+                    if (! isset($this->positions[$number])) {
+                        continue;
+                    }
+
+                    $index = $this->positions[$number];
+                    unset($this->positions[$number]);
+                    $count++;
+
+                    if ($err !== 0) {
+                        $failures[$index] = Librdkafka::error($lib, $err);
+                    }
                 }
             } elseif ($type === Librdkafka::EVENT_ERROR && $lib->rd_kafka_event_error_is_fatal($event) !== 0) {
                 $reason = (string) $lib->rd_kafka_event_error_string($event);
@@ -178,6 +238,6 @@ final class KafkaProducer
             $event = $lib->rd_kafka_queue_poll($this->queue, 0);
         }
 
-        return [$ok, $failed];
+        return $count;
     }
 }

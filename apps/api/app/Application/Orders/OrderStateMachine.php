@@ -6,6 +6,7 @@ namespace App\Application\Orders;
 
 use App\Application\Customers\CatalogueCache;
 use App\Application\Customers\LoyaltyLedger;
+use App\Application\Events\DomainEvents;
 use App\Application\Payments\PaymentService;
 use App\Application\Realtime\EventBus;
 use App\Domain\Deliveries\DeliveryStage;
@@ -31,7 +32,10 @@ use Illuminate\Support\Facades\DB;
  */
 final class OrderStateMachine
 {
-    public function __construct(private readonly EventBus $events) {}
+    public function __construct(
+        private readonly EventBus $events,
+        private readonly DomainEvents $domainEvents,
+    ) {}
 
     public function transition(
         Order $order,
@@ -90,6 +94,7 @@ final class OrderStateMachine
             }
 
             $this->events->orderChanged($order, $from->value, $to->value);
+            $this->domainEvents->orderStatusChanged($order, $from->value, $to->value, $actor);
 
             // After the commit, by the event's own contract: a transition that
             // rolls back must not start dispatch for an order still cooking.
@@ -149,6 +154,7 @@ final class OrderStateMachine
             $delivery->driver?->forceFill(['idle_since' => now()])->save();
 
             $this->events->deliveryStageChanged($delivery, $from->value, DeliveryStage::Cancelled->value);
+            $this->domainEvents->deliveryStageChanged($delivery, $from->value, DeliveryStage::Cancelled->value, $actor === null ? 'system' : 'admin');
         }
     }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Customers;
 
+use App\Application\Events\DomainEvents;
 use App\Application\Realtime\EventBus;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\ErrorCode;
@@ -48,6 +49,7 @@ final class OrderPlacement
         private readonly CartValidator $cart,
         private readonly LoyaltyLedger $loyalty,
         private readonly EventBus $events,
+        private readonly DomainEvents $domainEvents,
     ) {}
 
     /**
@@ -282,6 +284,9 @@ final class OrderPlacement
             }
 
             $this->events->orderChanged($order, null, OrderStatus::Placed->value);
+
+            // For other systems, in the same transaction (audit G-87).
+            $this->domainEvents->orderPlaced($order);
 
             return $order->load(['items.modifiers', 'branch.restaurant', 'address']);
         });

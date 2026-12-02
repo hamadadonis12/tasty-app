@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Dispatch;
 
+use App\Application\Events\DomainEvents;
 use App\Application\Realtime\EventBus;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Providers\H3Index;
@@ -382,15 +383,22 @@ final class DispatchService
         try {
             // Its own savepoint, so a lost race does not poison an outer
             // transaction.
-            return DB::transaction(fn (): Delivery => Delivery::create([
-                'order_id' => $order->id,
-                'stage' => DeliveryStage::OfferPending,
-                'branch_h3' => $branch->h3_cell,
-                'customer_h3' => $customerCell,
-                'dropoff_grid_distance' => $pickupToDropoff,
-                'dropoff_eta_at' => now()->addMinutes((int) ceil((float) $dropoff['minutes'])),
-                'payout_centimes' => $this->payoutFor($pickupToDropoff),
-            ]));
+            return DB::transaction(function () use ($order, $branch, $customerCell, $pickupToDropoff, $dropoff): Delivery {
+                $delivery = Delivery::create([
+                    'order_id' => $order->id,
+                    'stage' => DeliveryStage::OfferPending,
+                    'branch_h3' => $branch->h3_cell,
+                    'customer_h3' => $customerCell,
+                    'dropoff_grid_distance' => $pickupToDropoff,
+                    'dropoff_eta_at' => now()->addMinutes((int) ceil((float) $dropoff['minutes'])),
+                    'payout_centimes' => $this->payoutFor($pickupToDropoff),
+                ]);
+
+                // In the same savepoint: a lost race takes its event with it.
+                app(DomainEvents::class)->deliveryCreated($delivery);
+
+                return $delivery;
+            });
         } catch (UniqueConstraintViolationException $e) {
             /*
              * Admin dispatch and the background job ran at the same moment

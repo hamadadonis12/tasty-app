@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "notification_id": "6f1c2d3e-4b5a-4c6d-8e7f-9a0b1c2d3e4f",
+  "device_id": 41,
+  "token": "fcm-token-41",
+  "service": "fcm",
+  "status": "unregistered",
+  "reference": null,
+  "error": "UNREGISTERED",
+  "attempts": 1,
+  "at": "2026-12-03T10:00:01.250Z"
+}

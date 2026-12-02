@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Dispatch;
 
+use App\Application\Events\DomainEvents;
 use App\Application\Orders\OrderStateMachine;
 use App\Application\Realtime\EventBus;
 use App\Domain\Deliveries\DeliveryStage;
@@ -39,6 +40,7 @@ final class OfferAcceptance
         private readonly DispatchService $dispatch,
         private readonly EventBus $events,
         private readonly OrderStateMachine $orders,
+        private readonly DomainEvents $domainEvents,
     ) {}
 
     public function accept(DispatchOffer $offer, Driver $driver): Delivery
@@ -158,6 +160,7 @@ final class OfferAcceptance
             }
 
             $this->events->deliveryAssigned($delivery->fresh()->load('order.branch'));
+            $this->domainEvents->deliveryAssigned($delivery);
 
             return $delivery->fresh();
         });

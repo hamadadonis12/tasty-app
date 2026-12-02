@@ -6,6 +6,7 @@ namespace App\Application\Deliveries;
 
 use App\Application\Audit\AuditLogger;
 use App\Application\Customers\LoyaltyLedger;
+use App\Application\Events\DomainEvents;
 use App\Application\Orders\OrderStateMachine;
 use App\Application\Realtime\EventBus;
 use App\Domain\Deliveries\DeliveryStage;
@@ -36,6 +37,7 @@ final class DeliveryStateMachine
         private readonly EventBus $events,
         private readonly OrderStateMachine $orders,
         private readonly LoyaltyLedger $loyalty,
+        private readonly DomainEvents $domainEvents,
     ) {}
 
     /**
@@ -78,6 +80,7 @@ final class DeliveryStateMachine
             $this->record($delivery, $from, $to, 'driver', $driver->id);
             $this->syncOrder($delivery, $to);
             $this->events->deliveryStageChanged($delivery, $from->value, $to->value);
+            $this->domainEvents->deliveryStageChanged($delivery, $from->value, $to->value, 'driver');
 
             return $delivery->fresh();
         });
@@ -174,6 +177,7 @@ final class DeliveryStateMachine
             $this->record($delivery, $from, DeliveryStage::Delivered, 'driver', $driver->id);
             $this->syncOrder($delivery, DeliveryStage::Delivered);
             $this->events->deliveryStageChanged($delivery, $from->value, DeliveryStage::Delivered->value);
+            $this->domainEvents->deliveryStageChanged($delivery, $from->value, DeliveryStage::Delivered->value, 'driver');
 
             // Back in the queue for the next order.
             $driver->forceFill(['idle_since' => now()])->save();
@@ -215,6 +219,7 @@ final class DeliveryStateMachine
 
             $this->record($delivery, $from, DeliveryStage::Cancelled, 'admin', $actor->id, $reason);
             $this->events->deliveryStageChanged($delivery, $from->value, DeliveryStage::Cancelled->value);
+            $this->domainEvents->deliveryStageChanged($delivery, $from->value, DeliveryStage::Cancelled->value, 'admin');
 
             $delivery->driver?->forceFill(['idle_since' => now()])->save();
 
@@ -286,6 +291,7 @@ final class DeliveryStateMachine
 
             $this->record($delivery, $from, DeliveryStage::Reassigned, 'admin', $actor->id, $reason);
             $this->events->deliveryStageChanged($delivery, $from->value, DeliveryStage::Reassigned->value);
+            $this->domainEvents->deliveryStageChanged($delivery, $from->value, DeliveryStage::Reassigned->value, 'admin');
 
             /*
              * The reassigned delivery is closed and a fresh one opened, rather
@@ -315,6 +321,7 @@ final class DeliveryStateMachine
                 'dropoff_eta_at' => $delivery->dropoff_eta_at,
                 'payout_centimes' => $delivery->payout_centimes,
             ]);
+            $this->domainEvents->deliveryCreated($replacement);
 
             $this->audit->record(
                 action: 'delivery.reassigned',

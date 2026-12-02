@@ -9,6 +9,7 @@ use App\Application\Customers\OtpService;
 use App\Application\Devices\PushResultHandler;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Payments\PaymentGateway;
+use App\Domain\Providers\EventPublisher;
 use App\Domain\Providers\H3Index;
 use App\Domain\Providers\PhoneMasker;
 use App\Domain\Providers\PushGateway;
@@ -19,7 +20,9 @@ use App\Domain\Providers\SmsSender;
 use App\Infrastructure\Dispatch\FfiH3Index;
 use App\Infrastructure\Dispatch\H3GridRouteEstimator;
 use App\Infrastructure\Dispatch\UnavailableH3Index;
+use App\Infrastructure\Kafka\KafkaEventPublisher;
 use App\Infrastructure\Kafka\KafkaProducer;
+use App\Infrastructure\Kafka\UnconfiguredEventPublisher;
 use App\Infrastructure\Payments\SimulatedPaymentGateway;
 use App\Infrastructure\Payments\UnconfiguredPaymentGateway;
 use App\Infrastructure\Providers\NullPhoneMasker;
@@ -45,6 +48,7 @@ use App\Models\MenuItemModifier;
 use App\Models\MenuItemModifierGroup;
 use App\Models\Promotion;
 use App\Models\Restaurant;
+use App\Support\Tracing\Trace;
 use Dedoc\Scramble\Scramble;
 use Dedoc\Scramble\Support\Generator\OpenApi;
 use Dedoc\Scramble\Support\Generator\Operation;
@@ -59,7 +63,9 @@ use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Database\Events\ConnectionEstablished;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Request;
+use Illuminate\Log\Context\Repository;
 use Illuminate\Routing\Route;
+use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
@@ -141,22 +147,35 @@ class AppServiceProvider extends ServiceProvider
          * when KAFKA_BROKERS is set, otherwise straight from the API.
          */
         $this->app->singleton(PushGateway::class, function ($app): PushGateway {
-            $brokers = (array) config('services.kafka.brokers', []);
-
-            if ($brokers !== []) {
+            if (self::kafkaConfigured()) {
                 return new KafkaPushGateway(
-                    new KafkaProducer(
-                        $brokers,
-                        (string) config('services.kafka.client_id'),
-                        (int) config('services.kafka.timeout_ms'),
-                        (string) config('services.kafka.library'),
-                    ),
+                    $app->make(KafkaProducer::class),
                     (string) config('services.kafka.notifications_topic'),
                 );
             }
 
             return new DirectPushGateway($app->make(PushSender::class), $app->make(PushResultHandler::class));
         });
+
+        /*
+         * One Kafka producer per process, shared by push notifications and
+         * the outbox relay. Used only when KAFKA_BROKERS is set.
+         */
+        $this->app->singleton(KafkaProducer::class, fn (): KafkaProducer => new KafkaProducer(
+            (array) config('services.kafka.brokers', []),
+            (string) config('services.kafka.client_id'),
+            (int) config('services.kafka.timeout_ms'),
+            (string) config('services.kafka.library'),
+        ));
+
+        /*
+         * Where the outbox relay publishes domain events (audit G-87). The
+         * relay does not run without KAFKA_BROKERS; the refusal only says so
+         * if something calls it anyway.
+         */
+        $this->app->singleton(EventPublisher::class, fn ($app): EventPublisher => self::kafkaConfigured()
+            ? new KafkaEventPublisher($app->make(KafkaProducer::class))
+            : new UnconfiguredEventPublisher);
 
         /*
          * Redis pub/sub for latency; the durable realtime_events rows are
@@ -212,6 +231,10 @@ class AppServiceProvider extends ServiceProvider
         // migrate:fresh, migrate:reset and db:wipe refuse to run on a
         // production server, even with --force: each drops every table.
         DB::prohibitDestructiveCommands($this->app->isProduction());
+
+        // A queued job's error reports carry the id of the request that
+        // queued it, like its log lines do (audits G-73, G-23).
+        Context::hydrated(fn (Repository $context) => Trace::restored($context));
 
         $this->limitQueryTime();
         $this->configurePasswordRules();
@@ -525,6 +548,11 @@ class AppServiceProvider extends ServiceProvider
         // a staging target can be load-tested from one machine.
         RateLimiter::for('api', fn (Request $request) => Limit::perMinute((int) config('services.rate_limits.api_per_minute'))
             ->by(self::who($request)));
+    }
+
+    private static function kafkaConfigured(): bool
+    {
+        return (array) config('services.kafka.brokers', []) !== [];
     }
 
     /**

@@ -6,6 +6,7 @@ namespace App\Application\Drivers;
 
 use App\Application\Audit\AuditLogger;
 use App\Application\Deliveries\DeliveryStateMachine;
+use App\Application\Events\DomainEvents;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Drivers\KycStatus;
 use App\Domain\Shared\ErrorCode;
@@ -30,7 +31,10 @@ use Illuminate\Support\Facades\Log;
  */
 final class KycService
 {
-    public function __construct(private readonly AuditLogger $audit) {}
+    public function __construct(
+        private readonly AuditLogger $audit,
+        private readonly DomainEvents $domainEvents,
+    ) {}
 
     public function decide(Driver $driver, KycStatus $to, User $actor, ?string $reason = null): Driver
     {
@@ -122,6 +126,9 @@ final class KycService
                 'reason' => $reason,
                 'occurred_at' => now(),
             ]);
+
+            // Other systems hear of it in the same transaction (audit G-87).
+            $this->domainEvents->driverKycStatusChanged($driver, $from->value, $to->value, $actor);
 
             // In the same transaction as the decision, so an un-audited KYC
             // change is not representable.
