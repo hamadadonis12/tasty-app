@@ -27,7 +27,7 @@ final class DriverSignupController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'phone' => ['required', 'string', 'max:24'],
             'email' => ['nullable', 'email', 'max:190'],
-            'password' => ['required', 'confirmed', Password::min(10)],
+            'password' => ['required', 'confirmed', Password::defaults()],
             'vehicle' => ['required', 'array'],
             'vehicle.type' => ['required', Rule::enum(VehicleType::class)],
             'vehicle.plate' => ['nullable', 'string', 'max:20'],

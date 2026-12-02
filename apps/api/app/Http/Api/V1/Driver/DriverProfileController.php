@@ -94,20 +94,47 @@ final class DriverProfileController extends Controller
 
         $rejected = null;
 
-        $location = DB::transaction(function () use ($driver, $attributes, $recordedAt, &$rejected): DriverLocation {
+        /*
+         * A fix more than half an hour old is not kept at all (audit NF-045).
+         * Older fixes fell outside the daily history and escaped the limit on
+         * how long positions are kept; a phone's buffer after a signal gap is
+         * minutes, not hours.
+         */
+        $tooOld = $recordedAt->lt(now()->subMinutes(30));
+
+        $location = DB::transaction(function () use ($driver, $attributes, $recordedAt, $tooOld, &$rejected): ?DriverLocation {
+            /*
+             * The driver row is locked first (audit NF-060): two first reports
+             * arriving together each saw no current position and each created
+             * one. Now the second waits, then finds the first.
+             */
+            $locked = Driver::whereKey($driver->id)->lockForUpdate()->firstOrFail();
+
+            $current = DriverLocation::whereKey($locked->current_location_id)->lockForUpdate()->first()
+                ?? DriverLocation::where('driver_id', $driver->id)->lockForUpdate()->first();
+
+            if ($tooOld) {
+                $rejected = 'too_old';
+
+                return $current;
+            }
+
             // Every fix is history, in the day-partitioned table.
             DB::table('driver_location_history')->insert($attributes + [
                 'driver_id' => $driver->id,
                 'created_at' => now(),
             ]);
 
-            $current = DriverLocation::whereKey($driver->current_location_id)->lockForUpdate()->first();
-
             if ($current === null) {
                 $current = DriverLocation::create($attributes + ['driver_id' => $driver->id]);
-                $driver->forceFill(['current_location_id' => $current->id])->save();
+                $locked->forceFill(['current_location_id' => $current->id])->save();
+                $driver->setAttribute('current_location_id', $current->id);
 
                 return $current;
+            }
+
+            if ((int) $locked->current_location_id !== (int) $current->id) {
+                $locked->forceFill(['current_location_id' => $current->id])->save();
             }
 
             /*
@@ -132,9 +159,9 @@ final class DriverProfileController extends Controller
         });
 
         return ApiResponse::data([
-            'recorded_at' => $location->recorded_at->toIso8601String(),
-            'h3_cell' => $location->h3_cell,
-            'is_fresh' => $location->isFresh(),
+            'recorded_at' => $location?->recorded_at->toIso8601String(),
+            'h3_cell' => $location?->h3_cell,
+            'is_fresh' => $location?->isFresh() ?? false,
             // Whether this fix became the driver's position, and if not why
             // (audit G-151). History keeps it either way.
             'accepted' => $rejected === null,

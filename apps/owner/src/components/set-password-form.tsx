@@ -54,7 +54,7 @@ export function SetPasswordForm({ token, email }: { token: string; email: string
           name="password"
           type="password"
           autoComplete="new-password"
-          minLength={10}
+          minLength={12}
           required
           className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-3 text-base"
         />
@@ -70,7 +70,7 @@ export function SetPasswordForm({ token, email }: { token: string; email: string
           name="password_confirmation"
           type="password"
           autoComplete="new-password"
-          minLength={10}
+          minLength={12}
           required
           className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-3 text-base"
         />

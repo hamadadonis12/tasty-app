@@ -112,7 +112,7 @@ class _DriverSignupScreenState extends State<DriverSignupScreen> {
                     controller: _password,
                     obscureText: true,
                     decoration: InputDecoration(labelText: l.choosePassword, helperText: l.passwordRule),
-                    validator: (v) => (v == null || v.length < 10) ? l.passwordRule : null,
+                    validator: (v) => strongEnough(v) ? null : l.passwordRule,
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
@@ -169,3 +169,8 @@ class _DriverSignupScreenState extends State<DriverSignupScreen> {
     );
   }
 }
+
+/// The server's password rule (12 characters, letters and numbers), checked
+/// before sending so the driver sees it at once.
+bool strongEnough(String? v) =>
+    v != null && v.length >= 12 && RegExp(r'[A-Za-z]').hasMatch(v) && RegExp(r'[0-9]').hasMatch(v);

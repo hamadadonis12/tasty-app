@@ -106,15 +106,15 @@ final class ReliabilityTest extends TestCase
     {
         $driver = Driver::factory()->create();
 
+        // One current-position row per driver (audit NF-060); older positions
+        // are history, in their own table with its own limit.
         $ancient = $this->location($driver, now()->subDays(90));
-        $history = $this->location($driver, now()->subDays(60));
 
         $driver->forceFill(['current_location_id' => $ancient->id])->save();
 
         Artisan::call('model:prune');
 
         $this->assertNotNull(DriverLocation::find($ancient->id), 'The current position was pruned.');
-        $this->assertNull(DriverLocation::find($history->id));
         $this->assertSame($ancient->id, $driver->fresh()->current_location_id);
     }
 

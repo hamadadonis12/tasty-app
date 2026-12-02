@@ -36,8 +36,8 @@ final class DriverSignupTest extends TestCase
         return $this->postJson('/api/v1/driver/signup', array_merge([
             'name' => 'Patrick Mbuyi',
             'phone' => '0850000042',
-            'password' => 'a-long-password',
-            'password_confirmation' => 'a-long-password',
+            'password' => 'a-long-password-42',
+            'password_confirmation' => 'a-long-password-42',
             'vehicle' => ['type' => 'moto', 'plate' => '9821 AB/05'],
         ], $overrides));
     }
@@ -72,13 +72,13 @@ final class DriverSignupTest extends TestCase
         $this->assertTrue($driver->user->hasRole(Role::Driver->value));
         $this->assertSame('+243850000042', $driver->user->phone);
         $this->assertSame('moto', $driver->vehicles()->sole()->type->value);
-        $this->assertNotSame('a-long-password', $driver->user->password);
+        $this->assertNotSame('a-long-password-42', $driver->user->password);
 
         $this->withToken($token)->getJson('/api/v1/driver/profile')->assertOk();
 
         // Their password works through the ordinary sign-in.
         $this->postJson('/api/v1/auth/login', [
-            'identifier' => '+243850000042', 'password' => 'a-long-password', 'device_name' => 'driver-app',
+            'identifier' => '+243850000042', 'password' => 'a-long-password-42', 'device_name' => 'driver-app',
         ])->assertOk();
     }
 
@@ -127,7 +127,7 @@ final class DriverSignupTest extends TestCase
         // Someone else starts an application for the same number with their own password.
         $this->travel(2)->minutes();
         $stranger = $this->apply([
-            'name' => 'Not Patrick', 'password' => 'stranger-password', 'password_confirmation' => 'stranger-password',
+            'name' => 'Not Patrick', 'password' => 'stranger-password-7', 'password_confirmation' => 'stranger-password-7',
         ])->assertStatus(202);
         $this->assertNotSame($real->json('data.application_id'), $stranger->json('data.application_id'));
 
@@ -142,7 +142,7 @@ final class DriverSignupTest extends TestCase
 
         // The stranger's password does not open the account.
         $this->postJson('/api/v1/auth/login', [
-            'identifier' => '+243850000042', 'password' => 'stranger-password', 'device_name' => 'x',
+            'identifier' => '+243850000042', 'password' => 'stranger-password-7', 'device_name' => 'x',
         ])->assertStatus(401);
     }
 

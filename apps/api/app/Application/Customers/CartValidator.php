@@ -140,7 +140,7 @@ final class CartValidator
                     'item' => $item->name,
                     'detail' => $setting->stock_count === 0
                         ? __('Sold out.')
-                        : 'Only '.$setting->stock_count.' left.',
+                        : __('Only :count left.', ['count' => $setting->stock_count]),
                     'available' => $setting->stock_count,
                 ];
 
@@ -307,7 +307,7 @@ final class CartValidator
                     'item_id' => $item->public_id,
                     'modifier_id' => $id,
                     'group' => $modifier->group?->name,
-                    'detail' => $modifier->name.' was chosen more than once.',
+                    'detail' => __(':option was chosen more than once.', ['option' => $modifier->name]),
                 ];
 
                 // Counted once whatever happens, so a repeated id can never
@@ -338,8 +338,8 @@ final class CartValidator
                     'required_min' => $minimum,
                     'chosen' => $chosenInGroup,
                     'detail' => $minimum === 1
-                        ? 'Choose an option from '.$group->name.'.'
-                        : 'Choose at least '.$minimum.' options from '.$group->name.'.',
+                        ? __('Choose an option from :group.', ['group' => $group->name])
+                        : __('Choose at least :count options from :group.', ['count' => $minimum, 'group' => $group->name]),
                 ];
             }
 
@@ -355,7 +355,7 @@ final class CartValidator
                     'group_id' => $group->public_id,
                     'allowed_max' => $maximum,
                     'chosen' => $chosenInGroup,
-                    'detail' => 'Choose at most '.$maximum.' options from '.$group->name.'.',
+                    'detail' => __('Choose at most :count options from :group.', ['count' => $maximum, 'group' => $group->name]),
                 ];
             }
         }

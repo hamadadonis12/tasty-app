@@ -7821,10 +7821,7 @@
                                                             "type": "object",
                                                             "properties": {
                                                                 "help_requested_at": {
-                                                                    "type": [
-                                                                        "string",
-                                                                        "null"
-                                                                    ]
+                                                                    "type": "string"
                                                                 },
                                                                 "message": {
                                                                     "type": "string",
@@ -9735,10 +9732,16 @@
                                                             "type": "object",
                                                             "properties": {
                                                                 "recorded_at": {
-                                                                    "type": "string"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 },
                                                                 "h3_cell": {
-                                                                    "type": "string"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
                                                                 },
                                                                 "is_fresh": {
                                                                     "type": "boolean"
@@ -14107,17 +14110,7 @@
                                                                                         "type": "string"
                                                                                     },
                                                                                     "detail": {
-                                                                                        "anyOf": [
-                                                                                            {
-                                                                                                "type": "string"
-                                                                                            },
-                                                                                            {
-                                                                                                "type": "string",
-                                                                                                "enum": [
-                                                                                                    "\u00c9puis\u00e9."
-                                                                                                ]
-                                                                                            }
-                                                                                        ]
+                                                                                        "type": "string"
                                                                                     },
                                                                                     "available": {
                                                                                         "type": [

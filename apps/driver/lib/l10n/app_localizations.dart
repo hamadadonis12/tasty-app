@@ -802,10 +802,10 @@ abstract class AppLocalizations {
   /// **'Choose a password'**
   String get choosePassword;
 
-  /// At least 10 characters.
+  /// At least 12 characters, with letters and numbers.
   ///
   /// In en, this message translates to:
-  /// **'At least 10 characters.'**
+  /// **'At least 12 characters, with letters and numbers.'**
   String get passwordRule;
 
   /// Motorbike

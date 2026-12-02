@@ -514,8 +514,7 @@ final class DemoSeeder extends Seeder
             ['plate' => $plate, 'active' => true],
         );
 
-        $location = DriverLocation::create([
-            'driver_id' => $driver->id,
+        $location = DriverLocation::updateOrCreate(['driver_id' => $driver->id], [
             'lat' => $point[0],
             'lng' => $point[1],
             'h3_cell' => app(H3Index::class)->latLngToCell($point[0], $point[1], (int) config('dispatch.h3.resolution')),

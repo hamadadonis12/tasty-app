@@ -517,9 +517,9 @@
   "@choosePassword": {
     "description": "Choose a password"
   },
-  "passwordRule": "At least 10 characters.",
+  "passwordRule": "At least 12 characters, with letters and numbers.",
   "@passwordRule": {
-    "description": "At least 10 characters."
+    "description": "At least 12 characters, with letters and numbers."
   },
   "vehicleMoto": "Motorbike",
   "@vehicleMoto": {

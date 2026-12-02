@@ -407,7 +407,7 @@ class AppLocalizationsLn extends AppLocalizations {
   String get choosePassword => 'Choisissez un mot de passe';
 
   @override
-  String get passwordRule => 'Au moins 10 caractères.';
+  String get passwordRule => 'Au moins 12 caractères, avec des lettres et des chiffres.';
 
   @override
   String get vehicleMoto => 'Moto';

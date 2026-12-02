@@ -50,11 +50,15 @@ use Dedoc\Scramble\Support\Generator\SecurityScheme;
 use Dedoc\Scramble\Support\Generator\Types\StringType;
 use Dedoc\Scramble\Support\RouteInfo;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Validation\UncompromisedVerifier;
+use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\NotPwnedVerifier;
+use Illuminate\Validation\Rules\Password;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -180,9 +184,32 @@ class AppServiceProvider extends ServiceProvider
         // production server, even with --force: each drops every table.
         DB::prohibitDestructiveCommands($this->app->isProduction());
 
+        $this->configurePasswordRules();
         $this->invalidateCatalogueOnChange();
         $this->configureRateLimiting();
         $this->configureApiDocumentation();
+    }
+
+    /**
+     * One password rule for every account that has a password (audit NF-017).
+     *
+     * Drivers needed 10 characters of any kind and staff 10 with letters and
+     * numbers. Now everyone needs 12 with letters and numbers, and on a live
+     * server the password is also checked against the public list of leaked
+     * passwords (only the first five characters of its fingerprint leave the
+     * server; if that service cannot be reached the check is skipped).
+     */
+    private function configurePasswordRules(): void
+    {
+        // Three seconds, not the default thirty: a slow outside service must
+        // not hold a sign-up or reset open.
+        $this->app->singleton(UncompromisedVerifier::class, fn ($app): NotPwnedVerifier => new NotPwnedVerifier($app->make(HttpFactory::class), 3));
+
+        Password::defaults(function (): Password {
+            $rule = Password::min(12)->letters()->numbers()->max(128);
+
+            return $this->app->isProduction() ? $rule->uncompromised() : $rule;
+        });
     }
 
     /**
@@ -194,7 +221,10 @@ class AppServiceProvider extends ServiceProvider
      */
     private function invalidateCatalogueOnChange(): void
     {
-        $bump = fn () => app(CatalogueCache::class)->bump();
+        // After the save is final (audit NF-029). Clearing the cache inside an
+        // open transaction let a request in between store the old menu again
+        // for five minutes. Outside a transaction this runs at once.
+        $bump = fn () => DB::afterCommit(fn () => app(CatalogueCache::class)->bump());
 
         foreach ([
             Restaurant::class,

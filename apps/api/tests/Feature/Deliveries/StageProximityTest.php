@@ -51,8 +51,7 @@ final class StageProximityTest extends TestCase
 
     private function standAt(float $lat, float $lng, ?\DateTimeInterface $at = null): void
     {
-        $location = DriverLocation::create([
-            'driver_id' => $this->driver->id,
+        $location = DriverLocation::updateOrCreate(['driver_id' => $this->driver->id], [
             'lat' => $lat, 'lng' => $lng, 'h3_cell' => '88838e32c9fffff',
             'recorded_at' => $at ?? now(),
         ]);

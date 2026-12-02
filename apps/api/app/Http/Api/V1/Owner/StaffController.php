@@ -57,6 +57,12 @@ final class StaffController extends Controller
 
     public function store(Request $request, string $restaurant): JsonResponse
     {
+        // Access first (audit NF-004): the email check below answers whether
+        // an address has an account, so only someone allowed to add staff to
+        // this restaurant may ask it.
+        $model = $this->restaurantFor($request, $restaurant);
+        $this->authorizeStaff($request);
+
         // Lowercased before the uniqueness check, which compares exactly; the
         // database compares lower(email), so "Didier@" must be caught here.
         $request->merge(['email' => mb_strtolower(trim((string) $request->input('email')))]);
@@ -67,10 +73,10 @@ final class StaffController extends Controller
             'role' => ['required', Rule::in(['staff'])],
             'branch_ids' => ['nullable', 'array', 'max:50'],
             'branch_ids.*' => ['uuid'],
+        ], [
+            // Neutral: says the address cannot be used, not whose it is.
+            'email.unique' => __('This email address cannot be used for a new account.'),
         ]);
-
-        $model = $this->restaurantFor($request, $restaurant);
-        $this->authorizeStaff($request);
 
         /*
          * Only 'staff' can be created here.

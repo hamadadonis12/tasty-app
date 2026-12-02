@@ -50,7 +50,9 @@ final class PasswordSetup
         $token = Password::broker('invites')->createToken($user);
 
         try {
-            Mail::to($user->email)->send(new AccountInvitation(
+            // Queued: a slow mail service must not hold the administrator's
+            // request open (audit NF-013). The link is encrypted on the queue.
+            Mail::to($user->email)->queue(new AccountInvitation(
                 user: $user,
                 link: $this->link($user, $token, 'invite'),
                 invitedBy: $invitedBy?->name,

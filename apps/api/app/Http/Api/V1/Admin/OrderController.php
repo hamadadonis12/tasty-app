@@ -287,9 +287,11 @@ final class OrderController extends Controller
             'branch' => $order->branch?->name,
             'total_centimes' => $order->total_centimes,
             'placed_at' => $order->created_at?->toIso8601String(),
-            'ready_for_seconds' => $order->updated_at === null
+            // From when the food became ready (audit NF-031), not from the
+            // order's last change, which any later edit moved forward.
+            'ready_for_seconds' => ($since = $order->ready_at ?? $order->updated_at) === null
                 ? null
-                : (int) $order->updated_at->diffInSeconds(now()),
+                : (int) $since->diffInSeconds(now()),
         ]));
 
         return ApiResponse::paginated($orders);

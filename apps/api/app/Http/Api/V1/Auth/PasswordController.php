@@ -7,6 +7,7 @@ namespace App\Http\Api\V1\Auth;
 use App\Application\Accounts\PasswordSetup;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
+use App\Jobs\SendPasswordReset;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rules\Password as PasswordRule;
@@ -28,7 +29,9 @@ final class PasswordController extends Controller
             'email' => ['required', 'email', 'max:190'],
         ]);
 
-        $this->passwords->requestReset($validated['email']);
+        // In the background, so the answer takes the same time whether or not
+        // the address has an account.
+        SendPasswordReset::dispatch($validated['email']);
 
         return ApiResponse::data([
             'message' => __('If that address has a TastyLife account, a reset link is on its way.'),
@@ -40,7 +43,7 @@ final class PasswordController extends Controller
         $validated = $request->validate([
             'email' => ['required', 'email', 'max:190'],
             'token' => ['required', 'string', 'max:255'],
-            'password' => ['required', 'confirmed', PasswordRule::min(10)->letters()->numbers()],
+            'password' => ['required', 'confirmed', PasswordRule::defaults()],
         ]);
 
         $this->passwords->complete($validated['email'], $validated['token'], $validated['password']);

@@ -118,7 +118,7 @@
   "enterYourPhone": "Saisissez votre numéro de mobile.",
   "emailOptional": "Email (facultatif)",
   "choosePassword": "Choisissez un mot de passe",
-  "passwordRule": "Au moins 10 caractères.",
+  "passwordRule": "Au moins 12 caractères, avec des lettres et des chiffres.",
   "vehicleMoto": "Moto",
   "vehicleBicycle": "Vélo",
   "vehicleCar": "Voiture",

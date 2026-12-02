@@ -403,7 +403,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get choosePassword => 'Choose a password';
 
   @override
-  String get passwordRule => 'At least 10 characters.';
+  String get passwordRule => 'At least 12 characters, with letters and numbers.';
 
   @override
   String get vehicleMoto => 'Motorbike';

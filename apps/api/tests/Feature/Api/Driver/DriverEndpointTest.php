@@ -13,12 +13,15 @@ use App\Models\Delivery;
 use App\Models\DispatchOffer;
 use App\Models\Driver;
 use App\Models\DriverEarning;
+use App\Models\DriverLocation;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -252,6 +255,29 @@ final class DriverEndpointTest extends TestCase
         $this->asDriver()->postJson('/api/v1/driver/location', [
             'lat' => -4.3302, 'lng' => 15.3000, 'accuracy_m' => 10,
         ])->assertOk()->assertJsonPath('data.accepted', true);
+    }
+
+    #[Test]
+    public function a_fix_hours_old_is_not_kept_and_a_driver_has_one_current_position(): void
+    {
+        // Audit NF-045: a fix older than every day's history escaped the limit.
+        $before = DB::table('driver_location_history')->count();
+
+        $this->asDriver()->postJson('/api/v1/driver/location', [
+            'lat' => -4.3167, 'lng' => 15.3000,
+            'recorded_at' => now()->subHours(3)->toIso8601String(),
+        ])->assertOk()
+            ->assertJsonPath('data.accepted', false)
+            ->assertJsonPath('data.rejected_because', 'too_old');
+
+        $this->assertSame($before, DB::table('driver_location_history')->count());
+
+        // Audit NF-060: the database refuses a second current-position row.
+        $this->expectException(QueryException::class);
+        DriverLocation::create([
+            'driver_id' => $this->driver->id, 'lat' => -4.3, 'lng' => 15.3,
+            'h3_cell' => '88838e32c9fffff', 'recorded_at' => now(),
+        ]);
     }
 
     #[Test]

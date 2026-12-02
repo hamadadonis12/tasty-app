@@ -591,6 +591,27 @@ final class OwnerEndpointTest extends TestCase
     }
 
     #[Test]
+    public function only_someone_allowed_to_add_staff_learns_whether_an_email_is_taken(): void
+    {
+        // Audit NF-004: a stranger used to get "email taken" for any address.
+        User::factory()->admin()->create(['email' => 'boss@tastylife.test']);
+        $stranger = User::factory()->owner()->create();
+        $url = "/api/v1/owner/restaurants/{$this->burgerLab->public_id}/staff";
+        $probe = ['name' => 'Probe', 'email' => 'boss@tastylife.test', 'role' => 'staff'];
+
+        $answer = $this->actingAs($stranger)->postJson($url, $probe);
+        $this->assertContains($answer->status(), [403, 404]);
+        $answer->assertJsonMissingPath('error.details.email');
+
+        $this->app['auth']->forgetGuards();
+
+        // The owner of the restaurant is told only that the address cannot be used.
+        $this->asOwner()->postJson($url, $probe)
+            ->assertStatus(422)
+            ->assertJsonPath('error.details.email.0', 'This email address cannot be used for a new account.');
+    }
+
+    #[Test]
     public function removing_a_staff_members_last_branch_does_not_open_every_branch(): void
     {
         $url = "/api/v1/owner/restaurants/{$this->burgerLab->public_id}/staff";
