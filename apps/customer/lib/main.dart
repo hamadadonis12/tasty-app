@@ -1,0 +1,187 @@
+import 'package:design_tokens/design_tokens.dart';
+import 'package:flutter/material.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
+    show LiquidGlassWidgets;
+
+import 'features/session/customer_services.dart';
+import 'features/session/customer_session.dart';
+import 'services/live_order_notification.dart';
+import 'l10n/tr.dart';
+import 'state/app_state.dart';
+import 'screens/customer/home_shell.dart';
+import 'features/tracking/live_tracking_screen.dart';
+import 'screens/customer/splash_screen_1.dart';
+
+/// Production entry point for the TastyLife customer app.
+///
+/// Boots straight to browsing: the branded splash, then Home. The five-step
+/// onboarding chain that used to stand in front of it - language, permissions,
+/// login, address - is gone. Somebody who has just installed a food app wants
+/// to see food, and an account is only needed at the point where an order is
+/// actually placed.
+///
+/// The standalone gallery lives at `lib/gallery_app.dart`.
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Pre-warm the Liquid Glass shaders so the first glass surface renders
+  // without a white flash.
+  await LiquidGlassWidgets.initialize();
+  // Before the first frame, so the splash is already in the chosen language.
+  await AppState.instance.restoreLanguage();
+  // Lock-screen live order card. Tapping it (or its "Track order" action)
+  // opens the tracker. Permission is requested later, at order placement.
+  await LiveOrderNotification.instance.init(
+    onTap: (payload) {
+      if (payload != LiveOrderNotification.trackPayload) return;
+      rootNavigatorKey.currentState?.push(
+        MaterialPageRoute(builder: (_) => const LiveTrackingScreen()),
+      );
+    },
+  );
+  // wrap() installs accessibility bridging (Reduce Motion / Transparency) and
+  // global glass theming around the whole app.
+  runApp(LiquidGlassWidgets.wrap(child: const CustomerApp()));
+}
+
+/// Lets the lock-screen notification tap handler push a route without a
+/// BuildContext of its own.
+final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
+
+/// Bumped by "Reset demo" in Settings. [CustomerBootstrap] is keyed on it, so
+/// a reset replays the launch - splash, session restore, Home - rather than
+/// dropping the viewer back on Home with cleared data.
+final ValueNotifier<int> demoRestartSignal = ValueNotifier<int>(0);
+
+class CustomerApp extends StatefulWidget {
+  const CustomerApp({super.key});
+
+  @override
+  State<CustomerApp> createState() => _CustomerAppState();
+}
+
+class _CustomerAppState extends State<CustomerApp> {
+  String _language = AppLocale.active;
+
+  @override
+  void initState() {
+    super.initState();
+    AppState.instance.addListener(_relabelOnLanguageChange);
+  }
+
+  @override
+  void dispose() {
+    AppState.instance.removeListener(_relabelOnLanguageChange);
+    super.dispose();
+  }
+
+  /// Rebuilds every widget when the language changes.
+  ///
+  /// Screen text comes from [tr], which reads the language directly rather
+  /// than through an InheritedWidget, so nothing would otherwise know to
+  /// redraw. Marking the whole tree dirty keeps the navigation stack and every
+  /// screen's state - the customer stays on the language screen they are on,
+  /// now in the new language.
+  void _relabelOnLanguageChange() {
+    if (AppLocale.active == _language) return;
+    _language = AppLocale.active;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      void dirty(Element element) {
+        element.markNeedsBuild();
+        element.visitChildren(dirty);
+      }
+
+      if (mounted) (context as Element).visitChildren(dirty);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Rebuild the whole app when the customer changes the theme preference in
+    // Appearance settings, so light/dark/system switches take effect live.
+    return ListenableBuilder(
+      listenable: AppState.instance,
+      builder: (context, _) => MaterialApp(
+        title: 'TastyLife',
+        navigatorKey: rootNavigatorKey,
+        debugShowCheckedModeBanner: false,
+        theme: TastyTheme.lightTheme,
+        darkTheme: TastyTheme.darkTheme,
+        themeMode: AppState.instance.themeMode,
+        locale: AppLocale.locale,
+        supportedLocales: AppLocale.supported,
+        localizationsDelegates: AppLocale.delegates,
+        home: ValueListenableBuilder<int>(
+          valueListenable: demoRestartSignal,
+          builder: (context, generation, _) => CustomerBootstrap(
+            key: ValueKey(generation),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The launch sequence: brand, then browse.
+///
+/// Two things happen at once. The splash plays for its own sake - it is the
+/// brand, and it is the only moment the app gets one - while the session is
+/// restored from secure storage underneath it. Whichever finishes last decides
+/// when Home appears, so a returning customer never sees a signed-out Home
+/// flash before their addresses load, and a guest is never held on a splash
+/// waiting for a network call that was always going to fail.
+///
+/// There is no branch here for "not signed in". Guests land on the same Home
+/// as everybody else.
+class CustomerBootstrap extends StatefulWidget {
+  const CustomerBootstrap({super.key, this.session});
+
+  /// Injected by tests. Production uses the composition root.
+  final CustomerSession? session;
+
+  @override
+  State<CustomerBootstrap> createState() => _CustomerBootstrapState();
+}
+
+class _CustomerBootstrapState extends State<CustomerBootstrap> {
+  bool _splashFinished = false;
+  late final CustomerSession _session;
+
+  @override
+  void initState() {
+    super.initState();
+    _session = widget.session ?? CustomerServices.instance.session;
+    // Identity, addresses and rewards are read through AppState by the older
+    // screens; this is what makes them show the real session rather than the
+    // seeded demo customer.
+    AppState.instance.attachSession(_session);
+    _session.bootstrap();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _session,
+      builder: (context, _) {
+        final waiting = !_splashFinished || _session.isStarting;
+
+        final child = waiting
+            ? SplashScreen1(
+                key: const ValueKey('splash'),
+                onContinue: () {
+                  if (mounted) setState(() => _splashFinished = true);
+                },
+              )
+            : const HomeShell(key: ValueKey('home'));
+
+        return AnimatedSwitcher(
+          duration: TastyMotion.durationMd,
+          switchInCurve: TastyMotion.emphasizedDecelerate,
+          switchOutCurve: TastyMotion.emphasizedAccelerate,
+          transitionBuilder: (c, a) => FadeTransition(opacity: a, child: c),
+          child: child,
+        );
+      },
+    );
+  }
+}

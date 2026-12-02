@@ -1,0 +1,30 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Customers;
+
+/**
+ * What a code is for.
+ *
+ * Codes are scoped to a purpose so one issued to sign in cannot be used to
+ * complete a registration. Without this, an attacker who could read a login
+ * code for a number they control could use it to finish a signup they started
+ * for someone else's details.
+ */
+enum OtpPurpose: string
+{
+    case Login = 'login';
+    case Signup = 'signup';
+
+    /** A driver applying to deliver. Separate so a customer code cannot finish it. */
+    case DriverSignup = 'driver_signup';
+
+    public function smsTemplate(): string
+    {
+        return match ($this) {
+            self::Login => __('Your TastyLife sign-in code is %s. It expires in %d minutes.'),
+            self::Signup, self::DriverSignup => __('Your TastyLife verification code is %s. It expires in %d minutes.'),
+        };
+    }
+}

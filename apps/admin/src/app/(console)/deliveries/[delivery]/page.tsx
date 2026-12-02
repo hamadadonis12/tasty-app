@@ -1,0 +1,133 @@
+import Link from "next/link";
+
+import { DeliveryControls } from "@/components/delivery-controls";
+import { Card, Pill, Table } from "@/components/ui";
+import { LoadFailure } from "@/components/load-failure";
+import { ApiError, api, money, shortDateTime } from "@/lib/api";
+import { canIntervene } from "@/lib/rules";
+import type { Delivery } from "@/lib/types";
+import { getT } from "@/lib/i18n/server";
+
+export const dynamic = "force-dynamic";
+
+export default async function DeliveryPage({
+  params,
+}: {
+  params: Promise<{ delivery: string }>;
+}) {
+  const t = await getT();
+  const { delivery: id } = await params;
+
+  let delivery: Delivery;
+
+  try {
+    delivery = await api<Delivery>(`/admin/deliveries/${id}`);
+  } catch (error) {
+    return (
+      <LoadFailure
+        what={t("src_deliveries_delivery_page.this_delivery")}
+        detail={error instanceof ApiError ? error.message : t("src_page.unknown_error")}
+      />
+    );
+  }
+
+  const finished = !canIntervene(delivery.stage);
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <Link href="/deliveries" className="text-sm underline">
+            {t("src_deliveries_delivery_page.deliveries")}
+          </Link>
+          <h1 className="text-xl font-semibold">
+            {delivery.order_reference ?? delivery.id.slice(0, 8)}
+          </h1>
+        </div>
+        <Pill tone={finished ? "neutral" : "info"}>{delivery.stage_label}</Pill>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card title={t("src_deliveries_delivery_page.delivery")}>
+          <dl className="space-y-2 text-sm">
+            <Row label={t("src_c_promotion_create.restaurant")} value={`${delivery.restaurant ?? "—"} · ${delivery.branch ?? "—"}`} />
+            <Row label={t("src_drivers_page.driver")} value={delivery.driver?.name ?? t("src_deliveries_page.not_assigned")} />
+            <Row label={t("src_drivers_page.vehicle")} value={delivery.driver?.vehicle ?? "—"} />
+            <Row label={t("src_deliveries_page.payout")} value={money(delivery.payout_centimes)} />
+            <Row label={t("src_deliveries_delivery_page.assigned")} value={shortDateTime(delivery.assigned_at)} />
+            <Row label={t("src_deliveries_delivery_page.delivered")} value={shortDateTime(delivery.delivered_at)} />
+            {delivery.cancellation_reason && (
+              <Row label={t("src_deliveries_delivery_page.cancelled_because")} value={delivery.cancellation_reason} />
+            )}
+          </dl>
+
+          <p className="mt-4 text-xs text-black/50">
+            {t("src_deliveries_delivery_page.the_customer_apos_s_address_and_the_hand")}
+          </p>
+        </Card>
+
+        <Card title={t("src_deliveries_delivery_page.dispatch_geography")}>
+          <dl className="space-y-2 text-sm">
+            <Row label={t("src_deliveries_delivery_page.restaurant_cell")} value={delivery.branch_h3 ?? "—"} />
+            <Row label={t("src_deliveries_delivery_page.customer_cell")} value={delivery.customer_h3 ?? "—"} />
+            <Row label={t("src_deliveries_delivery_page.pickup_eta")} value={shortDateTime(delivery.pickup_eta_at)} />
+            <Row label={t("src_deliveries_delivery_page.dropoff_eta")} value={shortDateTime(delivery.dropoff_eta_at)} />
+          </dl>
+
+          <p className="mt-4 text-xs text-black/50">
+            {t("src_deliveries_delivery_page.cells_are_h3_hexagons_which_is_how_dispa")}
+          </p>
+        </Card>
+      </div>
+
+      <Card title={t("src_deliveries_delivery_page.what_happened")}>
+        {delivery.events.length === 0 ? (
+          <p className="text-sm text-black/60">{t("src_deliveries_delivery_page.no_stage_changes_recorded_yet")}</p>
+        ) : (
+          <Table
+            head={
+              <tr>
+                <th className="py-2 pr-3">{t("src_audit_page.when")}</th>
+                <th className="py-2 pr-3">{t("src_promotions_page.change")}</th>
+                <th className="py-2 pr-3">{t("src_deliveries_delivery_page.by")}</th>
+                <th className="py-2 pr-3">{t("src_c_delivery_controls.reason")}</th>
+              </tr>
+            }
+          >
+            {delivery.events.map((event, index) => (
+              <tr key={`${event.occurred_at}-${index}`}>
+                <td className="py-2 pr-3 whitespace-nowrap text-black/60">
+                  {shortDateTime(event.occurred_at)}
+                </td>
+                <td className="py-2 pr-3">
+                  {event.from ?? "—"} → <span className="font-medium">{event.to}</span>
+                </td>
+                <td className="py-2 pr-3">{event.actor_type ?? "—"}</td>
+                <td className="py-2 pr-3 text-black/70">{event.reason ?? "—"}</td>
+              </tr>
+            ))}
+          </Table>
+        )}
+      </Card>
+
+      {finished ? (
+        <Card title={t("src_deliveries_delivery_page.intervene")}>
+          <p className="text-sm text-black/60">
+            {t("src_deliveries_delivery_page.this_delivery_has_finished_there_is_noth")}
+          </p>
+        </Card>
+      ) : (
+        <DeliveryControls deliveryId={delivery.id} />
+      )}
+    </>
+  );
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex justify-between gap-4">
+      <dt className="text-black/50">{label}</dt>
+      <dd className="text-right font-medium">{value}</dd>
+    </div>
+  );
+}

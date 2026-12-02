@@ -1,0 +1,118 @@
+import Link from "next/link";
+
+import { ApiError, api, money, shortDateTime } from "@/lib/api";
+import { Card, ErrorPanel, Pill } from "@/components/ui";
+import { StageActions } from "@/components/stage-actions";
+import type { OrderDetail } from "@/lib/types";
+import { getLocale, getT } from "@/lib/i18n/server";
+
+export const dynamic = "force-dynamic";
+
+export default async function OrderPage({ params }: { params: Promise<{ order: string }> }) {
+  const { order: orderId } = await params;
+  const t = await getT();
+  const locale = await getLocale();
+
+  let order: OrderDetail;
+
+  try {
+    order = await api<OrderDetail>(`/owner/orders/${orderId}`);
+  } catch (error) {
+    return (
+      <ErrorPanel
+        title={t("order.loadFailed")}
+        detail={error instanceof ApiError ? error.message : t("common.unknownError")}
+      />
+    );
+  }
+
+  return (
+    <>
+      <Link href="/orders" className="text-sm underline">
+        {t("order.back")}
+      </Link>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="text-xl font-semibold">{order.reference}</h1>
+        <Pill
+          tone={
+            order.status === "delivered" ? "good" : order.status === "cancelled" ? "bad" : "info"
+          }
+        >
+          {order.status_label}
+        </Pill>
+      </div>
+
+      <StageActions orderId={order.id} stages={order.available_stages} />
+
+      <Card title={t("order.items")}>
+        <ul className="divide-y divide-black/10">
+          {order.items.map((line, index) => (
+            <li key={index} className="py-2">
+              <div className="flex items-start gap-3">
+                <span className="font-medium tabular-nums">{line.quantity}×</span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium">{line.name}</p>
+                  {line.modifiers.length > 0 && (
+                    <p className="text-sm text-black/60">
+                      {line.modifiers.map((m) => m.name).join(", ")}
+                    </p>
+                  )}
+                  {line.notes && <p className="text-sm italic text-black/60">{line.notes}</p>}
+                </div>
+                <span className="tabular-nums">{money(line.line_total_centimes, order.currency)}</span>
+              </div>
+            </li>
+          ))}
+        </ul>
+
+        <dl className="mt-3 space-y-1 border-t border-black/10 pt-3 text-sm">
+          <div className="flex justify-between">
+            <dt>{t("order.subtotal")}</dt>
+            <dd className="tabular-nums">{money(order.subtotal_centimes, order.currency)}</dd>
+          </div>
+          <div className="flex justify-between">
+            <dt>{t("order.deliveryFee")}</dt>
+            <dd className="tabular-nums">{money(order.delivery_fee_centimes, order.currency)}</dd>
+          </div>
+          <div className="flex justify-between font-semibold">
+            <dt>{t("order.total")}</dt>
+            <dd className="tabular-nums">{money(order.total_centimes, order.currency)}</dd>
+          </div>
+        </dl>
+      </Card>
+
+      <Card title={t("order.delivery")}>
+        <dl className="space-y-2 text-sm">
+          <div className="flex justify-between gap-3">
+            <dt className="text-black/60">{t("order.placed")}</dt>
+            <dd>{shortDateTime(order.placed_at, locale)}</dd>
+          </div>
+          <div className="flex justify-between gap-3">
+            <dt className="text-black/60">{t("order.ready")}</dt>
+            <dd>{shortDateTime(order.ready_at, locale)}</dd>
+          </div>
+          <div className="flex justify-between gap-3">
+            <dt className="text-black/60">{t("order.delivered")}</dt>
+            <dd>{shortDateTime(order.delivered_at, locale)}</dd>
+          </div>
+          <div className="flex justify-between gap-3">
+            <dt className="text-black/60">{t("order.driver")}</dt>
+            <dd>
+              {order.driver?.display_name
+                ? `${order.driver.display_name}${
+                    order.driver.vehicle_label ? ` · ${order.driver.vehicle_label}` : ""
+                  }`
+                : t("order.driverNotAssigned")}
+            </dd>
+          </div>
+        </dl>
+
+        <p className="mt-3 text-xs text-black/50">
+          {/* The driver's own number is never shown. */}
+          {t("order.noMasking")}
+        </p>
+      </Card>
+    </>
+  );
+}

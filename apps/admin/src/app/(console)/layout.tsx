@@ -1,0 +1,75 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+
+import { LanguageSwitcher } from "@/components/language-switcher";
+import { LiveRefresh } from "@/components/live-refresh";
+import { SignOutButton } from "@/components/sign-out-button";
+import { currentUser, requireSession } from "@/lib/session";
+import { getT } from "@/lib/i18n/server";
+
+const NAV = [
+  { href: "/", label: "src_layout.overview" },
+  { href: "/deliveries", label: "src_layout.deliveries" },
+  { href: "/drivers", label: "src_layout.drivers" },
+  { href: "/restaurants", label: "src_layout.restaurants" },
+  { href: "/promotions", label: "src_layout.promotions" },
+  { href: "/audit", label: "src_layout.audit" },
+] as const;
+
+/**
+ * The console shell.
+ *
+ * The session is checked here rather than in each page, so a route added later
+ * cannot be reachable by forgetting a call. The backend checks it again on
+ * every request - this redirect is a convenience, not the control.
+ */
+export default async function ConsoleLayout({ children }: { children: React.ReactNode }) {
+  const t = await getT();
+  await requireSession();
+
+  const user = await currentUser();
+
+  // Closed until two-factor is on, when the server requires it. The API
+  // refuses these pages regardless; this sends the person where they can fix
+  // it instead of to a wall of errors.
+  if (user?.two_factor_required && !user.two_factor_enabled) {
+    redirect("/security");
+  }
+
+  return (
+    <div className="min-h-screen">
+      <header className="border-b border-black/10 bg-white">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+          <Link href="/" className="text-base font-semibold">
+            {t("src_layout.tastylife")} <span className="font-normal text-black/50">{t("src_layout.admin")}</span>
+          </Link>
+
+          <nav className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            {NAV.map((item) => (
+              <Link key={item.href} href={item.href} className="text-black/70 hover:text-black">
+                {t(item.label)}
+              </Link>
+            ))}
+          </nav>
+
+          <LiveRefresh />
+
+          <div className="ml-auto flex items-center gap-3 text-sm">
+            {user && (
+              <span className="text-black/60">
+                {user.name} · {user.role_label}
+              </span>
+            )}
+            <Link href="/security" className="text-black/70 hover:text-black">
+              {t("security.title")}
+            </Link>
+            <LanguageSwitcher />
+            <SignOutButton />
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl space-y-5 px-4 py-6">{children}</main>
+    </div>
+  );
+}

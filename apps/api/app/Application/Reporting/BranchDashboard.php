@@ -1,0 +1,114 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\Reporting;
+
+use App\Domain\Orders\OrderStatus;
+use App\Models\Branch;
+use App\Models\Order;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * What a branch owner sees when they open the portal.
+ *
+ * Moved out of the controller, which had grown its queries and its alert
+ * rules inline: reporting is the kind of code that gets copied into a second
+ * report and then disagrees with the first.
+ */
+final class BranchDashboard
+{
+    private const LIVE_STATUSES = ['placed', 'accepted', 'preparing', 'ready', 'dispatched', 'picked_up'];
+
+    /**
+     * @param  Collection<int, Branch>  $branches
+     */
+    public function for(Collection $branches): array
+    {
+        $branchIds = $branches->pluck('id');
+
+        /*
+         * "Today" in the branch's own zone.
+         *
+         * Midnight UTC is one in the morning in Kinshasa, so an order delivered
+         * at half past midnight local time was counted as yesterday's revenue
+         * on a report that says "today". For the combined view the first
+         * branch's zone is used: every branch here shares Africa/Kinshasa, and
+         * mixing zones in one "today" has no single right answer anyway.
+         */
+        $zone = $branches->first()?->timezone ?? config('app.business_timezone', 'Africa/Kinshasa');
+        $today = now($zone)->startOfDay()->utc();
+
+        $delivered = Order::whereIn('branch_id', $branchIds)
+            ->where('status', OrderStatus::Delivered)
+            ->where('delivered_at', '>=', $today);
+
+        return [
+            'live_orders' => Order::whereIn('branch_id', $branchIds)->whereIn('status', self::LIVE_STATUSES)->count(),
+            'orders_by_status' => Order::query()
+                ->whereIn('branch_id', $branchIds)
+                ->selectRaw('status, count(*) as total')
+                ->groupBy('status')
+                ->pluck('total', 'status'),
+            'revenue_today_centimes' => (int) (clone $delivered)->sum('total_centimes'),
+            'delivered_today' => (clone $delivered)->count(),
+            'cancelled_today' => Order::whereIn('branch_id', $branchIds)
+                ->where('status', OrderStatus::Cancelled)
+                ->where('cancelled_at', '>=', $today)->count(),
+            'alerts' => $this->alerts($branchIds),
+        ];
+    }
+
+    /**
+     * Things the branch should look at now.
+     *
+     * Plural forms come from the translation files rather than from "order(s)",
+     * which reads badly in English and cannot be translated at all: French,
+     * Lingala and Kikongo each pluralise differently.
+     */
+    private function alerts(Collection $branchIds): array
+    {
+        $alerts = [];
+
+        $stale = Order::whereIn('branch_id', $branchIds)
+            ->where('status', OrderStatus::Placed)
+            ->where('placed_at', '<', now()->subMinutes(10))
+            ->count();
+
+        if ($stale > 0) {
+            $alerts[] = ['type' => 'unaccepted_orders', 'count' => $stale, 'message' => trans_choice(
+                ':count order placed more than 10 minutes ago and not yet accepted.|:count orders placed more than 10 minutes ago and not yet accepted.',
+                $stale,
+            )];
+        }
+
+        $lowStock = DB::table('branch_menu_items')
+            ->whereIn('branch_id', $branchIds)
+            ->whereNotNull('stock_count')
+            ->whereNotNull('low_stock_threshold')
+            ->whereColumn('stock_count', '<=', 'low_stock_threshold')
+            ->count();
+
+        if ($lowStock > 0) {
+            $alerts[] = ['type' => 'low_stock', 'count' => $lowStock, 'message' => trans_choice(
+                ':count item at or below its low-stock threshold.|:count items at or below their low-stock threshold.',
+                $lowStock,
+            )];
+        }
+
+        $waiting = Order::whereIn('branch_id', $branchIds)
+            ->where('status', OrderStatus::Ready)
+            ->where('ready_at', '<', now()->subMinutes(15))
+            ->count();
+
+        if ($waiting > 0) {
+            $alerts[] = ['type' => 'awaiting_driver', 'count' => $waiting, 'message' => trans_choice(
+                ':count order ready for more than 15 minutes without a driver.|:count orders ready for more than 15 minutes without a driver.',
+                $waiting,
+            )];
+        }
+
+        return $alerts;
+    }
+}

@@ -1,0 +1,482 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Http\Api\V1\Admin\AuditController as AdminAuditController;
+use App\Http\Api\V1\Admin\DashboardController as AdminDashboardController;
+use App\Http\Api\V1\Admin\DeliveryController as AdminDeliveryController;
+use App\Http\Api\V1\Admin\DemoController as AdminDemoController;
+use App\Http\Api\V1\Admin\DriverController as AdminDriverController;
+use App\Http\Api\V1\Admin\DriverLocationController as AdminDriverLocationController;
+use App\Http\Api\V1\Admin\FeatureController as AdminFeatureController;
+use App\Http\Api\V1\Admin\OrderController as AdminOrderController;
+use App\Http\Api\V1\Admin\PromotionController as AdminPromotionController;
+use App\Http\Api\V1\Admin\RestaurantController as AdminRestaurantController;
+use App\Http\Api\V1\Auth\LoginController;
+use App\Http\Api\V1\Auth\PasswordController;
+use App\Http\Api\V1\Auth\TwoFactorController;
+use App\Http\Api\V1\Customer\AddressController as CustomerAddressController;
+use App\Http\Api\V1\Customer\AuthController as CustomerAuthController;
+use App\Http\Api\V1\Customer\DiscoveryController as CustomerDiscoveryController;
+use App\Http\Api\V1\Customer\HandoverCodeController as CustomerHandoverCodeController;
+use App\Http\Api\V1\Customer\LoyaltyController as CustomerLoyaltyController;
+use App\Http\Api\V1\Customer\OrderController as CustomerOrderController;
+use App\Http\Api\V1\Customer\PaymentController as CustomerPaymentController;
+use App\Http\Api\V1\Devices\DeviceController;
+use App\Http\Api\V1\Driver\DriverDeliveryController;
+use App\Http\Api\V1\Driver\DriverDocumentController;
+use App\Http\Api\V1\Driver\DriverEarningsController;
+use App\Http\Api\V1\Driver\DriverOfferController;
+use App\Http\Api\V1\Driver\DriverProfileController;
+use App\Http\Api\V1\Driver\DriverSignupController;
+use App\Http\Api\V1\Owner\BranchController as OwnerBranchController;
+use App\Http\Api\V1\Owner\MenuController as OwnerMenuController;
+use App\Http\Api\V1\Owner\OrderController as OwnerOrderController;
+use App\Http\Api\V1\Owner\ReportController as OwnerReportController;
+use App\Http\Api\V1\Owner\RestaurantController as OwnerRestaurantController;
+use App\Http\Api\V1\Owner\StaffController as OwnerStaffController;
+use App\Http\Api\V1\Payments\PaymentWebhookController;
+use App\Http\Api\V1\Realtime\EventController;
+use App\Http\Api\V1\System\AppVersionController;
+use App\Http\Api\V1\System\HealthController;
+use App\Http\Api\V1\System\MetricsController;
+use Illuminate\Broadcasting\BroadcastController;
+use Illuminate\Support\Facades\Route;
+
+/*
+ * /api/v1
+ *
+ * Every route is either public and rate-limited, or behind auth:sanctum plus
+ * `active`, which rejects a suspended account on each request rather than only
+ * at login. Authorization beyond that is a policy or a scoped query inside the
+ * controller - never a hidden button.
+ */
+
+Route::get('health', HealthController::class)->name('health');
+
+/*
+ * Two probes for an orchestrator. `live` restarts a stuck process; `ready`
+ * takes an instance out of rotation while something it depends on is down.
+ * `health` above is the same as `ready`, kept because clients already use it.
+ */
+Route::get('health/live', [HealthController::class, 'live'])->name('health.live');
+Route::get('health/ready', HealthController::class)->name('health.ready');
+
+// Prometheus scrape target, behind METRICS_TOKEN. See config/monitoring.php.
+Route::get('system/metrics', MetricsController::class)->name('system.metrics');
+
+// Asked by the apps at launch: is this version still served?
+Route::get('app/version', AppVersionController::class)
+    ->middleware('throttle:discovery')->name('app.version');
+
+Route::post('auth/login', [LoginController::class, 'store'])
+    ->middleware('throttle:login')
+    ->name('auth.login');
+
+// The second step for an account with two-factor turned on.
+Route::post('auth/login/two-factor', [LoginController::class, 'answerTwoFactor'])
+    ->middleware('throttle:login')
+    ->name('auth.login.two-factor');
+
+/*
+ * Setting a password: from an invitation an owner or staff member was sent,
+ * or from a reset link they asked for. Owners and staff are created with a
+ * password nobody holds, so without these they could never sign in at all.
+ */
+Route::post('auth/password/forgot', [PasswordController::class, 'forgot'])
+    ->middleware('throttle:password')->name('auth.password.forgot');
+Route::post('auth/password/reset', [PasswordController::class, 'reset'])
+    ->middleware('throttle:password')->name('auth.password.reset');
+
+/*
+ * Customer, unauthenticated.
+ *
+ * Browsing is open by design: a guest must be able to reach Home, choose a
+ * temporary location and see which restaurants can reach them without an
+ * account. None of this returns anything private, and coverage is still
+ * decided server-side rather than in the app.
+ */
+Route::prefix('customer')->name('customer.')->group(function (): void {
+    Route::post('auth/login/request', [CustomerAuthController::class, 'requestLoginCode'])
+        ->middleware('throttle:otp-request')->name('auth.login.request');
+    Route::post('auth/login/verify', [CustomerAuthController::class, 'verifyLoginCode'])
+        ->middleware('throttle:otp-verify')->name('auth.login.verify');
+
+    Route::post('auth/signup', [CustomerAuthController::class, 'beginSignup'])
+        ->middleware('throttle:otp-request')->name('auth.signup');
+    Route::post('auth/signup/verify', [CustomerAuthController::class, 'verifySignup'])
+        ->middleware('throttle:otp-verify')->name('auth.signup.verify');
+
+    Route::middleware('throttle:discovery')->group(function (): void {
+        Route::get('serviceability', [CustomerDiscoveryController::class, 'check'])->name('serviceability');
+        Route::get('restaurants', [CustomerDiscoveryController::class, 'restaurants'])->name('restaurants');
+        Route::get('branches/{branch}/menu', [CustomerDiscoveryController::class, 'menu'])
+            ->whereUuid('branch')->name('menu');
+    });
+
+    /*
+     * Cart pricing, open to guests.
+     *
+     * A cart is built before anyone signs in, and the sign-in gate belongs at
+     * Confirm rather than at the point of seeing a total. Nothing private is
+     * returned - it prices public menu rows against a coordinate the caller
+     * already knows - and it writes nothing.
+     */
+    Route::post('cart/validate', [CustomerOrderController::class, 'validateCart'])
+        // Open to guests, and better for a customer who has signed in: with a
+        // token it can price against one of their saved addresses. Without
+        // `optional-customer` the guard is never resolved on a public route,
+        // so a perfectly good token looked like no token at all.
+        ->middleware(['throttle:cart', 'optional-customer'])->name('cart.validate');
+});
+
+/*
+ * Applying to deliver.
+ *
+ * Open to anyone, behind the same limits as a customer signup because it
+ * sends an SMS. The account it creates is pending: it can sign in and upload
+ * documents, and cannot go online until an administrator approves it.
+ */
+Route::middleware('feature:driver-self-signup')->group(function (): void {
+    Route::post('driver/signup', [DriverSignupController::class, 'begin'])
+        ->middleware('throttle:otp-request')->name('driver.signup');
+    Route::post('driver/signup/verify', [DriverSignupController::class, 'verify'])
+        ->middleware('throttle:otp-verify')->name('driver.signup.verify');
+});
+
+/*
+ * Payment providers report outcomes here, authenticated by the signature on
+ * the body rather than by a session.
+ */
+Route::post('payments/webhooks/{provider}', PaymentWebhookController::class)
+    ->where('provider', '[a-z_]+')->middleware('throttle:payment-webhooks')->name('payments.webhook');
+
+Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
+    Route::post('auth/logout', [LoginController::class, 'destroy'])->name('auth.logout');
+    Route::get('auth/me', [LoginController::class, 'me'])->name('auth.me');
+
+    Route::post('auth/two-factor', [TwoFactorController::class, 'store'])->name('auth.two-factor.store');
+    Route::post('auth/two-factor/confirm', [TwoFactorController::class, 'confirm'])
+        ->middleware('throttle:account-actions')->name('auth.two-factor.confirm');
+    Route::delete('auth/two-factor', [TwoFactorController::class, 'destroy'])
+        ->middleware('throttle:account-actions')->name('auth.two-factor.destroy');
+
+    /*
+     * The realtime polling fallback.
+     *
+     * Every client reads its events from here, whether or not it holds a
+     * socket - a socket is a latency optimisation, not a second source of
+     * truth. The audiences are computed from the authenticated account, so a
+     * client cannot ask for a channel it is not entitled to.
+     */
+    Route::get('events', EventController::class)->name('events');
+
+    /*
+     * WebSocket channel authorisation.
+     *
+     * A socket client asks here before joining a private channel, carrying the
+     * same bearer token as every other call. The answer comes from
+     * routes/channels.php, which applies the same audience rules as the feed
+     * above - so a socket can never hear what polling would not have shown.
+     */
+    Route::post('broadcasting/auth', [BroadcastController::class, 'authenticate'])
+        ->name('broadcasting.auth');
+
+    /*
+     * Push notifications: an app install says where it can be reached.
+     */
+    Route::post('devices', [DeviceController::class, 'store'])->name('devices.store');
+    Route::delete('devices', [DeviceController::class, 'destroy'])->name('devices.destroy');
+
+    /*
+     * Driver.
+     *
+     * Every route here works from the authenticated user's own driver record,
+     * bound by the `driver` middleware. None of them accepts a driver id, so
+     * there is no endpoint through which one driver could act as another.
+     *
+     * Note what is absent: nothing creates an offer or assigns a delivery. A
+     * driver can only answer what dispatch has already decided.
+     */
+    Route::prefix('driver')->name('driver.')->middleware('driver')->group(function (): void {
+        Route::get('profile', [DriverProfileController::class, 'show'])->name('profile');
+        Route::post('availability', [DriverProfileController::class, 'availability'])->name('availability');
+        Route::post('location', [DriverProfileController::class, 'location'])
+            ->middleware('throttle:location')->name('location');
+
+        Route::get('offers', [DriverOfferController::class, 'index'])->name('offers.index');
+
+        /*
+         * whereUuid on every identifier.
+         *
+         * Without it a malformed id reaches the database and PostgreSQL
+         * rejects it as invalid uuid syntax - which is a 500 carrying the SQL
+         * rather than a clean 404, and a way to probe the shape of the schema.
+         */
+        Route::post('offers/{offer}/accept', [DriverOfferController::class, 'accept'])
+            ->whereUuid('offer')->middleware('idempotency')->name('offers.accept');
+        Route::post('offers/{offer}/decline', [DriverOfferController::class, 'decline'])
+            ->whereUuid('offer')->middleware('idempotency')->name('offers.decline');
+
+        Route::get('delivery/current', [DriverDeliveryController::class, 'current'])->name('delivery.current');
+        Route::post('delivery/{delivery}/advance', [DriverDeliveryController::class, 'advance'])
+            ->whereUuid('delivery')->middleware('idempotency')->name('delivery.advance');
+
+        /*
+         * Handover verification is deliberately not idempotency-wrapped.
+         *
+         * A replayed successful response would be harmless, but a replayed
+         * *failed* one would not count against the attempt limit - which would
+         * turn the limit into a formality for anyone guessing codes. The
+         * domain service is already idempotent on success.
+         */
+        Route::post('delivery/{delivery}/handover', [DriverDeliveryController::class, 'handover'])
+            ->whereUuid('delivery')->middleware('throttle:handover')->name('delivery.handover');
+
+        Route::get('documents', [DriverDocumentController::class, 'index'])->name('documents.index');
+        Route::post('documents', [DriverDocumentController::class, 'store'])
+            ->middleware('throttle:account-actions')->name('documents.store');
+
+        Route::get('earnings', [DriverEarningsController::class, 'index'])->name('earnings');
+        Route::get('deliveries', [DriverEarningsController::class, 'history'])->name('deliveries');
+    });
+
+    /*
+     * Customer, authenticated.
+     *
+     * Every route works from the authenticated customer's own record. None
+     * takes a customer id, and owned records are looked up scoped by
+     * customer_id rather than fetched and then checked - so another customer's
+     * address is indistinguishable from one that does not exist.
+     */
+    Route::prefix('customer')->name('customer.')->group(function (): void {
+        Route::get('me', [CustomerAuthController::class, 'me'])->name('me');
+        Route::post('logout', [CustomerAuthController::class, 'logout'])->name('logout');
+        Route::delete('account', [CustomerAuthController::class, 'destroy'])
+            ->middleware('throttle:account-actions')->name('account.destroy');
+
+        Route::get('addresses', [CustomerAddressController::class, 'index'])->name('addresses.index');
+        Route::post('addresses', [CustomerAddressController::class, 'store'])
+            ->middleware('idempotency')->name('addresses.store');
+        Route::patch('addresses/{address}', [CustomerAddressController::class, 'update'])
+            ->whereUuid('address')->name('addresses.update');
+        Route::delete('addresses/{address}', [CustomerAddressController::class, 'destroy'])
+            ->whereUuid('address')->name('addresses.destroy');
+        Route::post('addresses/{address}/default', [CustomerAddressController::class, 'makeDefault'])
+            ->whereUuid('address')->name('addresses.default');
+
+        /*
+         * Ordering.
+         *
+         * `idempotency:required` on creation: a POST with no key is refused
+         * rather than quietly accepted, because a retried request without one
+         * is a second order and the person it costs is the customer.
+         */
+        Route::post('orders', [CustomerOrderController::class, 'store'])
+            ->middleware('idempotency:required')->name('orders.store');
+        Route::get('orders', [CustomerOrderController::class, 'index'])->name('orders.index');
+        Route::get('orders/active', [CustomerOrderController::class, 'active'])->name('orders.active');
+        Route::get('orders/{order}', [CustomerOrderController::class, 'show'])
+            ->whereUuid('order')->name('orders.show');
+        Route::get('orders/{order}/tracking', [CustomerOrderController::class, 'tracking'])
+            ->whereUuid('order')->name('orders.tracking');
+
+        /*
+         * The handover code, for the customer's own live delivery.
+         *
+         * The only endpoint that returns one in plaintext, and it returns it
+         * only to the customer whose order it is. Rate-limited because each
+         * call rotates the code: without a limit, a loop could invalidate a
+         * code faster than a driver could type the one they were just given.
+         */
+        Route::get('orders/{order}/handover-code', [CustomerHandoverCodeController::class, 'show'])
+            ->whereUuid('order')->name('orders.handover-code.show');
+        Route::post('orders/{order}/handover-code', [CustomerHandoverCodeController::class, 'store'])
+            ->whereUuid('order')->middleware('throttle:handover-issue')
+            ->name('orders.handover-code.store');
+
+        Route::post('orders/{order}/payments', [CustomerPaymentController::class, 'store'])
+            ->whereUuid('order')->middleware(['feature:mobile-money-payments', 'idempotency:required'])
+            ->name('orders.payments.store');
+        Route::get('payments/{payment}', [CustomerPaymentController::class, 'show'])
+            ->whereUuid('payment')->name('payments.show');
+
+        Route::get('loyalty', [CustomerLoyaltyController::class, 'show'])->name('loyalty');
+        Route::get('loyalty/ledger', [CustomerLoyaltyController::class, 'ledger'])->name('loyalty.ledger');
+    });
+
+    /*
+     * Restaurant Owner.
+     */
+    Route::prefix('owner')->name('owner.')->group(function (): void {
+        Route::get('restaurants', [OwnerRestaurantController::class, 'index'])->name('restaurants.index');
+        Route::get('branches/{branch}', [OwnerRestaurantController::class, 'showBranch'])
+            ->whereUuid('branch')->name('branches.show');
+
+        /*
+         * {branch} accepts a uuid or the literal "all".
+         *
+         * "all" is combined reporting and is read-only: the read endpoints
+         * honour it, and every write refuses it server-side rather than
+         * trusting the portal to have hidden the controls.
+         */
+        $branchScope = 'branch';
+        $scopePattern = '[0-9a-fA-F-]{36}|all';
+
+        Route::get('branches/{branch}/dashboard', [OwnerBranchController::class, 'dashboard'])
+            ->where($branchScope, $scopePattern)->name('branches.dashboard');
+        Route::get('branches/{branch}/orders', [OwnerOrderController::class, 'index'])
+            ->where($branchScope, $scopePattern)->name('branches.orders');
+        Route::get('branches/{branch}/reports', OwnerReportController::class)
+            ->where($branchScope, $scopePattern)->name('branches.reports');
+
+        Route::get('branches/{branch}/hours', [OwnerBranchController::class, 'hours'])
+            ->whereUuid('branch')->name('branches.hours');
+        Route::put('branches/{branch}/hours', [OwnerBranchController::class, 'updateHours'])
+            ->where($branchScope, $scopePattern)->middleware('idempotency')->name('branches.hours.update');
+        Route::post('branches/{branch}/closures', [OwnerBranchController::class, 'closure'])
+            ->where($branchScope, $scopePattern)->middleware('idempotency')->name('branches.closures.store');
+        Route::post('branches/{branch}/closures/{closure}/end', [OwnerBranchController::class, 'endClosure'])
+            ->where($branchScope, $scopePattern)->whereUuid('closure')->name('branches.closures.end');
+
+        Route::get('orders/{order}', [OwnerOrderController::class, 'show'])
+            ->whereUuid('order')->name('orders.show');
+        Route::post('orders/{order}/stage', [OwnerOrderController::class, 'stage'])
+            ->whereUuid('order')->middleware('idempotency')->name('orders.stage');
+
+        Route::get('branches/{branch}/menu', [OwnerMenuController::class, 'index'])
+            ->whereUuid('branch')->name('menu.index');
+        Route::post('branches/{branch}/menu/categories', [OwnerMenuController::class, 'storeCategory'])
+            ->where($branchScope, $scopePattern)->name('menu.categories.store');
+        Route::patch('branches/{branch}/menu/categories/{category}', [OwnerMenuController::class, 'updateCategory'])
+            ->where($branchScope, $scopePattern)->whereUuid('category')->name('menu.categories.update');
+        Route::post('branches/{branch}/menu/items', [OwnerMenuController::class, 'storeItem'])
+            ->where($branchScope, $scopePattern)->name('menu.items.store');
+        Route::patch('branches/{branch}/menu/items/{item}', [OwnerMenuController::class, 'updateItem'])
+            ->where($branchScope, $scopePattern)->whereUuid('item')->name('menu.items.update');
+        Route::post('branches/{branch}/menu/items/{item}/image', [OwnerMenuController::class, 'uploadImage'])
+            ->where($branchScope, $scopePattern)->whereUuid('item')->name('menu.items.image');
+        Route::patch('branches/{branch}/menu/items/{item}/availability', [OwnerMenuController::class, 'setAvailability'])
+            ->where($branchScope, $scopePattern)->whereUuid('item')->name('menu.items.availability');
+        Route::patch('branches/{branch}/menu/items/{item}/inventory', [OwnerMenuController::class, 'setInventory'])
+            ->where($branchScope, $scopePattern)->whereUuid('item')->name('menu.items.inventory');
+
+        Route::get('restaurants/{restaurant}/staff', [OwnerStaffController::class, 'index'])
+            ->whereUuid('restaurant')->name('staff.index');
+        Route::post('restaurants/{restaurant}/staff', [OwnerStaffController::class, 'store'])
+            ->whereUuid('restaurant')->name('staff.store');
+        Route::patch('restaurants/{restaurant}/staff/{member}', [OwnerStaffController::class, 'update'])
+            ->whereUuid('restaurant')->whereNumber('member')->name('staff.update');
+        Route::delete('restaurants/{restaurant}/staff/{member}', [OwnerStaffController::class, 'destroy'])
+            ->whereUuid('restaurant')->whereNumber('member')->name('staff.destroy');
+    });
+
+    /*
+     * Administration.
+     *
+     * Gated on permissions rather than on the administrator role.
+     *
+     * A role gate is all-or-nothing, and the brief asks for administrators
+     * with explicitly defined permissions - a dispatcher who watches the live
+     * board and cannot open a driver's identity documents, for instance. Each
+     * controller checks the specific permission it needs, so such an account
+     * is simply one holding a narrower set; anyone holding none of them is
+     * refused by the first check they reach.
+     */
+    Route::prefix('admin')->name('admin.')->middleware('admin-two-factor')->group(function (): void {
+        Route::get('dashboard', AdminDashboardController::class)->name('dashboard');
+
+        Route::get('restaurants', [AdminRestaurantController::class, 'index'])->name('restaurants.index');
+        Route::get('restaurants/{restaurant}', [AdminRestaurantController::class, 'show'])
+            ->whereUuid('restaurant')->name('restaurants.show');
+        Route::post('restaurants/{restaurant}/status', [AdminRestaurantController::class, 'changeStatus'])
+            ->whereUuid('restaurant')->middleware('idempotency')->name('restaurants.status');
+        Route::post('owners', [AdminRestaurantController::class, 'storeOwner'])->name('owners.store');
+
+        Route::get('drivers', [AdminDriverController::class, 'index'])->name('drivers.index');
+        Route::get('drivers/{driver}', [AdminDriverController::class, 'show'])
+            ->whereUuid('driver')->name('drivers.show');
+        Route::get('drivers/{driver}/documents/{document}', [AdminDriverController::class, 'document'])
+            ->whereUuid('driver')->whereUuid('document')->name('drivers.documents.show');
+        Route::post('drivers/{driver}/kyc', [AdminDriverController::class, 'decide'])
+            ->whereUuid('driver')->middleware('idempotency')->name('drivers.kyc');
+
+        /*
+         * The live driver map, behind its own permission.
+         *
+         * Separate from the driver roster on purpose: watching where a person
+         * is through their working day is a different thing from seeing that
+         * they are on shift, and each look is written to the audit trail.
+         */
+        Route::get('drivers/live-locations', [AdminDriverLocationController::class, 'index'])
+            ->name('drivers.live-locations');
+        Route::get('drivers/{driver}/location', [AdminDriverLocationController::class, 'show'])
+            ->whereUuid('driver')->name('drivers.location');
+
+        /*
+         * Orders the kitchen has finished that nobody is carrying.
+         *
+         * Dispatch does not run on its own when an order is marked ready, so
+         * without this queue a finished order is invisible to operations:
+         * there is no delivery row for the deliveries list to show.
+         */
+        Route::get('orders/awaiting-dispatch', [AdminOrderController::class, 'awaitingDispatch'])
+            ->name('orders.awaiting-dispatch');
+        Route::post('orders/{order}/dispatch', [AdminOrderController::class, 'dispatchOrder'])
+            ->whereUuid('order')->name('orders.dispatch');
+
+        Route::get('deliveries', [AdminDeliveryController::class, 'index'])->name('deliveries.index');
+        Route::get('deliveries/{delivery}', [AdminDeliveryController::class, 'show'])
+            ->whereUuid('delivery')->name('deliveries.show');
+        Route::post('deliveries/{delivery}/cancel', [AdminDeliveryController::class, 'cancel'])
+            ->whereUuid('delivery')->middleware('idempotency')->name('deliveries.cancel');
+        Route::post('deliveries/{delivery}/reassign', [AdminDeliveryController::class, 'reassign'])
+            ->whereUuid('delivery')->middleware('idempotency')->name('deliveries.reassign');
+
+        Route::get('dispatch/offers', [AdminDeliveryController::class, 'offers'])->name('dispatch.offers');
+
+        Route::get('promotions', [AdminPromotionController::class, 'index'])->name('promotions.index');
+        Route::post('promotions', [AdminPromotionController::class, 'store'])
+            ->middleware('idempotency')->name('promotions.store');
+        Route::get('promotions/preview', [AdminPromotionController::class, 'preview'])->name('promotions.preview');
+        Route::patch('promotions/{promotion}', [AdminPromotionController::class, 'update'])
+            ->whereUuid('promotion')->name('promotions.update');
+        Route::post('promotions/{promotion}/state', [AdminPromotionController::class, 'changeState'])
+            ->whereUuid('promotion')->middleware('idempotency')->name('promotions.state');
+
+        Route::get('audit-logs', AdminAuditController::class)->name('audit-logs');
+
+        Route::get('features', [AdminFeatureController::class, 'index'])->name('features.index');
+        Route::put('features/{feature}', [AdminFeatureController::class, 'update'])
+            ->where('feature', '[a-z0-9-]+')->name('features.update');
+
+        /*
+         * Demo affordances, registered only in local and testing.
+         *
+         * Not "registered everywhere and refusing in production": a 403 still
+         * confirms the endpoint exists, and an endpoint that hands out
+         * handover codes should not be discoverable at all on a deployment
+         * that has no business having one. In production this route is absent
+         * from the router, from `route:list`, and from the OpenAPI document.
+         *
+         * The controller repeats the environment check, so a future refactor
+         * that moves this block cannot silently re-expose it.
+         */
+        if (app()->environment(['local', 'testing']) && config('demo.endpoints_enabled')) {
+            Route::get('demo/handover-code/{delivery}', [AdminDemoController::class, 'handoverCode'])
+                ->whereUuid('delivery')->name('demo.handover-code');
+
+            /*
+             * Run dispatch for an order, for a harness with no terminal.
+             *
+             * `php artisan demo:dispatch` is the same thing for a human. The
+             * acceptance pass drives the journey from inside the app on a
+             * simulator, which cannot start a process - so without this the
+             * step between "ready" and "a driver has an offer" could not be
+             * exercised against real dispatch at all.
+             */
+            Route::post('demo/dispatch/{order}', [AdminDemoController::class, 'dispatchOrder'])
+                ->whereUuid('order')->name('demo.dispatch');
+        }
+    });
+});

@@ -1,0 +1,78 @@
+/// Where the app talks to, and what it is allowed to pretend.
+///
+/// Everything here comes from `--dart-define` at build time. Nothing is
+/// hard-coded to a developer's machine: a private IP in committed source stops
+/// working the moment anyone else checks it out, and tends to survive into a
+/// release build where it points at nothing.
+class AppConfig {
+  const AppConfig({
+    required this.apiBaseUrl,
+    required this.developmentTools,
+    required this.simulateLocation,
+    this.developmentIdentifier = '',
+    this.developmentPassword = '',
+  });
+
+  /// Built from the environment.
+  ///
+  /// The default is the iOS Simulator's view of the host machine, because that
+  /// is the target this was developed against. Every other target passes its
+  /// own value:
+  ///
+  ///   iOS Simulator     --dart-define=API_BASE_URL=http://127.0.0.1:8000/api/v1
+  ///   Android Emulator  --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1
+  ///   Physical phone    --dart-define=API_BASE_URL=http://`your-lan-ip`:8000/api/v1
+  ///   Staging           --dart-define=API_BASE_URL=https://staging.example/api/v1
+  ///
+  /// 10.0.2.2 is not a typo: the Android emulator maps it to the host's
+  /// loopback, and `localhost` inside the emulator is the emulator itself.
+  factory AppConfig.fromEnvironment() {
+    return const AppConfig(
+      apiBaseUrl: String.fromEnvironment(
+        'API_BASE_URL',
+        defaultValue: 'http://127.0.0.1:8000/api/v1',
+      ),
+      developmentTools: bool.fromEnvironment('DRIVER_DEV_TOOLS'),
+      simulateLocation: bool.fromEnvironment('DRIVER_SIMULATE_LOCATION'),
+      developmentIdentifier: String.fromEnvironment('DRIVER_DEV_IDENTIFIER'),
+      developmentPassword: String.fromEnvironment('DRIVER_DEV_PASSWORD'),
+    );
+  }
+
+  final String apiBaseUrl;
+
+  /// Unlocks the component gallery and other developer-only surfaces.
+  ///
+  /// Off unless a build asks for it, so gallery routes cannot be reached in a
+  /// release build even by deep link.
+  final bool developmentTools;
+
+  /// Allows the location provider to fall back to a fixed coordinate.
+  ///
+  /// This exists because the iOS Simulator often reports no location at all,
+  /// which makes the whole dispatch flow untestable on a laptop. It is a
+  /// build-time flag rather than a runtime setting on purpose: a release build
+  /// must not be able to invent a position, and a toggle buried in a settings
+  /// screen is exactly how that ends up happening.
+  ///
+  /// When it is on, the UI says so - a driver should never be shown a location
+  /// the device did not report without being told.
+  final bool simulateLocation;
+
+  bool get allowsSimulatedLocation => simulateLocation;
+
+  /// Credentials for signing in automatically on launch.
+  ///
+  /// This exists for one reason: the iOS Simulator cannot be driven by tap -
+  /// `simctl` has no tap command - so without it no screen past the login
+  /// form can be reached, photographed or checked on a device at all.
+  ///
+  /// Both halves must be supplied at build time *and* developmentTools must be
+  /// on, so it cannot be switched on by configuration or by a runtime setting.
+  /// A release build has none of these defines and the getter is false.
+  final String developmentIdentifier;
+  final String developmentPassword;
+
+  bool get hasDevelopmentSignIn =>
+      developmentTools && developmentIdentifier.isNotEmpty && developmentPassword.isNotEmpty;
+}

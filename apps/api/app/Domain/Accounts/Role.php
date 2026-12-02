@@ -1,0 +1,81 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Accounts;
+
+/**
+ * The four account types. Nothing else may hold a role.
+ */
+enum Role: string
+{
+    case TastyLifeAdmin = 'tastylife_admin';
+    case RestaurantOwner = 'restaurant_owner';
+    case RestaurantStaff = 'restaurant_staff';
+    case Driver = 'driver';
+
+    /**
+     * A person who orders food.
+     *
+     * Separate from the staff roles because everything about them is
+     * different: they authenticate by SMS rather than a password, they own
+     * addresses and orders rather than being scoped to a restaurant, and they
+     * have no access to any operational surface at all.
+     */
+    case Customer = 'customer';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::TastyLifeAdmin => __('TastyLife administrator'),
+            self::RestaurantOwner => __('Restaurant owner'),
+            self::RestaurantStaff => __('Restaurant staff'),
+            self::Driver => __('Driver'),
+            self::Customer => __('Customer'),
+        };
+    }
+
+    /**
+     * Portal users authenticate with a session cookie; drivers carry a bearer
+     * token on a phone. The distinction decides which guard applies.
+     */
+    public function usesWebSession(): bool
+    {
+        return $this !== self::Driver;
+    }
+
+    /** @return array<int, Permission> */
+    public function defaultPermissions(): array
+    {
+        return match ($this) {
+            self::TastyLifeAdmin => Permission::cases(),
+
+            self::RestaurantOwner => [
+                Permission::OwnerBranchView,
+                Permission::OwnerOrderView,
+                Permission::OwnerOrderStage,
+                Permission::OwnerMenuManage,
+                Permission::OwnerInventoryManage,
+                Permission::OwnerHoursManage,
+                Permission::OwnerStaffManage,
+                Permission::OwnerReportView,
+            ],
+
+            // Staff run the kitchen. They do not hire, fire or reprice.
+            self::RestaurantStaff => [
+                Permission::OwnerBranchView,
+                Permission::OwnerOrderView,
+                Permission::OwnerOrderStage,
+                Permission::OwnerInventoryManage,
+            ],
+
+            self::Driver => [
+                Permission::DriverSelfManage,
+            ],
+
+            self::Customer => [
+                Permission::CustomerSelfManage,
+            ],
+        };
+    }
+}

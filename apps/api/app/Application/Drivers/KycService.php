@@ -1,0 +1,99 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\Drivers;
+
+use App\Application\Audit\AuditLogger;
+use App\Domain\Drivers\KycStatus;
+use App\Domain\Shared\ErrorCode;
+use App\Domain\Shared\Exceptions\DomainException;
+use App\Models\Driver;
+use App\Models\DriverKycEvent;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Driver verification decisions.
+ *
+ * This is a manual review workflow: an administrator looks at the uploaded
+ * documents and decides. It is not identity verification - nothing here checks
+ * a document against an issuing authority, and a convincing forgery would pass.
+ * That limitation is recorded in docs/qa/backend-blockers.md rather than
+ * papered over, because "KYC approved" reads as a much stronger claim than
+ * this workflow actually supports.
+ */
+final class KycService
+{
+    public function __construct(private readonly AuditLogger $audit) {}
+
+    public function decide(Driver $driver, KycStatus $to, User $actor, ?string $reason = null): Driver
+    {
+        $reason = $reason === null ? null : trim($reason);
+
+        // Rejection and suspension take something away, so the person on the
+        // other end is owed a recorded reason - and so is whoever reviews the
+        // decision later.
+        if ($to->requiresReason() && ($reason === null || $reason === '')) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                // One sentence per decision: splicing the status in read "a
+                // reason is required to rejected a driver", and could not be
+                // translated at all.
+                'reason' => [match ($to->value) {
+                    'rejected' => __('A reason is required to reject a driver.'),
+                    'suspended' => __('A reason is required to suspend a driver.'),
+                    default => __('A reason is required for this decision.'),
+                }],
+            ]);
+        }
+
+        return DB::transaction(function () use ($driver, $to, $actor, $reason): Driver {
+            $driver = Driver::whereKey($driver->id)->lockForUpdate()->firstOrFail();
+            $from = $driver->kyc_status;
+
+            if ($from === $to) {
+                return $driver;
+            }
+
+            $driver->forceFill([
+                'kyc_status' => $to,
+                'kyc_reason' => $reason,
+                'kyc_decided_at' => now(),
+                'kyc_decided_by' => $actor->id,
+            ])->save();
+
+            /*
+             * Losing approval takes the driver off the road immediately.
+             *
+             * Leaving them online would keep them in the dispatch pool - the
+             * eligibility check would reject them, but they would sit there
+             * believing they were working and wondering why no offers came.
+             */
+            if (! $to->permitsWork()) {
+                $driver->forceFill(['availability' => 'offline', 'idle_since' => null])->save();
+            }
+
+            DriverKycEvent::create([
+                'driver_id' => $driver->id,
+                'from_status' => $from->value,
+                'to_status' => $to->value,
+                'actor_id' => $actor->id,
+                'reason' => $reason,
+                'occurred_at' => now(),
+            ]);
+
+            // In the same transaction as the decision, so an un-audited KYC
+            // change is not representable.
+            $this->audit->record(
+                action: 'driver.kyc.'.$to->value,
+                subject: $driver,
+                actor: $actor,
+                reason: $reason,
+                before: ['kyc_status' => $from->value],
+                after: ['kyc_status' => $to->value],
+            );
+
+            return $driver->fresh();
+        });
+    }
+}

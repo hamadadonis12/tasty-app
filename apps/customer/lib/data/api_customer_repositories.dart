@@ -1,0 +1,416 @@
+import '../api/api_client.dart';
+import '../api/api_error.dart';
+import '../api/result.dart';
+import '../domain/models/catalogue_models.dart';
+import '../domain/models/customer_models.dart';
+import '../domain/models/order_models.dart';
+import '../domain/repositories/customer_repositories.dart';
+import 'token_store.dart';
+import '../l10n/tr.dart';
+
+/// Shared plumbing: pull `data` out of the envelope and map it.
+///
+/// The envelope shape lives in exactly one place. A repository that reached
+/// into `json['data']['thing']` itself would have to be changed everywhere the
+/// day the envelope grows a field.
+mixin _Envelope {
+  Result<T> map<T>(Result<Map<String, dynamic>> result, T Function(Map<String, dynamic> data) f) {
+    return result.fold(
+      (json) {
+        final data = json['data'];
+        return Success(f(data is Map<String, dynamic> ? data : const <String, dynamic>{}));
+      },
+      (failure) => Failure<T>(failure),
+    );
+  }
+
+  /// A paginated list: the rows are `data`, the cursor lives in `meta`.
+  Result<Paged<T>> mapPage<T>(
+    Result<Map<String, dynamic>> result,
+    T Function(Map<String, dynamic> row) f,
+  ) {
+    return result.fold(
+      (json) {
+        final rows = (json['data'] as List?) ?? const [];
+        final meta = (json['meta'] as Map?)?.cast<String, dynamic>() ?? const {};
+
+        return Success(
+          Paged<T>(
+            items: rows.whereType<Map>().map((e) => f(e.cast<String, dynamic>())).toList(),
+            page: meta['page'] as int? ?? 1,
+            perPage: meta['per_page'] as int? ?? rows.length,
+            total: meta['total'] as int?,
+          ),
+        );
+      },
+      (failure) => Failure<Paged<T>>(failure),
+    );
+  }
+}
+
+class ApiAuthRepository with _Envelope implements AuthRepository {
+  ApiAuthRepository({required ApiClient client, required TokenStore tokens})
+      : _client = client,
+        _tokens = tokens;
+
+  final ApiClient _client;
+  final TokenStore _tokens;
+
+  @override
+  Future<Result<OtpChallenge>> requestLoginCode(String phone) async {
+    return map(
+      await _client.post('/customer/auth/login/request', body: {'phone': phone}),
+      OtpChallenge.fromJson,
+    );
+  }
+
+  @override
+  Future<Result<AuthSession>> verifyLoginCode({
+    required String phone,
+    required String code,
+    required String deviceName,
+  }) async {
+    final result = await _client.post(
+      '/customer/auth/login/verify',
+      body: {'phone': phone, 'code': code, 'device_name': deviceName},
+    );
+
+    return _session(result);
+  }
+
+  @override
+  Future<Result<OtpChallenge>> beginSignup(SignupDraft draft) async {
+    return map(
+      await _client.post('/customer/auth/signup', body: draft.toJson()),
+      OtpChallenge.fromJson,
+    );
+  }
+
+  @override
+  Future<Result<AuthSession>> verifySignup({
+    required String phone,
+    required String code,
+    required String deviceName,
+  }) async {
+    final result = await _client.post(
+      '/customer/auth/signup/verify',
+      body: {'phone': phone, 'code': code, 'device_name': deviceName},
+    );
+
+    return _session(result);
+  }
+
+  /// Store the token before anything else touches it.
+  ///
+  /// Written here rather than by the caller so there is no path where a
+  /// session is considered established but the token was never persisted -
+  /// which presents as "signed in until you close the app".
+  Future<Result<AuthSession>> _session(Result<Map<String, dynamic>> result) async {
+    final mapped = map(result, (data) {
+      final address = data['address'];
+
+      return AuthSession(
+        customer: CustomerProfile.fromJson((data['customer'] as Map).cast<String, dynamic>()),
+        token: data['token'] as String? ?? '',
+        address: address is Map
+            ? CustomerAddress.fromJson(address.cast<String, dynamic>())
+            : null,
+      );
+    });
+
+    final session = mapped.valueOrNull;
+
+    if (session != null && session.token.isNotEmpty) {
+      await _tokens.write(session.token);
+    }
+
+    return mapped;
+  }
+
+  @override
+  Future<Result<RestoredSession>> restore() async {
+    final token = await _tokens.read();
+
+    if (token == null || token.isEmpty) {
+      return Failure(
+        ApiFailure(code: ApiErrorCode.unauthenticated, message: tr('Not signed in.')),
+      );
+    }
+
+    final result = await _client.get('/customer/me');
+
+    return map(result, (data) {
+      return RestoredSession(
+        customer: CustomerProfile.fromJson((data['customer'] as Map).cast<String, dynamic>()),
+        addresses: ((data['addresses'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((e) => CustomerAddress.fromJson(e.cast<String, dynamic>()))
+            .toList(),
+      );
+    });
+  }
+
+  @override
+  Future<Result<void>> logout() async {
+    final result = await _client.post('/customer/logout');
+
+    /*
+     * The token is cleared whatever the server said.
+     *
+     * A logout that fails on the network must still log the customer out of
+     * this device - leaving the credential in the Keychain because a request
+     * timed out is how the next person to pick up the phone is somebody else's
+     * account.
+     */
+    await _tokens.clear();
+
+    return result.fold((_) => const Success<void>(null), (f) => Failure<void>(f));
+  }
+
+  @override
+  Future<Result<List<CustomerAddress>>> addresses() async {
+    final result = await _client.get('/customer/addresses');
+
+    return result.fold(
+      (json) => Success(
+        ((json['data'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((e) => CustomerAddress.fromJson(e.cast<String, dynamic>()))
+            .toList(),
+      ),
+      (failure) => Failure<List<CustomerAddress>>(failure),
+    );
+  }
+
+  @override
+  Future<Result<CustomerAddress>> createAddress(
+    AddressDraft draft, {
+    bool makeDefault = false,
+  }) async {
+    return map(
+      await _client.post(
+        '/customer/addresses',
+        body: {...draft.toJson(), 'is_default': makeDefault},
+      ),
+      CustomerAddress.fromJson,
+    );
+  }
+
+  @override
+  Future<Result<CustomerAddress>> updateAddress(
+    String addressId, {
+    String? address,
+    String? label,
+    double? lat,
+    double? lng,
+    String? instructions,
+  }) async {
+    return map(
+      await _client.patch('/customer/addresses/$addressId', body: {
+        'address': ?address,
+        'label': ?label,
+        'lat': ?lat,
+        'lng': ?lng,
+        'instructions': ?instructions,
+      }),
+      CustomerAddress.fromJson,
+    );
+  }
+
+  @override
+  Future<Result<CustomerAddress>> makeDefault(String addressId) async {
+    return map(
+      await _client.post('/customer/addresses/$addressId/default'),
+      CustomerAddress.fromJson,
+    );
+  }
+
+  @override
+  Future<Result<void>> deleteAddress(String addressId) async {
+    final result = await _client.delete('/customer/addresses/$addressId');
+
+    return result.fold((_) => const Success<void>(null), (f) => Failure<void>(f));
+  }
+}
+
+class ApiDiscoveryRepository with _Envelope implements DiscoveryRepository {
+  ApiDiscoveryRepository({required ApiClient client}) : _client = client;
+
+  final ApiClient _client;
+
+  static Map<String, String> _point(double lat, double lng) => {
+        'lat': lat.toString(),
+        'lng': lng.toString(),
+      };
+
+  @override
+  Future<Result<Serviceability>> serviceability({
+    required double lat,
+    required double lng,
+  }) async {
+    return map(
+      await _client.get('/customer/serviceability', query: _point(lat, lng)),
+      Serviceability.fromJson,
+    );
+  }
+
+  @override
+  Future<Result<List<ServiceableRestaurant>>> restaurants({
+    required double lat,
+    required double lng,
+  }) async {
+    final result = await _client.get('/customer/restaurants', query: _point(lat, lng));
+
+    return map(result, (data) {
+      return ((data['restaurants'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => ServiceableRestaurant.fromJson(e.cast<String, dynamic>()))
+          .toList();
+    });
+  }
+
+  @override
+  Future<Result<BranchMenu>> menu({
+    required String branchId,
+    required double lat,
+    required double lng,
+  }) async {
+    return map(
+      await _client.get('/customer/branches/$branchId/menu', query: _point(lat, lng)),
+      BranchMenu.fromJson,
+    );
+  }
+}
+
+class ApiOrderingRepository with _Envelope implements OrderingRepository {
+  ApiOrderingRepository({required ApiClient client}) : _client = client;
+
+  final ApiClient _client;
+
+  @override
+  Future<Result<CartValidation>> validateCart({
+    required String branchId,
+    required List<CartLineRequest> lines,
+    double? lat,
+    double? lng,
+    String? addressId,
+    int? clientSubtotalCentimes,
+  }) async {
+    return map(
+      await _client.post('/customer/cart/validate', body: {
+        'branch_id': branchId,
+        'lines': lines.map((l) => l.toJson()).toList(),
+        'address_id': ?addressId,
+        if (addressId == null && lat != null) 'lat': lat,
+        if (addressId == null && lng != null) 'lng': lng,
+        'client_subtotal_centimes': ?clientSubtotalCentimes,
+      }),
+      CartValidation.fromJson,
+    );
+  }
+
+  @override
+  Future<Result<CustomerOrder>> placeOrder({
+    required String branchId,
+    required String addressId,
+    required List<CartLineRequest> lines,
+    required String idempotencyKey,
+    int loyaltyPoints = 0,
+    String? deliveryInstructions,
+    int? clientSubtotalCentimes,
+  }) async {
+    return map(
+      await _client.post(
+        '/customer/orders',
+        idempotencyKey: idempotencyKey,
+        body: {
+          'branch_id': branchId,
+          'address_id': addressId,
+          'lines': lines.map((l) => l.toJson()).toList(),
+          if (loyaltyPoints > 0) 'loyalty_points': loyaltyPoints,
+          if (deliveryInstructions != null && deliveryInstructions.trim().isNotEmpty)
+            'delivery_instructions': deliveryInstructions.trim(),
+          'client_subtotal_centimes': ?clientSubtotalCentimes,
+        },
+      ),
+      CustomerOrder.fromJson,
+    );
+  }
+
+  @override
+  Future<Result<Paged<CustomerOrder>>> history({int page = 1, int perPage = 20}) async {
+    return mapPage(
+      await _client.get('/customer/orders', query: {
+        'page': page.toString(),
+        'per_page': perPage.toString(),
+      }),
+      CustomerOrder.fromJson,
+    );
+  }
+
+  @override
+  Future<Result<CustomerOrder?>> activeOrder() async {
+    final result = await _client.get('/customer/orders/active');
+
+    return result.fold(
+      (json) {
+        final data = json['data'];
+        // Null is the normal answer to "is anything on its way", not an error.
+        if (data is! Map) return const Success<CustomerOrder?>(null);
+        return Success<CustomerOrder?>(CustomerOrder.fromJson(data.cast<String, dynamic>()));
+      },
+      (failure) => Failure<CustomerOrder?>(failure),
+    );
+  }
+
+  @override
+  Future<Result<CustomerOrder>> order(String orderId) async {
+    return map(await _client.get('/customer/orders/$orderId'), CustomerOrder.fromJson);
+  }
+
+  @override
+  Future<Result<OrderTracking>> tracking(String orderId) async {
+    return map(
+      await _client.get('/customer/orders/$orderId/tracking'),
+      OrderTracking.fromJson,
+    );
+  }
+
+  @override
+  Future<Result<HandoverAvailability>> handoverCodeAvailability(String orderId) async {
+    return map(
+      await _client.get('/customer/orders/$orderId/handover-code'),
+      HandoverAvailability.fromJson,
+    );
+  }
+
+  @override
+  Future<Result<HandoverCode>> issueHandoverCode(String orderId) async {
+    return map(
+      await _client.post('/customer/orders/$orderId/handover-code'),
+      HandoverCode.fromJson,
+    );
+  }
+}
+
+class ApiLoyaltyRepository with _Envelope implements LoyaltyRepository {
+  ApiLoyaltyRepository({required ApiClient client}) : _client = client;
+
+  final ApiClient _client;
+
+  @override
+  Future<Result<LoyaltyBalance>> balance() async {
+    return map(await _client.get('/customer/loyalty'), LoyaltyBalance.fromJson);
+  }
+
+  @override
+  Future<Result<Paged<LoyaltyEntry>>> ledger({int page = 1, int perPage = 20}) async {
+    return mapPage(
+      await _client.get('/customer/loyalty/ledger', query: {
+        'page': page.toString(),
+        'per_page': perPage.toString(),
+      }),
+      LoyaltyEntry.fromJson,
+    );
+  }
+}

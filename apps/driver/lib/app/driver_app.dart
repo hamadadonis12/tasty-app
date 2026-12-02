@@ -1,0 +1,90 @@
+import 'package:design_tokens/design_tokens.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../features/earnings/earnings_screen.dart';
+import '../features/session/driver_session.dart';
+import '../features/shell/driver_shell.dart';
+import '../l10n/app_localizations.dart';
+import 'app_config.dart';
+import 'locale_controller.dart';
+
+class DriverApp extends StatefulWidget {
+  const DriverApp({super.key, required this.session, required this.config, required this.locale});
+
+  final DriverSession session;
+  final AppConfig config;
+  final LocaleController locale;
+
+  @override
+  State<DriverApp> createState() => _DriverAppState();
+}
+
+class _DriverAppState extends State<DriverApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await widget.session.restore();
+
+      /*
+       * Development builds may sign themselves in.
+       *
+       * Only when DRIVER_DEV_TOOLS is set and both credentials were supplied
+       * at build time. It exists because the simulator cannot be driven by
+       * tap, so no screen past this one is otherwise reachable for review.
+       */
+      if (widget.config.hasDevelopmentSignIn && widget.session.authState == AuthState.signedOut) {
+        await widget.session.signIn(
+          identifier: widget.config.developmentIdentifier,
+          password: widget.config.developmentPassword,
+        );
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    /*
+     * Coming back to the foreground refetches everything.
+     *
+     * The app may have been backgrounded for an hour: an offer expired, a
+     * delivery was reassigned by an administrator, the account was suspended.
+     * Whatever is on screen is a photograph of a moment that has passed, and
+     * the only safe move is to ask the server again rather than trust it.
+     */
+    if (state == AppLifecycleState.resumed && widget.session.authState == AuthState.signedIn) {
+      widget.session.reconnect();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider<DriverSession>.value(value: widget.session),
+        ChangeNotifierProvider<LocaleController>.value(value: widget.locale),
+      ],
+      child: ListenableBuilder(
+        listenable: widget.locale,
+        builder: (context, _) => MaterialApp(
+          onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
+          theme: TastyTheme.defaultTheme,
+          debugShowCheckedModeBanner: false,
+          locale: widget.locale.locale,
+          supportedLocales: LocaleController.supported,
+          localizationsDelegates: LocaleController.delegates,
+          home: const DriverShell(),
+          routes: {'/earnings': (_) => const EarningsScreen()},
+        ),
+      ),
+    );
+  }
+}

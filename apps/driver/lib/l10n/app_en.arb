@@ -1,0 +1,417 @@
+{
+  "@@locale": "en",
+  "appTitle": "TastyLife Driver",
+  "@appTitle": {
+    "description": "TastyLife Driver"
+  },
+  "networkError": "Something went wrong. Please try again.",
+  "@networkError": {
+    "description": "Something went wrong. Please try again."
+  },
+  "networkTimeout": "The connection timed out. Check your signal and try again.",
+  "@networkTimeout": {
+    "description": "The connection timed out. Check your signal and try again."
+  },
+  "networkOffline": "No connection. We will keep trying.",
+  "@networkOffline": {
+    "description": "No connection. We will keep trying."
+  },
+  "signInNoSession": "Sign-in did not return a session. Please try again.",
+  "@signInNoSession": {
+    "description": "Sign-in did not return a session. Please try again."
+  },
+  "customer": "Customer",
+  "@customer": {
+    "description": "Customer"
+  },
+  "customerAddress": "Customer address",
+  "@customerAddress": {
+    "description": "Customer address"
+  },
+  "vehicle": "Vehicle",
+  "@vehicle": {
+    "description": "Vehicle"
+  },
+  "password": "Password",
+  "@password": {
+    "description": "Password"
+  },
+  "hidePassword": "Hide password",
+  "@hidePassword": {
+    "description": "Hide password"
+  },
+  "showPassword": "Show password",
+  "@showPassword": {
+    "description": "Show password"
+  },
+  "enterPassword": "Enter your password",
+  "@enterPassword": {
+    "description": "Enter your password"
+  },
+  "signIn": "Sign in",
+  "@signIn": {
+    "description": "Sign in"
+  },
+  "signInTrouble": "Having trouble? Contact TastyLife operations.",
+  "@signInTrouble": {
+    "description": "Having trouble? Contact TastyLife operations."
+  },
+  "signInIntro": "Sign in with the phone number registered with TastyLife.",
+  "@signInIntro": {
+    "description": "Sign in with the phone number registered with TastyLife."
+  },
+  "phoneNumber": "Phone number",
+  "@phoneNumber": {
+    "description": "Phone number"
+  },
+  "enterPhone": "Enter your phone number",
+  "@enterPhone": {
+    "description": "Enter your phone number"
+  },
+  "welcome": "Welcome",
+  "@welcome": {
+    "description": "Welcome"
+  },
+  "hello": "Hello, {name}",
+  "@hello": {
+    "description": "Hello, {name}",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "accountOnHold": "Account on hold",
+  "@accountOnHold": {
+    "description": "Account on hold"
+  },
+  "verificationInProgress": "Verification in progress",
+  "@verificationInProgress": {
+    "description": "Verification in progress"
+  },
+  "cannotGoOnline": "You cannot go online until this is resolved.",
+  "@cannotGoOnline": {
+    "description": "You cannot go online until this is resolved."
+  },
+  "statusOffline": "Offline",
+  "@statusOffline": {
+    "description": "Offline"
+  },
+  "statusOnlineWaiting": "Online — waiting for an order",
+  "@statusOnlineWaiting": {
+    "description": "Online — waiting for an order"
+  },
+  "onlineHint": "You will be offered orders near you. Keep the app open.",
+  "@onlineHint": {
+    "description": "You will be offered orders near you. Keep the app open."
+  },
+  "offlineHint": "Go online to start receiving orders.",
+  "@offlineHint": {
+    "description": "Go online to start receiving orders."
+  },
+  "goOffline": "Go offline",
+  "@goOffline": {
+    "description": "Go offline"
+  },
+  "goOnline": "Go online",
+  "@goOnline": {
+    "description": "Go online"
+  },
+  "locationPermissionNeeded": "Location permission needed",
+  "@locationPermissionNeeded": {
+    "description": "Location permission needed"
+  },
+  "locationPermissionNeededDetail": "TastyLife needs your location to offer you nearby orders.",
+  "@locationPermissionNeededDetail": {
+    "description": "TastyLife needs your location to offer you nearby orders."
+  },
+  "locationBlocked": "Location permission blocked",
+  "@locationBlocked": {
+    "description": "Location permission blocked"
+  },
+  "locationBlockedDetail": "Open Settings and allow location for TastyLife Driver.",
+  "@locationBlockedDetail": {
+    "description": "Open Settings and allow location for TastyLife Driver."
+  },
+  "locationOff": "Location is switched off",
+  "@locationOff": {
+    "description": "Location is switched off"
+  },
+  "locationOffDetail": "Turn on location services to receive orders.",
+  "@locationOffDetail": {
+    "description": "Turn on location services to receive orders."
+  },
+  "locationSearching": "Looking for your location",
+  "@locationSearching": {
+    "description": "Looking for your location"
+  },
+  "locationSearchingDetail": "We could not get a position. Move somewhere with a clearer view of the sky.",
+  "@locationSearchingDetail": {
+    "description": "We could not get a position. Move somewhere with a clearer view of the sky."
+  },
+  "locationStale": "Location is out of date",
+  "@locationStale": {
+    "description": "Location is out of date"
+  },
+  "locationStaleDetail": "Your last position is too old to receive orders. Refresh to send a new one.",
+  "@locationStaleDetail": {
+    "description": "Your last position is too old to receive orders. Refresh to send a new one."
+  },
+  "locationFresh": "Location is up to date",
+  "@locationFresh": {
+    "description": "Location is up to date"
+  },
+  "simulatedLocation": "Development build: using a fixed Kinshasa location, not this device.",
+  "@simulatedLocation": {
+    "description": "Development build: using a fixed Kinshasa location, not this device."
+  },
+  "refreshLocation": "Refresh location",
+  "@refreshLocation": {
+    "description": "Refresh location"
+  },
+  "earnings": "Earnings",
+  "@earnings": {
+    "description": "Earnings"
+  },
+  "signOut": "Sign out",
+  "@signOut": {
+    "description": "Sign out"
+  },
+  "offlineBanner": "You are offline. We will keep trying, and refresh everything from the server as soon as you are back.",
+  "@offlineBanner": {
+    "description": "You are offline. We will keep trying, and refresh everything from the server as soon as you are back."
+  },
+  "estimatedArrival": "Estimated arrival",
+  "@estimatedArrival": {
+    "description": "Estimated arrival"
+  },
+  "order": "Order",
+  "@order": {
+    "description": "Order"
+  },
+  "noInstructions": "No special instructions",
+  "@noInstructions": {
+    "description": "No special instructions"
+  },
+  "youEarn": "You earn",
+  "@youEarn": {
+    "description": "You earn"
+  },
+  "onCompletion": "On completion",
+  "@onCompletion": {
+    "description": "On completion"
+  },
+  "currentStep": "Current step",
+  "@currentStep": {
+    "description": "Current step"
+  },
+  "deliverTo": "Deliver to",
+  "@deliverTo": {
+    "description": "Deliver to"
+  },
+  "area": "Area",
+  "@area": {
+    "description": "Area"
+  },
+  "fullAddressLater": "The full address appears once you have collected the order.",
+  "@fullAddressLater": {
+    "description": "The full address appears once you have collected the order."
+  },
+  "address": "Address",
+  "@address": {
+    "description": "Address"
+  },
+  "instructions": "Instructions",
+  "@instructions": {
+    "description": "Instructions"
+  },
+  "enterCustomerCode": "Enter the customer code",
+  "@enterCustomerCode": {
+    "description": "Enter the customer code"
+  },
+  "verificationLocked": "Verification is locked after too many incorrect codes. Contact TastyLife operations to continue.",
+  "@verificationLocked": {
+    "description": "Verification is locked after too many incorrect codes. Contact TastyLife operations to continue."
+  },
+  "openRestaurantInMaps": "Open the restaurant in Google Maps",
+  "@openRestaurantInMaps": {
+    "description": "Open the restaurant in Google Maps"
+  },
+  "openCustomerInMaps": "Open the customer in Google Maps",
+  "@openCustomerInMaps": {
+    "description": "Open the customer in Google Maps"
+  },
+  "noMapLocation": "There is no map location for this stop yet.",
+  "@noMapLocation": {
+    "description": "There is no map location for this stop yet."
+  },
+  "mapsCouldNotOpen": "Google Maps could not be opened on this phone.",
+  "@mapsCouldNotOpen": {
+    "description": "Google Maps could not be opened on this phone."
+  },
+  "delivery": "Delivery",
+  "@delivery": {
+    "description": "Delivery"
+  },
+  "offlineDeliverySafe": "You are offline. Your delivery is safe — we will refresh it from the server when you reconnect.",
+  "@offlineDeliverySafe": {
+    "description": "You are offline. Your delivery is safe — we will refresh it from the server when you reconnect."
+  },
+  "pickUp": "Pick up",
+  "@pickUp": {
+    "description": "Pick up"
+  },
+  "restaurant": "Restaurant",
+  "@restaurant": {
+    "description": "Restaurant"
+  },
+  "recentDeliveries": "Recent deliveries",
+  "@recentDeliveries": {
+    "description": "Recent deliveries"
+  },
+  "noDeliveriesYet": "No deliveries yet",
+  "@noDeliveriesYet": {
+    "description": "No deliveries yet"
+  },
+  "completedDeliveriesAppear": "Completed deliveries will appear here.",
+  "@completedDeliveriesAppear": {
+    "description": "Completed deliveries will appear here."
+  },
+  "today": "Today",
+  "@today": {
+    "description": "Today"
+  },
+  "thisWeek": "This week",
+  "@thisWeek": {
+    "description": "This week"
+  },
+  "totalEarned": "Total earned",
+  "@totalEarned": {
+    "description": "Total earned"
+  },
+  "customerCode": "Customer code",
+  "@customerCode": {
+    "description": "Customer code"
+  },
+  "customerCodeIntro": "Ask the customer to read out the code from their app, then enter it here.",
+  "@customerCodeIntro": {
+    "description": "Ask the customer to read out the code from their app, then enter it here."
+  },
+  "attemptsLeft": "{count, plural, =1{1 attempt left} other{{count} attempts left}}",
+  "@attemptsLeft": {
+    "description": "{count, plural, =1{1 attempt left} other{{count} attempts left}}",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "confirmDelivery": "Confirm delivery",
+  "@confirmDelivery": {
+    "description": "Confirm delivery"
+  },
+  "notNow": "Not now",
+  "@notNow": {
+    "description": "Not now"
+  },
+  "distanceFromRestaurant": "Distance from the restaurant",
+  "@distanceFromRestaurant": {
+    "description": "Distance from the restaurant"
+  },
+  "zones": "{count, plural, =1{1 zone} other{{count} zones}}",
+  "@zones": {
+    "description": "{count, plural, =1{1 zone} other{{count} zones}}",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "offerEstimateNote": "Distance and times are estimated from zones, not road routing. The full address appears once you collect the order.",
+  "@offerEstimateNote": {
+    "description": "Distance and times are estimated from zones, not road routing. The full address appears once you collect the order."
+  },
+  "items": "Items",
+  "@items": {
+    "description": "Items"
+  },
+  "reference": "Reference",
+  "@reference": {
+    "description": "Reference"
+  },
+  "acceptOrder": "Accept order",
+  "@acceptOrder": {
+    "description": "Accept order"
+  },
+  "decline": "Decline",
+  "@decline": {
+    "description": "Decline"
+  },
+  "newOrder": "New order",
+  "@newOrder": {
+    "description": "New order"
+  },
+  "kitchenNeedsAbout": "Kitchen needs about",
+  "@kitchenNeedsAbout": {
+    "description": "Kitchen needs about"
+  },
+  "minutes": "{count} min",
+  "@minutes": {
+    "description": "{count} min",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "offerExpired": "That offer expired.",
+  "@offerExpired": {
+    "description": "That offer expired."
+  },
+  "sessionEnded": "Your session has ended",
+  "@sessionEnded": {
+    "description": "Your session has ended"
+  },
+  "signInAgain": "Please sign in again to continue.",
+  "@signInAgain": {
+    "description": "Please sign in again to continue."
+  },
+  "navigationLimitation": "TastyLife keeps your delivery open while you navigate. Your position may stop updating while you are in Google Maps — it is sent again as soon as you come back.",
+  "@navigationLimitation": {
+    "description": "TastyLife keeps your delivery open while you navigate. Your position may stop updating while you are in Google Maps — it is sent again as soon as you come back."
+  },
+  "dismiss": "Dismiss",
+  "@dismiss": {
+    "description": "Dismiss"
+  },
+  "secondsToRespond": "{seconds} seconds left to respond",
+  "@secondsToRespond": {
+    "description": "{seconds} seconds left to respond",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "estimateOnly": "Estimate only. {detail}",
+  "@estimateOnly": {
+    "description": "Estimate only. {detail}",
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "travelApproximate": "Travel times are approximate, not road routing.",
+  "@travelApproximate": {
+    "description": "Travel times are approximate, not road routing."
+  },
+  "estimatedNotRouting": "Estimated, not road routing.",
+  "@estimatedNotRouting": {
+    "description": "Estimated, not road routing."
+  },
+  "language": "Language",
+  "@language": {
+    "description": "Language"
+  }
+}

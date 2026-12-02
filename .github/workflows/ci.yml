@@ -1,0 +1,234 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    name: API — lint, migrate, test
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: tastylife_test
+          POSTGRES_USER: tastylife
+          POSTGRES_PASSWORD: tastylife_local_dev
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U tastylife"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+
+      redis:
+        image: redis:8-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+
+    defaults:
+      run:
+        working-directory: apps/api
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # H3 is built from source rather than taken from the bundled binary, so
+      # CI exercises the same library the container image ships.
+      - name: Build and install H3
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch v4.5.0 https://github.com/uber/h3.git /tmp/h3
+          cmake -S /tmp/h3 -B /tmp/h3/build \
+            -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
+            -DBUILD_TESTING=OFF -DENABLE_FORMAT=OFF -DENABLE_LINTING=OFF
+          cmake --build /tmp/h3/build -j"$(nproc)"
+          sudo cmake --install /tmp/h3/build
+          sudo ldconfig
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: ffi, pdo_pgsql, pgsql, redis, zip, bcmath
+          # Without this, FFI is permitted under CLI and blocked under every
+          # web SAPI - which lets a green build ship an API that answers 503
+          # to every dispatch request.
+          ini-values: ffi.enable=1
+          coverage: none
+
+      - name: Cache composer
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache
+          key: ${{ runner.os }}-composer-${{ hashFiles('apps/api/composer.lock') }}
+
+      - run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      # Runs before the tests, so a configuration problem is reported as
+      # itself rather than as forty confusing test failures.
+      - name: Dispatch readiness
+        env:
+          DB_HOST: 127.0.0.1
+          DB_DATABASE: tastylife_test
+          H3_LIBRARY_PATH: /usr/local/lib/libh3.so
+        run: php artisan dispatch:check
+
+      - name: Formatting
+        run: ./vendor/bin/pint --test
+
+      # Known advisories in any dependency fail the build. Abandoned packages
+      # are reported but do not.
+      - name: Dependency advisories
+        run: composer audit --abandoned=report
+
+      # Larastan at level 5. Findings that predate it are recorded in
+      # phpstan-baseline.neon; anything new fails here.
+      - name: Static analysis
+        run: ./vendor/bin/phpstan analyse --memory-limit=1G --no-progress
+
+      - name: Migrations apply cleanly
+        env:
+          DB_HOST: 127.0.0.1
+          DB_DATABASE: tastylife_test
+        run: php artisan migrate --force
+
+      - name: Tests
+        env:
+          H3_LIBRARY_PATH: /usr/local/lib/libh3.so
+        # 512M, set in phpunit.xml rather than here so a local run matches CI.
+        # Generating the OpenAPI document walks every route and request class
+        # and does not fit in PHP's 128M default; it is a bounded cost that
+        # grows with the API surface, not a leak. If this needs raising again,
+        # check whether the generator is being invoked more than once per run
+        # before increasing it.
+        run: php artisan test
+
+      - name: OpenAPI document is current
+        run: |
+          php artisan scramble:export
+          git diff --exit-code api.json || {
+            echo "api.json is stale. Run: php artisan scramble:export"
+            exit 1
+          }
+
+  driver:
+    name: Driver app — analyze and test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/driver
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.7'
+          channel: stable
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+  customer:
+    name: Customer app — the freeze, enforced
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/customer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.7'
+          channel: stable
+      - run: flutter pub get
+      # The Customer app is frozen and demo-ready. This job is what makes that
+      # a guarantee rather than an intention: work on the other products cannot
+      # quietly regress it.
+      - run: flutter analyze
+      - run: flutter test
+
+  # The portals are a pnpm workspace with a committed lockfile. `npm ci`
+  # ignored it, so CI was installing whatever versions npm resolved that day.
+  admin:
+    name: Admin portal — lint, type-check, test, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Dependency advisories
+        run: pnpm audit --prod --audit-level high
+      - working-directory: apps/admin
+        run: |
+          pnpm exec tsc --noEmit
+          pnpm exec eslint .
+          pnpm test
+          pnpm build
+
+  owner:
+    name: Owner portal — lint, type-check, test, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - working-directory: apps/owner
+        run: |
+          pnpm exec tsc --noEmit
+          pnpm exec eslint .
+          pnpm test
+          pnpm build
+
+  # The images the deployment runs. Built, not pushed: this proves the
+  # Dockerfile still builds from a clean checkout.
+  image:
+    name: API container images build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Application image (php-fpm)
+        uses: docker/build-push-action@v6
+        with:
+          context: apps/api
+          target: app
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Web image (nginx)
+        uses: docker/build-push-action@v6
+        with:
+          context: apps/api
+          target: web
+          push: false
+          cache-from: type=gha
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,0 +1,121 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\Dispatch;
+
+use App\Domain\Drivers\VehicleType;
+use App\Models\Branch;
+use App\Models\Driver;
+use App\Models\Order;
+
+/**
+ * Whether a driver may be offered a particular order.
+ *
+ * Each rule returns a named reason rather than a bare false, and the reason is
+ * written to dispatch_attempt_rejections. Without that, an admin looking at an
+ * order nobody took can only guess why - and "no drivers available" is the
+ * least useful thing an operations console can say.
+ */
+final class DriverEligibility
+{
+    public const MANAGED = 'not_tasty_managed';
+
+    public const SUSPENDED = 'account_suspended';
+
+    public const KYC = 'kyc_not_approved';
+
+    public const OFFLINE = 'offline';
+
+    public const STALE_LOCATION = 'location_stale';
+
+    public const BUSY = 'has_active_delivery';
+
+    public const ZONE = 'outside_operational_zone';
+
+    public const VEHICLE = 'vehicle_not_eligible';
+
+    public const NO_VEHICLE = 'no_active_vehicle';
+
+    /**
+     * @return string|null the rejection reason, or null when eligible
+     */
+    public function reject(Driver $driver, Order $order, Branch $branch): ?string
+    {
+        if (! $driver->isTastyManaged()) {
+            return self::MANAGED;
+        }
+
+        // Checked here as well as in middleware: dispatch runs from a queue
+        // worker, where there is no request and so no middleware to have run.
+        if ($driver->user?->isSuspended()) {
+            return self::SUSPENDED;
+        }
+
+        if (! $driver->kyc_status->permitsWork()) {
+            return self::KYC;
+        }
+
+        if (! $driver->isOnline()) {
+            return self::OFFLINE;
+        }
+
+        if (! $driver->hasFreshLocation()) {
+            return self::STALE_LOCATION;
+        }
+
+        if ($driver->hasActiveDelivery()) {
+            return self::BUSY;
+        }
+
+        $vehicle = $driver->activeVehicle;
+
+        if ($vehicle === null) {
+            return self::NO_VEHICLE;
+        }
+
+        if (! $this->vehicleIsEligible($vehicle->type, $order)) {
+            return self::VEHICLE;
+        }
+
+        if (! $this->insideZone($driver, $branch)) {
+            return self::ZONE;
+        }
+
+        return null;
+    }
+
+    public function isEligible(Driver $driver, Order $order, Branch $branch): bool
+    {
+        return $this->reject($driver, $order, $branch) === null;
+    }
+
+    private function vehicleIsEligible(VehicleType $type, Order $order): bool
+    {
+        $allowed = $order->allowed_vehicle_types;
+
+        // An order that names no restriction accepts any vehicle.
+        if (empty($allowed)) {
+            return true;
+        }
+
+        return in_array($type->value, $allowed, true);
+    }
+
+    /**
+     * A branch with no zone is unrestricted. A branch that has one requires
+     * the driver's current cell to be inside it.
+     */
+    private function insideZone(Driver $driver, Branch $branch): bool
+    {
+        $zone = $branch->deliveryZone;
+
+        if ($zone === null || ! $zone->active) {
+            return true;
+        }
+
+        $cell = $driver->currentLocation?->h3_cell;
+
+        return $cell !== null && $zone->covers($cell);
+    }
+}

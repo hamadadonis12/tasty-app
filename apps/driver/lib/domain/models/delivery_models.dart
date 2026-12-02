@@ -1,0 +1,303 @@
+import 'driver_models.dart';
+import '../../app/locale_controller.dart';
+
+class DeliveryParty {
+  const DeliveryParty({
+    required this.title,
+    required this.subtitle,
+    this.address,
+    this.instructions,
+    this.phone,
+    this.lat,
+    this.lng,
+  });
+
+  final String title;
+  final String subtitle;
+  final String? address;
+  final String? instructions;
+  final String? phone;
+  final double? lat;
+  final double? lng;
+}
+
+class DeliveryOrderLine {
+  const DeliveryOrderLine({required this.name, required this.quantity, this.notes});
+
+  final String name;
+  final int quantity;
+  final String? notes;
+
+  factory DeliveryOrderLine.fromJson(Map<String, dynamic> json) => DeliveryOrderLine(
+    name: json['name'] as String? ?? '',
+    quantity: json['quantity'] as int? ?? 1,
+    notes: json['notes'] as String?,
+  );
+}
+
+class HandoverState {
+  const HandoverState({
+    required this.required_,
+    required this.attemptsRemaining,
+    required this.locked,
+  });
+
+  final bool required_;
+
+  /// How many tries are left, as the backend counts them.
+  ///
+  /// The app displays this and does not maintain its own tally: the limit is
+  /// enforced server-side and a local counter would only ever disagree.
+  final int attemptsRemaining;
+
+  final bool locked;
+
+  factory HandoverState.fromJson(Map<String, dynamic> json) => HandoverState(
+    required_: json['required'] as bool? ?? true,
+    attemptsRemaining: json['attempts_remaining'] as int? ?? 0,
+    locked: json['locked'] as bool? ?? false,
+  );
+}
+
+/// A delivery, as its assigned driver sees it.
+///
+/// There is no field for the handover code and no constructor argument that
+/// could carry one. The device verifying the code is never told what it is.
+class ActiveDelivery {
+  const ActiveDelivery({
+    required this.id,
+    required this.stage,
+    required this.stageLabel,
+    required this.payoutCentimes,
+    required this.pickup,
+    required this.handover,
+    required this.orderLines,
+    this.primaryAction,
+    this.nextStage,
+    this.pickupEtaAt,
+    this.dropoffEtaAt,
+    this.dropoff,
+    this.dropoffArea,
+    this.orderReference,
+  });
+
+  final String id;
+  final DeliveryStage stage;
+  final String stageLabel;
+
+  /// The single action this stage offers, as the backend names it.
+  ///
+  /// One per stage, by design: a screen with two filled buttons makes a rider
+  /// in traffic choose, and that is where mistakes come from.
+  final String? primaryAction;
+
+  /// The stage that action moves to. Sent by the server so the app is not
+  /// holding its own copy of the state machine.
+  final DeliveryStage? nextStage;
+
+  final int payoutCentimes;
+  final DateTime? pickupEtaAt;
+  final DateTime? dropoffEtaAt;
+  final DeliveryParty pickup;
+
+  /// Null until the driver is carrying the order - the backend withholds it.
+  final DeliveryParty? dropoff;
+
+  final String? dropoffArea;
+  final HandoverState handover;
+  final List<DeliveryOrderLine> orderLines;
+  final String? orderReference;
+
+  factory ActiveDelivery.fromJson(Map<String, dynamic> json) {
+    final pickup = json['pickup'] as Map<String, dynamic>? ?? const {};
+    final dropoff = json['dropoff'] as Map<String, dynamic>? ?? const {};
+    final order = json['order'] as Map<String, dynamic>? ?? const {};
+    final stage = DeliveryStage.fromWire(json['stage'] as String?);
+
+    // The dropoff block changes shape with the stage: an area before pickup,
+    // a full address after. Reading it by shape rather than by stage means a
+    // backend that widens the rule does not need a matching change here.
+    final hasAddress = dropoff['address'] != null;
+
+    return ActiveDelivery(
+      id: json['id'] as String? ?? '',
+      stage: stage,
+      stageLabel: json['stage_label'] as String? ?? '',
+      primaryAction: json['primary_action'] as String?,
+      nextStage: json['next_stage'] == null
+          ? null
+          : DeliveryStage.fromWire(json['next_stage'] as String?),
+      payoutCentimes: json['payout_centimes'] as int? ?? 0,
+      pickupEtaAt: DateTime.tryParse(json['pickup_eta_at'] as String? ?? ''),
+      dropoffEtaAt: DateTime.tryParse(json['dropoff_eta_at'] as String? ?? ''),
+      pickup: DeliveryParty(
+        title: pickup['restaurant'] as String? ?? '',
+        subtitle: pickup['branch'] as String? ?? '',
+        address: pickup['address'] as String?,
+        phone: pickup['phone'] as String?,
+        lat: (pickup['lat'] as num?)?.toDouble(),
+        lng: (pickup['lng'] as num?)?.toDouble(),
+      ),
+      dropoff: hasAddress
+          ? DeliveryParty(
+              title: dropoff['name'] as String? ?? LocaleController.strings().customer,
+              subtitle: dropoff['address'] as String? ?? '',
+              address: dropoff['address'] as String?,
+              instructions: dropoff['instructions'] as String?,
+              phone: dropoff['phone'] as String?,
+              lat: (dropoff['lat'] as num?)?.toDouble(),
+              lng: (dropoff['lng'] as num?)?.toDouble(),
+            )
+          : null,
+      dropoffArea: dropoff['area'] as String?,
+      handover: HandoverState.fromJson(json['handover'] as Map<String, dynamic>? ?? const {}),
+      orderLines: (order['items'] as List<dynamic>? ?? const [])
+          .map((e) => DeliveryOrderLine.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      orderReference: order['reference'] as String?,
+    );
+  }
+}
+
+/// What the driver is doing right now, straight from the server.
+///
+/// The stage is present even when there is no delivery, so the app always has
+/// a server-supplied state to render and never has to decide for itself
+/// whether "no delivery" means offline or idle.
+class DriverActivity {
+  const DriverActivity({required this.stage, required this.stageLabel, this.delivery});
+
+  final DeliveryStage stage;
+  final String stageLabel;
+  final ActiveDelivery? delivery;
+
+  factory DriverActivity.fromJson(Map<String, dynamic> json) => DriverActivity(
+    stage: DeliveryStage.fromWire(json['stage'] as String?),
+    stageLabel: json['stage_label'] as String? ?? '',
+    delivery: json['delivery'] == null
+        ? null
+        : ActiveDelivery.fromJson(json['delivery'] as Map<String, dynamic>),
+  );
+}
+
+class EarningEntry {
+  const EarningEntry({required this.id, required this.amountCentimes, required this.earnedAt});
+
+  final String id;
+  final int amountCentimes;
+  final DateTime? earnedAt;
+
+  factory EarningEntry.fromJson(Map<String, dynamic> json) => EarningEntry(
+    id: json['id'] as String? ?? '',
+    amountCentimes: json['amount_centimes'] as int? ?? 0,
+    earnedAt: DateTime.tryParse(json['earned_at'] as String? ?? ''),
+  );
+}
+
+class EarningsSummary {
+  const EarningsSummary({
+    required this.period,
+    required this.totalCentimes,
+    required this.deliveryCount,
+    required this.entries,
+  });
+
+  final String period;
+  final int totalCentimes;
+  final int deliveryCount;
+  final List<EarningEntry> entries;
+
+  factory EarningsSummary.fromJson(Map<String, dynamic> json) => EarningsSummary(
+    period: json['period'] as String? ?? 'today',
+    totalCentimes: json['total_centimes'] as int? ?? 0,
+    deliveryCount: json['delivery_count'] as int? ?? 0,
+    entries: (json['entries'] as List<dynamic>? ?? const [])
+        .map((e) => EarningEntry.fromJson(e as Map<String, dynamic>))
+        .toList(),
+  );
+}
+
+class DeliveryHistoryEntry {
+  const DeliveryHistoryEntry({
+    required this.id,
+    required this.stage,
+    required this.stageLabel,
+    required this.restaurant,
+    this.branch,
+    this.reference,
+    this.deliveredAt,
+    this.payoutCentimes,
+  });
+
+  final String id;
+  final DeliveryStage stage;
+  final String stageLabel;
+  final String restaurant;
+  final String? branch;
+  final String? reference;
+  final DateTime? deliveredAt;
+  final int? payoutCentimes;
+
+  factory DeliveryHistoryEntry.fromJson(Map<String, dynamic> json) => DeliveryHistoryEntry(
+    id: json['id'] as String? ?? '',
+    stage: DeliveryStage.fromWire(json['stage'] as String?),
+    stageLabel: json['stage_label'] as String? ?? '',
+    restaurant: json['restaurant'] as String? ?? '',
+    branch: json['branch'] as String?,
+    reference: json['reference'] as String?,
+    deliveredAt: DateTime.tryParse(json['delivered_at'] as String? ?? ''),
+    payoutCentimes: json['payout_centimes'] as int?,
+  );
+}
+
+/// One realtime event.
+///
+/// A notification that something changed, carrying identifiers rather than the
+/// resource itself. The app refetches on receipt, which is what makes a missed
+/// or replayed event harmless.
+class RealtimeEvent {
+  const RealtimeEvent({
+    required this.id,
+    required this.eventId,
+    required this.type,
+    required this.payload,
+  });
+
+  final int id;
+  final String eventId;
+  final String type;
+  final Map<String, dynamic> payload;
+
+  factory RealtimeEvent.fromJson(Map<String, dynamic> json) => RealtimeEvent(
+    id: json['id'] as int? ?? 0,
+    eventId: json['event_id'] as String? ?? '',
+    type: json['type'] as String? ?? '',
+    payload: json['payload'] as Map<String, dynamic>? ?? const {},
+  );
+}
+
+class RealtimeBatch {
+  const RealtimeBatch({
+    required this.events,
+    required this.cursor,
+    required this.hasMore,
+    required this.pollAfterSeconds,
+  });
+
+  final List<RealtimeEvent> events;
+  final int cursor;
+  final bool hasMore;
+
+  /// The server states the interval, so three clients do not each hard-code
+  /// their own guess.
+  final int pollAfterSeconds;
+
+  factory RealtimeBatch.fromJson(Map<String, dynamic> json) => RealtimeBatch(
+    events: (json['events'] as List<dynamic>? ?? const [])
+        .map((e) => RealtimeEvent.fromJson(e as Map<String, dynamic>))
+        .toList(),
+    cursor: json['cursor'] as int? ?? 0,
+    hasMore: json['has_more'] as bool? ?? false,
+    pollAfterSeconds: json['poll_after_seconds'] as int? ?? 3,
+  );
+}

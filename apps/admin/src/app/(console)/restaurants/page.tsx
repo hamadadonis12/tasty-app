@@ -1,0 +1,100 @@
+import Link from "next/link";
+
+import { Card, Empty, Pill, Table } from "@/components/ui";
+import { LoadFailure } from "@/components/load-failure";
+import { ApiError, apiPage } from "@/lib/api";
+import type { RestaurantRow, RestaurantStatus } from "@/lib/types";
+import { getT } from "@/lib/i18n/server";
+
+export const dynamic = "force-dynamic";
+
+function tone(status: RestaurantStatus) {
+  if (status === "active") return "good" as const;
+  if (status === "pending") return "warn" as const;
+  return "bad" as const;
+}
+
+export default async function RestaurantsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string }>;
+}) {
+  const t = await getT();
+  const filters = await searchParams;
+
+  const query = new URLSearchParams({ per_page: "50" });
+  if (filters.status) query.set("status", filters.status);
+
+  let restaurants: RestaurantRow[];
+
+  try {
+    restaurants = (await apiPage<RestaurantRow>(`/admin/restaurants?${query}`)).items;
+  } catch (error) {
+    return (
+      <LoadFailure
+        what={t("src_restaurants_page.restaurants")}
+        detail={error instanceof ApiError ? error.message : t("src_page.unknown_error")}
+      />
+    );
+  }
+
+  return (
+    <>
+      <h1 className="text-xl font-semibold">{t("src_layout.restaurants")}</h1>
+
+      <Card>
+        <div className="flex flex-wrap gap-2 text-sm">
+          {["all", "active", "pending", "suspended"].map((status) => {
+            const active = (filters.status ?? "all") === status;
+            return (
+              <Link
+                key={status}
+                href={status === "all" ? "/restaurants" : `/restaurants?status=${status}`}
+                className={`rounded-full px-3 py-1 ${active ? "bg-ink text-white" : "bg-black/5"}`}
+              >
+                {status}
+              </Link>
+            );
+          })}
+        </div>
+      </Card>
+
+      <Card>
+        {restaurants.length === 0 ? (
+          <Empty title={t("src_restaurants_page.no_restaurants_match_this_filter")} />
+        ) : (
+          <Table
+            head={
+              <tr>
+                <th className="py-2 pr-3">{t("src_c_promotion_create.restaurant")}</th>
+                <th className="py-2 pr-3">{t("src_c_restaurant_status.status")}</th>
+                <th className="py-2 pr-3">{t("src_restaurants_page.takes_orders")}</th>
+                <th className="py-2 pr-3">{t("src_restaurants_page.branches")}</th>
+              </tr>
+            }
+          >
+            {restaurants.map((restaurant) => (
+              <tr key={restaurant.id}>
+                <td className="py-2 pr-3 font-medium">
+                  <Link href={`/restaurants/${restaurant.id}`} className="underline">
+                    {restaurant.name}
+                  </Link>
+                </td>
+                <td className="py-2 pr-3">
+                  <Pill tone={tone(restaurant.status)}>{restaurant.status}</Pill>
+                  {restaurant.status_reason && (
+                    <span className="block text-xs text-black/50">
+                      {restaurant.status_reason}
+                    </span>
+                  )}
+                </td>
+                <td className="py-2 pr-3">{restaurant.is_orderable ? t("src_restaurants_page.yes") : t("src_restaurants_page.no")}</td>
+                <td className="py-2 pr-3 tabular-nums">{restaurant.branch_count}</td>
+              </tr>
+            ))}
+          </Table>
+        )}
+      </Card>
+    </>
+  );
+}

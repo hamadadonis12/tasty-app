@@ -1,0 +1,336 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for French (`fr`).
+class AppLocalizationsFr extends AppLocalizations {
+  AppLocalizationsFr([String locale = 'fr']) : super(locale);
+
+  @override
+  String get appTitle => 'TastyLife Livreur';
+
+  @override
+  String get networkError => 'Une erreur s’est produite. Veuillez réessayer.';
+
+  @override
+  String get networkTimeout => 'La connexion a expiré. Vérifiez votre réseau et réessayez.';
+
+  @override
+  String get networkOffline => 'Pas de connexion. Nous continuons d’essayer.';
+
+  @override
+  String get signInNoSession => 'La connexion n’a pas ouvert de session. Veuillez réessayer.';
+
+  @override
+  String get customer => 'Client';
+
+  @override
+  String get customerAddress => 'Adresse du client';
+
+  @override
+  String get vehicle => 'Véhicule';
+
+  @override
+  String get password => 'Mot de passe';
+
+  @override
+  String get hidePassword => 'Masquer le mot de passe';
+
+  @override
+  String get showPassword => 'Afficher le mot de passe';
+
+  @override
+  String get enterPassword => 'Saisissez votre mot de passe';
+
+  @override
+  String get signIn => 'Se connecter';
+
+  @override
+  String get signInTrouble => 'Un problème ? Contactez les opérations TastyLife.';
+
+  @override
+  String get signInIntro => 'Connectez-vous avec le numéro de téléphone enregistré chez TastyLife.';
+
+  @override
+  String get phoneNumber => 'Numéro de téléphone';
+
+  @override
+  String get enterPhone => 'Saisissez votre numéro de téléphone';
+
+  @override
+  String get welcome => 'Bienvenue';
+
+  @override
+  String hello(String name) {
+    return 'Bonjour, $name';
+  }
+
+  @override
+  String get accountOnHold => 'Compte suspendu';
+
+  @override
+  String get verificationInProgress => 'Vérification en cours';
+
+  @override
+  String get cannotGoOnline =>
+      'Vous ne pouvez pas vous mettre en ligne tant que ce n’est pas réglé.';
+
+  @override
+  String get statusOffline => 'Hors ligne';
+
+  @override
+  String get statusOnlineWaiting => 'En ligne — en attente d’une commande';
+
+  @override
+  String get onlineHint =>
+      'Des commandes proches vous seront proposées. Gardez l’application ouverte.';
+
+  @override
+  String get offlineHint => 'Mettez-vous en ligne pour recevoir des commandes.';
+
+  @override
+  String get goOffline => 'Se mettre hors ligne';
+
+  @override
+  String get goOnline => 'Se mettre en ligne';
+
+  @override
+  String get locationPermissionNeeded => 'Autorisation de localisation nécessaire';
+
+  @override
+  String get locationPermissionNeededDetail =>
+      'TastyLife a besoin de votre position pour vous proposer des commandes proches.';
+
+  @override
+  String get locationBlocked => 'Autorisation de localisation bloquée';
+
+  @override
+  String get locationBlockedDetail =>
+      'Ouvrez les Réglages et autorisez la localisation pour TastyLife Livreur.';
+
+  @override
+  String get locationOff => 'La localisation est désactivée';
+
+  @override
+  String get locationOffDetail => 'Activez la localisation pour recevoir des commandes.';
+
+  @override
+  String get locationSearching => 'Recherche de votre position';
+
+  @override
+  String get locationSearchingDetail =>
+      'Nous n’avons pas pu obtenir de position. Placez-vous à un endroit plus dégagé.';
+
+  @override
+  String get locationStale => 'Position périmée';
+
+  @override
+  String get locationStaleDetail =>
+      'Votre dernière position est trop ancienne pour recevoir des commandes. Actualisez pour en envoyer une nouvelle.';
+
+  @override
+  String get locationFresh => 'Position à jour';
+
+  @override
+  String get simulatedLocation =>
+      'Version de développement : position fixe à Kinshasa, pas celle de cet appareil.';
+
+  @override
+  String get refreshLocation => 'Actualiser la position';
+
+  @override
+  String get earnings => 'Gains';
+
+  @override
+  String get signOut => 'Se déconnecter';
+
+  @override
+  String get offlineBanner =>
+      'Vous êtes hors ligne. Nous continuons d’essayer et tout sera actualisé depuis le serveur dès votre retour.';
+
+  @override
+  String get estimatedArrival => 'Arrivée estimée';
+
+  @override
+  String get order => 'Commande';
+
+  @override
+  String get noInstructions => 'Aucune instruction particulière';
+
+  @override
+  String get youEarn => 'Vous gagnez';
+
+  @override
+  String get onCompletion => 'À la livraison';
+
+  @override
+  String get currentStep => 'Étape en cours';
+
+  @override
+  String get deliverTo => 'Livrer à';
+
+  @override
+  String get area => 'Quartier';
+
+  @override
+  String get fullAddressLater => 'L’adresse complète apparaît une fois la commande récupérée.';
+
+  @override
+  String get address => 'Adresse';
+
+  @override
+  String get instructions => 'Instructions';
+
+  @override
+  String get enterCustomerCode => 'Saisir le code du client';
+
+  @override
+  String get verificationLocked =>
+      'La vérification est bloquée après trop de codes incorrects. Contactez les opérations TastyLife pour continuer.';
+
+  @override
+  String get openRestaurantInMaps => 'Ouvrir le restaurant dans Google Maps';
+
+  @override
+  String get openCustomerInMaps => 'Ouvrir le client dans Google Maps';
+
+  @override
+  String get noMapLocation => 'Il n’y a pas encore d’emplacement sur la carte pour cet arrêt.';
+
+  @override
+  String get mapsCouldNotOpen => 'Google Maps n’a pas pu s’ouvrir sur ce téléphone.';
+
+  @override
+  String get delivery => 'Livraison';
+
+  @override
+  String get offlineDeliverySafe =>
+      'Vous êtes hors ligne. Votre livraison est conservée — elle sera actualisée depuis le serveur à votre retour.';
+
+  @override
+  String get pickUp => 'Retrait';
+
+  @override
+  String get restaurant => 'Restaurant';
+
+  @override
+  String get recentDeliveries => 'Livraisons récentes';
+
+  @override
+  String get noDeliveriesYet => 'Aucune livraison pour l’instant';
+
+  @override
+  String get completedDeliveriesAppear => 'Les livraisons terminées apparaîtront ici.';
+
+  @override
+  String get today => 'Aujourd’hui';
+
+  @override
+  String get thisWeek => 'Cette semaine';
+
+  @override
+  String get totalEarned => 'Total gagné';
+
+  @override
+  String get customerCode => 'Code du client';
+
+  @override
+  String get customerCodeIntro =>
+      'Demandez au client de lire le code affiché dans son application, puis saisissez-le ici.';
+
+  @override
+  String attemptsLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tentatives restantes',
+      one: '1 tentative restante',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get confirmDelivery => 'Confirmer la livraison';
+
+  @override
+  String get notNow => 'Pas maintenant';
+
+  @override
+  String get distanceFromRestaurant => 'Distance depuis le restaurant';
+
+  @override
+  String zones(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count zones',
+      one: '1 zone',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get offerEstimateNote =>
+      'La distance et les temps sont estimés à partir des zones, pas d’un itinéraire routier. L’adresse complète apparaît une fois la commande récupérée.';
+
+  @override
+  String get items => 'Articles';
+
+  @override
+  String get reference => 'Référence';
+
+  @override
+  String get acceptOrder => 'Accepter la commande';
+
+  @override
+  String get decline => 'Refuser';
+
+  @override
+  String get newOrder => 'Nouvelle commande';
+
+  @override
+  String get kitchenNeedsAbout => 'La cuisine a besoin d’environ';
+
+  @override
+  String minutes(int count) {
+    return '$count min';
+  }
+
+  @override
+  String get offerExpired => 'Cette offre a expiré.';
+
+  @override
+  String get sessionEnded => 'Votre session a pris fin';
+
+  @override
+  String get signInAgain => 'Veuillez vous reconnecter pour continuer.';
+
+  @override
+  String get navigationLimitation =>
+      'TastyLife garde votre livraison ouverte pendant la navigation. Votre position peut cesser d’être mise à jour pendant que vous êtes dans Google Maps — elle est renvoyée dès votre retour.';
+
+  @override
+  String get dismiss => 'Fermer';
+
+  @override
+  String secondsToRespond(int seconds) {
+    return '$seconds secondes pour répondre';
+  }
+
+  @override
+  String estimateOnly(String detail) {
+    return 'Estimation seulement. $detail';
+  }
+
+  @override
+  String get travelApproximate =>
+      'Les temps de trajet sont approximatifs, pas un itinéraire routier.';
+
+  @override
+  String get estimatedNotRouting => 'Estimation, pas un itinéraire routier.';
+
+  @override
+  String get language => 'Langue';
+}

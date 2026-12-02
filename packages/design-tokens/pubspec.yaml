@@ -1,0 +1,17 @@
+name: design_tokens
+description: Shared design tokens for TastyLife — Luxe-Functional aesthetic mirroring the Stitch reference.
+version: 2.0.0
+publish_to: none
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+  flutter: ">=1.17.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  google_fonts: ^6.2.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

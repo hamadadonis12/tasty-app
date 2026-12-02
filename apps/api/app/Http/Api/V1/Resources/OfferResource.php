@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Api\V1\Resources;
+
+use App\Models\DispatchOffer;
+
+final class OfferResource
+{
+    public static function make(DispatchOffer $offer): array
+    {
+        $delivery = $offer->delivery;
+        $order = $delivery->order;
+        $branch = $order->branch;
+
+        return [
+            'id' => $offer->public_id,
+            'status' => $offer->status,
+
+            /*
+             * The absolute deadline, and a convenience remainder.
+             *
+             * expires_at is authoritative; seconds_remaining is only what the
+             * server saw at the moment it answered. The app renders a
+             * countdown from expires_at and has no way to move it - a duration
+             * alone would let a paused app or a skewed phone clock quietly
+             * extend the offer.
+             */
+            'expires_at' => $offer->expires_at->toIso8601String(),
+            'seconds_remaining' => $offer->secondsRemaining(),
+
+            'payout_centimes' => $delivery->payout_centimes,
+
+            'pickup' => [
+                'restaurant' => $branch->restaurant->name,
+                'branch' => $branch->name,
+                'address' => $branch->address,
+                'lat' => $branch->lat,
+                'lng' => $branch->lng,
+                'preparation_minutes' => $branch->preparation_minutes,
+            ],
+
+            /*
+             * Approximate until the driver accepts.
+             *
+             * A pending offer gives the area and the distance so a driver can
+             * judge the job, and withholds the exact address, the customer's
+             * name and their phone number. Sending them with the offer would
+             * hand a customer's details to every driver who was merely asked -
+             * including everyone who declined.
+             */
+            'dropoff' => [
+                'area' => $order->address->label ?? 'Customer address',
+                'grid_distance' => $delivery->dropoff_grid_distance,
+                'eta_at' => $delivery->dropoff_eta_at?->toIso8601String(),
+            ],
+
+            'order' => [
+                'reference' => $order->reference,
+                'item_count' => $order->items()->sum('quantity'),
+            ],
+        ];
+    }
+}

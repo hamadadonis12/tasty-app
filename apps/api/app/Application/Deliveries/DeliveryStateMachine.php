@@ -1,0 +1,314 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\Deliveries;
+
+use App\Application\Audit\AuditLogger;
+use App\Application\Customers\LoyaltyLedger;
+use App\Application\Orders\OrderStateMachine;
+use App\Application\Realtime\EventBus;
+use App\Domain\Deliveries\DeliveryStage;
+use App\Domain\Orders\OrderStatus;
+use App\Domain\Shared\ErrorCode;
+use App\Domain\Shared\Exceptions\DomainException;
+use App\Models\Delivery;
+use App\Models\DeliveryEvent;
+use App\Models\Driver;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * The only code path that changes a delivery stage.
+ *
+ * The Driver app does not advance stages locally and then tell the server; it
+ * asks, and renders whatever comes back. Every accepted move writes an event
+ * in the same transaction as the stage change, so the history can never
+ * disagree with the current state.
+ */
+final class DeliveryStateMachine
+{
+    public function __construct(
+        private readonly AuditLogger $audit,
+        private readonly EventBus $events,
+        private readonly OrderStateMachine $orders,
+        private readonly LoyaltyLedger $loyalty,
+    ) {}
+
+    /**
+     * A driver advancing their own delivery one step.
+     */
+    public function advance(Delivery $delivery, DeliveryStage $to, Driver $driver): Delivery
+    {
+        return DB::transaction(function () use ($delivery, $to, $driver): Delivery {
+            $delivery = Delivery::whereKey($delivery->id)->lockForUpdate()->firstOrFail();
+
+            if ($delivery->driver_id !== $driver->id) {
+                throw DomainException::of(ErrorCode::NotFound);
+            }
+
+            $from = $delivery->stage;
+
+            /*
+             * Idempotent. A driver tapping twice on a bad connection, or an
+             * app retrying a request whose response was lost, must not write
+             * two events for one real movement.
+             */
+            if ($from === $to) {
+                return $delivery;
+            }
+
+            if (! $from->canTransitionTo($to)) {
+                throw DomainException::of(ErrorCode::InvalidStageTransition, [
+                    'from' => $from->value,
+                    'to' => $to->value,
+                    'allowed' => array_map(
+                        fn (DeliveryStage $s): string => $s->value,
+                        $from->allowedNext()
+                    ),
+                ]);
+            }
+
+            $this->apply($delivery, $to);
+            $this->record($delivery, $from, $to, 'driver', $driver->id);
+            $this->syncOrder($delivery, $to);
+            $this->events->deliveryStageChanged($delivery, $from->value, $to->value);
+
+            return $delivery->fresh();
+        });
+    }
+
+    /**
+     * Completion, reachable only from the handover verifier.
+     *
+     * Separate from advance() because DeliveryStage::Handover deliberately
+     * allows nothing next: there must be no path by which tapping a button
+     * completes a delivery. Only a verified customer code gets here.
+     */
+    public function completeAfterHandover(Delivery $delivery, Driver $driver): Delivery
+    {
+        return DB::transaction(function () use ($delivery, $driver): Delivery {
+            $delivery = Delivery::whereKey($delivery->id)->lockForUpdate()->firstOrFail();
+            $from = $delivery->stage;
+
+            if ($from === DeliveryStage::Delivered) {
+                return $delivery;
+            }
+
+            if ($from !== DeliveryStage::Handover) {
+                throw DomainException::of(ErrorCode::InvalidStageTransition, [
+                    'from' => $from->value,
+                    'to' => DeliveryStage::Delivered->value,
+                    'allowed' => [],
+                ]);
+            }
+
+            $this->apply($delivery, DeliveryStage::Delivered);
+            $this->record($delivery, $from, DeliveryStage::Delivered, 'driver', $driver->id);
+            $this->syncOrder($delivery, DeliveryStage::Delivered);
+            $this->events->deliveryStageChanged($delivery, $from->value, DeliveryStage::Delivered->value);
+
+            // Back in the queue for the next order.
+            $driver->forceFill(['idle_since' => now()])->save();
+
+            return $delivery->fresh();
+        });
+    }
+
+    /**
+     * Administrative cancellation. The reason is mandatory and audited.
+     */
+    public function cancel(Delivery $delivery, User $actor, string $reason): Delivery
+    {
+        $reason = trim($reason);
+
+        if ($reason === '') {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'reason' => [__('A reason is required to cancel a delivery.')],
+            ]);
+        }
+
+        return DB::transaction(function () use ($delivery, $actor, $reason): Delivery {
+            $delivery = Delivery::whereKey($delivery->id)->lockForUpdate()->firstOrFail();
+            $from = $delivery->stage;
+
+            if ($from->isTerminal()) {
+                throw DomainException::of(ErrorCode::InvalidStageTransition, [
+                    'from' => $from->value,
+                    'to' => DeliveryStage::Cancelled->value,
+                    'allowed' => [],
+                ]);
+            }
+
+            $delivery->forceFill([
+                'stage' => DeliveryStage::Cancelled,
+                'cancelled_at' => now(),
+                'cancellation_reason' => $reason,
+            ])->save();
+
+            $this->record($delivery, $from, DeliveryStage::Cancelled, 'admin', $actor->id, $reason);
+            $this->events->deliveryStageChanged($delivery, $from->value, DeliveryStage::Cancelled->value);
+
+            $delivery->driver?->forceFill(['idle_since' => now()])->save();
+
+            // Written inside the transaction, so an un-audited intervention is
+            // not representable: if this fails, the cancellation rolls back.
+            $this->audit->record(
+                action: 'delivery.cancelled',
+                subject: $delivery,
+                actor: $actor,
+                reason: $reason,
+                before: ['stage' => $from->value],
+                after: ['stage' => DeliveryStage::Cancelled->value],
+            );
+
+            return $delivery->fresh();
+        });
+    }
+
+    /**
+     * Take the delivery off its driver and put it back to dispatch.
+     */
+    public function reassign(Delivery $delivery, User $actor, string $reason): Delivery
+    {
+        $reason = trim($reason);
+
+        if ($reason === '') {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'reason' => [__('A reason is required to reassign a delivery.')],
+            ]);
+        }
+
+        return DB::transaction(function () use ($delivery, $actor, $reason): Delivery {
+            $delivery = Delivery::whereKey($delivery->id)->lockForUpdate()->firstOrFail();
+            $from = $delivery->stage;
+            $previousDriver = $delivery->driver;
+
+            if ($from->isTerminal()) {
+                throw DomainException::of(ErrorCode::InvalidStageTransition, [
+                    'from' => $from->value,
+                    'to' => DeliveryStage::Reassigned->value,
+                    'allowed' => [],
+                ]);
+            }
+
+            $this->record($delivery, $from, DeliveryStage::Reassigned, 'admin', $actor->id, $reason);
+            $this->events->deliveryStageChanged($delivery, $from->value, DeliveryStage::Reassigned->value);
+
+            /*
+             * The reassigned delivery is closed and a fresh one opened, rather
+             * than the driver_id being swapped on the existing row. Rewriting
+             * it would erase which driver held the order and for how long -
+             * exactly what an investigation into a stuck delivery needs.
+             */
+            $delivery->forceFill([
+                'stage' => DeliveryStage::Reassigned,
+                'cancelled_at' => now(),
+                'cancellation_reason' => $reason,
+            ])->save();
+
+            $previousDriver?->forceFill(['idle_since' => now()])->save();
+
+            $replacement = Delivery::create([
+                'order_id' => $delivery->order_id,
+                'stage' => DeliveryStage::OfferPending,
+                'branch_h3' => $delivery->branch_h3,
+                'customer_h3' => $delivery->customer_h3,
+                'dropoff_grid_distance' => $delivery->dropoff_grid_distance,
+                'dropoff_eta_at' => $delivery->dropoff_eta_at,
+                'payout_centimes' => $delivery->payout_centimes,
+            ]);
+
+            $this->audit->record(
+                action: 'delivery.reassigned',
+                subject: $delivery,
+                actor: $actor,
+                reason: $reason,
+                before: ['stage' => $from->value, 'driver_id' => $previousDriver?->id],
+                after: ['stage' => DeliveryStage::Reassigned->value, 'replacement_id' => $replacement->public_id],
+            );
+
+            return $replacement;
+        });
+    }
+
+    /**
+     * Keep the order in step with the delivery.
+     *
+     * The two are separate records - the kitchen owns one, the road owns the
+     * other - but they describe the same job, and letting them drift means the
+     * restaurant's screen still says Ready while the food is in the customer's
+     * hands. That is exactly what happened before this existed: the delivery
+     * reached Delivered and the order never moved off Ready.
+     *
+     * Only forward moves are attempted, and an illegal one is ignored rather
+     * than thrown: the delivery has already happened, and refusing to record
+     * it because the order was in an unexpected state would lose the fact that
+     * matters most.
+     */
+    private function syncOrder(Delivery $delivery, DeliveryStage $stage): void
+    {
+        $target = match ($stage) {
+            DeliveryStage::PickedUp => OrderStatus::PickedUp,
+            DeliveryStage::Delivered => OrderStatus::Delivered,
+            default => null,
+        };
+
+        if ($target === null) {
+            return;
+        }
+
+        $order = $delivery->order;
+
+        if (! $order->status->canTransitionTo($target)) {
+            return;
+        }
+
+        $this->orders->transition($order, $target);
+
+        /*
+         * Points are awarded here and nowhere else.
+         *
+         * Earning on delivery rather than on placement means an order that is
+         * cancelled after payment never earned anything - the alternative is
+         * clawing points back from someone who did nothing wrong. This runs
+         * inside the same transaction as the stage change, and the ledger's
+         * unique index on order_id makes a retried completion award once.
+         */
+        if ($target === OrderStatus::Delivered) {
+            $this->loyalty->earnForDelivered($order->fresh());
+        }
+    }
+
+    private function apply(Delivery $delivery, DeliveryStage $to): void
+    {
+        $delivery->stage = $to;
+
+        match ($to) {
+            DeliveryStage::PickedUp => $delivery->picked_up_at = now(),
+            DeliveryStage::Delivered => $delivery->delivered_at = now(),
+            default => null,
+        };
+
+        $delivery->save();
+    }
+
+    private function record(
+        Delivery $delivery,
+        DeliveryStage $from,
+        DeliveryStage $to,
+        string $actorType,
+        ?int $actorId,
+        ?string $reason = null,
+    ): void {
+        DeliveryEvent::create([
+            'delivery_id' => $delivery->id,
+            'from_stage' => $from->value,
+            'to_stage' => $to->value,
+            'actor_type' => $actorType,
+            'actor_id' => $actorId,
+            'reason' => $reason,
+            'occurred_at' => now(),
+        ]);
+    }
+}

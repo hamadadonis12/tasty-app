@@ -1,0 +1,332 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for English (`en`).
+class AppLocalizationsEn extends AppLocalizations {
+  AppLocalizationsEn([String locale = 'en']) : super(locale);
+
+  @override
+  String get appTitle => 'TastyLife Driver';
+
+  @override
+  String get networkError => 'Something went wrong. Please try again.';
+
+  @override
+  String get networkTimeout => 'The connection timed out. Check your signal and try again.';
+
+  @override
+  String get networkOffline => 'No connection. We will keep trying.';
+
+  @override
+  String get signInNoSession => 'Sign-in did not return a session. Please try again.';
+
+  @override
+  String get customer => 'Customer';
+
+  @override
+  String get customerAddress => 'Customer address';
+
+  @override
+  String get vehicle => 'Vehicle';
+
+  @override
+  String get password => 'Password';
+
+  @override
+  String get hidePassword => 'Hide password';
+
+  @override
+  String get showPassword => 'Show password';
+
+  @override
+  String get enterPassword => 'Enter your password';
+
+  @override
+  String get signIn => 'Sign in';
+
+  @override
+  String get signInTrouble => 'Having trouble? Contact TastyLife operations.';
+
+  @override
+  String get signInIntro => 'Sign in with the phone number registered with TastyLife.';
+
+  @override
+  String get phoneNumber => 'Phone number';
+
+  @override
+  String get enterPhone => 'Enter your phone number';
+
+  @override
+  String get welcome => 'Welcome';
+
+  @override
+  String hello(String name) {
+    return 'Hello, $name';
+  }
+
+  @override
+  String get accountOnHold => 'Account on hold';
+
+  @override
+  String get verificationInProgress => 'Verification in progress';
+
+  @override
+  String get cannotGoOnline => 'You cannot go online until this is resolved.';
+
+  @override
+  String get statusOffline => 'Offline';
+
+  @override
+  String get statusOnlineWaiting => 'Online — waiting for an order';
+
+  @override
+  String get onlineHint => 'You will be offered orders near you. Keep the app open.';
+
+  @override
+  String get offlineHint => 'Go online to start receiving orders.';
+
+  @override
+  String get goOffline => 'Go offline';
+
+  @override
+  String get goOnline => 'Go online';
+
+  @override
+  String get locationPermissionNeeded => 'Location permission needed';
+
+  @override
+  String get locationPermissionNeededDetail =>
+      'TastyLife needs your location to offer you nearby orders.';
+
+  @override
+  String get locationBlocked => 'Location permission blocked';
+
+  @override
+  String get locationBlockedDetail => 'Open Settings and allow location for TastyLife Driver.';
+
+  @override
+  String get locationOff => 'Location is switched off';
+
+  @override
+  String get locationOffDetail => 'Turn on location services to receive orders.';
+
+  @override
+  String get locationSearching => 'Looking for your location';
+
+  @override
+  String get locationSearchingDetail =>
+      'We could not get a position. Move somewhere with a clearer view of the sky.';
+
+  @override
+  String get locationStale => 'Location is out of date';
+
+  @override
+  String get locationStaleDetail =>
+      'Your last position is too old to receive orders. Refresh to send a new one.';
+
+  @override
+  String get locationFresh => 'Location is up to date';
+
+  @override
+  String get simulatedLocation =>
+      'Development build: using a fixed Kinshasa location, not this device.';
+
+  @override
+  String get refreshLocation => 'Refresh location';
+
+  @override
+  String get earnings => 'Earnings';
+
+  @override
+  String get signOut => 'Sign out';
+
+  @override
+  String get offlineBanner =>
+      'You are offline. We will keep trying, and refresh everything from the server as soon as you are back.';
+
+  @override
+  String get estimatedArrival => 'Estimated arrival';
+
+  @override
+  String get order => 'Order';
+
+  @override
+  String get noInstructions => 'No special instructions';
+
+  @override
+  String get youEarn => 'You earn';
+
+  @override
+  String get onCompletion => 'On completion';
+
+  @override
+  String get currentStep => 'Current step';
+
+  @override
+  String get deliverTo => 'Deliver to';
+
+  @override
+  String get area => 'Area';
+
+  @override
+  String get fullAddressLater => 'The full address appears once you have collected the order.';
+
+  @override
+  String get address => 'Address';
+
+  @override
+  String get instructions => 'Instructions';
+
+  @override
+  String get enterCustomerCode => 'Enter the customer code';
+
+  @override
+  String get verificationLocked =>
+      'Verification is locked after too many incorrect codes. Contact TastyLife operations to continue.';
+
+  @override
+  String get openRestaurantInMaps => 'Open the restaurant in Google Maps';
+
+  @override
+  String get openCustomerInMaps => 'Open the customer in Google Maps';
+
+  @override
+  String get noMapLocation => 'There is no map location for this stop yet.';
+
+  @override
+  String get mapsCouldNotOpen => 'Google Maps could not be opened on this phone.';
+
+  @override
+  String get delivery => 'Delivery';
+
+  @override
+  String get offlineDeliverySafe =>
+      'You are offline. Your delivery is safe — we will refresh it from the server when you reconnect.';
+
+  @override
+  String get pickUp => 'Pick up';
+
+  @override
+  String get restaurant => 'Restaurant';
+
+  @override
+  String get recentDeliveries => 'Recent deliveries';
+
+  @override
+  String get noDeliveriesYet => 'No deliveries yet';
+
+  @override
+  String get completedDeliveriesAppear => 'Completed deliveries will appear here.';
+
+  @override
+  String get today => 'Today';
+
+  @override
+  String get thisWeek => 'This week';
+
+  @override
+  String get totalEarned => 'Total earned';
+
+  @override
+  String get customerCode => 'Customer code';
+
+  @override
+  String get customerCodeIntro =>
+      'Ask the customer to read out the code from their app, then enter it here.';
+
+  @override
+  String attemptsLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count attempts left',
+      one: '1 attempt left',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get confirmDelivery => 'Confirm delivery';
+
+  @override
+  String get notNow => 'Not now';
+
+  @override
+  String get distanceFromRestaurant => 'Distance from the restaurant';
+
+  @override
+  String zones(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count zones',
+      one: '1 zone',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get offerEstimateNote =>
+      'Distance and times are estimated from zones, not road routing. The full address appears once you collect the order.';
+
+  @override
+  String get items => 'Items';
+
+  @override
+  String get reference => 'Reference';
+
+  @override
+  String get acceptOrder => 'Accept order';
+
+  @override
+  String get decline => 'Decline';
+
+  @override
+  String get newOrder => 'New order';
+
+  @override
+  String get kitchenNeedsAbout => 'Kitchen needs about';
+
+  @override
+  String minutes(int count) {
+    return '$count min';
+  }
+
+  @override
+  String get offerExpired => 'That offer expired.';
+
+  @override
+  String get sessionEnded => 'Your session has ended';
+
+  @override
+  String get signInAgain => 'Please sign in again to continue.';
+
+  @override
+  String get navigationLimitation =>
+      'TastyLife keeps your delivery open while you navigate. Your position may stop updating while you are in Google Maps — it is sent again as soon as you come back.';
+
+  @override
+  String get dismiss => 'Dismiss';
+
+  @override
+  String secondsToRespond(int seconds) {
+    return '$seconds seconds left to respond';
+  }
+
+  @override
+  String estimateOnly(String detail) {
+    return 'Estimate only. $detail';
+  }
+
+  @override
+  String get travelApproximate => 'Travel times are approximate, not road routing.';
+
+  @override
+  String get estimatedNotRouting => 'Estimated, not road routing.';
+
+  @override
+  String get language => 'Language';
+}

@@ -1,0 +1,133 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Api\V1\Resources;
+
+use App\Domain\Deliveries\DeliveryStage;
+use App\Domain\Providers\PhoneMasker;
+use App\Models\Delivery;
+use App\Models\Order;
+
+/**
+ * An order as the restaurant sees it.
+ *
+ * The driver block is the sensitive part. A restaurant needs to know who is
+ * collecting, on what, and when - and nothing else. No phone number, no
+ * documents, no location history, and no identifier they could use to look a
+ * driver up. There is deliberately no endpoint that lists drivers either, so
+ * this is the only place a restaurant ever sees one.
+ */
+final class OwnerOrderResource
+{
+    public static function make(Order $order, bool $detailed = false): array
+    {
+        $payload = [
+            'id' => $order->public_id,
+            'reference' => $order->reference,
+            'status' => $order->status->value,
+            'status_label' => $order->status->label(),
+            'placed_at' => $order->placed_at?->toIso8601String(),
+            'ready_at' => $order->ready_at?->toIso8601String(),
+            'delivered_at' => $order->delivered_at?->toIso8601String(),
+            'total_centimes' => $order->total_centimes,
+
+            'currency' => $order->currency ?? 'CDF',
+            'item_count' => $order->items->sum('quantity'),
+            'customer_name' => $order->customer->name,
+
+            // Which stages this restaurant may move the order to. The kitchen
+            // owns accepted, preparing and ready; everything after belongs to
+            // dispatch and the driver.
+            'available_stages' => array_values(array_map(
+                fn ($s): string => $s->value,
+                array_filter($order->status->allowedNext(), fn ($s): bool => $s->isKitchenOwned()),
+            )),
+
+            'driver' => self::driver($order->delivery ?? $order->deliveries->last()),
+        ];
+
+        if (! $detailed) {
+            return $payload;
+        }
+
+        return $payload + [
+            'items' => $order->items->map(fn ($item): array => [
+                'name' => $item->name,
+                'quantity' => $item->quantity,
+                'unit_price_centimes' => $item->unit_price_centimes,
+                'line_total_centimes' => $item->line_total_centimes,
+                'notes' => $item->notes,
+                'modifiers' => $item->modifiers->map(fn ($m): array => [
+                    'name' => $m->name,
+                    'price_delta_centimes' => $m->price_delta_centimes,
+                ])->values()->all(),
+            ])->values()->all(),
+
+            'subtotal_centimes' => $order->subtotal_centimes,
+            'delivery_fee_centimes' => $order->delivery_fee_centimes,
+            'cancellation_reason' => $order->cancellation_reason,
+
+            // The area, not the doorstep. A restaurant has no operational need
+            // for the customer's exact address - the driver delivers it.
+            'delivery_area' => $order->address->label ?? 'Customer address',
+        ];
+    }
+
+    /**
+     * Exactly five facts, and only once a driver is assigned.
+     */
+    private static function driver(?Delivery $delivery): ?array
+    {
+        if ($delivery === null || $delivery->driver_id === null) {
+            return null;
+        }
+
+        // A delivery that was reassigned away belongs to a driver who is no
+        // longer coming, so showing them would be actively misleading.
+        if (in_array($delivery->stage, [DeliveryStage::Reassigned, DeliveryStage::Cancelled], true)) {
+            return null;
+        }
+
+        $driver = $delivery->driver;
+        $vehicle = $driver->activeVehicle;
+
+        return [
+            // Given name and an initial. Enough to greet the person at the
+            // counter, not enough to identify them elsewhere.
+            'display_name' => self::displayName($driver->user->name),
+            'vehicle_type' => $vehicle?->type->value,
+            'vehicle_label' => $vehicle?->type->label(),
+            'vehicle_plate' => $vehicle?->plate,
+            'pickup_eta_at' => $delivery->pickup_eta_at?->toIso8601String(),
+            'stage' => $delivery->stage->value,
+            'stage_label' => $delivery->stage->label(),
+
+            /*
+             * Contact only through the masking adapter, and only when one is
+             * configured. Unconfigured, this says so plainly rather than
+             * falling back to the real number - a restaurant is not owed a
+             * driver's personal phone.
+             */
+            'contact' => self::contact(),
+        ];
+    }
+
+    private static function contact(): array
+    {
+        $masker = app(PhoneMasker::class);
+
+        return $masker->isConfigured()
+            ? ['available' => true, 'method' => $masker->name()]
+            : ['available' => false, 'reason' => 'masking_not_configured'];
+    }
+
+    private static function displayName(string $fullName): string
+    {
+        $parts = preg_split('/\s+/', trim($fullName)) ?: [];
+        $first = $parts[0] ?? '';
+        $surnameInitial = isset($parts[1]) ? mb_substr($parts[1], 0, 1).'.' : '';
+
+        return trim($first.' '.$surnameInitial);
+    }
+}

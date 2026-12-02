@@ -1,0 +1,247 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Api\V1\Customer;
+
+use App\Application\Customers\CartValidator;
+use App\Application\Customers\OrderPlacement;
+use App\Domain\Shared\ErrorCode;
+use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Resources\CustomerOrderResource;
+use App\Http\Api\V1\Support\ApiResponse;
+use App\Http\Controllers\Controller;
+use App\Models\Branch;
+use App\Models\Order;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+/**
+ * Ordering, from cart to doorstep.
+ *
+ * Two things are true of every route here. Nothing takes a customer id - the
+ * account comes from the token, and owned records are looked up scoped by
+ * customer_id rather than fetched and then checked, so another customer's
+ * order is indistinguishable from one that does not exist. And nothing the
+ * client sends about money is believed: totals, fees, discounts and points all
+ * come back from the server, computed inside the order transaction.
+ */
+final class OrderController extends Controller
+{
+    use ResolvesCustomer;
+
+    public function __construct(
+        private readonly CartValidator $cart,
+        private readonly OrderPlacement $orders,
+    ) {}
+
+    /**
+     * Price a cart without placing it.
+     *
+     * Advisory, and says so. It is what the checkout screen renders, but it is
+     * already stale by the time it is drawn - an item can sell out between
+     * this call and Confirm - so the create endpoint repeats every check
+     * rather than trusting anything returned here.
+     *
+     * Open to guests: a cart is built before anyone signs in, and the sign-in
+     * gate belongs at Confirm, not at the point of seeing a total.
+     */
+    public function validateCart(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'branch_id' => ['required', 'uuid'],
+            'address_id' => ['nullable', 'uuid'],
+            'lat' => ['required_without:address_id', 'numeric', 'between:-90,90'],
+            'lng' => ['required_without:address_id', 'numeric', 'between:-180,180'],
+            'client_subtotal_centimes' => ['nullable', 'integer', 'min:0'],
+        ] + $this->lineRules());
+
+        $branch = $this->branch($validated['branch_id']);
+        [$lat, $lng] = $this->coordinates($request, $validated);
+
+        $result = $this->cart->validate(
+            $branch,
+            $validated['lines'],
+            $lat,
+            $lng,
+            isset($validated['client_subtotal_centimes']) ? (int) $validated['client_subtotal_centimes'] : null,
+        );
+
+        return ApiResponse::data([
+            'branch_id' => $branch->public_id,
+            'lines' => array_map(fn (array $line): array => [
+                'item_id' => $line['item_id'],
+                'name' => $line['name'],
+                'quantity' => $line['quantity'],
+                'unit_price_centimes' => $line['unit_price_centimes'],
+                'line_total_centimes' => $line['line_total_centimes'],
+                'notes' => $line['notes'],
+                'modifiers' => $line['modifiers'],
+            ], $result['lines']),
+            'subtotal_centimes' => $result['subtotal_centimes'],
+            'delivery_fee_centimes' => $result['delivery_fee_centimes'],
+            'delivery_fee_basis' => $result['delivery_fee_basis'],
+            'total_centimes' => $result['total_centimes'],
+            'changes' => $result['changes'],
+            'orderable' => $result['orderable'],
+        ], meta: [
+            // Stated in the response, not only in the documentation.
+            'advisory' => true,
+            'note' => __('Prices and availability are confirmed again when the order is placed.'),
+        ]);
+    }
+
+    /**
+     * Place the order.
+     *
+     * Requires an Idempotency-Key. A POST without one is refused rather than
+     * quietly accepted, because a retried request with no key is a second
+     * order, and the person it costs is the customer.
+     */
+    public function store(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'branch_id' => ['required', 'uuid'],
+            'address_id' => ['required', 'uuid'],
+            'loyalty_points' => ['nullable', 'integer', 'min:0', 'max:1000000'],
+            'delivery_instructions' => ['nullable', 'string', 'max:500'],
+            // Optional, and only ever used to detect disagreement. It is never
+            // what the customer is charged.
+            'client_subtotal_centimes' => ['nullable', 'integer', 'min:0'],
+        ] + $this->lineRules());
+
+        $customer = $this->customer($request);
+        $address = $this->ownAddress($request, $validated['address_id']);
+
+        $order = $this->orders->place(
+            $customer,
+            $this->branch($validated['branch_id']),
+            $address,
+            $validated['lines'],
+            (string) $request->header('Idempotency-Key'),
+            loyaltyPointsToRedeem: (int) ($validated['loyalty_points'] ?? 0),
+            deliveryInstructions: $validated['delivery_instructions'] ?? null,
+            clientSubtotalCentimes: isset($validated['client_subtotal_centimes'])
+                ? (int) $validated['client_subtotal_centimes']
+                : null,
+        );
+
+        return ApiResponse::data(CustomerOrderResource::make($order), status: 201);
+    }
+
+    /** The customer's own order history, newest first. */
+    public function index(Request $request): JsonResponse
+    {
+        $request->validate([
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:50'],
+        ]);
+
+        $orders = Order::where('customer_id', $this->customer($request)->id)
+            ->with(['items', 'branch.restaurant'])
+            ->orderByDesc('placed_at')
+            ->orderByDesc('id')
+            ->paginate((int) $request->integer('per_page', 20));
+
+        $orders->setCollection(
+            $orders->getCollection()->map(fn (Order $order): array => CustomerOrderResource::summary($order))
+        );
+
+        return ApiResponse::data($orders);
+    }
+
+    /** The one order still on its way, if there is one. */
+    public function active(Request $request): JsonResponse
+    {
+        $order = Order::where('customer_id', $this->customer($request)->id)
+            ->whereNotIn('status', ['delivered', 'cancelled'])
+            ->with(['items.modifiers', 'branch.restaurant'])
+            ->orderByDesc('placed_at')
+            ->first();
+
+        // Null rather than 404: "you have nothing in flight" is a normal
+        // answer to this question, not a missing resource.
+        return ApiResponse::data($order === null ? null : CustomerOrderResource::make($order));
+    }
+
+    public function show(Request $request, string $order): JsonResponse
+    {
+        return ApiResponse::data(CustomerOrderResource::make($this->ownOrder($request, $order)));
+    }
+
+    /** Where this order is now, and where the driver carrying it is. */
+    public function tracking(Request $request, string $order): JsonResponse
+    {
+        $model = $this->ownOrder($request, $order);
+
+        return ApiResponse::data(
+            CustomerOrderResource::tracking($model, $model->delivery)
+        );
+    }
+
+    /**
+     * The customer's own order, or nothing.
+     *
+     * Scoped in the query rather than fetched and then checked: an order
+     * belonging to someone else returns exactly what a made-up id returns, so
+     * the endpoint cannot be used to discover which references exist.
+     */
+    private function ownOrder(Request $request, string $publicId): Order
+    {
+        $order = Order::where('public_id', $publicId)
+            ->where('customer_id', $this->customer($request)->id)
+            ->with(['items.modifiers', 'branch.restaurant', 'delivery.driver.user', 'delivery.driver.currentLocation'])
+            ->first();
+
+        if ($order === null) {
+            throw DomainException::of(ErrorCode::NotFound);
+        }
+
+        return $order;
+    }
+
+    private function branch(string $publicId): Branch
+    {
+        $branch = Branch::where('public_id', $publicId)->with('restaurant')->first();
+
+        if ($branch === null) {
+            throw DomainException::of(ErrorCode::NotFound);
+        }
+
+        return $branch;
+    }
+
+    /**
+     * @return array<int, float>
+     */
+    private function coordinates(Request $request, array $validated): array
+    {
+        if (isset($validated['address_id'])) {
+            // An address id only means something for a signed-in customer, and
+            // only their own.
+            if ($request->user() === null) {
+                throw DomainException::of(ErrorCode::Unauthenticated);
+            }
+
+            $address = $this->ownAddress($request, $validated['address_id']);
+
+            return [(float) $address->lat, (float) $address->lng];
+        }
+
+        return [(float) $validated['lat'], (float) $validated['lng']];
+    }
+
+    /**
+     * @return array<string, array<int, string>>
+     */
+    private function lineRules(): array
+    {
+        return [
+            'lines' => ['required', 'array', 'min:1', 'max:50'],
+            'lines.*.item_id' => ['required', 'uuid'],
+            'lines.*.quantity' => ['required', 'integer', 'min:1', 'max:50'],
+            'lines.*.modifier_ids' => ['nullable', 'array', 'max:20'],
+            'lines.*.modifier_ids.*' => ['uuid'],
+            'lines.*.notes' => ['nullable', 'string', 'max:255'],
+        ];
+    }
+}

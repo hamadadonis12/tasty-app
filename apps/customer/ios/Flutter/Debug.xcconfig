@@ -1,0 +1,6 @@
+#include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"
+#include "Generated.xcconfig"
+// The Google Maps key, if this machine has one. Optional include (#include?)
+// so a checkout with no key still builds - the app then renders its honest
+// map fallback. Never committed; see docs/demo/google-maps-setup.md.
+#include? "Maps.xcconfig"

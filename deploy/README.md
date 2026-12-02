@@ -1,0 +1,95 @@
+# Running TastyLife on the server
+
+One Ubuntu VPS runs everything with Docker. Only Caddy is reachable from the
+internet (ports 80 and 443); it gets HTTPS certificates by itself.
+
+| Address | What |
+|---|---|
+| `https://admin.2-25-17-109.sslip.io` | TastyLife Admin |
+| `https://restaurant.2-25-17-109.sslip.io` | TastyLife Restaurant Portal |
+| `https://api.2-25-17-109.sslip.io` | Backend API (for the customer and driver apps) |
+
+The `sslip.io` names are temporary and need no DNS. To move to a real domain,
+point three `A` records at `2.25.17.109`, change the three `*_HOST` lines in
+`deploy/.env` on the server, and run the update below.
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `deploy/compose.yml` | Every service: PostgreSQL, Redis, API, worker, scheduler, realtime, both portals, Caddy |
+| `deploy/portal.Dockerfile` | Builds either portal (`APP=owner` or `APP=admin`) |
+| `deploy/Caddyfile` | HTTPS and routing by address |
+| `deploy/.env` | Secrets. **Only on the server**, readable by root only, never in git |
+
+## Update the server with new code
+
+From the repository root on your Mac:
+
+```bash
+rsync -az --delete \
+  --exclude node_modules --exclude vendor --exclude .next --exclude .git \
+  --exclude .gstack --exclude .claude --exclude .tmp-screens \
+  --exclude apps/customer --exclude apps/driver --exclude apps/restaurant \
+  --exclude packages/design-tokens --exclude 'apps/api/storage/logs/*' \
+  --exclude 'apps/api/storage/framework/*/*' \
+  --exclude apps/api/.env --exclude deploy/.env --exclude '*.tsbuildinfo' \
+  ./ tastylife-vps:/opt/tastylife/
+
+# Files on the Mac are private to your user; the containers run as another
+# user and must be able to read them. (macOS rsync has no --chmod.)
+ssh tastylife-vps 'cd /opt/tastylife && find . -path ./deploy/.env -prune -o -type d -exec chmod 755 {} + -o -type f -exec chmod go+r {} +'
+
+ssh tastylife-vps 'cd /opt/tastylife && docker compose -f deploy/compose.yml --env-file deploy/.env up -d --build'
+```
+
+Migrations run automatically on every update, before the API starts.
+
+## Everyday commands (on the server)
+
+```bash
+cd /opt/tastylife
+alias tl='docker compose -f deploy/compose.yml --env-file deploy/.env'
+
+tl ps                      # what is running and healthy
+tl logs -f app worker      # follow the API and the dispatch worker
+tl restart owner admin     # restart both portals
+```
+
+## Demo data
+
+The demo seeder only runs in a `local` environment, so it is run as a one-off
+container with that override. `--fresh` **erases the database** first.
+
+```bash
+tl run --rm -e APP_ENV=local -e SKIP_DISPATCH_CHECK=true migrate php artisan demo:seed --fresh
+```
+
+The demo accounts' password is `DEMO_PASSWORD` in `deploy/.env`.
+
+## Customer sign-in without SMS
+
+No SMS provider is connected, so `OTP_DEMO_ACCEPT_ANY_CODE=true` in
+`deploy/.env` lets any 6-digit code sign a customer in. It switches itself off
+as soon as a real SMS provider (Africa's Talking) is configured. Never leave it
+on once real customers use the server: anyone who knows a phone number could
+sign in as that customer.
+
+## Backups
+
+Every night at 02:30 (server time) `deploy/backup.sh` saves the database and the
+menu photos to `/var/backups/tastylife`, keeping 14 days. The log is
+`/var/log/tastylife-backup.log`. Run one by hand any time:
+
+```bash
+/opt/tastylife/deploy/backup.sh
+```
+
+Restore the database from a dump:
+
+```bash
+tl exec -T postgres pg_restore -U tastylife -d tastylife --clean --if-exists < /var/backups/tastylife/tastylife-<stamp>.dump
+```
+
+These copies sit on the same disk as the database. Turn on Hostinger's VPS
+snapshots too, so losing the whole server is covered.

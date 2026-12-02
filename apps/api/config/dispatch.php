@@ -1,0 +1,146 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Dispatch tuning.
+ *
+ * Every value here is configuration rather than a constant, so the operational
+ * team can retune dispatch without a deploy. The reasoning behind the defaults
+ * - in particular the H3 resolution - is in
+ * docs/architecture/h3-dispatch.md.
+ */
+return [
+
+    'h3' => [
+        /*
+         * Resolution 8: ring 1 spans ~1.4 km and ring 2 ~2.3 km, which maps
+         * almost exactly onto a realistic Kinshasa pickup radius. Verified
+         * against the real library: a point 600 m from the Gombe branch lands
+         * at grid distance 1, and Gombe to Limete is 11.
+         */
+        'resolution' => (int) env('DISPATCH_H3_RESOLUTION', 8),
+
+        /*
+         * Explicit path to the H3 shared library.
+         *
+         * Null lets the bindings find their own bundled build, which works on
+         * a developer machine. Container images should set it, because a
+         * silently missing library is a 503 on every dispatch request and the
+         * default search path differs between base images.
+         *
+         *   Debian/Ubuntu: /usr/local/lib/libh3.so
+         *   Alpine:        /usr/lib/libh3.so
+         *   macOS (brew):  /opt/homebrew/opt/h3/lib/libh3.dylib
+         */
+        'library_path' => env('H3_LIBRARY_PATH'),
+    ],
+
+    /*
+     * Ring expansion. The search starts at the branch cell and widens until it
+     * has enough candidates or runs out of rings. It never widens to the whole
+     * city: beyond max_ring the attempt is recorded as no_drivers_available
+     * and retried, because a driver 8 km away through Kinshasa traffic is not
+     * a usable answer.
+     */
+    'max_ring' => (int) env('DISPATCH_MAX_RING', 4),
+    'min_candidates' => (int) env('DISPATCH_MIN_CANDIDATES', 3),
+
+    /*
+     * A driver whose last fix is older than this is not dispatchable. They may
+     * be in a tunnel, have lost signal, or have force-quit the app - in every
+     * case the position is a guess, and dispatching on a guess strands an
+     * order.
+     */
+    'location_ttl_seconds' => (int) env('DISPATCH_LOCATION_TTL_SECONDS', 90),
+
+    /*
+     * Dispatch may start this long before the kitchen marks the order ready,
+     * so the driver arrives as the food does rather than after it.
+     */
+    'prep_window_minutes' => (int) env('DISPATCH_PREP_WINDOW_MINUTES', 10),
+
+    /*
+     * How long a driver has to answer an offer. The backend owns this deadline
+     * absolutely: it is sent to the app as an absolute timestamp, and the app
+     * can only render the remainder.
+     */
+    'offer_ttl_seconds' => (int) env('DISPATCH_OFFER_TTL_SECONDS', 45),
+
+    /*
+     * A second chance after a missed offer.
+     *
+     * An offer that expires was missed, not refused - the phone was in a
+     * pocket, the rider was in traffic. Treating it like a decline meant that
+     * where only one driver was near, one missed buzz left the order waiting
+     * for an admin. The same driver is asked again once this long has passed
+     * since the miss, up to expired_retry_max_turns times in all. A decline is
+     * still final.
+     */
+    'expired_retry_after_seconds' => (int) env('DISPATCH_EXPIRED_RETRY_AFTER_SECONDS', 120),
+    'expired_retry_max_turns' => (int) env('DISPATCH_EXPIRED_RETRY_MAX_TURNS', 3),
+
+    /*
+     * How many drivers are offered the same delivery at once.
+     *
+     * 1 is sequential best-first offering: the top-ranked driver gets first
+     * refusal and is not made to race. Above 1 the offer broadcasts and the
+     * first acceptance wins, which is what an operator wants at peak when a
+     * sequential walk burns 45 seconds per declining driver.
+     *
+     * Either way exactly one acceptance can succeed - that is enforced by the
+     * partial unique index on dispatch_offers, not by this number.
+     */
+    'broadcast_count' => (int) env('DISPATCH_BROADCAST_COUNT', 1),
+
+    /*
+     * Ranking weights, lowest score wins.
+     *
+     *   pickup   - H3 grid distance from the driver to the branch
+     *   eta      - lateness against the kitchen, not raw speed: arriving ten
+     *              minutes before the food is ready is not better than
+     *              arriving as it is ready
+     *   fairness - lifts drivers who have been idle longest
+     */
+    'weights' => [
+        'pickup' => (float) env('DISPATCH_WEIGHT_PICKUP', 1.0),
+        'eta' => (float) env('DISPATCH_WEIGHT_ETA', 0.5),
+        'fairness' => (float) env('DISPATCH_WEIGHT_FAIRNESS', 0.1),
+    ],
+
+    /*
+     * Ceiling on the fairness credit, in minutes.
+     *
+     * Without a cap the term is unbounded, and it quietly stops being a
+     * tie-breaker: at weight 0.1 an uncapped 45-minute wait is worth 4.5
+     * rings, which is further than the entire search radius. A driver who had
+     * been parked all morning would be pulled across the city past someone
+     * standing outside the restaurant - worse for the customer, worse for the
+     * food, and worse for the driver who then eats the travel time.
+     *
+     * Capped at 15 the maximum credit is 1.5 rings, roughly 2 km: enough that
+     * among comparable candidates the longest wait wins, never enough to
+     * overturn a materially closer driver.
+     */
+    'fairness_cap_minutes' => (float) env('DISPATCH_FAIRNESS_CAP_MINUTES', 15),
+
+    /*
+     * Demo route estimation. H3 grid distance x average edge length x a detour
+     * factor, divided by an assumed speed. Results carry estimator: "h3-grid"
+     * so no surface presents them as road routing.
+     */
+    'route_estimator' => [
+        'speed_kmh' => (float) env('ROUTE_ESTIMATOR_SPEED_KMH', 18),
+        'detour_factor' => (float) env('ROUTE_ESTIMATOR_DETOUR_FACTOR', 1.4),
+    ],
+
+    /*
+     * Start dispatch when the kitchen marks an order ready.
+     *
+     * Off only for a demo that wants an operator to press the button. With it
+     * off, a ready order waits in the admin console's "waiting for a driver"
+     * queue until somebody does.
+     */
+    'auto_dispatch' => (bool) env('DISPATCH_AUTO', true),
+
+];

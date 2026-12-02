@@ -1,0 +1,515 @@
+import 'package:flutter/foundation.dart';
+
+import '../../api/api_error.dart';
+import '../../domain/models/catalogue_models.dart';
+import '../../domain/models/order_models.dart';
+import '../../features/session/customer_session.dart';
+import '../../state/cart_controller.dart';
+import 'idempotency_key.dart';
+import '../../l10n/tr.dart';
+
+/// Where checkout has got to.
+enum CheckoutStage {
+  /// Nothing asked of the server yet.
+  idle,
+
+  /// Resolving the cart against the branch menu and pricing it.
+  preparing,
+
+  /// The server has priced it and is willing to take it.
+  ready,
+
+  /// The server priced it and something changed. The customer has to look.
+  needsReview,
+
+  /// A request is in flight. No second one may start.
+  placing,
+
+  /// There is an order.
+  placed,
+
+  /// Something went wrong that is not about the cart's contents.
+  failed,
+}
+
+/// Turning a cart into an order the backend accepted.
+///
+/// Three things live here because they belong together and nowhere else. The
+/// cart's local items are resolved to the backend's menu records, so an order
+/// is placed against rows the kitchen actually has. The priced quote comes
+/// from the server and is displayed as-is, never recomputed locally. And the
+/// idempotency key is minted once per intended order and reused for every
+/// retry of it, so a lost response costs a request rather than a second
+/// dinner.
+class CheckoutController extends ChangeNotifier {
+  CheckoutController({required CustomerSession session, CartController? cart})
+      : _session = session,
+        _cart = cart ?? CartController.instance;
+
+  final CustomerSession _session;
+  final CartController _cart;
+
+  CheckoutStage _stage = CheckoutStage.idle;
+  CartValidation? _quote;
+  ApiFailure? _failure;
+  CustomerOrder? _order;
+  BranchMenu? _menu;
+  ServiceableRestaurant? _branch;
+  String? _unresolved;
+
+  /// The key for the order the customer currently intends to place, and a
+  /// fingerprint of what it was minted for.
+  String? _key;
+  String? _keyFor;
+
+  int _loyaltyPoints = 0;
+
+  CheckoutStage get stage => _stage;
+  CartValidation? get quote => _quote;
+  ApiFailure? get failure => _failure;
+  CustomerOrder? get order => _order;
+  ServiceableRestaurant? get branch => _branch;
+  int get loyaltyPoints => _loyaltyPoints;
+
+  List<CartChange> get changes => _quote?.changes ?? const [];
+
+  /// Why the server will not take this cart, one sentence per problem.
+  ///
+  /// The server writes each `detail` in the language the request asked for
+  /// (Accept-Language), so these are shown as they arrive. Empty when the
+  /// server gave no reason, and the screen falls back to a generic sentence.
+  List<String> get changeDetails {
+    final seen = <String>{};
+    return [
+      for (final change in changes)
+        if (change.detail.trim().isNotEmpty && seen.add(change.detail.trim()))
+          change.detail.trim(),
+    ];
+  }
+
+  /// The line we could not match to anything on the branch's menu.
+  String? get unresolvedItem => _unresolved;
+
+  bool get isBusy => _stage == CheckoutStage.preparing || _stage == CheckoutStage.placing;
+
+  /// Only true once the server has said so. The app never decides this.
+  bool get canPlace => _stage == CheckoutStage.ready && _quote?.orderable == true;
+
+  /// Exposed for the test that proves a retry reuses it.
+  @visibleForTesting
+  String? get idempotencyKey => _key;
+
+  void useLoyaltyPoints(int points) {
+    if (points == _loyaltyPoints) return;
+    _loyaltyPoints = points < 0 ? 0 : points;
+    notifyListeners();
+  }
+
+  /// Resolve the cart, then ask the server what it would cost.
+  Future<void> prepare() async {
+    if (_stage == CheckoutStage.placing) return;
+
+    _stage = CheckoutStage.preparing;
+    _failure = null;
+    _unresolved = null;
+    notifyListeners();
+
+    final point = _session.deliveryPoint;
+
+    if (point == null) {
+      return _fail(
+        ApiFailure(
+          code: ApiErrorCode.validationFailed,
+          message: tr('Choose where to deliver before checking out.'),
+        ),
+      );
+    }
+
+    final branchId = _cart.branchId;
+
+    if (branchId == null || _cart.items.isEmpty) {
+      return _fail(
+        ApiFailure(
+          code: ApiErrorCode.validationFailed,
+          message: tr('Your cart is empty.'),
+        ),
+      );
+    }
+
+    // The serviceable list is per point, so this is also the check that the
+    // branch still reaches the address the customer has chosen.
+    if (_session.restaurants.isEmpty) await _session.refreshDiscovery();
+
+    ServiceableRestaurant? branch;
+
+    for (final candidate in _session.restaurants) {
+      if (candidate.branchId == branchId) branch = candidate;
+    }
+
+    if (branch == null) {
+      return _fail(
+        ApiFailure(
+          code: ApiErrorCode.outsideDeliveryArea,
+          message: '${_cart.restaurantName ?? 'This restaurant'} does not deliver to '
+              '${point.label}.',
+        ),
+      );
+    }
+
+    _branch = branch;
+
+    final menu = await _session.discovery.menu(
+      branchId: branch.branchId,
+      lat: point.lat,
+      lng: point.lng,
+    );
+
+    final loaded = menu.valueOrNull;
+
+    if (loaded == null) return _fail(menu.failureOrNull!);
+
+    _menu = loaded;
+
+    final lines = _resolveLines(loaded);
+
+    if (lines == null) {
+      return _fail(
+        ApiFailure(
+          code: ApiErrorCode.itemUnavailable,
+          message: '${_unresolved ?? 'An item'} is no longer on this menu.',
+        ),
+      );
+    }
+
+    final result = await _session.ordering.validateCart(
+      branchId: branch.branchId,
+      lines: lines,
+      addressId: point.addressId,
+      lat: point.addressId == null ? point.lat : null,
+      lng: point.addressId == null ? point.lng : null,
+    );
+
+    result.fold(
+      (quote) {
+        _quote = quote;
+        _stage = quote.orderable ? CheckoutStage.ready : CheckoutStage.needsReview;
+        _rekeyIfChanged(branch!.branchId, lines, point);
+        notifyListeners();
+      },
+      (failure) {
+        // A refusal that names the cart is a review, not a breakage: the
+        // customer has to see what changed before anything is charged.
+        if (failure.code.needsCartReview) {
+          _quote = null;
+          _failure = failure;
+          _stage = CheckoutStage.needsReview;
+          notifyListeners();
+          return;
+        }
+
+        _fail(failure);
+      },
+    );
+  }
+
+  /// Place it.
+  ///
+  /// Returns true when there is an order - including when this was a retry of
+  /// a request that had already succeeded without the app hearing about it.
+  Future<bool> place() async {
+    // The duplicate-tap guard. A second call while one is in flight is the
+    // same intention, not a second order.
+    if (_stage == CheckoutStage.placing) return false;
+    if (_stage == CheckoutStage.placed) return true;
+
+    final point = _session.deliveryPoint;
+    final branch = _branch;
+    final menu = _menu;
+
+    if (point == null || branch == null || menu == null) {
+      await prepare();
+      if (_stage != CheckoutStage.ready) return false;
+    }
+
+    if (!canPlace) return false;
+
+    if (point!.addressId == null) {
+      return _failAndReturn(
+        ApiFailure(
+          code: ApiErrorCode.validationFailed,
+          message: tr('Save this address to your account so the driver can find you.'),
+        ),
+      );
+    }
+
+    final lines = _resolveLines(_menu!);
+
+    if (lines == null) {
+      return _failAndReturn(
+        ApiFailure(
+          code: ApiErrorCode.itemUnavailable,
+          message: '${_unresolved ?? 'An item'} is no longer on this menu.',
+        ),
+      );
+    }
+
+    _stage = CheckoutStage.placing;
+    _failure = null;
+    notifyListeners();
+
+    final key = _keyFor_(branch!.branchId, lines, point);
+
+    final result = await _session.ordering.placeOrder(
+      branchId: branch.branchId,
+      addressId: point.addressId!,
+      lines: lines,
+      idempotencyKey: key,
+      loyaltyPoints: _loyaltyPoints,
+      // The note the driver is actually given: the address's saved
+      // instructions, or an override typed at checkout.
+      deliveryInstructions: _normalisedInstructions(point),
+    );
+
+    return result.fold(
+      (order) {
+        _order = order;
+        _stage = CheckoutStage.placed;
+
+        /*
+         * Cleared once, here, and only once there is an order.
+         *
+         * Clearing it optimistically before the response - or again on a
+         * retry - is how somebody loses a basket to a failed request.
+         */
+        _cart.clear();
+        _session.adoptPlacedOrder(order);
+
+        // The key has done its job; the next order is a new intention.
+        _key = null;
+        _keyFor = null;
+
+        notifyListeners();
+        return true;
+      },
+      (failure) {
+        if (failure.code.needsCartReview) {
+          _failure = failure;
+          _stage = CheckoutStage.needsReview;
+          notifyListeners();
+          return false;
+        }
+
+        /*
+         * A timeout or a dropped connection leaves checkout ready, not broken.
+         *
+         * The server's answer never arrived, so the app does not know whether
+         * the order landed - and the customer has to be able to tap Confirm
+         * again. That retry carries the same key, so if the order did land
+         * they are shown it rather than given a second one. Refusing the
+         * retry would strand somebody whose food is already being cooked.
+         */
+        if (failure.code.isRetryable && _quote?.orderable == true) {
+          _failure = failure;
+          _stage = CheckoutStage.ready;
+          notifyListeners();
+          return false;
+        }
+
+        return _failAndReturn(failure);
+      },
+    );
+  }
+
+  /// The customer walked away from this attempt.
+  ///
+  /// The key goes with it: coming back later is a new intention, and reusing
+  /// the old key would have the backend hand them an order they had already
+  /// decided against.
+  void abandon() {
+    _key = null;
+    _keyFor = null;
+    _stage = CheckoutStage.idle;
+    _quote = null;
+    _failure = null;
+    notifyListeners();
+  }
+
+  /// After a lost response, ask the server what actually happened.
+  ///
+  /// Safer than offering to submit again: if the order landed, this finds it,
+  /// and the customer is shown their order rather than invited to place a
+  /// second one.
+  Future<CustomerOrder?> recoverAfterLostResponse() async {
+    final result = await _session.ordering.activeOrder();
+    final order = result.valueOrNull;
+
+    if (order != null) {
+      _order = order;
+      _stage = CheckoutStage.placed;
+      _cart.clear();
+      _session.adoptPlacedOrder(order);
+      _key = null;
+      _keyFor = null;
+      notifyListeners();
+    }
+
+    return order;
+  }
+
+  /// Turn the cart into order lines.
+  ///
+  /// Reads the backend ids the cart has carried since the item was added from
+  /// a backend menu. Nothing is matched by name here: a product renamed
+  /// between browsing and confirming must resolve to the same product, and a
+  /// renamed option must still submit the option the customer chose.
+  ///
+  /// @return null when a line has no backend identity, or names an id this
+  /// branch's menu no longer has.
+  List<CartLineRequest>? _resolveLines(BranchMenu menu) {
+    final lines = <CartLineRequest>[];
+
+    for (final line in _cart.items) {
+      final itemId = line.menuItemId;
+
+      if (itemId == null || itemId.isEmpty) {
+        // A line with no backend identity cannot be ordered. It is refused
+        // rather than guessed at, because guessing means charging somebody
+        // for food they did not choose.
+        _unresolved = line.name;
+        return null;
+      }
+
+      // Checked against the menu as it stands now: an id that has been
+      // delisted since the cart was built stops the order instead of being
+      // dropped out of it.
+      final item = menu.itemById(itemId);
+
+      if (item == null) {
+        _unresolved = line.name;
+        return null;
+      }
+
+      final available = <String>{
+        for (final group in item.modifierGroups)
+          for (final modifier in group.modifiers) modifier.id,
+      };
+
+      for (final chosen in line.modifierIds) {
+        if (!available.contains(chosen)) {
+          // The option is gone. Submitting without it would serve a different
+          // dish; submitting it anyway would be refused by the backend.
+          _unresolved = line.name;
+          return null;
+        }
+      }
+
+      lines.add(
+        CartLineRequest(
+          itemId: itemId,
+          quantity: line.quantity,
+          modifierIds: line.modifierIds,
+        ),
+      );
+    }
+
+    return lines;
+  }
+
+  /// The key for this intention, minting one if the order has changed.
+  String _keyFor_(String branchId, List<CartLineRequest> lines, DeliveryPoint point) {
+    final fingerprint = _fingerprint(branchId, lines, point);
+
+    if (_key == null || _keyFor != fingerprint) {
+      _key = newIdempotencyKey();
+      _keyFor = fingerprint;
+    }
+
+    return _key!;
+  }
+
+  void _rekeyIfChanged(String branchId, List<CartLineRequest> lines, DeliveryPoint point) {
+    _keyFor_(branchId, lines, point);
+  }
+
+  /// Everything the order intention is made of.
+  ///
+  /// The branch, the address it goes to, the lines with their options, the
+  /// points being spent and the instructions for the driver. A retry of the
+  /// same intention keeps its key; changing any of these is a different order
+  /// and gets a new one - including the address, because the same food to a
+  /// different street is not the order the first key stood for.
+  String _fingerprint(String branchId, List<CartLineRequest> lines, DeliveryPoint point) {
+    final parts = lines
+        .map((l) => '${l.itemId}x${l.quantity}:${(l.modifierIds.toList()..sort()).join('+')}')
+        .toList()
+      ..sort();
+
+    return [
+      branchId,
+      point.addressId ?? 'unsaved',
+      parts.join('|'),
+      _loyaltyPoints.toString(),
+      _normalisedInstructions(point) ?? '',
+    ].join('~');
+  }
+
+  /// The note the driver is given, normalised.
+  ///
+  /// Whitespace is collapsed so that re-typing the same sentence with a
+  /// trailing space is recognised as the same intention rather than minting a
+  /// new key and turning a retry into a second order.
+  String? _normalisedInstructions(DeliveryPoint point) {
+    final raw = _instructionsOverride ?? point.instructions;
+
+    if (raw == null) return null;
+
+    final collapsed = raw.trim().replaceAll(RegExp(r'\s+'), ' ');
+
+    return collapsed.isEmpty ? null : collapsed;
+  }
+
+  /// A note typed at checkout, replacing whatever the address carries.
+  String? _instructionsOverride;
+
+  /// Override the delivery note for this order only.
+  void setDeliveryInstructions(String? instructions) {
+    final next = instructions?.trim().isEmpty ?? true ? null : instructions!.trim();
+
+    if (next == _instructionsOverride) return;
+
+    _instructionsOverride = next;
+    notifyListeners();
+  }
+
+  /// What will be sent to the driver, for the checkout screen to display.
+  String? get deliveryInstructions {
+    final point = _session.deliveryPoint;
+    return point == null ? _instructionsOverride : _normalisedInstructions(point);
+  }
+
+  /// The checkout screen asks for a price as it opens; a customer who leaves
+  /// before the answer arrives must not have it land on a disposed notifier.
+  bool _disposed = false;
+
+  @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
+  void _fail(ApiFailure failure) {
+    _failure = failure;
+    _stage = CheckoutStage.failed;
+    notifyListeners();
+  }
+
+  bool _failAndReturn(ApiFailure failure) {
+    _fail(failure);
+    return false;
+  }
+}

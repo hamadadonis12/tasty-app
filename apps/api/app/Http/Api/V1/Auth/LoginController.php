@@ -1,0 +1,159 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Api\V1\Auth;
+
+use App\Application\Accounts\TwoFactor;
+use App\Application\Audit\AuditLogger;
+use App\Domain\Accounts\Role;
+use App\Domain\Shared\ErrorCode;
+use App\Http\Api\V1\Support\ApiResponse;
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+
+final class LoginController extends Controller
+{
+    public function __construct(
+        private readonly AuditLogger $audit,
+        private readonly TwoFactor $twoFactor,
+    ) {}
+
+    /**
+     * Sign in by email or phone.
+     *
+     * Portal clients get a session cookie; the Driver app asks for a token by
+     * sending a device_name. Rate limiting is applied by the route, keyed on
+     * the identifier and IP together so one attacker cannot lock out a real
+     * driver by hammering their number.
+     */
+    public function store(Request $request): JsonResponse
+    {
+        $credentials = $request->validate([
+            'identifier' => ['required', 'string', 'max:255'],
+            'password' => ['required', 'string'],
+            'device_name' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $user = User::query()
+            // Case-insensitive: addresses are stored lowercase, and somebody
+            // typing "Didier@" at sign-in is still Didier.
+            ->where('email', mb_strtolower(trim($credentials['identifier'])))
+            ->orWhere('phone', $credentials['identifier'])
+            ->first();
+
+        // One branch for "no such account" and "wrong password", so response
+        // timing and content cannot be used to enumerate who has an account.
+        if (! $user || ! Hash::check($credentials['password'], $user->password)) {
+            return ApiResponse::error(ErrorCode::Unauthenticated, [], __('Those details do not match our records.'));
+        }
+
+        if ($user->isSuspended()) {
+            $this->audit->record('auth.login.blocked_suspended', $user, $user);
+
+            return ApiResponse::error(ErrorCode::AccountSuspended, ['reason' => $user->suspended_reason]);
+        }
+
+        /*
+         * Two-factor: the password alone earns a challenge, not a session.
+         * The credentials are issued by answerTwoFactor() once a code from
+         * the authenticator app, or a recovery code, comes back.
+         */
+        if ($user->hasTwoFactor()) {
+            $this->audit->record('auth.login.two_factor_challenged', $user, $user);
+
+            return ApiResponse::data([
+                'two_factor_required' => true,
+                'challenge' => $this->twoFactor->challenge($user, (string) ($credentials['device_name'] ?? '')),
+            ]);
+        }
+
+        return $this->issue($request, $user, $credentials['device_name'] ?? null);
+    }
+
+    /**
+     * The second step of a two-factor sign-in.
+     */
+    public function answerTwoFactor(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'challenge' => ['required', 'string', 'max:64'],
+            'code' => ['required', 'string', 'max:32'],
+        ]);
+
+        ['user' => $user, 'device' => $device] = $this->twoFactor->answer($validated['challenge'], $validated['code']);
+
+        return $this->issue($request, $user, $device === '' ? null : $device);
+    }
+
+    private function issue(Request $request, User $user, ?string $deviceName): JsonResponse
+    {
+        $user->forceFill(['last_login_at' => now()])->save();
+        $this->audit->record('auth.login', $user, $user);
+
+        $payload = ['user' => $this->profile($user)];
+
+        if (! empty($deviceName)) {
+            // Driver app: one live token per device. Re-issuing replaces the
+            // previous one so a lost handset cannot keep a working credential.
+            $user->tokens()->where('name', $deviceName)->delete();
+            $payload['token'] = $user->createToken($deviceName)->plainTextToken;
+        } elseif ($request->hasSession()) {
+            auth('web')->login($user, remember: false);
+            // Rotate the id so a session fixed before sign-in cannot be reused.
+            $request->session()->regenerate();
+        } else {
+            // A non-browser client asked for a session it cannot hold. Say so
+            // rather than returning a success the caller cannot act on.
+            return ApiResponse::error(
+                ErrorCode::ValidationFailed,
+                ['device_name' => [__('Send device_name to sign in without a browser session.')]],
+            );
+        }
+
+        return ApiResponse::data($payload);
+    }
+
+    public function destroy(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        $user?->currentAccessToken()?->delete();
+
+        if ($request->hasSession()) {
+            auth('web')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
+
+        $this->audit->record('auth.logout', $user, $user);
+
+        return ApiResponse::noContent();
+    }
+
+    public function me(Request $request): JsonResponse
+    {
+        return ApiResponse::data(['user' => $this->profile($request->user())]);
+    }
+
+    private function profile(User $user): array
+    {
+        return [
+            'id' => $user->public_id,
+            'name' => $user->name,
+            'email' => $user->email,
+            'phone' => $user->phone,
+            'role' => $user->primaryRole()?->value,
+            'role_label' => $user->primaryRole()?->label(),
+            'permissions' => $user->getAllPermissions()->pluck('name')->values(),
+            'two_factor_enabled' => $user->hasTwoFactor(),
+            // True when this account may not use the admin console until it
+            // turns two-factor on, so the console can send them to set it up.
+            'two_factor_required' => (bool) config('auth.two_factor.required_for_admins')
+                && $user->hasRole(Role::TastyLifeAdmin->value),
+        ];
+    }
+}

@@ -1,0 +1,3 @@
+# The ledger a run writes as it goes. The rendered proof beside it is the
+# document worth keeping; this is its working file.
+.steps.jsonl

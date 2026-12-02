@@ -1,0 +1,375 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\Customers;
+
+use App\Application\Restaurants\BranchSchedule;
+use App\Domain\Menus\Availability;
+use App\Domain\Providers\H3Index;
+use App\Domain\Shared\ErrorCode;
+use App\Domain\Shared\Exceptions\DomainException;
+use App\Models\Branch;
+use App\Models\BranchMenuItem;
+use App\Models\MenuItem;
+use App\Models\MenuItemModifier;
+
+/**
+ * Checks a cart the app sends and prices it from the database.
+ *
+ * The app's totals are a display convenience and nothing more. Everything that
+ * decides what a customer is charged is computed here, from current menu rows,
+ * because the alternative is trusting a number that travelled through a device
+ * somebody else controls.
+ *
+ * It reports rather than repairs. A price that moved, an item that sold out, a
+ * branch that closed - each comes back as a described change for the customer
+ * to accept, because silently adjusting someone's order and then charging them
+ * for it is how you lose them.
+ */
+final class CartValidator
+{
+    public function __construct(private readonly ServiceabilityService $serviceability) {}
+
+    /**
+     * @param  array<int, array{item_id: string, quantity: int, modifier_ids?: array<int, string>, notes?: ?string}>  $lines
+     * @return array{
+     *     branch: Branch,
+     *     lines: array<int, array<string, mixed>>,
+     *     subtotal_centimes: int,
+     *     delivery_fee_centimes: int,
+     *     total_centimes: int,
+     *     changes: array<int, array{type: string, item: string, detail: string}>,
+     *     delivery_fee_basis: string,
+     *     orderable: bool
+     * }
+     */
+    public function validate(
+        Branch $branch,
+        array $lines,
+        float $lat,
+        float $lng,
+        ?int $clientSubtotalCentimes = null,
+    ): array {
+        $changes = [];
+
+        /*
+         * Coverage first.
+         *
+         * A cart is built over minutes, and a customer can change address
+         * halfway through. If the branch can no longer reach them, nothing
+         * else about the cart matters - and checkout must be blocked rather
+         * than the cart silently emptied.
+         */
+        if (! $this->serviceability->branchCovers($branch, $lat, $lng)) {
+            throw DomainException::of(ErrorCode::OutsideDeliveryArea, [
+                'hint' => 'out_of_coverage',
+                'branch' => $branch->public_id,
+            ], __('This restaurant does not deliver to the selected address.'));
+        }
+
+        if (! $branch->restaurant->status->isOrderable() || $branch->status !== 'active') {
+            throw DomainException::of(ErrorCode::RestaurantSuspended, [], __('This restaurant is not taking orders.'));
+        }
+
+        if (! app(BranchSchedule::class)->isOpen($branch)) {
+            $changes[] = [
+                'type' => 'branch_closed',
+                'item' => $branch->name,
+                'detail' => __('This branch is closed right now.'),
+            ];
+        }
+
+        if ($lines === []) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'lines' => [__('Your cart is empty.')],
+            ]);
+        }
+
+        $priced = [];
+        $subtotal = 0;
+
+        foreach ($lines as $line) {
+            $item = MenuItem::where('public_id', $line['item_id'])
+                ->whereHas('category', fn ($q) => $q->where('restaurant_id', $branch->restaurant_id))
+                ->with('modifierGroups.modifiers')
+                ->first();
+
+            if ($item === null) {
+                // An item that is not on this restaurant's menu at all - a
+                // stale cart, or a cart from a different restaurant.
+                $changes[] = [
+                    'type' => 'removed',
+                    'item' => $line['item_id'],
+                    'detail' => __('This item is no longer on the menu.'),
+                ];
+
+                continue;
+            }
+
+            $setting = BranchMenuItem::where('branch_id', $branch->id)
+                ->where('menu_item_id', $item->id)
+                ->first();
+
+            if ($setting !== null && ! $setting->isOrderable()) {
+                $changes[] = [
+                    'type' => $setting->availability === Availability::Hidden ? 'removed' : 'unavailable',
+                    'item' => $item->name,
+                    'detail' => $setting->availability === Availability::OutOfStockUntilOpen
+                        ? __('Sold out until the restaurant next opens.')
+                        : __('This item is not available right now.'),
+                ];
+
+                continue;
+            }
+
+            $quantity = max(1, min(50, (int) ($line['quantity'] ?? 1)));
+
+            /*
+             * More than the branch has left.
+             *
+             * Reported here so the customer sees it while they can still
+             * change it. The binding check is the conditional decrement in
+             * OrderPlacement, which runs inside the order transaction - this
+             * read is a courtesy and is already stale by the time it returns.
+             */
+            if ($setting !== null && $setting->stock_count !== null && $setting->stock_count < $quantity) {
+                $changes[] = [
+                    'type' => 'quantity_reduced',
+                    'item' => $item->name,
+                    'detail' => $setting->stock_count === 0
+                        ? __('Sold out.')
+                        : 'Only '.$setting->stock_count.' left.',
+                    'available' => $setting->stock_count,
+                ];
+
+                if ($setting->stock_count === 0) {
+                    continue;
+                }
+
+                $quantity = $setting->stock_count;
+            }
+
+            [$modifiers, $problems] = $this->resolveModifiers($item, $line['modifier_ids'] ?? []);
+
+            // Reported, not repaired. A selection the customer did not make is
+            // not one they agreed to pay for.
+            foreach ($problems as $problem) {
+                $changes[] = $problem;
+            }
+
+            $modifierTotal = array_sum(array_map(
+                fn (MenuItemModifier $m): int => $m->price_delta_centimes,
+                $modifiers,
+            ));
+
+            // Priced from the current menu row, never from what the app sent.
+            $unit = $item->price_centimes + $modifierTotal;
+            $lineTotal = $unit * $quantity;
+            $subtotal += $lineTotal;
+
+            $priced[] = [
+                'item_id' => $item->public_id,
+                'name' => $item->name,
+                'quantity' => $quantity,
+                'unit_price_centimes' => $unit,
+                'line_total_centimes' => $lineTotal,
+                'notes' => isset($line['notes']) ? mb_substr((string) $line['notes'], 0, 255) : null,
+                'modifiers' => array_map(fn (MenuItemModifier $m): array => [
+                    'id' => $m->public_id,
+                    'name' => $m->name,
+                    'price_delta_centimes' => $m->price_delta_centimes,
+                ], $modifiers),
+                '_model_id' => $item->id,
+                '_tracks_stock' => $setting !== null && $setting->stock_count !== null,
+                '_modifier_models' => $modifiers,
+            ];
+        }
+
+        if ($priced === []) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'lines' => [__('None of the items in your cart are available.')],
+                'changes' => $changes,
+            ]);
+        }
+
+        /*
+         * A price the customer was not shown.
+         *
+         * Reported rather than absorbed: the customer agreed to a number, and
+         * charging a different one without saying so is the thing that makes
+         * people stop trusting an app.
+         */
+        if ($clientSubtotalCentimes !== null && $clientSubtotalCentimes !== $subtotal) {
+            $changes[] = [
+                'type' => 'price_changed',
+                'item' => __('Order total'),
+                'detail' => __('Prices have changed since you added these items.'),
+            ];
+        }
+
+        $deliveryFee = $this->deliveryFeeFor($branch, $lat, $lng);
+
+        return [
+            'branch' => $branch,
+            'lines' => $priced,
+            'subtotal_centimes' => $subtotal,
+            'delivery_fee_centimes' => $deliveryFee,
+            // Named so nothing downstream can present this as a road-distance
+            // fare. It is hexagon rings, and it is a demo placeholder.
+            'delivery_fee_basis' => 'h3_grid_rings_demo_placeholder',
+            'total_centimes' => $subtotal + $deliveryFee,
+            'changes' => $changes,
+            // Anything that changed needs the customer to look before they pay.
+            'orderable' => $changes === [],
+        ];
+    }
+
+    /**
+     * Resolve the chosen modifiers and check the group rules.
+     *
+     * Nothing here quietly corrects a selection. An unknown id, a modifier
+     * belonging to a different item, the same one sent twice, a required
+     * choice that was never made, too few or too many from one group - each
+     * comes back as a described change naming the item and the group, and any
+     * change makes the cart non-orderable. Silently repairing the selection
+     * and charging for the result is the failure mode worth avoiding: the
+     * customer would receive food they did not choose, at a price they were
+     * never shown, and the kitchen would have no idea anything was wrong.
+     *
+     * The valid, de-duplicated modifiers are still returned so the cart
+     * endpoint can show a coherent total alongside the explanation. Placement
+     * refuses regardless.
+     *
+     * @param  array<int, mixed>  $chosenIds
+     * @return array{0: array<int, MenuItemModifier>, 1: array<int, array<string, mixed>>}
+     */
+    private function resolveModifiers(MenuItem $item, array $chosenIds): array
+    {
+        $groups = $item->modifierGroups;
+
+        if ($groups->isEmpty() && $chosenIds === []) {
+            return [[], []];
+        }
+
+        $problems = [];
+        $allowed = $groups->flatMap(fn ($group) => $group->modifiers)->keyBy('public_id');
+
+        $resolved = [];
+        $seen = [];
+
+        foreach ($chosenIds as $chosen) {
+            $id = (string) $chosen;
+            $modifier = $allowed->get($id);
+
+            if ($modifier === null) {
+                /*
+                 * Unknown, deleted, or belonging to another item.
+                 *
+                 * The last is what a tampered cart looks like: a cheap item
+                 * wearing an expensive item's discount. It used to be dropped
+                 * without comment, which priced the order correctly but left
+                 * the customer looking at a total they could not explain.
+                 */
+                $problems[] = [
+                    'type' => 'modifier_unknown',
+                    'item' => $item->name,
+                    'item_id' => $item->public_id,
+                    'modifier_id' => $id,
+                    'detail' => __('One of the options chosen is not available for this item.'),
+                ];
+
+                continue;
+            }
+
+            if (isset($seen[$id])) {
+                $problems[] = [
+                    'type' => 'modifier_duplicated',
+                    'item' => $item->name,
+                    'item_id' => $item->public_id,
+                    'modifier_id' => $id,
+                    'group' => $modifier->group?->name,
+                    'detail' => $modifier->name.' was chosen more than once.',
+                ];
+
+                // Counted once whatever happens, so a repeated id can never
+                // be charged twice even if this were somehow reached.
+                continue;
+            }
+
+            $seen[$id] = true;
+            $resolved[] = $modifier;
+        }
+
+        foreach ($groups as $group) {
+            $chosenInGroup = $group->modifiers
+                ->filter(fn (MenuItemModifier $m): bool => isset($seen[$m->public_id]))
+                ->count();
+
+            // A group marked required needs at least one choice even if its
+            // stated minimum is zero.
+            $minimum = $group->required ? max(1, (int) $group->min_select) : (int) $group->min_select;
+
+            if ($chosenInGroup < $minimum) {
+                $problems[] = [
+                    'type' => $chosenInGroup === 0 && $group->required ? 'modifier_required' : 'modifier_below_minimum',
+                    'item' => $item->name,
+                    'item_id' => $item->public_id,
+                    'group' => $group->name,
+                    'group_id' => $group->public_id,
+                    'required_min' => $minimum,
+                    'chosen' => $chosenInGroup,
+                    'detail' => $minimum === 1
+                        ? 'Choose an option from '.$group->name.'.'
+                        : 'Choose at least '.$minimum.' options from '.$group->name.'.',
+                ];
+            }
+
+            // max_select 0 means no ceiling.
+            $maximum = (int) $group->max_select;
+
+            if ($maximum > 0 && $chosenInGroup > $maximum) {
+                $problems[] = [
+                    'type' => 'modifier_above_maximum',
+                    'item' => $item->name,
+                    'item_id' => $item->public_id,
+                    'group' => $group->name,
+                    'group_id' => $group->public_id,
+                    'allowed_max' => $maximum,
+                    'chosen' => $chosenInGroup,
+                    'detail' => 'Choose at most '.$maximum.' options from '.$group->name.'.',
+                ];
+            }
+        }
+
+        return [$resolved, $problems];
+    }
+
+    /**
+     * Delivery fee, as a demo placeholder.
+     *
+     * This is hexagon ring distance - how many H3 cells lie between the branch
+     * and the customer - multiplied by a configured rate. It is not road
+     * distance, not travel time, and not a quote from a routing provider. It
+     * ignores the river, one-way streets and traffic, so a branch across the
+     * water can price identically to one down the road.
+     *
+     * Good enough to demonstrate that fees vary with distance and are computed
+     * server-side. It must be replaced with a real routing or pricing provider
+     * before anyone is charged one of these numbers.
+     */
+    private function deliveryFeeFor(Branch $branch, float $lat, float $lng): int
+    {
+        $h3 = app(H3Index::class);
+
+        $rings = $h3->gridDistance(
+            $branch->h3_cell,
+            $this->serviceability->cellFor($lat, $lng),
+        );
+
+        $base = (int) config('orders.delivery_fee_base_centimes');
+        $perRing = (int) config('orders.delivery_fee_per_ring_centimes');
+
+        return $base + ($rings * $perRing);
+    }
+}

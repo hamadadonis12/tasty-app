@@ -1,0 +1,215 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Api\V1\Admin;
+
+use App\Application\Accounts\PasswordSetup;
+use App\Application\Audit\AuditLogger;
+use App\Application\Restaurants\BranchSchedule;
+use App\Domain\Accounts\Permission;
+use App\Domain\Accounts\Role;
+use App\Domain\Restaurants\RestaurantStatus;
+use App\Domain\Shared\ErrorCode;
+use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Concerns\RequiresPermission;
+use App\Http\Api\V1\Support\ApiResponse;
+use App\Http\Controllers\Controller;
+use App\Models\Restaurant;
+use App\Models\RestaurantUser;
+use App\Models\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+
+final class RestaurantController extends Controller
+{
+    use RequiresPermission;
+
+    public function __construct(
+        private readonly AuditLogger $audit,
+        private readonly BranchSchedule $schedule,
+    ) {}
+
+    public function index(Request $request): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminRestaurantManage);
+
+        $validated = $request->validate([
+            'status' => ['nullable', Rule::in(array_map(fn ($s) => $s->value, RestaurantStatus::cases()))],
+            'search' => ['nullable', 'string', 'max:120'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        $restaurants = Restaurant::query()
+            ->when(isset($validated['status']), fn ($q) => $q->where('status', $validated['status']))
+            ->when(isset($validated['search']), fn ($q) => $q->where('name', 'ilike', '%'.$validated['search'].'%'))
+            ->with(['branches', 'members.user'])
+            ->orderBy('name')
+            ->paginate(min((int) ($validated['per_page'] ?? 25), 100));
+
+        $restaurants->setCollection($restaurants->getCollection()->map(fn (Restaurant $r): array => $this->payload($r)));
+
+        return ApiResponse::paginated($restaurants);
+    }
+
+    public function show(Request $request, string $restaurant): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminRestaurantManage);
+
+        return ApiResponse::data($this->payload($this->find($restaurant), detailed: true));
+    }
+
+    /**
+     * Approve, suspend or close, with a reason.
+     */
+    public function changeStatus(Request $request, string $restaurant): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminRestaurantStatus);
+
+        $validated = $request->validate([
+            'status' => ['required', Rule::in(array_map(fn ($s) => $s->value, RestaurantStatus::cases()))],
+            'reason' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $model = $this->find($restaurant);
+        $target = RestaurantStatus::from($validated['status']);
+        $reason = trim((string) ($validated['reason'] ?? ''));
+
+        // Suspension and closure take a business off the platform, so the
+        // decision has to carry a recorded reason.
+        if ($target->requiresReason() && $reason === '') {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                // One sentence per status: splicing the status in read "a reason
+                // is required to suspended a restaurant", and could not be
+                // translated at all.
+                'reason' => [match ($target->value) {
+                    'suspended' => __('A reason is required to suspend a restaurant.'),
+                    'closed' => __('A reason is required to close a restaurant.'),
+                    default => __('A reason is required for this change.'),
+                }],
+            ]);
+        }
+
+        $before = $model->status;
+
+        DB::transaction(function () use ($model, $target, $reason, $request, $before): void {
+            $model->forceFill([
+                'status' => $target,
+                'status_reason' => $reason === '' ? null : $reason,
+            ])->save();
+
+            $this->audit->record(
+                action: 'restaurant.status.'.$target->value,
+                subject: $model,
+                actor: $request->user(),
+                reason: $reason === '' ? null : $reason,
+                before: ['status' => $before->value],
+                after: ['status' => $target->value],
+            );
+        });
+
+        return ApiResponse::data($this->payload($model->fresh(), detailed: true));
+    }
+
+    public function storeOwner(Request $request): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminOwnerManage);
+
+        // Lowercased before the uniqueness check, which compares exactly; the
+
+        // database compares lower(email), so "Didier@" must be caught here.
+
+        $request->merge(['email' => mb_strtolower(trim((string) $request->input('email')))]);
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'email' => ['required', 'email', 'max:190', 'unique:users,email'],
+            'restaurant_id' => ['required', 'uuid'],
+        ]);
+
+        $restaurant = $this->find($validated['restaurant_id']);
+
+        $membership = DB::transaction(function () use ($validated, $restaurant, $request): RestaurantUser {
+            $user = User::create([
+                'name' => $validated['name'],
+                'email' => mb_strtolower($validated['email']),
+                // Unusable until the invitation is accepted. No shared
+                // secret is ever minted or sent.
+                'password' => Str::random(48),
+            ]);
+            $user->assignRole(Role::RestaurantOwner->value);
+
+            $membership = RestaurantUser::create([
+                'restaurant_id' => $restaurant->id,
+                'user_id' => $user->id,
+                'role' => 'owner',
+            ]);
+
+            $this->audit->record(
+                action: 'restaurant.owner.created',
+                subject: $membership,
+                actor: $request->user(),
+                after: ['email' => $user->email, 'restaurant' => $restaurant->name],
+            );
+
+            return $membership;
+        });
+
+        // After the commit, so a failed send never rolls back the account -
+        // and reported honestly, so the console does not say "invited" when
+        // nobody was. The owner can still use "forgot password" either way.
+        $invited = app(PasswordSetup::class)->invite($membership->user, $request->user());
+
+        return ApiResponse::data([
+            'id' => $membership->id,
+            'invitation_sent' => $invited,
+        ], status: 201);
+    }
+
+    private function find(string $publicId): Restaurant
+    {
+        return Restaurant::where('public_id', $publicId)
+            ->with(['branches', 'members.user'])
+            ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+    }
+
+    private function payload(Restaurant $restaurant, bool $detailed = false): array
+    {
+        $payload = [
+            'id' => $restaurant->public_id,
+            'name' => $restaurant->name,
+            'slug' => $restaurant->slug,
+            'status' => $restaurant->status->value,
+            'status_reason' => $restaurant->status_reason,
+            'is_orderable' => $restaurant->isOrderable(),
+            'branch_count' => $restaurant->branches->count(),
+        ];
+
+        if (! $detailed) {
+            return $payload;
+        }
+
+        return $payload + [
+            'branches' => $restaurant->branches->map(fn ($b): array => [
+                'id' => $b->public_id,
+                'name' => $b->name,
+                'address' => $b->address,
+                'status' => $b->status,
+                'h3_cell' => $b->h3_cell,
+                'timezone' => $b->timezone,
+                'is_open' => $this->schedule->isOpen($b),
+                'next_opening_at' => $this->schedule->nextOpeningAt($b)?->toIso8601String(),
+            ])->values()->all(),
+
+            'members' => $restaurant->members->map(fn (RestaurantUser $m): array => [
+                'name' => $m->user->name,
+                'email' => $m->user->email,
+                'role' => $m->role,
+                'suspended' => $m->user->isSuspended(),
+            ])->values()->all(),
+        ];
+    }
+}

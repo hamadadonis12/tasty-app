@@ -1,0 +1,223 @@
+import 'dart:ui' show Color;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import '../l10n/tr.dart';
+
+/// Lock-screen / notification-shade tracking for the in-flight order.
+///
+/// Mirrors the reference design the client signed off on: restaurant name,
+/// a stage headline, the ETA window, an on-time badge, a progress bar and
+/// the driver's name + vehicle + plate, with a "Track order" action that
+/// reopens the app on the tracker.
+///
+/// **Scope — mock data.** The notification is driven entirely by the local
+/// order simulation in `CartController` (see `simStage` / `simProgress`), so
+/// it is demoable today with no backend. Two things change when the backend
+/// lands, and neither alters the call sites below:
+///
+///  * **Android** is already production-shaped. An ongoing, `Category.progress`
+///    notification with `Visibility.public` renders on the lock screen exactly
+///    as designed. Swapping the simulation for a push/websocket feed just
+///    means calling [update] from the real stage stream.
+///  * **iOS** shows a lock-screen banner per stage here. The rich, always-on
+///    card in the reference screenshot is a **Live Activity**, which needs a
+///    native ActivityKit widget extension plus an APNs push token — the phone
+///    must be told to redraw while locked, and a local notification cannot do
+///    that. [update] is the seam that will drive it; see
+///    `docs/live-order-notification.md`.
+class LiveOrderNotification {
+  LiveOrderNotification._();
+  static final LiveOrderNotification instance = LiveOrderNotification._();
+
+  static const _channelId = 'live_order_tracking';
+  static String get _channelName => tr('Live order tracking');
+  static String get _channelDescription =>
+      tr('Shows your order progress on the lock screen until it is delivered.');
+
+  /// Fixed id so every stage update *replaces* the same notification instead
+  /// of stacking a new one per stage.
+  static const int notificationId = 7001;
+
+  final FlutterLocalNotificationsPlugin _plugin =
+      FlutterLocalNotificationsPlugin();
+
+  bool _ready = false;
+  bool _permitted = false;
+
+  /// Payload handed to the tap handler so the app can deep-link to the
+  /// tracker. Read by `main.dart`.
+  static const String trackPayload = 'track-order';
+
+  /// Initialise channels and ask for permission. Safe to call more than once.
+  /// [onTap] fires when the customer taps the notification or its
+  /// "Track order" action.
+  Future<void> init({void Function(String? payload)? onTap}) async {
+    if (_ready) return;
+
+    // Desktop/web have no notification surface we target; skip cleanly so the
+    // gallery build keeps running.
+    if (!(defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS)) {
+      _ready = true;
+      return;
+    }
+
+    const settings = InitializationSettings(
+      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+      iOS: DarwinInitializationSettings(
+        // Asked for explicitly in [_requestPermissions] instead, so the prompt
+        // appears when the customer places an order rather than at cold start.
+        requestAlertPermission: false,
+        requestBadgePermission: false,
+        requestSoundPermission: false,
+      ),
+    );
+
+    try {
+      await _plugin.initialize(
+        settings,
+        onDidReceiveNotificationResponse: (response) =>
+            onTap?.call(response.payload),
+      );
+
+      final android = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      await android?.createNotificationChannel(
+        AndroidNotificationChannel(
+          _channelId,
+          _channelName,
+          description: _channelDescription,
+          importance: Importance.high,
+          // The shade updates constantly as the driver moves; a sound on each
+          // refresh would be unbearable. Stage changes still buzz once via the
+          // separate alert path below.
+          playSound: false,
+        ),
+      );
+      _ready = true;
+    } catch (e) {
+      // A missing channel or a denied init must never take down checkout.
+      debugPrint('LiveOrderNotification.init failed: $e');
+      _ready = true;
+    }
+  }
+
+  /// Ask the OS for permission. Called when the first order is placed so the
+  /// prompt has obvious context.
+  Future<bool> requestPermission() async {
+    if (!_ready) return false;
+    if (_permitted) return true;
+    try {
+      if (defaultTargetPlatform == TargetPlatform.android) {
+        final android = _plugin.resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>();
+        _permitted = await android?.requestNotificationsPermission() ?? false;
+      } else if (defaultTargetPlatform == TargetPlatform.iOS) {
+        final ios = _plugin.resolvePlatformSpecificImplementation<
+            IOSFlutterLocalNotificationsPlugin>();
+        _permitted = await ios?.requestPermissions(
+              alert: true,
+              badge: true,
+              sound: true,
+            ) ??
+            false;
+      }
+    } catch (e) {
+      debugPrint('LiveOrderNotification.requestPermission failed: $e');
+      _permitted = false;
+    }
+    return _permitted;
+  }
+
+  /// Create or refresh the live card.
+  ///
+  /// [progress] is 0..1 across the whole journey. [alert] should be true only
+  /// on a stage *transition* — it lets the notification buzz once and, on iOS,
+  /// re-present on the lock screen. Continuous progress ticks pass false so
+  /// the card updates silently.
+  Future<void> update({
+    required String restaurantName,
+    required String headline,
+    required String etaWindow,
+    required String driverName,
+    required String driverVehicle,
+    required double progress,
+    required bool onTime,
+    bool alert = false,
+  }) async {
+    if (!_ready || !_permitted) return;
+
+    final pct = (progress.clamp(0.0, 1.0) * 100).round();
+    final status = onTime ? tr('On time') : tr('Delayed');
+    final body = '$etaWindow · $status\n$driverName · $driverVehicle';
+
+    final androidDetails = AndroidNotificationDetails(
+      _channelId,
+      _channelName,
+      channelDescription: _channelDescription,
+      importance: Importance.high,
+      priority: Priority.high,
+      // Keeps the card pinned at the top of the shade and on the lock screen
+      // for the life of the delivery, and stops a stray swipe dismissing it.
+      ongoing: true,
+      autoCancel: false,
+      onlyAlertOnce: !alert,
+      playSound: alert,
+      // Lock-screen content must be fully visible — this is the whole point.
+      visibility: NotificationVisibility.public,
+      category: AndroidNotificationCategory.progress,
+      showProgress: true,
+      maxProgress: 100,
+      progress: pct,
+      color: const Color(0xFFFF9930), // Tasty Life orange
+      colorized: false,
+      subText: restaurantName,
+      styleInformation: BigTextStyleInformation(
+        body,
+        contentTitle: headline,
+        summaryText: restaurantName,
+      ),
+      actions: <AndroidNotificationAction>[
+        AndroidNotificationAction(
+          trackPayload,
+          tr('Track order'),
+          showsUserInterface: true,
+          cancelNotification: false,
+        ),
+      ],
+    );
+
+    final iosDetails = DarwinNotificationDetails(
+      presentAlert: alert,
+      presentBanner: alert,
+      presentSound: alert,
+      presentList: true,
+      subtitle: restaurantName,
+      threadIdentifier: _channelId,
+      interruptionLevel: InterruptionLevel.timeSensitive,
+    );
+
+    try {
+      await _plugin.show(
+        notificationId,
+        headline,
+        body,
+        NotificationDetails(android: androidDetails, iOS: iosDetails),
+        payload: trackPayload,
+      );
+    } catch (e) {
+      debugPrint('LiveOrderNotification.update failed: $e');
+    }
+  }
+
+  /// Remove the card — the order was delivered or cancelled.
+  Future<void> clear() async {
+    if (!_ready) return;
+    try {
+      await _plugin.cancel(notificationId);
+    } catch (e) {
+      debugPrint('LiveOrderNotification.clear failed: $e');
+    }
+  }
+}

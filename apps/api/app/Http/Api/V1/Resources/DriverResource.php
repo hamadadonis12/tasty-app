@@ -1,0 +1,53 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Api\V1\Resources;
+
+use App\Models\Driver;
+
+/**
+ * The driver's own profile.
+ *
+ * Built by naming every field rather than serialising the model, so a column
+ * added later cannot appear in the API by accident. That matters most for the
+ * driver tables, which hold identity documents and location history.
+ */
+final class DriverResource
+{
+    public static function make(Driver $driver): array
+    {
+        $location = $driver->currentLocation;
+
+        return [
+            'id' => $driver->public_id,
+            'name' => $driver->user->name,
+            'phone' => $driver->user->phone,
+
+            'kyc' => [
+                'status' => $driver->kyc_status->value,
+                'permits_work' => $driver->kyc_status->permitsWork(),
+                // The driver-facing sentence, never the internal reason an
+                // administrator recorded.
+                'message' => $driver->kyc_status->driverFacingMessage(),
+            ],
+
+            'availability' => $driver->availability,
+            'is_online' => $driver->isOnline(),
+
+            'vehicle' => $driver->activeVehicle === null ? null : [
+                'type' => $driver->activeVehicle->type->value,
+                'label' => $driver->activeVehicle->type->label(),
+                'plate' => $driver->activeVehicle->plate,
+            ],
+
+            'location' => $location === null ? null : [
+                'recorded_at' => $location->recorded_at->toIso8601String(),
+                'is_fresh' => $location->isFresh(),
+                'h3_cell' => $location->h3_cell,
+            ],
+
+            'has_active_delivery' => $driver->hasActiveDelivery(),
+        ];
+    }
+}

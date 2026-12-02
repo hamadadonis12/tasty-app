@@ -1,0 +1,243 @@
+import '../core/api_error.dart';
+import '../core/result.dart';
+import '../domain/models/delivery_models.dart';
+import '../domain/models/driver_models.dart';
+import '../domain/repositories/driver_repository.dart';
+import 'api_client.dart';
+import 'token_store.dart';
+import '../app/locale_controller.dart';
+
+/// The repository, over /api/v1.
+///
+/// Every method maps one endpoint. There is no local state machine, no cached
+/// "what the driver is probably doing" and no method that invents a stage:
+/// each call asks the server and returns what it said.
+class ApiDriverRepository implements DriverRepository {
+  ApiDriverRepository({required ApiClient client, required TokenStore tokenStore})
+    : _client = client,
+      _tokenStore = tokenStore;
+
+  final ApiClient _client;
+  final TokenStore _tokenStore;
+
+  @override
+  Future<Result<DriverProfile>> login({
+    required String identifier,
+    required String password,
+    required String deviceName,
+  }) async {
+    final result = await _client.post(
+      '/auth/login',
+      body: {
+        'identifier': identifier,
+        'password': password,
+        // Sending this is what makes the backend issue a bearer token rather
+        // than a browser session, which a phone cannot hold.
+        'device_name': deviceName,
+      },
+    );
+
+    final failure = result.failureOrNull;
+    if (failure != null) return Failure<DriverProfile>(failure);
+
+    final data = result.valueOrNull?['data'] as Map<String, dynamic>? ?? const {};
+    final token = data['token'] as String?;
+
+    if (token == null) {
+      return Failure<DriverProfile>(
+        ApiFailure(
+          code: ApiErrorCode.serverError,
+          message: LocaleController.strings().signInNoSession,
+        ),
+      );
+    }
+
+    await _tokenStore.write(token);
+
+    // The login response describes the user account, not the driver record,
+    // so the profile is fetched rather than half-populated from it.
+    return profile();
+  }
+
+  @override
+  Future<Result<void>> logout() async {
+    final result = await _client.post('/auth/logout');
+
+    /*
+     * The token is cleared whatever the server said.
+     *
+     * If the call failed because the token was already invalid, keeping it
+     * would strand the driver on a session that cannot work. Signing out is a
+     * local act as much as a remote one.
+     */
+    await _tokenStore.clear();
+
+    return result.fold((_) => const Success<void>(null), (f) => Failure<void>(f));
+  }
+
+  @override
+  Future<Result<DriverProfile>> profile() async {
+    final result = await _client.get('/driver/profile');
+
+    return result.fold(
+      (json) => Success(DriverProfile.fromJson(json['data'] as Map<String, dynamic>)),
+      (failure) => Failure(failure),
+    );
+  }
+
+  @override
+  Future<Result<DriverProfile>> setAvailability({required bool online}) async {
+    final result = await _client.post('/driver/availability', body: {'online': online});
+
+    return result.fold(
+      (json) => Success(DriverProfile.fromJson(json['data'] as Map<String, dynamic>)),
+      (failure) => Failure(failure),
+    );
+  }
+
+  @override
+  Future<Result<DriverLocationStatus>> reportLocation({
+    required double lat,
+    required double lng,
+    int? accuracyMetres,
+  }) async {
+    final result = await _client.post(
+      '/driver/location',
+      body: {
+        'lat': lat,
+        'lng': lng,
+        'accuracy_m': ?accuracyMetres,
+        // The H3 cell is deliberately not sent. The server derives it, and a
+        // client that could name its own cell could claim to be anywhere.
+      },
+    );
+
+    return result.fold(
+      (json) => Success(DriverLocationStatus.fromJson(json['data'] as Map<String, dynamic>)),
+      (failure) => Failure(failure),
+    );
+  }
+
+  @override
+  Future<Result<List<DispatchOffer>>> offers() async {
+    final result = await _client.get('/driver/offers');
+
+    return result.fold(
+      (json) => Success(
+        (json['data'] as List<dynamic>? ?? const [])
+            .map((e) => DispatchOffer.fromJson(e as Map<String, dynamic>))
+            .toList(),
+      ),
+      (failure) => Failure(failure),
+    );
+  }
+
+  @override
+  Future<Result<ActiveDelivery>> acceptOffer(
+    String offerId, {
+    required String idempotencyKey,
+  }) async {
+    final result = await _client.post(
+      '/driver/offers/$offerId/accept',
+      idempotencyKey: idempotencyKey,
+    );
+
+    return result.fold(
+      (json) => Success(ActiveDelivery.fromJson(json['data'] as Map<String, dynamic>)),
+      (failure) => Failure(failure),
+    );
+  }
+
+  @override
+  Future<Result<void>> declineOffer(String offerId, {required String idempotencyKey}) async {
+    final result = await _client.post(
+      '/driver/offers/$offerId/decline',
+      idempotencyKey: idempotencyKey,
+    );
+
+    return result.fold((_) => const Success<void>(null), (f) => Failure<void>(f));
+  }
+
+  @override
+  Future<Result<DriverActivity>> currentActivity() async {
+    final result = await _client.get('/driver/delivery/current');
+
+    return result.fold(
+      (json) => Success(DriverActivity.fromJson(json['data'] as Map<String, dynamic>)),
+      (failure) => Failure(failure),
+    );
+  }
+
+  @override
+  Future<Result<ActiveDelivery>> advance(
+    String deliveryId, {
+    required DeliveryStage toStage,
+    required String idempotencyKey,
+  }) async {
+    final result = await _client.post(
+      '/driver/delivery/$deliveryId/advance',
+      body: {'to_stage': toStage.wireValue},
+      idempotencyKey: idempotencyKey,
+    );
+
+    return result.fold(
+      (json) => Success(ActiveDelivery.fromJson(json['data'] as Map<String, dynamic>)),
+      (failure) => Failure(failure),
+    );
+  }
+
+  @override
+  Future<Result<ActiveDelivery>> verifyHandover(String deliveryId, {required String code}) async {
+    /*
+     * Deliberately not idempotency-wrapped.
+     *
+     * A replayed *failed* verification would not count against the attempt
+     * limit, which would turn that limit into a formality for anyone guessing.
+     * The backend is already idempotent on success, which is the case that
+     * needs to be safe.
+     */
+    final result = await _client.post(
+      '/driver/delivery/$deliveryId/handover',
+      body: {'code': code},
+    );
+
+    return result.fold((json) {
+      final data = json['data'] as Map<String, dynamic>? ?? const {};
+      return Success(ActiveDelivery.fromJson(data['delivery'] as Map<String, dynamic>));
+    }, (failure) => Failure(failure));
+  }
+
+  @override
+  Future<Result<EarningsSummary>> earnings({String period = 'today'}) async {
+    final result = await _client.get('/driver/earnings', query: {'period': period});
+
+    return result.fold(
+      (json) => Success(EarningsSummary.fromJson(json['data'] as Map<String, dynamic>)),
+      (failure) => Failure(failure),
+    );
+  }
+
+  @override
+  Future<Result<List<DeliveryHistoryEntry>>> history() async {
+    final result = await _client.get('/driver/deliveries');
+
+    return result.fold(
+      (json) => Success(
+        (json['data'] as List<dynamic>? ?? const [])
+            .map((e) => DeliveryHistoryEntry.fromJson(e as Map<String, dynamic>))
+            .toList(),
+      ),
+      (failure) => Failure(failure),
+    );
+  }
+
+  @override
+  Future<Result<RealtimeBatch>> events({required int since}) async {
+    final result = await _client.get('/events', query: {'since': '$since'});
+
+    return result.fold(
+      (json) => Success(RealtimeBatch.fromJson(json['data'] as Map<String, dynamic>)),
+      (failure) => Failure(failure),
+    );
+  }
+}

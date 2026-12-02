@@ -1,0 +1,152 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import '../data/token_store.dart';
+import 'api_error.dart';
+import 'result.dart';
+import '../l10n/tr.dart';
+
+/// The only place this app talks to the network.
+///
+/// It knows the envelope shape, the error vocabulary and the token; nothing
+/// above it constructs a request or reads a status code. That is what lets the
+/// repositories be tested against a fake transport rather than a live server.
+class ApiClient {
+  ApiClient({
+    required this.baseUrl,
+    required TokenStore tokenStore,
+    http.Client? httpClient,
+    this.timeout = const Duration(seconds: 15),
+    this.onSessionEnded,
+  })  : _tokenStore = tokenStore,
+        _http = httpClient ?? http.Client();
+
+  final String baseUrl;
+  final TokenStore _tokenStore;
+  final http.Client _http;
+  final Duration timeout;
+
+  /// Called when the backend says the session is over.
+  ///
+  /// Centralised here so every caller does not have to remember to check: a
+  /// customer whose token was revoked has to fall back to guest mode from
+  /// whichever screen they happened to be on - without losing their cart.
+  final void Function()? onSessionEnded;
+
+  Future<Result<Map<String, dynamic>>> get(String path, {Map<String, String>? query}) =>
+      _send('GET', path, query: query);
+
+  Future<Result<Map<String, dynamic>>> post(
+    String path, {
+    Map<String, dynamic>? body,
+    String? idempotencyKey,
+  }) =>
+      _send('POST', path, body: body, idempotencyKey: idempotencyKey);
+
+  Future<Result<Map<String, dynamic>>> patch(String path, {Map<String, dynamic>? body}) =>
+      _send('PATCH', path, body: body);
+
+  Future<Result<Map<String, dynamic>>> delete(String path) => _send('DELETE', path);
+
+  Future<Result<Map<String, dynamic>>> _send(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+    Map<String, String>? query,
+    String? idempotencyKey,
+  }) async {
+    final uri = Uri.parse('$baseUrl$path')
+        .replace(queryParameters: query == null || query.isEmpty ? null : query);
+
+    final token = await _tokenStore.read();
+
+    final headers = <String, String>{
+      'Accept': 'application/json',
+      'Content-Type': 'application/json',
+      // The server's own messages - a refused code, a closed restaurant -
+      // come back in the language on screen.
+      'Accept-Language': AppLocale.active,
+      if (token != null) 'Authorization': 'Bearer $token',
+      'Idempotency-Key': ?idempotencyKey,
+    };
+
+    try {
+      final request = http.Request(method, uri)..headers.addAll(headers);
+      request.body = body == null ? '' : jsonEncode(body);
+
+      final streamed = await _http.send(request).timeout(timeout);
+      final response = await http.Response.fromStream(streamed);
+
+      return _decode(response);
+    } on TimeoutException {
+      return Failure(
+        ApiFailure(
+          code: ApiErrorCode.network,
+          message: tr('That took too long. Check your connection and try again.'),
+        ),
+      );
+    } catch (_) {
+      /*
+       * Everything else - no route to host, DNS, a dropped socket - is the
+       * same thing to a customer: no answer. The underlying exception is
+       * deliberately not surfaced; nobody can act on a SocketException, and
+       * showing one is how internal detail leaks onto a user-facing screen.
+       */
+      return Failure(
+        ApiFailure(
+          code: ApiErrorCode.network,
+          message: tr('No connection. Check your signal and try again.'),
+        ),
+      );
+    }
+  }
+
+  Result<Map<String, dynamic>> _decode(http.Response response) {
+    Map<String, dynamic>? json;
+
+    if (response.body.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map<String, dynamic>) json = decoded;
+      } catch (_) {
+        // A body we cannot parse is not a body. Treated as no answer rather
+        // than crashing on a proxy's HTML error page.
+        json = null;
+      }
+    }
+
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      if (json == null && response.body.isNotEmpty) {
+        // A 200 carrying something that is not our envelope means we are
+        // talking to something that is not our API - a captive portal, a
+        // misconfigured proxy. Treated as no answer rather than as success.
+        return Failure(
+          ApiFailure(
+            code: ApiErrorCode.network,
+            message: tr('We could not read the response. Please try again.'),
+          ),
+        );
+      }
+
+      return Success(json ?? const <String, dynamic>{});
+    }
+
+    final error = json?['error'] as Map<String, dynamic>?;
+    final code = ApiErrorCode.fromWire(error?['code'] as String?);
+
+    if (code.endsSession) onSessionEnded?.call();
+
+    return Failure(
+      ApiFailure(
+        code: code,
+        message: error?['message'] as String? ?? tr('Something went wrong. Please try again.'),
+        details: (error?['details'] as Map<String, dynamic>?) ?? const {},
+        status: response.statusCode,
+      ),
+    );
+  }
+
+  void close() => _http.close();
+}

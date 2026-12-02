@@ -1,0 +1,2491 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Empty array passed to foreach\.$#'
+			identifier: foreach.emptyArray
+			count: 1
+			path: app/Application/Accounts/TwoFactor.php
+
+		-
+			message: '#^Using nullsafe method call on non\-nullable type Illuminate\\Http\\Request\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Application/Audit/AuditLogger.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$max_select\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Application/Customers/CartValidator.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$min_select\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Application/Customers/CartValidator.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$modifiers\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Application/Customers/CartValidator.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 5
+			path: app/Application/Customers/CartValidator.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$public_id\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Application/Customers/CartValidator.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$required\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Application/Customers/CartValidator.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Application/Customers/CartValidator.php
+
+		-
+			message: '#^Offset ''quantity'' on array\{item_id\: string, quantity\: int, modifier_ids\?\: array\<int, string\>, notes\?\: string\|null\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Application/Customers/CartValidator.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between string and App\\Domain\\Menus\\Availability\:\:Hidden will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Application/Customers/CartValidator.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between string and App\\Domain\\Menus\\Availability\:\:OutOfStockUntilOpen will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Application/Customers/CartValidator.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Customer\:\:\$email\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Application/Customers/CustomerAuthService.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:createToken\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Application/Customers/CustomerAuthService.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:tokens\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Application/Customers/CustomerAuthService.php
+
+		-
+			message: '#^Call to function is_array\(\) with string\|null will always evaluate to false\.$#'
+			identifier: function.impossibleType
+			count: 1
+			path: app/Application/Customers/CustomerAuthService.php
+
+		-
+			message: '#^Property App\\Application\\Customers\\CustomerAuthService\:\:\$h3 is never read, only written\.$#'
+			identifier: property.onlyWritten
+			count: 1
+			path: app/Application/Customers/CustomerAuthService.php
+
+		-
+			message: '#^Cannot access property \$value on string\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: app/Application/Customers/LoyaltyLedger.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Application/Customers/OrderPlacement.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between string and App\\Domain\\Orders\\OrderStatus\:\:Delivered will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: app/Application/Customers/OrderPlacement.php
+
+		-
+			message: '#^Unreachable statement \- code above always terminates\.$#'
+			identifier: deadCode.unreachable
+			count: 1
+			path: app/Application/Customers/OrderPlacement.php
+
+		-
+			message: '#^Cannot call method copy\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Application/Customers/OtpService.php
+
+		-
+			message: '#^Cannot call method isPast\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Application/Customers/OtpService.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: app/Application/Customers/OtpService.php
+
+		-
+			message: '#^Method App\\Application\\Customers\\OtpService\:\:issue\(\) should return array\{sent\: bool, simulated\: bool, expires_at\: string, resend_after\: string, code\: string\|null\} but returns array\{sent\: null, queued\: true, simulated\: false, provider\: string, expires_at\: mixed, resend_after\: string, code\: string\|null\}\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Application/Customers/OtpService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$active\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Application/Customers/ServiceabilityService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Application/Customers/ServiceabilityService.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:covers\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Application/Customers/ServiceabilityService.php
+
+		-
+			message: '#^Method App\\Application\\Customers\\ServiceabilityService\:\:serviceableBranches\(\) should return Illuminate\\Support\\Collection\<int, array\{branch\: App\\Models\\Branch, promoted\: bool, priority\: int\|null, is_open\: bool, next_opening_at\: string\|null, eta\: array\}\> but returns Illuminate\\Support\\Collection\<int, array\{branch\: App\\Models\\Branch, promoted\: bool, priority\: int\|null, is_open\: bool, next_opening_at\: string\|null, orderable\: bool, eta\: array\{minutes\: float, estimator\: string, simulated\: bool\}\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Application/Customers/ServiceabilityService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Application/Deliveries/DeliveryStateMachine.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Application/Deliveries/DeliveryStateMachine.php
+
+		-
+			message: '#^Anonymous function has an unused use \$driver\.$#'
+			identifier: closure.unusedUse
+			count: 1
+			path: app/Application/Deliveries/DeliveryStateMachine.php
+
+		-
+			message: '#^Cannot access property \$value on string\.$#'
+			identifier: property.nonObject
+			count: 9
+			path: app/Application/Deliveries/DeliveryStateMachine.php
+
+		-
+			message: '#^Cannot call method allowedNext\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Application/Deliveries/DeliveryStateMachine.php
+
+		-
+			message: '#^Cannot call method canTransitionTo\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Application/Deliveries/DeliveryStateMachine.php
+
+		-
+			message: '#^Cannot call method isTerminal\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: app/Application/Deliveries/DeliveryStateMachine.php
+
+		-
+			message: '#^Parameter \#1 \$order of method App\\Application\\Customers\\LoyaltyLedger\:\:earnForDelivered\(\) expects App\\Models\\Order, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Application/Deliveries/DeliveryStateMachine.php
+
+		-
+			message: '#^Parameter \#1 \$order of method App\\Application\\Orders\\OrderStateMachine\:\:transition\(\) expects App\\Models\\Order, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Application/Deliveries/DeliveryStateMachine.php
+
+		-
+			message: '#^Parameter \#2 \$from of method App\\Application\\Deliveries\\DeliveryStateMachine\:\:record\(\) expects App\\Domain\\Deliveries\\DeliveryStage, string given\.$#'
+			identifier: argument.type
+			count: 3
+			path: app/Application/Deliveries/DeliveryStateMachine.php
+
+		-
+			message: '#^Property App\\Models\\Delivery\:\:\$delivered_at \(string\|null\) does not accept Illuminate\\Support\\Carbon\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: app/Application/Deliveries/DeliveryStateMachine.php
+
+		-
+			message: '#^Property App\\Models\\Delivery\:\:\$picked_up_at \(string\|null\) does not accept Illuminate\\Support\\Carbon\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: app/Application/Deliveries/DeliveryStateMachine.php
+
+		-
+			message: '#^Property App\\Models\\Delivery\:\:\$stage \(string\) does not accept App\\Domain\\Deliveries\\DeliveryStage\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: app/Application/Deliveries/DeliveryStateMachine.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between string and App\\Domain\\Deliveries\\DeliveryStage\:\:Handover will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: app/Application/Deliveries/DeliveryStateMachine.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between string and App\\Domain\\Deliveries\\DeliveryStage will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Application/Deliveries/DeliveryStateMachine.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between string and App\\Domain\\Deliveries\\DeliveryStage\:\:Delivered will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Application/Deliveries/DeliveryStateMachine.php
+
+		-
+			message: '#^Unreachable statement \- code above always terminates\.$#'
+			identifier: deadCode.unreachable
+			count: 1
+			path: app/Application/Deliveries/DeliveryStateMachine.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$h3_cell\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Application/Dispatch/DispatchRanker.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$type\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Application/Dispatch/DispatchRanker.php
+
+		-
+			message: '#^Cannot call method diffInMinutes\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Application/Dispatch/DispatchRanker.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$branch\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Application/Dispatch/DispatchService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$h3_cell\.$#'
+			identifier: property.notFound
+			count: 5
+			path: app/Application/Dispatch/DispatchService.php
+
+		-
+			message: '#^Method App\\Application\\Dispatch\\DispatchService\:\:deliveryFor\(\) should return App\\Models\\Delivery but returns Illuminate\\Database\\Eloquent\\Model\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Application/Dispatch/DispatchService.php
+
+		-
+			message: '#^Parameter \#1 \$order of method App\\Application\\Dispatch\\DispatchService\:\:candidatesFor\(\) expects App\\Models\\Order, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Application/Dispatch/DispatchService.php
+
+		-
+			message: '#^Parameter \#2 \$order of method App\\Application\\Dispatch\\DispatchRanker\:\:rank\(\) expects App\\Models\\Order, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Application/Dispatch/DispatchService.php
+
+		-
+			message: '#^Parameter \#3 \$branch of method App\\Application\\Dispatch\\DispatchRanker\:\:rank\(\) expects App\\Models\\Branch, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Application/Dispatch/DispatchService.php
+
+		-
+			message: '#^Parameter \#3 \$branch of method App\\Application\\Dispatch\\DriverEligibility\:\:reject\(\) expects App\\Models\\Branch, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Application/Dispatch/DispatchService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$active\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Application/Dispatch/DriverEligibility.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$h3_cell\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Application/Dispatch/DriverEligibility.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$type\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Application/Dispatch/DriverEligibility.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:covers\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Application/Dispatch/DriverEligibility.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:isSuspended\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Application/Dispatch/DriverEligibility.php
+
+		-
+			message: '#^Cannot call method permitsWork\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Application/Dispatch/DriverEligibility.php
+
+		-
+			message: '#^Parameter \#2 \$haystack of function in_array expects array, string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Application/Dispatch/DriverEligibility.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$branch\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Application/Dispatch/OfferAcceptance.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$h3_cell\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Application/Dispatch/OfferAcceptance.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Application/Dispatch/OfferAcceptance.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$type\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Application/Dispatch/OfferAcceptance.php
+
+		-
+			message: '#^Anonymous function should return App\\Models\\Delivery but returns Illuminate\\Database\\Eloquent\\Model\|null\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Application/Dispatch/OfferAcceptance.php
+
+		-
+			message: '#^Cannot access property \$value on string\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: app/Application/Dispatch/OfferAcceptance.php
+
+		-
+			message: '#^Parameter \#1 \$delivery of method App\\Application\\Dispatch\\DispatchService\:\:redispatch\(\) expects App\\Models\\Delivery, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Application/Dispatch/OfferAcceptance.php
+
+		-
+			message: '#^Parameter \#1 \$loser of method App\\Application\\Realtime\\EventBus\:\:offerTaken\(\) expects App\\Models\\Driver, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Application/Dispatch/OfferAcceptance.php
+
+		-
+			message: '#^Parameter \#1 \$order of method App\\Application\\Orders\\OrderStateMachine\:\:transition\(\) expects App\\Models\\Order, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Application/Dispatch/OfferAcceptance.php
+
+		-
+			message: '#^Parameter \#2 \$order of method App\\Application\\Dispatch\\DriverEligibility\:\:reject\(\) expects App\\Models\\Order, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Application/Dispatch/OfferAcceptance.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$driver_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Application/Dispatch/OfferSweeper.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$stage\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Application/Dispatch/OfferSweeper.php
+
+		-
+			message: '#^Parameter \#1 \$delivery of method App\\Application\\Dispatch\\DispatchService\:\:redispatch\(\) expects App\\Models\\Delivery, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Application/Dispatch/OfferSweeper.php
+
+		-
+			message: '#^Property App\\Application\\Dispatch\\OfferSweeper\:\:\$events is never read, only written\.$#'
+			identifier: property.onlyWritten
+			count: 1
+			path: app/Application/Dispatch/OfferSweeper.php
+
+		-
+			message: '#^Call to function in_array\(\) with arguments string, array\{App\\Domain\\Drivers\\KycStatus\:\:Pending, App\\Domain\\Drivers\\KycStatus\:\:Rejected\} and true will always evaluate to false\.$#'
+			identifier: function.impossibleType
+			count: 1
+			path: app/Application/Drivers/DriverDocuments.php
+
+		-
+			message: '#^Unreachable statement \- code above always terminates\.$#'
+			identifier: deadCode.unreachable
+			count: 1
+			path: app/Application/Drivers/DriverDocuments.php
+
+		-
+			message: '#^Cannot access property \$value on string\.$#'
+			identifier: property.nonObject
+			count: 2
+			path: app/Application/Drivers/KycService.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between string and App\\Domain\\Drivers\\KycStatus will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Application/Drivers/KycService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$currency\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Application/Earnings/EarningsLedger.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>currency" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Application/Earnings/EarningsLedger.php
+
+		-
+			message: '#^Call to function in_array\(\) with arguments string, array\{App\\Domain\\Deliveries\\DeliveryStage\:\:Arrived, App\\Domain\\Deliveries\\DeliveryStage\:\:Handover\} and true will always evaluate to false\.$#'
+			identifier: function.impossibleType
+			count: 1
+			path: app/Application/Handover/HandoverService.php
+
+		-
+			message: '#^Cannot access property \$value on string\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: app/Application/Handover/HandoverService.php
+
+		-
+			message: '#^Method App\\Application\\Handover\\HandoverService\:\:logAttempt\(\) is unused\.$#'
+			identifier: method.unused
+			count: 1
+			path: app/Application/Handover/HandoverService.php
+
+		-
+			message: '#^Parameter \$actor of method App\\Application\\Audit\\AuditLogger\:\:record\(\) expects App\\Models\\User\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Application/Handover/HandoverService.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between string and App\\Domain\\Deliveries\\DeliveryStage\:\:Arrived will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Application/Handover/HandoverService.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between string and App\\Domain\\Deliveries\\DeliveryStage\:\:Delivered will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Application/Handover/HandoverService.php
+
+		-
+			message: '#^Unreachable statement \- code above always terminates\.$#'
+			identifier: deadCode.unreachable
+			count: 1
+			path: app/Application/Handover/HandoverService.php
+
+		-
+			message: '#^Using nullsafe method call on non\-nullable type Illuminate\\Http\\Request\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Application/Handover/HandoverService.php
+
+		-
+			message: '#^Property App\\Models\\BranchMenuItem\:\:\$availability \(string\) does not accept App\\Domain\\Menus\\Availability\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: app/Application/Menus/AvailabilityService.php
+
+		-
+			message: '#^Property App\\Models\\BranchMenuItem\:\:\$out_of_stock_until \(string\|null\) does not accept Carbon\\CarbonImmutable\|null\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: app/Application/Menus/AvailabilityService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$branch\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Application/Notifications/PushNotifier.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$restaurant\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Application/Notifications/PushNotifier.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$user_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Application/Notifications/PushNotifier.php
+
+		-
+			message: '#^Cannot access property \$value on string\.$#'
+			identifier: property.nonObject
+			count: 4
+			path: app/Application/Orders/OrderStateMachine.php
+
+		-
+			message: '#^Cannot call method allowedNext\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: app/Application/Orders/OrderStateMachine.php
+
+		-
+			message: '#^Cannot call method canTransitionTo\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Application/Orders/OrderStateMachine.php
+
+		-
+			message: '#^Property App\\Models\\Order\:\:\$accepted_at \(string\|null\) does not accept Illuminate\\Support\\Carbon\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: app/Application/Orders/OrderStateMachine.php
+
+		-
+			message: '#^Property App\\Models\\Order\:\:\$cancelled_at \(string\|null\) does not accept Illuminate\\Support\\Carbon\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: app/Application/Orders/OrderStateMachine.php
+
+		-
+			message: '#^Property App\\Models\\Order\:\:\$delivered_at \(string\|null\) does not accept Illuminate\\Support\\Carbon\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: app/Application/Orders/OrderStateMachine.php
+
+		-
+			message: '#^Property App\\Models\\Order\:\:\$ready_at \(string\|null\) does not accept Illuminate\\Support\\Carbon\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: app/Application/Orders/OrderStateMachine.php
+
+		-
+			message: '#^Property App\\Models\\Order\:\:\$status \(string\) does not accept App\\Domain\\Orders\\OrderStatus\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: app/Application/Orders/OrderStateMachine.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between string and App\\Domain\\Orders\\OrderStatus will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Application/Orders/OrderStateMachine.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$public_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Application/Payments/PaymentService.php
+
+		-
+			message: '#^Cannot access property \$value on string\.$#'
+			identifier: property.nonObject
+			count: 2
+			path: app/Application/Payments/PaymentService.php
+
+		-
+			message: '#^Cannot call method canTransitionTo\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: app/Application/Payments/PaymentService.php
+
+		-
+			message: '#^Parameter \#2 \$from of method App\\Application\\Payments\\PaymentService\:\:record\(\) expects App\\Domain\\Payments\\PaymentStatus\|null, string given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Application/Payments/PaymentService.php
+
+		-
+			message: '#^Parameter \#3 \$to of method App\\Application\\Payments\\PaymentService\:\:record\(\) expects App\\Domain\\Payments\\PaymentStatus, string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Application/Payments/PaymentService.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between string and App\\Domain\\Payments\\PaymentStatus\:\:Pending will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: app/Application/Payments/PaymentService.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between string and App\\Domain\\Orders\\OrderStatus\:\:Cancelled will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Application/Payments/PaymentService.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between string\|null and App\\Domain\\Payments\\PaymentStatus\:\:Succeeded will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Application/Payments/PaymentService.php
+
+		-
+			message: '#^Unreachable statement \- code above always terminates\.$#'
+			identifier: deadCode.unreachable
+			count: 1
+			path: app/Application/Payments/PaymentService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$active\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Application/Promotions/ExploreRanking.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Application/Promotions/ExploreRanking.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:covers\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Application/Promotions/ExploreRanking.php
+
+		-
+			message: '#^Method App\\Application\\Promotions\\ExploreRanking\:\:order\(\) should return Illuminate\\Support\\Collection\<int, array\{branch\: App\\Models\\Branch, promoted\: bool, promotion\: App\\Models\\Promotion\|null, priority\: int\|null, orderable\: bool\}\> but returns Illuminate\\Support\\Collection\<int, array\{branch\: App\\Models\\Branch, promotion\: App\\Models\\Promotion\|null, promoted\: bool, priority\: int\|null, orderable\: bool\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Application/Promotions/ExploreRanking.php
+
+		-
+			message: '#^Cannot access property \$value on string\.$#'
+			identifier: property.nonObject
+			count: 3
+			path: app/Application/Promotions/PromotionService.php
+
+		-
+			message: '#^Cannot call method allowedNext\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Application/Promotions/PromotionService.php
+
+		-
+			message: '#^Cannot call method canTransitionTo\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Application/Promotions/PromotionService.php
+
+		-
+			message: '#^Cannot call method isOrderable\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Application/Promotions/PromotionService.php
+
+		-
+			message: '#^Cannot call method label\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Application/Promotions/PromotionService.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between string and App\\Domain\\Promotions\\PromotionState will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Application/Promotions/PromotionService.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$branch\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Application/Realtime/EventBus.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$branch_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Application/Realtime/EventBus.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$customer_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Application/Realtime/EventBus.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$driver_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Application/Realtime/EventBus.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$expires_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Application/Realtime/EventBus.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$reference\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Application/Realtime/EventBus.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$restaurant_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Application/Realtime/EventBus.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>timezone" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Application/Reporting/BranchDashboard.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$closes_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Application/Restaurants/BranchSchedule.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$ends_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Application/Restaurants/BranchSchedule.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$opens_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Application/Restaurants/BranchSchedule.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$starts_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Application/Restaurants/BranchSchedule.php
+
+		-
+			message: '#^Instanceof between App\\Infrastructure\\Dispatch\\FfiH3Index and App\\Infrastructure\\Dispatch\\FfiH3Index will always evaluate to true\.$#'
+			identifier: instanceof.alwaysTrue
+			count: 1
+			path: app/Console/Commands/CheckDispatchReadiness.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between PDO and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: app/Console/Commands/CheckDispatchReadiness.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$driver\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Console/Commands/DispatchDemoOrder.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$expires_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Console/Commands/DispatchDemoOrder.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$rank\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Console/Commands/DispatchDemoOrder.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$rejections\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Console/Commands/DispatchDemoOrder.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$ring_reached\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Console/Commands/DispatchDemoOrder.php
+
+		-
+			message: '#^Cannot access property \$value on string\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: app/Console/Commands/SimulatePayment.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: app/Domain/Shared/Exceptions/DomainException.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Admin/AuditController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\AuditLog\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Api/V1/Admin/AuditController.php
+
+		-
+			message: '#^Parameter \#1 \$collection of method Illuminate\\Pagination\\AbstractPaginator\<int,App\\Models\\AuditLog\>\:\:setCollection\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Api/V1/Admin/AuditController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Api/V1/Admin/AuditController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$activeVehicle\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Admin/DeliveryController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$actor_type\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Admin/DeliveryController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$attempted_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Admin/DeliveryController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$branch\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Api/V1/Admin/DeliveryController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$driver\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Admin/DeliveryController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$from_stage\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Admin/DeliveryController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$occurred_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Admin/DeliveryController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$order\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Admin/DeliveryController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$reason\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Api/V1/Admin/DeliveryController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$reference\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Admin/DeliveryController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$result\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Admin/DeliveryController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$to_stage\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Admin/DeliveryController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$user\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Http/Api/V1/Admin/DeliveryController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:attemptsRemaining\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Api/V1/Admin/DeliveryController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:isLocked\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Api/V1/Admin/DeliveryController.php
+
+		-
+			message: '#^Cannot access property \$value on string\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: app/Http/Api/V1/Admin/DeliveryController.php
+
+		-
+			message: '#^Cannot call method label\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Api/V1/Admin/DeliveryController.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 11
+			path: app/Http/Api/V1/Admin/DeliveryController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\DispatchOffer\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Api/V1/Admin/DeliveryController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 5
+			path: app/Http/Api/V1/Admin/DeliveryController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{id\: string, driver\: mixed, rank\: int\<0, max\>, score\: float\|null, status\: string, offered_at\: mixed, expires_at\: mixed, responded_at\: mixed\}, Closure\(App\\Models\\DispatchOffer\)\: array\{id\: string, driver\: mixed, rank\: int\<0, max\>, score\: float\|null, status\: string, offered_at\: mixed, expires_at\: mixed, responded_at\: mixed\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Api/V1/Admin/DeliveryController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{ring_reached\: int\<0, max\>, candidates_found\: int\<0, max\>, outcome\: string, occurred_at\: mixed, rejections\: array\<int, array\{driver\: mixed, reason\: mixed\}\>\}, Closure\(App\\Models\\DispatchAttempt\)\: array\{ring_reached\: int\<0, max\>, candidates_found\: int\<0, max\>, outcome\: string, occurred_at\: mixed, rejections\: array\<int, array\{driver\: mixed, reason\: mixed\}\>\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Api/V1/Admin/DeliveryController.php
+
+		-
+			message: '#^Parameter \#1 \$collection of method Illuminate\\Pagination\\AbstractPaginator\<int,App\\Models\\DispatchOffer\>\:\:setCollection\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Api/V1/Admin/DeliveryController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$reference\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Api/V1/Admin/DemoController.php
+
+		-
+			message: '#^Cannot access property \$value on string\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: app/Http/Api/V1/Admin/DemoController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$accuracy_m\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Admin/DriverLocationController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$lat\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Admin/DriverLocationController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$lng\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Admin/DriverLocationController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Admin/DriverLocationController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$recorded_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Api/V1/Admin/DriverLocationController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$type\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Admin/DriverLocationController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Admin/OrderController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$restaurant\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Admin/OrderController.php
+
+		-
+			message: '#^Cannot access property \$value on string\.$#'
+			identifier: property.nonObject
+			count: 2
+			path: app/Http/Api/V1/Admin/OrderController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\Order\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Api/V1/Admin/OrderController.php
+
+		-
+			message: '#^Parameter \#1 \$collection of method Illuminate\\Pagination\\AbstractPaginator\<int,App\\Models\\Order\>\:\:setCollection\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Api/V1/Admin/OrderController.php
+
+		-
+			message: '#^Property App\\Http\\Api\\V1\\Admin\\OrderController\:\:\$audit is never read, only written\.$#'
+			identifier: property.onlyWritten
+			count: 1
+			path: app/Http/Api/V1/Admin/OrderController.php
+
+		-
+			message: '#^Property App\\Http\\Api\\V1\\Admin\\OrderController\:\:\$dispatch is never read, only written\.$#'
+			identifier: property.onlyWritten
+			count: 1
+			path: app/Http/Api/V1/Admin/OrderController.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between string and App\\Domain\\Orders\\OrderStatus\:\:Ready will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: app/Http/Api/V1/Admin/OrderController.php
+
+		-
+			message: '#^Unreachable statement \- code above always terminates\.$#'
+			identifier: deadCode.unreachable
+			count: 1
+			path: app/Http/Api/V1/Admin/OrderController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 5
+			path: app/Http/Api/V1/Admin/PromotionController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Admin/PromotionController.php
+
+		-
+			message: '#^Cannot access property \$value on string\.$#'
+			identifier: property.nonObject
+			count: 2
+			path: app/Http/Api/V1/Admin/PromotionController.php
+
+		-
+			message: '#^Cannot call method label\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: app/Http/Api/V1/Admin/PromotionController.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: app/Http/Api/V1/Admin/PromotionController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,array\<string, App\\Models\\Branch\|App\\Models\\Promotion\|bool\|int\|null\>\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Api/V1/Admin/PromotionController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$address\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Admin/RestaurantController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$email\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Admin/RestaurantController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$h3_cell\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Admin/RestaurantController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Api/V1/Admin/RestaurantController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$public_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Admin/RestaurantController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Admin/RestaurantController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$timezone\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Admin/RestaurantController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:isSuspended\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Api/V1/Admin/RestaurantController.php
+
+		-
+			message: '#^Cannot access property \$value on string\.$#'
+			identifier: property.nonObject
+			count: 2
+			path: app/Http/Api/V1/Admin/RestaurantController.php
+
+		-
+			message: '#^Parameter \#1 \$branch of method App\\Application\\Restaurants\\BranchSchedule\:\:isOpen\(\) expects App\\Models\\Branch, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Api/V1/Admin/RestaurantController.php
+
+		-
+			message: '#^Parameter \#1 \$branch of method App\\Application\\Restaurants\\BranchSchedule\:\:nextOpeningAt\(\) expects App\\Models\\Branch, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Api/V1/Admin/RestaurantController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 2
+			path: app/Http/Api/V1/Admin/RestaurantController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{name\: mixed, email\: mixed, role\: string, suspended\: mixed\}, Closure\(App\\Models\\RestaurantUser\)\: array\{name\: mixed, email\: mixed, role\: string, suspended\: mixed\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Api/V1/Admin/RestaurantController.php
+
+		-
+			message: '#^Parameter \#1 \$user of method App\\Application\\Accounts\\PasswordSetup\:\:invite\(\) expects App\\Models\\User, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Api/V1/Admin/RestaurantController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Customer/AddressController.php
+
+		-
+			message: '#^Parameter \#1 \$address of static method App\\Http\\Api\\V1\\Resources\\CustomerResource\:\:address\(\) expects App\\Models\\CustomerAddress, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Api/V1/Customer/AddressController.php
+
+		-
+			message: '#^Parameter \#2 \$address of method App\\Application\\Customers\\CustomerAuthService\:\:makeDefault\(\) expects App\\Models\\CustomerAddress, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Api/V1/Customer/AddressController.php
+
+		-
+			message: '#^Parameter \#1 \$address of static method App\\Http\\Api\\V1\\Resources\\CustomerResource\:\:address\(\) expects App\\Models\\CustomerAddress, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Api/V1/Customer/AuthController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$asset_key\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Customer/DiscoveryController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$branchSettings\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Api/V1/Customer/DiscoveryController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$description\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Http/Api/V1/Customer/DiscoveryController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$image_path\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Customer/DiscoveryController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$modifierGroups\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Customer/DiscoveryController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Http/Api/V1/Customer/DiscoveryController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$price_centimes\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Customer/DiscoveryController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$public_id\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Http/Api/V1/Customer/DiscoveryController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$slug\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Customer/DiscoveryController.php
+
+		-
+			message: '#^Offset ''orderable'' does not exist on array\{branch\: App\\Models\\Branch, promoted\: bool, priority\: int\|null, is_open\: bool, next_opening_at\: string\|null, eta\: array\}\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: app/Http/Api/V1/Customer/DiscoveryController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\MenuCategory\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Api/V1/Customer/DiscoveryController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Api/V1/Customer/DiscoveryController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,array\<string, App\\Models\\Branch\|array\|bool\|int\|string\|null\>\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Api/V1/Customer/DiscoveryController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>availability" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Api/V1/Customer/DiscoveryController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Customer/HandoverCodeController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$stage\.$#'
+			identifier: property.notFound
+			count: 5
+			path: app/Http/Api/V1/Customer/HandoverCodeController.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Api/V1/Customer/HandoverCodeController.php
+
+		-
+			message: '#^Parameter \#1 \$delivery of method App\\Application\\Handover\\HandoverService\:\:issue\(\) expects App\\Models\\Delivery, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Api/V1/Customer/HandoverCodeController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$reference\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Customer/LoyaltyController.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Api/V1/Customer/LoyaltyController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\LoyaltyEntry\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Api/V1/Customer/LoyaltyController.php
+
+		-
+			message: '#^Parameter \#1 \$collection of method Illuminate\\Pagination\\AbstractPaginator\<int,App\\Models\\LoyaltyEntry\>\:\:setCollection\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Api/V1/Customer/LoyaltyController.php
+
+		-
+			message: '#^Parameter \#2 \$delivery of static method App\\Http\\Api\\V1\\Resources\\CustomerOrderResource\:\:tracking\(\) expects App\\Models\\Delivery\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Api/V1/Customer/OrderController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$public_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Customer/PaymentController.php
+
+		-
+			message: '#^Cannot access property \$value on string\.$#'
+			identifier: property.nonObject
+			count: 2
+			path: app/Http/Api/V1/Customer/PaymentController.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Api/V1/Customer/PaymentController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$amount_centimes\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Driver/DriverDeliveryController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$earned_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Driver/DriverDeliveryController.php
+
+		-
+			message: '#^Cannot access property \$value on string\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: app/Http/Api/V1/Driver/DriverDeliveryController.php
+
+		-
+			message: '#^Cannot call method label\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Api/V1/Driver/DriverDeliveryController.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Api/V1/Driver/DriverDocumentController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$amount_centimes\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Driver/DriverEarningsController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$branch\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Api/V1/Driver/DriverEarningsController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$reference\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Driver/DriverEarningsController.php
+
+		-
+			message: '#^Cannot access property \$value on string\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: app/Http/Api/V1/Driver/DriverEarningsController.php
+
+		-
+			message: '#^Cannot call method label\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Api/V1/Driver/DriverEarningsController.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: app/Http/Api/V1/Driver/DriverEarningsController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\Delivery\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Api/V1/Driver/DriverEarningsController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\DriverEarning\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Api/V1/Driver/DriverEarningsController.php
+
+		-
+			message: '#^Parameter \#1 \$collection of method Illuminate\\Pagination\\AbstractPaginator\<int,App\\Models\\Delivery\>\:\:setCollection\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Api/V1/Driver/DriverEarningsController.php
+
+		-
+			message: '#^Cannot access property \$value on string\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: app/Http/Api/V1/Driver/DriverProfileController.php
+
+		-
+			message: '#^Cannot call method driverFacingMessage\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Api/V1/Driver/DriverProfileController.php
+
+		-
+			message: '#^Cannot call method permitsWork\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Api/V1/Driver/DriverProfileController.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Api/V1/Driver/DriverProfileController.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: app/Http/Api/V1/Owner/BranchController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Api/V1/Owner/BranchController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{id\: string, starts_at\: mixed, ends_at\: mixed, reason\: string\}, Closure\(App\\Models\\BranchClosure\)\: array\{id\: string, starts_at\: mixed, ends_at\: mixed, reason\: string\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Api/V1/Owner/BranchController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{weekday\: int\<0, max\>, opens_at\: string, closes_at\: string\}, Closure\(App\\Models\\BranchHour\)\: array\{weekday\: int\<0, max\>, opens_at\: string, closes_at\: string\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Api/V1/Owner/BranchController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$availability\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Api/V1/Owner/MenuController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$low_stock_threshold\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Owner/MenuController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$max_select\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Owner/MenuController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$min_select\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Owner/MenuController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$modifiers\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Owner/MenuController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Owner/MenuController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$out_of_stock_until\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Owner/MenuController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$public_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Owner/MenuController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$required\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Owner/MenuController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$stock_count\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Owner/MenuController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:isLowOnStock\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Api/V1/Owner/MenuController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:isOrderable\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Api/V1/Owner/MenuController.php
+
+		-
+			message: '#^Cannot call method isReversible\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Api/V1/Owner/MenuController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Api/V1/Owner/MenuController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array, Closure\(App\\Models\\MenuItem\)\: array given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Api/V1/Owner/MenuController.php
+
+		-
+			message: '#^Property App\\Http\\Api\\V1\\Owner\\MenuController\:\:\$schedule is never read, only written\.$#'
+			identifier: property.onlyWritten
+			count: 1
+			path: app/Http/Api/V1/Owner/MenuController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>availability" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Api/V1/Owner/MenuController.php
+
+		-
+			message: '#^Parameter \#2 \$branch of method App\\Application\\Restaurants\\RestaurantAccess\:\:canAccessBranch\(\) expects App\\Models\\Branch, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Api/V1/Owner/OrderController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Order\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Owner/ReportController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Order\:\:\$orders\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Owner/ReportController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Order\:\:\$revenue\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Owner/ReportController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Order\:\:\$total\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Owner/ReportController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\Order\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Api/V1/Owner/ReportController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$email\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Owner/StaffController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Owner/StaffController.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:isSuspended\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Api/V1/Owner/StaffController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\RestaurantUser\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Api/V1/Owner/StaffController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{id\: string, name\: string\}, Closure\(App\\Models\\Branch\)\: array\{id\: string, name\: string\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Api/V1/Owner/StaffController.php
+
+		-
+			message: '#^Parameter \#1 \$user of method App\\Application\\Accounts\\PasswordSetup\:\:invite\(\) expects App\\Models\\User, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Api/V1/Owner/StaffController.php
+
+		-
+			message: '#^Property App\\Http\\Api\\V1\\Owner\\StaffController\:\:\$access is never read, only written\.$#'
+			identifier: property.onlyWritten
+			count: 1
+			path: app/Http/Api/V1/Owner/StaffController.php
+
+		-
+			message: '#^Cannot access property \$value on string\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: app/Http/Api/V1/Payments/PaymentWebhookController.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Api/V1/Realtime/EventController.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<\(int\|string\),mixed\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Api/V1/Realtime/EventController.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$active\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/AdminDriverResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$from_status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/AdminDriverResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$h3_cell\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/AdminDriverResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/AdminDriverResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$occurred_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/AdminDriverResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$phone\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/AdminDriverResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$plate\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Api/V1/Resources/AdminDriverResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$public_id\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Http/Api/V1/Resources/AdminDriverResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$reason\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/AdminDriverResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$recorded_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Api/V1/Resources/AdminDriverResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$reference\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/AdminDriverResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$reviewed_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/AdminDriverResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/AdminDriverResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$to_status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/AdminDriverResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$type\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Http/Api/V1/Resources/AdminDriverResource.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:isFresh\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/AdminDriverResource.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:isSuspended\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/AdminDriverResource.php
+
+		-
+			message: '#^Cannot access property \$value on string\.$#'
+			identifier: property.nonObject
+			count: 2
+			path: app/Http/Api/V1/Resources/AdminDriverResource.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Api/V1/Resources/AdminDriverResource.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 3
+			path: app/Http/Api/V1/Resources/AdminDriverResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$activeVehicle\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/CustomerOrderResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$currentLocation\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/CustomerOrderResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$lat\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/CustomerOrderResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$line_total_centimes\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/CustomerOrderResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$lng\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/CustomerOrderResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$modifiers\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/CustomerOrderResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Http/Api/V1/Resources/CustomerOrderResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$notes\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/CustomerOrderResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$public_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/CustomerOrderResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$quantity\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/CustomerOrderResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$restaurant\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Api/V1/Resources/CustomerOrderResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$unit_price_centimes\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/CustomerOrderResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$user\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/CustomerOrderResource.php
+
+		-
+			message: '#^Cannot access property \$value on string\.$#'
+			identifier: property.nonObject
+			count: 3
+			path: app/Http/Api/V1/Resources/CustomerOrderResource.php
+
+		-
+			message: '#^Cannot call method isActive\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Api/V1/Resources/CustomerOrderResource.php
+
+		-
+			message: '#^Cannot call method isTerminal\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: app/Http/Api/V1/Resources/CustomerOrderResource.php
+
+		-
+			message: '#^Cannot call method label\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Api/V1/Resources/CustomerOrderResource.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 7
+			path: app/Http/Api/V1/Resources/CustomerOrderResource.php
+
+		-
+			message: '#^Offset ''address'' on string\|null on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Http/Api/V1/Resources/CustomerOrderResource.php
+
+		-
+			message: '#^Offset ''lat'' on string\|null on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Http/Api/V1/Resources/CustomerOrderResource.php
+
+		-
+			message: '#^Offset ''lng'' on string\|null on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Http/Api/V1/Resources/CustomerOrderResource.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Api/V1/Resources/CustomerOrderResource.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Customer\:\:\$email\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/CustomerResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$public_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/CustomerResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$address\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/DriverDeliveryResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$branch\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/DriverDeliveryResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$customer\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Api/V1/Resources/DriverDeliveryResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$items\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/DriverDeliveryResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$public_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/DriverDeliveryResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$reference\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/DriverDeliveryResource.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:attemptsRemaining\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/DriverDeliveryResource.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:isLocked\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/DriverDeliveryResource.php
+
+		-
+			message: '#^Cannot access property \$value on string\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: app/Http/Api/V1/Resources/DriverDeliveryResource.php
+
+		-
+			message: '#^Cannot call method allowedNext\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Api/V1/Resources/DriverDeliveryResource.php
+
+		-
+			message: '#^Cannot call method hasCustomerOrder\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Api/V1/Resources/DriverDeliveryResource.php
+
+		-
+			message: '#^Cannot call method label\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Api/V1/Resources/DriverDeliveryResource.php
+
+		-
+			message: '#^Cannot call method primaryAction\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Api/V1/Resources/DriverDeliveryResource.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: app/Http/Api/V1/Resources/DriverDeliveryResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$h3_cell\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/DriverResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/DriverResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$phone\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/DriverResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$plate\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/DriverResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$recorded_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/DriverResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$type\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Api/V1/Resources/DriverResource.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:isFresh\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/DriverResource.php
+
+		-
+			message: '#^Cannot access property \$value on string\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: app/Http/Api/V1/Resources/DriverResource.php
+
+		-
+			message: '#^Cannot call method driverFacingMessage\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Api/V1/Resources/DriverResource.php
+
+		-
+			message: '#^Cannot call method permitsWork\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Api/V1/Resources/DriverResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$dropoff_eta_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/OfferResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$dropoff_grid_distance\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/OfferResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$order\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/OfferResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$payout_centimes\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/OfferResource.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Api/V1/Resources/OfferResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$activeVehicle\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/OwnerOrderResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$line_total_centimes\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/OwnerOrderResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$modifiers\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/OwnerOrderResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Api/V1/Resources/OwnerOrderResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$notes\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/OwnerOrderResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$quantity\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/OwnerOrderResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$unit_price_centimes\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/OwnerOrderResource.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$user\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Api/V1/Resources/OwnerOrderResource.php
+
+		-
+			message: '#^Call to function in_array\(\) with arguments string, array\{App\\Domain\\Deliveries\\DeliveryStage\:\:Reassigned, App\\Domain\\Deliveries\\DeliveryStage\:\:Cancelled\} and true will always evaluate to false\.$#'
+			identifier: function.impossibleType
+			count: 1
+			path: app/Http/Api/V1/Resources/OwnerOrderResource.php
+
+		-
+			message: '#^Cannot access property \$value on string\.$#'
+			identifier: property.nonObject
+			count: 2
+			path: app/Http/Api/V1/Resources/OwnerOrderResource.php
+
+		-
+			message: '#^Cannot call method allowedNext\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Api/V1/Resources/OwnerOrderResource.php
+
+		-
+			message: '#^Cannot call method label\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: app/Http/Api/V1/Resources/OwnerOrderResource.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 4
+			path: app/Http/Api/V1/Resources/OwnerOrderResource.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Http/Api/V1/Resources/OwnerOrderResource.php
+
+		-
+			message: '#^Parameter \#1 \$delivery of static method App\\Http\\Api\\V1\\Resources\\OwnerOrderResource\:\:driver\(\) expects App\\Models\\Delivery\|null, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Api/V1/Resources/OwnerOrderResource.php
+
+		-
+			message: '#^Cannot access property \$value on string\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: app/Http/Api/V1/Resources/RestaurantResource.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between PDO and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: app/Http/Api/V1/System/HealthController.php
+
+		-
+			message: '#^Using nullsafe method call on non\-nullable type Laravel\\Sanctum\\PersonalAccessToken\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Middleware/EnsureAccountIsActive.php
+
+		-
+			message: '#^Expression on left side of \?\? is not nullable\.$#'
+			identifier: nullCoalesce.expr
+			count: 1
+			path: app/Infrastructure/Push/FcmPushSender.php
+
+		-
+			message: '#^Cannot call method isTerminal\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Jobs/DispatchReadyOrder.php
+
+		-
+			message: '#^Result of \|\| is always true\.$#'
+			identifier: booleanOr.alwaysTrue
+			count: 1
+			path: app/Jobs/DispatchReadyOrder.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between string and App\\Domain\\Orders\\OrderStatus\:\:Ready will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: app/Jobs/DispatchReadyOrder.php
+
+		-
+			message: '#^Unreachable statement \- code above always terminates\.$#'
+			identifier: deadCode.unreachable
+			count: 1
+			path: app/Jobs/DispatchReadyOrder.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between string and null will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Models/Branch.php
+
+		-
+			message: '#^Cannot call method isFuture\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/BranchMenuItem.php
+
+		-
+			message: '#^Cannot call method isPast\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/BranchMenuItem.php
+
+		-
+			message: '#^Method App\\Models\\BranchMenuItem\:\:effectiveAvailability\(\) should return App\\Domain\\Menus\\Availability but returns string\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Models/BranchMenuItem.php
+
+		-
+			message: '#^Result of && is always false\.$#'
+			identifier: booleanAnd.alwaysFalse
+			count: 2
+			path: app/Models/BranchMenuItem.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between string and App\\Domain\\Menus\\Availability\:\:Hidden will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Models/BranchMenuItem.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between string and App\\Domain\\Menus\\Availability\:\:OutOfStockUntilOpen will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 2
+			path: app/Models/BranchMenuItem.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between string and null will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Models/CustomerAddress.php
+
+		-
+			message: '#^Cannot call method isActive\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/Delivery.php
+
+		-
+			message: '#^Cannot call method isPast\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/DispatchOffer.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$recorded_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Models/Driver.php
+
+		-
+			message: '#^Cannot call method diffInMinutes\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/Driver.php
+
+		-
+			message: '#^Method App\\Models\\Driver\:\:activeDelivery\(\) should return App\\Models\\Delivery\|null but returns Illuminate\\Database\\Eloquent\\Model\|null\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Models/Driver.php
+
+		-
+			message: '#^Cannot call method gt\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/DriverLocation.php
+
+		-
+			message: '#^Cannot call method isPast\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/HandoverCode.php
+
+		-
+			message: '#^Cannot call method isFuture\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/OtpCode.php
+
+		-
+			message: '#^Cannot call method isFuture\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/PendingRegistration.php
+
+		-
+			message: '#^Cannot call method isFuture\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: app/Models/Promotion.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between string and App\\Domain\\Restaurants\\RestaurantStatus\:\:Active will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Models/Restaurant.php
+
+		-
+			message: '#^Parameter \#1 \$array \(array\{0\: ''alerts_file'', 1\?\: ''slack''\}\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: config/logging.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: database/seeders/DemoSeeder.php
+
+		-
+			message: '#^Parameter \#1 \$offer of method App\\Application\\Dispatch\\OfferAcceptance\:\:accept\(\) expects App\\Models\\DispatchOffer, Illuminate\\Database\\Eloquent\\Model given\.$#'
+			identifier: argument.type
+			count: 1
+			path: database/seeders/DemoSeeder.php
+
+		-
+			message: '#^Parameter \#3 \$branch of method App\\Application\\Dispatch\\DispatchRanker\:\:rank\(\) expects App\\Models\\Branch, Illuminate\\Database\\Eloquent\\Model\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: database/seeders/DemoSeeder.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: database/seeders/DemoSeeder.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>price_centimes" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 2
+			path: database/seeders/DemoSeeder.php

@@ -1,0 +1,512 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../../api/api_error.dart';
+import '../../api/result.dart';
+import '../../domain/models/catalogue_models.dart';
+import '../../domain/models/customer_models.dart';
+import '../../domain/models/order_models.dart';
+import '../../domain/repositories/customer_repositories.dart';
+import '../../services/location_provider.dart';
+
+/// Whether the app is still working it out, browsing as a guest, or signed in.
+enum SessionStatus { starting, guest, authenticated }
+
+/// How discovery is going for the currently chosen point.
+enum DiscoveryStatus { idle, loading, loaded, failed }
+
+/// Where the customer wants their order delivered.
+///
+/// Either one of their saved addresses or a temporary point they are browsing
+/// from. The distinction matters: a guest choosing "use my location" must be
+/// able to see who delivers there without anything being written to an
+/// account, and an order can only be placed to a saved address because that is
+/// what the driver is given.
+@immutable
+class DeliveryPoint {
+  const DeliveryPoint({
+    required this.lat,
+    required this.lng,
+    required this.label,
+    this.line = '',
+    this.addressId,
+    this.instructions,
+  });
+
+  factory DeliveryPoint.fromAddress(CustomerAddress address) => DeliveryPoint(
+        lat: address.lat,
+        lng: address.lng,
+        label: address.displayLabel,
+        line: address.address,
+        addressId: address.id,
+        instructions: address.instructions,
+      );
+
+  final double lat;
+  final double lng;
+  final String label;
+  final String line;
+
+  /// Null for a temporary point. Checkout needs a saved address, so this is
+  /// what decides whether the customer is asked to save one first.
+  final String? addressId;
+
+  /// The note the driver is given - "blue gate, ask for the concierge".
+  /// Saved with the address, and overridable for one order at checkout.
+  final String? instructions;
+
+  bool get isSaved => addressId != null;
+}
+
+/// Who the customer is, where they are, and what the backend says is nearby.
+///
+/// The one place the rest of the app asks those questions. Guest is a real
+/// state here rather than "signed in with empty fields": a profile with no
+/// name and a zero balance renders as an account that has lost its points,
+/// which is worse than showing nothing and an invitation to sign in.
+class CustomerSession extends ChangeNotifier {
+  CustomerSession({
+    required AuthRepository auth,
+    required DiscoveryRepository discovery,
+    required LoyaltyRepository loyalty,
+    required OrderingRepository ordering,
+    required LocationProvider location,
+    this.deviceName = 'customer-app',
+  })  : _auth = auth,
+        _discovery = discovery,
+        _loyalty = loyalty,
+        _ordering = ordering,
+        _location = location;
+
+  final AuthRepository _auth;
+  final DiscoveryRepository _discovery;
+  final LoyaltyRepository _loyalty;
+  final OrderingRepository _ordering;
+  final LocationProvider _location;
+  final String deviceName;
+
+  AuthRepository get auth => _auth;
+  DiscoveryRepository get discovery => _discovery;
+  LoyaltyRepository get loyalty => _loyalty;
+  OrderingRepository get ordering => _ordering;
+
+  SessionStatus _status = SessionStatus.starting;
+  CustomerProfile? _profile;
+  List<CustomerAddress> _addresses = const [];
+  DeliveryPoint? _point;
+  LoyaltyBalance? _loyaltyBalance;
+  CustomerOrder? _activeOrder;
+
+  DiscoveryStatus _discoveryStatus = DiscoveryStatus.idle;
+  List<ServiceableRestaurant> _restaurants = const [];
+  ApiFailure? _discoveryFailure;
+  LocationProblem? _locationProblem;
+  bool _locating = false;
+
+  SessionStatus get status => _status;
+  bool get isAuthenticated => _status == SessionStatus.authenticated;
+  bool get isGuest => _status == SessionStatus.guest;
+  bool get isStarting => _status == SessionStatus.starting;
+
+  /// Null for a guest, always. Nothing downstream can render a name that was
+  /// never given.
+  CustomerProfile? get profile => _profile;
+
+  /// Empty for a guest. Not a seeded "Home" and "Work" that belong to nobody.
+  List<CustomerAddress> get addresses => List.unmodifiable(_addresses);
+
+  DeliveryPoint? get deliveryPoint => _point;
+  bool get hasDeliveryPoint => _point != null;
+
+  /// Null until the backend has been asked. A guest sees an invitation to
+  /// sign in where a balance would be, not a zero.
+  LoyaltyBalance? get loyaltyBalance => _loyaltyBalance;
+
+  CustomerOrder? get activeOrder => _activeOrder;
+
+  DiscoveryStatus get discoveryStatus => _discoveryStatus;
+  List<ServiceableRestaurant> get restaurants => List.unmodifiable(_restaurants);
+  ApiFailure? get discoveryFailure => _discoveryFailure;
+  LocationProblem? get locationProblem => _locationProblem;
+  bool get isLocating => _locating;
+
+  /// True when we asked and the answer was "nobody delivers there".
+  bool get isOutsideCoverage =>
+      _discoveryStatus == DiscoveryStatus.loaded && _restaurants.isEmpty && hasDeliveryPoint;
+
+  // --- Startup ---------------------------------------------------------------
+
+  /// Decide, once, whether this launch is a guest or a returning customer.
+  ///
+  /// Always resolves to something browsable. A failed restore is a guest, not
+  /// an error screen: somebody opening a food app on a bad connection should
+  /// still reach the menu.
+  Future<void> bootstrap() async {
+    Result<RestoredSession> restored;
+
+    try {
+      restored = await _auth.restore();
+    } catch (_) {
+      /*
+       * Anything at all - secure storage unavailable, a platform channel that
+       * is not there, a decode that went wrong.
+       *
+       * Whatever happened, the answer is the same: this launch is a guest.
+       * Letting it throw would leave the app on the splash screen forever,
+       * which is the one outcome worse than being signed out.
+       */
+      _status = SessionStatus.guest;
+      notifyListeners();
+      return;
+    }
+
+    restored.fold(
+      (session) {
+        _profile = session.customer;
+        _addresses = session.addresses;
+        _status = SessionStatus.authenticated;
+        _point = _defaultPointFor(session.addresses);
+      },
+      (_) {
+        _status = SessionStatus.guest;
+      },
+    );
+
+    notifyListeners();
+
+    if (_status == SessionStatus.authenticated) {
+      // Not awaited as part of becoming signed-in: Home should render from the
+      // restored session rather than waiting on two more round trips.
+      unawaited(refreshLoyalty());
+      unawaited(refreshActiveOrder());
+      unawaited(refreshDiscovery());
+    }
+  }
+
+  DeliveryPoint? _defaultPointFor(List<CustomerAddress> addresses) {
+    if (addresses.isEmpty) return null;
+
+    final preferred = addresses.firstWhere(
+      (a) => a.id == _profile?.defaultAddressId,
+      orElse: () => addresses.firstWhere((a) => a.isDefault, orElse: () => addresses.first),
+    );
+
+    return DeliveryPoint.fromAddress(preferred);
+  }
+
+  // --- Location and discovery ------------------------------------------------
+
+  /// Browse from wherever the phone is, without saving anything.
+  Future<LocationProblem?> useCurrentLocation() async {
+    _locating = true;
+    _locationProblem = null;
+    notifyListeners();
+
+    final result = await _location.current();
+
+    _locating = false;
+
+    if (!result.isFound) {
+      _locationProblem = result.problem;
+      notifyListeners();
+      return result.problem;
+    }
+
+    final fix = result.fix!;
+
+    if (!fix.isPreciseEnough) {
+      /*
+       * A position accurate to kilometres is not a delivery address.
+       *
+       * Accepting it would mean showing restaurants that cannot reach the
+       * customer, and eventually sending a driver to the middle of a
+       * neighbourhood. Better to say so and offer manual entry.
+       */
+      _locationProblem = LocationProblem.unavailable;
+      notifyListeners();
+      return _locationProblem;
+    }
+
+    _point = DeliveryPoint(
+      lat: fix.lat,
+      lng: fix.lng,
+      label: 'Current location',
+      line: 'Using your phone’s location',
+    );
+
+    notifyListeners();
+    await refreshDiscovery();
+    return null;
+  }
+
+  /// Use a point the customer typed or dropped on a map. Still not saved.
+  Future<void> useTemporaryPoint({
+    required double lat,
+    required double lng,
+    required String label,
+    String line = '',
+  }) async {
+    _locationProblem = null;
+    _point = DeliveryPoint(lat: lat, lng: lng, label: label, line: line);
+    notifyListeners();
+    await refreshDiscovery();
+  }
+
+  /// Deliver to one of the customer's own saved addresses.
+  Future<void> selectAddress(String addressId) async {
+    CustomerAddress? address;
+
+    for (final candidate in _addresses) {
+      if (candidate.id == addressId) address = candidate;
+    }
+
+    if (address == null) return;
+
+    _point = DeliveryPoint.fromAddress(address);
+    _locationProblem = null;
+    notifyListeners();
+    await refreshDiscovery();
+  }
+
+  /// Ask the backend who can reach the chosen point.
+  ///
+  /// The previous results are cleared first, deliberately. Leaving them on
+  /// screen while the new answer loads means a customer can tap a restaurant
+  /// that does not deliver to the address they just switched to.
+  Future<void> refreshDiscovery() async {
+    final point = _point;
+
+    if (point == null) {
+      _restaurants = const [];
+      _discoveryStatus = DiscoveryStatus.idle;
+      notifyListeners();
+      return;
+    }
+
+    _discoveryStatus = DiscoveryStatus.loading;
+    _restaurants = const [];
+    _discoveryFailure = null;
+    notifyListeners();
+
+    final result = await _discovery.restaurants(lat: point.lat, lng: point.lng);
+
+    result.fold(
+      (list) {
+        _restaurants = list;
+        _discoveryStatus = DiscoveryStatus.loaded;
+      },
+      (failure) {
+        _discoveryFailure = failure;
+        _discoveryStatus = DiscoveryStatus.failed;
+      },
+    );
+
+    notifyListeners();
+  }
+
+  // --- Signing in ------------------------------------------------------------
+
+  Future<Result<OtpChallenge>> requestLoginCode(String phone) => _auth.requestLoginCode(phone);
+
+  Future<Result<CustomerProfile>> verifyLoginCode({
+    required String phone,
+    required String code,
+  }) async {
+    final result = await _auth.verifyLoginCode(
+      phone: phone,
+      code: code,
+      deviceName: deviceName,
+    );
+
+    return _adopt(result);
+  }
+
+  Future<Result<OtpChallenge>> beginSignup(SignupDraft draft) => _auth.beginSignup(draft);
+
+  Future<Result<CustomerProfile>> verifySignup({
+    required String phone,
+    required String code,
+  }) async {
+    final result = await _auth.verifySignup(phone: phone, code: code, deviceName: deviceName);
+
+    return _adopt(result);
+  }
+
+  /// Take on a verified session and load what belongs to it.
+  Future<Result<CustomerProfile>> _adopt(Result<AuthSession> result) async {
+    return result.fold(
+      (session) async {
+        _profile = session.customer;
+        _status = SessionStatus.authenticated;
+
+        final addresses = await _auth.addresses();
+        _addresses = addresses.valueOrNull ?? [if (session.address != null) session.address!];
+
+        /*
+         * The point is only replaced when there is nothing chosen yet.
+         *
+         * Somebody who browsed from their current location and then signed in
+         * at checkout has already told us where they are; moving them to a
+         * saved address behind the sign-in sheet would silently change what
+         * they are about to order and where it would go.
+         */
+        _point ??= _defaultPointFor(_addresses);
+
+        notifyListeners();
+
+        unawaited(refreshLoyalty());
+        unawaited(refreshActiveOrder());
+
+        return Success(session.customer);
+      },
+      (failure) async => Failure<CustomerProfile>(failure),
+    );
+  }
+
+  /// Register an address for a customer who signed up without one, or who is
+  /// checking out from a temporary point.
+  Future<Result<CustomerAddress>> addAddress(AddressDraft draft, {bool makeDefault = true}) async {
+    final result = await _auth.createAddress(draft, makeDefault: makeDefault);
+
+    final address = result.valueOrNull;
+
+    if (address != null) {
+      _addresses = [..._addresses.where((a) => a.id != address.id), address];
+      _point = DeliveryPoint.fromAddress(address);
+      notifyListeners();
+      unawaited(refreshDiscovery());
+    }
+
+    return result;
+  }
+
+  /// Change one of the customer's saved addresses.
+  Future<Result<CustomerAddress>> updateAddress(
+    String addressId, {
+    String? address,
+    String? label,
+    double? lat,
+    double? lng,
+    String? instructions,
+  }) async {
+    final result = await _auth.updateAddress(
+      addressId,
+      address: address,
+      label: label,
+      lat: lat,
+      lng: lng,
+      instructions: instructions,
+    );
+
+    final updated = result.valueOrNull;
+
+    if (updated != null) {
+      _addresses = [
+        for (final existing in _addresses) existing.id == updated.id ? updated : existing,
+      ];
+
+      // Keep delivering to it if that is where the order was going.
+      if (_point?.addressId == updated.id) {
+        _point = DeliveryPoint.fromAddress(updated);
+      }
+
+      notifyListeners();
+      unawaited(refreshDiscovery());
+    }
+
+    return result;
+  }
+
+  Future<void> refreshAddresses() async {
+    if (!isAuthenticated) return;
+
+    final result = await _auth.addresses();
+    final list = result.valueOrNull;
+
+    if (list != null) {
+      _addresses = list;
+      notifyListeners();
+    }
+  }
+
+  Future<void> refreshLoyalty() async {
+    if (!isAuthenticated) return;
+
+    final result = await _loyalty.balance();
+    final balance = result.valueOrNull;
+
+    if (balance != null) {
+      _loyaltyBalance = balance;
+      notifyListeners();
+    }
+  }
+
+  Future<void> refreshActiveOrder() async {
+    if (!isAuthenticated) {
+      _activeOrder = null;
+      return;
+    }
+
+    final result = await _ordering.activeOrder();
+
+    result.fold(
+      (order) {
+        _activeOrder = order;
+        notifyListeners();
+      },
+      (_) {},
+    );
+  }
+
+  /// Remember the order that was just placed without another round trip.
+  void adoptPlacedOrder(CustomerOrder order) {
+    _activeOrder = order;
+    notifyListeners();
+  }
+
+  // --- Signing out -----------------------------------------------------------
+
+  Future<void> logout() async {
+    await _auth.logout();
+    _becomeGuest();
+  }
+
+  /// The token stopped working - revoked, expired, or the account suspended.
+  ///
+  /// Not an error screen and not a forced sign-in: the customer drops back to
+  /// browsing, keeping whatever they had in their cart, and is asked to sign
+  /// in again only when they try to confirm.
+  void onSessionEnded() {
+    if (_status == SessionStatus.guest) return;
+    _becomeGuest();
+  }
+
+  void _becomeGuest() {
+    _profile = null;
+    _addresses = const [];
+    _loyaltyBalance = null;
+    _activeOrder = null;
+    _status = SessionStatus.guest;
+
+    /*
+     * The chosen point survives as a temporary one.
+     *
+     * Signing out should not also forget where somebody is standing - but the
+     * saved-address identity has to go, or the next person to use the phone
+     * sees the previous customer's street.
+     */
+    final point = _point;
+
+    if (point != null && point.isSaved) {
+      _point = DeliveryPoint(
+        lat: point.lat,
+        lng: point.lng,
+        label: 'Current location',
+        line: '',
+      );
+    }
+
+    notifyListeners();
+  }
+}

@@ -1,0 +1,313 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\Customers;
+
+use App\Application\Audit\AuditLogger;
+use App\Domain\Customers\OtpPurpose;
+use App\Domain\Customers\PhoneNumber;
+use App\Domain\Providers\SmsSender;
+use App\Domain\Shared\ErrorCode;
+use App\Domain\Shared\Exceptions\DomainException;
+use App\Jobs\SendOtpSms;
+use App\Models\OtpCode;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+
+/**
+ * Issuing and checking one-time codes.
+ *
+ * The rules here are the whole of customer account security, because a code is
+ * the only thing standing between a phone number and an account:
+ *
+ *   - generated server-side with a cryptographic source
+ *   - stored only as a hash
+ *   - short-lived, single-use, attempt-limited
+ *   - a resend invalidates the previous code rather than adding a second live one
+ *   - never written to a log, never returned by a production response
+ */
+final class OtpService
+{
+    public function __construct(
+        private readonly SmsSender $sms,
+        private readonly AuditLogger $audit,
+    ) {}
+
+    /**
+     * Issue a code and send it.
+     *
+     * @return array{sent: bool, simulated: bool, expires_at: string, resend_after: string, code: ?string}
+     */
+    public function issue(
+        PhoneNumber $phone,
+        OtpPurpose $purpose,
+        ?int $pendingRegistrationId = null,
+        ?string $ip = null,
+    ): array {
+        [$record, $code] = DB::transaction(function () use ($phone, $purpose, $pendingRegistrationId, $ip): array {
+            /*
+             * A locked code keeps the number locked.
+             *
+             * The cooldown below only looked at live codes, and a locked code
+             * is not live - so five wrong guesses locked the code and the very
+             * next request issued a fresh one, with five fresh guesses. The
+             * lockout limited nothing. Now a lock holds the number for a fixed
+             * period, whatever is asked for during it.
+             */
+            $locked = OtpCode::where('phone', $phone->e164)
+                ->where('purpose', $purpose)
+                ->whereNotNull('locked_at')
+                ->where('locked_at', '>', now()->subMinutes((int) config('otp.lockout_minutes')))
+                ->latest('locked_at')
+                ->first();
+
+            if ($locked !== null) {
+                $until = $locked->locked_at->copy()->addMinutes((int) config('otp.lockout_minutes'));
+
+                throw DomainException::of(ErrorCode::RateLimited, [
+                    'retry_after_seconds' => max(1, (int) ceil(now()->diffInSeconds($until, true))),
+                ], __('Too many incorrect codes. Please wait before asking for a new one.'));
+            }
+
+            $existing = $this->liveCodeFor($phone, $purpose);
+
+            /*
+             * Resend cooldown.
+             *
+             * Without it, "resend" is a free SMS button: expensive, and an
+             * easy way to make someone's phone unusable.
+             */
+            if ($existing !== null) {
+                $cooldown = (int) config('otp.resend_cooldown_seconds');
+                $elapsed = $existing->created_at->diffInSeconds(now());
+
+                if ($elapsed < $cooldown) {
+                    throw DomainException::of(ErrorCode::RateLimited, [
+                        'retry_after_seconds' => (int) ceil($cooldown - $elapsed),
+                    ], __('Please wait a moment before asking for another code.'));
+                }
+
+                // A new code replaces the old one rather than joining it, so
+                // only ever one is guessable at a time.
+                $existing->forceFill(['consumed_at' => now()])->save();
+            }
+
+            $code = $this->generateCode();
+
+            $record = OtpCode::create([
+                'phone' => $phone->e164,
+                'purpose' => $purpose,
+                'code_hash' => Hash::make($code),
+                'expires_at' => now()->addSeconds((int) config('otp.ttl_seconds')),
+                'pending_registration_id' => $pendingRegistrationId,
+                'ip_address' => $ip,
+            ]);
+
+            return [$record, $code];
+        });
+
+        /*
+         * Sent after the commit, not inside it.
+         *
+         * Inside the transaction an SMS provider's round trip held the row
+         * locks for its whole duration - and if anything after the send rolled
+         * back, the customer received a code that had never been saved and
+         * could never be accepted.
+         */
+        $message = sprintf(
+            $purpose->smsTemplate(),
+            $code,
+            max(1, (int) round(((int) config('otp.ttl_seconds')) / 60)),
+        );
+
+        /*
+         * A real provider is called from a worker, with retries; the response
+         * then says the message is queued rather than claiming it arrived.
+         *
+         * Anything else runs inline, on purpose. The simulated sender used
+         * locally must answer here so the demo can show the code, and an
+         * unconfigured production deployment must refuse here - before the
+         * customer is told anything - rather than accept the request and fail
+         * silently in a worker.
+         */
+        if ($this->sms->isConfigured()) {
+            SendOtpSms::dispatch($phone->e164, $message);
+
+            return [
+                'sent' => null,
+                'queued' => true,
+                'simulated' => false,
+                'provider' => $this->sms->name(),
+                'expires_at' => $record->expires_at->toIso8601String(),
+                'resend_after' => $record->created_at
+                    ->addSeconds((int) config('otp.resend_cooldown_seconds'))->toIso8601String(),
+                'code' => $this->exposeCode() ? $code : null,
+            ];
+        }
+
+        try {
+            $result = $this->sms->send($phone->e164, $message);
+        } catch (\Throwable $e) {
+            // A code nobody received must not stay live. Inside the old
+            // transaction a failed send rolled it back; now that the send
+            // follows the commit, the row is removed here instead.
+            $record->delete();
+
+            throw $e;
+        }
+
+        return [
+            // The honest answer, not "we've sent you a code" regardless.
+            'sent' => $result['delivered'],
+            'queued' => false,
+            'simulated' => $result['simulated'],
+            'provider' => $result['provider'],
+            'expires_at' => $record->expires_at->toIso8601String(),
+            'resend_after' => $record->created_at
+                ->addSeconds((int) config('otp.resend_cooldown_seconds'))->toIso8601String(),
+            // Only where explicitly allowed, and never in production - see
+            // exposeCode().
+            'code' => $this->exposeCode() ? $code : null,
+        ];
+    }
+
+    /**
+     * Check a submitted code and consume it.
+     *
+     * @return OtpCode the consumed record, so a caller can read its
+     *                 pending_registration_id
+     */
+    public function verify(PhoneNumber $phone, OtpPurpose $purpose, string $submitted): OtpCode
+    {
+        $outcome = DB::transaction(function () use ($phone, $purpose, $submitted): array {
+            $record = OtpCode::where('phone', $phone->e164)
+                ->where('purpose', $purpose)
+                ->whereNull('consumed_at')
+                ->latest('id')
+                ->lockForUpdate()
+                ->first();
+
+            if ($record === null) {
+                return ['ok' => false, 'code' => ErrorCode::ValidationFailed, 'details' => [
+                    'code' => [__('Ask for a new code.')],
+                ]];
+            }
+
+            if ($record->isLocked()) {
+                return ['ok' => false, 'code' => ErrorCode::RateLimited, 'details' => [], 'locked' => true];
+            }
+
+            if ($record->expires_at->isPast()) {
+                return ['ok' => false, 'code' => ErrorCode::ValidationFailed, 'details' => [
+                    'code' => [__('That code has expired. Ask for a new one.')],
+                ]];
+            }
+
+            if (! $this->matches($submitted, $record, $phone)) {
+                $record->increment('attempts');
+                $record->refresh();
+
+                $locked = $record->attempts >= (int) config('otp.max_attempts');
+
+                if ($locked) {
+                    $record->forceFill(['locked_at' => now()])->save();
+                }
+
+                return [
+                    'ok' => false,
+                    'code' => $locked ? ErrorCode::RateLimited : ErrorCode::ValidationFailed,
+                    'details' => ['attempts_remaining' => $record->attemptsRemaining()],
+                    'locked' => $locked,
+                    'record' => $record,
+                ];
+            }
+
+            // Single use. Consumed inside the same transaction as the check, so
+            // two requests carrying the same correct code cannot both succeed.
+            $record->forceFill(['consumed_at' => now()])->save();
+
+            return ['ok' => true, 'record' => $record];
+        });
+
+        if ($outcome['ok'] === true) {
+            return $outcome['record'];
+        }
+
+        // Audited outside the transaction so the record survives the refusal.
+        if ($outcome['locked'] ?? false) {
+            $this->audit->record(
+                action: 'customer.otp.locked',
+                reason: 'Too many incorrect codes for '.$phone->masked(),
+            );
+
+            throw DomainException::of(
+                ErrorCode::RateLimited,
+                $outcome['details'],
+                __('Too many incorrect codes. Ask for a new one in a few minutes.'),
+            );
+        }
+
+        throw DomainException::of($outcome['code'], $outcome['details'], __('That code is not correct.'));
+    }
+
+    private function liveCodeFor(PhoneNumber $phone, OtpPurpose $purpose): ?OtpCode
+    {
+        return OtpCode::where('phone', $phone->e164)
+            ->where('purpose', $purpose)
+            ->whereNull('consumed_at')
+            ->whereNull('locked_at')
+            ->where('expires_at', '>', now())
+            ->latest('id')
+            ->first();
+    }
+
+    /**
+     * Whether the submitted code opens this record.
+     *
+     * In demo sign-in mode (config/otp.php) any code of the configured length
+     * does, because nobody could have received the real one. The mode only
+     * holds while no SMS provider is configured: a deployment that can send
+     * codes always checks them, so connecting a provider ends the demo
+     * behaviour without anyone having to remember the flag.
+     */
+    private function matches(string $submitted, OtpCode $record, PhoneNumber $phone): bool
+    {
+        if (config('otp.demo_accept_any_code') && ! $this->sms->isConfigured()) {
+            $accepted = preg_match('/^\d{'.(int) config('otp.length').'}$/', $submitted) === 1;
+
+            if ($accepted) {
+                Log::warning('Demo sign-in: code accepted without checking.', ['to' => $phone->masked()]);
+            }
+
+            return $accepted;
+        }
+
+        return Hash::check($submitted, $record->code_hash);
+    }
+
+    /**
+     * random_int, not rand: this is a credential.
+     */
+    private function generateCode(): string
+    {
+        $length = (int) config('otp.length');
+        $max = (10 ** $length) - 1;
+
+        return str_pad((string) random_int(0, $max), $length, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Whether a response may carry the code.
+     *
+     * The environment check is first and is not configurable. Setting
+     * OTP_EXPOSE_IN_RESPONSES on a production deployment changes nothing,
+     * because a flag is exactly the kind of thing that gets copied between
+     * environments by accident.
+     */
+    private function exposeCode(): bool
+    {
+        return app()->environment(['local', 'testing']) && config('otp.expose_in_responses');
+    }
+}

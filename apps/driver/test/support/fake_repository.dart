@@ -1,0 +1,178 @@
+import 'dart:async';
+
+import 'package:driver/core/api_error.dart';
+import 'package:driver/core/result.dart';
+import 'package:driver/domain/models/delivery_models.dart';
+import 'package:driver/domain/models/driver_models.dart';
+import 'package:driver/domain/repositories/driver_repository.dart';
+
+/// A scripted backend.
+///
+/// It holds the same shapes the real API returns and lets a test say what the
+/// next call answers. The point is that the app's behaviour under a refusal -
+/// an offer taken by someone else, a locked handover - is exercised exactly as
+/// it would be in production, without needing a server.
+class FakeDriverRepository implements DriverRepository {
+  FakeDriverRepository({this.profileResult, this.activityResult});
+
+  Result<DriverProfile>? profileResult;
+  Result<DriverActivity>? activityResult;
+  Result<List<DispatchOffer>>? offersResult;
+  Result<ActiveDelivery>? acceptResult;
+  Result<void>? declineResult;
+  Result<ActiveDelivery>? advanceResult;
+  Result<ActiveDelivery>? handoverResult;
+  Result<EarningsSummary>? earningsResult;
+  Result<List<DeliveryHistoryEntry>>? historyResult;
+  Result<RealtimeBatch>? eventsResult;
+  Result<DriverProfile>? loginResult;
+  Result<DriverLocationStatus>? locationResult;
+
+  /// Every call, in order, so a test can assert what the app actually did -
+  /// including the calls it should *not* have made.
+  final List<String> calls = [];
+
+  final List<String> idempotencyKeys = [];
+
+  /// Codes submitted for verification, so a test can prove the app sent what
+  /// the driver typed and nothing else.
+  final List<String> submittedCodes = [];
+
+  /// Holds the accept response open.
+  ///
+  /// Without this a fake completes on the next microtask, so a "double tap"
+  /// test is really two sequential taps and passes against code with no
+  /// protection at all. Gating the response is what makes the second tap
+  /// genuinely land while the first request is still in flight.
+  Completer<void>? acceptGate;
+
+  int profileCalls = 0;
+  int activityCalls = 0;
+  int eventCursors = 0;
+  final List<int> requestedCursors = [];
+
+  @override
+  Future<Result<DriverProfile>> login({
+    required String identifier,
+    required String password,
+    required String deviceName,
+  }) async {
+    calls.add('login');
+    return loginResult ?? profileResult ?? _noProfile();
+  }
+
+  @override
+  Future<Result<void>> logout() async {
+    calls.add('logout');
+    return const Success<void>(null);
+  }
+
+  @override
+  Future<Result<DriverProfile>> profile() async {
+    calls.add('profile');
+    profileCalls++;
+    return profileResult ?? _noProfile();
+  }
+
+  @override
+  Future<Result<DriverProfile>> setAvailability({required bool online}) async {
+    calls.add('availability:$online');
+    return profileResult ?? _noProfile();
+  }
+
+  @override
+  Future<Result<DriverLocationStatus>> reportLocation({
+    required double lat,
+    required double lng,
+    int? accuracyMetres,
+  }) async {
+    calls.add('location:$lat,$lng');
+    return locationResult ??
+        const Success(DriverLocationStatus(recordedAt: null, isFresh: true, h3Cell: 'x'));
+  }
+
+  @override
+  Future<Result<List<DispatchOffer>>> offers() async {
+    calls.add('offers');
+    return offersResult ?? const Success(<DispatchOffer>[]);
+  }
+
+  @override
+  Future<Result<ActiveDelivery>> acceptOffer(
+    String offerId, {
+    required String idempotencyKey,
+  }) async {
+    calls.add('accept:$offerId');
+    idempotencyKeys.add(idempotencyKey);
+
+    if (acceptGate != null) await acceptGate!.future;
+
+    return acceptResult ?? _noDelivery();
+  }
+
+  @override
+  Future<Result<void>> declineOffer(String offerId, {required String idempotencyKey}) async {
+    calls.add('decline:$offerId');
+    idempotencyKeys.add(idempotencyKey);
+    return declineResult ?? const Success<void>(null);
+  }
+
+  @override
+  Future<Result<DriverActivity>> currentActivity() async {
+    calls.add('activity');
+    activityCalls++;
+    return activityResult ??
+        const Success(
+          DriverActivity(stage: DeliveryStage.idle, stageLabel: 'Waiting for an order'),
+        );
+  }
+
+  @override
+  Future<Result<ActiveDelivery>> advance(
+    String deliveryId, {
+    required DeliveryStage toStage,
+    required String idempotencyKey,
+  }) async {
+    calls.add('advance:${toStage.wireValue}');
+    idempotencyKeys.add(idempotencyKey);
+    return advanceResult ?? _noDelivery();
+  }
+
+  @override
+  Future<Result<ActiveDelivery>> verifyHandover(String deliveryId, {required String code}) async {
+    calls.add('handover');
+    submittedCodes.add(code);
+    return handoverResult ?? _noDelivery();
+  }
+
+  @override
+  Future<Result<EarningsSummary>> earnings({String period = 'today'}) async {
+    calls.add('earnings:$period');
+    return earningsResult ??
+        const Success(
+          EarningsSummary(period: 'today', totalCentimes: 0, deliveryCount: 0, entries: []),
+        );
+  }
+
+  @override
+  Future<Result<List<DeliveryHistoryEntry>>> history() async {
+    calls.add('history');
+    return historyResult ?? const Success(<DeliveryHistoryEntry>[]);
+  }
+
+  @override
+  Future<Result<RealtimeBatch>> events({required int since}) async {
+    calls.add('events:$since');
+    requestedCursors.add(since);
+    eventCursors++;
+    return eventsResult ??
+        const Success(RealtimeBatch(events: [], cursor: 0, hasMore: false, pollAfterSeconds: 3));
+  }
+
+  static Result<DriverProfile> _noProfile() => const Failure(
+    ApiFailure(code: ApiErrorCode.unauthenticated, message: 'Please sign in to continue.'),
+  );
+
+  static Result<ActiveDelivery> _noDelivery() =>
+      const Failure(ApiFailure(code: ApiErrorCode.notFound, message: 'We could not find that.'));
+}

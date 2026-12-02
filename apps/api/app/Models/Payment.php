@@ -1,0 +1,41 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Domain\Payments\PaymentMethod;
+use App\Domain\Payments\PaymentStatus;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
+
+final class Payment extends Model
+{
+    protected $guarded = [];
+
+    protected static function booted(): void
+    {
+        self::creating(fn (self $p) => $p->public_id ??= (string) Str::uuid());
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'status' => PaymentStatus::class,
+            'method' => PaymentMethod::class,
+            'succeeded_at' => 'datetime',
+        ];
+    }
+
+    public function order(): BelongsTo
+    {
+        return $this->belongsTo(Order::class);
+    }
+
+    public function events(): HasMany
+    {
+        return $this->hasMany(PaymentEvent::class);
+    }
+}

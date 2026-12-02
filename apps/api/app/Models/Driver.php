@@ -1,0 +1,145 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Domain\Deliveries\DeliveryStage;
+use App\Domain\Drivers\KycStatus;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Str;
+
+class Driver extends Model
+{
+    use HasFactory;
+
+    protected $guarded = [];
+
+    protected static function booted(): void
+    {
+        static::creating(fn (self $d) => $d->public_id ??= (string) Str::uuid());
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'kyc_status' => KycStatus::class,
+            'last_online_at' => 'datetime',
+            'kyc_decided_at' => 'datetime',
+            'idle_since' => 'datetime',
+        ];
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function vehicles(): HasMany
+    {
+        return $this->hasMany(DriverVehicle::class);
+    }
+
+    public function activeVehicle(): HasOne
+    {
+        return $this->hasOne(DriverVehicle::class)->where('active', true);
+    }
+
+    public function documents(): HasMany
+    {
+        return $this->hasMany(DriverDocument::class);
+    }
+
+    public function kycEvents(): HasMany
+    {
+        return $this->hasMany(DriverKycEvent::class)->orderBy('occurred_at');
+    }
+
+    public function locations(): HasMany
+    {
+        return $this->hasMany(DriverLocation::class);
+    }
+
+    public function currentLocation(): BelongsTo
+    {
+        return $this->belongsTo(DriverLocation::class, 'current_location_id');
+    }
+
+    public function deliveries(): HasMany
+    {
+        return $this->hasMany(Delivery::class);
+    }
+
+    public function earnings(): HasMany
+    {
+        return $this->hasMany(DriverEarning::class);
+    }
+
+    public function isOnline(): bool
+    {
+        return $this->availability === 'online';
+    }
+
+    public function isTastyManaged(): bool
+    {
+        return $this->managed_by === 'tastylife';
+    }
+
+    /**
+     * Whether the last fix is recent enough to dispatch on.
+     *
+     * A driver in a tunnel, or one who force-quit the app, still has a
+     * location - it is just no longer true. Dispatching on a stale fix strands
+     * an order at a restaurant.
+     */
+    public function hasFreshLocation(?int $ttlSeconds = null): bool
+    {
+        $ttlSeconds ??= (int) config('dispatch.location_ttl_seconds');
+        $location = $this->currentLocation;
+
+        return $location !== null
+            && $location->recorded_at->gt(now()->subSeconds($ttlSeconds));
+    }
+
+    public function activeDelivery(): ?Delivery
+    {
+        return $this->deliveries()
+            ->whereNotIn('stage', [
+                DeliveryStage::Delivered->value,
+                DeliveryStage::Cancelled->value,
+                DeliveryStage::Reassigned->value,
+            ])
+            ->first();
+    }
+
+    public function hasActiveDelivery(): bool
+    {
+        return $this->activeDelivery() !== null;
+    }
+
+    /**
+     * How long this driver has been waiting, as at a given instant.
+     *
+     * The instant is a parameter rather than now() for a reason that took a
+     * failing test to surface: ranking measures every candidate's idle time,
+     * and if each measurement reads the clock separately, two drivers with the
+     * *same* idle_since come out different by microseconds. The fairness
+     * tie-break then turns on evaluation order instead of on anything real.
+     * One reference instant per ranking run makes equal drivers actually equal.
+     */
+    public function idleMinutesAt(\DateTimeInterface $at): float
+    {
+        return $this->idle_since === null
+            ? 0.0
+            : (float) $this->idle_since->diffInMinutes($at);
+    }
+
+    public function idleMinutes(): float
+    {
+        return $this->idleMinutesAt(now());
+    }
+}

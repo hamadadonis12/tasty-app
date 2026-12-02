@@ -1,0 +1,233 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Notifications;
+
+use App\Application\Orders\OrderStateMachine;
+use App\Domain\Orders\OrderStatus;
+use App\Domain\Providers\PushSender;
+use App\Infrastructure\Push\FcmPushSender;
+use App\Infrastructure\Push\LoggingPushSender;
+use App\Jobs\SendPushNotification;
+use App\Models\Branch;
+use App\Models\Customer;
+use App\Models\DeviceToken;
+use App\Models\Driver;
+use App\Models\Order;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+use PHPUnit\Framework\Attributes\Test;
+use RuntimeException;
+use Tests\TestCase;
+
+final class PushNotificationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seedRoles();
+    }
+
+    private function register(User $user, string $token, string $app = 'customer', string $language = 'fr')
+    {
+        return $this->actingAs($user)
+            ->withHeader('Accept-Language', $language)
+            ->postJson('/api/v1/devices', ['token' => $token, 'platform' => 'android', 'app' => $app]);
+    }
+
+    #[Test]
+    public function an_install_registers_in_the_language_it_is_showing(): void
+    {
+        $user = User::factory()->create();
+
+        $this->register($user, 'token-abc', language: 'en')
+            ->assertCreated()
+            ->assertJsonMissing(['token' => 'token-abc']);
+
+        $this->assertDatabaseHas('device_tokens', ['user_id' => $user->id, 'token' => 'token-abc', 'locale' => 'en']);
+    }
+
+    #[Test]
+    public function a_phone_that_changes_hands_stops_notifying_its_previous_owner(): void
+    {
+        [$first, $second] = User::factory()->count(2)->create();
+
+        $this->register($first, 'shared-phone')->assertCreated();
+        $this->register($second, 'shared-phone')->assertCreated();
+
+        $this->assertSame(1, DeviceToken::count());
+        $this->assertSame($second->id, DeviceToken::sole()->user_id);
+    }
+
+    #[Test]
+    public function nobody_can_unregister_someone_elses_phone(): void
+    {
+        [$owner, $other] = User::factory()->count(2)->create();
+        $this->register($owner, 'owners-phone')->assertCreated();
+
+        $this->actingAs($other)->deleteJson('/api/v1/devices', ['token' => 'owners-phone'])->assertNoContent();
+        $this->assertSame(1, DeviceToken::count());
+
+        $this->actingAs($owner)->deleteJson('/api/v1/devices', ['token' => 'owners-phone'])->assertNoContent();
+        $this->assertSame(0, DeviceToken::count());
+    }
+
+    #[Test]
+    public function only_a_driver_can_register_the_driver_app(): void
+    {
+        $this->register(User::factory()->create(), 'not-a-driver', app: 'driver')->assertForbidden();
+
+        $driver = Driver::factory()->create();
+        $this->register($driver->user, 'driver-phone', app: 'driver')->assertCreated();
+    }
+
+    #[Test]
+    public function the_customer_is_notified_when_the_restaurant_accepts(): void
+    {
+        Queue::fake();
+        $user = User::factory()->create();
+        $customer = Customer::factory()->create(['user_id' => $user->id]);
+        $order = Order::factory()->create([
+            'customer_id' => $customer->id,
+            'branch_id' => Branch::factory()->create()->id,
+            'status' => OrderStatus::Placed,
+        ]);
+
+        app(OrderStateMachine::class)->transition($order, OrderStatus::Accepted);
+
+        Queue::assertPushed(SendPushNotification::class, fn (SendPushNotification $job): bool => $job->userId === $user->id
+            && $job->app === 'customer'
+            && $job->title === 'Order accepted'
+            && $job->replace['reference'] === $order->reference
+            && $job->data['status'] === 'accepted');
+    }
+
+    #[Test]
+    public function a_change_that_rolls_back_notifies_nobody(): void
+    {
+        Queue::fake();
+        $customer = Customer::factory()->create(['user_id' => User::factory()->create()->id]);
+        $order = Order::factory()->create([
+            'customer_id' => $customer->id,
+            'branch_id' => Branch::factory()->create()->id,
+            'status' => OrderStatus::Placed,
+        ]);
+
+        try {
+            \DB::transaction(function () use ($order): void {
+                app(OrderStateMachine::class)->transition($order, OrderStatus::Accepted);
+                throw new RuntimeException('Something later failed.');
+            });
+        } catch (RuntimeException) {
+        }
+
+        Queue::assertNotPushed(SendPushNotification::class);
+    }
+
+    #[Test]
+    public function each_install_gets_its_own_language_and_dead_tokens_are_forgotten(): void
+    {
+        $user = User::factory()->create();
+        DeviceToken::create(['user_id' => $user->id, 'token' => 'french', 'platform' => 'android', 'app' => 'customer', 'locale' => 'fr', 'last_seen_at' => now()]);
+        DeviceToken::create(['user_id' => $user->id, 'token' => 'english', 'platform' => 'ios', 'app' => 'customer', 'locale' => 'en', 'last_seen_at' => now()]);
+        DeviceToken::create(['user_id' => $user->id, 'token' => 'uninstalled', 'platform' => 'ios', 'app' => 'customer', 'locale' => 'en', 'last_seen_at' => now()]);
+
+        $sender = new class implements PushSender
+        {
+            public array $sent = [];
+
+            public function send(string $token, string $title, string $body, array $data = []): array
+            {
+                $this->sent[$token] = $body;
+
+                return ['delivered' => $token !== 'uninstalled', 'simulated' => false, 'unregistered' => $token === 'uninstalled', 'provider' => 'fake', 'reference' => null];
+            }
+
+            public function isConfigured(): bool
+            {
+                return true;
+            }
+
+            public function name(): string
+            {
+                return 'fake';
+            }
+        };
+
+        (new SendPushNotification($user->id, 'customer', 'Order cancelled', 'Order :reference was cancelled.', ['reference' => 'TL-1234']))
+            ->handle($sender);
+
+        $this->assertSame('La commande TL-1234 a été annulée.', $sender->sent['french']);
+        $this->assertSame('Order TL-1234 was cancelled.', $sender->sent['english']);
+        $this->assertDatabaseMissing('device_tokens', ['token' => 'uninstalled']);
+        $this->assertDatabaseHas('device_tokens', ['token' => 'french']);
+    }
+
+    #[Test]
+    public function without_a_service_account_notifications_are_logged_not_sent(): void
+    {
+        $this->assertInstanceOf(LoggingPushSender::class, app(PushSender::class));
+        $this->assertFalse(app(PushSender::class)->send('t', 'a', 'b')['delivered']);
+    }
+
+    #[Test]
+    public function fcm_signs_in_as_the_service_account_and_sends_the_message(): void
+    {
+        $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
+        openssl_pkey_export($key, $pem);
+        $public = openssl_pkey_get_details($key)['key'];
+
+        Http::fake([
+            'oauth2.googleapis.com/token' => Http::response(['access_token' => 'google-token', 'expires_in' => 3600]),
+            'fcm.googleapis.com/*' => Http::response(['name' => 'projects/tastylife/messages/0:123']),
+        ]);
+
+        $fcm = new FcmPushSender(['project_id' => 'tastylife', 'client_email' => 'push@tastylife.iam', 'private_key' => $pem]);
+        $result = $fcm->send('device-token', 'Order accepted', 'Shawar’Mama accepted it.', ['order_id' => 'abc']);
+
+        $this->assertTrue($result['delivered']);
+        $this->assertSame('projects/tastylife/messages/0:123', $result['reference']);
+
+        Http::assertSent(function (Request $request) use ($public): bool {
+            if (! str_contains($request->url(), 'oauth2')) {
+                return false;
+            }
+
+            [$header, $claims, $signature] = explode('.', $request['assertion']);
+            $decode = fn (string $part): string => base64_decode(strtr($part, '-_', '+/'));
+
+            return openssl_verify("{$header}.{$claims}", $decode($signature), $public, OPENSSL_ALGO_SHA256) === 1
+                && json_decode($decode($claims), true)['iss'] === 'push@tastylife.iam';
+        });
+
+        Http::assertSent(fn (Request $request): bool => $request->url() === 'https://fcm.googleapis.com/v1/projects/tastylife/messages:send'
+            && $request->hasHeader('Authorization', 'Bearer google-token')
+            && $request['message']['token'] === 'device-token'
+            && $request['message']['data'] === ['order_id' => 'abc']);
+    }
+
+    #[Test]
+    public function fcm_reports_an_uninstalled_app_instead_of_retrying_it(): void
+    {
+        $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
+        openssl_pkey_export($key, $pem);
+
+        Http::fake([
+            'oauth2.googleapis.com/token' => Http::response(['access_token' => 'google-token']),
+            'fcm.googleapis.com/*' => Http::response(['error' => [
+                'code' => 404,
+                'details' => [['@type' => 'type.googleapis.com/google.firebase.fcm.v1.FcmError', 'errorCode' => 'UNREGISTERED']],
+            ]], 404),
+        ]);
+
+        $fcm = new FcmPushSender(['project_id' => 'p', 'client_email' => 'e@x', 'private_key' => $pem]);
+
+        $this->assertTrue($fcm->send('gone', 't', 'b')['unregistered']);
+    }
+}

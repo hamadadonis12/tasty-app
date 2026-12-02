@@ -1,0 +1,868 @@
+import 'package:customer/api/api_error.dart';
+import 'package:customer/api/app_config.dart';
+import 'package:customer/api/result.dart';
+import 'package:customer/domain/models/catalogue_models.dart';
+import 'package:customer/domain/models/customer_models.dart';
+import 'package:customer/domain/models/order_models.dart';
+import 'package:customer/domain/repositories/customer_repositories.dart';
+import 'package:customer/features/session/customer_services.dart';
+import 'package:customer/features/session/customer_session.dart';
+import 'package:customer/services/location_provider.dart';
+import 'package:customer/state/app_state.dart';
+
+/// A backend that behaves, in memory.
+///
+/// The journey tests drive the real screens against this: it enforces the
+/// rules the API enforces - a one-time code that has to match, a cart priced
+/// from its own menu, an idempotency key that makes a retry return the first
+/// order - so a test can prove the app handles them without a server, a
+/// database or a network.
+class FakeBackend {
+  FakeBackend({
+    this.otp = '123456',
+    this.registeredPhones = const {'+243850000001'},
+  });
+
+  final String otp;
+  final Set<String> registeredPhones;
+
+  // What the fake API has been asked to do, for tests that care.
+  final List<String> calls = [];
+  final Map<String, CustomerOrder> ordersByKey = {};
+  final List<CustomerOrder> orders = [];
+
+  /// Flipped by a test to make the next call fail in a specific way.
+  ApiFailure? nextFailure;
+
+  /// Cart validation's answer. Tests override it to produce changes.
+  CartValidation Function(List<CartLineRequest> lines)? cartAnswer;
+
+  int placeOrderCalls = 0;
+
+  /// Create the order, then answer as though the connection dropped.
+  ///
+  /// The case idempotency exists for: the backend did the work and the app
+  /// never heard about it.
+  bool loseNextResponse = false;
+
+  /// What the last placement actually put on the wire, for the tests that
+  /// care which ids and which note were sent.
+  List<CartLineRequest> lastOrderLines = const [];
+  String? lastIdempotencyKey;
+  String? lastDeliveryInstructions;
+  String? lastAddressId;
+
+  /// The delivery as the tests want it.
+  String deliveryStage = 'toCustomer';
+  String orderStatus = 'dispatched';
+  bool trackingActive = true;
+  String? trackingDriverFirstName = 'Papy';
+  double? trackingDriverLat = -4.317;
+  double? trackingDriverLng = 15.301;
+  int pollAfterSeconds = 5;
+
+  /// Every code this fake has handed out, newest last.
+  final List<String> issuedHandoverCodes = [];
+
+  bool get handoverStageReady =>
+      const ['pickedUp', 'toCustomer', 'arrived', 'handover'].contains(deliveryStage);
+
+  /// End an order the way the backend would: the order row changes status and
+  /// stops being active, the delivery stops carrying a driver, and tracking
+  /// reports the final state.
+  void finishOrder(String status, {int awardPoints = 0}) {
+    orderStatus = status;
+    trackingActive = false;
+    deliveryStage = status == 'delivered' ? 'delivered' : 'cancelled';
+    trackingDriverFirstName = null;
+    trackingDriverLat = null;
+    trackingDriverLng = null;
+    loyaltyPoints = awardPoints;
+
+    for (var i = 0; i < orders.length; i++) {
+      if (!orders[i].isActive) continue;
+
+      orders[i] = CustomerOrder(
+        id: orders[i].id,
+        reference: orders[i].reference,
+        status: status,
+        isActive: false,
+        restaurant: orders[i].restaurant,
+        branch: orders[i].branch,
+        itemCount: orders[i].itemCount,
+        totalCentimes: orders[i].totalCentimes,
+        placedAt: orders[i].placedAt,
+        deliveredAt: status == 'delivered' ? DateTime.now() : null,
+        totals: orders[i].totals,
+        items: orders[i].items,
+      );
+    }
+  }
+
+  OrderTracking trackingFor(String orderId) {
+    return OrderTracking(
+      orderId: orderId,
+      reference: 'TL-1000',
+      status: orderStatus,
+      isActive: trackingActive,
+      pollAfterSeconds: pollAfterSeconds,
+      stage: trackingDriverFirstName == null ? null : deliveryStage,
+      stageLabel: trackingDriverFirstName == null ? null : 'On the way',
+      driverFirstName: trackingDriverFirstName,
+      driverLat: trackingDriverLat,
+      driverLng: trackingDriverLng,
+      driverLocationAt: trackingDriverLat == null ? null : DateTime.now(),
+    );
+  }
+  int loyaltyPoints = 0;
+
+  final _profile = const CustomerProfile(
+    id: 'customer-1',
+    firstName: 'Jérôme',
+    lastName: 'Kalala',
+    name: 'Jérôme Kalala',
+    phone: '+243850000001',
+    phoneVerified: true,
+    email: 'jerome@example.cd',
+  );
+
+  final List<CustomerAddress> addresses = [];
+
+  String? token;
+
+  static const home = CustomerAddress(
+    id: 'address-1',
+    label: 'Home',
+    address: '12 Avenue du Commerce, Gombe',
+    lat: -4.3167,
+    lng: 15.3000,
+    isDefault: true,
+  );
+
+  /// The four demo storefronts, by the slugs the backend seeds.
+  List<ServiceableRestaurant> restaurantsFor(double lat, double lng) {
+    // A point far from Gombe is out of every zone, which is how the tests
+    // exercise "this address is not covered".
+    if (lat < -4.35) return const [];
+
+    return const [
+      ServiceableRestaurant(
+        id: 'r-burger',
+        branchId: 'branch-burger',
+        slug: 'burger-lab',
+        name: 'Burger Lab',
+        branchName: 'Gombe',
+        isOpen: true,
+        orderable: true,
+        promoted: false,
+        etaMinutes: 25,
+      ),
+      ServiceableRestaurant(
+        id: 'r-shawar',
+        branchId: 'branch-shawar',
+        slug: 'shawarmama',
+        name: "Shawar'Mama",
+        branchName: 'Bandal',
+        isOpen: true,
+        orderable: true,
+        promoted: true,
+        etaMinutes: 30,
+      ),
+      ServiceableRestaurant(
+        id: 'r-nice',
+        branchId: 'branch-nice',
+        slug: 'nice-cream',
+        name: "N'ice Cream",
+        branchName: 'Gombe',
+        isOpen: true,
+        orderable: true,
+        promoted: false,
+        etaMinutes: 20,
+      ),
+      ServiceableRestaurant(
+        id: 'r-sarayi',
+        branchId: 'branch-sarayi',
+        slug: 'chocolate-sarayi',
+        name: 'Chocolate Sarayi',
+        branchName: 'Ngaliema',
+        isOpen: true,
+        orderable: true,
+        promoted: false,
+        etaMinutes: 35,
+      ),
+    ];
+  }
+
+  static const burger = MenuItemDto(
+    id: 'item-burger',
+    assetKey: 'bl-cheese-burger-ek',
+    name: 'Cheese Burger EK',
+    priceCentimes: 850000,
+    available: true,
+    modifierGroups: [
+      ModifierGroupDto(
+        id: 'group-cooked',
+        name: 'How would you like it cooked?',
+        required: true,
+        minSelect: 1,
+        maxSelect: 1,
+        modifiers: [
+          ModifierDto(id: 'mod-medium', name: 'Medium', priceDeltaCentimes: 0),
+          ModifierDto(id: 'mod-well', name: 'Well done', priceDeltaCentimes: 0),
+        ],
+      ),
+      ModifierGroupDto(
+        id: 'group-extras',
+        name: 'Add extras',
+        required: false,
+        minSelect: 0,
+        maxSelect: 3,
+        modifiers: [
+          ModifierDto(id: 'mod-cheese', name: 'Extra cheese', priceDeltaCentimes: 100000),
+          ModifierDto(id: 'mod-bacon', name: 'Bacon', priceDeltaCentimes: 200000),
+        ],
+      ),
+    ],
+  );
+
+  static const fries = MenuItemDto(
+    id: 'item-wings',
+    assetKey: 'bl-bone-in-wings',
+    name: 'Bone-in Wings',
+    priceCentimes: 400000,
+    available: true,
+    modifierGroups: [],
+  );
+
+  /// The branch menu, as the test wants it right now.
+  ///
+  /// Mutable so a test can rename an item, delist one, or give two items the
+  /// same display name - the cases where resolving an order by name would
+  /// quietly serve somebody the wrong food.
+  late List<MenuItemDto> menuItems = [burger, fries];
+
+  /// Price per item id, so a cart's total reflects what it actually holds.
+  int priceOf(String itemId) {
+    for (final item in menuItems) {
+      if (item.id == itemId) return item.priceCentimes;
+    }
+
+    return 0;
+  }
+
+  String nameOf(String itemId) {
+    for (final item in menuItems) {
+      if (item.id == itemId) return item.name;
+    }
+
+    return 'Unknown item';
+  }
+}
+
+class FakeAuthRepository implements AuthRepository {
+  FakeAuthRepository(this.backend);
+
+  final FakeBackend backend;
+
+  @override
+  Future<Result<OtpChallenge>> requestLoginCode(String phone) async {
+    backend.calls.add('requestLoginCode');
+
+    final failure = backend.nextFailure;
+    if (failure != null) {
+      backend.nextFailure = null;
+      return Failure(failure);
+    }
+
+    if (!backend.registeredPhones.contains(phone)) {
+      return const Failure(
+        ApiFailure(
+          code: ApiErrorCode.notFound,
+          message: 'We could not find an account for that number.',
+        ),
+      );
+    }
+
+    return Success(
+      OtpChallenge(
+        sent: true,
+        simulated: true,
+        code: backend.otp,
+        resendAfter: DateTime.now().add(const Duration(seconds: 60)),
+      ),
+    );
+  }
+
+  @override
+  Future<Result<AuthSession>> verifyLoginCode({
+    required String phone,
+    required String code,
+    required String deviceName,
+  }) async {
+    backend.calls.add('verifyLoginCode');
+
+    if (code != backend.otp) {
+      return const Failure(
+        ApiFailure(
+          code: ApiErrorCode.validationFailed,
+          message: 'That code is not correct.',
+          details: {
+            'code': ['That code is not correct.'],
+          },
+        ),
+      );
+    }
+
+    backend.token = 'token-abc';
+    if (backend.addresses.isEmpty) backend.addresses.add(FakeBackend.home);
+
+    return Success(AuthSession(customer: backend._profile, token: backend.token!));
+  }
+
+  @override
+  Future<Result<OtpChallenge>> beginSignup(SignupDraft draft) async {
+    backend.calls.add('beginSignup');
+
+    final failure = backend.nextFailure;
+    if (failure != null) {
+      backend.nextFailure = null;
+      return Failure(failure);
+    }
+
+    return Success(
+      OtpChallenge(sent: true, simulated: true, code: backend.otp),
+    );
+  }
+
+  @override
+  Future<Result<AuthSession>> verifySignup({
+    required String phone,
+    required String code,
+    required String deviceName,
+  }) async {
+    backend.calls.add('verifySignup');
+
+    if (code != backend.otp) {
+      return const Failure(
+        ApiFailure(
+          code: ApiErrorCode.validationFailed,
+          message: 'That code is not correct.',
+          details: {
+            'code': ['That code is not correct.'],
+          },
+        ),
+      );
+    }
+
+    backend.token = 'token-abc';
+    if (backend.addresses.isEmpty) backend.addresses.add(FakeBackend.home);
+
+    return Success(
+      AuthSession(
+        customer: backend._profile,
+        token: backend.token!,
+        address: backend.addresses.first,
+      ),
+    );
+  }
+
+  @override
+  Future<Result<RestoredSession>> restore() async {
+    backend.calls.add('restore');
+
+    if (backend.token == null) {
+      return const Failure(
+        ApiFailure(code: ApiErrorCode.unauthenticated, message: 'Not signed in.'),
+      );
+    }
+
+    return Success(
+      RestoredSession(customer: backend._profile, addresses: List.of(backend.addresses)),
+    );
+  }
+
+  @override
+  Future<Result<void>> logout() async {
+    backend.calls.add('logout');
+    backend.token = null;
+    return const Success<void>(null);
+  }
+
+  @override
+  Future<Result<List<CustomerAddress>>> addresses() async =>
+      Success(List.of(backend.addresses));
+
+  @override
+  Future<Result<CustomerAddress>> createAddress(
+    AddressDraft draft, {
+    bool makeDefault = false,
+  }) async {
+    final address = CustomerAddress(
+      id: 'address-${backend.addresses.length + 1}',
+      label: draft.label,
+      address: draft.address,
+      lat: draft.lat,
+      lng: draft.lng,
+      instructions: draft.instructions,
+      isDefault: makeDefault,
+    );
+
+    backend.addresses.add(address);
+    return Success(address);
+  }
+
+  @override
+  Future<Result<CustomerAddress>> updateAddress(
+    String addressId, {
+    String? address,
+    String? label,
+    double? lat,
+    double? lng,
+    String? instructions,
+  }) async {
+    final index = backend.addresses.indexWhere((a) => a.id == addressId);
+    if (index == -1) {
+      return const Failure(ApiFailure(code: ApiErrorCode.notFound, message: 'Not found.'));
+    }
+
+    final existing = backend.addresses[index];
+    final updated = CustomerAddress(
+      id: existing.id,
+      label: label ?? existing.label,
+      address: address ?? existing.address,
+      lat: lat ?? existing.lat,
+      lng: lng ?? existing.lng,
+      instructions: instructions ?? existing.instructions,
+      isDefault: existing.isDefault,
+    );
+
+    backend.addresses[index] = updated;
+    return Success(updated);
+  }
+
+  @override
+  Future<Result<CustomerAddress>> makeDefault(String addressId) async =>
+      Success(backend.addresses.firstWhere((a) => a.id == addressId));
+
+  @override
+  Future<Result<void>> deleteAddress(String addressId) async {
+    backend.addresses.removeWhere((a) => a.id == addressId);
+    return const Success<void>(null);
+  }
+}
+
+class FakeDiscoveryRepository implements DiscoveryRepository {
+  FakeDiscoveryRepository(this.backend);
+
+  final FakeBackend backend;
+
+  @override
+  Future<Result<Serviceability>> serviceability({
+    required double lat,
+    required double lng,
+  }) async {
+    final list = backend.restaurantsFor(lat, lng);
+    return Success(Serviceability(serviceable: list.isNotEmpty, branchCount: list.length));
+  }
+
+  @override
+  Future<Result<List<ServiceableRestaurant>>> restaurants({
+    required double lat,
+    required double lng,
+  }) async {
+    backend.calls.add('restaurants');
+
+    final failure = backend.nextFailure;
+    if (failure != null) {
+      backend.nextFailure = null;
+      return Failure(failure);
+    }
+
+    return Success(backend.restaurantsFor(lat, lng));
+  }
+
+  @override
+  Future<Result<BranchMenu>> menu({
+    required String branchId,
+    required double lat,
+    required double lng,
+  }) async {
+    backend.calls.add('menu');
+
+    final failure = backend.nextFailure;
+    if (failure != null) {
+      backend.nextFailure = null;
+      return Failure(failure);
+    }
+
+    return Success(
+      BranchMenu(
+        restaurantId: 'r-burger',
+        restaurantName: 'Burger Lab',
+        branchId: branchId,
+        branchName: 'Gombe',
+        categories: [
+          MenuCategoryDto(id: 'cat-1', name: 'Burgers', items: List.of(backend.menuItems)),
+        ],
+      ),
+    );
+  }
+}
+
+class FakeOrderingRepository implements OrderingRepository {
+  FakeOrderingRepository(this.backend);
+
+  final FakeBackend backend;
+
+  @override
+  Future<Result<CartValidation>> validateCart({
+    required String branchId,
+    required List<CartLineRequest> lines,
+    double? lat,
+    double? lng,
+    String? addressId,
+    int? clientSubtotalCentimes,
+  }) async {
+    backend.calls.add('validateCart');
+
+    final override = backend.cartAnswer;
+    if (override != null) return Success(override(lines));
+
+    final failure = backend.nextFailure;
+    if (failure != null) {
+      backend.nextFailure = null;
+      return Failure(failure);
+    }
+
+    final subtotal = lines.fold<int>(
+      0,
+      (sum, line) => sum + backend.priceOf(line.itemId) * line.quantity,
+    );
+
+    return Success(
+      CartValidation(
+        branchId: branchId,
+        lines: lines
+            .map(
+              (l) => PricedLine(
+                itemId: l.itemId,
+                name: backend.nameOf(l.itemId),
+                quantity: l.quantity,
+                unitPriceCentimes: backend.priceOf(l.itemId),
+                lineTotalCentimes: backend.priceOf(l.itemId) * l.quantity,
+                modifiers: const [],
+              ),
+            )
+            .toList(),
+        subtotalCentimes: subtotal,
+        deliveryFeeCentimes: 150000,
+        totalCentimes: subtotal + 150000,
+        deliveryFeeBasis: 'h3_grid_rings_demo_placeholder',
+        changes: const [],
+        orderable: true,
+      ),
+    );
+  }
+
+  @override
+  Future<Result<CustomerOrder>> placeOrder({
+    required String branchId,
+    required String addressId,
+    required List<CartLineRequest> lines,
+    required String idempotencyKey,
+    int loyaltyPoints = 0,
+    String? deliveryInstructions,
+    int? clientSubtotalCentimes,
+  }) async {
+    backend.calls.add('placeOrder');
+    backend.placeOrderCalls++;
+
+    // The guarantee the real backend provides through a unique index: the same
+    // key is the same order, however many times it arrives.
+    final existing = backend.ordersByKey[idempotencyKey];
+    if (existing != null) return Success(existing);
+
+    final failure = backend.nextFailure;
+    if (failure != null) {
+      backend.nextFailure = null;
+      return Failure(failure);
+    }
+
+    backend.lastOrderLines = List.of(lines);
+    backend.lastIdempotencyKey = idempotencyKey;
+    backend.lastDeliveryInstructions = deliveryInstructions;
+    backend.lastAddressId = addressId;
+
+    final subtotal = lines.fold<int>(
+      0,
+      (sum, line) => sum + backend.priceOf(line.itemId) * line.quantity,
+    );
+
+    final order = CustomerOrder(
+      id: 'order-${backend.orders.length + 1}',
+      reference: 'TL-${1000 + backend.orders.length}',
+      status: 'placed',
+      isActive: true,
+      restaurant: 'Burger Lab',
+      branch: 'Gombe',
+      itemCount: lines.fold(0, (s, l) => s + l.quantity),
+      totalCentimes: subtotal + 150000,
+      placedAt: DateTime.now(),
+      totals: OrderTotals(
+        subtotalCentimes: subtotal,
+        deliveryFeeCentimes: 150000,
+        discountCentimes: 0,
+        loyaltyPointsRedeemed: loyaltyPoints,
+        totalCentimes: subtotal + 150000,
+        deliveryFeeBasis: 'h3_grid_rings_demo_placeholder',
+      ),
+      items: lines
+          .map(
+            (l) => OrderLine(
+              name: backend.nameOf(l.itemId),
+              quantity: l.quantity,
+              unitPriceCentimes: backend.priceOf(l.itemId),
+              lineTotalCentimes: backend.priceOf(l.itemId) * l.quantity,
+            ),
+          )
+          .toList(),
+    );
+
+    backend.ordersByKey[idempotencyKey] = order;
+    backend.orders.add(order);
+
+    if (backend.loseNextResponse) {
+      backend.loseNextResponse = false;
+      // Written, then silence. Exactly what a dropped connection looks like
+      // from the app's side.
+      return const Failure(
+        ApiFailure(code: ApiErrorCode.network, message: 'No connection.'),
+      );
+    }
+
+    return Success(order);
+  }
+
+  @override
+  Future<Result<Paged<CustomerOrder>>> history({int page = 1, int perPage = 20}) async {
+    backend.calls.add('history');
+
+    final failure = backend.nextFailure;
+    if (failure != null) {
+      backend.nextFailure = null;
+      return Failure(failure);
+    }
+
+    return Success(
+      Paged(items: List.of(backend.orders.reversed), page: page, perPage: perPage,
+          total: backend.orders.length),
+    );
+  }
+
+  @override
+  Future<Result<CustomerOrder?>> activeOrder() async {
+    backend.calls.add('activeOrder');
+
+    for (final order in backend.orders.reversed) {
+      if (order.isActive) return Success<CustomerOrder?>(order);
+    }
+
+    return const Success<CustomerOrder?>(null);
+  }
+
+  @override
+  Future<Result<CustomerOrder>> order(String orderId) async {
+    for (final order in backend.orders) {
+      if (order.id == orderId) return Success(order);
+    }
+
+    return const Failure(ApiFailure(code: ApiErrorCode.notFound, message: 'Not found.'));
+  }
+
+  @override
+  Future<Result<OrderTracking>> tracking(String orderId) async {
+    backend.calls.add('tracking');
+
+    final failure = backend.nextFailure;
+    if (failure != null) {
+      backend.nextFailure = null;
+      return Failure(failure);
+    }
+
+    return Success(backend.trackingFor(orderId));
+  }
+
+  @override
+  Future<Result<HandoverAvailability>> handoverCodeAvailability(String orderId) async {
+    backend.calls.add('handoverAvailability');
+
+    final ready = backend.handoverStageReady;
+
+    return Success(
+      HandoverAvailability(
+        available: ready,
+        reason: ready ? null : 'Your code appears once a driver has collected your order.',
+        deliveryStage: backend.deliveryStage,
+      ),
+    );
+  }
+
+  @override
+  Future<Result<HandoverCode>> issueHandoverCode(String orderId) async {
+    backend.calls.add('issueHandoverCode');
+
+    if (!backend.handoverStageReady) {
+      return const Failure(
+        ApiFailure(
+          code: ApiErrorCode.invalidStageTransition,
+          message: 'Your code appears once a driver has collected your order.',
+          details: {'hint': 'no_delivery_yet'},
+        ),
+      );
+    }
+
+    // Rotates, like the real one: the previous code stops working.
+    backend.issuedHandoverCodes.add('${100000 + backend.issuedHandoverCodes.length}');
+
+    return Success(
+      HandoverCode(
+        code: backend.issuedHandoverCodes.last,
+        expiresAt: DateTime.now().add(const Duration(minutes: 30)),
+        attemptsRemaining: 5,
+      ),
+    );
+  }
+}
+
+class FakeLoyaltyRepository implements LoyaltyRepository {
+  FakeLoyaltyRepository(this.backend);
+
+  final FakeBackend backend;
+
+  @override
+  Future<Result<LoyaltyBalance>> balance() async {
+    backend.calls.add('loyaltyBalance');
+
+    return Success(
+      LoyaltyBalance(
+        points: backend.loyaltyPoints,
+        valueCentimes: backend.loyaltyPoints * 100,
+        centimesPerPoint: 100,
+      ),
+    );
+  }
+
+  @override
+  Future<Result<Paged<LoyaltyEntry>>> ledger({int page = 1, int perPage = 20}) async {
+    backend.calls.add('loyaltyLedger');
+
+    return Success(
+      Paged(
+        items: [
+          if (backend.loyaltyPoints > 0)
+            LoyaltyEntry(
+              id: 'l1',
+              reason: 'earned',
+              points: backend.loyaltyPoints,
+              occurredAt: DateTime.now(),
+            ),
+        ],
+        page: page,
+        perPage: perPage,
+        total: backend.loyaltyPoints > 0 ? 1 : 0,
+      ),
+    );
+  }
+}
+
+/// Build a session wired to the fake backend and install it as the app's.
+///
+/// Returns the session so a test can drive it directly as well as through the
+/// UI. Always call [teardownFakeBackend] afterwards, or the next test inherits
+/// this one's customer.
+CustomerSession installFakeBackend(
+  FakeBackend backend, {
+  LocationProvider? location,
+  bool signedIn = false,
+}) {
+  if (signedIn) {
+    backend.token = 'token-abc';
+    if (backend.addresses.isEmpty) backend.addresses.add(FakeBackend.home);
+  }
+
+  final session = CustomerSession(
+    auth: FakeAuthRepository(backend),
+    discovery: FakeDiscoveryRepository(backend),
+    ordering: FakeOrderingRepository(backend),
+    loyalty: FakeLoyaltyRepository(backend),
+    location: location ?? const FixedLocationProvider(
+      LocationResult.problem(LocationProblem.servicesDisabled),
+    ),
+  );
+
+  CustomerServices.install(
+    CustomerServices(
+      config: const AppConfig(
+        apiBaseUrl: 'https://fake.test/api/v1',
+        showSimulatedOtp: true,
+        developmentTools: true,
+      ),
+      session: session,
+    ),
+  );
+
+  AppState.instance.attachSession(session);
+
+  return session;
+}
+
+void teardownFakeBackend() {
+  CustomerServices.reset();
+}
+
+/// A signed-in customer with one saved address, already bootstrapped.
+///
+/// The shortcut most screen tests want: they are about what happens *after*
+/// somebody has an account, and re-running the sign-in flow in each of them
+/// would test the same four calls forty times.
+Future<CustomerSession> signedInSession(
+  FakeBackend backend, {
+  String addressLine = '12 Avenue du Commerce, Gombe',
+  String label = 'Home',
+  LocationProvider? location,
+}) async {
+  backend.addresses
+    ..clear()
+    ..add(
+      CustomerAddress(
+        id: 'address-1',
+        label: label,
+        address: addressLine,
+        lat: -4.3167,
+        lng: 15.3000,
+        isDefault: true,
+      ),
+    );
+
+  final session = installFakeBackend(backend, signedIn: true, location: location);
+  await session.bootstrap();
+
+  // Bootstrap kicks discovery off without awaiting it; screens that render the
+  // restaurant list need it to have landed.
+  await session.refreshDiscovery();
+
+  return session;
+}
+
+/// A guest who has chosen a location, so Home has a list to render.
+Future<CustomerSession> guestBrowsingSession(
+  FakeBackend backend, {
+  double lat = -4.3167,
+  double lng = 15.3000,
+}) async {
+  final session = installFakeBackend(backend);
+  await session.bootstrap();
+  await session.useTemporaryPoint(lat: lat, lng: lng, label: 'Gombe');
+
+  return session;
+}

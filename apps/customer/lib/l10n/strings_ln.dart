@@ -1,0 +1,40 @@
+// Lingala, for the phrases customers see most.
+//
+// DRAFT: written without a native speaker and to be reviewed before
+// customers see it. Every other phrase falls back to French.
+
+const lingalaStrings = <String, String>{
+  'Sign in': 'Kota',
+  'Enter your code': 'Kotisa code na yo',
+  'Where should we deliver?': 'Tomema yango wapi?',
+  'Not now': 'Sikoyo te',
+  'Send code': 'Tinda code',
+  'Where are we delivering?': 'Tozali komema wapi?',
+  'Use my location': 'Salela esika nazali',
+  'Try again': 'Meka lisusu',
+  'Your cart is empty.': 'Panier na yo ezali pamba.',
+  'Your orders': 'Ba commande na yo',
+  'Your order': 'Commande na yo',
+  'Accepted': 'Endimami',
+  'Being prepared': 'Ezali kolambama',
+  'On the way': 'Ezali na nzela',
+  'Delivered': 'Ekomi',
+  'Cancelled': 'Elongolami',
+  'Total': 'Nyonso',
+  'Please try again.': 'Meka lisusu.',
+  'Your address': 'Adresse na yo',
+  'Your driver': 'Livreur na yo',
+  'Nothing on its way right now.': 'Eloko moko te ezali koya sikoyo.',
+  'Call your driver': 'Benga livreur na yo',
+  'Your handover code': 'Code na yo ya kozwa commande',
+  'Show my code': 'Lakisa code na ngai',
+  'Get a new code': 'Zwa code ya sika',
+  'On the way to you': 'Ezali koya epai na yo',
+  'Place order': 'Tinda commande',
+  'Cancel': 'Tika',
+  'Log out': 'Bima',
+  'Language': 'Lokota',
+  'Your bag is empty': 'Sakosi na yo ezali pamba',
+  'Home': 'Ndako',
+  'Choose your language': 'Pona lokota na yo',
+};

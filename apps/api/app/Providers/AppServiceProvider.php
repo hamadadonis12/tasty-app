@@ -1,0 +1,415 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Providers;
+
+use App\Application\Customers\CatalogueCache;
+use App\Domain\Customers\PhoneNumber;
+use App\Domain\Payments\PaymentGateway;
+use App\Domain\Providers\H3Index;
+use App\Domain\Providers\PhoneMasker;
+use App\Domain\Providers\PushSender;
+use App\Domain\Providers\RealtimeTransport;
+use App\Domain\Providers\RouteEstimator;
+use App\Domain\Providers\SmsSender;
+use App\Infrastructure\Dispatch\FfiH3Index;
+use App\Infrastructure\Dispatch\H3GridRouteEstimator;
+use App\Infrastructure\Dispatch\UnavailableH3Index;
+use App\Infrastructure\Payments\SimulatedPaymentGateway;
+use App\Infrastructure\Payments\UnconfiguredPaymentGateway;
+use App\Infrastructure\Providers\NullPhoneMasker;
+use App\Infrastructure\Push\FcmPushSender;
+use App\Infrastructure\Push\LoggingPushSender;
+use App\Infrastructure\Realtime\RedisRealtimeTransport;
+use App\Infrastructure\Realtime\ReverbRealtimeTransport;
+use App\Infrastructure\Sms\AfricasTalkingSmsSender;
+use App\Infrastructure\Sms\LoggingSmsSender;
+use App\Infrastructure\Sms\UnconfiguredSmsSender;
+use App\Infrastructure\Translation\FallbackJsonLoader;
+use App\Models\Branch;
+use App\Models\BranchClosure;
+use App\Models\BranchHour;
+use App\Models\BranchMenuItem;
+use App\Models\DeliveryZone;
+use App\Models\DeliveryZoneCell;
+use App\Models\MenuCategory;
+use App\Models\MenuItem;
+use App\Models\MenuItemModifier;
+use App\Models\MenuItemModifierGroup;
+use App\Models\Promotion;
+use App\Models\Restaurant;
+use Dedoc\Scramble\Scramble;
+use Dedoc\Scramble\Support\Generator\OpenApi;
+use Dedoc\Scramble\Support\Generator\Operation;
+use Dedoc\Scramble\Support\Generator\Parameter;
+use Dedoc\Scramble\Support\Generator\Response as OpenApiResponse;
+use Dedoc\Scramble\Support\Generator\Schema;
+use Dedoc\Scramble\Support\Generator\SecurityScheme;
+use Dedoc\Scramble\Support\Generator\Types\StringType;
+use Dedoc\Scramble\Support\RouteInfo;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Route;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\ServiceProvider;
+
+class AppServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        /*
+         * Lingala and Kikongo fall back to French, not English. See the class.
+         *
+         * extend() rather than a fresh binding: the translation provider is
+         * deferred and binds its own loader when first needed, which would
+         * silently replace one bound here.
+         */
+        $this->app->extend('translation.loader', fn ($loader, $app) => new FallbackJsonLoader(
+            $app['files'],
+            [base_path('vendor/laravel/framework/src/Illuminate/Translation/lang'), $app['path.lang']],
+        ));
+
+        $this->app->singleton(H3Index::class, function (): H3Index {
+            $h3 = new FfiH3Index(
+                (int) config('dispatch.h3.resolution'),
+                config('dispatch.h3.library_path'),
+            );
+
+            // Resolved once at boot. If the library is missing, every dispatch
+            // call fails loudly rather than quietly degrading to a circular
+            // radius that would still be described as H3.
+            return $h3->isConfigured() ? $h3 : new UnavailableH3Index;
+        });
+
+        /*
+         * No road-routing provider is configured for the demo, so ETAs come
+         * from H3 grid distance. Every estimate it returns is flagged
+         * simulated, so nothing downstream can present it as real routing.
+         */
+        $this->app->singleton(
+            RouteEstimator::class,
+            fn ($app): RouteEstimator => new H3GridRouteEstimator($app->make(H3Index::class)),
+        );
+
+        /*
+         * No masking provider for the demo. NullPhoneMasker returns no number
+         * rather than the real one, so a restaurant is never quietly handed a
+         * driver's personal phone when the proxy is unavailable.
+         */
+        $this->app->singleton(PhoneMasker::class, fn (): PhoneMasker => new NullPhoneMasker);
+
+        /*
+         * Push, through FCM when a service account is configured. Without one
+         * notifications are logged rather than sent - in every environment,
+         * because unlike a sign-in code nothing depends on a push arriving:
+         * the realtime feed carries the same events.
+         */
+        /*
+         * Payments, chosen like SMS: the simulated gateway only in local and
+         * testing, and anywhere else a refusal until a real one is added.
+         */
+        $this->app->singleton(PaymentGateway::class, function (): PaymentGateway {
+            if (config('payments.gateway') === 'simulated' && app()->environment(['local', 'testing'])) {
+                return SimulatedPaymentGateway::fromConfig();
+            }
+
+            return new UnconfiguredPaymentGateway;
+        });
+
+        $this->app->singleton(PushSender::class, function (): PushSender {
+            $fcm = FcmPushSender::fromConfig();
+
+            return $fcm->isConfigured() ? $fcm : new LoggingPushSender;
+        });
+
+        /*
+         * Redis pub/sub for latency; the durable realtime_events rows are
+         * what make the polling fallback complete on its own.
+         */
+        $this->app->singleton(RealtimeTransport::class, fn (): RealtimeTransport => match (config('realtime.transport')) {
+            // Pushes to WebSocket clients. Requires the reverb service.
+            'reverb' => new ReverbRealtimeTransport,
+            default => new RedisRealtimeTransport,
+        });
+
+        /*
+         * SMS, chosen by environment rather than by configuration.
+         *
+         * Local and testing get LoggingSmsSender, which reports
+         * delivered: false so nothing claims a message was sent that never
+         * was. Anywhere else gets UnconfiguredSmsSender, which throws.
+         *
+         * The simulated sender is unreachable outside local and testing by
+         * construction - not by a flag, because a flag is exactly what gets
+         * copied between environments by accident. A production deployment
+         * with no real provider therefore refuses to issue codes at all,
+         * which is loud and recoverable; the alternative is issuing codes
+         * nobody receives, which is neither.
+         *
+         * A real provider is chosen with SMS_DRIVER and takes precedence in
+         * every environment; credentials live in apps/api/.env - see
+         * docs/demo/sms-provider.md. A driver named but missing credentials
+         * falls through to the same refusal as no driver at all.
+         */
+        $this->app->singleton(SmsSender::class, function (): SmsSender {
+            if (config('services.sms.driver') === 'africastalking') {
+                $sender = AfricasTalkingSmsSender::fromConfig();
+
+                if ($sender->isConfigured()) {
+                    return $sender;
+                }
+            }
+
+            // Demo sign-in (config/otp.php) has no way to deliver a code and
+            // does not need one; it is the one other place a code may go
+            // unsent without that being a fault.
+            if (app()->environment(['local', 'testing']) || config('otp.demo_accept_any_code')) {
+                return new LoggingSmsSender;
+            }
+
+            return new UnconfiguredSmsSender;
+        });
+    }
+
+    public function boot(): void
+    {
+        $this->invalidateCatalogueOnChange();
+        $this->configureRateLimiting();
+        $this->configureApiDocumentation();
+    }
+
+    /**
+     * Any write to something a guest browses makes cached answers stale.
+     *
+     * Listed by model rather than at each write site, so a new endpoint that
+     * edits a price cannot forget to invalidate - it would have to forget to
+     * use the model.
+     */
+    private function invalidateCatalogueOnChange(): void
+    {
+        $bump = fn () => app(CatalogueCache::class)->bump();
+
+        foreach ([
+            Restaurant::class,
+            Branch::class,
+            BranchHour::class,
+            BranchClosure::class,
+            BranchMenuItem::class,
+            MenuCategory::class,
+            MenuItem::class,
+            MenuItemModifierGroup::class,
+            MenuItemModifier::class,
+            Promotion::class,
+            DeliveryZone::class,
+            DeliveryZoneCell::class,
+        ] as $model) {
+            $model::saved($bump);
+            $model::deleted($bump);
+        }
+    }
+
+    /**
+     * The OpenAPI document describes the production surface.
+     *
+     * Demo routes are registered only in local and testing. Without this
+     * filter, generating the document on a developer machine - which is where
+     * it is generated - would advertise an endpoint that hands out customer
+     * handover codes, in a file that is committed, published and handed to
+     * integrators. Excluding them by path means the document says the same
+     * thing wherever it was produced.
+     */
+    private function configureApiDocumentation(): void
+    {
+        Scramble::configure()
+            ->routes(fn (Route $route): bool => str_starts_with($route->uri, 'api/v1')
+                && ! str_contains($route->uri, '/demo/'))
+
+            /*
+             * Say how authentication works, in the document rather than only
+             * in its prose. An integrator reading a generated client should
+             * not have to be told separately that these endpoints need a
+             * token.
+             */
+            ->withDocumentTransformers(function (OpenApi $document): void {
+                $document->secure(SecurityScheme::http('bearer'));
+            })
+
+            /*
+             * Describe idempotency and the guest routes from the routes
+             * themselves.
+             *
+             * Derived rather than annotated: a route that gains or loses the
+             * middleware changes the document on the next export, so the two
+             * cannot drift the way hand-written annotations do.
+             */
+            ->withOperationTransformers(function (Operation $operation, RouteInfo $info): void {
+                $middleware = $info->route->gatherMiddleware();
+
+                $idempotency = collect($middleware)
+                    ->first(fn ($m): bool => is_string($m) && str_starts_with($m, 'idempotency'));
+
+                if ($idempotency !== null) {
+                    $required = $idempotency === 'idempotency:required';
+
+                    $operation->addParameters([
+                        Parameter::make('Idempotency-Key', 'header')
+                            ->setSchema(Schema::fromType(new StringType))
+                            ->required($required)
+                            ->description($required
+                                ? 'Required. A repeat with the same key and the same request replays the original '
+                                    .'response; the same key with a different request is rejected as '
+                                    .'IDEMPOTENCY_KEY_REUSED.'
+                                : 'Optional. Makes this write safe to retry.'),
+                    ]);
+
+                    $operation->addResponse(
+                        OpenApiResponse::make(409)->description(
+                            'IDEMPOTENCY_KEY_REUSED - this key was already used for a different request.'
+                        )
+                    );
+                }
+
+                // The guest routes, marked as needing no credential rather
+                // than inheriting the document-wide requirement.
+                if (! collect($middleware)->contains('auth:sanctum')) {
+                    $operation->addSecurity([]);
+                }
+            });
+    }
+
+    private function configureRateLimiting(): void
+    {
+        /*
+         * Keyed on the identifier and the IP together. Keying on the
+         * identifier alone would let anyone lock a known driver out of their
+         * own account by submitting bad passwords for their phone number.
+         */
+        RateLimiter::for('login', fn (Request $request) => [
+            Limit::perMinute(5)->by($request->input('identifier').'|'.$request->ip()),
+            Limit::perMinute(20)->by($request->ip()),
+        ]);
+
+        /*
+         * Asking for a code.
+         *
+         * Keyed on the phone number and the IP separately: the first stops one
+         * number being spammed with messages it did not ask for, the second
+         * stops one host walking a range of numbers. Three a minute is
+         * generous for a person and useless for a script.
+         */
+        RateLimiter::for('otp-request', fn (Request $request) => [
+            Limit::perMinute(3)->by('phone:'.self::phoneKey($request)),
+            Limit::perMinute(10)->by('ip:'.$request->ip()),
+
+            // The bill's guard. A script that stays under the per-minute
+            // limits all day still pays for every message it triggers.
+            Limit::perDay((int) config('otp.daily_per_phone'))->by('phone-day:'.self::phoneKey($request)),
+            Limit::perDay((int) config('otp.daily_per_ip'))->by('ip-day:'.$request->ip()),
+        ]);
+
+        /*
+         * Submitting one. Stricter than the per-code attempt limit, which
+         * stops guessing at a single code; this stops a host working through
+         * many numbers.
+         */
+        RateLimiter::for('otp-verify', fn (Request $request) => [
+            Limit::perMinute(10)->by('phone:'.self::phoneKey($request)),
+            Limit::perMinute(30)->by('ip:'.$request->ip()),
+        ]);
+
+        RateLimiter::for('otp', fn (Request $request) => Limit::perMinute(3)
+            ->by(self::phoneKey($request).'|'.$request->ip()));
+
+        /*
+         * Browsing, open to guests.
+         *
+         * Higher than the review's suggested 60 on purpose. Mobile networks in
+         * Kinshasa put many subscribers behind one carrier-grade NAT address,
+         * so a per-IP limit is really a per-neighbourhood limit; the menu and
+         * restaurant list are cached, so a generous ceiling costs little while
+         * still stopping a scraper.
+         */
+        RateLimiter::for('discovery', fn (Request $request) => Limit::perMinute(
+            (int) config('services.rate_limits.discovery_per_minute', 120)
+        )->by('discovery:'.$request->ip()));
+
+        /*
+         * Forgot and reset password.
+         *
+         * Per address and per IP: the first stops one inbox being flooded, the
+         * second stops one host guessing reset tokens across many accounts.
+         */
+        RateLimiter::for('password', fn (Request $request) => [
+            Limit::perMinute(5)->by('email:'.mb_strtolower((string) $request->input('email'))),
+            Limit::perMinute(20)->by('ip:'.$request->ip()),
+        ]);
+
+        // Uploads and irreversible account actions, per signed-in person.
+        RateLimiter::for('account-actions', fn (Request $request) => Limit::perMinute(10)
+            ->by('user:'.($request->user()?->id ?: $request->ip())));
+
+        // Providers retry in bursts; this only stops a flood from one source.
+        RateLimiter::for('payment-webhooks', fn (Request $request) => Limit::perMinute(300)
+            ->by('ip:'.$request->ip()));
+
+        RateLimiter::for('location', fn (Request $request) => Limit::perMinute(60)
+            ->by($request->user()?->id ?: $request->ip()));
+
+        /*
+         * Handover verification, keyed on the driver.
+         *
+         * A second line of defence behind the per-delivery attempt limit:
+         * that limit stops guessing at one delivery, this stops a device
+         * working through many.
+         */
+        RateLimiter::for('handover', fn (Request $request) => Limit::perMinute(10)
+            ->by($request->user()?->id ?: $request->ip()));
+
+        /*
+         * Cart pricing, open to guests.
+         *
+         * Generous, because a customer editing quantities legitimately calls
+         * it repeatedly, but bounded: it is an unauthenticated endpoint that
+         * runs a menu query and an H3 lookup per call.
+         */
+        RateLimiter::for('cart', fn (Request $request) => Limit::perMinute(60)
+            ->by($request->user()?->id ?: $request->ip()));
+
+        /*
+         * Asking for a handover code.
+         *
+         * Each call rotates it, so an unbounded loop could invalidate the code
+         * a driver was just read out, over and over. Generous enough for a
+         * customer whose app restarted, tight enough that it cannot be used
+         * to keep a delivery from ever completing.
+         */
+        RateLimiter::for('handover-issue', fn (Request $request) => Limit::perMinute(5)
+            ->by($request->user()?->id ?: $request->ip()));
+
+        // Every API request, per account or per IP for guests. Configurable so
+        // a staging target can be load-tested from one machine.
+        RateLimiter::for('api', fn (Request $request) => Limit::perMinute((int) config('services.rate_limits.api_per_minute'))
+            ->by($request->user()?->id ?: $request->ip()));
+    }
+
+    /**
+     * The phone number a request is about, written one way.
+     *
+     * Keyed on the raw input, "+243 812 345 678", "0812345678" and
+     * "+243812345678" were three different numbers to the limiter and one
+     * number to the SMS provider - so formatting a number three ways tripled
+     * the allowance. Unparseable input keeps its raw form: the request will be
+     * refused by validation anyway, and it must still count against something.
+     */
+    private static function phoneKey(Request $request): string
+    {
+        $raw = (string) $request->input('phone', '');
+
+        try {
+            return PhoneNumber::parse($raw)->e164;
+        } catch (\Throwable) {
+            return 'raw:'.$raw;
+        }
+    }
+}

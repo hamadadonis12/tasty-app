@@ -1,0 +1,324 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\Dispatch;
+
+use App\Application\Realtime\EventBus;
+use App\Domain\Deliveries\DeliveryStage;
+use App\Domain\Providers\H3Index;
+use App\Domain\Providers\RouteEstimator;
+use App\Models\Delivery;
+use App\Models\DispatchAttempt;
+use App\Models\DispatchAttemptRejection;
+use App\Models\DispatchOffer;
+use App\Models\Driver;
+use App\Models\Order;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Finds drivers for an order and offers them the work.
+ *
+ * This is the only place an offer is created. There is no endpoint, command or
+ * client-callable path that lets a driver create or assign one to themselves -
+ * which is the point of section 7 of the brief, and the reason the old Driver
+ * app's _triggerSimulatedOffer was deleted rather than ported.
+ */
+final class DispatchService
+{
+    public function __construct(
+        private readonly H3Index $h3,
+        private readonly DriverEligibility $eligibility,
+        private readonly DispatchRanker $ranker,
+        private readonly RouteEstimator $routes,
+        private readonly EventBus $events,
+    ) {}
+
+    /**
+     * Create the delivery if needed, find candidates, and offer to the best.
+     */
+    public function dispatch(Order $order): Delivery
+    {
+        $branch = $order->branch;
+        $delivery = $this->deliveryFor($order);
+
+        $resolution = (int) config('dispatch.h3.resolution');
+        $maxRing = (int) config('dispatch.max_ring');
+        $minCandidates = (int) config('dispatch.min_candidates');
+
+        /** @var Collection<int, Driver> $candidates */
+        $candidates = collect();
+        $rejections = [];
+        $ring = 0;
+        $seen = [];
+
+        /*
+         * Expand outward from the branch, not the customer. Pickup is what
+         * decides who can realistically take the job; the dropoff leg affects
+         * payout and zone validation, not who gets asked.
+         */
+        for (; $ring <= $maxRing; $ring++) {
+            $cells = $this->h3->gridDisk($branch->h3_cell, $ring);
+
+            foreach ($this->driversInCells($cells, $seen) as $driver) {
+                $seen[] = $driver->id;
+                $reason = $this->eligibility->reject($driver, $order, $branch);
+
+                if ($reason === null) {
+                    $candidates->push($driver);
+                } else {
+                    $rejections[$driver->id] = $reason;
+                }
+            }
+
+            if ($candidates->count() >= $minCandidates) {
+                break;
+            }
+        }
+
+        $ring = min($ring, $maxRing);
+
+        $attempt = DispatchAttempt::create([
+            'delivery_id' => $delivery->id,
+            'ring_reached' => $ring,
+            'candidates_found' => $candidates->count(),
+            'outcome' => $candidates->isEmpty() ? 'no_drivers_available' : 'offered',
+            'occurred_at' => now(),
+        ]);
+
+        foreach ($rejections as $driverId => $reason) {
+            DispatchAttemptRejection::create([
+                'dispatch_attempt_id' => $attempt->id,
+                'driver_id' => $driverId,
+                'reason' => $reason,
+            ]);
+        }
+
+        if ($candidates->isEmpty()) {
+            return $delivery->fresh();
+        }
+
+        $ranked = $this->ranker->rank($candidates, $order, $branch);
+        $this->offerToTop($delivery, $ranked);
+
+        return $delivery->fresh();
+    }
+
+    /**
+     * Offer to the best N candidates at once.
+     *
+     * With broadcast_count at 1 this is sequential best-first offering, which
+     * is the fairer default - a driver is not asked to race. Above 1 the offer
+     * goes out to several drivers and the first to accept wins, which is what
+     * an operator wants at peak when a sequential walk would waste 45 seconds
+     * per declining driver.
+     *
+     * Either way exactly one acceptance can succeed; that is guaranteed by the
+     * database, not by this count.
+     *
+     * @return array<int, DispatchOffer>
+     */
+    public function offerToTop(Delivery $delivery, Collection $ranked, ?int $count = null): array
+    {
+        $count = $count ?? (int) config('dispatch.broadcast_count', 1);
+        $offers = [];
+
+        foreach ($ranked as $index => $entry) {
+            if (count($offers) >= $count) {
+                break;
+            }
+
+            $offer = $this->offerToDriver($delivery, $entry, $index);
+
+            if ($offer !== null) {
+                $offers[] = $offer;
+            }
+        }
+
+        return $offers;
+    }
+
+    /**
+     * Offer to the top-ranked driver who does not already hold an open offer
+     * for this delivery.
+     */
+    public function offerTo(Delivery $delivery, Collection $ranked): ?DispatchOffer
+    {
+        foreach ($ranked as $index => $entry) {
+            $offer = $this->offerToDriver($delivery, $entry, $index);
+
+            if ($offer !== null) {
+                return $offer;
+            }
+        }
+
+        return null;
+    }
+
+    private function offerToDriver(Delivery $delivery, array $entry, int $index): ?DispatchOffer
+    {
+        $driver = $entry['driver'];
+
+        if (! $this->mayBeOffered($delivery, $driver->id)) {
+            return null;
+        }
+
+        $offer = DB::transaction(fn (): DispatchOffer => DispatchOffer::create([
+            'delivery_id' => $delivery->id,
+            'driver_id' => $driver->id,
+            'status' => 'offered',
+            'rank' => $index + 1,
+            'score' => $entry['score'],
+            /*
+             * The deadline is set here and sent to the app as an absolute
+             * instant. The phone renders a countdown from it; there is no path
+             * by which it can extend, refresh or reinterpret it.
+             */
+            'expires_at' => now()->addSeconds((int) config('dispatch.offer_ttl_seconds')),
+            'offered_at' => now(),
+        ]));
+
+        $this->events->offerCreated($driver, $delivery);
+
+        return $offer;
+    }
+
+    /**
+     * Whether this driver may be offered this delivery now.
+     *
+     * Never while they hold an open offer for it, never after they declined
+     * it (or took it). After a missed offer, yes - but only once the cooldown
+     * in config/dispatch.php has passed since the last miss, and only up to
+     * its limit of turns, so a phone that is switched off is not offered the
+     * same order for ever.
+     */
+    private function mayBeOffered(Delivery $delivery, int $driverId): bool
+    {
+        $offers = fn () => DispatchOffer::query()
+            ->where('delivery_id', $delivery->id)
+            ->where('driver_id', $driverId);
+
+        if ($offers()->whereIn('status', ['declined', 'accepted', 'offered'])->exists()) {
+            return false;
+        }
+
+        $missed = $offers()->where('status', 'expired')->count();
+
+        if ($missed === 0) {
+            return true;
+        }
+
+        if ($missed >= (int) config('dispatch.expired_retry_max_turns')) {
+            return false;
+        }
+
+        $lastMiss = $offers()->where('status', 'expired')->max('expires_at');
+
+        return $lastMiss !== null
+            && Carbon::parse($lastMiss)->lte(now()->subSeconds((int) config('dispatch.expired_retry_after_seconds')));
+    }
+
+    /**
+     * Re-offer after a decline or expiry: someone who has not had a turn, or
+     * someone whose missed offer has earned a second chance.
+     */
+    public function redispatch(Delivery $delivery): ?DispatchOffer
+    {
+        $order = $delivery->order;
+        $branch = $order->branch;
+
+        $candidates = $this->candidatesFor($order, $branch);
+
+        if ($candidates->isEmpty()) {
+            return null;
+        }
+
+        return $this->offerTo($delivery, $this->ranker->rank($candidates, $order, $branch));
+    }
+
+    /** @return Collection<int, Driver> */
+    public function candidatesFor(Order $order, $branch): Collection
+    {
+        $maxRing = (int) config('dispatch.max_ring');
+        $minCandidates = (int) config('dispatch.min_candidates');
+
+        $candidates = collect();
+        $seen = [];
+
+        for ($ring = 0; $ring <= $maxRing; $ring++) {
+            foreach ($this->driversInCells($this->h3->gridDisk($branch->h3_cell, $ring), $seen) as $driver) {
+                $seen[] = $driver->id;
+
+                if ($this->eligibility->isEligible($driver, $order, $branch)) {
+                    $candidates->push($driver);
+                }
+            }
+
+            if ($candidates->count() >= $minCandidates) {
+                break;
+            }
+        }
+
+        return $candidates;
+    }
+
+    /**
+     * Drivers whose latest fix sits in one of these cells.
+     *
+     * Joined against drivers.current_location_id rather than scanning the
+     * location history, so this stays one indexed lookup however long a driver
+     * has been on shift.
+     *
+     * @return Collection<int, Driver>
+     */
+    private function driversInCells(array $cells, array $exclude): Collection
+    {
+        return Driver::query()
+            ->join('driver_locations', 'drivers.current_location_id', '=', 'driver_locations.id')
+            ->whereIn('driver_locations.h3_cell', $cells)
+            ->when($exclude !== [], fn ($q) => $q->whereNotIn('drivers.id', $exclude))
+            ->select('drivers.*')
+            ->with(['user', 'activeVehicle', 'currentLocation'])
+            ->orderBy('drivers.id')
+            ->get();
+    }
+
+    private function deliveryFor(Order $order): Delivery
+    {
+        $existing = $order->delivery;
+
+        if ($existing !== null) {
+            return $existing;
+        }
+
+        $branch = $order->branch;
+        $customerCell = $order->address->h3_cell;
+
+        $pickupToDropoff = $this->h3->gridDistance($branch->h3_cell, $customerCell);
+        $dropoff = $this->routes->estimate($branch->h3_cell, $customerCell);
+
+        return Delivery::create([
+            'order_id' => $order->id,
+            'stage' => DeliveryStage::OfferPending,
+            'branch_h3' => $branch->h3_cell,
+            'customer_h3' => $customerCell,
+            'dropoff_grid_distance' => $pickupToDropoff,
+            'dropoff_eta_at' => now()->addMinutes((int) ceil((float) $dropoff['minutes'])),
+            'payout_centimes' => $this->payoutFor($pickupToDropoff),
+        ]);
+    }
+
+    /**
+     * Payout scales with the dropoff leg - the distance the driver actually
+     * carries the food - plus a flat base so a short hop is still worth taking.
+     */
+    private function payoutFor(int $gridDistance): int
+    {
+        $base = 150000;      // 1,500 CDF
+        $perRing = 40000;    //   400 CDF
+
+        return $base + ($gridDistance * $perRing);
+    }
+}

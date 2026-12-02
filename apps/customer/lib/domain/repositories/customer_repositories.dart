@@ -1,0 +1,278 @@
+import '../../api/result.dart';
+import '../models/catalogue_models.dart';
+import '../models/customer_models.dart';
+import '../models/order_models.dart';
+
+/// The one-time code challenge the backend issued.
+///
+/// [code] is non-null only when the backend deliberately echoed it back, which
+/// it does only in local and testing. It is carried here so the sign-in screen
+/// can show it *labelled as simulated*; a build without the matching
+/// dart-define never renders it at all.
+class OtpChallenge {
+  const OtpChallenge({
+    required this.sent,
+    required this.simulated,
+    this.expiresAt,
+    this.resendAfter,
+    this.code,
+  });
+
+  factory OtpChallenge.fromJson(Map<String, dynamic> json) => OtpChallenge(
+        sent: json['sent'] as bool? ?? false,
+        simulated: json['simulated'] as bool? ?? false,
+        expiresAt: DateTime.tryParse(json['expires_at'] as String? ?? '')?.toLocal(),
+        resendAfter: DateTime.tryParse(json['resend_after'] as String? ?? '')?.toLocal(),
+        code: json['code'] as String?,
+      );
+
+  final bool sent;
+
+  /// The backend logged the code instead of sending it. The screen has to say
+  /// so - letting someone wait for an SMS that is never coming is worse than
+  /// telling them there is no provider.
+  final bool simulated;
+
+  final DateTime? expiresAt;
+  final DateTime? resendAfter;
+  final String? code;
+
+  int get resendInSeconds {
+    if (resendAfter == null) return 0;
+    final remaining = resendAfter!.difference(DateTime.now()).inSeconds;
+    return remaining < 0 ? 0 : remaining;
+  }
+}
+
+/// A verified session: who the customer is, and the token that proves it.
+class AuthSession {
+  const AuthSession({required this.customer, required this.token, this.address});
+
+  final CustomerProfile customer;
+  final String token;
+
+  /// The address created during registration, when one was supplied.
+  final CustomerAddress? address;
+}
+
+/// Everything the app collects before a registration code is requested.
+class SignupDraft {
+  const SignupDraft({
+    required this.firstName,
+    required this.lastName,
+    required this.email,
+    required this.phone,
+    this.address,
+  });
+
+  final String firstName;
+  final String lastName;
+  final String email;
+  final String phone;
+  final AddressDraft? address;
+
+  Map<String, dynamic> toJson() => {
+        'first_name': firstName,
+        'last_name': lastName,
+        'email': email,
+        'phone': phone,
+        if (address != null) 'address': address!.toJson(),
+      };
+}
+
+/// An address being entered, before the backend has given it an id.
+class AddressDraft {
+  const AddressDraft({
+    required this.address,
+    required this.lat,
+    required this.lng,
+    this.label,
+    this.commune,
+    this.neighbourhood,
+    this.building,
+    this.unit,
+    this.floor,
+    this.landmark,
+    this.instructions,
+  });
+
+  final String address;
+  final double lat;
+  final double lng;
+  final String? label;
+  final String? commune;
+  final String? neighbourhood;
+  final String? building;
+  final String? unit;
+  final String? floor;
+  final String? landmark;
+  final String? instructions;
+
+  Map<String, dynamic> toJson() => {
+        'address': address,
+        'lat': lat,
+        'lng': lng,
+        if (label != null) 'label': label,
+        if (commune != null && commune!.isNotEmpty) 'commune': commune,
+        if (neighbourhood != null && neighbourhood!.isNotEmpty) 'neighbourhood': neighbourhood,
+        if (building != null && building!.isNotEmpty) 'building': building,
+        if (unit != null && unit!.isNotEmpty) 'unit': unit,
+        if (floor != null && floor!.isNotEmpty) 'floor': floor,
+        if (landmark != null && landmark!.isNotEmpty) 'landmark': landmark,
+        if (instructions != null && instructions!.isNotEmpty) 'instructions': instructions,
+      };
+}
+
+/// What the app knows after restoring a session on launch.
+class RestoredSession {
+  const RestoredSession({required this.customer, required this.addresses});
+
+  final CustomerProfile customer;
+  final List<CustomerAddress> addresses;
+}
+
+/// Signing in, registering, and the addresses that belong to an account.
+abstract class AuthRepository {
+  Future<Result<OtpChallenge>> requestLoginCode(String phone);
+
+  Future<Result<AuthSession>> verifyLoginCode({
+    required String phone,
+    required String code,
+    required String deviceName,
+  });
+
+  Future<Result<OtpChallenge>> beginSignup(SignupDraft draft);
+
+  Future<Result<AuthSession>> verifySignup({
+    required String phone,
+    required String code,
+    required String deviceName,
+  });
+
+  /// Restores the session behind a stored token, or fails if it is no longer
+  /// good. This is the only thing that decides whether a launch is a guest.
+  Future<Result<RestoredSession>> restore();
+
+  Future<Result<void>> logout();
+
+  Future<Result<List<CustomerAddress>>> addresses();
+
+  Future<Result<CustomerAddress>> createAddress(AddressDraft draft, {bool makeDefault = false});
+
+  /// Change an address the customer already saved. Partial: only the fields
+  /// supplied are sent, so renaming a label cannot blank a landmark.
+  Future<Result<CustomerAddress>> updateAddress(
+    String addressId, {
+    String? address,
+    String? label,
+    double? lat,
+    double? lng,
+    String? instructions,
+  });
+
+  Future<Result<CustomerAddress>> makeDefault(String addressId);
+
+  Future<Result<void>> deleteAddress(String addressId);
+}
+
+/// Where we deliver, and what is on the menu there.
+///
+/// Every answer comes from the backend for a specific coordinate. The app
+/// never decides that a restaurant can reach somebody.
+abstract class DiscoveryRepository {
+  Future<Result<Serviceability>> serviceability({required double lat, required double lng});
+
+  Future<Result<List<ServiceableRestaurant>>> restaurants({
+    required double lat,
+    required double lng,
+  });
+
+  Future<Result<BranchMenu>> menu({
+    required String branchId,
+    required double lat,
+    required double lng,
+  });
+}
+
+/// Pricing a cart, placing an order, and reading orders back.
+abstract class OrderingRepository {
+  /// Advisory pricing for the checkout screen. Open to guests.
+  Future<Result<CartValidation>> validateCart({
+    required String branchId,
+    required List<CartLineRequest> lines,
+    double? lat,
+    double? lng,
+    String? addressId,
+    int? clientSubtotalCentimes,
+  });
+
+  /// Places the order. [idempotencyKey] is the caller's, deliberately: the
+  /// same key has to survive a retry, and only the caller knows whether this
+  /// is a retry or a new intention.
+  Future<Result<CustomerOrder>> placeOrder({
+    required String branchId,
+    required String addressId,
+    required List<CartLineRequest> lines,
+    required String idempotencyKey,
+    int loyaltyPoints = 0,
+    String? deliveryInstructions,
+    int? clientSubtotalCentimes,
+  });
+
+  Future<Result<Paged<CustomerOrder>>> history({int page = 1, int perPage = 20});
+
+  /// The one order still on its way, or null. Null is a normal answer.
+  Future<Result<CustomerOrder?>> activeOrder();
+
+  Future<Result<CustomerOrder>> order(String orderId);
+
+  Future<Result<OrderTracking>> tracking(String orderId);
+
+  /// Whether a handover code can be issued yet, without issuing one.
+  Future<Result<HandoverAvailability>> handoverCodeAvailability(String orderId);
+
+  /// Issue or rotate the code for this order's live delivery.
+  ///
+  /// The plaintext comes back once. It is held in memory for the session and
+  /// written nowhere: not to preferences, not to analytics, not to a log.
+  Future<Result<HandoverCode>> issueHandoverCode(String orderId);
+}
+
+/// Whether the customer can be shown a code yet.
+class HandoverAvailability {
+  const HandoverAvailability({required this.available, this.reason, this.deliveryStage});
+
+  factory HandoverAvailability.fromJson(Map<String, dynamic> json) => HandoverAvailability(
+        available: json['available'] as bool? ?? false,
+        reason: json['reason'] as String?,
+        deliveryStage: json['delivery_stage'] as String?,
+      );
+
+  final bool available;
+
+  /// The backend's explanation, for the waiting state.
+  final String? reason;
+
+  final String? deliveryStage;
+}
+
+/// A code the customer reads out at the door.
+class HandoverCode {
+  const HandoverCode({required this.code, this.expiresAt, this.attemptsRemaining});
+
+  factory HandoverCode.fromJson(Map<String, dynamic> json) => HandoverCode(
+        code: json['code'] as String? ?? '',
+        expiresAt: DateTime.tryParse(json['expires_at'] as String? ?? '')?.toLocal(),
+        attemptsRemaining: json['attempts_remaining'] as int?,
+      );
+
+  final String code;
+  final DateTime? expiresAt;
+  final int? attemptsRemaining;
+}
+
+abstract class LoyaltyRepository {
+  Future<Result<LoyaltyBalance>> balance();
+
+  Future<Result<Paged<LoyaltyEntry>>> ledger({int page = 1, int perPage = 20});
+}

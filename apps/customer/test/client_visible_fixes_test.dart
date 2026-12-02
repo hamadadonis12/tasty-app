@@ -1,0 +1,499 @@
+import 'package:customer/domain/models/order_models.dart';
+import 'package:customer/features/checkout/checkout_controller.dart';
+import 'package:customer/features/tracking/live_tracking_screen.dart';
+import 'package:customer/features/session/customer_services.dart';
+import 'package:customer/screens/customer/account_profile_screen.dart';
+import 'package:customer/screens/customer/checkout_payment_screen.dart';
+import 'package:customer/screens/customer/restaurant_detail_screen.dart';
+import 'package:customer/screens/customer/immersive_home_screen.dart';
+import 'package:customer/screens/customer/help_support_screen.dart';
+import 'package:customer/screens/customer/notifications_screen.dart';
+import 'package:customer/state/cart_controller.dart';
+import 'package:design_tokens/design_tokens.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '_fake_network_images.dart';
+import 'support/fake_backend.dart';
+
+/// Four things a customer saw on a real device that were not true: dollar
+/// prices at checkout, somebody else's name and points on Home, a vague
+/// refusal at checkout, and a tracking banner stuck on "with the restaurant".
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late FakeBackend backend;
+
+  setUp(() {
+    installFakeNetworkImages();
+    backend = FakeBackend();
+  });
+
+  tearDown(() async {
+    teardownFakeBackend();
+    await CartController.instance.resetDemo();
+  });
+
+  void addBurger() {
+    CartController.instance.clear();
+    CartController.instance.setRestaurant(
+      id: 'r-burger',
+      name: 'Burger Lab',
+      branchId: 'branch-burger',
+      assetKey: 'burger-lab',
+    );
+    CartController.instance.add(
+      CartItem(
+        id: FakeBackend.burger.id,
+        menuItemId: FakeBackend.burger.id,
+        name: FakeBackend.burger.name,
+        price: FakeBackend.burger.priceCentimes / 100,
+        image: '',
+      ),
+    );
+  }
+
+  Future<void> pump(WidgetTester tester, Widget child) async {
+    await tester.binding.setSurfaceSize(const Size(390, 2600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(theme: TastyTheme.lightTheme, home: child),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+  }
+
+  /// Every string painted by a Text or RichText on screen.
+  List<String> visibleText(WidgetTester tester) => [
+        for (final w in tester.widgetList<Text>(find.byType(Text)))
+          w.data ?? w.textSpan?.toPlainText() ?? '',
+        for (final w in tester.widgetList<RichText>(find.byType(RichText)))
+          w.text.toPlainText(),
+      ];
+
+  group('checkout money', () {
+    testWidgets('is the server quote, in Congolese francs, with no tip',
+        (tester) async {
+      await signedInSession(backend);
+      addBurger();
+
+      await pump(tester, const CheckoutPaymentScreen());
+
+      // The fake prices one burger at 850 000 centimes plus a 150 000 fee.
+      expect(find.text('8 500 FC'), findsWidgets);
+      expect(find.text('1 500 FC'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('checkout-total'))).data,
+        '10 000 FC',
+      );
+      expect(find.textContaining('10 000 FC'), findsNWidgets(2),
+          reason: 'the total and the Confirm button');
+
+      // No dollars anywhere, and no tip the server would never charge.
+      for (final s in visibleText(tester)) {
+        expect(s.contains(r'$'), isFalse, reason: 'dollar sign in "$s"');
+      }
+      expect(find.text('Tip Your Driver'), findsNothing);
+      expect(find.text('Service Fee'), findsNothing);
+    });
+  });
+
+  group('checkout refusal', () {
+    test('the controller carries every reason the server gave', () async {
+      final session = await signedInSession(backend);
+      addBurger();
+      backend.cartAnswer = (_) => _refused;
+
+      final checkout = CheckoutController(session: session);
+      await checkout.prepare();
+
+      expect(checkout.stage, CheckoutStage.needsReview);
+      expect(checkout.changeDetails, [
+        'This branch is closed right now.',
+        'Choose an option from How would you like it cooked?.',
+      ]);
+      checkout.dispose();
+    });
+
+    testWidgets('shows the server\'s reasons instead of a generic sentence',
+        (tester) async {
+      await signedInSession(backend);
+      addBurger();
+      backend.cartAnswer = (_) => _refused;
+
+      await pump(tester, const CheckoutPaymentScreen());
+      await tester.tap(find.textContaining('Confirm Order'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+
+      expect(find.textContaining('This branch is closed right now.'),
+          findsOneWidget);
+      expect(
+        find.textContaining('Choose an option from How would you like it cooked?.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Something in your order changed'),
+          findsNothing);
+      expect(backend.orders, isEmpty);
+    });
+
+    testWidgets('falls back to the generic sentence when no reason is given',
+        (tester) async {
+      await signedInSession(backend);
+      addBurger();
+      backend.cartAnswer = (_) => const CartValidation(
+            branchId: 'branch-burger',
+            lines: [],
+            subtotalCentimes: 850000,
+            deliveryFeeCentimes: 150000,
+            totalCentimes: 1000000,
+            deliveryFeeBasis: '',
+            orderable: false,
+            changes: [],
+          );
+
+      await pump(tester, const CheckoutPaymentScreen());
+      await tester.tap(find.textContaining('Confirm Order'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+
+      expect(find.textContaining('Something in your order changed'),
+          findsOneWidget);
+    });
+  });
+
+  group('home', () {
+    test('the greeting has a name only when there is one', () {
+      final evening = DateTime(2026, 1, 1, 20);
+      expect(homeGreeting(evening, ''), 'Good evening');
+      expect(homeGreeting(evening, 'Jérôme'), 'Good evening, Jérôme');
+      expect(homeGreeting(DateTime(2026, 1, 1, 8), ''), 'Good morning');
+      expect(homeGreeting(DateTime(2026, 1, 1, 14), ''), 'Good afternoon');
+      expect(homeGreeting(DateTime(2026, 1, 1, 1), ''), 'Good evening');
+    });
+
+    testWidgets('a guest sees no name, no points and no wallet',
+        (tester) async {
+      await guestBrowsingSession(backend);
+
+      await pump(tester, const ImmersiveHomeScreen(hideBottomNav: true));
+
+      expect(find.textContaining('Merveille'), findsNothing);
+      expect(find.byKey(const Key('home-loyalty-card')), findsNothing);
+      expect(find.textContaining('pts'), findsNothing);
+      expect(find.textContaining('Gold member'), findsNothing);
+      expect(find.byIcon(Icons.account_balance_wallet_outlined), findsNothing);
+      expect(find.textContaining('45.8k'), findsNothing);
+    });
+
+    testWidgets('a customer is greeted by name and sees their real points',
+        (tester) async {
+      backend.loyaltyPoints = 320;
+      final session = await signedInSession(backend);
+      await session.refreshLoyalty();
+
+      await pump(tester, const ImmersiveHomeScreen(hideBottomNav: true));
+
+      expect(find.textContaining(', Jérôme'), findsOneWidget);
+      expect(find.textContaining('Merveille'), findsNothing);
+      expect(find.byKey(const Key('home-loyalty-card')), findsOneWidget);
+      expect(find.text('320 pts'), findsOneWidget);
+      expect(find.textContaining('12450'), findsNothing);
+      expect(find.textContaining('Platinum'), findsNothing);
+      // No wallet endpoint, so no balance.
+      expect(find.byIcon(Icons.account_balance_wallet_outlined), findsNothing);
+    });
+  });
+
+  group('tracking banner', () {
+    testWidgets('follows the same stage as the status card', (tester) async {
+      final session = await signedInSession(backend);
+      final placed = await session.ordering.placeOrder(
+        branchId: 'branch-burger',
+        addressId: 'address-1',
+        lines: const [CartLineRequest(itemId: 'item-burger', quantity: 1)],
+        idempotencyKey: 'banner',
+      );
+      final order = placed.valueOrNull!;
+
+      await pump(
+        tester,
+        LiveTrackingScreen(orderId: order.id, justPlaced: true),
+      );
+
+      String banner() => tester
+          .widget<Text>(find.byKey(const Key('tracking-just-placed-text')))
+          .data!;
+      String card() =>
+          tester.widget<Text>(find.byKey(const Key('tracking-status'))).data!;
+
+      expect(banner(), contains(card()));
+      expect(banner(), isNot(contains('with the restaurant')));
+
+      // Delivered: banner and card move together.
+      backend.finishOrder('delivered');
+      // The next poll, on the server's cadence.
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(card(), 'Delivered');
+      expect(banner(), contains('Delivered'));
+
+      // Stop polling before the test ends.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 10));
+    });
+  });
+
+  group('checkout payment methods', () {
+    testWidgets('are the networks the API accepts, with no invented accounts',
+        (tester) async {
+      await signedInSession(backend);
+      addBurger();
+
+      await pump(tester, const CheckoutPaymentScreen());
+
+      expect(find.text('M-Pesa'), findsOneWidget);
+      expect(find.text('Orange Money'), findsOneWidget);
+      expect(find.text('Airtel Money'), findsOneWidget);
+      expect(find.text('Card'), findsNothing);
+      expect(find.text('Cash on Delivery'), findsNothing);
+      expect(find.textContaining('4242'), findsNothing);
+      expect(find.textContaining('***'), findsNothing);
+      expect(find.text('Apply promo code'), findsNothing);
+    });
+  });
+
+  group('checkout delivery note', () {
+    testWidgets('the note typed at checkout is sent with the order',
+        (tester) async {
+      await signedInSession(backend);
+      addBurger();
+
+      await pump(tester, const CheckoutPaymentScreen());
+      await tester.enterText(find.byType(TextField).first, 'Gate is blue');
+      await tester.tap(find.textContaining('Confirm Order'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump(const Duration(milliseconds: 600));
+
+      expect(backend.lastDeliveryInstructions, 'Gate is blue');
+
+      // Stop tracking's polling before the test ends.
+      CartController.instance.markActiveOrderReceived();
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 10));
+    });
+  });
+
+  group('account', () {
+    testWidgets('a guest sees no stats and no wallet, favourites or promos',
+        (tester) async {
+      await guestBrowsingSession(backend);
+
+      await pump(tester, const AccountProfileScreen());
+
+      expect(find.byKey(const Key('account-stats')), findsNothing);
+      expect(find.textContaining('12 450'), findsNothing);
+      expect(find.text('Payment methods'), findsNothing);
+      expect(find.text('My favorites'), findsNothing);
+      expect(find.text('Promotions'), findsNothing);
+      expect(find.text('Gold'), findsNothing);
+    });
+
+    testWidgets('a customer sees their real points and order count',
+        (tester) async {
+      backend.loyaltyPoints = 320;
+      final session = await signedInSession(backend);
+      await session.refreshLoyalty();
+
+      await pump(tester, const AccountProfileScreen());
+
+      expect(find.byKey(const Key('account-stats')), findsOneWidget);
+      expect(find.text('320'), findsOneWidget);
+      expect(find.textContaining('12 450'), findsNothing);
+      // One saved address in the fake, not a fixed "3".
+      expect(find.text('3'), findsNothing);
+    });
+
+    testWidgets('Log out signs the customer out', (tester) async {
+      final session = await signedInSession(backend);
+
+      await pump(tester, const AccountProfileScreen());
+      await tester.ensureVisible(find.text('Log out'));
+      await tester.tap(find.text('Log out'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Log out'));
+      await tester.pumpAndSettle();
+
+      expect(session.isAuthenticated, isFalse);
+      expect(backend.calls, contains('logout'));
+    });
+  });
+
+  group('restaurant page', () {
+    testWidgets('shows no invented fee, reviewers, phone or hygiene grade',
+        (tester) async {
+      await guestBrowsingSession(backend);
+
+      // The storefront as production builds it, from the backend.
+      final burgerLab = await CustomerServices.instance.catalogue
+          .loadMenu('branch-burger');
+
+      await pump(tester, RestaurantDetailScreen(restaurant: burgerLab));
+
+      expect(find.textContaining('fee'), findsNothing);
+      expect(find.textContaining('Free delivery over'), findsNothing);
+      for (final s in visibleText(tester)) {
+        expect(s.contains(r'$'), isFalse, reason: 'dollar sign in "$s"');
+      }
+
+      await tester.tap(find.text('Reviews'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('restaurant-no-reviews')), findsOneWidget);
+      expect(find.textContaining('Merveille'), findsNothing);
+
+      await tester.tap(find.text('Info'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('+243'), findsNothing);
+      expect(find.textContaining('Grade A'), findsNothing);
+    });
+  });
+
+  group('home order pill', () {
+    testWidgets('is absent without an order instead of an invented ETA',
+        (tester) async {
+      await guestBrowsingSession(backend);
+
+      await pump(tester, const ImmersiveHomeScreen(hideBottomNav: true));
+
+      expect(find.byKey(const Key('home-active-order-pill')), findsNothing);
+      expect(find.text('15 min'), findsNothing);
+    });
+  });
+
+  group('no promises the backend does not keep', () {
+    testWidgets('Home: no Luxe upsell, fake filters, ratings or "Trending"',
+        (tester) async {
+      await guestBrowsingSession(backend);
+
+      await pump(tester, const ImmersiveHomeScreen(hideBottomNav: true));
+
+      expect(find.textContaining('Luxe'), findsNothing);
+      expect(find.textContaining('days free'), findsNothing);
+      expect(find.text('Top Rated'), findsNothing);
+      expect(find.text('Free Delivery'), findsNothing);
+      expect(find.textContaining('Trending'), findsNothing);
+      // Restaurants from the API carry no rating, so no stars are drawn.
+      expect(find.byIcon(Icons.star_rounded), findsNothing);
+      expect(
+        CustomerServices.instance.catalogue.restaurants
+            .every((r) => !r.hasRating),
+        isTrue,
+      );
+    });
+
+    testWidgets('Profile has no Luxe entry', (tester) async {
+      await signedInSession(backend);
+
+      await pump(tester, const AccountProfileScreen());
+
+      expect(find.textContaining('Luxe'), findsNothing);
+      expect(find.text('Try free'), findsNothing);
+    });
+
+    testWidgets('restaurant page shows no rating for an API restaurant',
+        (tester) async {
+      await guestBrowsingSession(backend);
+      final burgerLab = await CustomerServices.instance.catalogue
+          .loadMenu('branch-burger');
+
+      await pump(tester, RestaurantDetailScreen(restaurant: burgerLab));
+
+      expect(find.byIcon(Icons.star_rounded), findsNothing);
+    });
+
+    testWidgets('checkout is ASAP only, with the branch\'s own estimate',
+        (tester) async {
+      await signedInSession(backend);
+      addBurger();
+
+      await pump(tester, const CheckoutPaymentScreen());
+
+      // The fake's discovery answer gives Burger Lab 25 minutes.
+      expect(find.text('About 25 min'), findsOneWidget);
+      expect(find.text('15–25 min'), findsNothing);
+      expect(find.text('Schedule'), findsNothing);
+      expect(find.text('Contactless delivery'), findsNothing);
+    });
+
+    testWidgets('help: no live chat, no invented promises, real contact',
+        (tester) async {
+      await signedInSession(backend);
+      await CustomerServices.instance.orders.load();
+      // An order to ask about.
+      await CustomerServices.instance.session.ordering.placeOrder(
+        branchId: 'branch-burger',
+        addressId: 'address-1',
+        lines: const [CartLineRequest(itemId: 'item-burger', quantity: 1)],
+        idempotencyKey: 'help',
+      );
+      await CustomerServices.instance.orders.load();
+
+      await pump(tester, const HelpSupportScreen());
+
+      expect(find.text('Live chat'), findsNothing);
+      expect(find.textContaining('90'), findsNothing);
+      expect(find.textContaining('wallet'), findsNothing);
+      expect(find.textContaining('credit you'), findsNothing);
+      expect(find.textContaining('7 days'), findsNothing);
+
+      await tester.ensureVisible(find.text('Get help'));
+      await tester.tap(find.text('Get help'));
+      await tester.pumpAndSettle();
+
+      // The real support line, with the order's reference to quote - not a
+      // "reported" message for a report that went nowhere.
+      expect(find.text('+243 89 700 5500'), findsOneWidget);
+      final reference = CustomerServices.instance.orders.orders.first.reference;
+      expect(find.textContaining(reference), findsOneWidget);
+      expect(find.textContaining('Reported'), findsNothing);
+    });
+
+    testWidgets('notifications: an honest empty state, nothing seeded',
+        (tester) async {
+      await guestBrowsingSession(backend);
+
+      await pump(tester, const NotificationsScreen());
+
+      expect(CartController.instance.notifications, isEmpty);
+      expect(find.byKey(const Key('notifications-empty')), findsOneWidget);
+      expect(find.textContaining('N’ice Cream'), findsNothing);
+      expect(find.textContaining('app update'), findsNothing);
+    });
+  });
+}
+
+const _refused = CartValidation(
+  branchId: 'branch-burger',
+  lines: [],
+  subtotalCentimes: 850000,
+  deliveryFeeCentimes: 150000,
+  totalCentimes: 1000000,
+  deliveryFeeBasis: '',
+  orderable: false,
+  changes: [
+    CartChange(
+      type: 'branch_closed',
+      item: 'Gombe',
+      detail: 'This branch is closed right now.',
+    ),
+    CartChange(
+      type: 'modifier_required',
+      item: 'Cheese Burger EK',
+      group: 'How would you like it cooked?',
+      detail: 'Choose an option from How would you like it cooked?.',
+    ),
+  ],
+);

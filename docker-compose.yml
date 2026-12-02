@@ -1,0 +1,179 @@
+# Portable alternative to a Homebrew-installed PostgreSQL and Redis.
+#
+# The primary local path on a Mac is `brew install postgresql@17 redis` plus
+# `brew services start`. This file exists so the demo stack can also run on a
+# machine with only a container runtime — Docker Desktop, Colima, OrbStack or
+# Podman.
+#
+#   docker compose up -d
+#   docker compose ps
+#
+# It deliberately holds no application secrets. The credentials below are
+# local-development values for a throwaway database that is never exposed
+# outside the host, and they must match apps/api/.env.
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: tastylife-postgres
+    environment:
+      POSTGRES_DB: tastylife
+      POSTGRES_USER: tastylife
+      POSTGRES_PASSWORD: tastylife_local_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tastylife -d tastylife"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    container_name: tastylife-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # --- The application: one image, five roles -----------------------------
+  #
+  # migrate runs once and exits; app, web, worker and scheduler start only
+  # after it succeeds. Before, every container migrated on start, so replicas
+  # raced each other against the same schema.
+
+  migrate:
+    build:
+      context: ./apps/api
+      target: app
+    image: tastylife-api:local
+    environment: &api-env
+      APP_ENV: ${APP_ENV:-local}
+      APP_DEBUG: ${APP_DEBUG:-false}
+      APP_KEY: ${APP_KEY:?Set APP_KEY - generate one with php artisan key:generate --show}
+      LOG_CHANNEL: json
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_DATABASE: tastylife
+      DB_USERNAME: tastylife
+      DB_PASSWORD: tastylife_local_dev
+      DB_TIMEZONE: UTC
+      REDIS_CLIENT: predis
+      REDIS_HOST: redis
+      CACHE_STORE: redis
+      QUEUE_CONNECTION: redis
+      SESSION_DRIVER: redis
+      H3_LIBRARY_PATH: /usr/local/lib/libh3.so
+      DEMO_ENDPOINTS_ENABLED: ${DEMO_ENDPOINTS_ENABLED:-false}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      OWNER_PORTAL_URL: ${OWNER_PORTAL_URL:-http://127.0.0.1:3001}
+      ADMIN_PORTAL_URL: ${ADMIN_PORTAL_URL:-http://127.0.0.1:3002}
+      # The migration job runs before anything is ready to dispatch.
+      REALTIME_TRANSPORT: ${REALTIME_TRANSPORT:-reverb}
+      BROADCAST_CONNECTION: ${BROADCAST_CONNECTION:-reverb}
+      REVERB_APP_ID: ${REVERB_APP_ID:-tastylife}
+      REVERB_APP_KEY: ${REVERB_APP_KEY:?Set REVERB_APP_KEY}
+      REVERB_APP_SECRET: ${REVERB_APP_SECRET:?Set REVERB_APP_SECRET}
+      # Where the API sends pushes: the reverb service, inside the network.
+      REVERB_HOST: reverb
+      REVERB_PORT: 8085
+      REVERB_SCHEME: http
+      SKIP_DISPATCH_CHECK: "true"
+    # Migrations, then the roles a fresh database needs. db:seed runs only
+    # RolesAndPermissionsSeeder; it is idempotent, so running it every deploy
+    # is how a new permission reaches production.
+    command: ["sh", "-c", "php artisan migrate --force && php artisan db:seed --force"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  app:
+    image: tastylife-api:local
+    environment:
+      <<: *api-env
+      SKIP_DISPATCH_CHECK: "false"
+    command: ["php-fpm"]
+    healthcheck:
+      # Asks the application whether it can dispatch, not whether a port is open.
+      test: ["CMD", "php", "artisan", "dispatch:check"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    build:
+      context: ./apps/api
+      target: web
+    ports:
+      - "8000:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/v1/health/live"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    depends_on:
+      app:
+        condition: service_healthy
+
+  # Turns "the kitchen marked it ready" into a driver being offered the order,
+  # and sends SMS through a real provider. --max-time recycles the process
+  # hourly, so a slow leak cannot grow without bound.
+  worker:
+    image: tastylife-api:local
+    environment:
+      <<: *api-env
+      SKIP_DISPATCH_CHECK: "false"
+    command: ["php", "artisan", "queue:work", "--sleep=1", "--tries=25", "--max-time=3600"]
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # Pushes realtime events to WebSocket clients. Clients still poll the event
+  # feed as well; a dropped socket costs latency, never an event.
+  reverb:
+    image: tastylife-api:local
+    environment:
+      <<: *api-env
+    command: ["php", "artisan", "reverb:start", "--host=0.0.0.0", "--port=8085"]
+    ports:
+      - "8085:8085"
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # Exactly one of these. It sweeps lapsed offers every minute (without it an
+  # order whose offer expired is never offered to anyone else), retries orders
+  # nobody could take, reconciles promotions, prunes old rows and keeps the
+  # position-history partitions in step with the calendar.
+  scheduler:
+    image: tastylife-api:local
+    environment:
+      <<: *api-env
+      SKIP_DISPATCH_CHECK: "false"
+    command: ["php", "artisan", "schedule:work"]
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  postgres-data:
+  redis-data:

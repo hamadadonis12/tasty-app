@@ -1,0 +1,223 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Auth;
+
+use App\Domain\Accounts\Role;
+use App\Models\AuditLog;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\RateLimiter;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
+
+final class AuthenticationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seedRoles();
+        RateLimiter::clear('login');
+    }
+
+    #[Test]
+    public function a_driver_signs_in_by_phone_and_receives_a_token(): void
+    {
+        $user = User::factory()->driver()->create(['phone' => '+243900000001']);
+
+        $response = $this->postJson('/api/v1/auth/login', [
+            'identifier' => '+243900000001',
+            'password' => 'password',
+            'device_name' => 'pixel-7',
+        ]);
+
+        $response->assertOk()
+            ->assertJsonPath('data.user.role', Role::Driver->value)
+            ->assertJsonStructure(['data' => ['user' => ['id', 'name', 'role', 'permissions'], 'token'], 'meta' => ['request_id']]);
+
+        $this->assertNotEmpty($response->json('data.token'));
+
+        // The external identifier is the uuid, never the row id.
+        $this->assertSame($user->public_id, $response->json('data.user.id'));
+        $this->assertNotSame((string) $user->id, $response->json('data.user.id'));
+    }
+
+    #[Test]
+    public function a_portal_user_signs_in_by_email_without_a_token(): void
+    {
+        User::factory()->owner()->create(['email' => 'owner@burgerlab.test']);
+
+        $response = $this->withHeaders($this->portalHeaders())
+            ->postJson('/api/v1/auth/login', [
+                'identifier' => 'owner@burgerlab.test',
+                'password' => 'password',
+            ]);
+
+        $response->assertOk()->assertJsonPath('data.user.role', Role::RestaurantOwner->value);
+
+        // Portals use a session cookie. Issuing a bearer token to a browser
+        // would put a long-lived credential in reach of any XSS.
+        $this->assertNull($response->json('data.token'));
+        $this->assertAuthenticated('web');
+    }
+
+    #[Test]
+    public function a_wrong_password_and_an_unknown_account_are_indistinguishable(): void
+    {
+        User::factory()->driver()->create(['phone' => '+243900000002']);
+
+        $wrongPassword = $this->postJson('/api/v1/auth/login', [
+            'identifier' => '+243900000002', 'password' => 'not-the-password',
+        ]);
+
+        $unknownAccount = $this->postJson('/api/v1/auth/login', [
+            'identifier' => '+243999999999', 'password' => 'not-the-password',
+        ]);
+
+        // Identical status and body, so the endpoint cannot be used to find out
+        // which phone numbers have accounts.
+        $wrongPassword->assertStatus(401)->assertJsonPath('error.code', 'UNAUTHENTICATED');
+        $unknownAccount->assertStatus(401)->assertJsonPath('error.code', 'UNAUTHENTICATED');
+        $this->assertSame($wrongPassword->json('error.message'), $unknownAccount->json('error.message'));
+    }
+
+    #[Test]
+    public function a_suspended_account_cannot_sign_in(): void
+    {
+        User::factory()->driver()->suspended('Failed KYC review')->create(['phone' => '+243900000003']);
+
+        $this->postJson('/api/v1/auth/login', [
+            'identifier' => '+243900000003', 'password' => 'password',
+        ])->assertStatus(401)->assertJsonPath('error.code', 'ACCOUNT_SUSPENDED');
+    }
+
+    #[Test]
+    public function suspension_revokes_a_token_that_is_already_in_use(): void
+    {
+        $user = User::factory()->driver()->create();
+        $token = $user->createToken('pixel-7')->plainTextToken;
+
+        $this->withToken($token)->getJson('/api/v1/auth/me')->assertOk();
+
+        // Suspended mid-shift. The credential in the driver's hand must stop
+        // working on the next request, not at the end of the day.
+        $user->suspend('Suspended during an active session');
+        $this->forgetAuthenticatedUser();
+
+        $this->withToken($token)->getJson('/api/v1/auth/me')
+            ->assertStatus(401)
+            ->assertJsonPath('error.code', 'UNAUTHENTICATED');
+    }
+
+    #[Test]
+    public function logging_out_invalidates_the_token(): void
+    {
+        $user = User::factory()->driver()->create();
+        $token = $user->createToken('pixel-7')->plainTextToken;
+
+        $this->withToken($token)->postJson('/api/v1/auth/logout')->assertNoContent();
+        $this->forgetAuthenticatedUser();
+
+        $this->withToken($token)->getJson('/api/v1/auth/me')->assertStatus(401);
+
+        $this->assertSame(0, $user->tokens()->count());
+    }
+
+    #[Test]
+    public function an_unauthenticated_request_is_refused_in_the_standard_envelope(): void
+    {
+        $this->getJson('/api/v1/auth/me')
+            ->assertStatus(401)
+            ->assertJsonStructure(['error' => ['code', 'message', 'details', 'request_id']]);
+    }
+
+    #[Test]
+    public function login_is_rate_limited(): void
+    {
+        User::factory()->driver()->create(['phone' => '+243900000004']);
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->postJson('/api/v1/auth/login', [
+                'identifier' => '+243900000004', 'password' => 'wrong',
+            ])->assertStatus(401);
+        }
+
+        $this->postJson('/api/v1/auth/login', [
+            'identifier' => '+243900000004', 'password' => 'wrong',
+        ])->assertStatus(429)->assertJsonPath('error.code', 'RATE_LIMITED');
+    }
+
+    #[Test]
+    public function signing_in_and_out_is_audited(): void
+    {
+        $user = User::factory()->driver()->create(['phone' => '+243900000005']);
+
+        $token = $this->postJson('/api/v1/auth/login', [
+            'identifier' => '+243900000005', 'password' => 'password', 'device_name' => 'pixel-7',
+        ])->json('data.token');
+
+        $this->withToken($token)->postJson('/api/v1/auth/logout')->assertNoContent();
+
+        $this->assertSame(1, AuditLog::where('action', 'auth.login')->where('actor_id', $user->id)->count());
+        $this->assertSame(1, AuditLog::where('action', 'auth.logout')->where('actor_id', $user->id)->count());
+    }
+
+    #[Test]
+    public function the_audit_trail_cannot_be_rewritten(): void
+    {
+        $user = User::factory()->admin()->create();
+        $log = AuditLog::create(['actor_id' => $user->id, 'action' => 'test.action']);
+
+        $this->expectException(\LogicException::class);
+        $log->update(['action' => 'something.else']);
+    }
+
+    #[Test]
+    public function validation_failures_use_the_standard_envelope(): void
+    {
+        $this->postJson('/api/v1/auth/login', ['identifier' => ''])
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'VALIDATION_FAILED')
+            ->assertJsonStructure(['error' => ['details' => ['identifier', 'password']]]);
+    }
+
+    #[Test]
+    public function an_unauthenticated_request_is_a_401_even_without_an_accept_header(): void
+    {
+        /*
+         * Laravel's default sends a guest to the `login` route, which an
+         * API-only application does not have - so the request died with
+         * RouteNotFoundException and left as a 500 saying "Something went
+         * wrong" instead of a 401 saying "sign in".
+         *
+         * It only showed when the caller omitted `Accept: application/json`,
+         * which is exactly what a browser address bar, a webhook and a
+         * misconfigured client all do.
+         */
+        $response = $this->call('GET', '/api/v1/customer/me');
+
+        $response->assertStatus(401);
+        $this->assertSame('UNAUTHENTICATED', $response->json('error.code'));
+    }
+
+    #[Test]
+    public function every_protected_surface_refuses_a_guest_the_same_way(): void
+    {
+        $this->seedRoles();
+
+        foreach ([
+            '/api/v1/customer/me',
+            '/api/v1/driver/profile',
+            '/api/v1/owner/restaurants',
+            '/api/v1/admin/dashboard',
+        ] as $path) {
+            $response = $this->call('GET', $path);
+
+            $this->assertSame(401, $response->getStatusCode(), $path);
+            $this->assertSame('UNAUTHENTICATED', $response->json('error.code'), $path);
+        }
+    }
+}

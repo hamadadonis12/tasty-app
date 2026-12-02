@@ -1,0 +1,318 @@
+import 'package:design_tokens/design_tokens.dart';
+import 'package:flutter/material.dart';
+
+import '../../state/cart_controller.dart';
+import '../../l10n/tr.dart';
+
+/// `notifications_updates` — live log of every notification the user has
+/// received, grouped by date (Today / This Week / Earlier).
+///
+/// Reads from [CartController.notifications]. There is no notifications
+/// API, and nothing is seeded, so for a real customer this is normally empty
+/// - and says so - while their order's progress lives on the Orders tab.
+class NotificationsScreen extends StatefulWidget {
+  const NotificationsScreen({super.key});
+
+  @override
+  State<NotificationsScreen> createState() => _NotificationsScreenState();
+}
+
+class _NotificationsScreenState extends State<NotificationsScreen> {
+  final Set<String> _readIds = <String>{};
+
+  void _markAllRead(List<String> ids) {
+    setState(() => _readIds.addAll(ids));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(tr('All notifications marked as read')),
+        behavior: SnackBarBehavior.floating,
+        duration: Duration(seconds: 2),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return Scaffold(
+      backgroundColor: scheme.surface,
+      appBar: AppBar(
+        leading: const BackButton(),
+        title: Text(
+          tr('Notifications'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        actions: [
+          ListenableBuilder(
+            listenable: CartController.instance,
+            builder: (ctx, _) {
+              if (CartController.instance.notifications.isEmpty) {
+                return const SizedBox.shrink();
+              }
+              void markAll() => _markAllRead(
+                CartController.instance.notifications.map((e) => e.id).toList(),
+              );
+              // At large text scales the back button, title and a text action
+              // cannot share a 320px bar. Collapse the action to its icon —
+              // still reachable, still labelled for screen readers.
+              final compact = MediaQuery.textScalerOf(context).scale(14) > 21;
+              if (compact) {
+                return IconButton(
+                  onPressed: markAll,
+                  icon: const Icon(Icons.done_all),
+                  tooltip: tr('Mark all read'),
+                );
+              }
+              return TextButton(
+                onPressed: markAll,
+                child: Text(
+                  tr('Mark all read'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.labelMedium,
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+      body: ListenableBuilder(
+        listenable: CartController.instance,
+        builder: (context, _) {
+          final all = CartController.instance.notifications;
+          if (all.isEmpty) {
+            return ListView(
+              padding: const EdgeInsets.all(TastySpacing.marginPage),
+              children: [
+                _EmptyNote(
+                  key: const Key('notifications-empty'),
+                  text: tr('No notifications yet.\nYour order updates are on the Orders tab.'),
+                ),
+              ],
+            );
+          }
+          final now = DateTime.now();
+          DateTime startOfDay(DateTime d) => DateTime(d.year, d.month, d.day);
+          final today = startOfDay(now);
+          final weekAgo = today.subtract(const Duration(days: 7));
+
+          final todayItems = <NotificationEvent>[];
+          final weekItems = <NotificationEvent>[];
+          final earlierItems = <NotificationEvent>[];
+
+          for (final n in all) {
+            final ts = startOfDay(n.timestamp);
+            if (n.isOrderEvent || !ts.isBefore(today)) {
+              todayItems.add(n);
+            } else if (!ts.isBefore(weekAgo)) {
+              weekItems.add(n);
+            } else {
+              earlierItems.add(n);
+            }
+          }
+
+          // Sort newest first within each group.
+          int byNewest(NotificationEvent a, NotificationEvent b) =>
+              b.timestamp.compareTo(a.timestamp);
+          todayItems.sort(byNewest);
+          weekItems.sort(byNewest);
+          earlierItems.sort(byNewest);
+
+          return ListView(
+            padding: const EdgeInsets.symmetric(
+              horizontal: TastySpacing.marginPage,
+            ),
+            children: [
+              _SectionLabel('TODAY'),
+              if (todayItems.isEmpty)
+                _EmptyNote(text: tr('No new notifications today.'))
+              else
+                for (final n in todayItems)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: _Item(
+                      event: n,
+                      unread: !_readIds.contains(n.id),
+                      onTap: () => setState(() => _readIds.add(n.id)),
+                    ),
+                  ),
+              if (weekItems.isNotEmpty) ...[
+                _SectionLabel(tr('THIS WEEK')),
+                for (final n in weekItems)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: _Item(
+                      event: n,
+                      unread: !_readIds.contains(n.id),
+                      onTap: () => setState(() => _readIds.add(n.id)),
+                    ),
+                  ),
+              ],
+              if (earlierItems.isNotEmpty) ...[
+                _SectionLabel('EARLIER'),
+                for (final n in earlierItems)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: _Item(
+                      event: n,
+                      unread: !_readIds.contains(n.id),
+                      onTap: () => setState(() => _readIds.add(n.id)),
+                    ),
+                  ),
+              ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.label);
+  final String label;
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        0,
+        TastySpacing.stackMd,
+        0,
+        TastySpacing.stackSm,
+      ),
+      child: Text(
+        label,
+        style: text.labelSmall?.copyWith(
+          color: scheme.onSurfaceVariant,
+          letterSpacing: 1.4,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyNote extends StatelessWidget {
+  const _EmptyNote({super.key, required this.text});
+  final String text;
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context).textTheme;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLowest,
+        borderRadius: TastyRadii.xlRadius,
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.notifications_none, color: scheme.onSurfaceVariant),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              text,
+              style: theme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Item extends StatelessWidget {
+  const _Item({required this.event, required this.unread, required this.onTap});
+  final NotificationEvent event;
+  final bool unread;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    // Not const, and cannot be: the code point and the font family are
+    // whatever the event carried. The analyzer suggests a constant because it
+    // sees only the shape of the call.
+    // ignore: non_const_argument_for_const_parameter
+    final icon = IconData(event.iconCodePoint, fontFamily: event.iconFontFamily);
+    final isOrder = event.isOrderEvent;
+    return Container(
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLowest,
+        borderRadius: TastyRadii.xlRadius,
+        boxShadow: TastyShadows.ambient,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: TastyRadii.xlRadius,
+        child: InkWell(
+          borderRadius: TastyRadii.xlRadius,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  backgroundColor: isOrder
+                      ? scheme.primaryContainer
+                      : scheme.surfaceContainerHigh,
+                  child: Icon(
+                    icon,
+                    color: isOrder
+                        ? scheme.onPrimaryContainer
+                        : scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(event.title, style: text.titleSmall),
+                      const SizedBox(height: 2),
+                      Text(event.subtitle, style: text.bodySmall),
+                      const SizedBox(height: 2),
+                      Text(
+                        _formatRelativeTime(event.timestamp),
+                        style: text.labelSmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (unread)
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: scheme.primary,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  static String _formatRelativeTime(DateTime ts) {
+    final diff = DateTime.now().difference(ts);
+    if (diff.inSeconds < 60) return tr('Just now');
+    if (diff.inMinutes < 60) return tr('{inMinutes} min ago', {'inMinutes': diff.inMinutes});
+    if (diff.inHours < 24) return tr('{inHours} h ago', {'inHours': diff.inHours});
+    if (diff.inDays < 7) return tr('{inDays} d ago', {'inDays': diff.inDays});
+    final weeks = (diff.inDays / 7).floor();
+    if (weeks < 4) return tr('{weeks}w ago', {'weeks': weeks});
+    return tr('{floor}mo ago', {'floor': (diff.inDays / 30).floor()});
+  }
+}

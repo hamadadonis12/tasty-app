@@ -1,0 +1,127 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Api\Realtime;
+
+use App\Application\Realtime\EventBus;
+use App\Domain\Providers\RealtimeTransport;
+use App\Infrastructure\Realtime\RealtimeBroadcast;
+use App\Infrastructure\Realtime\ReverbRealtimeTransport;
+use App\Models\Branch;
+use App\Models\Driver;
+use App\Models\Restaurant;
+use App\Models\RestaurantUser;
+use App\Models\User;
+use Illuminate\Broadcasting\PrivateChannel;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
+
+/**
+ * Row 20: the realtime push now reaches WebSocket clients, and only the ones
+ * entitled to hear it.
+ *
+ * Verified separately against a running Reverb server with a real WebSocket
+ * client: an owner's write arrived on the subscribed branch channel 63 ms
+ * later, and a driver asking for the same channel was refused with 403.
+ */
+final class WebSocketChannelTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Branch $branch;
+
+    private User $owner;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seedRoles();
+
+        config([
+            'realtime.transport' => 'reverb',
+            'broadcasting.default' => 'reverb',
+            'broadcasting.connections.reverb.key' => 'test-key',
+            'broadcasting.connections.reverb.secret' => 'test-secret',
+            'broadcasting.connections.reverb.app_id' => 'test-app',
+        ]);
+
+        // Channel rules attach to whichever broadcaster is the default when
+        // they are registered, which in the test environment was the null
+        // one. A deployment sets BROADCAST_CONNECTION before boot.
+        require base_path('routes/channels.php');
+
+        $restaurant = Restaurant::factory()->create();
+        $this->branch = Branch::factory()->create(['restaurant_id' => $restaurant->id]);
+        $this->owner = User::factory()->owner()->create();
+        RestaurantUser::create(['restaurant_id' => $restaurant->id, 'user_id' => $this->owner->id, 'role' => 'owner']);
+    }
+
+    private function authorise(User $user, string $channel): TestResponse
+    {
+        return $this->actingAs($user)->postJson('/api/v1/broadcasting/auth', [
+            'socket_id' => '1234.5678',
+            'channel_name' => $channel,
+        ]);
+    }
+
+    #[Test]
+    public function an_owner_may_join_their_own_branch_channel(): void
+    {
+        $this->authorise($this->owner, "private-branch.{$this->branch->id}")
+            ->assertOk()
+            ->assertJsonStructure(['auth']);
+    }
+
+    #[Test]
+    public function nobody_else_may_join_it(): void
+    {
+        $channel = "private-branch.{$this->branch->id}";
+
+        $this->authorise(Driver::factory()->create()->user, $channel)->assertStatus(403);
+        $this->authorise(User::factory()->owner()->create(), $channel)->assertStatus(403);
+    }
+
+    #[Test]
+    public function a_driver_may_join_their_own_channel_and_not_anothers(): void
+    {
+        $mine = Driver::factory()->create();
+        $theirs = Driver::factory()->create();
+
+        $this->authorise($mine->user, "private-driver.{$mine->id}")->assertOk();
+        $this->authorise($mine->user, "private-driver.{$theirs->id}")->assertStatus(403);
+    }
+
+    #[Test]
+    public function the_feed_names_the_channels_a_client_may_join(): void
+    {
+        $channels = $this->actingAs($this->owner)->getJson('/api/v1/events')->json('data.channels');
+
+        $this->assertContains("private-branch.{$this->branch->id}", $channels);
+        $this->assertContains("private-user.{$this->owner->id}", $channels);
+    }
+
+    #[Test]
+    public function an_event_is_broadcast_privately_to_its_audience(): void
+    {
+        Event::fake([RealtimeBroadcast::class]);
+        $this->app->forgetInstance(RealtimeTransport::class);
+        $this->app->forgetInstance(EventBus::class);
+
+        $this->assertInstanceOf(ReverbRealtimeTransport::class, app(RealtimeTransport::class));
+
+        app(EventBus::class)->publish('order.changed', ['reference' => 'TL-X'], [['branch', $this->branch->id]]);
+
+        Event::assertDispatched(RealtimeBroadcast::class, function (RealtimeBroadcast $event): bool {
+            $channel = $event->broadcastOn();
+
+            return $channel instanceof PrivateChannel
+                && $channel->name === "private-branch.{$this->branch->id}"
+                && $event->broadcastAs() === 'order.changed'
+                && $event->broadcastWith()['reference'] === 'TL-X';
+        });
+    }
+}

@@ -1,0 +1,176 @@
+import Link from "next/link";
+
+import { Card, Empty, Pill, Table } from "@/components/ui";
+import { LoadFailure } from "@/components/load-failure";
+import { ApiError, ago, api, apiPage } from "@/lib/api";
+import type { DriverLocation, DriverRow, KycStatus } from "@/lib/types";
+import { getT } from "@/lib/i18n/server";
+
+export const dynamic = "force-dynamic";
+
+const KYC_FILTERS: (KycStatus | "all")[] = ["all", "pending", "approved", "rejected", "suspended"];
+
+function kycTone(status: KycStatus) {
+  if (status === "approved") return "good" as const;
+  if (status === "pending") return "warn" as const;
+  return "bad" as const;
+}
+
+export default async function DriversPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ kyc_status?: string; availability?: string }>;
+}) {
+  const t = await getT();
+  const filters = await searchParams;
+
+  const query = new URLSearchParams({ per_page: "50" });
+  if (filters.kyc_status && filters.kyc_status !== "all") {
+    query.set("kyc_status", filters.kyc_status);
+  }
+  if (filters.availability) query.set("availability", filters.availability);
+
+  let drivers: DriverRow[];
+
+  try {
+    drivers = (await apiPage<DriverRow>(`/admin/drivers?${query}`)).items;
+  } catch (error) {
+    return (
+      <LoadFailure
+        what={t("src_drivers_page.drivers")}
+        detail={error instanceof ApiError ? error.message : t("src_page.unknown_error")}
+      />
+    );
+  }
+
+  // A separate call, and a separate failure: the roster is still worth showing
+  // when the live positions are not available.
+  let positions: DriverLocation[] | null = null;
+  try {
+    positions = await api<DriverLocation[]>("/admin/drivers/live-locations");
+  } catch {
+    positions = null;
+  }
+
+  return (
+    <>
+      <h1 className="text-xl font-semibold">{t("src_layout.drivers")}</h1>
+
+      <Card>
+        <div className="flex flex-wrap gap-2 text-sm">
+          {KYC_FILTERS.map((status) => {
+            const active = (filters.kyc_status ?? "all") === status;
+            return (
+              <Link
+                key={status}
+                href={status === "all" ? "/drivers" : `/drivers?kyc_status=${status}`}
+                className={`rounded-full px-3 py-1 ${active ? "bg-ink text-white" : "bg-black/5"}`}
+              >
+                {status}
+              </Link>
+            );
+          })}
+        </div>
+      </Card>
+
+      <Card title={t("src_drivers_page.roster")}>
+        {drivers.length === 0 ? (
+          <Empty title={t("src_drivers_page.no_drivers_match_this_filter")} />
+        ) : (
+          <Table
+            head={
+              <tr>
+                <th className="py-2 pr-3">{t("src_drivers_page.driver")}</th>
+                <th className="py-2 pr-3">{t("src_drivers_page.kyc")}</th>
+                <th className="py-2 pr-3">{t("src_drivers_page.availability")}</th>
+                <th className="py-2 pr-3">{t("src_drivers_page.last_position")}</th>
+                <th className="py-2 pr-3">{t("src_drivers_page.vehicle")}</th>
+              </tr>
+            }
+          >
+            {drivers.map((driver) => (
+              <tr key={driver.id} className="align-top">
+                <td className="py-2 pr-3 font-medium">
+                  <Link href={`/drivers/${driver.id}`} className="underline">
+                    {driver.name}
+                  </Link>
+                  <span className="block text-xs text-black/50">{driver.phone ?? "—"}</span>
+                </td>
+                <td className="py-2 pr-3">
+                  <Pill tone={kycTone(driver.kyc_status)}>{driver.kyc_status}</Pill>
+                </td>
+                <td className="py-2 pr-3">
+                  {driver.is_online ? t("src_page.online") : t("src_page.offline")}
+                  {driver.suspended && (
+                    <span className="block text-xs text-red-800">{t("src_page.suspended")}</span>
+                  )}
+                </td>
+                <td className="py-2 pr-3 text-black/60">
+                  {driver.location?.recorded_at ? ago(driver.location.recorded_at) : "never"}
+                  {driver.location && !driver.location.is_fresh && (
+                    <span className="block text-xs text-amber-800">
+                      {t("src_drivers_page.too_old_for_dispatch")}
+                    </span>
+                  )}
+                </td>
+                <td className="py-2 pr-3 text-black/60">
+                  {driver.vehicle?.type ?? "—"}
+                  {driver.vehicle?.plate && (
+                    <span className="block text-xs">{driver.vehicle.plate}</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </Table>
+        )}
+      </Card>
+
+      <Card title={t("src_drivers_page.live_positions")}>
+        {positions === null ? (
+          <p className="text-sm text-black/60">
+            {t("src_drivers_page.live_positions_could_not_be_loaded_the_r")}
+          </p>
+        ) : positions.length === 0 ? (
+          <Empty
+            title={t("src_drivers_page.nobody_is_reporting_a_position")}
+            detail={t("src_drivers_page.dispatch_searches_by_position_so_it_will")}
+          />
+        ) : (
+          <>
+            <Table
+              head={
+                <tr>
+                  <th className="py-2 pr-3">{t("src_drivers_page.driver")}</th>
+                  <th className="py-2 pr-3">{t("src_drivers_page.coordinates")}</th>
+                  <th className="py-2 pr-3">{t("src_drivers_page.accuracy")}</th>
+                  <th className="py-2 pr-3">{t("src_drivers_page.age")}</th>
+                </tr>
+              }
+            >
+              {positions.map((position) => (
+                <tr key={position.driver_id}>
+                  <td className="py-2 pr-3 font-medium">{position.name}</td>
+                  <td className="py-2 pr-3 tabular-nums">
+                    {position.location
+                      ? `${position.location.lat.toFixed(4)}, ${position.location.lng.toFixed(4)}`
+                      : "—"}
+                  </td>
+                  <td className="py-2 pr-3 text-black/60">
+                    {position.location?.accuracy_m ? `${position.location.accuracy_m} m` : "—"}
+                  </td>
+                  <td className="py-2 pr-3 text-black/60">
+                    {position.location ? ago(position.location.recorded_at) : "—"}
+                  </td>
+                </tr>
+              ))}
+            </Table>
+
+            <p className="mt-3 text-xs text-black/50">
+              {t("src_drivers_page.coordinates_not_a_map_drawing_these_on_a")}
+            </p>
+          </>
+        )}
+      </Card>
+    </>
+  );
+}

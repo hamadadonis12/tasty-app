@@ -1,0 +1,175 @@
+import 'package:design_tokens/design_tokens.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+
+import 'account_profile_screen.dart';
+import 'immersive_home_screen.dart';
+import '../../domain/models/order_models.dart';
+import '../../features/session/customer_services.dart';
+import '../../features/tracking/live_tracking_screen.dart';
+import '../../features/orders/order_history_screen.dart';
+import 'smart_search_screen.dart';
+import '../../l10n/tr.dart';
+
+/// Four-tab production shell that owns the bottom nav.
+///
+/// Wraps the existing tab-content screens in an [IndexedStack] so each tab
+/// preserves its scroll position and state when the user switches away
+/// and back. When an order is in progress, a slim active-order bar sits
+/// above the bottom nav so customers can jump back to the tracker from
+/// any tab (PRD FR-C-011).
+class HomeShell extends StatefulWidget {
+  const HomeShell({super.key, this.initialIndex = 0});
+
+  /// Which tab to open on. Lets a deep link (e.g. the lock-screen order
+  /// notification) land the customer straight on Orders.
+  final int initialIndex;
+
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> {
+  late int _index = widget.initialIndex.clamp(0, _tabs.length - 1);
+
+  static const _tabs = <Widget>[
+    ImmersiveHomeScreen(hideBottomNav: true),
+    SmartSearchScreen(),
+    CustomerOrderHistoryScreen(),
+    AccountProfileScreen(),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      // Let tab content scroll behind the translucent nav so the frosted
+      // glass has live content to blur (iOS "Liquid Glass" behaviour).
+      extendBody: true,
+      body: IndexedStack(index: _index, children: _tabs),
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Slim active-order bar floats just above the glass tab bar.
+          //
+          // Driven by the backend's active order, not by a locally simulated
+          // one: if the server says nothing is on its way, nothing is.
+          ListenableBuilder(
+            listenable: CustomerServices.instance.session,
+            builder: (context, _) {
+              final order = CustomerServices.instance.session.activeOrder;
+              if (order == null) return const SizedBox.shrink();
+              return _ActiveOrderBar(
+                order: order,
+                onTap: () {
+                  HapticFeedback.mediumImpact();
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const LiveTrackingScreen(),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+          // iOS 26 Liquid Glass bottom navigation — real shader-based glass
+          // that blurs and refracts the content scrolling behind it.
+          GlassTabBar.bottom(
+            selectedIndex: _index,
+            onTabSelected: (i) {
+              HapticFeedback.selectionClick();
+              setState(() => _index = i);
+            },
+            tabs: [
+              GlassTab(
+                icon: Icon(Icons.home_outlined),
+                activeIcon: Icon(Icons.home),
+                label: tr('Home'),
+              ),
+              GlassTab(
+                icon: Icon(Icons.explore_outlined),
+                activeIcon: Icon(Icons.explore),
+                label: tr('Discover'),
+              ),
+              GlassTab(
+                icon: Icon(Icons.receipt_long_outlined),
+                activeIcon: Icon(Icons.receipt_long),
+                label: tr('Orders'),
+              ),
+              GlassTab(
+                icon: Icon(Icons.person_outline),
+                activeIcon: Icon(Icons.person),
+                label: tr('Profile'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ActiveOrderBar extends StatelessWidget {
+  const _ActiveOrderBar({required this.order, required this.onTap});
+
+  /// The backend's order. Nothing here is computed on the device - no stage
+  /// advanced by a timer, no driver name, and no handover code, which is a
+  /// credential and belongs on the tracking screen behind its own request.
+  final CustomerOrder order;
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+
+    final label = switch (order.status) {
+      'placed' => 'Sent to ${order.restaurant ?? 'the restaurant'}',
+      'accepted' || 'preparing' => tr('Your order is being prepared'),
+      'ready' => tr('Ready, waiting for a driver'),
+      'dispatched' => tr('A driver is collecting your order'),
+      'picked_up' => tr('On the way to you'),
+      _ => tr('Tap to follow your order'),
+    };
+
+    final icon = switch (order.status) {
+      'accepted' || 'preparing' => Icons.restaurant_menu,
+      'dispatched' || 'picked_up' => Icons.pedal_bike,
+      _ => Icons.receipt_long,
+    };
+
+    return Material(
+      color: scheme.primaryContainer,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: TastySpacing.marginPage,
+            vertical: 10,
+          ),
+          child: Row(
+            children: [
+              Icon(icon, size: 18, color: scheme.onPrimaryContainer),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.labelLarge?.copyWith(color: scheme.onPrimaryContainer),
+                ),
+              ),
+              Text(
+                order.reference,
+                style: text.labelSmall?.copyWith(color: scheme.onPrimaryContainer),
+              ),
+              const SizedBox(width: 6),
+              Icon(Icons.chevron_right, size: 18, color: scheme.onPrimaryContainer),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
