@@ -6,6 +6,7 @@ namespace App\Console\Commands;
 
 use App\Application\Devices\PushResultHandler;
 use App\Infrastructure\Kafka\KafkaConsumer;
+use App\Support\Tracing\Trace;
 use Illuminate\Console\Command;
 use Throwable;
 
@@ -52,7 +53,11 @@ final class ConsumePushResults extends Command
 
         $consumer->consume(
             $topic,
-            function (string $key, string $value) use ($handler): void {
+            function (string $key, string $value, array $headers = []) use ($handler): void {
+                // Log lines about this result carry the id of the API request
+                // that sent the notification (audit G-73).
+                Trace::fromHeaders($headers);
+
                 try {
                     $result = json_decode($value, true, 8, JSON_THROW_ON_ERROR);
                 } catch (Throwable) {
@@ -64,6 +69,8 @@ final class ConsumePushResults extends Command
                 if (is_array($result)) {
                     $handler->handle($result);
                 }
+
+                Trace::end();
             },
             $maxTime > 0 ? fn (): bool => time() - $started >= $maxTime : null,
         );

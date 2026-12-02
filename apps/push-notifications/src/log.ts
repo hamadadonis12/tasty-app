@@ -12,3 +12,13 @@ export const jsonLogger = (write: (line: string) => void = (l) => process.stdout
 };
 
 export const silentLogger: Logger = { info() {}, warn() {}, error() {} };
+
+/** Every line from the returned logger also carries the given fields. */
+export const withContext = (log: Logger, context: Record<string, unknown>): Logger => {
+  const fields = Object.fromEntries(Object.entries(context).filter(([, v]) => v !== undefined));
+  return {
+    info: (message, extra = {}) => log.info(message, { ...fields, ...extra }),
+    warn: (message, extra = {}) => log.warn(message, { ...fields, ...extra }),
+    error: (message, extra = {}) => log.error(message, { ...fields, ...extra }),
+  };
+};
