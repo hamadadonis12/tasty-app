@@ -113,7 +113,9 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
   }
 
   void _fail(ApiFailure failure, {String? field}) {
-    setState(() => _error = failure.firstErrorFor(field ?? '') ?? failure.message);
+    setState(
+      () => _error = failure.firstErrorFor(field ?? '') ?? failure.firstFieldError ?? failure.message,
+    );
   }
 
   // --- Steps ------------------------------------------------------------------
@@ -158,9 +160,23 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
 
         result.fold(
           (_) => Navigator.of(context).pop(true),
-          // The code stays on screen: a mistyped digit should be correctable,
-          // not retyped from scratch.
-          (failure) => _fail(failure, field: 'code'),
+          (failure) {
+            // The code was right and the number has no account yet: the API
+            // only says so here, after the code (audit CA-07). Registration,
+            // not a dead end.
+            if (failure.hint == 'no_account') {
+              setState(() {
+                _error = null;
+                _code.clear();
+                _step = _Step.signUpDetails;
+              });
+              return;
+            }
+
+            // The code stays on screen: a mistyped digit should be
+            // correctable, not retyped from scratch.
+            _fail(failure, field: 'code');
+          },
         );
       });
 
@@ -239,7 +255,20 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
 
             Navigator.of(context).pop(true);
           },
-          (failure) => _fail(failure, field: 'code'),
+          (failure) {
+            // The number already has an account; the API says so only now,
+            // to whoever holds the phone (audit G-143). Sign in instead.
+            if (failure.hint == 'use_login') {
+              setState(() {
+                _error = failure.firstFieldError ?? failure.message;
+                _code.clear();
+                _step = _Step.signInPhone;
+              });
+              return;
+            }
+
+            _fail(failure, field: 'code');
+          },
         );
       });
 

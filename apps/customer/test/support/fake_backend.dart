@@ -307,6 +307,12 @@ class FakeAuthRepository implements AuthRepository {
   }) async {
     backend.calls.add('verifyLoginCode');
 
+    final failure = backend.nextFailure;
+    if (failure != null) {
+      backend.nextFailure = null;
+      return Failure(failure);
+    }
+
     if (code != backend.otp) {
       return const Failure(
         ApiFailure(
@@ -667,6 +673,42 @@ class FakeOrderingRepository implements OrderingRepository {
       Paged(items: List.of(backend.orders.reversed), page: page, perPage: perPage,
           total: backend.orders.length),
     );
+  }
+
+  @override
+  Future<Result<CustomerOrder>> cancelOrder(String orderId, {required String idempotencyKey}) async {
+    backend.calls.add('cancelOrder');
+
+    final failure = backend.nextFailure;
+    if (failure != null) {
+      backend.nextFailure = null;
+      return Failure(failure);
+    }
+
+    final index = backend.orders.indexWhere((o) => o.id == orderId);
+    if (index < 0) {
+      return const Failure(ApiFailure(code: ApiErrorCode.notFound, message: 'Not found.'));
+    }
+
+    final old = backend.orders[index];
+    final cancelled = CustomerOrder(
+      id: old.id,
+      reference: old.reference,
+      status: 'cancelled',
+      isActive: false,
+      totalCentimes: old.totalCentimes,
+      itemCount: old.itemCount,
+      restaurant: old.restaurant,
+      branch: old.branch,
+      placedAt: old.placedAt,
+      items: old.items,
+      totals: old.totals,
+      address: old.address,
+      cancellationReason: 'You cancelled this order.',
+    );
+    backend.orders[index] = cancelled;
+
+    return Success(cancelled);
   }
 
   @override

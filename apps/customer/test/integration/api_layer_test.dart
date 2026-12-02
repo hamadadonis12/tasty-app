@@ -173,6 +173,35 @@ void main() {
       expect(sent, isEmpty);
     });
 
+    test('a token the server no longer accepts is removed at launch (audit CA-37)', () async {
+      final tokens = InMemoryTokenStore('dead-token');
+      final repo = ApiAuthRepository(
+        client: clientWith(
+          respond(401, {
+            'error': {'code': 'UNAUTHENTICATED', 'message': 'Sign in again.', 'details': {}},
+          }),
+          tokens: tokens,
+        ),
+        tokens: tokens,
+      );
+
+      await repo.restore();
+
+      expect(await tokens.read(), isNull);
+    });
+
+    test('no signal at launch keeps the token (audit CA-05)', () async {
+      final tokens = InMemoryTokenStore('good-token');
+      final repo = ApiAuthRepository(
+        client: clientWith(MockClient((_) => throw const SocketishException()), tokens: tokens),
+        tokens: tokens,
+      );
+
+      await repo.restore();
+
+      expect(await tokens.read(), 'good-token');
+    });
+
     test('logging out clears the token even when the request fails', () async {
       final tokens = InMemoryTokenStore('secret-token');
       final repo = ApiAuthRepository(

@@ -10,6 +10,7 @@ use App\Domain\Accounts\Role;
 use App\Domain\Shared\ErrorCode;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
+use App\Models\Driver;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -140,6 +141,18 @@ final class LoginController extends Controller
         $user = $request->user();
 
         $user?->currentAccessToken()?->delete();
+
+        /*
+         * A driver who signs out is not available for work (audit NF-110).
+         * They used to stay "online" on the server, so dispatch kept
+         * offering them orders nobody would see. Only when this was their
+         * last live session - a second phone may still be working.
+         */
+        if ($user !== null && $user->tokens()->count() === 0) {
+            Driver::where('user_id', $user->id)
+                ->where('availability', 'online')
+                ->update(['availability' => 'offline', 'idle_since' => null]);
+        }
 
         if ($request->hasSession()) {
             auth('web')->logout();

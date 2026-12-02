@@ -116,6 +116,18 @@ final class DriverEndpointTest extends TestCase
     }
 
     #[Test]
+    public function signing_out_takes_the_driver_off_the_road(): void
+    {
+        $token = $this->driver->user->createToken('pixel-7')->plainTextToken;
+        $this->assertTrue($this->driver->fresh()->isOnline());
+
+        $this->withToken($token)->postJson('/api/v1/auth/logout')->assertNoContent();
+
+        // Audit NF-110: not left "online" for dispatch to keep offering.
+        $this->assertFalse($this->driver->fresh()->isOnline());
+    }
+
+    #[Test]
     public function logging_out_revokes_the_token_for_the_driver_api(): void
     {
         $token = $this->driver->user->createToken('pixel-7')->plainTextToken;

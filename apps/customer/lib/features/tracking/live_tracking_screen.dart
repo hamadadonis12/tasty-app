@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../../domain/models/order_models.dart';
 import '../../domain/repositories/customer_repositories.dart';
 import '../auth/sign_in_invitation.dart';
+import '../checkout/idempotency_key.dart';
 import '../session/customer_services.dart';
 import 'customer_map.dart';
 import 'tracking_controller.dart';
@@ -55,6 +56,11 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
   HandoverCode? _handover;
   HandoverAvailability? _handoverState;
   bool _issuing = false;
+
+  /// One key per cancel intention, kept for a retry (audit CA-11).
+  String? _cancelKey;
+  bool _cancelling = false;
+  String? _cancelError;
 
   @override
   void initState() {
@@ -184,6 +190,12 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
           ],
           if (!_tracking.isFinished) ...[
             _handoverCard(context),
+            const SizedBox(height: TastySpacing.gutterCard),
+          ],
+          // Until the restaurant accepts, the customer can still change
+          // their mind (audit CA-11).
+          if (order.status == 'placed') ...[
+            _cancelCard(context, order),
             const SizedBox(height: TastySpacing.gutterCard),
           ],
           _receipt(context, order),
@@ -397,6 +409,76 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
         ],
       ),
     );
+  }
+
+  Widget _cancelCard(BuildContext context, CustomerOrder order) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        OutlinedButton(
+          key: const Key('tracking-cancel'),
+          onPressed: _cancelling ? null : () => _confirmCancel(context, order),
+          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+          child: Text(_cancelling ? tr('Cancelling…') : tr('Cancel order')),
+        ),
+        if (_cancelError != null) ...[
+          const SizedBox(height: TastySpacing.stackSm),
+          Text(
+            _cancelError!,
+            key: const Key('tracking-cancel-error'),
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Future<void> _confirmCancel(BuildContext context, CustomerOrder order) async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(tr('Cancel this order?')),
+        content: Text(tr('The restaurant has not started on it yet. Nothing is charged.')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(tr('Keep my order')),
+          ),
+          FilledButton(
+            key: const Key('tracking-cancel-confirm'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(tr('Cancel order')),
+          ),
+        ],
+      ),
+    );
+
+    if (sure != true || !mounted) return;
+
+    setState(() {
+      _cancelling = true;
+      _cancelError = null;
+    });
+
+    _cancelKey ??= newIdempotencyKey();
+    final result = await CustomerServices.instance.session.ordering
+        .cancelOrder(order.id, idempotencyKey: _cancelKey!);
+
+    if (!mounted) return;
+
+    await result.fold(
+      (_) async {
+        _cancelKey = null;
+        await _tracking.refresh();
+      },
+      (failure) async {
+        // The restaurant may have accepted it a moment ago; the backend's
+        // sentence says so.
+        _cancelError = failure.message;
+      },
+    );
+
+    if (mounted) setState(() => _cancelling = false);
   }
 
   Widget _handoverCard(BuildContext context) {

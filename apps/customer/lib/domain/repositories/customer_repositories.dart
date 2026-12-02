@@ -233,6 +233,9 @@ abstract class OrderingRepository {
   /// The one order still on its way, or null. Null is a normal answer.
   Future<Result<CustomerOrder?>> activeOrder();
 
+  /// Cancel an order the restaurant has not accepted yet (audit CA-11).
+  Future<Result<CustomerOrder>> cancelOrder(String orderId, {required String idempotencyKey});
+
   Future<Result<CustomerOrder>> order(String orderId);
 
   Future<Result<OrderTracking>> tracking(String orderId);

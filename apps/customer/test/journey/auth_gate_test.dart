@@ -1,3 +1,4 @@
+import 'package:customer/api/api_error.dart';
 import 'package:customer/features/auth/auth_gate.dart';
 import 'package:customer/features/auth/phone_number.dart';
 import 'package:customer/features/session/customer_session.dart';
@@ -125,6 +126,42 @@ void main() {
 
       expect(session.isAuthenticated, isTrue);
       expect(cartCount(), before);
+    });
+
+    testWidgets('a right code for a number with no account leads to registration',
+        (tester) async {
+      await reachTheCodeStep(tester);
+
+      // The real API says "no account" only after the code (audit CA-07).
+      backend.nextFailure = const ApiFailure(
+        code: ApiErrorCode.notFound,
+        message: 'There is no TastyLife account for this number yet.',
+        details: {'hint': 'no_account'},
+      );
+      await tester.enterText(find.byKey(const Key('auth-code')), backend.otp);
+      await tester.tap(find.byKey(const Key('auth-primary-signInCode')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('auth-first-name')), findsOneWidget);
+    });
+
+    testWidgets('the real reason for a refusal is shown, not "check the fields"',
+        (tester) async {
+      await reachTheCodeStep(tester);
+
+      // Audit CA-06: the message is on another field than the one in view.
+      backend.nextFailure = const ApiFailure(
+        code: ApiErrorCode.validationFailed,
+        message: 'Please check the highlighted fields.',
+        details: {
+          'phone': ['Too many attempts. Try again in 10 minutes.'],
+        },
+      );
+      await tester.enterText(find.byKey(const Key('auth-code')), backend.otp);
+      await tester.tap(find.byKey(const Key('auth-primary-signInCode')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Too many attempts. Try again in 10 minutes.'), findsOneWidget);
     });
 
     testWidgets('a successful sign-in returns true with the cart intact',

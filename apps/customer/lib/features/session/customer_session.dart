@@ -147,6 +147,19 @@ class CustomerSession extends ChangeNotifier {
 
     try {
       restored = await _auth.restore();
+
+      /*
+       * No signal at launch is not a signed-out customer (audit CA-05).
+       * A failure that could be the network is tried again a couple of times
+       * before giving up for this launch; the token is kept either way, so the
+       * next launch restores the session.
+       */
+      for (final wait in const [Duration(seconds: 1), Duration(seconds: 3)]) {
+        final failure = restored.failureOrNull;
+        if (failure == null || !failure.code.isRetryable) break;
+        await Future<void>.delayed(wait);
+        restored = await _auth.restore();
+      }
     } catch (_) {
       /*
        * Anything at all - secure storage unavailable, a platform channel that

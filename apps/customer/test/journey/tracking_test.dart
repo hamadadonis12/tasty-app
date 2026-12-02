@@ -44,6 +44,22 @@ void main() {
     teardownFakeBackend();
   });
 
+  group('cancelling before the restaurant accepts (audit CA-11)', () {
+    test('a placed order can be cancelled and is no longer followed', () async {
+      await tracking.start();
+      final order = tracking.order!;
+
+      final result = await session.ordering.cancelOrder(order.id, idempotencyKey: 'cancel-1');
+
+      expect(result.isSuccess, isTrue);
+      expect(result.valueOrNull!.status, 'cancelled');
+      expect(backend.calls, contains('cancelOrder'));
+
+      final active = await session.ordering.activeOrder();
+      expect(active.valueOrNull, isNull);
+    });
+  });
+
   group('starting', () {
     test('restores the active order from the backend, not from the device',
         () async {

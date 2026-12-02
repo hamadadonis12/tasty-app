@@ -580,4 +580,11 @@ const frenchStrings = <String, String>{
   '{restaurantName} logo': 'Logo de {restaurantName}',
   'Cart, empty': 'Panier, vide',
   'Cart': 'Panier',
+  // Cancelling before the restaurant accepts (audit CA-11).
+  'Cancel order': 'Annuler la commande',
+  'Cancelling…': 'Annulation…',
+  'Cancel this order?': 'Annuler cette commande ?',
+  'The restaurant has not started on it yet. Nothing is charged.':
+      'Le restaurant ne l\'a pas encore commencée. Rien n\'est débité.',
+  'Keep my order': 'Garder ma commande',
 };

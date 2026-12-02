@@ -169,6 +169,21 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
 
     if (!placed) {
       /*
+       * Only a lost answer is recovered (audit CA-04). A refusal that came
+       * back - "you already have an order on its way" among them - is shown
+       * as it is, with the cart kept: treating it as a lost response cleared
+       * the basket and presented the old order as the one just placed.
+       */
+      final failure = _checkout.failure;
+      if (failure != null && !failure.code.isRetryable) {
+        setState(() {
+          _placing = false;
+          _placeError = failure.message;
+        });
+        return;
+      }
+
+      /*
        * The answer never arrived, so we do not know whether it landed.
        *
        * Asking the backend for the active order is safer than offering to

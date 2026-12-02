@@ -130,7 +130,7 @@ final class CustomerOrderResource
 
         $tracking['delivery'] = [
             'stage' => $delivery->stage->value,
-            'stage_label' => $delivery->stage->label(),
+            'stage_label' => $delivery->stage->customerLabel(),
             'pickup_eta_at' => $delivery->pickup_eta_at?->toIso8601String(),
             'dropoff_eta_at' => $delivery->dropoff_eta_at?->toIso8601String(),
         ];

@@ -145,6 +145,19 @@ class ApiAuthRepository with _Envelope implements AuthRepository {
 
     final result = await _client.get('/customer/me');
 
+    /*
+     * A token the server no longer accepts is removed (audit CA-37). It used
+     * to stay in the Keychain and be sent with every request. A network
+     * failure keeps it: the session may be perfectly fine.
+     */
+    final failure = result.failureOrNull;
+    if (failure != null &&
+        (failure.code == ApiErrorCode.unauthenticated ||
+            failure.code == ApiErrorCode.sessionExpired ||
+            failure.code == ApiErrorCode.accountSuspended)) {
+      await _tokens.clear();
+    }
+
     return map(result, (data) {
       return RestoredSession(
         customer: CustomerProfile.fromJson((data['customer'] as Map).cast<String, dynamic>()),
@@ -353,6 +366,18 @@ class ApiOrderingRepository with _Envelope implements OrderingRepository {
         'page': page.toString(),
         'per_page': perPage.toString(),
       }),
+      CustomerOrder.fromJson,
+    );
+  }
+
+  @override
+  Future<Result<CustomerOrder>> cancelOrder(String orderId, {required String idempotencyKey}) async {
+    return map(
+      await _client.post(
+        '/customer/orders/$orderId/cancel',
+        idempotencyKey: idempotencyKey,
+        body: const <String, dynamic>{},
+      ),
       CustomerOrder.fromJson,
     );
   }

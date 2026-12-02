@@ -20,4 +20,10 @@ void main() {
 
     expect(manifest, contains('android:label="TastyLife Driver"'));
   });
+
+  test('the login token cannot leave the phone in an Android backup (audit DA-19)', () {
+    final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+
+    expect(manifest, contains('android:allowBackup="false"'));
+  });
 }
