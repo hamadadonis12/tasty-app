@@ -92,3 +92,10 @@ android {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // Huawei Push Kit, for Huawei phones without Google services
+    // (HuaweiPush.kt). Firebase comes in through the Flutter plugin.
+    implementation("com.huawei.hms:push:6.12.0.300")
+    implementation("androidx.core:core-ktx:1.13.1")
+}

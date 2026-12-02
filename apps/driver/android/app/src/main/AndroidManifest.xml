@@ -3,6 +3,8 @@
          (release) build cannot reach the network at all; the debug and
          profile manifests declared it, which hid the problem in testing. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Push notifications on Android 13 and later. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- Dispatch searches around the driver's position, so a driver with no
          location is correctly invisible to it. While online, a foreground
          service with an ongoing notification keeps positions coming when
@@ -47,6 +49,14 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- New Huawei Push Kit tokens (HuaweiPush.kt). -->
+        <service
+            android:name=".TastyHmsService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.huawei.push.action.MESSAGING_EVENT"/>
+            </intent-filter>
+        </service>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

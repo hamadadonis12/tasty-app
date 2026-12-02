@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
@@ -48,9 +50,36 @@ void main() async {
       );
     },
   );
+  _listenForPush();
   // wrap() installs accessibility bridging (Reduce Motion / Transparency) and
   // global glass theming around the whole app.
   runApp(LiquidGlassWidgets.wrap(child: const CustomerApp()));
+}
+
+/// Push notifications (Firebase, Huawei Push Kit). With the app closed the
+/// phone shows them itself; while it is open, the message is shown in the
+/// app and the active order refreshed at once rather than at the next poll.
+/// A tapped notification about an order opens the tracker.
+void _listenForPush() {
+  final devices = CustomerServices.instance.devices;
+  if (devices == null) return;
+
+  devices.notices.listen((notice) {
+    unawaited(CustomerServices.instance.session.refreshActiveOrder());
+    final text = notice.body ?? notice.title;
+    if (text != null && text.isNotEmpty) {
+      rootMessengerKey.currentState?.showSnackBar(SnackBar(content: Text(text)));
+    }
+  });
+
+  devices.opened.listen((notice) {
+    unawaited(CustomerServices.instance.session.refreshActiveOrder());
+    if (notice.data.containsKey('order_id')) {
+      rootNavigatorKey.currentState?.push(
+        MaterialPageRoute(builder: (_) => const LiveTrackingScreen()),
+      );
+    }
+  });
 }
 
 /// Lets the lock-screen notification tap handler push a route without a

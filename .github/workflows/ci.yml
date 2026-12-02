@@ -159,6 +159,13 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
+      # The phone identity and push code both apps share.
+      - name: Shared push package
+        working-directory: packages/tastylife_push
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
 
   customer:
     name: Customer app — the freeze, enforced
@@ -178,6 +185,31 @@ jobs:
       # quietly regress it.
       - run: flutter analyze
       - run: flutter test
+
+  # The Android apps compile, native code included (the Huawei Push Kit
+  # bridge, Firebase): analyze and test never run Gradle.
+  android:
+    name: Android builds (${{ matrix.app }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [customer, driver]
+    defaults:
+      run:
+        working-directory: apps/${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.7'
+          channel: stable
+      - run: flutter pub get
+      - run: flutter build apk --debug
 
   # The portals are a pnpm workspace with a committed lockfile. `npm ci`
   # ignored it, so CI was installing whatever versions npm resolved that day.

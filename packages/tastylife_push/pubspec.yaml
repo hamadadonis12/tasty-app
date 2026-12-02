@@ -1,0 +1,23 @@
+name: tastylife_push
+description: Phone identity and push notifications (Firebase, Huawei Push Kit) shared by the TastyLife customer and driver apps.
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+  flutter: ">=3.38.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Firebase is configured from --dart-define values (see README), so no
+  # google-services.json or GoogleService-Info.plist is committed or required.
+  firebase_core: ">=4.0.0 <6.0.0"
+  firebase_messaging: ">=16.0.0 <18.0.0"
+  # Model, OS version, and whether the phone is a Huawei.
+  device_info_plus: ">=12.0.0 <14.0.0"
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

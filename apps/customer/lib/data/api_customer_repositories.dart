@@ -1,3 +1,5 @@
+import 'package:tastylife_push/tastylife_push.dart';
+
 import '../api/api_client.dart';
 import '../api/api_error.dart';
 import '../api/result.dart';
@@ -50,12 +52,28 @@ mixin _Envelope {
 }
 
 class ApiAuthRepository with _Envelope implements AuthRepository {
-  ApiAuthRepository({required ApiClient client, required TokenStore tokens})
+  ApiAuthRepository({required ApiClient client, required TokenStore tokens, DeviceRegistrar? devices})
       : _client = client,
-        _tokens = tokens;
+        _tokens = tokens,
+        _devices = devices;
 
   final ApiClient _client;
   final TokenStore _tokens;
+
+  /// Records this phone with every sign-up and sign-in, and lets go of it at
+  /// sign-out. Optional so tests and previews can leave it out.
+  final DeviceRegistrar? _devices;
+
+  /// The phone this sign-up or sign-in comes from: system (iOS, Android,
+  /// Huawei), model, versions and push token. Left out if it cannot be read;
+  /// never holds up the sign-in.
+  Future<Map<String, dynamic>?> _deviceBlock() async {
+    try {
+      return await _devices?.deviceBlock();
+    } catch (_) {
+      return null;
+    }
+  }
 
   @override
   Future<Result<OtpChallenge>> requestLoginCode(String phone) async {
@@ -71,9 +89,15 @@ class ApiAuthRepository with _Envelope implements AuthRepository {
     required String code,
     required String deviceName,
   }) async {
+    final device = await _deviceBlock();
     final result = await _client.post(
       '/customer/auth/login/verify',
-      body: {'phone': phone, 'code': code, 'device_name': await _installName(deviceName)},
+      body: {
+        'phone': phone,
+        'code': code,
+        'device_name': await _installName(deviceName),
+        'device': ?device,
+      },
     );
 
     return _session(result);
@@ -94,6 +118,7 @@ class ApiAuthRepository with _Envelope implements AuthRepository {
     required String deviceName,
     String? registrationId,
   }) async {
+    final device = await _deviceBlock();
     final result = await _client.post(
       '/customer/auth/signup/verify',
       body: {
@@ -101,6 +126,7 @@ class ApiAuthRepository with _Envelope implements AuthRepository {
         'code': code,
         'device_name': await _installName(deviceName),
         'registration_id': ?registrationId,
+        'device': ?device,
       },
     );
 
@@ -182,6 +208,9 @@ class ApiAuthRepository with _Envelope implements AuthRepository {
 
   @override
   Future<Result<void>> logout() async {
+    // While the token still works: this phone stops receiving the account's
+    // notifications.
+    await _devices?.deactivate();
     final result = await _client.post('/customer/logout');
 
     /*
