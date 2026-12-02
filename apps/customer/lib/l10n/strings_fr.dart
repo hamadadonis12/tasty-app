@@ -541,8 +541,11 @@ const frenchStrings = <String, String>{
   'Pick a few moods and we will show restaurants that match.':
       'Choisissez quelques humeurs et nous vous montrerons les restaurants qui y correspondent.',
   'Browse by cuisine': 'Parcourir par cuisine',
-  'Saved on this device only. Your account details are unchanged.':
-      'Enregistré sur cet appareil uniquement. Les informations de votre compte ne changent pas.',
+  'Your details are saved.': 'Vos informations sont enregistrées.',
+  'Sign in to save your details.': 'Connectez-vous pour enregistrer vos informations.',
+  'Saving…': 'Enregistrement…',
+  'Your phone number is your sign-in. Contact support to change it.':
+      'Votre numéro de téléphone sert à vous connecter. Contactez le support pour le changer.',
   'No notifications yet.\nYour order updates are on the Orders tab.':
       'Aucune notification pour l\'instant.\nLe suivi de vos commandes est dans l\'onglet Commandes.',
   'No new notifications today.': 'Aucune nouvelle notification aujourd\'hui.',

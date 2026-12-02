@@ -13,6 +13,9 @@ const nextConfig: NextConfig = {
   // No "X-Powered-By: Next.js" (audits AP-17, OP-15).
   poweredByHeader: false,
 
+  // Dish photos go through a server action; the API takes up to 5 MB.
+  experimental: { serverActions: { bodySizeLimit: "6mb" } },
+
   async headers() {
     return [
       {

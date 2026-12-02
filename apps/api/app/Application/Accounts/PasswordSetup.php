@@ -11,6 +11,7 @@ use App\Domain\Shared\Exceptions\DomainException;
 use App\Mail\AccountInvitation;
 use App\Mail\PasswordResetLink;
 use App\Models\User;
+use Illuminate\Auth\Passwords\PasswordBroker;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
@@ -47,7 +48,9 @@ final class PasswordSetup
             return false;
         }
 
-        $token = Password::broker('invites')->createToken($user);
+        /** @var PasswordBroker $invites */
+        $invites = Password::broker('invites');
+        $token = $invites->createToken($user);
 
         try {
             // Queued: a slow mail service must not hold the administrator's
@@ -87,6 +90,7 @@ final class PasswordSetup
             return;
         }
 
+        /** @var PasswordBroker $broker */
         $broker = Password::broker('users');
 
         // The broker's own throttle: one link per address per minute, so the
@@ -153,9 +157,14 @@ final class PasswordSetup
             throw $this->invalidLink();
         }
 
+        /** @var PasswordBroker $invites */
+        $invites = Password::broker('invites');
+        /** @var PasswordBroker $resets */
+        $resets = Password::broker('users');
+
         $kind = match (true) {
-            Password::broker('invites')->tokenExists($user, $token) => 'invites',
-            Password::broker('users')->tokenExists($user, $token) => 'users',
+            $invites->tokenExists($user, $token) => 'invites',
+            $resets->tokenExists($user, $token) => 'users',
             default => null,
         };
 
@@ -163,14 +172,14 @@ final class PasswordSetup
             throw $this->invalidLink();
         }
 
-        DB::transaction(function () use ($user, $password, $kind): void {
+        DB::transaction(function () use ($user, $password, $kind, $invites, $resets): void {
             $user->forceFill(['password' => Hash::make($password)])->save();
             $user->tokens()->delete();
 
             // Single use, and both kinds at once: setting a password through
             // an invitation also retires any reset link sent meanwhile.
-            Password::broker('invites')->deleteToken($user);
-            Password::broker('users')->deleteToken($user);
+            $invites->deleteToken($user);
+            $resets->deleteToken($user);
 
             $this->audit->record(
                 action: $kind === 'invites' ? 'auth.invitation.accepted' : 'auth.password.reset',

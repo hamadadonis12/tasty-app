@@ -212,7 +212,10 @@ final class AuthAbuseLimitsTest extends TestCase
         $user = $result['customer']->user;
 
         $this->assertNull($user->email_verified_at);
-        $this->assertSame('grace@example.test', $user->email);
+        // The real address stays on the customer record; the login account
+        // carries a placeholder so it never blocks a staff invitation (NF-011).
+        $this->assertSame('grace@example.test', $result['customer']->email);
+        $this->assertStringEndsWith('@customers.tastylife.local', $user->email);
     }
 
     // --- Row 14 --------------------------------------------------------------

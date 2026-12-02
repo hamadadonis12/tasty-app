@@ -18,9 +18,12 @@ use App\Models\Branch;
 use App\Models\BranchMenuItem;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
+use App\Models\MenuItemModifier;
+use App\Models\MenuItemModifierGroup;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 final class MenuController extends Controller
@@ -165,6 +168,24 @@ final class MenuController extends Controller
         return ApiResponse::data($this->item($record->fresh(), $model));
     }
 
+    /**
+     * Take a dish off the menu for good (every branch).
+     *
+     * Kept in the database so past orders and receipts still name it; it is
+     * gone from every menu, basket check and search.
+     */
+    public function destroyItem(Request $request, string $branch, string $item): JsonResponse
+    {
+        $model = $this->writableBranchFor($request, $branch);
+        $this->authorizeMenu($request, $model);
+
+        $record = $this->itemFor($model, $item);
+        $this->audited('menu.item_deleted', $record, $record->only(['name', 'price_centimes']), null);
+        $record->delete();
+
+        return ApiResponse::noContent();
+    }
+
     public function uploadImage(Request $request, string $branch, string $item): JsonResponse
     {
         $request->validate([
@@ -247,6 +268,206 @@ final class MenuController extends Controller
             ['branch' => $model->public_id, 'stock_count' => $validated['stock_count'], 'low_stock_threshold' => $validated['low_stock_threshold'] ?? null]);
 
         return ApiResponse::data($this->item($record->fresh(), $model));
+    }
+
+    /*
+     * Option groups and extras - sizes, sauces, add-ons (audit NF-027).
+     *
+     * Restaurants could not create or change them; every option went through
+     * TastyLife staff. Past orders keep the name and price they were sold at,
+     * so deleting an option never changes an old receipt.
+     */
+
+    public function storeOptionGroup(Request $request, string $branch, string $item): JsonResponse
+    {
+        $validated = $this->validateGroup($request, creating: true);
+
+        $model = $this->writableBranchFor($request, $branch);
+        $this->authorizeMenu($request, $model);
+        $record = $this->itemFor($model, $item);
+
+        $group = DB::transaction(function () use ($record, $validated): MenuItemModifierGroup {
+            /** @var MenuItemModifierGroup $group */
+            $group = $record->modifierGroups()->create([
+                'name' => $validated['name'],
+                'min_select' => $validated['min_select'] ?? 0,
+                'max_select' => $validated['max_select'] ?? 1,
+                'required' => $validated['required'] ?? false,
+                'position' => (int) $record->modifierGroups()->max('position') + 1,
+            ]);
+
+            foreach (array_values($validated['options'] ?? []) as $i => $option) {
+                $group->modifiers()->create([
+                    'name' => $option['name'],
+                    'price_delta_centimes' => $option['price_delta_centimes'] ?? 0,
+                    'position' => $i,
+                ]);
+            }
+
+            return $group;
+        });
+
+        $this->audited('menu.option_group_created', $group, null, $group->only(['name', 'min_select', 'max_select', 'required']));
+
+        return ApiResponse::data($this->item($record->fresh(), $model), status: 201);
+    }
+
+    public function updateOptionGroup(Request $request, string $branch, string $group): JsonResponse
+    {
+        $validated = $this->validateGroup($request, creating: false);
+
+        $model = $this->writableBranchFor($request, $branch);
+        $this->authorizeMenu($request, $model);
+        $record = $this->groupFor($model, $group);
+
+        $merged = array_merge($record->only(['min_select', 'max_select', 'required']), $validated);
+        $this->checkSelectionRule((int) $merged['min_select'], (int) $merged['max_select'], (bool) $merged['required'], (int) $record->modifiers()->count());
+
+        $before = $record->only(array_keys($validated));
+        $record->forceFill($validated)->save();
+        $this->audited('menu.option_group_updated', $record, $before, $record->only(array_keys($validated)));
+
+        return ApiResponse::data($this->item($this->itemOf($record), $model));
+    }
+
+    public function destroyOptionGroup(Request $request, string $branch, string $group): JsonResponse
+    {
+        $model = $this->writableBranchFor($request, $branch);
+        $this->authorizeMenu($request, $model);
+        $record = $this->groupFor($model, $group);
+        $item = $this->itemOf($record);
+
+        $this->audited('menu.option_group_deleted', $record, $record->only(['name']), null);
+        $record->delete();
+
+        return ApiResponse::data($this->item($item->fresh(), $model));
+    }
+
+    public function storeOption(Request $request, string $branch, string $group): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'price_delta_centimes' => ['nullable', 'integer', 'min:0', 'max:100000000'],
+        ]);
+
+        $model = $this->writableBranchFor($request, $branch);
+        $this->authorizeMenu($request, $model);
+        $record = $this->groupFor($model, $group);
+
+        $option = $record->modifiers()->create([
+            'name' => $validated['name'],
+            'price_delta_centimes' => $validated['price_delta_centimes'] ?? 0,
+            'position' => (int) $record->modifiers()->max('position') + 1,
+        ]);
+
+        $this->audited('menu.option_created', $option, null, $option->only(['name', 'price_delta_centimes']));
+
+        return ApiResponse::data($this->item($this->itemOf($record), $model), status: 201);
+    }
+
+    public function updateOption(Request $request, string $branch, string $option): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => ['sometimes', 'string', 'max:120'],
+            'price_delta_centimes' => ['sometimes', 'integer', 'min:0', 'max:100000000'],
+        ]);
+
+        $model = $this->writableBranchFor($request, $branch);
+        $this->authorizeMenu($request, $model);
+        $record = $this->optionFor($model, $option);
+
+        $before = $record->only(array_keys($validated));
+        $record->forceFill($validated)->save();
+        // A price change on an extra is a price change (audit NF-008).
+        $this->audited('menu.option_updated', $record, $before, $record->only(array_keys($validated)));
+
+        return ApiResponse::data($this->item($this->itemOf($this->groupOf($record)), $model));
+    }
+
+    public function destroyOption(Request $request, string $branch, string $option): JsonResponse
+    {
+        $model = $this->writableBranchFor($request, $branch);
+        $this->authorizeMenu($request, $model);
+        $record = $this->optionFor($model, $option);
+        $group = $this->groupOf($record);
+
+        // The group's rule must still be possible without this option.
+        $remaining = (int) $group->modifiers()->count() - 1;
+        if ((int) $group->getAttribute('min_select') > $remaining) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'option' => [__('This group needs at least :count options. Lower its minimum first.', ['count' => (int) $group->getAttribute('min_select')])],
+            ]);
+        }
+
+        $this->audited('menu.option_deleted', $record, $record->only(['name', 'price_delta_centimes']), null);
+        $record->delete();
+
+        return ApiResponse::data($this->item($this->itemOf($group), $model));
+    }
+
+    /** @return array<string, mixed> */
+    private function validateGroup(Request $request, bool $creating): array
+    {
+        $validated = $request->validate([
+            'name' => [$creating ? 'required' : 'sometimes', 'string', 'max:120'],
+            'min_select' => ['sometimes', 'integer', 'min:0', 'max:20'],
+            // 0 means no ceiling.
+            'max_select' => ['sometimes', 'integer', 'min:0', 'max:20'],
+            'required' => ['sometimes', 'boolean'],
+            'options' => [$creating ? 'sometimes' : 'prohibited', 'array', 'max:30'],
+            'options.*.name' => ['required', 'string', 'max:120'],
+            'options.*.price_delta_centimes' => ['nullable', 'integer', 'min:0', 'max:100000000'],
+        ]);
+
+        if ($creating) {
+            $this->checkSelectionRule(
+                (int) ($validated['min_select'] ?? 0),
+                (int) ($validated['max_select'] ?? 1),
+                (bool) ($validated['required'] ?? false),
+                count($validated['options'] ?? []),
+            );
+        }
+
+        return $validated;
+    }
+
+    /** A rule a customer can actually satisfy. */
+    private function checkSelectionRule(int $min, int $max, bool $required, int $options): void
+    {
+        $problem = match (true) {
+            $max > 0 && $min > $max => __('The minimum cannot be more than the maximum.'),
+            $required && $min < 1 => __('A required group needs a minimum of at least 1.'),
+            $min > $options && $options > 0 => __('The minimum is more than the number of options.'),
+            default => null,
+        };
+
+        if ($problem !== null) {
+            throw DomainException::of(ErrorCode::ValidationFailed, ['min_select' => [$problem]]);
+        }
+    }
+
+    private function groupFor(Branch $branch, string $publicId): MenuItemModifierGroup
+    {
+        return MenuItemModifierGroup::where('public_id', $publicId)
+            ->whereHas('item.category', fn ($q) => $q->where('restaurant_id', $branch->restaurant_id))
+            ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+    }
+
+    private function optionFor(Branch $branch, string $publicId): MenuItemModifier
+    {
+        return MenuItemModifier::where('public_id', $publicId)
+            ->whereHas('group.item.category', fn ($q) => $q->where('restaurant_id', $branch->restaurant_id))
+            ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+    }
+
+    private function itemOf(MenuItemModifierGroup $group): MenuItem
+    {
+        return MenuItem::whereKey($group->getAttribute('menu_item_id'))->firstOrFail();
+    }
+
+    private function groupOf(MenuItemModifier $option): MenuItemModifierGroup
+    {
+        return MenuItemModifierGroup::whereKey($option->getAttribute('menu_item_modifier_group_id'))->firstOrFail();
     }
 
     /**

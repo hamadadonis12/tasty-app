@@ -257,6 +257,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
      */
     Route::prefix('customer')->name('customer.')->group(function (): void {
         Route::get('me', [CustomerAuthController::class, 'me'])->name('me');
+        Route::patch('me', [CustomerAuthController::class, 'update'])->name('me.update');
         Route::post('logout', [CustomerAuthController::class, 'logout'])->name('logout');
         Route::delete('account', [CustomerAuthController::class, 'destroy'])
             ->middleware('throttle:account-actions')->name('account.destroy');
@@ -387,6 +388,23 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->where($branchScope, $scopePattern)->whereUuid('item')->name('menu.items.availability');
         Route::patch('branches/{branch}/menu/items/{item}/inventory', [OwnerMenuController::class, 'setInventory'])
             ->where($branchScope, $scopePattern)->whereUuid('item')->name('menu.items.inventory');
+
+        Route::delete('branches/{branch}/menu/items/{item}', [OwnerMenuController::class, 'destroyItem'])
+            ->where($branchScope, $scopePattern)->whereUuid('item')->name('menu.items.destroy');
+
+        // Option groups and extras (audit NF-027).
+        Route::post('branches/{branch}/menu/items/{item}/option-groups', [OwnerMenuController::class, 'storeOptionGroup'])
+            ->where($branchScope, $scopePattern)->whereUuid('item')->name('menu.option-groups.store');
+        Route::patch('branches/{branch}/menu/option-groups/{group}', [OwnerMenuController::class, 'updateOptionGroup'])
+            ->where($branchScope, $scopePattern)->whereUuid('group')->name('menu.option-groups.update');
+        Route::delete('branches/{branch}/menu/option-groups/{group}', [OwnerMenuController::class, 'destroyOptionGroup'])
+            ->where($branchScope, $scopePattern)->whereUuid('group')->name('menu.option-groups.destroy');
+        Route::post('branches/{branch}/menu/option-groups/{group}/options', [OwnerMenuController::class, 'storeOption'])
+            ->where($branchScope, $scopePattern)->whereUuid('group')->name('menu.options.store');
+        Route::patch('branches/{branch}/menu/options/{option}', [OwnerMenuController::class, 'updateOption'])
+            ->where($branchScope, $scopePattern)->whereUuid('option')->name('menu.options.update');
+        Route::delete('branches/{branch}/menu/options/{option}', [OwnerMenuController::class, 'destroyOption'])
+            ->where($branchScope, $scopePattern)->whereUuid('option')->name('menu.options.destroy');
 
         Route::get('restaurants/{restaurant}/staff', [OwnerStaffController::class, 'index'])
             ->whereUuid('restaurant')->name('staff.index');

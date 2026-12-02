@@ -239,5 +239,9 @@
     "You have sent many documents today. Try again tomorrow.": "Vous avez envoyé beaucoup de documents aujourd’hui. Réessayez demain.",
     "This document was replaced and its file removed.": "Ce document a été remplacé et son fichier supprimé.",
     "This promotion has ended and can no longer be changed. Create a new one.": "Cette promotion est terminée et ne peut plus être modifiée. Créez-en une nouvelle.",
-    "The end must be after the start.": "La fin doit être après le début."
+    "The end must be after the start.": "La fin doit être après le début.",
+    "This group needs at least :count options. Lower its minimum first.": "Ce groupe exige au moins :count options. Baissez d’abord son minimum.",
+    "The minimum cannot be more than the maximum.": "Le minimum ne peut pas dépasser le maximum.",
+    "A required group needs a minimum of at least 1.": "Un groupe obligatoire doit avoir un minimum d’au moins 1.",
+    "The minimum is more than the number of options.": "Le minimum dépasse le nombre d’options."
 }

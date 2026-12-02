@@ -7,6 +7,7 @@ import { ErrorPanel, Pill } from "@/components/ui";
 import type { MenuItem } from "@/lib/types";
 import { formatFrancs, toCentimes } from "@/lib/price-input";
 import { useT } from "@/components/i18n-provider";
+import { OptionsEditor } from "@/components/options-editor";
 
 const AVAILABILITY = [
   { value: "available", label: "menu.available" },
@@ -23,7 +24,7 @@ const AVAILABILITY = [
  * the price sit behind Save, because they are deliberate edits and a
  * half-finished keypress must not reach a customer's screen.
  */
-export function MenuItemRow({ branchId, item }: { branchId: string; item: MenuItem }) {
+export function MenuItemRow({ branchId, item, canEdit = false }: { branchId: string; item: MenuItem; canEdit?: boolean }) {
   const t = useT();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -157,30 +158,7 @@ export function MenuItemRow({ branchId, item }: { branchId: string; item: MenuIt
         )}
       </div>
 
-      {item.modifier_groups.length > 0 && (
-        <details className="text-sm">
-          <summary className="cursor-pointer text-black/60">{t("menu.options")}</summary>
-          <ul className="mt-2 space-y-2">
-            {item.modifier_groups.map((group) => (
-              <li key={group.id}>
-                <p className="font-medium">
-                  {group.name}{" "}
-                  <span className="font-normal text-black/65">
-                    {group.required ? t("menu.required") : t("menu.optional")} ·{" "}
-                    {t("menu.choose", { min: group.min_select, max: group.max_select })}
-                  </span>
-                </p>
-                <p className="text-black/60">
-                  {group.modifiers.map((m) => m.name).join(", ")}
-                </p>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2 text-xs text-black/65">
-            {t("menu.optionsNote")}
-          </p>
-        </details>
-      )}
+      <OptionsEditor branchId={branchId} item={item} canEdit={canEdit} />
 
       {saved && (
         <p role="status" className="text-sm text-emerald-800">

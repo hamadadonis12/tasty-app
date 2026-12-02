@@ -135,6 +135,38 @@ final class AuthController extends Controller
         ]);
     }
 
+    /**
+     * Change name and email (audit CA-28). The phone number is the sign-in,
+     * so it changes only through support, never by a form.
+     */
+    public function update(Request $request): JsonResponse
+    {
+        $customer = $this->customer($request);
+
+        $request->merge(array_filter([
+            'email' => $request->has('email') && $request->input('email') !== null
+                ? mb_strtolower(trim((string) $request->input('email'))) : null,
+        ], fn ($v) => $v !== null));
+
+        $validated = $request->validate([
+            'first_name' => ['sometimes', 'string', 'min:1', 'max:80'],
+            'last_name' => ['sometimes', 'nullable', 'string', 'max:80'],
+            'email' => ['sometimes', 'nullable', 'email', 'max:190', Rule::unique('customers', 'email')->ignore($customer->id)],
+        ]);
+
+        $before = $customer->only(array_keys($validated));
+        $customer->forceFill($validated);
+        $customer->forceFill(['name' => trim($customer->getAttribute('first_name').' '.$customer->getAttribute('last_name'))])->save();
+
+        // The login account's display name follows; its email never does.
+        $customer->user?->forceFill(['name' => $customer->name])->save();
+
+        app(AuditLogger::class)->record('customer.profile_updated', $customer, $request->user(),
+            before: $before, after: $customer->only(array_keys($validated)));
+
+        return $this->me($request);
+    }
+
     public function logout(Request $request): JsonResponse
     {
         // Only this device's token. Signing out on a phone should not sign the

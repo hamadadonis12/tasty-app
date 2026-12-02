@@ -189,9 +189,6 @@ class AppState extends ChangeNotifier {
       unawaited(_loadFavourites());
     }
     if (_wasAuthenticated && !now) {
-      _localName = null;
-      _localEmail = null;
-      _localPhone = null;
       _avatarFilePath = null;
       _avatarUrl = avatarChoices.first;
       CartController.instance.forgetPerson();
@@ -204,11 +201,11 @@ class AppState extends ChangeNotifier {
 
   // ─── Profile ────────────────────────────────────────────────────────
   /// The signed-in customer's name, or empty for a guest.
-  String get name => _localName ?? _session?.profile?.name ?? '';
+  String get name => _session?.profile?.name ?? '';
 
-  String get email => _localEmail ?? _session?.profile?.email ?? '';
+  String get email => _session?.profile?.email ?? '';
 
-  String get phone => _localPhone ?? _session?.profile?.phone ?? '';
+  String get phone => _session?.profile?.phone ?? '';
 
   /// Null for a guest. Screens show "Sign in to earn points" rather than a
   /// tier nobody was awarded.
@@ -252,25 +249,22 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Edit the name shown on this device.
+  /// Save the name and email on the account (audit CA-28).
   ///
-  /// Device-local, and deliberately narrow: there is no profile-update
-  /// endpoint yet, so this changes what this phone displays and nothing on the
-  /// server. It is refused for a guest rather than quietly storing a name
-  /// against no account.
-  void updateProfile({String? name, String? email, String? phone}) {
-    if (!isAuthenticated) return;
+  /// These used to change only what this phone displayed. Returns the
+  /// reason it failed, or null when saved. A guest has no account to save to.
+  Future<String?> updateProfile({required String name, String? email}) async {
+    final session = _session;
+    if (!isAuthenticated || session == null) return tr('Sign in to save your details.');
 
-    if (name != null && name.trim().isNotEmpty) _localName = name.trim();
-    if (email != null && email.trim().isNotEmpty) _localEmail = email.trim();
-    if (phone != null && phone.trim().isNotEmpty) _localPhone = phone.trim();
-
-    notifyListeners();
+    final parts = name.trim().split(RegExp(r'\s+'));
+    final failure = await session.updateProfile(
+      firstName: parts.first,
+      lastName: parts.skip(1).join(' '),
+      email: email,
+    );
+    return failure?.message;
   }
-
-  String? _localName;
-  String? _localEmail;
-  String? _localPhone;
 
   // ─── Browsing preferences ────────────────────────────────────────────
   /// Defaults to the compact list: more restaurants visible per screen.

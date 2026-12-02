@@ -136,7 +136,7 @@ class FakeBackend {
   }
   int loyaltyPoints = 0;
 
-  final _profile = const CustomerProfile(
+  CustomerProfile _profile = const CustomerProfile(
     id: 'customer-1',
     firstName: 'Jérôme',
     lastName: 'Kalala',
@@ -463,6 +463,22 @@ class FakeAuthRepository implements AuthRepository {
     backend.calls.add('setFavourite:$restaurantId:$favourite');
     favourite ? backend.favourites.add(restaurantId) : backend.favourites.remove(restaurantId);
     return const Success<void>(null);
+  }
+
+  @override
+  Future<Result<CustomerProfile>> updateProfile({required String firstName, required String lastName, String? email}) async {
+    backend.calls.add('updateProfile');
+    final name = [firstName, lastName].where((p) => p.isNotEmpty).join(' ');
+    backend._profile = CustomerProfile(
+      id: backend._profile.id,
+      firstName: firstName,
+      lastName: lastName,
+      name: name,
+      phone: backend._profile.phone,
+      phoneVerified: backend._profile.phoneVerified,
+      email: email,
+    );
+    return Success(backend._profile);
   }
 
   @override

@@ -16,6 +16,7 @@ use App\Models\BranchMenuItem;
 use App\Models\Driver;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
+use App\Models\MenuItemModifier;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Restaurant;
@@ -193,6 +194,68 @@ final class OwnerEndpointTest extends TestCase
     }
 
     // --- Menu and availability ---------------------------------------------
+
+    #[Test]
+    public function an_owner_builds_option_groups_and_extras_that_customers_see(): void
+    {
+        // Audit NF-027.
+        $base = "/api/v1/owner/branches/{$this->gombe->public_id}/menu";
+
+        $created = $this->asOwner()->postJson("{$base}/items/{$this->burger->public_id}/option-groups", [
+            'name' => 'Size', 'required' => true, 'min_select' => 1, 'max_select' => 1,
+            'options' => [
+                ['name' => 'Regular', 'price_delta_centimes' => 0],
+                ['name' => 'Large', 'price_delta_centimes' => 150000],
+            ],
+        ])->assertCreated()->assertJsonPath('data.modifier_groups.0.name', 'Size');
+
+        $groupId = $created->json('data.modifier_groups.0.id');
+        $largeId = $created->json('data.modifier_groups.0.modifiers.1.id');
+
+        // Customers see it at once.
+        $this->app['auth']->forgetGuards();
+        $this->getJson("/api/v1/customer/branches/{$this->gombe->public_id}/menu?lat={$this->gombe->lat}&lng={$this->gombe->lng}")
+            ->assertOk()
+            ->assertSee('Large');
+
+        // A price change on an extra is audited like any price.
+        $this->asOwner()->patchJson("{$base}/options/{$largeId}", ['price_delta_centimes' => 200000])
+            ->assertOk()->assertJsonPath('data.modifier_groups.0.modifiers.1.price_delta_centimes', 200000);
+        $this->assertSame(1, AuditLog::where('action', 'menu.option_updated')->count());
+
+        // A rule nobody could satisfy is refused.
+        $this->asOwner()->patchJson("{$base}/option-groups/{$groupId}", ['min_select' => 3])->assertStatus(422);
+
+        // A required group keeps enough options to choose from.
+        $this->asOwner()->deleteJson("{$base}/options/{$largeId}")->assertOk();
+        $regularId = MenuItemModifier::where('name', 'Regular')->value('public_id');
+        $this->asOwner()->deleteJson("{$base}/options/{$regularId}")->assertStatus(422);
+
+        $this->asOwner()->deleteJson("{$base}/option-groups/{$groupId}")->assertOk()->assertJsonCount(0, 'data.modifier_groups');
+    }
+
+    #[Test]
+    public function another_restaurants_owner_cannot_touch_these_options(): void
+    {
+        $group = $this->burger->modifierGroups()->create(['name' => 'Sauce', 'min_select' => 0, 'max_select' => 2]);
+
+        $this->actingAs($this->rivalOwner)
+            ->patchJson("/api/v1/owner/branches/{$this->rivalBranch->public_id}/menu/option-groups/{$group->public_id}", ['name' => 'Mine'])
+            ->assertNotFound();
+
+        $this->assertSame('Sauce', $group->fresh()->name);
+    }
+
+    #[Test]
+    public function a_removed_dish_leaves_every_menu_but_old_orders_keep_its_name(): void
+    {
+        $this->asOwner()->deleteJson("/api/v1/owner/branches/{$this->gombe->public_id}/menu/items/{$this->burger->public_id}")
+            ->assertNoContent();
+
+        $this->assertSoftDeleted($this->burger);
+        $this->app['auth']->forgetGuards();
+        $this->getJson("/api/v1/customer/branches/{$this->gombe->public_id}/menu?lat={$this->gombe->lat}&lng={$this->gombe->lng}")->assertOk()->assertDontSee('Lab Classic');
+    }
 
     #[Test]
     public function every_menu_change_is_recorded_with_who_and_what_it_was(): void

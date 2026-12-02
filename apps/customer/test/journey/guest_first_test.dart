@@ -301,7 +301,7 @@ void main() {
       await session.bootstrap();
       await Future<void>.delayed(Duration.zero);
 
-      AppState.instance.updateProfile(name: 'Didier', email: 'd@example.com');
+      expect(await AppState.instance.updateProfile(name: 'Didier', email: 'd@example.com'), isNull);
       CartController.instance.toggleFavorite('r1');
       CartController.instance.pushRecentSearch('pizza');
       expect(AppState.instance.name, 'Didier');

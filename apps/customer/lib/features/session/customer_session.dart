@@ -518,6 +518,16 @@ class CustomerSession extends ChangeNotifier {
 
   Future<Result<Map<String, dynamic>>> exportData() => _auth.exportData();
 
+  /// Save name and email on the account (audit CA-28). Null on success.
+  Future<ApiFailure?> updateProfile({required String firstName, required String lastName, String? email}) async {
+    final result = await _auth.updateProfile(firstName: firstName, lastName: lastName, email: email);
+    return result.fold<ApiFailure?>((profile) {
+      _profile = profile;
+      notifyListeners();
+      return null;
+    }, (f) => f);
+  }
+
   Future<Result<List<String>>> favourites() => _auth.favourites();
 
   Future<Result<List<InboxNotification>>> notifications() => _auth.notifications();

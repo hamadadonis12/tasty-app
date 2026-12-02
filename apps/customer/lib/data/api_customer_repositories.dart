@@ -260,6 +260,23 @@ class ApiAuthRepository with _Envelope implements AuthRepository {
   }
 
   @override
+  Future<Result<CustomerProfile>> updateProfile({required String firstName, required String lastName, String? email}) async {
+    final result = await _client.patch('/customer/me', body: {
+      'first_name': firstName,
+      'last_name': lastName,
+      'email': (email == null || email.trim().isEmpty) ? null : email.trim(),
+    });
+
+    return result.fold(
+      (json) {
+        final data = (json['data'] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{};
+        return Success(CustomerProfile.fromJson((data['customer'] as Map).cast<String, dynamic>()));
+      },
+      (f) => Failure(f),
+    );
+  }
+
+  @override
   Future<Result<Map<String, dynamic>>> exportData() async {
     final result = await _client.get('/customer/account/export');
 

@@ -73,12 +73,6 @@ parameters:
 			path: app/Application/Customers/CartValidator.php
 
 		-
-			message: '#^Access to an undefined property App\\Models\\Customer\:\:\$email\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Application/Customers/CustomerAuthService.php
-
-		-
 			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:createToken\(\)\.$#'
 			identifier: method.notFound
 			count: 1

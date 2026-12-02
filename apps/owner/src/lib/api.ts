@@ -84,6 +84,8 @@ type RequestOptions = {
  */
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const token = options.token ?? (await sessionToken());
+  // A file upload goes as a form; everything else as JSON.
+  const isForm = typeof FormData !== "undefined" && options.body instanceof FormData;
 
   let response: Response;
 
@@ -95,11 +97,11 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
         ...(await forwardedFor()),
         // The API answers in this language, so its messages match the page.
         "Accept-Language": await getLocale(),
-        "Content-Type": "application/json",
+        ...(isForm ? {} : { "Content-Type": "application/json" }),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(options.idempotencyKey ? { "Idempotency-Key": options.idempotencyKey } : {}),
       },
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body: options.body === undefined ? undefined : isForm ? (options.body as FormData) : JSON.stringify(options.body),
       cache: options.revalidate === undefined ? "no-store" : undefined,
       next: options.revalidate === undefined ? undefined : { revalidate: options.revalidate },
       signal: AbortSignal.timeout(TIMEOUT_MS),

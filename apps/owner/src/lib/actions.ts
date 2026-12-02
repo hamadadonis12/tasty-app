@@ -250,3 +250,167 @@ export async function pendingOrders(): Promise<PendingOrder[] | null> {
     return null;
   }
 }
+
+/**
+ * Restaurants build their own menu (audit NF-126). The API has always
+ * allowed it; the portal had no way to add a category, a dish or a photo,
+ * so every change went through TastyLife staff.
+ */
+export async function createCategory(branchId: string, name: string): Promise<ActionResult> {
+  try {
+    await api(`/owner/branches/${branchId}/menu/categories`, { method: "POST", body: { name } });
+    revalidatePath("/menu");
+    return OK;
+  } catch (error) {
+    return await failure(error);
+  }
+}
+
+export async function renameCategory(branchId: string, categoryId: string, name: string): Promise<ActionResult> {
+  try {
+    await api(`/owner/branches/${branchId}/menu/categories/${categoryId}`, { method: "PATCH", body: { name } });
+    revalidatePath("/menu");
+    return OK;
+  } catch (error) {
+    return await failure(error);
+  }
+}
+
+export async function createItem(
+  branchId: string,
+  values: { category_id: string; name: string; description?: string; price_centimes: number },
+): Promise<ActionResult> {
+  try {
+    await api(`/owner/branches/${branchId}/menu/items`, { method: "POST", body: values });
+    revalidatePath("/menu");
+    return OK;
+  } catch (error) {
+    return await failure(error);
+  }
+}
+
+export async function uploadItemPhoto(branchId: string, itemId: string, form: FormData): Promise<ActionResult> {
+  try {
+    const file = form.get("image");
+    if (!(file instanceof File) || file.size === 0) {
+      return { ok: false, message: (await getT())("menu.photoMissing") };
+    }
+
+    const body = new FormData();
+    body.append("image", file, file.name);
+    await api(`/owner/branches/${branchId}/menu/items/${itemId}/image`, { method: "POST", body });
+    revalidatePath("/menu");
+    return OK;
+  } catch (error) {
+    return await failure(error);
+  }
+}
+
+export type StaffMember = {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  suspended: boolean;
+  branches: { id: string; name: string }[];
+  covers_every_branch: boolean;
+};
+
+/**
+ * Staff management (audit NF-125): the API supported it, the portal had no
+ * screen, so owners could not give a cashier their own sign-in.
+ */
+export async function addStaff(
+  restaurantId: string,
+  values: { name: string; email: string; branch_ids: string[] },
+): Promise<ActionResult> {
+  try {
+    await api(`/owner/restaurants/${restaurantId}/staff`, {
+      method: "POST",
+      body: { ...values, role: "staff" },
+    });
+    revalidatePath("/staff");
+    return OK;
+  } catch (error) {
+    return await failure(error);
+  }
+}
+
+export async function setStaffBranches(restaurantId: string, memberId: string, branchIds: string[]): Promise<ActionResult> {
+  try {
+    await api(`/owner/restaurants/${restaurantId}/staff/${memberId}`, {
+      method: "PATCH",
+      body: branchIds.length === 0 ? { branch_ids: [], all_branches: true } : { branch_ids: branchIds },
+    });
+    revalidatePath("/staff");
+    return OK;
+  } catch (error) {
+    return await failure(error);
+  }
+}
+
+export async function removeStaff(restaurantId: string, memberId: string): Promise<ActionResult> {
+  try {
+    await api(`/owner/restaurants/${restaurantId}/staff/${memberId}`, { method: "DELETE" });
+    revalidatePath("/staff");
+    return OK;
+  } catch (error) {
+    return await failure(error);
+  }
+}
+
+/** Option groups and extras (audit NF-027), and removing a dish for good. */
+async function menuWrite(path: string, method: string, body?: unknown): Promise<ActionResult> {
+  try {
+    await api(path, { method, ...(body === undefined ? {} : { body }) });
+    revalidatePath("/menu");
+    return OK;
+  } catch (error) {
+    return await failure(error);
+  }
+}
+
+export async function createOptionGroup(
+  branchId: string,
+  itemId: string,
+  values: { name: string; required: boolean; min_select: number; max_select: number },
+): Promise<ActionResult> {
+  return menuWrite(`/owner/branches/${branchId}/menu/items/${itemId}/option-groups`, "POST", values);
+}
+
+export async function updateOptionGroup(
+  branchId: string,
+  groupId: string,
+  values: { name?: string; required?: boolean; min_select?: number; max_select?: number },
+): Promise<ActionResult> {
+  return menuWrite(`/owner/branches/${branchId}/menu/option-groups/${groupId}`, "PATCH", values);
+}
+
+export async function deleteOptionGroup(branchId: string, groupId: string): Promise<ActionResult> {
+  return menuWrite(`/owner/branches/${branchId}/menu/option-groups/${groupId}`, "DELETE");
+}
+
+export async function createOption(
+  branchId: string,
+  groupId: string,
+  values: { name: string; price_delta_centimes: number },
+): Promise<ActionResult> {
+  return menuWrite(`/owner/branches/${branchId}/menu/option-groups/${groupId}/options`, "POST", values);
+}
+
+export async function updateOption(
+  branchId: string,
+  optionId: string,
+  values: { name?: string; price_delta_centimes?: number },
+): Promise<ActionResult> {
+  return menuWrite(`/owner/branches/${branchId}/menu/options/${optionId}`, "PATCH", values);
+}
+
+export async function deleteOption(branchId: string, optionId: string): Promise<ActionResult> {
+  return menuWrite(`/owner/branches/${branchId}/menu/options/${optionId}`, "DELETE");
+}
+
+export async function deleteItem(branchId: string, itemId: string): Promise<ActionResult> {
+  return menuWrite(`/owner/branches/${branchId}/menu/items/${itemId}`, "DELETE");
+}
+

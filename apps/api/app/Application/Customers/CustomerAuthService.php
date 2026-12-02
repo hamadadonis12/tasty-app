@@ -272,6 +272,12 @@ final class CustomerAuthService
      * it carries the suspension machinery every other role already relies on -
      * a suspended customer loses access on their next request like anyone else.
      */
+    /** The placeholder address a customer's login account carries. */
+    public static function loginEmailFor(Customer $customer): string
+    {
+        return $customer->public_id.'@customers.tastylife.local';
+    }
+
     private function issueToken(Customer $customer, string $deviceName): string
     {
         $user = $customer->user;
@@ -294,10 +300,13 @@ final class CustomerAuthService
              * not something this flow has verified.
              */
             $phoneTaken = User::where('phone', $customer->phone)->exists();
-            $email = $customer->email !== null
-                && ! User::whereRaw('lower(email) = ?', [mb_strtolower($customer->email)])->exists()
-                    ? mb_strtolower($customer->email)
-                    : $customer->public_id.'@customers.tastylife.local';
+            /*
+             * Never the customer's real email (audit NF-011). Claiming it here
+             * blocked that person from ever being invited as owner or staff,
+             * and let anyone block a future owner by signing up with their
+             * address. The real address stays on the customer record.
+             */
+            $email = self::loginEmailFor($customer);
 
             $user = User::create([
                 'name' => $customer->name,

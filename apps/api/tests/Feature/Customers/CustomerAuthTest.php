@@ -14,6 +14,7 @@ use App\Domain\Shared\Exceptions\DomainException;
 use App\Models\Customer;
 use App\Models\OtpCode;
 use App\Models\PendingRegistration;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
@@ -428,6 +429,34 @@ final class CustomerAuthTest extends TestCase
         } finally {
             Carbon::setTestNow();
         }
+    }
+
+    #[Test]
+    public function a_customer_edits_their_name_and_email_on_the_server(): void
+    {
+        // Audit CA-28: edits used to stay on the phone.
+        $begin = $this->auth->beginSignup($this->signupPayload());
+        $result = $this->auth->verifySignup('+243850000001', $begin['code'], 'customer-app', $begin['registration_id']);
+
+        $this->withToken($result['token'])->patchJson('/api/v1/customer/me', [
+            'first_name' => 'Jérôme', 'last_name' => 'Mbuyi', 'email' => 'Jerome.Mbuyi@Example.test',
+        ])->assertOk()
+            ->assertJsonPath('data.customer.name', 'Jérôme Mbuyi')
+            ->assertJsonPath('data.customer.email', 'jerome.mbuyi@example.test');
+
+        $this->assertSame('Jérôme Mbuyi', $result['customer']->user->fresh()->name);
+    }
+
+    #[Test]
+    public function a_customer_account_does_not_take_the_email_away_from_staff_invitations(): void
+    {
+        // Audit NF-011.
+        $begin = $this->auth->beginSignup($this->signupPayload(['email' => 'future.owner@example.test']));
+        $result = $this->auth->verifySignup('+243850000001', $begin['code'], 'customer-app', $begin['registration_id']);
+
+        $this->assertStringEndsWith('@customers.tastylife.local', $result['customer']->user->fresh()->email);
+        $this->assertSame('future.owner@example.test', $result['customer']->fresh()->email);
+        $this->assertFalse(User::where('email', 'future.owner@example.test')->exists());
     }
 
     #[Test]

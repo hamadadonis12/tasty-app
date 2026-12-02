@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useActionState } from "react";
 
-import { signIn } from "@/lib/session";
+import { answerTwoFactor, signIn } from "@/lib/session";
 import { ErrorPanel } from "@/components/ui";
 import { useT } from "@/components/i18n-provider";
 
@@ -26,9 +26,49 @@ export default function LoginPage() {
 
 function LoginForm() {
   const t = useT();
+  const params = useSearchParams();
   const [state, action, pending] = useActionState(signIn, { error: null });
+  const [codeState, answer, answering] = useActionState(answerTwoFactor, { error: null, needsCode: true });
   // Sent here when the session stopped working (audit OP-09 / AP-05).
-  const ended = useSearchParams().get("session") === "expired";
+  const ended = params.get("session") === "expired";
+  const challengeExpired = params.get("expired") === "1";
+
+  // The password was right and two-step login is on (audit OP-10).
+  if (state.needsCode) {
+    return (
+      <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">
+        <h1 className="text-2xl font-semibold">{t("login.codeTitle")}</h1>
+        <p className="mt-1 text-sm text-black/65">{t("login.codeHint")}</p>
+
+        <form action={answer} className="mt-8 space-y-4">
+          <div>
+            <label htmlFor="code" className="block text-sm font-medium">
+              {t("login.code")}
+            </label>
+            <input
+              id="code"
+              name="code"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              autoFocus
+              required
+              className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-3 text-base tracking-widest"
+            />
+          </div>
+
+          {codeState.error && <ErrorPanel title={t("login.failed")} detail={codeState.error} />}
+
+          <button
+            type="submit"
+            disabled={answering}
+            className="w-full rounded-xl bg-ink px-4 py-3 text-base font-semibold text-white disabled:opacity-60"
+          >
+            {answering ? t("login.pending") : t("login.verify")}
+          </button>
+        </form>
+      </main>
+    );
+  }
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">
@@ -64,6 +104,11 @@ function LoginForm() {
           />
         </div>
 
+        {challengeExpired && !state.error && (
+          <p role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            {t("login.challengeExpired")}
+          </p>
+        )}
         {ended && !state.error && (
           <p role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
             {t("login.sessionEnded")}

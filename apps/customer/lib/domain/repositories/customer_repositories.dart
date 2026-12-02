@@ -178,6 +178,10 @@ abstract class AuthRepository {
   /// Everything held about the customer, for them to keep (audit G-128).
   Future<Result<Map<String, dynamic>>> exportData();
 
+  /// Name and email, saved on the account (audit CA-28). The phone number is
+  /// the sign-in and is not changed here.
+  Future<Result<CustomerProfile>> updateProfile({required String firstName, required String lastName, String? email});
+
   /// The in-app inbox and its settings (audit G-112).
   Future<Result<List<InboxNotification>>> notifications();
 
