@@ -784,4 +784,39 @@ final class CustomerOrderEndpointTest extends TestCase
         $this->getJson('/api/v1/admin/drivers/live-locations', $this->headers())
             ->assertStatus(403);
     }
+
+    // --- Cancelling (audit G-137) --------------------------------------------------
+
+    #[Test]
+    public function a_customer_can_cancel_before_the_restaurant_accepts(): void
+    {
+        $id = $this->place('cancel-1')->assertCreated()->json('data.id');
+
+        $this->postJson("/api/v1/customer/orders/{$id}/cancel", ['reason' => 'Ordered by mistake'], $this->headers())
+            ->assertOk()->assertJsonPath('data.status', 'cancelled');
+
+        // Free to order again straight away.
+        $this->place('cancel-2')->assertCreated();
+    }
+
+    #[Test]
+    public function a_customer_cannot_cancel_once_the_restaurant_accepted(): void
+    {
+        $id = $this->place('cancel-3')->assertCreated()->json('data.id');
+        Order::where('public_id', $id)->update(['status' => 'accepted']);
+
+        $this->postJson("/api/v1/customer/orders/{$id}/cancel", [], $this->headers())
+            ->assertStatus(409)->assertJsonPath('error.details.hint', 'restaurant_already_accepted');
+    }
+
+    #[Test]
+    public function an_order_nobody_accepts_is_cancelled_automatically(): void
+    {
+        $id = $this->place('cancel-4')->assertCreated()->json('data.id');
+
+        $this->travel((int) config('orders.accept_within_minutes') + 1)->minutes();
+        $this->artisan('orders:cancel-unaccepted')->assertSuccessful();
+
+        $this->assertSame('cancelled', Order::where('public_id', $id)->value('status')->value);
+    }
 }

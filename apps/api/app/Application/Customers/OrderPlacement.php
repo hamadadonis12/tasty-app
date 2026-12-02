@@ -171,6 +171,12 @@ final class OrderPlacement
                     $this->loyalty->centimesFor($loyaltyPointsToRedeem),
                     $validated['subtotal_centimes'],
                 );
+
+                // Only the points the discount actually used are spent. When
+                // the discount is capped at the food total, asking for more
+                // points used to take all of them (audit G-142).
+                $loyaltyPointsToRedeem = $this->loyalty->pointsFor($discount);
+                $discount = $this->loyalty->centimesFor($loyaltyPointsToRedeem);
             }
 
             $total = max(0, $validated['total_centimes'] - $discount);

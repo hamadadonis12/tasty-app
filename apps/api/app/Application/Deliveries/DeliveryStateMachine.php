@@ -15,6 +15,7 @@ use App\Domain\Shared\Exceptions\DomainException;
 use App\Models\Delivery;
 use App\Models\DeliveryEvent;
 use App\Models\Driver;
+use App\Models\Order;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -153,7 +154,7 @@ final class DeliveryStateMachine
 
             // The order goes with it: a cancelled delivery used to leave the
             // order stuck at dispatched or picked up for ever (audit G-133).
-            $order = $delivery->order()->first();
+            $order = Order::query()->find($delivery->order_id);
 
             if ($order !== null && $order->status->canTransitionTo(OrderStatus::Cancelled)) {
                 $this->orders->transition($order, OrderStatus::Cancelled, $actor, $reason);

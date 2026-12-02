@@ -52,6 +52,7 @@ use Dedoc\Scramble\Support\RouteInfo;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
@@ -175,6 +176,10 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // migrate:fresh, migrate:reset and db:wipe refuse to run on a
+        // production server, even with --force: each drops every table.
+        DB::prohibitDestructiveCommands($this->app->isProduction());
+
         $this->invalidateCatalogueOnChange();
         $this->configureRateLimiting();
         $this->configureApiDocumentation();

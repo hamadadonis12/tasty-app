@@ -55,6 +55,7 @@ final class DispatchReadyOrder implements ShouldBeUnique, ShouldQueue
             return;
         }
 
+        /** @var Delivery|null $delivery */
         $delivery = $order->delivery;
 
         if ($delivery === null) {
@@ -65,7 +66,9 @@ final class DispatchReadyOrder implements ShouldBeUnique, ShouldQueue
             return;
         }
 
-        if (self::isStarved($delivery->fresh())) {
+        $current = Delivery::query()->find($delivery->id);
+
+        if ($current !== null && self::isStarved($current)) {
             Log::info('No driver available for a ready order; trying again shortly.', [
                 'order_id' => $order->id,
                 'attempt' => $this->attempts(),

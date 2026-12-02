@@ -134,8 +134,14 @@ final class ServiceabilityService
 
         $zone = $branch->deliveryZone;
 
-        if ($zone === null || ! $zone->active) {
+        if ($zone === null) {
             return true;
+        }
+
+        // A switched-off zone delivers nowhere, matching the restaurant list
+        // (it used to mean "deliver everywhere" here; audit G-141).
+        if (! $zone->active) {
+            return false;
         }
 
         return $zone->covers($this->cellFor($lat, $lng));

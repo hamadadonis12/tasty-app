@@ -189,5 +189,6 @@
     "The closure must end after it starts, and in the future.": "La fermeture doit se terminer après son début, et dans le futur.",
     "The driver already has this order. Contact TastyLife support to cancel it.": "Le livreur a déjà cette commande. Contactez le support TastyLife pour l’annuler.",
     "Choose at least one branch, or give access to every branch.": "Choisissez au moins une succursale, ou donnez accès à toutes les succursales.",
-    "Sign-in codes can only be sent to numbers in the countries TastyLife serves.": "Les codes de connexion ne peuvent être envoyés qu’aux numéros des pays où TastyLife est présent."
+    "Sign-in codes can only be sent to numbers in the countries TastyLife serves.": "Les codes de connexion ne peuvent être envoyés qu’aux numéros des pays où TastyLife est présent.",
+    "The restaurant has already accepted this order. Contact TastyLife support to cancel it.": "Le restaurant a déjà accepté cette commande. Contactez le support TastyLife pour l’annuler."
 }

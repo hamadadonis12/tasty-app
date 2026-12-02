@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Orders;
 
 use App\Application\Customers\CatalogueCache;
+use App\Application\Customers\LoyaltyLedger;
 use App\Application\Realtime\EventBus;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Orders\OrderStatus;
@@ -75,6 +76,10 @@ final class OrderStateMachine
                 $previous = $from;
                 $this->returnStock($order, $previous);
                 $this->closeLiveDeliveries($order, $actor, $reason);
+
+                // Points spent on an order that did not happen go back to the
+                // customer (audit G-135).
+                app(LoyaltyLedger::class)->reverse($order);
             }
 
             $this->events->orderChanged($order, $from->value, $to->value);

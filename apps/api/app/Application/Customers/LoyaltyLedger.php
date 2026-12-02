@@ -179,6 +179,12 @@ final class LoyaltyLedger
         return $points * self::CENTIMES_PER_POINT;
     }
 
+    /** The whole points a discount of this size uses (rounded down). */
+    public function pointsFor(int $centimes): int
+    {
+        return intdiv(max(0, $centimes), self::CENTIMES_PER_POINT);
+    }
+
     /** @return Collection<int, LoyaltyEntry> */
     public function historyFor(Customer $customer, int $limit = 50)
     {

@@ -8,7 +8,9 @@ use App\Application\Customers\CartValidator;
 use App\Application\Customers\LoyaltyLedger;
 use App\Application\Customers\OrderPlacement;
 use App\Application\Menus\AvailabilityService;
+use App\Application\Orders\OrderStateMachine;
 use App\Domain\Menus\Availability;
+use App\Domain\Orders\OrderStatus;
 use App\Domain\Providers\H3Index;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Models\Branch;
@@ -563,6 +565,45 @@ final class CartAndOrderTest extends TestCase
             $order->subtotal_centimes + $order->delivery_fee_centimes,
             $order->total_centimes,
         );
+    }
+
+    #[Test]
+    public function only_the_points_the_capped_discount_uses_are_spent(): void
+    {
+        LoyaltyEntry::create([
+            'customer_id' => $this->customer->id, 'reason' => 'bonus',
+            'points' => 100000, 'occurred_at' => now(),
+        ]);
+
+        $order = $this->orders->place(
+            $this->customer, $this->branch, $this->address, [$this->line()], 'k',
+            loyaltyPointsToRedeem: 100000,
+        );
+
+        // The discount stops at the food total; the rest stays with the customer.
+        $this->assertLessThanOrEqual($order->subtotal_centimes, $order->discount_centimes);
+        $this->assertSame(intdiv($order->discount_centimes, 100), $order->loyalty_points_redeemed);
+        $this->assertSame(100000 - $order->loyalty_points_redeemed, $this->loyalty->balanceFor($this->customer));
+    }
+
+    #[Test]
+    public function cancelling_an_order_gives_the_spent_points_back(): void
+    {
+        LoyaltyEntry::create([
+            'customer_id' => $this->customer->id, 'reason' => 'bonus',
+            'points' => 1000, 'occurred_at' => now(),
+        ]);
+
+        $order = $this->orders->place(
+            $this->customer, $this->branch, $this->address, [$this->line()], 'k',
+            loyaltyPointsToRedeem: 200,
+        );
+        $this->assertSame(800, $this->loyalty->balanceFor($this->customer));
+
+        app(OrderStateMachine::class)
+            ->transition($order, OrderStatus::Cancelled, null, 'Customer called');
+
+        $this->assertSame(1000, $this->loyalty->balanceFor($this->customer));
     }
 
     #[Test]

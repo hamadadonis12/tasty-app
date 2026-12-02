@@ -280,6 +280,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->whereUuid('order')->name('orders.show');
         Route::get('orders/{order}/tracking', [CustomerOrderController::class, 'tracking'])
             ->whereUuid('order')->name('orders.tracking');
+        Route::post('orders/{order}/cancel', [CustomerOrderController::class, 'cancel'])
+            ->whereUuid('order')->middleware('idempotency')->name('orders.cancel');
 
         /*
          * The handover code, for the customer's own live delivery.

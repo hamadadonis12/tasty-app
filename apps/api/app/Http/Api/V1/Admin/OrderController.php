@@ -7,6 +7,7 @@ namespace App\Http\Api\V1\Admin;
 use App\Application\Audit\AuditLogger;
 use App\Application\Dispatch\DispatchService;
 use App\Domain\Accounts\Permission;
+use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
@@ -14,6 +15,7 @@ use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Jobs\DispatchReadyOrder;
+use App\Models\Delivery;
 use App\Models\Order;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -105,7 +107,10 @@ final class OrderController extends Controller
             ]);
         }
 
-        if ($model->delivery !== null && ! DispatchReadyOrder::isStarved($model->delivery)) {
+        /** @var Delivery|null $current */
+        $current = $model->delivery;
+
+        if ($current !== null && ! DispatchReadyOrder::isStarved($current)) {
             throw DomainException::of(ErrorCode::InvalidStageTransition, [
                 'hint' => __('This order already has a delivery that a driver is taking or being offered.'),
             ]);
@@ -113,19 +118,22 @@ final class OrderController extends Controller
 
         // A starved delivery is offered again rather than duplicated: one
         // order, one live delivery.
-        if ($model->delivery !== null) {
-            $this->dispatch->redispatch($model->delivery);
-            $delivery = $model->delivery->fresh();
+        if ($current !== null) {
+            $this->dispatch->redispatch($current);
+            $delivery = Delivery::query()->findOrFail($current->id);
         } else {
             $delivery = $this->dispatch->dispatch($model);
         }
 
         $this->audit->record('order.dispatched', subject: $delivery, actor: $request->user());
 
+        /** @var DeliveryStage $stage */
+        $stage = $delivery->stage;
+
         return ApiResponse::data([
             'delivery_id' => $delivery->public_id,
-            'stage' => $delivery->stage->value,
-            'stage_label' => $delivery->stage->label(),
+            'stage' => $stage->value,
+            'stage_label' => $stage->label(),
             'offers' => $delivery->offers()->count(),
         ], status: 201);
     }

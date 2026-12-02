@@ -15,6 +15,7 @@ use App\Http\Controllers\Controller;
 use App\Models\BranchClosure;
 use App\Models\BranchHour;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -63,15 +64,25 @@ final class BranchController extends Controller
                     'closes_at' => substr((string) $h->closes_at, 0, 5),
                 ])->values()->all(),
             'closures' => $model->closures()->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))
-                ->get()->map(fn (BranchClosure $c): array => [
-                    'id' => $c->public_id,
-                    'starts_at' => $c->starts_at->toIso8601String(),
-                    'ends_at' => $c->ends_at?->toIso8601String(),
-                    'reason' => $c->reason,
-                    // In force right now (the portal offers "Reopen" for these).
-                    'active' => $c->starts_at->lte(now()) && ($c->ends_at === null || $c->ends_at->gt(now())),
-                ])->values()->all(),
+                ->get()->map(fn (Model $c): array => self::closurePayload($c))->values()->all(),
         ]);
+    }
+
+    /**
+     * @return array{id: string, starts_at: string, ends_at: string|null, reason: string|null, active: bool}
+     */
+    private static function closurePayload(Model $c): array
+    {
+        assert($c instanceof BranchClosure);
+
+        return [
+            'id' => $c->public_id,
+            'starts_at' => $c->starts_at->toIso8601String(),
+            'ends_at' => $c->ends_at?->toIso8601String(),
+            'reason' => $c->reason,
+            // In force right now (the portal offers "Reopen" for these).
+            'active' => $c->starts_at->lte(now()) && ($c->ends_at === null || $c->ends_at->gt(now())),
+        ];
     }
 
     /**

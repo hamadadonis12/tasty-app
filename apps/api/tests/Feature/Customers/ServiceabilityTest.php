@@ -224,15 +224,17 @@ final class ServiceabilityTest extends TestCase
     }
 
     #[Test]
-    public function an_inactive_zone_stops_restricting(): void
+    public function an_inactive_zone_delivers_nowhere(): void
     {
         $zone = $this->zoneCovering(self::HOME);
         $branch = $this->openBranch('Burger Lab', $zone);
 
         $zone->forceFill(['active' => false])->save();
 
-        // A zone switched off is an operator saying "stop restricting this",
-        // not "make this restaurant unreachable".
-        $this->assertTrue($this->service->branchCovers($branch->fresh(), ...self::FAR_AWAY));
+        // A switched-off zone used to mean "deliver anywhere" for carts and
+        // dispatch while the restaurant list hid the branch (audit G-141).
+        // Now every part of the system agrees: it delivers nowhere.
+        $this->assertFalse($this->service->branchCovers($branch->fresh(), ...self::FAR_AWAY));
+        $this->assertFalse($this->service->branchCovers($branch->fresh(), ...self::HOME));
     }
 }

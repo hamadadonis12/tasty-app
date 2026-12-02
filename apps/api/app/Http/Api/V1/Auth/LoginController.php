@@ -49,7 +49,7 @@ final class LoginController extends Controller
         // timing and content cannot be used to enumerate who has an account.
         // An unknown account still pays for one hash check: skipping it made
         // "no such account" answer measurably faster (audit G-144).
-        $matches = Hash::check($credentials['password'], $user?->password ?? self::dummyHash());
+        $matches = Hash::check($credentials['password'], $user->password ?? self::dummyHash());
 
         if (! $user || ! $matches) {
             if ($user) {

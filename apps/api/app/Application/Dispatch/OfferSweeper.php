@@ -9,6 +9,7 @@ use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Orders\OrderStatus;
 use App\Models\Delivery;
 use App\Models\DispatchOffer;
+use App\Models\Order;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -63,11 +64,15 @@ final class OfferSweeper
                 $offer->driver?->forceFill(['idle_since' => now()])->save();
             });
 
-            $delivery = $offer->delivery->fresh(['order']);
+            $delivery = Delivery::query()->with('order')->find($offer->delivery_id);
+
+            if ($delivery === null) {
+                continue;
+            }
 
             // Only if nobody has taken it in the meantime, and only while the
             // customer still wants the order (audit N-04).
-            if ($delivery->driver_id !== null || $delivery->stage->isTerminal() || ! self::orderStillWanted($delivery)) {
+            if ($delivery->driver_id !== null || self::stageOf($delivery)->isTerminal() || ! self::orderStillWanted($delivery)) {
                 continue;
             }
 
@@ -123,11 +128,19 @@ final class OfferSweeper
         return $count;
     }
 
+    private static function stageOf(Delivery $delivery): DeliveryStage
+    {
+        /** @var DeliveryStage $stage */
+        $stage = $delivery->stage;
+
+        return $stage;
+    }
+
     private static function orderStillWanted(Delivery $delivery): bool
     {
-        $status = $delivery->order?->status;
+        $order = $delivery->order;
 
-        return $status !== null && ! $status->isTerminal();
+        return $order instanceof Order && ! $order->status->isTerminal();
     }
 
     /**

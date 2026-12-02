@@ -7,6 +7,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 /**
@@ -14,6 +15,9 @@ use Illuminate\Support\Str;
  *
  * A null ends_at means "closed until someone reopens it" - the power is out,
  * the kitchen has flooded - and blocks every future opening until it is ended.
+ *
+ * @property Carbon $starts_at
+ * @property Carbon|null $ends_at
  */
 class BranchClosure extends Model
 {

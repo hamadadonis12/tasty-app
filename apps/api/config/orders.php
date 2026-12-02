@@ -27,4 +27,10 @@ return [
      * order half an hour later is a second order.
      */
     'idempotency_window_minutes' => (int) env('ORDER_IDEMPOTENCY_WINDOW_MINUTES', 10),
+
+    /*
+     * An order the restaurant has not accepted within this many minutes is
+     * cancelled automatically and the customer's points are returned.
+     */
+    'accept_within_minutes' => (int) env('ORDER_ACCEPT_WITHIN_MINUTES', 15),
 ];

@@ -217,6 +217,21 @@ final class DeliveryStageTest extends TestCase
     }
 
     #[Test]
+    public function the_removed_driver_is_not_offered_the_replacement(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $other = Driver::factory()->readyInGombe()->create();
+        $this->driver->forceFill(['idle_since' => now()->subHour()])->save();
+
+        $replacement = $this->stages->reassign($this->delivery, $admin, 'Driver unreachable');
+        $offer = app(DispatchService::class)->redispatch($replacement->fresh());
+
+        $this->assertNotNull($offer);
+        $this->assertSame($other->id, $offer->driver_id);
+        $this->assertSame(0, $replacement->offers()->where('driver_id', $this->driver->id)->count());
+    }
+
+    #[Test]
     public function reassigning_without_a_reason_is_refused(): void
     {
         $admin = User::factory()->admin()->create();

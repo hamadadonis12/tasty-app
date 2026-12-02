@@ -204,6 +204,18 @@ final class DispatchService
             return false;
         }
 
+        // A driver taken off this order by an administrator is not offered
+        // the replacement delivery (audit G-153).
+        $removed = Delivery::where('order_id', $delivery->order_id)
+            ->where('id', '!=', $delivery->id)
+            ->where('stage', DeliveryStage::Reassigned->value)
+            ->where('driver_id', $driverId)
+            ->exists();
+
+        if ($removed) {
+            return false;
+        }
+
         $missed = $offers()->where('status', 'expired')->count();
 
         if ($missed === 0) {
