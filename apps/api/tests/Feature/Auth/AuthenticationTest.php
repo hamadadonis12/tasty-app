@@ -285,4 +285,15 @@ final class AuthenticationTest extends TestCase
         $this->forgetAuthenticatedUser();
         $this->withToken($plain)->getJson('/api/v1/auth/me')->assertStatus(401);
     }
+
+    #[Test]
+    public function a_driver_can_sign_in_with_the_number_as_people_write_it(): void
+    {
+        User::factory()->driver()->create(['phone' => '+243891234567']);
+
+        // Audit DA-15.
+        $this->postJson('/api/v1/auth/login', [
+            'identifier' => '089 123 4567', 'password' => 'password', 'device_name' => 'pixel',
+        ])->assertOk()->assertJsonStructure(['data' => ['token']]);
+    }
 }

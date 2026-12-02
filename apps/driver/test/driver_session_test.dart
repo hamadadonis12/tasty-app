@@ -166,6 +166,26 @@ void main() {
       },
     );
 
+    test('a wrong password is not "your session has ended" (audit NF-104)', () async {
+      repository.loginResult = const Failure(
+        ApiFailure(code: ApiErrorCode.unauthenticated, message: 'Those details do not match our records.'),
+      );
+
+      await session.signIn(identifier: '+243900000001', password: 'wrong');
+
+      expect(session.authState, isNot(AuthState.sessionExpired));
+    });
+
+    test('no signal at launch is tried again before giving up (audit DA-05)', () async {
+      repository.profileResult = const Failure(
+        ApiFailure(code: ApiErrorCode.network, message: 'No connection.'),
+      );
+
+      await session.restore();
+
+      expect(repository.profileCalls, 3);
+    });
+
     test('signing out clears everything the driver was looking at', () async {
       repository.profileResult = Success(profileFixture());
       await session.restore();

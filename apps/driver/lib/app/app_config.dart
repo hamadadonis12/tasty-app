@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 /// Where the app talks to, and what it is allowed to pretend.
 ///
 /// Everything here comes from `--dart-define` at build time. Nothing is
@@ -73,6 +75,12 @@ class AppConfig {
   final String developmentIdentifier;
   final String developmentPassword;
 
+  /// Never in a release build, whatever was passed at build time (audit
+  /// NF-116): credentials compiled into a store build are readable by anyone
+  /// who unpacks it.
   bool get hasDevelopmentSignIn =>
-      developmentTools && developmentIdentifier.isNotEmpty && developmentPassword.isNotEmpty;
+      !kReleaseMode &&
+      developmentTools &&
+      developmentIdentifier.isNotEmpty &&
+      developmentPassword.isNotEmpty;
 }

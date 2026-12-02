@@ -56,7 +56,19 @@ class ApiDriverRepository implements DriverRepository {
 
     // The login response describes the user account, not the driver record,
     // so the profile is fetched rather than half-populated from it.
-    return profile();
+    final driver = await profile();
+
+    /*
+     * An account that is not a driver (an owner, an admin) gets a "forbidden"
+     * here. It used to stay signed in with a live token on the phone (audit
+     * NF-108); the token is given back and the sign-in refused.
+     */
+    final refused = driver.failureOrNull;
+    if (refused != null && refused.code == ApiErrorCode.forbidden) {
+      await logout();
+    }
+
+    return driver;
   }
 
   @override
@@ -78,6 +90,13 @@ class ApiDriverRepository implements DriverRepository {
   @override
   Future<Result<DriverProfile>> profile() async {
     final result = await _client.get('/driver/profile');
+
+    // A token the server no longer accepts is removed, not resent on every
+    // request (audit NF-109).
+    final failure = result.failureOrNull;
+    if (failure != null && failure.code.endsSession) {
+      await _tokenStore.clear();
+    }
 
     return result.fold(
       (json) => Success(DriverProfile.fromJson(json['data'] as Map<String, dynamic>)),

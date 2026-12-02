@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../app/app_config.dart';
 import '../../core/api_error.dart';
+import '../../core/result.dart';
 import '../../domain/models/delivery_models.dart';
 import '../../domain/models/driver_models.dart';
 import '../../domain/repositories/driver_repository.dart';
@@ -139,7 +140,29 @@ class DriverSession extends ChangeNotifier {
 
   /// Try to pick up an existing session on launch.
   Future<void> restore() async {
-    final result = await _repository.profile();
+    Result<DriverProfile> result;
+
+    try {
+      result = await _repository.profile();
+
+      /*
+       * No signal at launch is not a signed-out driver (audit DA-05). A
+       * failure that could be the network is tried again before giving up,
+       * and the token is kept either way.
+       */
+      for (final wait in const [Duration(seconds: 1), Duration(seconds: 3)]) {
+        final failure = result.failureOrNull;
+        if (failure == null || !failure.code.isRetryable) break;
+        await Future<void>.delayed(wait);
+        result = await _repository.profile();
+      }
+    } catch (_) {
+      // Secure storage or a platform channel failed: the sign-in screen, not
+      // a splash screen for ever (audit NF-105).
+      _authState = AuthState.signedOut;
+      notifyListeners();
+      return;
+    }
 
     await result.fold(
       (profile) async {
@@ -197,6 +220,14 @@ class DriverSession extends ChangeNotifier {
           return true;
         },
         (failure) async {
+          // A wrong password is a message on the form, not "your session
+          // has ended" (audit NF-104): there was no session yet.
+          if (failure.code.endsSession) {
+            _lastFailure = failure;
+            _banner = failure.message;
+            return false;
+          }
+
           _fail(failure);
           return false;
         },
