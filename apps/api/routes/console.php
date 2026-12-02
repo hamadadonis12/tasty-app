@@ -61,6 +61,9 @@ Schedule::command('audit:archive')->dailyAt('00:30')->timezone('UTC')->withoutOv
 // Every archived day still carries a good signature (audit G-70).
 Schedule::command('audit:verify')->dailyAt('01:00')->timezone('UTC')->withoutOverlapping(60);
 Schedule::command('audit:prune')->monthlyOn(1, '02:00')->timezone('UTC')->withoutOverlapping(60);
+// The entry stays; its IP address and personal details go after 90 days
+// (audit NF-051, config/audit.php personal_data_days).
+Schedule::command('audit:anonymise')->dailyAt('01:30')->timezone('UTC')->withoutOverlapping(60);
 
 /*
  * Failed jobs are kept for a week for investigation, then removed, so the
