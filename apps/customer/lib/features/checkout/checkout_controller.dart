@@ -197,7 +197,7 @@ class CheckoutController extends ChangeNotifier {
           code: ApiErrorCode.outsideDeliveryArea,
           message: tr('{restaurant} does not deliver to {place}.', {
             'restaurant': _cart.restaurantName ?? tr('This restaurant'),
-            'place': point.label,
+            'place': point.isSaved ? addressLabelText(point.label) : point.label,
           }),
         ),
       );

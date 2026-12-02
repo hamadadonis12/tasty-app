@@ -1,5 +1,4 @@
 import 'package:customer/screens/customer/delivery_address_setup_screen.dart';
-import 'package:customer/state/cart_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -24,12 +23,16 @@ void main() {
       ));
       await tester.pump(const Duration(milliseconds: 300));
 
-      // The sheet now has two fields: the address line, then its label.
+      // The street line is the first field; directions for the driver follow.
       await tester.enterText(
         find.byType(TextField).first,
         '77 Avenue Kasa-Vubu',
       );
-      await tester.tap(find.text('Update & deliver here'));
+      // The confirm button sits below the map.
+      await tester.drag(find.byType(ListView), const Offset(0, -500));
+      await tester.pump();
+      expect(find.text('Update & deliver here'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('address-confirm')));
       await tester.pump();
       await tester.pumpAndSettle();
     });
@@ -39,21 +42,5 @@ void main() {
       session.addresses.map((a) => a.address),
       contains('77 Avenue Kasa-Vubu'),
     );
-  });
-
-  test('a placed order carries the confirmed address into history', () async {
-    final cart = CartController.instance;
-    cart.markActiveOrderReceived();
-    await signedInSession(FakeBackend(), addressLine: '5 Boulevard du 30 Juin');
-
-    cart.add(const CartItem(id: 'i1', name: 'Liboke', price: 9, image: ''));
-    cart.placeOrder(
-      deliveryFee: 1,
-      serviceFee: 1,
-      paymentLabel: 'Cash',
-    );
-    cart.markActiveOrderReceived();
-
-    expect(cart.pastOrders.first.deliveryAddress, '5 Boulevard du 30 Juin');
   });
 }

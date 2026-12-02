@@ -7,10 +7,12 @@ import 'package:customer/domain/models/customer_models.dart';
 import 'package:customer/domain/models/order_models.dart';
 import 'package:customer/domain/models/notification_models.dart';
 import 'package:customer/domain/repositories/customer_repositories.dart';
+import 'package:customer/features/auth/sign_in_progress.dart';
 import 'package:customer/features/session/customer_services.dart';
 import 'package:customer/features/session/customer_session.dart';
 import 'package:customer/services/location_provider.dart';
 import 'package:customer/state/app_state.dart';
+import 'package:customer/state/local_store.dart';
 
 /// A backend that behaves, in memory.
 ///
@@ -549,11 +551,32 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<Result<CustomerAddress>> makeDefault(String addressId) async =>
-      Success(backend.addresses.firstWhere((a) => a.id == addressId));
+  Future<Result<CustomerAddress>> makeDefault(String addressId) async {
+    backend.calls.add('makeDefault');
+    if (!backend.addresses.any((a) => a.id == addressId)) {
+      return const Failure(ApiFailure(code: ApiErrorCode.notFound, message: 'Not found.'));
+    }
+
+    // As the API does: the flag moves, it is not added.
+    for (var i = 0; i < backend.addresses.length; i++) {
+      final a = backend.addresses[i];
+      backend.addresses[i] = CustomerAddress(
+        id: a.id,
+        label: a.label,
+        address: a.address,
+        lat: a.lat,
+        lng: a.lng,
+        instructions: a.instructions,
+        isDefault: a.id == addressId,
+      );
+    }
+
+    return Success(backend.addresses.firstWhere((a) => a.id == addressId));
+  }
 
   @override
   Future<Result<void>> deleteAddress(String addressId) async {
+    backend.calls.add('deleteAddress');
     backend.addresses.removeWhere((a) => a.id == addressId);
     return const Success<void>(null);
   }
@@ -951,7 +974,11 @@ CustomerSession installFakeBackend(
   FakeBackend backend, {
   LocationProvider? location,
   bool signedIn = false,
+  LocalStore? memory,
 }) {
+  // A half-finished sign-in from another test must not be picked up here.
+  SignInProgressStore.instance = SignInProgressStore(store: MemoryLocalStore());
+
   if (signedIn) {
     backend.token = 'token-abc';
     if (backend.addresses.isEmpty) backend.addresses.add(FakeBackend.home);
@@ -965,6 +992,7 @@ CustomerSession installFakeBackend(
     location: location ?? const FixedLocationProvider(
       LocationResult.problem(LocationProblem.servicesDisabled),
     ),
+    memory: memory,
   );
 
   CustomerServices.install(

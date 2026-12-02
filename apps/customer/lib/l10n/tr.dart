@@ -14,6 +14,10 @@ import 'strings_ln.dart';
 /// English.
 ///
 /// Placeholders are named: `tr('Sent to {name}', {'name': name})`.
+///
+/// One English word can need two French ones - "Home" the tab is "Accueil",
+/// "Home" the address is "Domicile". The second is written `'Home @address'`:
+/// the part after ` @` picks the translation and is never shown.
 String tr(String english, [Map<String, Object?> args = const {}]) {
   final code = AppLocale.active;
 
@@ -23,7 +27,7 @@ String tr(String english, [Map<String, Object?> args = const {}]) {
         'ln' => lingalaStrings[english] ?? frenchStrings[english],
         _ => null,
       } ??
-      english;
+      english.replaceFirst(_context, '');
 
   for (final entry in args.entries) {
     text = text.replaceAll('{${entry.key}}', '${entry.value}');
@@ -31,6 +35,18 @@ String tr(String english, [Map<String, Object?> args = const {}]) {
 
   return text;
 }
+
+final _context = RegExp(r' @\w+$');
+
+/// The label an address is saved under (the server keeps Home, Work or
+/// Other), in the customer's language (audit CA-33).
+String addressLabelText(String? label) => switch (label) {
+      'Home' => tr('Home @address'),
+      'Work' => tr('Work'),
+      'Other' => tr('Other'),
+      null || '' => tr('Address'),
+      _ => label,
+    };
 
 /// Which language [tr] speaks.
 class AppLocale {

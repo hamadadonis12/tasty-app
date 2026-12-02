@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../session/customer_services.dart';
 import '../session/customer_session.dart';
+import '../../screens/customer/delivery_address_setup_screen.dart';
 import '../../services/location_provider.dart';
 import 'catalogue_controller.dart';
 import '../../l10n/tr.dart';
@@ -26,6 +27,14 @@ class CatalogueStateView extends StatelessWidget {
       catalogue.status == DiscoveryStatus.failed ||
       catalogue.isOutsideCoverage;
 
+  /// The map and the saved addresses: the way to choose without GPS
+  /// (audit CA-01).
+  static void _openPicker(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const DeliveryAddressSetupScreen()),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = CustomerServices.instance.session;
@@ -40,6 +49,8 @@ class CatalogueStateView extends StatelessWidget {
             : _locationProblemDetail(session.locationProblem!),
         action: session.isLocating ? null : tr('Use my location'),
         onAction: session.isLocating ? null : () => session.useCurrentLocation(),
+        secondaryAction: tr('Choose on the map'),
+        onSecondaryAction: () => _openPicker(context),
       );
     }
 
@@ -68,25 +79,24 @@ class CatalogueStateView extends StatelessWidget {
       key: const Key('catalogue-outside-coverage'),
       icon: Icons.location_off,
       headline: tr('Nobody delivers here yet'),
-      detail: 'We are not in ${catalogue.hasLocation ? 'this area' : 'your area'} yet. '
-          'Try another location, or check back soon.',
+      detail: tr('We are not in this area yet. Try another location, or check back soon.'),
       action: tr('Choose another location'),
-      onAction: () => CustomerServices.instance.session.useCurrentLocation(),
+      onAction: () => _openPicker(context),
     );
   }
 
   /// Each refusal gets the step that can actually fix it.
   static String _locationProblemDetail(LocationProblem problem) => switch (problem) {
         LocationProblem.denied =>
-          tr('We need your location to show who delivers nearby. You can allow it, or type your address instead.'),
+          tr('We need your location to show who delivers nearby. You can allow it, or choose on the map instead.'),
         LocationProblem.deniedForever =>
-          tr('Location is turned off for TastyLife. Turn it on in Settings, or type your address instead.'),
+          tr('Location is turned off for TastyLife. Turn it on in Settings, or choose on the map instead.'),
         LocationProblem.servicesDisabled =>
-          tr('Location services are switched off on this device. Turn them on, or type your address instead.'),
+          tr('Location services are switched off on this device. Turn them on, or choose on the map instead.'),
         LocationProblem.timedOut =>
-          tr('We could not get a fix. Try again, or type your address instead.'),
+          tr('We could not get a fix. Try again, or choose on the map instead.'),
         LocationProblem.unavailable =>
-          tr('We could not place you precisely enough to deliver to. Type your address instead.'),
+          tr('We could not place you precisely enough to deliver to. Choose on the map instead.'),
       };
 }
 
@@ -98,6 +108,8 @@ class _Message extends StatelessWidget {
     required this.detail,
     this.action,
     this.onAction,
+    this.secondaryAction,
+    this.onSecondaryAction,
   });
 
   final IconData icon;
@@ -105,6 +117,8 @@ class _Message extends StatelessWidget {
   final String detail;
   final String? action;
   final VoidCallback? onAction;
+  final String? secondaryAction;
+  final VoidCallback? onSecondaryAction;
 
   @override
   Widget build(BuildContext context) {
@@ -141,6 +155,18 @@ class _Message extends StatelessWidget {
                   onPressed: onAction,
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                   child: Text(action!),
+                ),
+              ),
+            ],
+            if (secondaryAction != null) ...[
+              const SizedBox(height: TastySpacing.stackSm),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  key: const Key('catalogue-choose-on-map'),
+                  onPressed: onSecondaryAction,
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                  child: Text(secondaryAction!),
                 ),
               ),
             ],

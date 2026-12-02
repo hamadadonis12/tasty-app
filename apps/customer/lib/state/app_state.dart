@@ -8,10 +8,6 @@ import '../features/session/customer_session.dart';
 import 'cart_controller.dart';
 import '../l10n/tr.dart';
 
-/// 1 USD ≈ 2 700 CDF — mirrors [kUsdToCdf] in cart_controller. Kept local so
-/// the wallet can format Franc amounts without importing the cart.
-const double _usdToCdf = 2700.0;
-
 /// Format an integer Franc amount with thin-space thousands separators, e.g.
 /// `45800` → `45 800 FC`. [signed] prefixes a `+` for positive values.
 String formatFc(int fc, {bool signed = false}) {
@@ -79,6 +75,7 @@ class SavedAddress {
     required this.id,
     required this.label,
     required this.line,
+    this.isDefault = false,
   });
 
   final String id;
@@ -89,45 +86,16 @@ class SavedAddress {
   /// The street line shown under the label and used on the receipt.
   final String line;
 
-  SavedAddress copyWith({String? label, String? line}) => SavedAddress(
-    id: id,
-    label: label ?? this.label,
-    line: line ?? this.line,
-  );
-}
-
-/// A saved payment method (mobile money, card, or cash).
-class PaymentMethod {
-  const PaymentMethod({required this.icon, required this.label, required this.sub});
-  final IconData icon;
-  final String label;
-  final String sub;
-}
-
-/// A single wallet ledger entry. [amountFc] is signed: negative for spend,
-/// positive for top-ups / refunds / bonuses.
-class WalletTx {
-  const WalletTx({
-    required this.label,
-    required this.amountFc,
-    required this.sub,
-    required this.icon,
-  });
-  final String label;
-  final int amountFc;
-  final String sub;
-  final IconData icon;
-
-  bool get positive => amountFc >= 0;
+  /// The account's default: the one chosen when the customer signs in.
+  final bool isDefault;
 }
 
 /// Process-wide profile + preferences + wallet state. Plain [ChangeNotifier]
 /// singleton, matching the pattern used by `CartController`, so screens can
 /// rebuild via [ListenableBuilder] without a state-management dependency.
 ///
-/// This is what makes the formerly "coming soon" account & wallet actions
-/// (edit profile, language, theme, send credit, add method, top up) real:
-/// they mutate this shared state and every listening screen updates.
+/// There is no wallet: the API has none, so a balance here would be invented
+/// money.
 class AppState extends ChangeNotifier {
   AppState._();
   static final AppState instance = AppState._();
@@ -190,7 +158,6 @@ class AppState extends ChangeNotifier {
     }
     if (_wasAuthenticated && !now) {
       _avatarFilePath = null;
-      _avatarUrl = avatarChoices.first;
       CartController.instance.forgetPerson();
     }
     _wasAuthenticated = now;
@@ -216,28 +183,17 @@ class AppState extends ChangeNotifier {
 
   String? get avatarFilePath => _avatarFilePath;
 
-  /// The chosen stock avatar, until the customer picks their own photo.
-  ///
-  /// A local preference, not part of the account: the backend has no avatar
-  /// and inventing one that appears to be stored would be a claim about a
-  /// profile that does not exist.
-  String _avatarUrl = avatarChoices.first;
-
-  String get avatarUrl => _avatarUrl;
-
-  static const List<String> avatarChoices = [
-    'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&q=80',
-    'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200&q=80',
-    'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=200&q=80',
-    'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80',
-    'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&q=80',
-    'https://images.unsplash.com/photo-1531427186611-ecfd6d936c79?w=200&q=80',
-  ];
-
-  void setAvatarUrl(String url) {
-    _avatarUrl = url;
+  /// Back to initials.
+  void clearAvatar() {
     _avatarFilePath = null;
     notifyListeners();
+  }
+
+  /// Up to two letters from the customer's name, for the profile picture.
+  /// Empty for a guest.
+  String get initials {
+    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty);
+    return parts.take(2).map((p) => p.characters.first.toUpperCase()).join();
   }
 
   /// First name only, for greetings. Empty for a guest, so a header can fall
@@ -284,7 +240,7 @@ class AppState extends ChangeNotifier {
 
   List<SavedAddress> get addresses => List.unmodifiable(
         (_session?.addresses ?? const []).map(
-          (a) => SavedAddress(id: a.id, label: a.displayLabel, line: a.address),
+          (a) => SavedAddress(id: a.id, label: addressLabelText(a.label), line: a.address, isDefault: a.isDefault),
         ),
       );
 
@@ -301,14 +257,20 @@ class AppState extends ChangeNotifier {
 
     return SavedAddress(
       id: point.addressId ?? 'temporary',
-      label: point.label,
+      label: addressLabel,
       line: point.line,
     );
   }
 
   /// What the header shows. "Choose delivery location" is not a placeholder
   /// address - it is the action the customer still has to take.
-  String get addressLabel => deliveryPoint?.label ?? tr('Choose delivery location');
+  String get addressLabel {
+    final point = deliveryPoint;
+    if (point == null) return tr('Choose delivery location');
+    // A saved address carries the server's Home / Work / Other; shown in the
+    // customer's language (audit CA-33).
+    return point.isSaved ? addressLabelText(point.label) : point.label;
+  }
 
   String get addressLine => deliveryPoint?.line ?? '';
 
@@ -328,6 +290,7 @@ class AppState extends ChangeNotifier {
     required String line,
     double? lat,
     double? lng,
+    String? instructions,
   }) async {
     final session = _session;
     if (session == null || !session.isAuthenticated) return false;
@@ -339,7 +302,13 @@ class AppState extends ChangeNotifier {
     if (latitude == null || longitude == null) return false;
 
     final result = await session.addAddress(
-      AddressDraft(address: line, lat: latitude, lng: longitude, label: label),
+      AddressDraft(
+        address: line,
+        lat: latitude,
+        lng: longitude,
+        label: label,
+        instructions: instructions == null || instructions.trim().isEmpty ? null : instructions.trim(),
+      ),
     );
 
     return result.isSuccess;
@@ -347,51 +316,46 @@ class AppState extends ChangeNotifier {
 
   /// Change a saved address. Returns false when there is no account to change
   /// it on.
-  Future<bool> updateAddress(String id, {String? label, String? line, double? lat, double? lng}) async {
+  Future<bool> updateAddress(
+    String id, {
+    String? label,
+    String? line,
+    double? lat,
+    double? lng,
+    String? instructions,
+  }) async {
     final session = _session;
     if (session == null || !session.isAuthenticated) return false;
 
     // New coordinates when the customer moved the address (audit CA-02); an
     // edit used to change the text and keep the old position.
-    final result = await session.updateAddress(id, address: line, label: label, lat: lat, lng: lng);
+    final result = await session.updateAddress(
+      id,
+      address: line,
+      label: label,
+      lat: lat,
+      lng: lng,
+      instructions: instructions,
+    );
 
     return result.isSuccess;
   }
 
+  /// Delete a saved address. The last one is kept: an order has to go
+  /// somewhere, and a guest has none to delete.
   Future<bool> deleteAddress(String id) async {
     final session = _session;
-    if (session == null || session.addresses.length <= 1) return false;
+    if (session == null || !session.isAuthenticated || session.addresses.length <= 1) return false;
 
-    final result = await session.auth.deleteAddress(id);
-    if (result.isSuccess) await session.refreshAddresses();
-
-    return result.isSuccess;
+    return await session.deleteAddress(id) == null;
   }
 
-  /// Restores every preference this class owns to its first-run value.
-  ///
-  /// Part of "Reset demo" in Settings, so a demonstration can be restarted
-  /// cleanly without reinstalling. See [CartController.resetDemo].
-  void resetDemo() {
-    // A locally picked photo must not survive the reset.
-    _avatarFilePath = null;
-    _restaurantLayout = RestaurantListLayout.list;
-    // Identity and addresses are the session's, not this class's - "Reset
-    // demo" restarts the launch rather than inventing a customer.
-    setLanguage(AppLanguage.francais);
-    _themeMode = ThemeMode.system;
+  /// Make [id] the account's default address (audit CA-28).
+  Future<bool> makeDefaultAddress(String id) async {
+    final session = _session;
+    if (session == null || !session.isAuthenticated) return false;
 
-    // Wallet, top-ups, payment methods and transactions
-    _balanceFc = 45800;
-    _monthlyToppedUpFc = 291766;
-    _methods
-      ..clear()
-      ..addAll(_seedMethods);
-    _transactions
-      ..clear()
-      ..addAll(_seedTransactions);
-
-    notifyListeners();
+    return await session.makeDefaultAddress(id) == null;
   }
 
   // ─── Preferences ────────────────────────────────────────────────────
@@ -474,73 +438,5 @@ class AppState extends ChangeNotifier {
         debugPrint('Theme preference not saved: $e');
       }
     }());
-  }
-
-  // ─── Wallet ─────────────────────────────────────────────────────────
-  int _balanceFc = 45800;
-  int get balanceFc => _balanceFc;
-  double get balanceUsd => _balanceFc / _usdToCdf;
-
-  /// Monthly top-up ceiling and how much of it has been used this month.
-  /// Surfaced as "Monthly Remaining Limit" on the Add money screen and used
-  /// to validate a requested top-up.
-  final int _monthlyTopUpLimitFc = 2000000;
-  int _monthlyToppedUpFc = 291766;
-
-  /// FC the customer may still top up this month.
-  int get monthlyTopUpRemainingFc =>
-      (_monthlyTopUpLimitFc - _monthlyToppedUpFc).clamp(0, _monthlyTopUpLimitFc);
-
-  static const List<PaymentMethod> _seedMethods = <PaymentMethod>[
-    PaymentMethod(icon: Icons.smartphone, label: 'Orange Money', sub: '+243 89 *** **45'),
-    PaymentMethod(icon: Icons.smartphone, label: 'Airtel Money', sub: '+243 99 *** **12'),
-    PaymentMethod(icon: Icons.credit_card, label: 'Visa', sub: '•••• 4242'),
-    PaymentMethod(icon: Icons.payments, label: 'Cash on delivery', sub: 'Pay the driver'),
-  ];
-  final List<PaymentMethod> _methods = <PaymentMethod>[..._seedMethods];
-  List<PaymentMethod> get paymentMethods => List.unmodifiable(_methods);
-
-  static const List<WalletTx> _seedTransactions = <WalletTx>[
-    WalletTx(label: 'Shawar’Mama', amountFc: -12500, sub: 'Today · 19:42', icon: Icons.restaurant),
-    WalletTx(label: 'Wallet top-up', amountFc: 25000, sub: 'Yesterday · 09:11', icon: Icons.add),
-    WalletTx(label: 'Burger Lab', amountFc: -18200, sub: 'May 20 · 20:30', icon: Icons.restaurant),
-    WalletTx(label: 'Referral bonus', amountFc: 5000, sub: 'May 18 · 14:02', icon: Icons.card_giftcard),
-  ];
-  final List<WalletTx> _transactions = <WalletTx>[..._seedTransactions];
-  List<WalletTx> get transactions => List.unmodifiable(_transactions);
-
-  /// Add [fc] to the wallet via [method]. Returns false (without mutating)
-  /// when the amount is invalid or would exceed the monthly top-up limit.
-  bool topUp(int fc, {required String method}) {
-    if (fc <= 0 || fc > monthlyTopUpRemainingFc) return false;
-    _balanceFc += fc;
-    _monthlyToppedUpFc += fc;
-    _transactions.insert(0, WalletTx(
-      label: 'Wallet top-up',
-      amountFc: fc,
-      sub: 'Just now · $method',
-      icon: Icons.add,
-    ));
-    notifyListeners();
-    return true;
-  }
-
-  /// Send credit to another user. Returns false if the wallet can't cover it.
-  bool sendCredit({required int fc, required String recipient}) {
-    if (fc <= 0 || fc > _balanceFc) return false;
-    _balanceFc -= fc;
-    _transactions.insert(0, WalletTx(
-      label: 'Sent to $recipient',
-      amountFc: -fc,
-      sub: 'Just now · Transfer',
-      icon: Icons.send,
-    ));
-    notifyListeners();
-    return true;
-  }
-
-  void addPaymentMethod(PaymentMethod method) {
-    _methods.add(method);
-    notifyListeners();
   }
 }

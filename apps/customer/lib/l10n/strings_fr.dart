@@ -71,6 +71,142 @@ const frenchStrings = <String, String>{
   'Check your connection and try again.':
       'Vérifiez votre connexion et réessayez.',
   'Try again': 'Réessayer',
+  '1 item':
+      '1 article',
+  'Map showing {places}':
+      'Carte montrant : {places}',
+  'Last update unavailable · reconnecting':
+      'Dernière mise à jour indisponible · reconnexion',
+  'Last update {time} · reconnecting':
+      'Dernière mise à jour {time} · reconnexion',
+  'Updated just now':
+      'Mis à jour à l\'instant',
+  'Updated {time}':
+      'Mis à jour {time}',
+  'Home @address':
+      'Domicile',
+  'EARLIER':
+      'PLUS ANCIENNES',
+  'TODAY':
+      'AUJOURD\'HUI',
+  'ABOUT':
+      'À PROPOS',
+  'ACCOUNT':
+      'COMPTE',
+  'NOTIFICATIONS':
+      'NOTIFICATIONS',
+  'PREFERENCES':
+      'PRÉFÉRENCES',
+  'Cart, 1 item':
+      'Panier, 1 article',
+  'Cart, {count} items':
+      'Panier, {count} articles',
+  'Spicy':
+      'Épicé',
+  'Healthy':
+      'Sain',
+  'Comfort':
+      'Réconfortant',
+  'Cheap':
+      'Petit prix',
+  'Cheap eats':
+      'Petits prix',
+  'Date night':
+      'Soirée en amoureux',
+  'Café':
+      'Café',
+  'Cafés':
+      'Cafés',
+  'Italian':
+      'Italien',
+  'Local DRC':
+      'Cuisine congolaise',
+  'Asian':
+      'Asiatique',
+  'Late night':
+      'Tard le soir',
+  'Late Night':
+      'Tard le soir',
+  'Burgers':
+      'Burgers',
+  'Shawarma':
+      'Shawarma',
+  'Congolese':
+      'Congolais',
+  'Pizza':
+      'Pizza',
+  'Desserts':
+      'Desserts',
+  'Salads':
+      'Salades',
+  'Crêpes':
+      'Crêpes',
+  'Choose on the map':
+      'Choisir sur la carte',
+  'We are not in this area yet. Try another location, or check back soon.':
+      'Nous ne sommes pas encore dans ce quartier. Essayez un autre lieu ou revenez bientôt.',
+  'We need your location to show who delivers nearby. You can allow it, or choose on the map instead.':
+      'Nous avons besoin de votre position pour montrer qui livre près de chez vous. Autorisez-la, ou choisissez plutôt sur la carte.',
+  'Location is turned off for TastyLife. Turn it on in Settings, or choose on the map instead.':
+      'La localisation est désactivée pour TastyLife. Activez-la dans les Réglages, ou choisissez plutôt sur la carte.',
+  'Location services are switched off on this device. Turn them on, or choose on the map instead.':
+      'Les services de localisation sont désactivés sur cet appareil. Activez-les, ou choisissez plutôt sur la carte.',
+  'We could not get a fix. Try again, or choose on the map instead.':
+      'Nous n\'avons pas pu vous localiser. Réessayez, ou choisissez plutôt sur la carte.',
+  'We could not place you precisely enough to deliver to. Choose on the map instead.':
+      'Nous n\'avons pas pu vous situer assez précisément pour livrer. Choisissez plutôt sur la carte.',
+  'Use your location or one of your saved addresses instead.':
+      'Utilisez plutôt votre position ou une de vos adresses enregistrées.',
+  'Current location':
+      'Position actuelle',
+  'Using your phone’s location':
+      'Selon la position de votre téléphone',
+  'Address deleted.':
+      'Adresse supprimée.',
+  'Address saved':
+      'Adresse enregistrée',
+  'Blue gate, ask for the concierge':
+      'Portail bleu, demandez le concierge',
+  'Default address':
+      'Adresse par défaut',
+  'Deliver here':
+      'Livrer ici',
+  'Delivery location':
+      'Lieu de livraison',
+  'Directions for the driver (optional)':
+      'Indications pour le livreur (facultatif)',
+  'Make default':
+      'Définir par défaut',
+  'Move the map to put the pin on your door, or use your location.':
+      'Déplacez la carte pour placer le repère sur votre porte, ou utilisez votre position.',
+  'Move the map to put the pin on your door.':
+      'Déplacez la carte pour placer le repère sur votre porte.',
+  'Pinned location':
+      'Lieu choisi sur la carte',
+  'Save to my addresses':
+      'Enregistrer dans mes adresses',
+  'Sign in at checkout to keep this address for next time.':
+      'Connectez-vous au paiement pour garder cette adresse la prochaine fois.',
+  'Street, building or landmark':
+      'Rue, immeuble ou point de repère',
+  'Street, building or landmark (optional)':
+      'Rue, immeuble ou point de repère (facultatif)',
+  'The pin marks where the driver will come. Move the map to adjust it.':
+      'Le repère indique où viendra le livreur. Déplacez la carte pour l\'ajuster.',
+  'We could not read your location. Move the map to put the pin on your door instead.':
+      'Nous n\'avons pas pu lire votre position. Déplacez plutôt la carte pour placer le repère sur votre porte.',
+  'default':
+      'par défaut',
+  'editing':
+      'en modification',
+  '{label} is now your default address.':
+      '{label} est maintenant votre adresse par défaut.',
+  '{label}, {line}, delivering here':
+      '{label}, {line}, livraison ici',
+  'Time shown at checkout':
+      'Délai indiqué au paiement',
+  'Your photo stays on this phone. It is not added to your account.':
+      'Votre photo reste sur ce téléphone. Elle n\'est pas ajoutée à votre compte.',
   'Enter the code we sent': 'Saisissez le code envoyé',
   'Code': 'Code',
   'Show everyone on the map': 'Montrer tout le monde sur la carte',

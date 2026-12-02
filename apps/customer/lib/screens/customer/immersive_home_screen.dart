@@ -3,8 +3,6 @@ import 'dart:ui';
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
-import '../../widgets/demo_mode.dart';
-
 import '../../widgets/browse_layout_toggle.dart';
 import '../../widgets/tasty_brand_logos.dart';
 import '../../widgets/tasty_density.dart';
@@ -20,12 +18,12 @@ import '../../domain/models/order_models.dart';
 import '../../widgets/tasty_location_header.dart';
 import 'category_restaurants_screen.dart';
 import 'explore_categories_screen.dart';
-import 'explore_tastylife_screen.dart';
 import 'find_my_craving_screen.dart';
 import '../../features/tracking/live_tracking_screen.dart';
 import '../../features/rewards/rewards_screen.dart';
 import 'restaurant_detail_screen.dart';
 import 'smart_search_screen.dart';
+import '../../widgets/listenable_selector.dart';
 import '../../l10n/tr.dart';
 
 /// `immersive_home_experience` from the Stitch reference.
@@ -33,11 +31,9 @@ import '../../l10n/tr.dart';
 /// Cinematic hero (photographic background + greeting + floating search +
 /// live-ETA pill) → story-style promos → trending restaurants rail.
 ///
-/// Set [hideBottomNav] when hosting inside a parent that supplies its own
-/// nav (e.g. [HomeShell]).
+/// Hosted by [HomeShell], which owns the bottom navigation.
 class ImmersiveHomeScreen extends StatelessWidget {
-  const ImmersiveHomeScreen({super.key, this.hideBottomNav = false});
-  final bool hideBottomNav;
+  const ImmersiveHomeScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -117,19 +113,6 @@ class ImmersiveHomeScreen extends StatelessWidget {
           const SliverToBoxAdapter(
             child: SizedBox(height: TastySpacing.sectionGap),
           ),
-          // Editorial entry — TastyLife magazine
-          SliverToBoxAdapter(
-            child: _EditorialBanner(
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const ExploreTastyLifeScreen(),
-                ),
-              ),
-            ),
-          ),
-          const SliverToBoxAdapter(
-            child: SizedBox(height: TastySpacing.sectionGap),
-          ),
           /*
            * "Order Again" is a claim about what this person has ordered.
            *
@@ -196,7 +179,6 @@ class ImmersiveHomeScreen extends StatelessWidget {
           const SliverToBoxAdapter(child: SizedBox(height: 32)),
         ],
       ),
-      bottomNavigationBar: hideBottomNav ? null : const _HomeBottomNav(),
     );
   }
 }
@@ -252,10 +234,10 @@ class _CinematicHero extends StatelessWidget {
               Positioned(
                 top: 16,
                 right: 16,
-                child: ListenableBuilder(
+                child: ListenableSelector<bool>(
                   listenable: AppState.instance,
-                  builder: (context, _) =>
-                      AppState.instance.session?.activeOrder == null
+                  select: () => AppState.instance.session?.activeOrder == null,
+                  builder: (context, noOrder, _) => noOrder
                       ? const SizedBox.shrink()
                       : GestureDetector(
                           key: const Key('home-active-order-pill'),
@@ -307,15 +289,11 @@ class _CinematicHero extends StatelessWidget {
                   children: [
                     // The signed-in customer's own first name, from the
                     // session; a guest is greeted without one.
-                    ListenableBuilder(
+                    ListenableSelector<String>(
                       listenable: AppState.instance,
-                      builder: (context, _) => Text(
-                        homeGreeting(
-                          DateTime.now(),
-                          AppState.instance.isAuthenticated
-                              ? AppState.instance.firstName
-                              : '',
-                        ),
+                      select: () => AppState.instance.isAuthenticated ? AppState.instance.firstName : '',
+                      builder: (context, firstName, _) => Text(
+                        homeGreeting(DateTime.now(), firstName),
                         style: text.titleLarge?.copyWith(color: Colors.white),
                       ),
                     ),
@@ -443,7 +421,7 @@ class _PromoStories extends StatelessWidget {
           return GestureDetector(
             onTap: () {
               HapticFeedback.selectionClick();
-              onCategoryTap(p.label, p.tags);
+              onCategoryTap(tr(p.label), p.tags);
             },
             child: Column(
               children: [
@@ -480,7 +458,7 @@ class _PromoStories extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: TastySpacing.stackSm),
-                Text(p.label, style: text.labelMedium),
+                Text(tr(p.label), style: text.labelMedium),
               ],
             ),
           );
@@ -799,12 +777,11 @@ class _RestaurantWideCard extends StatelessWidget {
                     Positioned(
                       top: 8,
                       right: 8,
-                      child: ListenableBuilder(
+                      child: ListenableSelector<bool>(
                         listenable: CartController.instance,
-                        builder: (context, _) {
-                          final fav = CartController.instance.isFavorite(
-                            restaurant.id,
-                          );
+                        // Only this heart rebuilds, and only when it flips (audit CA-39).
+                        select: () => CartController.instance.isFavorite(restaurant.id),
+                        builder: (context, fav, _) {
                           return Material(
                             color: Colors.black.withValues(alpha: 0.35),
                             shape: const CircleBorder(),
@@ -1231,15 +1208,14 @@ class _RestaurantCard extends StatelessWidget {
                   Positioned(
                     top: 8,
                     right: 8,
-                    child: ListenableBuilder(
+                    child: ListenableSelector<bool>(
                       listenable: CartController.instance,
-                      builder: (context, _) {
+                      // Only this heart rebuilds, and only when it flips (audit CA-39).
+                      select: () => CartController.instance.isFavorite(restaurant.id),
+                      builder: (context, fav, _) {
                         // Keyed by the stable id, never the display name: the
                         // official names carry typographic apostrophes and a
                         // rename must not silently drop a favourite.
-                        final fav = CartController.instance.isFavorite(
-                          restaurant.id,
-                        );
                         return Material(
                           color: Colors.black.withValues(alpha: 0.35),
                           shape: const CircleBorder(),
@@ -1487,43 +1463,6 @@ class _OrderAgainRow extends StatelessWidget {
   }
 }
 
-class _HomeBottomNav extends StatelessWidget {
-  const _HomeBottomNav();
-  @override
-  Widget build(BuildContext context) {
-    return NavigationBar(
-      selectedIndex: 0,
-      // This bar only renders when the screen is shown standalone (the
-      // gallery); inside the app HomeShell owns navigation. Explain rather
-      // than sit dead.
-      onDestinationSelected: (_) =>
-          DemoMode.explain(context, tr('Tab navigation from this preview')),
-      destinations: [
-        NavigationDestination(
-          icon: Icon(Icons.home_outlined),
-          selectedIcon: Icon(Icons.home),
-          label: tr('Home'),
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.explore_outlined),
-          selectedIcon: Icon(Icons.explore),
-          label: tr('Discover'),
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.receipt_long_outlined),
-          selectedIcon: Icon(Icons.receipt_long),
-          label: tr('Orders'),
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.person_outline),
-          selectedIcon: Icon(Icons.person),
-          label: tr('Profile'),
-        ),
-      ],
-    );
-  }
-}
-
 class _GlassPanel extends StatelessWidget {
   const _GlassPanel({
     required this.child,
@@ -1557,94 +1496,6 @@ Widget _imageFallback(BuildContext _, Object _, StackTrace? _) => Container(
   color: const Color(0xFFE5E2E1),
   child: const Icon(Icons.broken_image_outlined, color: Color(0xFF877462)),
 );
-
-class _EditorialBanner extends StatelessWidget {
-  const _EditorialBanner({required this.onTap});
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: TastySpacing.marginPage),
-      child: Material(
-        color: scheme.surfaceContainerLowest,
-        borderRadius: TastyRadii.xlRadius,
-        child: InkWell(
-          borderRadius: TastyRadii.xlRadius,
-          onTap: onTap,
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: TastyRadii.xlRadius,
-              boxShadow: TastyShadows.ambient,
-            ),
-            child: Row(
-              children: [
-                ClipRRect(
-                  borderRadius: const BorderRadius.horizontal(
-                    left: Radius.circular(TastyRadii.xl),
-                  ),
-                  child: SizedBox(
-                    width: 110,
-                    height: 110,
-                    child: TastyFoodImage(
-                      path: 'assets/restaurants/cheese-burger-ek.jpg',
-                      fit: BoxFit.cover,
-                      errorBuilder: _imageFallback,
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.all(TastySpacing.stackMd),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'TASTYLIFE · THE ISSUE',
-                          style: text.labelSmall?.copyWith(
-                            color: scheme.primary,
-                            letterSpacing: 1.4,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          tr('Eat Like a Local'),
-                          style: text.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          tr(
-                            "Weekly editorial guide to Kinshasa's living kitchens.",
-                          ),
-                          style: text.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(right: 12),
-                  child: Icon(
-                    Icons.chevron_right,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 /// The home hero's greeting for the time of day, with [firstName] when there
 /// is one. A guest has no name, so is greeted without one rather than by

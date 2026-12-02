@@ -121,7 +121,7 @@ void main() {
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
       await tester.pumpWidget(
-        const MaterialApp(home: ImmersiveHomeScreen(hideBottomNav: true)),
+        const MaterialApp(home: ImmersiveHomeScreen()),
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));

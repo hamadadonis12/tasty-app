@@ -387,9 +387,12 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                   // How old the facts are, because a customer watching a map
                   // deserves to know.
                   _tracking.failure != null
-                      ? 'Last update ${updated == null ? 'unavailable' : _time(updated)} · '
-                          'reconnecting'
-                      : 'Updated ${updated == null ? 'just now' : _time(updated)}',
+                      ? (updated == null
+                          ? tr('Last update unavailable · reconnecting')
+                          : tr('Last update {time} · reconnecting', {'time': _time(updated)}))
+                      : (updated == null
+                          ? tr('Updated just now')
+                          : tr('Updated {time}', {'time': _time(updated)})),
                   key: const Key('tracking-freshness'),
                   style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                 ),
