@@ -30,7 +30,7 @@ Establishing this honestly matters, because only one of the five apps is real.
 | `apps/api/` | Stock Laravel 13 skeleton, 27 PHP files, no `vendor/` | **Greenfield.** Only the default web route exists. |
 | `apps/driver/` | One 791-line `main.dart`, 1 smoke test | **Demo scaffold.** Rewritten, not extended. |
 | `apps/admin/` | Next.js 16 scaffold, 90 lines across 3 files | **Greenfield.** Keep the scaffold, build the portal. |
-| `apps/restaurant/` | 136-line Flutter "Kitchen OS" placeholder | **Not the owner portal.** Visual reference only. |
+| `apps/restaurant/` | 136-line Flutter "Kitchen OS" placeholder | **Removed** (tracker NF-118). Nothing used it; `apps/owner` is the restaurant portal. |
 | `packages/design-tokens/` | Dart/Flutter tokens, complete and good | **Reused by Flutter. No web equivalent exists.** |
 | `packages/types/` | A `package.json` and nothing else | **Empty.** Becomes the shared API types package. |
 
@@ -41,9 +41,10 @@ plans are written on that basis.
 
 **The Restaurant Owner portal is a new `apps/owner` Next.js app.**
 §3 of the brief says to create one in the workspace if no production owner web
-app exists. None does. `apps/restaurant` is a Flutter placeholder and §3
-forbids treating Flutter gallery screens as the final web portal, so it stays
-untouched as a visual reference and is excluded from the demo.
+app exists. None does. `apps/restaurant` was a Flutter placeholder and §3
+forbids treating Flutter gallery screens as the final web portal, so it was
+kept only as a visual reference, then removed once `apps/owner` replaced it
+(tracker NF-118).
 
 **A web design-token package is required and does not exist.**
 `packages/design-tokens` is Dart. The two Next.js portals need the same brand
