@@ -116,6 +116,13 @@ jobs:
         run: php artisan test
 
       - name: OpenAPI document is current
+        # Same database as the tests: the generator reads model columns to
+        # type responses, and without one it stops at the first route that
+        # touches a model (it did, at POST /auth/login).
+        env:
+          DB_HOST: 127.0.0.1
+          DB_DATABASE: tastylife_test
+          H3_LIBRARY_PATH: /usr/local/lib/libh3.so
         run: |
           php artisan scramble:export
           git diff --exit-code api.json || {
