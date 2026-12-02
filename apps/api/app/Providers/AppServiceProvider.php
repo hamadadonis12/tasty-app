@@ -6,10 +6,12 @@ namespace App\Providers;
 
 use App\Application\Customers\CatalogueCache;
 use App\Application\Customers\OtpService;
+use App\Application\Devices\PushResultHandler;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Payments\PaymentGateway;
 use App\Domain\Providers\H3Index;
 use App\Domain\Providers\PhoneMasker;
+use App\Domain\Providers\PushGateway;
 use App\Domain\Providers\PushSender;
 use App\Domain\Providers\RealtimeTransport;
 use App\Domain\Providers\RouteEstimator;
@@ -17,10 +19,13 @@ use App\Domain\Providers\SmsSender;
 use App\Infrastructure\Dispatch\FfiH3Index;
 use App\Infrastructure\Dispatch\H3GridRouteEstimator;
 use App\Infrastructure\Dispatch\UnavailableH3Index;
+use App\Infrastructure\Kafka\KafkaProducer;
 use App\Infrastructure\Payments\SimulatedPaymentGateway;
 use App\Infrastructure\Payments\UnconfiguredPaymentGateway;
 use App\Infrastructure\Providers\NullPhoneMasker;
+use App\Infrastructure\Push\DirectPushGateway;
 use App\Infrastructure\Push\FcmPushSender;
+use App\Infrastructure\Push\KafkaPushGateway;
 use App\Infrastructure\Push\LoggingPushSender;
 use App\Infrastructure\Realtime\RedisRealtimeTransport;
 use App\Infrastructure\Realtime\ReverbRealtimeTransport;
@@ -129,6 +134,28 @@ class AppServiceProvider extends ServiceProvider
             $fcm = FcmPushSender::fromConfig();
 
             return $fcm->isConfigured() ? $fcm : new LoggingPushSender;
+        });
+
+        /*
+         * Where notifications go: Kafka and the Push Notification Service
+         * when KAFKA_BROKERS is set, otherwise straight from the API.
+         */
+        $this->app->singleton(PushGateway::class, function ($app): PushGateway {
+            $brokers = (array) config('services.kafka.brokers', []);
+
+            if ($brokers !== []) {
+                return new KafkaPushGateway(
+                    new KafkaProducer(
+                        $brokers,
+                        (string) config('services.kafka.client_id'),
+                        (int) config('services.kafka.timeout_ms'),
+                        (string) config('services.kafka.library'),
+                    ),
+                    (string) config('services.kafka.notifications_topic'),
+                );
+            }
+
+            return new DirectPushGateway($app->make(PushSender::class), $app->make(PushResultHandler::class));
         });
 
         /*

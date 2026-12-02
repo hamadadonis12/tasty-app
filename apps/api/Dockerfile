@@ -53,6 +53,7 @@ RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
         libpq5 libzip4 libpng16-16 libjpeg62-turbo libwebp7 libffi8 \
+        librdkafka1 \
         libpq-dev libzip-dev libpng-dev libjpeg-dev libwebp-dev libffi-dev; \
     docker-php-ext-configure gd --with-jpeg --with-webp; \
     docker-php-ext-install -j"$(nproc)" pdo_pgsql zip gd exif pcntl ffi opcache; \
@@ -62,6 +63,8 @@ RUN set -eux; \
 COPY --from=h3 /opt/h3/lib/libh3.so* /usr/local/lib/
 RUN ldconfig
 ENV H3_LIBRARY_PATH=/usr/local/lib/libh3.so
+# Kafka through FFI, like H3 (push notifications; see config/services.php).
+ENV KAFKA_LIBRARY_PATH=librdkafka.so.1
 
 # FFI must be enabled for the SAPI that serves requests. The default,
 # "preload", allows it under the CLI and blocks it under FPM, which makes a

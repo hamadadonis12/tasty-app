@@ -9,13 +9,16 @@ use App\Application\Customers\AccountDeletion;
 use App\Application\Customers\CustomerAuthService;
 use App\Application\Customers\LoyaltyLedger;
 use App\Application\Customers\OtpService;
+use App\Application\Devices\DeviceRegistry;
 use App\Domain\Customers\OtpPurpose;
 use App\Domain\Customers\PhoneNumber;
 use App\Http\Api\V1\Resources\CustomerResource;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Api\V1\Support\CurrentCredential;
 use App\Http\Controllers\Controller;
+use App\Models\Customer;
 use App\Models\LoyaltyEntry;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -25,7 +28,20 @@ final class AuthController extends Controller
 {
     use ResolvesCustomer;
 
-    public function __construct(private readonly CustomerAuthService $auth) {}
+    public function __construct(
+        private readonly CustomerAuthService $auth,
+        private readonly DeviceRegistry $devices,
+    ) {}
+
+    /** Every sign-up and sign-in records the phone it came from. */
+    private function recordDevice(Request $request, Customer $customer, bool $atSignup = false): void
+    {
+        $user = $customer->getRelationValue('user') ?? $customer->user()->first();
+
+        if ($user instanceof User) {
+            $this->devices->recordFromRequest($request, $user, 'customer', $atSignup);
+        }
+    }
 
     public function requestLoginCode(Request $request): JsonResponse
     {
@@ -44,6 +60,8 @@ final class AuthController extends Controller
             'phone' => ['required', 'string', 'max:24'],
             'code' => ['required', 'string', 'max:12'],
             'device_name' => ['required', 'string', 'max:120'],
+            // The phone signing in: install id, system, push token (optional).
+            ...DeviceRegistry::rules(),
         ]);
 
         $result = $this->auth->verifyLoginCode(
@@ -51,6 +69,8 @@ final class AuthController extends Controller
             $validated['code'],
             $validated['device_name'],
         );
+
+        $this->recordDevice($request, $result['customer']);
 
         return ApiResponse::data([
             'customer' => CustomerResource::make($result['customer']),
@@ -103,6 +123,8 @@ final class AuthController extends Controller
             // this person typed, so a stranger restarting the sign-up for
             // the same number cannot have it create *their* account (G-168).
             'registration_id' => ['required', 'uuid'],
+            // The phone signing up: install id, system, push token (optional).
+            ...DeviceRegistry::rules(),
         ]);
 
         $result = $this->auth->verifySignup(
@@ -111,6 +133,8 @@ final class AuthController extends Controller
             $validated['device_name'],
             $validated['registration_id'],
         );
+
+        $this->recordDevice($request, $result['customer'], atSignup: true);
 
         return ApiResponse::data([
             'customer' => CustomerResource::make($result['customer']),

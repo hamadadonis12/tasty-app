@@ -33,6 +33,14 @@ jobs:
           --health-cmd "redis-cli ping"
           --health-interval 5s --health-timeout 5s --health-retries 10
 
+      # Push notifications go through Kafka; the round-trip tests use it.
+      kafka:
+        image: apache/kafka:3.9.1
+        ports: ['9092:9092']
+        options: >-
+          --health-cmd "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092"
+          --health-interval 10s --health-timeout 10s --health-retries 15 --health-start-period 20s
+
     defaults:
       run:
         working-directory: apps/api
@@ -52,6 +60,11 @@ jobs:
           cmake --build /tmp/h3/build -j"$(nproc)"
           sudo cmake --install /tmp/h3/build
           sudo ldconfig
+
+      # The Kafka client library, bound by FFI like H3 (the image installs
+      # the same Debian package).
+      - name: Install librdkafka
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq librdkafka1
 
       - uses: shivammathur/setup-php@v2
         with:
@@ -107,6 +120,7 @@ jobs:
       - name: Tests
         env:
           H3_LIBRARY_PATH: /usr/local/lib/libh3.so
+          KAFKA_TEST_BROKERS: localhost:9092
         # 512M, set in phpunit.xml rather than here so a local run matches CI.
         # Generating the OpenAPI document walks every route and request class
         # and does not fit in PHP's 128M default; it is a bounded cost that
@@ -205,10 +219,38 @@ jobs:
           pnpm test
           pnpm build
 
+  # The Push Notification Service (apps/push-notifications), including a
+  # round trip through a real Kafka.
+  push:
+    name: Push Notification Service — type-check, test, build
+    runs-on: ubuntu-latest
+    services:
+      kafka:
+        image: apache/kafka:3.9.1
+        ports: ['9092:9092']
+        options: >-
+          --health-cmd "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092"
+          --health-interval 10s --health-timeout 10s --health-retries 15 --health-start-period 20s
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter push-notifications
+      - working-directory: apps/push-notifications
+        env:
+          KAFKA_TEST_BROKERS: localhost:9092
+        run: |
+          pnpm typecheck
+          pnpm test
+          pnpm build
+
   # The images the deployment runs. Built, not pushed: this proves the
   # Dockerfile still builds from a clean checkout.
   image:
-    name: API container images build
+    name: Container images build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -228,6 +270,12 @@ jobs:
           target: web
           push: false
           cache-from: type=gha
+      - name: Push Notification Service image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/push.Dockerfile
+          push: false
 
   secrets:
     name: Secret scan
