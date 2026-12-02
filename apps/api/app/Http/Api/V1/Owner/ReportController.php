@@ -6,6 +6,7 @@ namespace App\Http\Api\V1\Owner;
 
 use App\Application\Restaurants\RestaurantAccess;
 use App\Domain\Accounts\Permission;
+use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
@@ -106,11 +107,14 @@ final class ReportController extends Controller
                 ])->all(),
 
             'cancellations' => (clone $base)->where('status', OrderStatus::Cancelled)
-                ->select('cancellation_reason', DB::raw('count(*) as total'))
-                ->groupBy('cancellation_reason')
+                // Grouped by the fixed code, so "out of stock" typed five ways
+                // is one line, in the reader's language (audit NF-026).
+                ->select('cancellation_code', DB::raw('count(*) as total'))
+                ->groupBy('cancellation_code')
                 ->get()
                 ->map(fn ($row): array => [
-                    'reason' => $row->cancellation_reason ?? __('Not recorded'),
+                    'code' => $row->cancellation_code,
+                    'reason' => CancellationReason::tryFrom((string) $row->cancellation_code)?->message() ?? __('Not recorded'),
                     'count' => (int) $row->total,
                 ])->all(),
         ]);

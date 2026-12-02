@@ -7,6 +7,7 @@ namespace App\Http\Api\V1\Customer;
 use App\Application\Customers\CartValidator;
 use App\Application\Customers\OrderPlacement;
 use App\Application\Orders\OrderStateMachine;
+use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
@@ -204,6 +205,7 @@ final class OrderController extends Controller
             OrderStatus::Cancelled,
             $request->user(),
             trim((string) ($validated['reason'] ?? '')) ?: 'Cancelled by the customer',
+            CancellationReason::CustomerCancelled,
         );
 
         return ApiResponse::data(CustomerOrderResource::make($this->ownOrder($request, $order)));

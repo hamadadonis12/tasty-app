@@ -7,6 +7,7 @@ namespace App\Application\Dispatch;
 use App\Application\Orders\OrderStateMachine;
 use App\Application\Realtime\EventBus;
 use App\Domain\Deliveries\DeliveryStage;
+use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderStatus;
 use App\Models\Delivery;
 use App\Models\DispatchOffer;
@@ -133,7 +134,8 @@ final class OfferSweeper
                 app(OrderStateMachine::class)->transition(
                     $order,
                     OrderStatus::Cancelled,
-                    reason: __('No driver was available to deliver your order.'),
+                    reason: 'No driver accepted the order',
+                    code: CancellationReason::NoDriver,
                 );
             }, $delivery);
         }

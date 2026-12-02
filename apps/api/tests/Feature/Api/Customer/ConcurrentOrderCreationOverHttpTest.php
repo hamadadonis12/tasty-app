@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Api\Customer;
 
+use App\Application\Customers\CartValidator;
 use App\Application\Customers\CustomerAuthService;
 use App\Models\AuditLog;
 use App\Models\Branch;
@@ -357,7 +358,7 @@ final class ConcurrentOrderCreationOverHttpTest extends TestCase
             'address_id' => $this->addressId,
             'lines' => $lines,
             // The bill the customer confirmed, as the app sends it (G-155).
-            'client_total_centimes' => app(\App\Application\Customers\CartValidator::class)
+            'client_total_centimes' => app(CartValidator::class)
                 ->validate($this->branch->fresh(['restaurant']), $lines, (float) $address->lat, (float) $address->lng)['total_centimes'],
         ];
     }

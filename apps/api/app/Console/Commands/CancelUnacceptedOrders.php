@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Application\Orders\OrderStateMachine;
+use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderStatus;
 use App\Models\Order;
 use Illuminate\Console\Command;
@@ -33,7 +34,7 @@ final class CancelUnacceptedOrders extends Command
             ->orderBy('id')
             ->each(function (Order $order) use ($orders, &$cancelled): void {
                 try {
-                    $orders->transition($order, OrderStatus::Cancelled, null, 'Not accepted by the restaurant in time');
+                    $orders->transition($order, OrderStatus::Cancelled, null, 'Not accepted by the restaurant in time', CancellationReason::NotAccepted);
                     $cancelled++;
                 } catch (Throwable $e) {
                     report($e);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Api\Customer;
 
+use App\Application\Customers\CartValidator;
 use App\Application\Customers\CustomerAuthService;
 use App\Application\Customers\LoyaltyLedger;
 use App\Application\Menus\AvailabilityService;
@@ -14,6 +15,7 @@ use App\Models\Branch;
 use App\Models\BranchHour;
 use App\Models\BranchMenuItem;
 use App\Models\Customer;
+use App\Models\CustomerAddress;
 use App\Models\Delivery;
 use App\Models\DeliveryZone;
 use App\Models\DeliveryZoneCell;
@@ -173,15 +175,15 @@ final class CustomerOrderEndpointTest extends TestCase
 
     private function quotedTotal(array $payload): int
     {
-        $address = \App\Models\CustomerAddress::where('public_id', $payload['address_id'])->first();
-        $branch = \App\Models\Branch::where('public_id', $payload['branch_id'])->first();
+        $address = CustomerAddress::where('public_id', $payload['address_id'])->first();
+        $branch = Branch::where('public_id', $payload['branch_id'])->first();
 
         if ($address === null || $branch === null) {
             return 0;
         }
 
         try {
-            return app(\App\Application\Customers\CartValidator::class)
+            return app(CartValidator::class)
                 ->validate($branch, $payload['lines'], (float) $address->lat, (float) $address->lng)['total_centimes'];
         } catch (\Throwable) {
             // A payload the test expects to be refused for another reason.

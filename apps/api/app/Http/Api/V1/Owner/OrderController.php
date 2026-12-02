@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Owner;
 
+use App\Application\Audit\AuditLogger;
 use App\Application\Orders\OrderStateMachine;
 use App\Application\Restaurants\RestaurantAccess;
 use App\Domain\Accounts\Permission;
+use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
@@ -16,6 +18,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Order;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
@@ -26,6 +29,7 @@ final class OrderController extends Controller
     public function __construct(
         private readonly OrderStateMachine $orders,
         private readonly RestaurantAccess $access,
+        private readonly AuditLogger $audit,
     ) {}
 
     /**
@@ -87,19 +91,18 @@ final class OrderController extends Controller
                 ))
             )],
             'reason' => ['nullable', 'string', 'max:500'],
+            // Why, from a fixed list the customer is shown translated
+            // (audit NF-026). The free-text reason is an internal note.
+            'reason_code' => ['required_if:to_status,cancelled', 'nullable', Rule::in(CancellationReason::restaurantChoices())],
         ]);
 
-        $model = $this->orderFor($request, $order, 'stageOrders');
         $target = OrderStatus::from($validated['to_status']);
+        // Cancelling is its own permission (audit NF-026).
+        $model = $this->orderFor($request, $order, $target === OrderStatus::Cancelled ? 'cancelOrders' : 'stageOrders');
 
         if ($target === OrderStatus::Cancelled) {
-            $reason = trim((string) ($validated['reason'] ?? ''));
-
-            if ($reason === '') {
-                throw DomainException::of(ErrorCode::ValidationFailed, [
-                    'reason' => [__('A reason is required to cancel an order.')],
-                ]);
-            }
+            $code = CancellationReason::from((string) $validated['reason_code']);
+            $reason = trim((string) ($validated['reason'] ?? '')) ?: $code->value;
 
             // Once the driver has the food, the kitchen cannot call it back;
             // that is an operations decision (audit OP-02 / G-133).
@@ -111,7 +114,20 @@ final class OrderController extends Controller
                 ]);
             }
 
-            $updated = $this->orders->transition($model, $target, $this->user($request), $reason);
+            $updated = DB::transaction(function () use ($model, $target, $request, $reason, $code): Order {
+                $updated = $this->orders->transition($model, $target, $this->user($request), $reason, $code);
+
+                // Every cancellation by a restaurant is on the record.
+                $this->audit->record(
+                    action: 'order.cancelled_by_restaurant',
+                    subject: $updated,
+                    actor: $this->user($request),
+                    reason: $reason,
+                    after: ['code' => $code->value],
+                );
+
+                return $updated;
+            });
         } else {
             $updated = $this->orders->kitchenTransition($model, $target, $this->user($request));
         }

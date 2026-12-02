@@ -177,7 +177,7 @@ parameters:
 		-
 			message: '#^Cannot access property \$value on string\.$#'
 			identifier: property.nonObject
-			count: 9
+			count: 6
 			path: app/Application/Deliveries/DeliveryStateMachine.php
 
 		-
@@ -195,7 +195,7 @@ parameters:
 		-
 			message: '#^Cannot call method isTerminal\(\) on string\.$#'
 			identifier: method.nonObject
-			count: 2
+			count: 1
 			path: app/Application/Deliveries/DeliveryStateMachine.php
 
 		-
@@ -213,7 +213,7 @@ parameters:
 		-
 			message: '#^Parameter \#2 \$from of method App\\Application\\Deliveries\\DeliveryStateMachine\:\:record\(\) expects App\\Domain\\Deliveries\\DeliveryStage, string given\.$#'
 			identifier: argument.type
-			count: 3
+			count: 2
 			path: app/Application/Deliveries/DeliveryStateMachine.php
 
 		-
@@ -285,7 +285,7 @@ parameters:
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$h3_cell\.$#'
 			identifier: property.notFound
-			count: 5
+			count: 4
 			path: app/Application/Dispatch/DispatchService.php
 
 		-
@@ -1861,24 +1861,6 @@ parameters:
 			path: app/Http/Api/V1/Resources/CustomerOrderResource.php
 
 		-
-			message: '#^Offset ''address'' on string\|null on left side of \?\? does not exist\.$#'
-			identifier: nullCoalesce.offset
-			count: 1
-			path: app/Http/Api/V1/Resources/CustomerOrderResource.php
-
-		-
-			message: '#^Offset ''lat'' on string\|null on left side of \?\? does not exist\.$#'
-			identifier: nullCoalesce.offset
-			count: 1
-			path: app/Http/Api/V1/Resources/CustomerOrderResource.php
-
-		-
-			message: '#^Offset ''lng'' on string\|null on left side of \?\? does not exist\.$#'
-			identifier: nullCoalesce.offset
-			count: 1
-			path: app/Http/Api/V1/Resources/CustomerOrderResource.php
-
-		-
 			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) contains unresolvable type\.$#'
 			identifier: argument.unresolvableType
 			count: 1
@@ -1895,12 +1877,6 @@ parameters:
 			identifier: property.notFound
 			count: 1
 			path: app/Http/Api/V1/Resources/CustomerResource.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$address\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Api/V1/Resources/DriverDeliveryResource.php
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$branch\.$#'

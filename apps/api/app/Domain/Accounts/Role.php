@@ -54,6 +54,7 @@ enum Role: string
                 Permission::OwnerBranchView,
                 Permission::OwnerOrderView,
                 Permission::OwnerOrderStage,
+                Permission::OwnerOrderCancel,
                 Permission::OwnerMenuManage,
                 Permission::OwnerInventoryManage,
                 Permission::OwnerHoursManage,

@@ -7,6 +7,9 @@ import { ErrorPanel } from "@/components/ui";
 import { useT } from "@/components/i18n-provider";
 import type { MessageKey } from "@/lib/i18n/translate";
 
+/** The reasons the API accepts; the customer reads them translated. */
+const CANCEL_REASONS = ["item_unavailable", "kitchen_closed", "too_busy", "customer_asked", "other"] as const;
+
 const LABELS: Record<string, MessageKey> = {
   accepted: "stage.accepted",
   preparing: "stage.preparing",
@@ -27,26 +30,27 @@ export function StageActions({ orderId, stages }: { orderId: string; stages: str
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+  const [code, setCode] = useState<(typeof CANCEL_REASONS)[number]>(CANCEL_REASONS[0]);
+  const [note, setNote] = useState("");
 
   if (stages.length === 0) return null;
 
   const label = (stage: string) => (LABELS[stage] ? t(LABELS[stage]) : stage);
 
-  function move(stage: string) {
-    let reason: string | undefined;
-
-    if (stage === "cancelled") {
-      // The customer is told why, so the API requires a reason.
-      const answer = window.prompt(t("stage.cancelReasonPrompt"));
-      if (answer === null || answer.trim() === "") return;
-      reason = answer.trim();
+  function move(stage: string, cancel?: { code: string; note?: string }) {
+    if (stage === "cancelled" && cancel === undefined) {
+      // The customer is told why, so a reason is chosen first.
+      setCancelling(true);
+      return;
     }
 
     setError(null);
     setDone(null);
+    setCancelling(false);
 
     startTransition(async () => {
-      const result = await advanceOrder(orderId, stage, reason);
+      const result = await advanceOrder(orderId, stage, cancel);
 
       if (result.ok) {
         setDone(label(stage));
@@ -77,6 +81,53 @@ export function StageActions({ orderId, stages }: { orderId: string; stages: str
           </button>
         ))}
       </div>
+
+      {cancelling && (
+        <div className="space-y-2 rounded-xl border border-red-200 p-3">
+          <label htmlFor={`cancel-${orderId}`} className="block text-sm font-medium">
+            {t("stage.cancelWhy")}
+          </label>
+          <select
+            id={`cancel-${orderId}`}
+            value={code}
+            onChange={(event) => setCode(event.target.value as (typeof CANCEL_REASONS)[number])}
+            className="min-h-11 w-full rounded-xl border border-black/15 bg-white px-3 text-sm"
+          >
+            {CANCEL_REASONS.map((reason) => (
+              <option key={reason} value={reason}>
+                {t(`cancelReason.${reason}` as MessageKey)}
+              </option>
+            ))}
+          </select>
+          <label htmlFor={`cancel-note-${orderId}`} className="block text-sm">
+            {t("stage.cancelNote")}
+          </label>
+          <input
+            id={`cancel-note-${orderId}`}
+            value={note}
+            maxLength={500}
+            onChange={(event) => setNote(event.target.value)}
+            className="min-h-11 w-full rounded-xl border border-black/15 bg-white px-3 text-sm"
+          />
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => move("cancelled", { code, note: note.trim() || undefined })}
+              className="min-h-11 rounded-xl bg-red-700 px-4 text-sm font-semibold text-white disabled:opacity-60"
+            >
+              {t("stage.cancelSubmit")}
+            </button>
+            <button
+              type="button"
+              onClick={() => setCancelling(false)}
+              className="min-h-11 rounded-xl border border-black/15 px-4 text-sm"
+            >
+              {t("stage.cancelBack")}
+            </button>
+          </div>
+        </div>
+      )}
 
       {done && (
         <p role="status" className="text-sm text-emerald-800">

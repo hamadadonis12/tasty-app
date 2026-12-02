@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Resources;
 
+use App\Domain\Accounts\Permission;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Providers\PhoneMasker;
 use App\Models\Delivery;
 use App\Models\Order;
+use App\Models\User;
 
 /**
  * An order as the restaurant sees it.
@@ -46,7 +48,7 @@ final class OwnerOrderResource
                 array_filter(
                     $order->status->allowedNext(),
                     fn ($s): bool => $s->isKitchenOwned()
-                        || ($s === OrderStatus::Cancelled && $order->status !== OrderStatus::PickedUp),
+                        || ($s === OrderStatus::Cancelled && $order->status !== OrderStatus::PickedUp && self::mayCancel()),
                 ),
             )),
 
@@ -73,6 +75,7 @@ final class OwnerOrderResource
             'subtotal_centimes' => $order->subtotal_centimes,
             'delivery_fee_centimes' => $order->delivery_fee_centimes,
             'cancellation_reason' => $order->cancellation_reason,
+            'cancellation_code' => $order->cancellation_code,
 
             // The area, not the doorstep. A restaurant has no operational need
             // for the customer's exact address - the driver delivers it.
@@ -135,5 +138,14 @@ final class OwnerOrderResource
         $surnameInitial = isset($parts[1]) ? mb_substr($parts[1], 0, 1).'.' : '';
 
         return trim($first.' '.$surnameInitial);
+    }
+
+    /** Cancel is shown only to someone allowed to use it (audit NF-026). */
+    private static function mayCancel(): bool
+    {
+        $user = auth()->user();
+
+        return $user instanceof User
+            && $user->hasPermissionTo(Permission::OwnerOrderCancel->value);
     }
 }

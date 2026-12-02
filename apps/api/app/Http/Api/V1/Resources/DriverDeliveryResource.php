@@ -6,6 +6,8 @@ namespace App\Http\Api\V1\Resources;
 
 use App\Domain\Providers\PhoneMasker;
 use App\Models\Delivery;
+use App\Models\Order;
+use Illuminate\Database\Eloquent\Model;
 
 /**
  * The delivery as its assigned driver sees it.
@@ -22,7 +24,7 @@ final class DriverDeliveryResource
         $order = $delivery->order;
         $branch = $order->branch;
         // The copy taken at placement, not the live saved address (G-136).
-        $address = $order->dropoff();
+        $address = self::placedOrder($order)->dropoff();
         $stage = $delivery->stage;
 
         return [
@@ -72,7 +74,7 @@ final class DriverDeliveryResource
                 'phone' => self::maskedCustomerNumber($delivery),
                 'call' => self::callAvailability(),
             ] : [
-                'area' => $order->dropoffArea(),
+                'area' => self::placedOrder($order)->dropoffArea(),
                 'grid_distance' => $delivery->dropoff_grid_distance,
             ],
 
@@ -120,5 +122,12 @@ final class DriverDeliveryResource
         return $masker->isConfigured()
             ? ['available' => true, 'method' => $masker->name()]
             : ['available' => false, 'reason' => 'masking_not_configured'];
+    }
+
+    private static function placedOrder(Model $order): Order
+    {
+        assert($order instanceof Order);
+
+        return $order;
     }
 }

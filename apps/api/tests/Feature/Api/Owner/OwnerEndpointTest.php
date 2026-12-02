@@ -8,6 +8,7 @@ use App\Application\Dispatch\DispatchService;
 use App\Application\Dispatch\OfferAcceptance;
 use App\Domain\Menus\Availability;
 use App\Domain\Orders\OrderStatus;
+use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\BranchClosure;
 use App\Models\BranchHour;
@@ -304,18 +305,42 @@ final class OwnerEndpointTest extends TestCase
     }
 
     #[Test]
-    public function cancelling_an_order_requires_a_reason(): void
+    public function cancelling_an_order_requires_a_reason_from_the_list(): void
     {
         $order = Order::factory()->create(['branch_id' => $this->gombe->id]);
 
         $this->asOwner()->postJson("/api/v1/owner/orders/{$order->public_id}/stage", ['to_status' => 'cancelled'])
             ->assertStatus(422)->assertJsonPath('error.code', 'VALIDATION_FAILED');
+        $this->asOwner()->postJson("/api/v1/owner/orders/{$order->public_id}/stage", [
+            'to_status' => 'cancelled', 'reason_code' => 'because',
+        ])->assertStatus(422);
 
         $this->asOwner()->postJson("/api/v1/owner/orders/{$order->public_id}/stage", [
-            'to_status' => 'cancelled', 'reason' => 'Kitchen fire',
+            'to_status' => 'cancelled', 'reason_code' => 'kitchen_closed', 'reason' => 'Kitchen fire',
         ])->assertOk();
 
+        // The note stays internal; the customer reads the translated reason
+        // (audit NF-026), and the cancellation is audited.
         $this->assertSame('Kitchen fire', $order->fresh()->cancellation_reason);
+        $this->assertSame('kitchen_closed', $order->fresh()->cancellation_code);
+        $this->assertSame(1, AuditLog::where('action', 'order.cancelled_by_restaurant')->count());
+    }
+
+    #[Test]
+    public function staff_cannot_cancel_unless_an_owner_lets_them(): void
+    {
+        $order = Order::factory()->create(['branch_id' => $this->gombe->id]);
+        $staff = User::factory()->staff()->create();
+        RestaurantUser::create(['restaurant_id' => $this->gombe->restaurant_id, 'user_id' => $staff->id, 'role' => 'staff']);
+
+        $this->forgetAuthenticatedUser();
+        $this->actingAs($staff)->getJson("/api/v1/owner/orders/{$order->public_id}")
+            ->assertOk()->assertJsonPath('data.available_stages', ['accepted']);
+        $this->actingAs($staff)->postJson("/api/v1/owner/orders/{$order->public_id}/stage", [
+            'to_status' => 'cancelled', 'reason_code' => 'too_busy',
+        ])->assertStatus(403);
+
+        $this->assertNotSame(OrderStatus::Cancelled, $order->fresh()->status);
     }
 
     #[Test]
@@ -338,7 +363,7 @@ final class OwnerEndpointTest extends TestCase
         $order = Order::factory()->status(OrderStatus::PickedUp)->create(['branch_id' => $this->gombe->id]);
 
         $this->asOwner()->postJson("/api/v1/owner/orders/{$order->public_id}/stage", [
-            'to_status' => 'cancelled', 'reason' => 'Changed our mind',
+            'to_status' => 'cancelled', 'reason_code' => 'other', 'reason' => 'Changed our mind',
         ])->assertStatus(409);
 
         $this->assertSame(OrderStatus::PickedUp, $order->fresh()->status);

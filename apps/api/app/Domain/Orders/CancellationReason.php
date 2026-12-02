@@ -1,0 +1,56 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Orders;
+
+/**
+ * Why an order was cancelled, as the customer is told it (audit NF-026).
+ *
+ * A fixed list, translated when it is shown. The free text a restaurant
+ * typed used to go to the customer word for word, in whatever language and
+ * tone it was typed in; it is now an internal note only.
+ */
+enum CancellationReason: string
+{
+    // Chosen by the restaurant.
+    case ItemUnavailable = 'item_unavailable';
+    case KitchenClosed = 'kitchen_closed';
+    case TooBusy = 'too_busy';
+    case CustomerAsked = 'customer_asked';
+    case Other = 'other';
+
+    // Set by the platform.
+    case CustomerCancelled = 'customer_cancelled';
+    case NotAccepted = 'not_accepted';
+    case NoDriver = 'no_driver';
+    case Operations = 'operations';
+
+    /** @return array<int, string> the codes a restaurant may choose */
+    public static function restaurantChoices(): array
+    {
+        return [
+            self::ItemUnavailable->value,
+            self::KitchenClosed->value,
+            self::TooBusy->value,
+            self::CustomerAsked->value,
+            self::Other->value,
+        ];
+    }
+
+    /** What the customer reads, in the language of the request. */
+    public function message(): string
+    {
+        return match ($this) {
+            self::ItemUnavailable => __('The restaurant has run out of something in your order.'),
+            self::KitchenClosed => __('The restaurant had to close.'),
+            self::TooBusy => __('The restaurant is too busy to prepare your order.'),
+            self::CustomerAsked => __('Cancelled at your request.'),
+            self::Other => __('The restaurant could not prepare your order.'),
+            self::CustomerCancelled => __('You cancelled this order.'),
+            self::NotAccepted => __('The restaurant did not accept your order in time.'),
+            self::NoDriver => __('No driver was available to deliver your order.'),
+            self::Operations => __('TastyLife cancelled this order.'),
+        };
+    }
+}

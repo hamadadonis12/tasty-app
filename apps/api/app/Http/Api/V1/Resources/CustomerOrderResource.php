@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Resources;
 
+use App\Domain\Orders\CancellationReason;
 use App\Domain\Providers\PhoneMasker;
 use App\Models\Delivery;
 use App\Models\Order;
@@ -72,7 +73,10 @@ final class CustomerOrderResource
             ],
 
             'cancelled_at' => $order->cancelled_at?->toIso8601String(),
-            'cancellation_reason' => $order->cancellation_reason,
+            // Translated from a fixed list; a restaurant's own words are
+            // never shown to the customer (audit NF-026).
+            'cancellation_reason' => self::cancellationMessage($order),
+            'cancellation_code' => $order->cancellation_code,
         ];
     }
 
@@ -172,5 +176,16 @@ final class CustomerOrderResource
         }
 
         return explode(' ', trim($name))[0];
+    }
+
+    private static function cancellationMessage(Order $order): ?string
+    {
+        if ($order->cancelled_at === null && $order->cancellation_code === null) {
+            return null;
+        }
+
+        $code = CancellationReason::tryFrom((string) $order->cancellation_code);
+
+        return ($code ?? CancellationReason::Operations)->message();
     }
 }

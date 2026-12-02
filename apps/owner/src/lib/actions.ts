@@ -44,12 +44,17 @@ export async function switchBranch(branchId: string): Promise<void> {
 export async function advanceOrder(
   orderId: string,
   toStatus: string,
-  reason?: string,
+  cancel?: { code: string; note?: string },
 ): Promise<ActionResult> {
   try {
     await api(`/owner/orders/${orderId}/stage`, {
       method: "POST",
-      body: reason === undefined ? { to_status: toStatus } : { to_status: toStatus, reason },
+      // A cancellation names a reason from the fixed list the customer is
+      // shown translated; the note stays with the restaurant (audit NF-026).
+      body:
+        cancel === undefined
+          ? { to_status: toStatus }
+          : { to_status: toStatus, reason_code: cancel.code, ...(cancel.note ? { reason: cancel.note } : {}) },
       idempotencyKey: randomUUID(),
     });
 

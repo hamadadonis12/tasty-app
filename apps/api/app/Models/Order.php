@@ -15,6 +15,7 @@ use Illuminate\Support\Str;
 
 /**
  * @property OrderStatus $status
+ * @property array<string, mixed>|null $address_snapshot
  */
 class Order extends Model
 {

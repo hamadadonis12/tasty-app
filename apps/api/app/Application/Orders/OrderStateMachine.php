@@ -8,6 +8,7 @@ use App\Application\Customers\CatalogueCache;
 use App\Application\Customers\LoyaltyLedger;
 use App\Application\Realtime\EventBus;
 use App\Domain\Deliveries\DeliveryStage;
+use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
@@ -36,8 +37,9 @@ final class OrderStateMachine
         OrderStatus $to,
         ?User $actor = null,
         ?string $reason = null,
+        ?CancellationReason $code = null,
     ): Order {
-        return DB::transaction(function () use ($order, $to, $actor, $reason): Order {
+        return DB::transaction(function () use ($order, $to, $actor, $reason, $code): Order {
             // Locked for the duration: two staff tapping "Ready" at once must
             // not both pass the check and write two events.
             $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
@@ -58,7 +60,7 @@ final class OrderStateMachine
             }
 
             $order->status = $to;
-            $this->stampTimestamp($order, $to, $reason);
+            $this->stampTimestamp($order, $to, $reason, $code);
             $order->save();
 
             OrderEvent::create([
@@ -210,15 +212,17 @@ final class OrderStateMachine
         }
     }
 
-    private function stampTimestamp(Order $order, OrderStatus $to, ?string $reason): void
+    private function stampTimestamp(Order $order, OrderStatus $to, ?string $reason, ?CancellationReason $code): void
     {
         match ($to) {
             OrderStatus::Accepted => $order->accepted_at = now(),
             OrderStatus::Ready => $order->ready_at = now(),
             OrderStatus::Delivered => $order->delivered_at = now(),
-            OrderStatus::Cancelled => tap($order, function (Order $o) use ($reason): void {
+            OrderStatus::Cancelled => tap($order, function (Order $o) use ($reason, $code): void {
                 $o->cancelled_at = now();
+                // The note is internal; the code is what the customer reads.
                 $o->cancellation_reason = $reason;
+                $o->cancellation_code = ($code ?? CancellationReason::Operations)->value;
             }),
             default => null,
         };
