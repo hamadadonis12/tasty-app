@@ -205,7 +205,6 @@ class _Card extends StatelessWidget {
 
 class _NavTile extends StatelessWidget {
   const _NavTile({
-    super.key,
     required this.icon,
     required this.title,
     this.value,

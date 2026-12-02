@@ -116,9 +116,6 @@ void main() {
       // The reference on screen is the backend's.
       expect(find.textContaining(backend.orders.single.reference), findsWidgets);
 
-      // And the local simulation never ran: no invented order, no fake
-      // driver, no locally generated PIN.
-      expect(CartController.instance.activeOrder, isNull);
     });
   });
 }

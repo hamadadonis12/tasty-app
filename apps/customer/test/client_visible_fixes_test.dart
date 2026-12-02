@@ -340,7 +340,7 @@ void main() {
       final burgerLab = await CustomerServices.instance.catalogue
           .loadMenu('branch-burger');
 
-      await pump(tester, RestaurantDetailScreen(restaurant: burgerLab));
+      await pump(tester, RestaurantDetailScreen(restaurant: burgerLab!));
 
       expect(find.textContaining('fee'), findsNothing);
       expect(find.textContaining('Free delivery over'), findsNothing);
@@ -408,7 +408,7 @@ void main() {
       final burgerLab = await CustomerServices.instance.catalogue
           .loadMenu('branch-burger');
 
-      await pump(tester, RestaurantDetailScreen(restaurant: burgerLab));
+      await pump(tester, RestaurantDetailScreen(restaurant: burgerLab!));
 
       expect(find.byIcon(Icons.star_rounded), findsNothing);
     });

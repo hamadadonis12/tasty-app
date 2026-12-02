@@ -75,6 +75,7 @@ class SavedAddress {
     required this.id,
     required this.label,
     required this.line,
+    this.isDefault = false,
   });
 
   final String id;
@@ -85,11 +86,8 @@ class SavedAddress {
   /// The street line shown under the label and used on the receipt.
   final String line;
 
-  SavedAddress copyWith({String? label, String? line}) => SavedAddress(
-    id: id,
-    label: label ?? this.label,
-    line: line ?? this.line,
-  );
+  /// The account's default: the one chosen when the customer signs in.
+  final bool isDefault;
 }
 
 /// Process-wide profile + preferences + wallet state. Plain [ChangeNotifier]
@@ -242,7 +240,7 @@ class AppState extends ChangeNotifier {
 
   List<SavedAddress> get addresses => List.unmodifiable(
         (_session?.addresses ?? const []).map(
-          (a) => SavedAddress(id: a.id, label: a.displayLabel, line: a.address),
+          (a) => SavedAddress(id: a.id, label: a.displayLabel, line: a.address, isDefault: a.isDefault),
         ),
       );
 
@@ -286,6 +284,7 @@ class AppState extends ChangeNotifier {
     required String line,
     double? lat,
     double? lng,
+    String? instructions,
   }) async {
     final session = _session;
     if (session == null || !session.isAuthenticated) return false;
@@ -297,7 +296,13 @@ class AppState extends ChangeNotifier {
     if (latitude == null || longitude == null) return false;
 
     final result = await session.addAddress(
-      AddressDraft(address: line, lat: latitude, lng: longitude, label: label),
+      AddressDraft(
+        address: line,
+        lat: latitude,
+        lng: longitude,
+        label: label,
+        instructions: instructions == null || instructions.trim().isEmpty ? null : instructions.trim(),
+      ),
     );
 
     return result.isSuccess;
@@ -305,25 +310,46 @@ class AppState extends ChangeNotifier {
 
   /// Change a saved address. Returns false when there is no account to change
   /// it on.
-  Future<bool> updateAddress(String id, {String? label, String? line, double? lat, double? lng}) async {
+  Future<bool> updateAddress(
+    String id, {
+    String? label,
+    String? line,
+    double? lat,
+    double? lng,
+    String? instructions,
+  }) async {
     final session = _session;
     if (session == null || !session.isAuthenticated) return false;
 
     // New coordinates when the customer moved the address (audit CA-02); an
     // edit used to change the text and keep the old position.
-    final result = await session.updateAddress(id, address: line, label: label, lat: lat, lng: lng);
+    final result = await session.updateAddress(
+      id,
+      address: line,
+      label: label,
+      lat: lat,
+      lng: lng,
+      instructions: instructions,
+    );
 
     return result.isSuccess;
   }
 
+  /// Delete a saved address. The last one is kept: an order has to go
+  /// somewhere, and a guest has none to delete.
   Future<bool> deleteAddress(String id) async {
     final session = _session;
-    if (session == null || session.addresses.length <= 1) return false;
+    if (session == null || !session.isAuthenticated || session.addresses.length <= 1) return false;
 
-    final result = await session.auth.deleteAddress(id);
-    if (result.isSuccess) await session.refreshAddresses();
+    return await session.deleteAddress(id) == null;
+  }
 
-    return result.isSuccess;
+  /// Make [id] the account's default address (audit CA-28).
+  Future<bool> makeDefaultAddress(String id) async {
+    final session = _session;
+    if (session == null || !session.isAuthenticated) return false;
+
+    return await session.makeDefaultAddress(id) == null;
   }
 
   // ─── Preferences ────────────────────────────────────────────────────

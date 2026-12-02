@@ -2,9 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'cart_controller.dart';
+import 'local_store.dart';
 
 /// Keeps the basket when Android closes the app in the background
 /// (audit CA-20).
@@ -13,7 +12,7 @@ import 'cart_controller.dart';
 /// call could empty it. It holds dish names, chosen options and quantities -
 /// nothing about the person - and is cleared with the basket.
 class BasketStore {
-  BasketStore({BasketPersistence? store}) : _store = store ?? _PreferencesPersistence();
+  BasketStore({BasketPersistence? store}) : _store = store ?? PreferencesLocalStore();
 
   static const _key = 'tastylife.basket';
 
@@ -61,36 +60,7 @@ class BasketStore {
 }
 
 /// Where the basket is written; the phone's preferences in the app.
-abstract class BasketPersistence {
-  Future<String?> getString(String key);
-  Future<void> setString(String key, String value);
-  Future<void> remove(String key);
-}
-
-class _PreferencesPersistence implements BasketPersistence {
-  final _prefs = SharedPreferencesAsync();
-
-  @override
-  Future<String?> getString(String key) => _prefs.getString(key);
-
-  @override
-  Future<void> setString(String key, String value) => _prefs.setString(key, value);
-
-  @override
-  Future<void> remove(String key) => _prefs.remove(key);
-}
+typedef BasketPersistence = LocalStore;
 
 /// For tests.
-class MemoryBasketPersistence implements BasketPersistence {
-  final Map<String, String> values = {};
-
-  @override
-  Future<String?> getString(String key) async => values[key];
-
-  @override
-  Future<void> setString(String key, String value) async => values[key] = value;
-
-  @override
-  Future<void> remove(String key) async => values.remove(key);
-}
-
+typedef MemoryBasketPersistence = MemoryLocalStore;
