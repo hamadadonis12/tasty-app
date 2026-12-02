@@ -108,9 +108,13 @@ final class OrderController extends Controller
             'address_id' => ['required', 'uuid'],
             'loyalty_points' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'delivery_instructions' => ['nullable', 'string', 'max:500'],
-            // Optional, and only ever used to detect disagreement. It is never
-            // what the customer is charged.
+            // Only ever used to detect disagreement; never what the customer
+            // is charged.
             'client_subtotal_centimes' => ['nullable', 'integer', 'min:0'],
+            // The full bill (food + delivery fee) from the quote the customer
+            // confirmed. Required: an order is never placed at a total nobody
+            // was shown (audit G-155).
+            'client_total_centimes' => ['required', 'integer', 'min:0'],
         ] + $this->lineRules());
 
         $customer = $this->customer($request);
@@ -127,6 +131,7 @@ final class OrderController extends Controller
             clientSubtotalCentimes: isset($validated['client_subtotal_centimes'])
                 ? (int) $validated['client_subtotal_centimes']
                 : null,
+            clientTotalCentimes: (int) $validated['client_total_centimes'],
         );
 
         return ApiResponse::data(CustomerOrderResource::make($order), status: 201);

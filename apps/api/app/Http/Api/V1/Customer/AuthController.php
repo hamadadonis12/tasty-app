@@ -89,12 +89,17 @@ final class AuthController extends Controller
             'phone' => ['required', 'string', 'max:24'],
             'code' => ['required', 'string', 'max:12'],
             'device_name' => ['required', 'string', 'max:120'],
+            // Returned by the sign-up request. Ties the code to the details
+            // this person typed, so a stranger restarting the sign-up for
+            // the same number cannot have it create *their* account (G-168).
+            'registration_id' => ['required', 'uuid'],
         ]);
 
         $result = $this->auth->verifySignup(
             $validated['phone'],
             $validated['code'],
             $validated['device_name'],
+            $validated['registration_id'],
         );
 
         return ApiResponse::data([

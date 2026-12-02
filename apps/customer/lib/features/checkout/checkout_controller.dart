@@ -268,6 +268,10 @@ class CheckoutController extends ChangeNotifier {
       // The note the driver is actually given: the address's saved
       // instructions, or an override typed at checkout.
       deliveryInstructions: _normalisedInstructions(point),
+      // What the customer was shown. The server refuses to place the order
+      // at any other total and asks them to review (audit G-155).
+      clientSubtotalCentimes: _quote?.subtotalCentimes,
+      clientTotalCentimes: _quote?.totalCentimes,
     );
 
     return result.fold(

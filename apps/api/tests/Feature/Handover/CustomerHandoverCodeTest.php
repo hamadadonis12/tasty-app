@@ -83,7 +83,7 @@ final class CustomerHandoverCodeTest extends TestCase
             ],
         ]);
 
-        $result = $auth->verifySignup($phone, $begin['code'], 'customer-app');
+        $result = $auth->verifySignup($phone, $begin['code'], 'customer-app', $begin['registration_id']);
 
         return [$result['customer'], $result['token']];
     }

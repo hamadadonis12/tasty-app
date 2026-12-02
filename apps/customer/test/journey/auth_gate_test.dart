@@ -231,6 +231,10 @@ void main() {
 
       expect(session.isAuthenticated, isTrue);
       expect(cartCount(), before);
+
+      // The code goes back with the registration it was issued for, so a
+      // restarted sign-up for the same number cannot use it (audit G-168).
+      expect(backend.lastRegistrationId, 'reg-1');
     });
 
     testWidgets('incomplete details are refused before a code is sent',

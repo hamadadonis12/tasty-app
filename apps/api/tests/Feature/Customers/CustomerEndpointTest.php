@@ -84,7 +84,7 @@ final class CustomerEndpointTest extends TestCase
             ],
         ]);
 
-        return $auth->verifySignup($phone, $begin['code'], 'customer-app');
+        return $auth->verifySignup($phone, $begin['code'], 'customer-app', $begin['registration_id']);
     }
 
     // --- Guest browsing --------------------------------------------------------
@@ -172,6 +172,7 @@ final class CustomerEndpointTest extends TestCase
             'phone' => '+243850000001',
             'code' => $begin->json('data.code'),
             'device_name' => 'customer-app',
+            'registration_id' => $begin->json('data.registration_id'),
         ])->assertStatus(201);
 
         $this->assertNotEmpty($verify->json('data.token'));

@@ -91,10 +91,16 @@ class ApiAuthRepository with _Envelope implements AuthRepository {
     required String phone,
     required String code,
     required String deviceName,
+    String? registrationId,
   }) async {
     final result = await _client.post(
       '/customer/auth/signup/verify',
-      body: {'phone': phone, 'code': code, 'device_name': deviceName},
+      body: {
+        'phone': phone,
+        'code': code,
+        'device_name': deviceName,
+        if (registrationId != null) 'registration_id': registrationId,
+      },
     );
 
     return _session(result);
@@ -318,6 +324,7 @@ class ApiOrderingRepository with _Envelope implements OrderingRepository {
     int loyaltyPoints = 0,
     String? deliveryInstructions,
     int? clientSubtotalCentimes,
+    int? clientTotalCentimes,
   }) async {
     return map(
       await _client.post(
@@ -331,6 +338,8 @@ class ApiOrderingRepository with _Envelope implements OrderingRepository {
           if (deliveryInstructions != null && deliveryInstructions.trim().isNotEmpty)
             'delivery_instructions': deliveryInstructions.trim(),
           'client_subtotal_centimes': ?clientSubtotalCentimes,
+          // The full bill the customer confirmed (audit G-155).
+          'client_total_centimes': ?clientTotalCentimes,
         },
       ),
       CustomerOrder.fromJson,

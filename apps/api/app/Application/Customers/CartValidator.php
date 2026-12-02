@@ -50,6 +50,7 @@ final class CartValidator
         float $lat,
         float $lng,
         ?int $clientSubtotalCentimes = null,
+        ?int $clientTotalCentimes = null,
     ): array {
         $changes = [];
 
@@ -209,6 +210,21 @@ final class CartValidator
         }
 
         $deliveryFee = $this->deliveryFeeFor($branch, $lat, $lng);
+
+        /*
+         * The whole bill the customer saw, delivery fee included (audit G-155).
+         *
+         * Checking only the food total let the delivery fee - which moves
+         * with the address - change between the quote and the order without
+         * anyone being told.
+         */
+        if ($clientTotalCentimes !== null && $clientTotalCentimes !== $subtotal + $deliveryFee) {
+            $changes[] = [
+                'type' => 'price_changed',
+                'item' => __('Delivery fee'),
+                'detail' => __('The total has changed since you last saw it.'),
+            ];
+        }
 
         return [
             'branch' => $branch,

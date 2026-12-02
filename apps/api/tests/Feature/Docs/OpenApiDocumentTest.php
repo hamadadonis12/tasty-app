@@ -300,7 +300,7 @@ final class OpenApiDocumentTest extends TestCase
     {
         $schema = $this->document()['paths']['/customer/orders']['post']['requestBody']['content']['application/json']['schema'];
 
-        $this->assertSame(['branch_id', 'address_id', 'lines'], $schema['required']);
+        $this->assertSame(['branch_id', 'address_id', 'client_total_centimes', 'lines'], $schema['required']);
         $this->assertArrayHasKey('loyalty_points', $schema['properties']);
 
         $line = $schema['properties']['lines']['items'];
@@ -399,15 +399,20 @@ final class OpenApiDocumentTest extends TestCase
             ],
         ]);
 
-        $result = $auth->verifySignup('+243850000077', $begin['code'], 'contract');
+        $result = $auth->verifySignup('+243850000077', $begin['code'], 'contract', $begin['registration_id']);
+
+        $payload = [
+            'branch_id' => $branch->public_id,
+            'address_id' => $result['customer']->addresses()->first()->public_id,
+            'lines' => [['item_id' => $item->public_id, 'quantity' => 1]],
+        ];
+        $payload['client_total_centimes'] = (int) $this->postJson('/api/v1/customer/cart/validate', $payload, [
+            'Authorization' => 'Bearer '.$result['token'],
+        ])->json('data.total_centimes');
 
         return [
             'token' => $result['token'],
-            'payload' => [
-                'branch_id' => $branch->public_id,
-                'address_id' => $result['customer']->addresses()->first()->public_id,
-                'lines' => [['item_id' => $item->public_id, 'quantity' => 1]],
-            ],
+            'payload' => $payload,
         ];
     }
 

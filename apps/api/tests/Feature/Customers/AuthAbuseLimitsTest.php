@@ -144,7 +144,7 @@ final class AuthAbuseLimitsTest extends TestCase
             'email' => $driverUser->email, 'phone' => '+243850000077',
         ]);
 
-        $result = $auth->verifySignup('+243850000077', $started['code'], 'phone');
+        $result = $auth->verifySignup('+243850000077', $started['code'], 'phone', $started['registration_id']);
 
         $this->assertNotEmpty($result['token']);
 
@@ -173,7 +173,7 @@ final class AuthAbuseLimitsTest extends TestCase
             'email' => 'Grace@Example.test', 'phone' => '+243850000010',
         ]);
 
-        $result = $auth->verifySignup('+243850000010', $started['code'], 'phone');
+        $result = $auth->verifySignup('+243850000010', $started['code'], 'phone', $started['registration_id']);
 
         $user = $result['customer']->user;
 

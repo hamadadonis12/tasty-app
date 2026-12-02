@@ -51,20 +51,13 @@ final class DriverSignup
     {
         $phone = PhoneNumber::parse($attributes['phone']);
 
-        if (User::where('phone', $phone->e164)->exists()) {
-            throw DomainException::of(ErrorCode::ValidationFailed, [
-                'phone' => [__('This number already has an account. Sign in instead.')],
-                'hint' => 'use_login',
-            ]);
-        }
-
+        /*
+         * No "already has an account" / "email in use" answer here (audit
+         * NF-003). This endpoint is public, and those answers let anyone
+         * confirm which phones and emails - admins and owners included - have
+         * accounts. Both are checked after the code, for the phone's holder.
+         */
         $email = isset($attributes['email']) ? mb_strtolower(trim($attributes['email'])) : null;
-
-        if ($email !== null && User::where('email', $email)->exists()) {
-            throw DomainException::of(ErrorCode::ValidationFailed, [
-                'email' => [__('This email is already in use.')],
-            ]);
-        }
 
         $ttl = now()->addMinutes((int) config('otp.registration_ttl_minutes'));
         $applicationId = Str::random(40);
@@ -118,6 +111,13 @@ final class DriverSignup
             if (User::where('phone', $phone->e164)->lockForUpdate()->exists()) {
                 throw DomainException::of(ErrorCode::ValidationFailed, [
                     'phone' => [__('This number already has an account. Sign in instead.')],
+                    'hint' => 'use_login',
+                ]);
+            }
+
+            if ($application['email'] !== null && User::where('email', $application['email'])->exists()) {
+                throw DomainException::of(ErrorCode::ValidationFailed, [
+                    'email' => [__('This email is already in use.')],
                 ]);
             }
 

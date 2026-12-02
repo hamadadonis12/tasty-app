@@ -16,6 +16,7 @@ class OtpChallenge {
     this.expiresAt,
     this.resendAfter,
     this.code,
+    this.registrationId,
   });
 
   factory OtpChallenge.fromJson(Map<String, dynamic> json) => OtpChallenge(
@@ -24,6 +25,7 @@ class OtpChallenge {
         expiresAt: DateTime.tryParse(json['expires_at'] as String? ?? '')?.toLocal(),
         resendAfter: DateTime.tryParse(json['resend_after'] as String? ?? '')?.toLocal(),
         code: json['code'] as String?,
+        registrationId: json['registration_id'] as String?,
       );
 
   final bool sent;
@@ -36,6 +38,11 @@ class OtpChallenge {
   final DateTime? expiresAt;
   final DateTime? resendAfter;
   final String? code;
+
+  /// Sign-up only: which registration this code belongs to. Sent back with
+  /// the code so someone who restarts the sign-up for the same number cannot
+  /// have this person's code complete *their* registration (audit G-168).
+  final String? registrationId;
 
   int get resendInSeconds {
     if (resendAfter == null) return 0;
@@ -147,6 +154,7 @@ abstract class AuthRepository {
     required String phone,
     required String code,
     required String deviceName,
+    String? registrationId,
   });
 
   /// Restores the session behind a stored token, or fails if it is no longer
@@ -217,6 +225,7 @@ abstract class OrderingRepository {
     int loyaltyPoints = 0,
     String? deliveryInstructions,
     int? clientSubtotalCentimes,
+    int? clientTotalCentimes,
   });
 
   Future<Result<Paged<CustomerOrder>>> history({int page = 1, int perPage = 20});

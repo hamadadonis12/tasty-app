@@ -327,8 +327,14 @@ class CustomerSession extends ChangeNotifier {
   Future<Result<CustomerProfile>> verifySignup({
     required String phone,
     required String code,
+    String? registrationId,
   }) async {
-    final result = await _auth.verifySignup(phone: phone, code: code, deviceName: deviceName);
+    final result = await _auth.verifySignup(
+      phone: phone,
+      code: code,
+      deviceName: deviceName,
+      registrationId: registrationId,
+    );
 
     return _adopt(result);
   }

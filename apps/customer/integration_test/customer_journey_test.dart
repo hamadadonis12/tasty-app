@@ -403,7 +403,11 @@ void main() {
 
     // Verified through the app's own session, so the token lands in the
     // Keychain exactly as it would after a tap.
-    final verified = await cart.verifySignup(phone: phone, code: otp!);
+    final verified = await cart.verifySignup(
+      phone: phone,
+      code: otp!,
+      registrationId: (signupStart['data'] as Map)['registration_id'] as String?,
+    );
     expect(verified.isSuccess, isTrue, reason: 'verifySignup failed');
     await settle(tester, 14);
 

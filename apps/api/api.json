@@ -1367,12 +1367,18 @@
                                     "device_name": {
                                         "type": "string",
                                         "maxLength": 120
+                                    },
+                                    "registration_id": {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "description": "Returned by the sign-up request. Ties the code to the details\nthis person typed, so a stranger restarting the sign-up for\nthe same number cannot have it create *their* account (G-168)."
                                     }
                                 },
                                 "required": [
                                     "phone",
                                     "code",
-                                    "device_name"
+                                    "device_name",
+                                    "registration_id"
                                 ]
                             }
                         }
@@ -12127,6 +12133,28 @@
                                                                                     "item",
                                                                                     "detail"
                                                                                 ]
+                                                                            },
+                                                                            {
+                                                                                "type": "object",
+                                                                                "properties": {
+                                                                                    "type": {
+                                                                                        "type": "string",
+                                                                                        "const": "price_changed"
+                                                                                    },
+                                                                                    "item": {
+                                                                                        "type": "string",
+                                                                                        "const": "Delivery fee"
+                                                                                    },
+                                                                                    "detail": {
+                                                                                        "type": "string",
+                                                                                        "const": "The total has changed since you last saw it."
+                                                                                    }
+                                                                                },
+                                                                                "required": [
+                                                                                    "type",
+                                                                                    "item",
+                                                                                    "detail"
+                                                                                ]
                                                                             }
                                                                         ]
                                                                     }
@@ -12248,6 +12276,10 @@
                                         ],
                                         "minimum": 0
                                     },
+                                    "client_total_centimes": {
+                                        "type": "integer",
+                                        "minimum": 0
+                                    },
                                     "lines": {
                                         "type": "array",
                                         "items": {
@@ -12293,6 +12325,7 @@
                                 "required": [
                                     "branch_id",
                                     "address_id",
+                                    "client_total_centimes",
                                     "lines"
                                 ]
                             }

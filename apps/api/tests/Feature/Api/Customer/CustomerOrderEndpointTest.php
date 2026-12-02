@@ -122,7 +122,7 @@ final class CustomerOrderEndpointTest extends TestCase
             ],
         ]);
 
-        $result = $auth->verifySignup($phone, $begin['code'], 'customer-app');
+        $result = $auth->verifySignup($phone, $begin['code'], 'customer-app', $begin['registration_id']);
         $customer = $result['customer'];
 
         return [$customer, $result['token'], $customer->addresses()->first()->public_id];
@@ -159,11 +159,34 @@ final class CustomerOrderEndpointTest extends TestCase
 
     private function orderPayload(array $overrides = []): array
     {
-        return array_merge([
+        $payload = array_merge([
             'branch_id' => $this->branch->public_id,
             'address_id' => $this->addressId,
             'lines' => $this->cart(),
         ], $overrides);
+
+        // The bill the customer was shown, as the app sends it (G-155).
+        $payload['client_total_centimes'] ??= $this->quotedTotal($payload);
+
+        return $payload;
+    }
+
+    private function quotedTotal(array $payload): int
+    {
+        $address = \App\Models\CustomerAddress::where('public_id', $payload['address_id'])->first();
+        $branch = \App\Models\Branch::where('public_id', $payload['branch_id'])->first();
+
+        if ($address === null || $branch === null) {
+            return 0;
+        }
+
+        try {
+            return app(\App\Application\Customers\CartValidator::class)
+                ->validate($branch, $payload['lines'], (float) $address->lat, (float) $address->lng)['total_centimes'];
+        } catch (\Throwable) {
+            // A payload the test expects to be refused for another reason.
+            return 0;
+        }
     }
 
     private function place(string $key, array $overrides = [], ?string $token = null)
@@ -328,13 +351,42 @@ final class CustomerOrderEndpointTest extends TestCase
     }
 
     #[Test]
+    public function an_order_is_not_placed_at_a_total_the_customer_was_not_shown(): void
+    {
+        $shown = $this->orderPayload()['client_total_centimes'];
+
+        // The delivery fee (or anything else) moved after the quote: the
+        // order waits for the customer to look again (audit G-155).
+        $this->place('moved', ['client_total_centimes' => $shown - 100])
+            ->assertStatus(409)
+            ->assertJsonPath('error.details.changes.0.type', 'price_changed');
+
+        $this->assertSame(0, Order::count());
+
+        $this->place('ok', ['client_total_centimes' => $shown])->assertCreated();
+    }
+
+    #[Test]
+    public function an_order_without_the_confirmed_total_is_refused(): void
+    {
+        $payload = $this->orderPayload();
+        unset($payload['client_total_centimes']);
+
+        $this->postJson('/api/v1/customer/orders', $payload, $this->headers(key: 'no-total'))
+            ->assertStatus(422)
+            ->assertJsonStructure(['error' => ['details' => ['client_total_centimes']]]);
+    }
+
+    #[Test]
     public function a_reordered_but_identical_payload_is_still_the_same_request(): void
     {
         $this->place('same')->assertCreated();
 
         // The same request, typed differently: keys in another order. Hashing
         // raw bytes would call this a conflict and refuse a valid retry.
+        $payload = $this->orderPayload();
         $reordered = $this->postJson('/api/v1/customer/orders', [
+            'client_total_centimes' => $payload['client_total_centimes'],
             'lines' => $this->cart(),
             'address_id' => $this->addressId,
             'branch_id' => $this->branch->public_id,
@@ -365,11 +417,9 @@ final class CustomerOrderEndpointTest extends TestCase
         [, $otherToken, $otherAddress] = $this->register('+243850000002', 'b@example.test');
 
         $mine = $this->place('shared')->assertCreated();
-        $theirs = $this->postJson('/api/v1/customer/orders', [
-            'branch_id' => $this->branch->public_id,
+        $theirs = $this->postJson('/api/v1/customer/orders', $this->orderPayload([
             'address_id' => $otherAddress,
-            'lines' => $this->cart(),
-        ], $this->headers($otherToken, 'shared'))->assertCreated();
+        ]), $this->headers($otherToken, 'shared'))->assertCreated();
 
         $this->assertNotSame($mine->json('data.id'), $theirs->json('data.id'));
         $this->assertSame(2, Order::count());
@@ -528,11 +578,9 @@ final class CustomerOrderEndpointTest extends TestCase
         Order::sole()->forceFill(['status' => 'delivered'])->save();
 
         [, $otherToken, $otherAddress] = $this->register('+243850000002', 'b@example.test');
-        $this->postJson('/api/v1/customer/orders', [
-            'branch_id' => $this->branch->public_id,
+        $this->postJson('/api/v1/customer/orders', $this->orderPayload([
             'address_id' => $otherAddress,
-            'lines' => $this->cart(),
-        ], $this->headers($otherToken, 'theirs'))->assertCreated();
+        ]), $this->headers($otherToken, 'theirs'))->assertCreated();
 
         $response = $this->getJson('/api/v1/customer/orders?per_page=10', $this->headers())->assertOk();
 

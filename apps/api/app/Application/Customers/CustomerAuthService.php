@@ -87,23 +87,14 @@ final class CustomerAuthService
         $phone = PhoneNumber::parse($attributes['phone']);
 
         /*
-         * A number that already has an account is sent to sign in rather than
-         * being told "that phone is taken" - the outcome is the same for them
-         * and it does not confirm the number is registered to anyone probing.
+         * No "already registered" answer here (audit G-143).
+         *
+         * Saying "that number has an account" or "that email is in use" to
+         * whoever asks told a stranger who is a customer. The request now
+         * looks the same either way; whether the number or email is taken is
+         * said only after the code is verified - to the person holding the
+         * phone - in verifySignup.
          */
-        if (Customer::where('phone', $phone->e164)->exists()) {
-            throw DomainException::of(ErrorCode::ValidationFailed, [
-                'phone' => [__('This number already has an account. Sign in instead.')],
-                'hint' => 'use_login',
-            ]);
-        }
-
-        if (Customer::whereRaw('lower(email) = ?', [mb_strtolower($attributes['email'])])->exists()) {
-            throw DomainException::of(ErrorCode::ValidationFailed, [
-                'email' => [__('This email is already in use.')],
-            ]);
-        }
-
         $pending = DB::transaction(function () use ($attributes, $phone): PendingRegistration {
             // Any earlier attempt for this number is abandoned, so a half
             // finished signup does not compete with the new one.
@@ -146,7 +137,7 @@ final class CustomerAuthService
      *
      * @return array{customer: Customer, token: string, address: ?CustomerAddress}
      */
-    public function verifySignup(string $phoneInput, string $code, string $deviceName): array
+    public function verifySignup(string $phoneInput, string $code, string $deviceName, string $registrationId): array
     {
         $phone = PhoneNumber::parse($phoneInput);
 
@@ -154,7 +145,16 @@ final class CustomerAuthService
 
         $pending = PendingRegistration::find($record->pending_registration_id);
 
-        if ($pending === null || ! $pending->isLive()) {
+        /*
+         * The code must belong to the registration this person started.
+         *
+         * Anyone could restart the sign-up for a number with their own name
+         * and email; the real owner then received the code for *that*
+         * registration and, by typing it, created the stranger's account on
+         * their phone (audit G-168). Checked after the code, so a guessed id
+         * reveals nothing.
+         */
+        if ($pending === null || ! $pending->isLive() || ! hash_equals((string) $pending->public_id, $registrationId)) {
             throw DomainException::of(ErrorCode::ValidationFailed, [
                 'code' => [__('This registration has expired. Please start again.')],
             ]);
@@ -163,9 +163,17 @@ final class CustomerAuthService
         return DB::transaction(function () use ($pending, $phone, $deviceName): array {
             // Re-checked inside the transaction: the address could have been
             // claimed between the code being sent and being verified.
-            if (Customer::where('phone', $phone->e164)->orWhereRaw('lower(email) = ?', [mb_strtolower((string) $pending->email)])->exists()) {
+            // Said only now, to whoever holds the phone (audit G-143).
+            if (Customer::where('phone', $phone->e164)->exists()) {
                 throw DomainException::of(ErrorCode::ValidationFailed, [
                     'phone' => [__('This number already has an account. Sign in instead.')],
+                    'hint' => 'use_login',
+                ]);
+            }
+
+            if (Customer::whereRaw('lower(email) = ?', [mb_strtolower((string) $pending->email)])->exists()) {
+                throw DomainException::of(ErrorCode::ValidationFailed, [
+                    'email' => [__('This email is already in use.')],
                 ]);
             }
 

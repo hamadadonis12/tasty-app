@@ -34,6 +34,12 @@ class FakeBackend {
   /// Flipped by a test to make the next call fail in a specific way.
   ApiFailure? nextFailure;
 
+  /// The bill the app said the customer confirmed (audit G-155).
+  int? lastClientTotalCentimes;
+
+  /// What the app sent back with the last sign-up code (audit G-168).
+  String? lastRegistrationId;
+
   /// Cart validation's answer. Tests override it to produce changes.
   CartValidation Function(List<CartLineRequest> lines)? cartAnswer;
 
@@ -330,7 +336,7 @@ class FakeAuthRepository implements AuthRepository {
     }
 
     return Success(
-      OtpChallenge(sent: true, simulated: true, code: backend.otp),
+      OtpChallenge(sent: true, simulated: true, code: backend.otp, registrationId: 'reg-1'),
     );
   }
 
@@ -339,8 +345,10 @@ class FakeAuthRepository implements AuthRepository {
     required String phone,
     required String code,
     required String deviceName,
+    String? registrationId,
   }) async {
     backend.calls.add('verifySignup');
+    backend.lastRegistrationId = registrationId;
 
     if (code != backend.otp) {
       return const Failure(
@@ -573,8 +581,10 @@ class FakeOrderingRepository implements OrderingRepository {
     int loyaltyPoints = 0,
     String? deliveryInstructions,
     int? clientSubtotalCentimes,
+    int? clientTotalCentimes,
   }) async {
     backend.calls.add('placeOrder');
+    backend.lastClientTotalCentimes = clientTotalCentimes;
     backend.placeOrderCalls++;
 
     // The guarantee the real backend provides through a unique index: the same

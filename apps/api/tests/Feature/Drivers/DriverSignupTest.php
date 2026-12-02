@@ -160,11 +160,30 @@ final class DriverSignupTest extends TestCase
     }
 
     #[Test]
-    public function a_number_that_already_has_an_account_is_sent_to_sign_in(): void
+    public function a_number_that_already_has_an_account_is_sent_to_sign_in_after_the_code(): void
     {
         User::factory()->driver()->create(['phone' => '+243850000042']);
 
-        $this->apply()->assertStatus(422)->assertJsonPath('error.details.hint', 'use_login');
+        // Applying looks the same as for a new number (audit NF-003)...
+        $started = $this->apply()->assertStatus(202);
+
+        // ...and only the phone's holder learns the account exists.
+        $this->postJson('/api/v1/driver/signup/verify', [
+            'phone' => '+243850000042', 'code' => $started->json('data.code'), 'device_name' => 'driver-app',
+            'application_id' => $started->json('data.application_id'),
+        ])->assertStatus(422)->assertJsonPath('error.details.hint', 'use_login');
+    }
+
+    #[Test]
+    public function applying_does_not_reveal_whether_an_email_has_an_account(): void
+    {
+        User::factory()->create(['email' => 'boss@tastylife.test']);
+
+        $taken = $this->apply(['email' => 'boss@tastylife.test'])->assertStatus(202);
+        $this->travel(2)->minutes();
+        $free = $this->apply(['phone' => '+243850000043', 'email' => 'nobody@tastylife.test'])->assertStatus(202);
+
+        $this->assertSame(array_keys($free->json('data')), array_keys($taken->json('data')));
     }
 
     #[Test]

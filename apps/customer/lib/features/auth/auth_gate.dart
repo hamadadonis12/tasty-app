@@ -222,7 +222,11 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
   Future<void> _verifySignUp() => _run(() async {
         final phone = PhoneNumber.tryParse(_phone.text)!;
 
-        final result = await _session.verifySignup(phone: phone.e164, code: _code.text.trim());
+        final result = await _session.verifySignup(
+          phone: phone.e164,
+          code: _code.text.trim(),
+          registrationId: _challenge?.registrationId,
+        );
 
         result.fold(
           (_) {

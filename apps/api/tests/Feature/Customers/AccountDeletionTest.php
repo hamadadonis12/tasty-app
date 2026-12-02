@@ -41,7 +41,7 @@ final class AccountDeletionTest extends TestCase
             'phone' => '+243850000001',
             'address' => ['label' => 'Home', 'address' => 'Avenue Kasa-Vubu 45', 'lat' => -4.33, 'lng' => 15.29],
         ]);
-        $result = $auth->verifySignup('+243850000001', $begin['code'], 'customer-app');
+        $result = $auth->verifySignup('+243850000001', $begin['code'], 'customer-app', $begin['registration_id']);
 
         $this->customer = $result['customer'];
         $this->token = $result['token'];
@@ -137,7 +137,7 @@ final class AccountDeletionTest extends TestCase
         $begin = $auth->beginSignup([
             'first_name' => 'Nouveau', 'last_name' => 'Client', 'email' => 'jerome@example.test', 'phone' => '+243850000001',
         ]);
-        $result = $auth->verifySignup('+243850000001', $begin['code'], 'customer-app');
+        $result = $auth->verifySignup('+243850000001', $begin['code'], 'customer-app', $begin['registration_id']);
 
         $this->assertNotSame($this->customer->id, $result['customer']->id);
         $this->assertSame('Nouveau', $result['customer']->first_name);

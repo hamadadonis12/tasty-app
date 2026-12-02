@@ -109,7 +109,7 @@ final class ConcurrentOrderCreationOverHttpTest extends TestCase
             ],
         ]);
 
-        $result = $auth->verifySignup('+243850000009', $begin['code'], 'race');
+        $result = $auth->verifySignup('+243850000009', $begin['code'], 'race', $begin['registration_id']);
         $this->customer = $result['customer'];
         $this->token = $result['token'];
         $this->addressId = $this->customer->addresses()->first()->public_id;
@@ -345,14 +345,20 @@ final class ConcurrentOrderCreationOverHttpTest extends TestCase
 
     private function payload(int $quantity = 1): array
     {
+        $lines = [[
+            'item_id' => $this->burger->public_id,
+            'quantity' => $quantity,
+            'modifier_ids' => [],
+        ]];
+        $address = $this->customer->addresses()->first();
+
         return [
             'branch_id' => $this->branch->public_id,
             'address_id' => $this->addressId,
-            'lines' => [[
-                'item_id' => $this->burger->public_id,
-                'quantity' => $quantity,
-                'modifier_ids' => [],
-            ]],
+            'lines' => $lines,
+            // The bill the customer confirmed, as the app sends it (G-155).
+            'client_total_centimes' => app(\App\Application\Customers\CartValidator::class)
+                ->validate($this->branch->fresh(['restaurant']), $lines, (float) $address->lat, (float) $address->lng)['total_centimes'],
         ];
     }
 
