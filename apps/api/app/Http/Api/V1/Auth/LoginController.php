@@ -10,6 +10,7 @@ use App\Domain\Accounts\Role;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Shared\ErrorCode;
 use App\Http\Api\V1\Support\ApiResponse;
+use App\Http\Api\V1\Support\CurrentCredential;
 use App\Http\Controllers\Controller;
 use App\Models\Driver;
 use App\Models\User;
@@ -155,7 +156,7 @@ final class LoginController extends Controller
     {
         $user = $request->user();
 
-        $user?->currentAccessToken()?->delete();
+        CurrentCredential::revoke($request);
 
         /*
          * A driver who signs out is not available for work (audit NF-110).

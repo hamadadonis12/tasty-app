@@ -74,6 +74,12 @@ final class CustomerAuthService
             ], __('There is no TastyLife account for this number yet.'));
         }
 
+        // No new sign-in for a suspended account (audit G-169).
+        $account = $customer->getRelationValue('user') ?? $customer->user()->first();
+        if ($account instanceof User && $account->isSuspended()) {
+            throw DomainException::of(ErrorCode::AccountSuspended, ['reason' => $account->getAttribute('suspended_reason')]);
+        }
+
         $token = $this->issueToken($customer, $deviceName);
 
         return ['customer' => $customer->fresh(), 'token' => $token];

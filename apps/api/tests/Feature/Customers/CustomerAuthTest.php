@@ -9,6 +9,7 @@ use App\Application\Customers\OtpService;
 use App\Domain\Customers\OtpPurpose;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Providers\SmsSender;
+use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Models\Customer;
 use App\Models\OtpCode;
@@ -406,6 +407,27 @@ final class CustomerAuthTest extends TestCase
         $this->assertNotEmpty($result['token']);
 
         Carbon::setTestNow();
+    }
+
+    #[Test]
+    public function a_suspended_customer_gets_no_new_sign_in(): void
+    {
+        // Audit G-169.
+        $begin = $this->auth->beginSignup($this->signupPayload());
+        $signedUp = $this->auth->verifySignup('+243850000001', $begin['code'], 'customer-app', $begin['registration_id']);
+        $signedUp['customer']->user->forceFill(['suspended_at' => now(), 'suspended_reason' => 'Fraud review'])->save();
+
+        Carbon::setTestNow(now()->addMinutes(5));
+        $request = $this->auth->requestLoginCode('+243850000001');
+
+        try {
+            $this->auth->verifyLoginCode('+243850000001', $request['code'] ?? '000000', 'customer-app');
+            $this->fail('A suspended account was signed in.');
+        } catch (DomainException $e) {
+            $this->assertSame(ErrorCode::AccountSuspended, $e->errorCode);
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 
     #[Test]

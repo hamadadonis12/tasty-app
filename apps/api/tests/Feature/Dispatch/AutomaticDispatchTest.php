@@ -10,6 +10,7 @@ use App\Domain\Customers\OtpPurpose;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Providers\SmsSender;
+use App\Jobs\DispatchReadyOrder;
 use App\Jobs\SendOtpSms;
 use App\Models\Branch;
 use App\Models\BranchHour;
@@ -148,6 +149,23 @@ final class AutomaticDispatchTest extends TestCase
         }
 
         $this->assertSame(0, Delivery::count());
+    }
+
+    #[Test]
+    public function the_last_retry_ends_quietly_instead_of_failing(): void
+    {
+        // Audit NF-046: no driver anywhere, so the order keeps waiting.
+        $order = Order::factory()->ready()->create(['branch_id' => $this->gombe->id]);
+
+        $early = (new DispatchReadyOrder($order->id))->withFakeQueueInteractions();
+        app()->call([$early, 'handle']);
+        $early->assertReleased(30);
+
+        $last = (new DispatchReadyOrder($order->id))->withFakeQueueInteractions();
+        $last->job->attempts = $last->tries;
+        app()->call([$last, 'handle']);
+        $last->assertNotReleased();
+        $last->assertNotFailed();
     }
 
     #[Test]

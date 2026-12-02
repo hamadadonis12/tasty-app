@@ -421,12 +421,6 @@ parameters:
 			path: app/Application/Dispatch/OfferAcceptance.php
 
 		-
-			message: '#^Property App\\Application\\Dispatch\\OfferSweeper\:\:\$events is never read, only written\.$#'
-			identifier: property.onlyWritten
-			count: 1
-			path: app/Application/Dispatch/OfferSweeper.php
-
-		-
 			message: '#^Call to function in_array\(\) with arguments string, array\{App\\Domain\\Drivers\\KycStatus\:\:Pending, App\\Domain\\Drivers\\KycStatus\:\:Rejected\} and true will always evaluate to false\.$#'
 			identifier: function.impossibleType
 			count: 1
@@ -2089,12 +2083,6 @@ parameters:
 			path: app/Http/Api/V1/System/HealthController.php
 
 		-
-			message: '#^Using nullsafe method call on non\-nullable type Laravel\\Sanctum\\PersonalAccessToken\. Use \-\> instead\.$#'
-			identifier: nullsafe.neverNull
-			count: 1
-			path: app/Http/Middleware/EnsureAccountIsActive.php
-
-		-
 			message: '#^Expression on left side of \?\? is not nullable\.$#'
 			identifier: nullCoalesce.expr
 			count: 1
@@ -2175,12 +2163,6 @@ parameters:
 		-
 			message: '#^Cannot call method diffInMinutes\(\) on string\.$#'
 			identifier: method.nonObject
-			count: 1
-			path: app/Models/Driver.php
-
-		-
-			message: '#^Method App\\Models\\Driver\:\:activeDelivery\(\) should return App\\Models\\Delivery\|null but returns Illuminate\\Database\\Eloquent\\Model\|null\.$#'
-			identifier: return.type
 			count: 1
 			path: app/Models/Driver.php
 

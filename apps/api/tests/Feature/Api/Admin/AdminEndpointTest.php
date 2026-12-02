@@ -365,6 +365,31 @@ final class AdminEndpointTest extends TestCase
     }
 
     #[Test]
+    public function an_edit_keeps_the_end_after_the_start_and_cannot_revive_a_stopped_promotion(): void
+    {
+        // Audit G-158.
+        $id = $this->asAdmin()->postJson('/api/v1/admin/promotions', [
+            'restaurant_id' => $this->burgerLab->public_id,
+            'placement' => PromotionPlacement::ExploreFeatured->value,
+            'priority' => 40,
+            'starts_at' => now()->toIso8601String(),
+            'ends_at' => now()->addWeek()->toIso8601String(),
+        ])->assertStatus(201)->json('data.id');
+
+        $this->asAdmin()->patchJson("/api/v1/admin/promotions/{$id}", [
+            'ends_at' => now()->subDay()->toIso8601String(),
+        ])->assertStatus(422)->assertJsonStructure(['error' => ['details' => ['ends_at']]]);
+
+        $this->asAdmin()->patchJson("/api/v1/admin/promotions/{$id}", ['priority' => 50])->assertOk();
+
+        $this->asAdmin()->postJson("/api/v1/admin/promotions/{$id}/state", ['state' => 'stopped'])->assertOk();
+
+        $this->asAdmin()->patchJson("/api/v1/admin/promotions/{$id}", [
+            'ends_at' => now()->addMonth()->toIso8601String(),
+        ])->assertStatus(422)->assertJsonStructure(['error' => ['details' => ['state']]]);
+    }
+
+    #[Test]
     public function a_suspended_restaurant_cannot_be_promoted_through_the_api(): void
     {
         $suspended = Restaurant::factory()->suspended()->create();

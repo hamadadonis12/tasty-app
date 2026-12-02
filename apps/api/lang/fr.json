@@ -234,5 +234,10 @@
     ":option was chosen more than once.": ":option a été choisi plus d’une fois.",
     "Choose an option from :group.": "Choisissez une option dans :group.",
     "Choose at least :count options from :group.": "Choisissez au moins :count options dans :group.",
-    "Choose at most :count options from :group.": "Choisissez au plus :count options dans :group."
+    "Choose at most :count options from :group.": "Choisissez au plus :count options dans :group.",
+    "That photograph is too large. Use one under 40 megapixels.": "Cette photo est trop grande. Utilisez-en une de moins de 40 mégapixels.",
+    "You have sent many documents today. Try again tomorrow.": "Vous avez envoyé beaucoup de documents aujourd’hui. Réessayez demain.",
+    "This document was replaced and its file removed.": "Ce document a été remplacé et son fichier supprimé.",
+    "This promotion has ended and can no longer be changed. Create a new one.": "Cette promotion est terminée et ne peut plus être modifiée. Créez-en une nouvelle.",
+    "The end must be after the start.": "La fin doit être après le début."
 }

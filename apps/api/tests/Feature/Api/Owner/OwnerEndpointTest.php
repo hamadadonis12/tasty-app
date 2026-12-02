@@ -195,6 +195,24 @@ final class OwnerEndpointTest extends TestCase
     // --- Menu and availability ---------------------------------------------
 
     #[Test]
+    public function every_menu_change_is_recorded_with_who_and_what_it_was(): void
+    {
+        // Audit NF-008.
+        $url = "/api/v1/owner/branches/{$this->gombe->public_id}/menu/items/{$this->burger->public_id}";
+
+        $this->asOwner()->patchJson($url, ['price_centimes' => 900000])->assertOk();
+        $this->asOwner()->patchJson("{$url}/availability", ['availability' => Availability::OutOfStockUntilOpen->value])->assertOk();
+
+        $price = AuditLog::where('action', 'menu.item_updated')->sole();
+        $this->assertSame($this->owner->id, $price->actor_id);
+        $this->assertSame(['price_centimes' => 850000], $price->before);
+        $this->assertSame(['price_centimes' => 900000], $price->after);
+
+        $this->assertSame(Availability::OutOfStockUntilOpen->value,
+            AuditLog::where('action', 'menu.item_availability_set')->sole()->after['availability']);
+    }
+
+    #[Test]
     public function an_owner_edits_a_price_and_the_change_is_saved(): void
     {
         $this->asOwner()->patchJson(
@@ -621,11 +639,11 @@ final class OwnerEndpointTest extends TestCase
         ])->assertStatus(201);
         $member = RestaurantUser::whereHas('user', fn ($q) => $q->where('email', 'cashier@burgerlab.test'))->sole();
 
-        $this->asOwner()->patchJson("{$url}/{$member->id}", ['branch_ids' => []])->assertStatus(422);
+        $this->asOwner()->patchJson("{$url}/{$member->user->public_id}", ['branch_ids' => []])->assertStatus(422);
         $this->assertSame(1, $member->branches()->count());
 
         // Asking for every branch on purpose still works.
-        $this->asOwner()->patchJson("{$url}/{$member->id}", ['branch_ids' => [], 'all_branches' => true])->assertOk();
+        $this->asOwner()->patchJson("{$url}/{$member->user->public_id}", ['branch_ids' => [], 'all_branches' => true])->assertOk();
         $this->assertTrue($member->fresh()->coversEveryBranch());
     }
 

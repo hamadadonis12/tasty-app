@@ -7,12 +7,14 @@ namespace Tests\Feature\Dispatch;
 use App\Application\Dispatch\DispatchService;
 use App\Application\Dispatch\OfferAcceptance;
 use App\Application\Dispatch\OfferSweeper;
+use App\Application\Orders\OrderStateMachine;
 use App\Domain\Orders\OrderStatus;
 use App\Models\Branch;
 use App\Models\Delivery;
 use App\Models\DispatchOffer;
 use App\Models\Driver;
 use App\Models\Order;
+use App\Models\RealtimeEvent;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
@@ -60,6 +62,32 @@ final class OfferSweeperTest extends TestCase
         $this->assertSame('expired', $offer->fresh()->status);
         $this->assertNotNull($offer->fresh()->responded_at);
         $this->assertNotNull($driver->id);
+    }
+
+    #[Test]
+    public function the_driver_is_told_when_an_offer_runs_out_or_the_order_is_cancelled(): void
+    {
+        // Audit NF-043: phones no longer depend on their own clock.
+        $driver = Driver::factory()->readyInGombe()->create();
+        $heard = fn (string $type): bool => RealtimeEvent::where('type', $type)
+            ->where('audience_type', 'driver')->where('audience_id', $driver->id)->exists();
+
+        $order = Order::factory()->ready()->create(['branch_id' => $this->branch->id]);
+        $delivery = app(DispatchService::class)->dispatch($order);
+        $delivery->offers()->sole()->forceFill(['expires_at' => now()->subMinute()])->save();
+
+        $this->sweeper->sweep();
+        $this->assertTrue($heard('offer.expired'));
+
+        // Offered again later, then the customer cancels while it is open.
+        $this->travel(5)->minutes();
+        $driver->currentLocation->forceFill(['recorded_at' => now()])->save();
+        $second = Order::factory()->ready()->create(['branch_id' => $this->branch->id]);
+        app(DispatchService::class)->dispatch($second);
+        $this->assertSame('offered', DispatchOffer::where('driver_id', $driver->id)->latest('id')->first()->status);
+
+        app(OrderStateMachine::class)->transition($second->fresh(), OrderStatus::Cancelled, reason: 'Changed my mind');
+        $this->assertTrue($heard('offer.taken'));
     }
 
     #[Test]

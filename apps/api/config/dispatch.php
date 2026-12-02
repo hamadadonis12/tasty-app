@@ -54,6 +54,10 @@ return [
      */
     'location_ttl_seconds' => (int) env('DISPATCH_LOCATION_TTL_SECONDS', 90),
 
+    // A driver with no position for this long, and nothing to carry, is set
+    // offline by drivers:offline-when-silent (audit NF-044).
+    'offline_after_silent_minutes' => (int) env('DISPATCH_OFFLINE_AFTER_SILENT_MINUTES', 10),
+
     /*
      * Fixes too vague, or too far from the last one to have been travelled,
      * are kept as history but do not move the driver (audit G-151). Dispatch
@@ -75,10 +79,10 @@ return [
     'stage_location_ttl_seconds' => (int) env('DISPATCH_STAGE_LOCATION_TTL_SECONDS', 300),
 
     /*
-     * Dispatch may start this long before the kitchen marks the order ready,
-     * so the driver arrives as the food does rather than after it.
+     * There is deliberately no "start dispatch before the food is ready"
+     * setting (audit NF-047). One existed and nothing read it, so it promised
+     * behaviour the system did not have. Dispatch starts at Ready.
      */
-    'prep_window_minutes' => (int) env('DISPATCH_PREP_WINDOW_MINUTES', 10),
 
     /*
      * How long a driver has to answer an offer. The backend owns this deadline

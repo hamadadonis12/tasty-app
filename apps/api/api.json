@@ -5042,7 +5042,7 @@
                                 "properties": {
                                     "token": {
                                         "type": "string",
-                                        "maxLength": 4096
+                                        "maxLength": 512
                                     },
                                     "platform": {
                                         "type": "string",
@@ -5154,7 +5154,7 @@
                         "required": true,
                         "schema": {
                             "type": "string",
-                            "maxLength": 4096
+                            "maxLength": 512
                         }
                     }
                 ],
@@ -14113,10 +14113,7 @@
                                                                                         "type": "string"
                                                                                     },
                                                                                     "available": {
-                                                                                        "type": [
-                                                                                            "integer",
-                                                                                            "null"
-                                                                                        ]
+                                                                                        "type": "string"
                                                                                     }
                                                                                 },
                                                                                 "required": [
@@ -18855,7 +18852,7 @@
                                                                 "type": "object",
                                                                 "properties": {
                                                                     "id": {
-                                                                        "type": "integer"
+                                                                        "description": "The person's random public id (audit G-160), not a running\nnumber anyone could count through."
                                                                     },
                                                                     "name": {
                                                                         "type": "string"
@@ -19026,9 +19023,7 @@
                                                         {
                                                             "type": "object",
                                                             "properties": {
-                                                                "id": {
-                                                                    "type": "integer"
-                                                                },
+                                                                "id": {},
                                                                 "invitation_sent": {
                                                                     "type": "string"
                                                                 }
@@ -19109,7 +19104,7 @@
                         "in": "path",
                         "required": true,
                         "schema": {
-                            "type": "integer"
+                            "type": "string"
                         }
                     }
                 ],
@@ -19161,7 +19156,7 @@
                                                                 "type": "object",
                                                                 "properties": {
                                                                     "id": {
-                                                                        "type": "integer"
+                                                                        "description": "The person's random public id (audit G-160), not a running\nnumber anyone could count through."
                                                                     },
                                                                     "name": {
                                                                         "type": "string"
@@ -19278,7 +19273,7 @@
                         "in": "path",
                         "required": true,
                         "schema": {
-                            "type": "integer"
+                            "type": "string"
                         }
                     }
                 ],

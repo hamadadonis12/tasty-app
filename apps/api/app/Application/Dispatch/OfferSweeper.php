@@ -11,6 +11,7 @@ use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderStatus;
 use App\Models\Delivery;
 use App\Models\DispatchOffer;
+use App\Models\Driver;
 use App\Models\Order;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -44,7 +45,7 @@ final class OfferSweeper
         $lapsed = DispatchOffer::query()
             ->where('status', 'offered')
             ->where('expires_at', '<=', now())
-            ->with(['driver'])
+            ->with(['driver', 'delivery'])
             ->get();
 
         $expired = 0;
@@ -73,6 +74,12 @@ final class OfferSweeper
                 // (audit G-152).
                 if ($updated > 0) {
                     $offer->driver?->forceFill(['idle_since' => now()])->save();
+
+                    $driver = $offer->getRelationValue('driver');
+                    $delivery = $offer->getRelationValue('delivery');
+                    if ($driver instanceof Driver && $delivery instanceof Delivery) {
+                        $this->events->offerExpired($driver, $delivery);
+                    }
                 }
 
                 return $updated > 0;

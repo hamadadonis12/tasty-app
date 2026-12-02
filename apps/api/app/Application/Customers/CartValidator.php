@@ -90,11 +90,23 @@ final class CartValidator
         $priced = [];
         $subtotal = 0;
 
+        /*
+         * Every item and its branch setting in two queries, not two per line
+         * (audit G-159): a 20-line basket ran 40 lookups at every checkout.
+         */
+        $items = MenuItem::whereIn('public_id', collect($lines)->pluck('item_id')->filter()->unique()->values())
+            ->whereHas('category', fn ($q) => $q->where('restaurant_id', $branch->restaurant_id))
+            ->with('modifierGroups.modifiers')
+            ->get()
+            ->keyBy('public_id');
+
+        $settings = BranchMenuItem::where('branch_id', $branch->id)
+            ->whereIn('menu_item_id', $items->pluck('id'))
+            ->get()
+            ->keyBy('menu_item_id');
+
         foreach ($lines as $line) {
-            $item = MenuItem::where('public_id', $line['item_id'])
-                ->whereHas('category', fn ($q) => $q->where('restaurant_id', $branch->restaurant_id))
-                ->with('modifierGroups.modifiers')
-                ->first();
+            $item = $items->get($line['item_id']);
 
             if ($item === null) {
                 // An item that is not on this restaurant's menu at all - a
@@ -108,9 +120,7 @@ final class CartValidator
                 continue;
             }
 
-            $setting = BranchMenuItem::where('branch_id', $branch->id)
-                ->where('menu_item_id', $item->id)
-                ->first();
+            $setting = $settings->get($item->id);
 
             if ($setting !== null && ! $setting->isOrderable()) {
                 $changes[] = [

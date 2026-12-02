@@ -54,6 +54,24 @@ final class PushNotificationTest extends TestCase
     }
 
     #[Test]
+    public function an_account_keeps_at_most_ten_phones_and_tokens_have_a_sane_length(): void
+    {
+        // Audit NF-059.
+        $user = User::factory()->create();
+
+        foreach (range(1, 12) as $n) {
+            $this->travel(1)->minutes();
+            $this->register($user, "phone-{$n}")->assertCreated();
+        }
+
+        $this->assertSame(10, DeviceToken::where('user_id', $user->id)->count());
+        $this->assertDatabaseMissing('device_tokens', ['token' => 'phone-1']);
+        $this->assertDatabaseHas('device_tokens', ['token' => 'phone-12']);
+
+        $this->register($user, str_repeat('x', 600))->assertStatus(422);
+    }
+
+    #[Test]
     public function a_phone_that_changes_hands_stops_notifying_its_previous_owner(): void
     {
         [$first, $second] = User::factory()->count(2)->create();

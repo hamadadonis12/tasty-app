@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Owner;
 
+use App\Application\Audit\AuditLogger;
 use App\Application\Menus\AvailabilityService;
 use App\Application\Menus\MenuImages;
 use App\Application\Restaurants\BranchSchedule;
@@ -17,6 +18,7 @@ use App\Models\Branch;
 use App\Models\BranchMenuItem;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -73,6 +75,8 @@ final class MenuController extends Controller
             'position' => $validated['position'] ?? 0,
         ]);
 
+        $this->audited('menu.category_created', $category, null, ['name' => $category->name, 'position' => $category->position]);
+
         return ApiResponse::data([
             'id' => $category->public_id, 'name' => $category->name, 'position' => $category->position,
         ], status: 201);
@@ -94,7 +98,9 @@ final class MenuController extends Controller
 
         // Only the two fields above. restaurant_id is not assignable, so a
         // category cannot be moved into somebody else's restaurant.
+        $before = $record->only(array_keys($validated));
         $record->forceFill($validated)->save();
+        $this->audited('menu.category_updated', $record, $before, $record->only(array_keys($validated)));
 
         return ApiResponse::data([
             'id' => $record->public_id, 'name' => $record->name, 'position' => $record->position,
@@ -126,6 +132,8 @@ final class MenuController extends Controller
             'position' => $validated['position'] ?? 0,
         ]);
 
+        $this->audited('menu.item_created', $item, null, $item->only(['name', 'price_centimes', 'menu_category_id']));
+
         return ApiResponse::data($this->item($item->fresh(), $model), status: 201);
     }
 
@@ -149,7 +157,10 @@ final class MenuController extends Controller
         $this->authorizeMenu($request, $model);
 
         $record = $this->itemFor($model, $item);
+        $before = $record->only(array_keys($validated));
         $record->forceFill($validated)->save();
+        // Who repriced what, from what (audit NF-008).
+        $this->audited('menu.item_updated', $record, $before, $record->only(array_keys($validated)));
 
         return ApiResponse::data($this->item($record->fresh(), $model));
     }
@@ -165,7 +176,9 @@ final class MenuController extends Controller
 
         $record = $this->itemFor($model, $item);
 
-        app(MenuImages::class)->replace($record, $request->file('image'));
+        $before = $record->image_path;
+        $path = app(MenuImages::class)->replace($record, $request->file('image'));
+        $this->audited('menu.item_photo_changed', $record, ['image_path' => $before], ['image_path' => $path]);
 
         return ApiResponse::data($this->item($record->fresh(), $model));
     }
@@ -187,7 +200,11 @@ final class MenuController extends Controller
 
         $record = $this->itemFor($model, $item);
 
+        $before = $record->branchSettings()->where('branch_id', $model->id)->value('availability');
         $setting = $this->availability->set($model, $record, Availability::from($validated['availability']));
+        $this->audited('menu.item_availability_set', $record,
+            ['branch' => $model->public_id, 'availability' => $before instanceof Availability ? $before->value : $before],
+            ['branch' => $model->public_id, 'availability' => Availability::from($validated['availability'])->value]);
 
         return ApiResponse::data($this->item($record->fresh(), $model) + [
             // Reversible, which is what makes an immediate save safe to offer
@@ -214,6 +231,8 @@ final class MenuController extends Controller
 
         $record = $this->itemFor($model, $item);
 
+        $previous = $record->branchSettings()->where('branch_id', $model->id)->first(['stock_count', 'low_stock_threshold']);
+
         $this->availability->setStock(
             $model,
             $record,
@@ -223,7 +242,23 @@ final class MenuController extends Controller
             $request->has('expected_stock_count'),
         );
 
+        $this->audited('menu.item_stock_set', $record,
+            ['branch' => $model->public_id, 'stock_count' => $previous?->getAttribute('stock_count'), 'low_stock_threshold' => $previous?->getAttribute('low_stock_threshold')],
+            ['branch' => $model->public_id, 'stock_count' => $validated['stock_count'], 'low_stock_threshold' => $validated['low_stock_threshold'] ?? null]);
+
         return ApiResponse::data($this->item($record->fresh(), $model));
+    }
+
+    /**
+     * Every menu write leaves a record with the values before and after
+     * (audit NF-008): nobody could tell who repriced an item or set it to zero.
+     *
+     * @param  array<string, mixed>|null  $before
+     * @param  array<string, mixed>|null  $after
+     */
+    private function audited(string $action, Model $subject, ?array $before, ?array $after): void
+    {
+        app(AuditLogger::class)->record(action: $action, subject: $subject, before: $before, after: $after);
     }
 
     private function itemFor(Branch $branch, string $publicId): MenuItem

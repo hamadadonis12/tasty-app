@@ -46,7 +46,7 @@ final class DriverController extends Controller
                 fn ($u) => $u->where('name', 'ilike', '%'.$validated['search'].'%')
                     ->orWhere('phone', 'ilike', '%'.$validated['search'].'%')
             ))
-            ->with(['user', 'activeVehicle', 'currentLocation'])
+            ->with(['user', 'activeVehicle', 'currentLocation', 'currentDelivery.order'])
             ->orderBy('id')
             ->paginate(min((int) ($validated['per_page'] ?? 25), 100));
 

@@ -42,7 +42,9 @@ final class StaffController extends Controller
             ->get();
 
         return ApiResponse::data($members->map(fn (RestaurantUser $m): array => [
-            'id' => $m->id,
+            // The person's random public id (audit G-160), not a running
+            // number anyone could count through.
+            'id' => $m->user?->getAttribute('public_id'),
             'name' => $m->user->name,
             'email' => $m->user->email,
             'role' => $m->role,
@@ -120,12 +122,12 @@ final class StaffController extends Controller
         $invited = app(PasswordSetup::class)->invite($membership->user, $request->user());
 
         return ApiResponse::data([
-            'id' => $membership->id,
+            'id' => $membership->user?->getAttribute('public_id'),
             'invitation_sent' => $invited,
         ], status: 201);
     }
 
-    public function update(Request $request, string $restaurant, int $member): JsonResponse
+    public function update(Request $request, string $restaurant, string $member): JsonResponse
     {
         $validated = $request->validate([
             'branch_ids' => ['present', 'array', 'max:50'],
@@ -145,7 +147,7 @@ final class StaffController extends Controller
         $model = $this->restaurantFor($request, $restaurant);
         $this->authorizeStaff($request);
 
-        $membership = RestaurantUser::where('id', $member)->where('restaurant_id', $model->id)
+        $membership = RestaurantUser::whereHas('user', fn ($q) => $q->where('public_id', $member))->where('restaurant_id', $model->id)
             ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
 
         if ($membership->role === 'owner') {
@@ -169,12 +171,12 @@ final class StaffController extends Controller
         return $this->index($request, $restaurant);
     }
 
-    public function destroy(Request $request, string $restaurant, int $member): JsonResponse
+    public function destroy(Request $request, string $restaurant, string $member): JsonResponse
     {
         $model = $this->restaurantFor($request, $restaurant);
         $this->authorizeStaff($request);
 
-        $membership = RestaurantUser::where('id', $member)->where('restaurant_id', $model->id)
+        $membership = RestaurantUser::whereHas('user', fn ($q) => $q->where('public_id', $member))->where('restaurant_id', $model->id)
             ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
 
         if ($membership->role === 'owner') {

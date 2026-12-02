@@ -10,6 +10,7 @@ use App\Application\Customers\CustomerAuthService;
 use App\Application\Customers\LoyaltyLedger;
 use App\Http\Api\V1\Resources\CustomerResource;
 use App\Http\Api\V1\Support\ApiResponse;
+use App\Http\Api\V1\Support\CurrentCredential;
 use App\Http\Controllers\Controller;
 use App\Models\LoyaltyEntry;
 use Illuminate\Http\JsonResponse;
@@ -138,7 +139,7 @@ final class AuthController extends Controller
     {
         // Only this device's token. Signing out on a phone should not sign the
         // customer out of a tablet they left at home.
-        $request->user()?->currentAccessToken()?->delete();
+        CurrentCredential::revoke($request);
 
         return ApiResponse::noContent();
     }

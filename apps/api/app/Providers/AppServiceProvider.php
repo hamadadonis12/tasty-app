@@ -51,10 +51,12 @@ use Dedoc\Scramble\Support\Generator\Types\StringType;
 use Dedoc\Scramble\Support\RouteInfo;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Validation\UncompromisedVerifier;
+use Illuminate\Database\Events\ConnectionEstablished;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\NotPwnedVerifier;
@@ -184,10 +186,41 @@ class AppServiceProvider extends ServiceProvider
         // production server, even with --force: each drops every table.
         DB::prohibitDestructiveCommands($this->app->isProduction());
 
+        $this->limitQueryTime();
         $this->configurePasswordRules();
         $this->invalidateCatalogueOnChange();
         $this->configureRateLimiting();
         $this->configureApiDocumentation();
+    }
+
+    /**
+     * Time limits on every database session (audit NF-053).
+     *
+     * With none, one slow report or a migration waiting on a lock could hold
+     * connections and freeze checkout and dispatch for everyone. Web requests
+     * get a short limit, workers and commands a longer one, and migrations no
+     * statement limit (an index build may be long) but a short wait for locks,
+     * so a release fails fast instead of queueing every request behind it.
+     */
+    private function limitQueryTime(): void
+    {
+        Event::listen(ConnectionEstablished::class, function (ConnectionEstablished $event): void {
+            if ($event->connection->getDriverName() !== 'pgsql') {
+                return;
+            }
+
+            $command = (string) ($_SERVER['argv'][1] ?? '');
+            $migrating = $this->app->runningInConsole() && str_starts_with($command, 'migrate');
+
+            [$statement, $lock] = match (true) {
+                $migrating => [0, (int) config('database.limits.migration_lock_ms', 10000)],
+                $this->app->runningInConsole() => [(int) config('database.limits.worker_statement_ms', 300000), (int) config('database.limits.lock_ms', 5000)],
+                default => [(int) config('database.limits.web_statement_ms', 15000), (int) config('database.limits.lock_ms', 5000)],
+            };
+
+            $event->connection->statement("set statement_timeout = {$statement}");
+            $event->connection->statement("set lock_timeout = {$lock}");
+        });
     }
 
     /**
@@ -448,7 +481,7 @@ class AppServiceProvider extends ServiceProvider
          * runs a menu query and an H3 lookup per call.
          */
         RateLimiter::for('cart', fn (Request $request) => Limit::perMinute(60)
-            ->by($request->user()?->id ?: $request->ip()));
+            ->by(self::who($request)));
 
         /*
          * Asking for a handover code.
@@ -464,7 +497,27 @@ class AppServiceProvider extends ServiceProvider
         // Every API request, per account or per IP for guests. Configurable so
         // a staging target can be load-tested from one machine.
         RateLimiter::for('api', fn (Request $request) => Limit::perMinute((int) config('services.rate_limits.api_per_minute'))
-            ->by($request->user()?->id ?: $request->ip()));
+            ->by(self::who($request)));
+    }
+
+    /**
+     * Who a limit counts against: the account when the request carries a
+     * valid token, otherwise the network address (audit NF-012).
+     *
+     * These limits run before the route resolves its user, so a signed-in
+     * customer on a guest route was counted by address. In Kinshasa many
+     * customers share one carrier address, and so shared one limit and got
+     * "too many requests" at checkout. The token is read here instead.
+     */
+    private static function who(Request $request): string
+    {
+        $user = $request->user();
+
+        if ($user === null && $request->bearerToken() !== null) {
+            $user = auth('sanctum')->user();
+        }
+
+        return $user !== null ? 'user:'.$user->getAuthIdentifier() : 'ip:'.$request->ip();
     }
 
     /**

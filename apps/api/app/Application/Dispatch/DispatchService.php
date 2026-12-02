@@ -308,7 +308,7 @@ final class DispatchService
         $seen = [];
 
         for ($ring = 0; $ring <= $maxRing; $ring++) {
-            foreach ($this->driversInCells($this->h3->gridDisk($branch->h3_cell, $ring), $seen) as $driver) {
+            foreach ($this->driversInCells($this->h3->gridDisk($branch->h3_cell, $ring), $seen, onlyReady: true) as $driver) {
                 $seen[] = $driver->id;
 
                 if ($this->eligibility->isEligible($driver, $order, $branch)) {
@@ -333,11 +333,25 @@ final class DispatchService
      *
      * @return Collection<int, Driver>
      */
-    private function driversInCells(array $cells, array $exclude): Collection
+    private function driversInCells(array $cells, array $exclude, bool $onlyReady = false): Collection
     {
+        /*
+         * Narrowed in the database (audit NF-041). Every driver whose last
+         * position ever fell here used to be loaded - including drivers off
+         * for weeks - with several lookups each, on every dispatch and sweep.
+         *
+         * Re-offers only need drivers online with a fresh position. The first
+         * dispatch also keeps drivers seen in the last day, so the operator's
+         * "why nobody was asked" still shows who was nearby but offline.
+         */
         return Driver::query()
             ->join('driver_locations', 'drivers.current_location_id', '=', 'driver_locations.id')
             ->whereIn('driver_locations.h3_cell', $cells)
+            ->when($onlyReady, fn ($q) => $q
+                ->where('drivers.availability', 'online')
+                ->where('driver_locations.recorded_at', '>', now()->subSeconds((int) config('dispatch.location_ttl_seconds'))))
+            ->when(! $onlyReady, fn ($q) => $q
+                ->where('driver_locations.recorded_at', '>', now()->subDay()))
             ->when($exclude !== [], fn ($q) => $q->whereNotIn('drivers.id', $exclude))
             ->select('drivers.*')
             ->with(['user', 'activeVehicle', 'currentLocation'])

@@ -14,6 +14,7 @@ use App\Models\Promotion;
 use App\Models\PromotionEvent;
 use App\Models\Restaurant;
 use App\Models\User;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -114,6 +115,32 @@ final class PromotionService
     public function update(Promotion $promotion, array $attributes, User $actor): Promotion
     {
         return DB::transaction(function () use ($promotion, $attributes, $actor): Promotion {
+            /*
+             * Locked, and checked against what is saved now (audit G-158):
+             * two administrators editing at once could each pass the checks
+             * on a stale copy. A stopped or expired promotion is finished and
+             * is not edited back to life; the end must stay after the start.
+             */
+            $promotion = Promotion::whereKey($promotion->getKey())->lockForUpdate()->firstOrFail();
+
+            $state = $promotion->getAttribute('state');
+            $state = $state instanceof PromotionState ? $state : PromotionState::from((string) $state);
+            if (in_array($state, [PromotionState::Stopped, PromotionState::Expired], true)) {
+                throw DomainException::of(ErrorCode::ValidationFailed, [
+                    'state' => [__('This promotion has ended and can no longer be changed. Create a new one.')],
+                ]);
+            }
+
+            $startsAt = Carbon::parse($attributes['starts_at'] ?? $promotion->getAttribute('starts_at'));
+            $end = array_key_exists('ends_at', $attributes) ? $attributes['ends_at'] : $promotion->getAttribute('ends_at');
+            $endsAt = $end === null ? null : Carbon::parse($end);
+
+            if ($endsAt !== null && ! $endsAt->gt($startsAt)) {
+                throw DomainException::of(ErrorCode::ValidationFailed, [
+                    'ends_at' => [__('The end must be after the start.')],
+                ]);
+            }
+
             $before = $promotion->only(['placement', 'priority', 'starts_at', 'ends_at']);
 
             $promotion->forceFill($attributes + ['updated_by' => $actor->id])->save();

@@ -6,6 +6,7 @@ namespace Tests\Feature\System;
 
 use App\Application\Realtime\RealtimeAudiences;
 use App\Models\Branch;
+use App\Models\Driver;
 use App\Models\Order;
 use App\Models\Restaurant;
 use App\Models\RestaurantUser;
@@ -14,6 +15,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Laravel\Sanctum\TransientToken;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -86,5 +88,65 @@ final class AccessAndTimingTest extends TestCase
             ->assertJsonPath('data.0.ready_for_seconds', 600);
 
         Carbon::setTestNow();
+    }
+
+    #[Test]
+    public function signed_in_customers_on_one_network_each_get_their_own_limit(): void
+    {
+        // Audit NF-012: one carrier address, many customers.
+        $first = User::factory()->create()->createToken('app')->plainTextToken;
+        $second = User::factory()->create()->createToken('app')->plainTextToken;
+
+        foreach (range(1, 60) as $_) {
+            $this->withToken($first)->postJson('/api/v1/customer/cart/validate', [])->assertStatus(422);
+            $this->app['auth']->forgetGuards();
+        }
+
+        $this->withToken($first)->postJson('/api/v1/customer/cart/validate', [])->assertStatus(429);
+        $this->app['auth']->forgetGuards();
+
+        // Same address, different customer: not blocked by the first one.
+        $this->withToken($second)->postJson('/api/v1/customer/cart/validate', [])->assertStatus(422);
+    }
+
+    #[Test]
+    public function the_admin_driver_list_does_not_grow_queries_with_each_driver(): void
+    {
+        // Audit G-159.
+        $admin = User::factory()->admin()->create();
+        $count = function () use ($admin): int {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->actingAs($admin)->getJson('/api/v1/admin/drivers')->assertOk();
+
+            $queries = count(DB::getQueryLog());
+            DB::disableQueryLog();
+
+            return $queries;
+        };
+
+        Driver::factory()->count(2)->readyInGombe()->create();
+        $count(); // Warms the permission cache, which the first request fills.
+        $few = $count();
+
+        Driver::factory()->count(8)->readyInGombe()->create();
+        $many = $count();
+
+        $this->assertSame($few, $many);
+    }
+
+    #[Test]
+    public function signing_out_or_being_suspended_on_a_browser_session_does_not_crash(): void
+    {
+        // Audit G-170: a cookie session has no token that can be deleted.
+        $owner = User::factory()->owner()->create();
+        $this->actingAs($owner->withAccessToken(new TransientToken), 'sanctum')
+            ->postJson('/api/v1/auth/logout')->assertSuccessful();
+
+        $this->app['auth']->forgetGuards();
+
+        $suspended = User::factory()->owner()->create(['suspended_at' => now()]);
+        $this->actingAs($suspended->withAccessToken(new TransientToken), 'sanctum')
+            ->getJson('/api/v1/auth/me')->assertStatus(401)->assertJsonPath('error.code', 'ACCOUNT_SUSPENDED');
     }
 }

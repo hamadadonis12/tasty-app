@@ -393,9 +393,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::post('restaurants/{restaurant}/staff', [OwnerStaffController::class, 'store'])
             ->whereUuid('restaurant')->name('staff.store');
         Route::patch('restaurants/{restaurant}/staff/{member}', [OwnerStaffController::class, 'update'])
-            ->whereUuid('restaurant')->whereNumber('member')->name('staff.update');
+            ->whereUuid('restaurant')->whereUuid('member')->name('staff.update');
         Route::delete('restaurants/{restaurant}/staff/{member}', [OwnerStaffController::class, 'destroy'])
-            ->whereUuid('restaurant')->whereNumber('member')->name('staff.destroy');
+            ->whereUuid('restaurant')->whereUuid('member')->name('staff.destroy');
     });
 
     /*

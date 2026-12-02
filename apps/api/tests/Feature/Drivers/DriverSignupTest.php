@@ -234,6 +234,34 @@ final class DriverSignupTest extends TestCase
 
         $this->assertSame(['superseded', 'pending'], DriverDocument::orderBy('id')->pluck('status')->all());
         $this->withToken($token)->getJson('/api/v1/driver/documents')->assertJsonCount(1, 'data');
+
+        // Audit NF-039: the replaced file is deleted, the new one kept.
+        [$old, $new] = DriverDocument::orderBy('id')->pluck('file_path')->all();
+        Storage::disk('documents')->assertMissing($old);
+        Storage::disk('documents')->assertExists($new);
+    }
+
+    #[Test]
+    public function uploads_are_capped_per_day(): void
+    {
+        // Audit NF-039.
+        ['token' => $token, 'driver' => $driver] = $this->signedUp();
+
+        foreach (range(1, 20) as $n) {
+            DriverDocument::create([
+                'driver_id' => $driver->id, 'type' => 'photo', 'file_path' => "x/{$n}", 'status' => 'superseded',
+            ]);
+        }
+
+        $this->withToken($token)->post('/api/v1/driver/documents', [
+            'type' => 'photo', 'file' => UploadedFile::fake()->image('me.jpg'),
+        ], ['Accept' => 'application/json'])->assertStatus(429);
+
+        $this->travel(1)->days();
+
+        $this->withToken($token)->post('/api/v1/driver/documents', [
+            'type' => 'photo', 'file' => UploadedFile::fake()->image('me.jpg'),
+        ], ['Accept' => 'application/json'])->assertCreated();
     }
 
     #[Test]

@@ -36,6 +36,17 @@ return [
     |
     */
 
+    /*
+     * How long one query may run and wait for a lock, in milliseconds
+     * (audit NF-053). Applied per session in AppServiceProvider.
+     */
+    'limits' => [
+        'web_statement_ms' => (int) env('DB_WEB_STATEMENT_TIMEOUT_MS', 15000),
+        'worker_statement_ms' => (int) env('DB_WORKER_STATEMENT_TIMEOUT_MS', 300000),
+        'lock_ms' => (int) env('DB_LOCK_TIMEOUT_MS', 5000),
+        'migration_lock_ms' => (int) env('DB_MIGRATION_LOCK_TIMEOUT_MS', 10000),
+    ],
+
     'connections' => [
 
         'sqlite' => [

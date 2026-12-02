@@ -17,6 +17,9 @@ use Illuminate\Support\Facades\Schedule;
  */
 Schedule::command('dispatch:sweep')->everyMinute()->withoutOverlapping(5);
 
+// Drivers whose app went quiet stop showing as online (audit NF-044).
+Schedule::command('drivers:offline-when-silent')->everyFiveMinutes()->withoutOverlapping(10);
+
 /*
  * Promotions start and expire on their schedule. The ordering re-checks the
  * window itself, so a late run cannot honour an expired promotion - this keeps

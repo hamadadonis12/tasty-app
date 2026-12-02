@@ -138,8 +138,13 @@ final class OrderStateMachine
             $askedDrivers = (clone $offered)->pluck('driver_id');
             $offered->update(['status' => 'expired', 'responded_at' => now(), 'updated_at' => now()]);
 
-            // Drivers who were being asked are free for other orders at once.
+            // Drivers who were being asked are free for other orders at once,
+            // and told, so the offer leaves their screen (audit NF-043).
             Driver::whereIn('id', $askedDrivers)->update(['idle_since' => now()]);
+
+            foreach (Driver::whereIn('id', $askedDrivers)->get() as $asked) {
+                $this->events->offerTaken($asked, $delivery);
+            }
 
             $delivery->driver?->forceFill(['idle_since' => now()])->save();
 

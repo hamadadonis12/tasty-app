@@ -6,6 +6,7 @@ namespace App\Http\Middleware;
 
 use App\Domain\Shared\ErrorCode;
 use App\Http\Api\V1\Support\ApiResponse;
+use App\Http\Api\V1\Support\CurrentCredential;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -24,7 +25,7 @@ final class EnsureAccountIsActive
         $user = $request->user();
 
         if ($user?->isSuspended()) {
-            $user->currentAccessToken()?->delete();
+            CurrentCredential::revoke($request);
 
             return ApiResponse::error(ErrorCode::AccountSuspended, [
                 'reason' => $user->suspended_reason,

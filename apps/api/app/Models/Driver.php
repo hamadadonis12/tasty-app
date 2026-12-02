@@ -107,13 +107,24 @@ class Driver extends Model
 
     public function activeDelivery(): ?Delivery
     {
-        return $this->deliveries()
+        // Loaded with a list (audit G-159), so a page of drivers is one query
+        // for their deliveries rather than one per driver.
+        if ($this->relationLoaded('currentDelivery')) {
+            return $this->getRelation('currentDelivery');
+        }
+
+        return $this->currentDelivery()->first();
+    }
+
+    /** @return HasOne<Delivery, $this> */
+    public function currentDelivery(): HasOne
+    {
+        return $this->hasOne(Delivery::class)
             ->whereNotIn('stage', [
                 DeliveryStage::Delivered->value,
                 DeliveryStage::Cancelled->value,
                 DeliveryStage::Reassigned->value,
-            ])
-            ->first();
+            ]);
     }
 
     public function hasActiveDelivery(): bool
