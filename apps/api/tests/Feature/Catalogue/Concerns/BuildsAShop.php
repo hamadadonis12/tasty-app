@@ -61,6 +61,7 @@ trait BuildsAShop
             'menu_category_id' => $this->category->id,
             'name' => 'Lab Classic',
             'price_centimes' => 850000,
+            'position' => 0,
         ]);
 
         $this->customer = Customer::factory()->create(['phone' => '+243850000001']);

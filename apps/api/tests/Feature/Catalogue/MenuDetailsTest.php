@@ -43,7 +43,7 @@ final class MenuDetailsTest extends TestCase
         // Thursday 10:00 in Kinshasa (UTC+1).
         Carbon::setTestNow(Carbon::parse('2026-12-03 09:00:00', 'UTC'));
         $this->buildShop();
-        $this->fries = MenuItem::factory()->create(['menu_category_id' => $this->category->id, 'name' => 'Fries', 'price_centimes' => 300000]);
+        $this->fries = MenuItem::factory()->create(['menu_category_id' => $this->category->id, 'name' => 'Fries', 'price_centimes' => 300000, 'position' => 1]);
     }
 
     protected function tearDown(): void
