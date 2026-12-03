@@ -39,7 +39,7 @@ dependencies:
   # (Firebase, Huawei Push Kit).
   tastylife_push:
     path: ../../packages/tastylife_push
-  cupertino_icons: ^1.0.8
+  cupertino_icons: ^2.0.0
   http: ^1.6.0
   flutter_secure_storage: ^11.2.0
   geolocator: ^14.1.1
