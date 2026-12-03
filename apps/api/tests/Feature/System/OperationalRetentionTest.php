@@ -45,9 +45,9 @@ final class OperationalRetentionTest extends TestCase
 
         $this->offer($finished, 'declined', $old);
         $kept = $this->offer($recent, 'expired', now()->subDays(10));
-        $attempt = $this->attempt($finished, $old);
+        $attempt = $this->makeAttempt($finished, $old);
         DispatchAttemptRejection::create(['dispatch_attempt_id' => $attempt->id, 'driver_id' => $this->driver->id, 'reason' => 'too_far']);
-        $keptAttempt = $this->attempt($recent, now()->subDays(10));
+        $keptAttempt = $this->makeAttempt($recent, now()->subDays(10));
         $this->handover($finished, $old);
         $keptHandover = $this->handover($recent, now()->subDays(10));
 
@@ -66,7 +66,7 @@ final class OperationalRetentionTest extends TestCase
         $live = $this->delivery('toCustomer');
 
         $this->offer($live, 'declined', $old);
-        $this->attempt($live, $old);
+        $this->makeAttempt($live, $old);
         $this->handover($live, $old);
 
         Artisan::call('model:prune', ['--model' => [DispatchOffer::class, DispatchAttempt::class, HandoverAttempt::class]]);
@@ -124,7 +124,7 @@ final class OperationalRetentionTest extends TestCase
         ]);
     }
 
-    private function attempt(Delivery $delivery, \DateTimeInterface $at): DispatchAttempt
+    private function makeAttempt(Delivery $delivery, \DateTimeInterface $at): DispatchAttempt
     {
         return DispatchAttempt::create([
             'delivery_id' => $delivery->id, 'ring_reached' => 1, 'candidates_found' => 0,
