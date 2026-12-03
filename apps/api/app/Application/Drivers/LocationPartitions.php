@@ -53,9 +53,12 @@ final class LocationPartitions
          * partition. It is never dropped, so its old rows are deleted here
          * (audit NF-045): otherwise they escaped the 30-day limit for good.
          */
+        // By when the server received it as well (audit NF-058): a fix dated
+        // far in the future would otherwise never get old enough to go.
+        $cutoffAt = $today->copy()->subDays(self::RETENTION_DAYS)->toDateTimeString();
         $purged = DB::delete(
-            'delete from driver_location_history_default where recorded_at < ?',
-            [$today->copy()->subDays(self::RETENTION_DAYS)->toDateTimeString()],
+            'delete from driver_location_history_default where recorded_at < ? or created_at < ?',
+            [$cutoffAt, $cutoffAt],
         );
 
         return ['created' => $created, 'dropped' => $dropped, 'purged' => $purged];

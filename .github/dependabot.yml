@@ -1,0 +1,96 @@
+# Automatic dependency updates (audit NF-074).
+#
+# Weekly, grouped, so security fixes arrive without someone having to
+# remember, as a handful of pull requests a week rather than one per package.
+# Security advisories are raised by Dependabot as soon as they are published,
+# whatever this schedule says. Every update goes through the full CI run.
+version: 2
+
+updates:
+  # The API (Laravel).
+  - package-ecosystem: composer
+    directory: /apps/api
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      laravel:
+        patterns: ["laravel/*"]
+      composer-minor-and-patch:
+        update-types: [minor, patch]
+
+  # Both portals and the shared types: one pnpm workspace, one lock file.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      next-and-react:
+        patterns: ["next", "react", "react-dom", "@types/react*", "eslint-config-next"]
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+
+  # The Flutter apps and the shared design package.
+  - package-ecosystem: pub
+    directory: /apps/customer
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    groups:
+      pub-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: pub
+    directory: /apps/driver
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    groups:
+      pub-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: pub
+    directory: /packages/design-tokens
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    groups:
+      pub-minor-and-patch:
+        update-types: [minor, patch]
+
+  # The CI workflow's actions.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # Base images: the API image (PHP, nginx, Debian, composer) and the portal
+  # image (Node).
+  - package-ecosystem: docker
+    directories: [/apps/api, /deploy]
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      docker-images:
+        patterns: ["*"]
+
+  # The images deploy/compose.yml runs (PostgreSQL, Redis, Caddy).
+  - package-ecosystem: docker-compose
+    directory: /deploy
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      compose-images:
+        patterns: ["*"]

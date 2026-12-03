@@ -66,6 +66,9 @@ return [
      */
     'location_max_accuracy_m' => (int) env('DISPATCH_LOCATION_MAX_ACCURACY_M', 300),
     'location_max_speed_kmh' => (float) env('DISPATCH_LOCATION_MAX_SPEED_KMH', 150),
+    // A fix dated further ahead than this is refused and not kept; a phone
+    // clock a little fast is pulled back to now instead.
+    'location_future_tolerance_seconds' => (int) env('DISPATCH_LOCATION_FUTURE_TOLERANCE_SECONDS', 120),
 
     /*
      * Where a driver has to be to say "at the restaurant", "picked up" or

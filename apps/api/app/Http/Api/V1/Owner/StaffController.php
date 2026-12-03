@@ -113,7 +113,9 @@ final class StaffController extends Controller
                 action: 'restaurant.staff.created',
                 subject: $membership,
                 actor: $request->user(),
-                after: ['email' => $user->email, 'role' => 'staff'],
+                // The account, not its email address: the audit trail keeps
+                // ids, and the address stays on the account (audit NF-051).
+                after: ['user' => $user->public_id, 'role' => 'staff'],
             );
 
             return $membership;

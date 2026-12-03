@@ -70,7 +70,8 @@ services:
       DB_USERNAME: tastylife
       DB_PASSWORD: tastylife_local_dev
       DB_TIMEZONE: UTC
-      REDIS_CLIENT: predis
+      # The phpredis extension is in the image (audit NF-082).
+      REDIS_CLIENT: phpredis
       REDIS_HOST: redis
       REDIS_PASSWORD: tastylife_local_dev
       CACHE_STORE: redis
@@ -136,14 +137,16 @@ services:
         condition: service_healthy
 
   # Turns "the kitchen marked it ready" into a driver being offered the order,
-  # and sends SMS through a real provider. --max-time recycles the process
-  # hourly, so a slow leak cannot grow without bound.
+  # and sends SMS, pushes and emails. Locally one worker takes every queue,
+  # most urgent first (audit NF-070); the live server runs two (deploy/).
+  # --max-time recycles the process hourly, so a slow leak cannot grow
+  # without bound.
   worker:
     image: tastylife-api:local
     environment:
       <<: *api-env
       SKIP_DISPATCH_CHECK: "false"
-    command: ["php", "artisan", "queue:work", "--sleep=1", "--tries=25", "--max-time=3600"]
+    command: ["php", "artisan", "queue:work", "redis", "--queue=dispatch,sms,notifications,default", "--sleep=1", "--tries=25", "--max-time=3600"]
     restart: unless-stopped
     depends_on:
       migrate:

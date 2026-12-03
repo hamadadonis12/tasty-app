@@ -34,8 +34,10 @@ Schedule::command('sanctum:prune-expired --hours=24')->daily()->withoutOverlappi
 
 /*
  * Automatic clean-up of the tables that otherwise grow forever: realtime
- * events, idempotency keys, one-time codes, abandoned signups and position
- * history. Each model states its own retention in prunable().
+ * events, idempotency keys, one-time codes, abandoned signups, position
+ * history, and for finished deliveries driver offers, dispatch runs and
+ * handover attempts (audit NF-058, periods in config/retention.php). Each
+ * model states its own retention in prunable().
  */
 Schedule::command('model:prune')->daily()->withoutOverlapping(60);
 
@@ -59,12 +61,15 @@ Schedule::command('audit:archive')->dailyAt('00:30')->timezone('UTC')->withoutOv
 // Every archived day still carries a good signature (audit G-70).
 Schedule::command('audit:verify')->dailyAt('01:00')->timezone('UTC')->withoutOverlapping(60);
 Schedule::command('audit:prune')->monthlyOn(1, '02:00')->timezone('UTC')->withoutOverlapping(60);
+// The entry stays; its IP address and personal details go after 90 days
+// (audit NF-051, config/audit.php personal_data_days).
+Schedule::command('audit:anonymise')->dailyAt('01:30')->timezone('UTC')->withoutOverlapping(60);
 
 /*
  * Failed jobs are kept for a week for investigation, then removed, so the
  * table does not grow for ever.
  */
-Schedule::command('queue:prune-failed --hours=168')->daily()->withoutOverlapping(60);
+Schedule::command('queue:prune-failed', ['--hours' => (int) config('retention.failed_jobs_hours', 168)])->daily()->withoutOverlapping(60);
 
 /*
  * Orders no restaurant accepted in time are cancelled, so the customer can
@@ -87,4 +92,8 @@ Schedule::command('orders:prune-quotes')->dailyAt('03:15')->timezone('UTC')->wit
 // Heartbeats for the scheduler and worker health checks (audit NF-069).
 Schedule::call(fn () => Cache::put('ops:heartbeat:scheduler', now()->getTimestamp(), now()->addHour()))
     ->name('ops:heartbeat')->everyMinute()->withoutOverlapping(5);
-Schedule::job(new WorkerHeartbeat)->name('ops:worker-heartbeat')->everyMinute();
+// One per named queue, so each worker's check proves its own queues are
+// moving (audit NF-070).
+foreach ((array) config('queue.names', ['default']) as $queue) {
+    Schedule::job(new WorkerHeartbeat((string) $queue))->name("ops:worker-heartbeat:{$queue}")->everyMinute();
+}
