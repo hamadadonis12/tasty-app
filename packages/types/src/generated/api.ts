@@ -440,6 +440,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/owner/branches/{branch}/busy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Busy mode (audit G-131): "we are busy, add 20 minutes" for a while
+         * @description Customers see the longer wait before they order, and dispatch plans the
+         *     driver's arrival around it. It ends by itself at the chosen time, so a
+         *     kitchen that forgets to switch it off is not slow for ever. To stop
+         *     taking orders altogether, a temporary closure is the tool.
+         */
+        put: operations["owner.branches.busy"];
+        post?: never;
+        delete: operations["owner.branches.busy.end"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/broadcasting/auth": {
         parameters: {
             query?: never;
@@ -785,6 +808,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/delivery-failures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.delivery-failures.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/delivery-failures/{failure}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.delivery-failures.resolve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/delivery-failures/{failure}/evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The driver's photo, decrypted for the person looking; each look is audited */
+        get: operations["admin.delivery-failures.evidence"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/devices": {
         parameters: {
             query?: never;
@@ -969,6 +1041,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/drivers/documents/expiring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Documents that expire soon or have expired (audit G-121): the list an
+         *     operator works from to chase renewals before drivers fall off the road
+         */
+        get: operations["admin.drivers.documents.expiring"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/drivers/{driver}": {
         parameters: {
             query?: never;
@@ -1000,6 +1092,26 @@ export interface paths {
         get: operations["admin.drivers.documents.show"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/drivers/{driver}/documents/{document}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve or reject one document, with its expiry date (audit G-121):
+         *     a renewal from an approved driver, or a corrected date
+         */
+        post: operations["admin.drivers.documents.review"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1094,6 +1206,27 @@ export interface paths {
          *     left holding the food with no way to reach anyone
          */
         post: operations["driver.delivery.help"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/driver/delivery/{delivery}/failed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The handover failed: customer not reachable, wrong address, refused,
+         *     or unsafe (audit G-131). Multipart, with a photo where it helps. The
+         *     driver is released and told what to do with the food
+         */
+        post: operations["driver.delivery.failed"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2393,6 +2526,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/driver/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Newest first, in the reader's language */
+        get: operations["driver.notifications.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/driver/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["driver.notifications.read-all"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/customer/notifications": {
         parameters: {
             query?: never;
@@ -2456,6 +2622,74 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["customer.notification-settings.update"];
+        trace?: never;
+    };
+    "/owner/restaurants/{restaurant}/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["owner.restaurants.setup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/restaurants/{restaurant}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["owner.profile.show"];
+        put: operations["owner.profile.update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["owner.restaurants.profile"];
+        trace?: never;
+    };
+    "/owner/restaurants/{restaurant}/branches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A new branch: where it is, so delivery areas and fees can be worked
+         *     out from its position. Opening hours are set on the hours page
+         */
+        post: operations["owner.restaurants.branches.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/owner/restaurants/{restaurant}/setup/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["owner.restaurants.setup.submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/customer/cart/validate": {
@@ -2633,6 +2867,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/owner/orders/{order}/adjustments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take an item off an accepted order (audit G-131): the kitchen ran out
+         *     after accepting. The totals are recomputed, the customer is told, and
+         *     any refund owed is recorded
+         */
+        post: operations["owner.orders.adjustments.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/orders/awaiting-dispatch": {
         parameters: {
             query?: never;
@@ -2795,20 +3050,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/owner/restaurants/{restaurant}/profile": {
+    "/admin/pricing": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["owner.profile.show"];
-        put: operations["owner.profile.update"];
+        get: operations["admin.pricing.index"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/admin/pricing/fee-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.pricing.fee-rules.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/pricing/fee-rules/{rule}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["admin.pricing.fee-rules.update"];
+        trace?: never;
+    };
+    "/admin/pricing/tax-rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.pricing.tax-rates.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/pricing/tax-rates/{rate}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["admin.pricing.tax-rates.update"];
         trace?: never;
     };
     "/owner/branches/{branch}/district": {
@@ -3031,6 +3350,134 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["admin.owners.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/restaurant-applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["restaurant-applications.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/restaurant-applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.restaurant-applications.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/restaurant-applications/{application}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.restaurant-applications.approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/restaurant-applications/{application}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.restaurant-applications.reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/risk/flags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.risk.flags.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/risk/flags/{flag}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.risk.flags.resolve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/risk/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.risk.settings.show"];
+        put: operations["admin.risk.settings.update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/orders/{order}/release-hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin.orders.release-hold"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3322,8 +3769,23 @@ export interface components {
             /** Format: date-time */
             cash_collected_at: string | null;
             cash_collected_by_driver_id: number | null;
+            small_order_fee_centimes: number;
+            tax_centimes: number;
+            tax_rate_basis_points: number | null;
+            tax_inclusive: boolean;
+            tax_label: string | null;
+            fulfilment: string;
+            quote_id: string | null;
+            /** Format: date-time */
+            delivery_failed_at: string | null;
+            adjusted_centimes: number;
             discount_code_id: number | null;
             code_discount_centimes: number;
+            /** Format: date-time */
+            risk_hold_at: string | null;
+            /** Format: date-time */
+            risk_released_at: string | null;
+            risk_released_by: number | null;
         };
         /**
          * OrderStatus
@@ -4919,6 +5381,12 @@ export interface operations {
                             timezone: string;
                             is_open: boolean;
                             next_opening_at: string | null;
+                            /** @description Busy mode (audit G-131), shown beside the closures. */
+                            preparation_minutes: number;
+                            busy: {
+                                extra_minutes: number;
+                                until: string | null;
+                            } | null;
                             hours: {
                                 weekday: number;
                                 opens_at: string;
@@ -4999,6 +5467,12 @@ export interface operations {
                             timezone: string;
                             is_open: boolean;
                             next_opening_at: string | null;
+                            /** @description Busy mode (audit G-131), shown beside the closures. */
+                            preparation_minutes: number;
+                            busy: {
+                                extra_minutes: number;
+                                until: string | null;
+                            } | null;
                             hours: {
                                 weekday: number;
                                 opens_at: string;
@@ -5096,6 +5570,12 @@ export interface operations {
                                 status: string;
                                 timezone: string;
                                 preparation_minutes: number;
+                                /** @description Busy mode (audit G-131): extra minutes on top, until a time. */
+                                busy: {
+                                    extra_minutes: number;
+                                    until: string | null;
+                                } | null;
+                                effective_preparation_minutes: number;
                                 h3_cell: string;
                                 is_open: string;
                                 next_opening_at: string | null;
@@ -5170,6 +5650,12 @@ export interface operations {
                             status: string;
                             timezone: string;
                             preparation_minutes: number;
+                            /** @description Busy mode (audit G-131): extra minutes on top, until a time. */
+                            busy: {
+                                extra_minutes: number;
+                                until: string | null;
+                            } | null;
+                            effective_preparation_minutes: number;
                             h3_cell: string;
                             is_open: string;
                             next_opening_at: string | null;
@@ -5207,6 +5693,148 @@ export interface operations {
             };
             /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "owner.branches.busy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    extra_minutes: number;
+                    for_minutes: number;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            name: string;
+                            address: string;
+                            status: string;
+                            timezone: string;
+                            preparation_minutes: number;
+                            /** @description Busy mode (audit G-131): extra minutes on top, until a time. */
+                            busy: {
+                                extra_minutes: number;
+                                until: string | null;
+                            } | null;
+                            effective_preparation_minutes: number;
+                            h3_cell: string;
+                            is_open: string;
+                            next_opening_at: string | null;
+                            live_order_count: null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "owner.branches.busy.end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            name: string;
+                            address: string;
+                            status: string;
+                            timezone: string;
+                            preparation_minutes: number;
+                            /** @description Busy mode (audit G-131): extra minutes on top, until a time. */
+                            busy: {
+                                extra_minutes: number;
+                                until: string | null;
+                            } | null;
+                            effective_preparation_minutes: number;
+                            h3_cell: string;
+                            is_open: string;
+                            next_opening_at: string | null;
+                            live_order_count: null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6231,6 +6859,18 @@ export interface operations {
                                 acceptance_rate: number | null;
                                 failed_attempts_today: number;
                             };
+                            /**
+                             * @description Work waiting for an operator from the operations features
+                             *     (audits G-118, G-120, G-121, G-131).
+                             */
+                            attention: {
+                                failed_deliveries: number;
+                                risk_flags: number;
+                                orders_on_hold: number;
+                                restaurant_applications: number;
+                                restaurants_ready_to_open: number;
+                                documents_expiring: number;
+                            };
                             restaurants: {
                                 active: number;
                                 pending: number;
@@ -6696,6 +7336,193 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.delivery-failures.index": {
+        parameters: {
+            query?: {
+                status?: "open" | "returned" | "discarded" | null;
+                per_page?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.delivery-failures.resolve": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                failure: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description What happened to the food.
+                     * @enum {string}
+                     */
+                    outcome: "returned" | "discarded";
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            reason: string;
+                            /** @enum {string} */
+                            customer_message: "Votre livreur a attendu à votre adresse mais n'a pas pu vous joindre." | "Votre livreur n'a pas trouvé votre adresse." | "La commande a été refusée à la porte." | "Votre livreur n'a pas pu atteindre votre adresse en sécurité." | "Votre livreur n'a pas pu vous remettre votre commande.";
+                            note: string | null;
+                            has_photo: boolean;
+                            lat: number | null;
+                            lng: number | null;
+                            food_instruction: string;
+                            reported_at: string;
+                            status: string;
+                            resolution_note: string | null;
+                            refund_due: boolean;
+                            resolved_at: string | null;
+                            resolved_by: unknown;
+                            driver: unknown;
+                            order: {
+                                id: string;
+                                reference: string;
+                                status: string;
+                                restaurant: string | null;
+                                customer_name: unknown;
+                                customer_phone: unknown;
+                                total_centimes: number;
+                                /** @enum {string} */
+                                payment_state: "paid" | "awaiting_payment" | "cash_on_delivery" | "refund_required";
+                            } | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.delivery-failures.evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                failure: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    "Content-Disposition"?: "inline; filename=\"evidence.png\"" | "inline; filename=\"evidence.jpg\"";
+                    "Cache-Control"?: "private, no-store";
+                    "X-Content-Type-Options"?: "nosniff";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     "devices.store": {
@@ -7379,6 +8206,63 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "admin.drivers.documents.expiring": {
+        parameters: {
+            query?: {
+                within_days?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            document_id: string;
+                            type: string;
+                            expires_on: string;
+                            days_left: number;
+                            expired: boolean;
+                            required: boolean;
+                            renewal_pending: boolean;
+                            driver: {
+                                id: string;
+                                name: string | null;
+                                availability: string;
+                            } | null;
+                        }[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "admin.drivers.show": {
         parameters: {
             query?: never;
@@ -7456,6 +8340,8 @@ export interface operations {
                                 type: string;
                                 status: string;
                                 reviewed_at: string | null;
+                                /** @description When it runs out (audit G-121). */
+                                expires_on: string | null;
                                 /** @description A reference for the reviewer to open, not the file itself. */
                                 reference: string;
                             }[];
@@ -7571,6 +8457,83 @@ export interface operations {
             };
         };
     };
+    "admin.drivers.documents.review": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                driver: string;
+                document: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    decision: "approved" | "rejected";
+                    /** Format: date */
+                    expires_on?: string | null;
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            type: string;
+                            status: string;
+                            expires_on: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "admin.drivers.kyc": {
         parameters: {
             query?: never;
@@ -7659,6 +8622,8 @@ export interface operations {
                                 type: string;
                                 status: string;
                                 reviewed_at: string | null;
+                                /** @description When it runs out (audit G-121). */
+                                expires_on: string | null;
                                 /** @description A reference for the reviewer to open, not the file itself. */
                                 reference: string;
                             }[];
@@ -7767,6 +8732,21 @@ export interface operations {
                                  */
                                 primary_action: "Partir vers le restaurant" | "Je suis arrivé au restaurant" | "J’ai récupéré la commande" | "Partir vers le client" | "Je suis arrivé chez le client" | "Saisir le code du client" | null;
                                 next_stage: string | null;
+                                /**
+                                 * @description The failed-delivery report (audit G-131): open once the food is
+                                 *     collected; "customer not reachable" only from this time on.
+                                 */
+                                failure: {
+                                    can_report: boolean;
+                                    unreachable_after: null;
+                                    reasons: [
+                                        "customer_unreachable",
+                                        "wrong_address",
+                                        "customer_refused",
+                                        "unsafe_location",
+                                        "other"
+                                    ];
+                                };
                                 payout_centimes: number;
                                 pickup_eta_at: string | null;
                                 dropoff_eta_at: string | null;
@@ -7856,6 +8836,8 @@ export interface operations {
                                  *     do with the food.
                                  */
                                 had_food: boolean;
+                                /** @description Reported by this driver as failed (G-131): what to do with it. */
+                                food_instruction: unknown;
                                 ended_at: string | null;
                             } | null;
                         };
@@ -7918,6 +8900,21 @@ export interface operations {
                              */
                             primary_action: "Partir vers le restaurant" | "Je suis arrivé au restaurant" | "J’ai récupéré la commande" | "Partir vers le client" | "Je suis arrivé chez le client" | "Saisir le code du client" | null;
                             next_stage: string | null;
+                            /**
+                             * @description The failed-delivery report (audit G-131): open once the food is
+                             *     collected; "customer not reachable" only from this time on.
+                             */
+                            failure: {
+                                can_report: boolean;
+                                unreachable_after: null;
+                                reasons: [
+                                    "customer_unreachable",
+                                    "wrong_address",
+                                    "customer_refused",
+                                    "unsafe_location",
+                                    "other"
+                                ];
+                            };
                             payout_centimes: number;
                             pickup_eta_at: string | null;
                             dropoff_eta_at: string | null;
@@ -8063,6 +9060,21 @@ export interface operations {
                                  */
                                 primary_action: "Partir vers le restaurant" | "Je suis arrivé au restaurant" | "J’ai récupéré la commande" | "Partir vers le client" | "Je suis arrivé chez le client" | "Saisir le code du client" | null;
                                 next_stage: string | null;
+                                /**
+                                 * @description The failed-delivery report (audit G-131): open once the food is
+                                 *     collected; "customer not reachable" only from this time on.
+                                 */
+                                failure: {
+                                    can_report: boolean;
+                                    unreachable_after: null;
+                                    reasons: [
+                                        "customer_unreachable",
+                                        "wrong_address",
+                                        "customer_refused",
+                                        "unsafe_location",
+                                        "other"
+                                    ];
+                                };
                                 payout_centimes: number;
                                 pickup_eta_at: string | null;
                                 dropoff_eta_at: string | null;
@@ -8260,6 +9272,85 @@ export interface operations {
             };
         };
     };
+    "driver.delivery.failed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                delivery: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** @enum {string} */
+                    reason: "customer_unreachable" | "wrong_address" | "customer_refused" | "unsafe_location" | "other";
+                    note?: string | null;
+                    /**
+                     * Format: binary
+                     * @description 8 MB: a phone photo of a door or a street.
+                     */
+                    photo?: string | null;
+                    lat?: number | null;
+                    lng?: number | null;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            reason: string;
+                            food_instruction: string;
+                            /** @enum {string} */
+                            message: "Merci. Vous n'avez pas à rapporter la nourriture. Vous êtes libre pour la prochaine commande." | "Merci. Rapportez la nourriture au restaurant. Vous êtes libre pour la prochaine commande.";
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     "driver.documents.index": {
         parameters: {
             query?: never;
@@ -8280,6 +9371,7 @@ export interface operations {
                             type: string;
                             status: string;
                             review_note: string | null;
+                            expires_on: string | null;
                             uploaded_at: string | null;
                             reviewed_at: string | null;
                         }[];
@@ -8325,6 +9417,11 @@ export interface operations {
                      * @description 8 MB: a phone photo of a card, with room to spare.
                      */
                     file: string;
+                    /**
+                     * Format: date
+                     * @description The date printed on the card (audit G-121).
+                     */
+                    expires_on?: string | null;
                 };
             };
         };
@@ -8340,6 +9437,7 @@ export interface operations {
                             type: string;
                             status: string;
                             review_note: string | null;
+                            expires_on: string | null;
                             uploaded_at: string | null;
                             reviewed_at: string | null;
                         };
@@ -8706,6 +9804,21 @@ export interface operations {
                              */
                             primary_action: "Partir vers le restaurant" | "Je suis arrivé au restaurant" | "J’ai récupéré la commande" | "Partir vers le client" | "Je suis arrivé chez le client" | "Saisir le code du client" | null;
                             next_stage: string | null;
+                            /**
+                             * @description The failed-delivery report (audit G-131): open once the food is
+                             *     collected; "customer not reachable" only from this time on.
+                             */
+                            failure: {
+                                can_report: boolean;
+                                unreachable_after: null;
+                                reasons: [
+                                    "customer_unreachable",
+                                    "wrong_address",
+                                    "customer_refused",
+                                    "unsafe_location",
+                                    "other"
+                                ];
+                            };
                             payout_centimes: number;
                             pickup_eta_at: string | null;
                             dropoff_eta_at: string | null;
@@ -9010,6 +10123,11 @@ export interface operations {
                                 h3_cell: string;
                             } | null;
                             has_active_delivery: boolean;
+                            /**
+                             * @description Expiry dates of the documents in force, and any that have run
+                             *     out and keep the driver offline (audit G-121).
+                             */
+                            document_expiry: string;
                         };
                         meta: unknown[];
                     } | {
@@ -9085,6 +10203,11 @@ export interface operations {
                                 h3_cell: string;
                             } | null;
                             has_active_delivery: boolean;
+                            /**
+                             * @description Expiry dates of the documents in force, and any that have run
+                             *     out and keep the driver offline (audit G-121).
+                             */
+                            document_expiry: string;
                         };
                         meta: unknown[];
                     } | {
@@ -9302,6 +10425,11 @@ export interface operations {
                                     h3_cell: string;
                                 } | null;
                                 has_active_delivery: boolean;
+                                /**
+                                 * @description Expiry dates of the documents in force, and any that have run
+                                 *     out and keep the driver offline (audit G-121).
+                                 */
+                                document_expiry: string;
                             };
                             token: string;
                         };
@@ -9885,6 +11013,22 @@ export interface operations {
                              *     authorised again when the socket subscribes.
                              */
                             channels: unknown[];
+                            /**
+                             * @description Where to open the socket (audit G-20): nothing listened before,
+                             *     because no client was told where the live-update server was.
+                             *     Reverb speaks the Pusher protocol behind Caddy's /app route
+                             *     on the API's own host, so a client joins its API address with
+                             *     this path - or uses the full url when one is configured. The
+                             *     socket only says "something changed, read the feed now"; the
+                             *     feed above stays the source of truth and the fallback.
+                             */
+                            socket: {
+                                key: string;
+                                path: string;
+                                url: string | null;
+                                /** @constant */
+                                protocol: 7;
+                            } | null;
                         };
                         meta: unknown[];
                     } | {
@@ -14217,6 +15361,79 @@ export interface operations {
             404: components["responses"]["ModelNotFoundException"];
         };
     };
+    "driver.notifications.index": {
+        parameters: {
+            query?: {
+                per_page?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "driver.notifications.read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     "customer.notifications.index": {
         parameters: {
             query?: {
@@ -14434,6 +15651,532 @@ export interface operations {
             };
         };
     };
+    "owner.restaurants.setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                restaurant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            name: string;
+                            status: string;
+                            description: string | null;
+                            cuisine: unknown;
+                            ready: boolean;
+                            submitted_at: string | null;
+                            steps: [
+                                {
+                                    /** @constant */
+                                    key: "profile";
+                                    done: boolean;
+                                },
+                                {
+                                    /** @constant */
+                                    key: "branch";
+                                    done: boolean;
+                                },
+                                {
+                                    /** @constant */
+                                    key: "hours";
+                                    done: string;
+                                },
+                                {
+                                    /** @constant */
+                                    key: "menu";
+                                    done: boolean;
+                                }
+                            ];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "owner.profile.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                restaurant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: unknown;
+                            city: {
+                                id: unknown;
+                                code: unknown;
+                                name: unknown;
+                                country_code: unknown;
+                                timezone: unknown;
+                                currency: unknown;
+                                support: {
+                                    phone: unknown;
+                                    email: unknown;
+                                    whatsapp: unknown;
+                                };
+                                active: boolean;
+                                is_default: boolean;
+                            } | null;
+                            currency: unknown;
+                            limits: {
+                                /** @constant */
+                                cuisines: 3;
+                                /** @constant */
+                                tags: 6;
+                            };
+                            cuisines: unknown[][];
+                            tags: unknown[][];
+                            districts: {
+                                id: unknown;
+                                name: unknown;
+                            }[];
+                            branches: {
+                                id: string;
+                                name: string;
+                                district_id: string | null;
+                                currency: unknown;
+                            }[];
+                            rating: {
+                                average: number | null;
+                                count: number;
+                            };
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "owner.profile.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                restaurant: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    cuisines: string[];
+                    tags: string[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: unknown;
+                            city: {
+                                id: unknown;
+                                code: unknown;
+                                name: unknown;
+                                country_code: unknown;
+                                timezone: unknown;
+                                currency: unknown;
+                                support: {
+                                    phone: unknown;
+                                    email: unknown;
+                                    whatsapp: unknown;
+                                };
+                                active: boolean;
+                                is_default: boolean;
+                            } | null;
+                            currency: unknown;
+                            limits: {
+                                /** @constant */
+                                cuisines: 3;
+                                /** @constant */
+                                tags: 6;
+                            };
+                            cuisines: unknown[][];
+                            tags: unknown[][];
+                            districts: {
+                                id: unknown;
+                                name: unknown;
+                            }[];
+                            branches: {
+                                id: string;
+                                name: string;
+                                district_id: string | null;
+                                currency: unknown;
+                            }[];
+                            rating: {
+                                average: number | null;
+                                count: number;
+                            };
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "owner.restaurants.profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                restaurant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    description?: string | null;
+                    cuisine?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            name: string;
+                            status: string;
+                            description: string | null;
+                            cuisine: unknown;
+                            ready: boolean;
+                            submitted_at: string | null;
+                            steps: [
+                                {
+                                    /** @constant */
+                                    key: "profile";
+                                    done: boolean;
+                                },
+                                {
+                                    /** @constant */
+                                    key: "branch";
+                                    done: boolean;
+                                },
+                                {
+                                    /** @constant */
+                                    key: "hours";
+                                    done: string;
+                                },
+                                {
+                                    /** @constant */
+                                    key: "menu";
+                                    done: boolean;
+                                }
+                            ];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "owner.restaurants.branches.store": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                restaurant: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    address: string;
+                    city: string;
+                    lat: number;
+                    lng: number;
+                    contact_phone?: string | null;
+                    preparation_minutes?: number | null;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            name: string;
+                            address: string;
+                            status: string;
+                            timezone: string;
+                            preparation_minutes: number;
+                            /** @description Busy mode (audit G-131): extra minutes on top, until a time. */
+                            busy: {
+                                extra_minutes: number;
+                                until: string | null;
+                            } | null;
+                            effective_preparation_minutes: number;
+                            h3_cell: string;
+                            is_open: string;
+                            next_opening_at: string | null;
+                            live_order_count: null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "owner.restaurants.setup.submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                restaurant: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            name: string;
+                            status: string;
+                            description: string | null;
+                            cuisine: unknown;
+                            ready: boolean;
+                            submitted_at: string | null;
+                            steps: [
+                                {
+                                    /** @constant */
+                                    key: "profile";
+                                    done: boolean;
+                                },
+                                {
+                                    /** @constant */
+                                    key: "branch";
+                                    done: boolean;
+                                },
+                                {
+                                    /** @constant */
+                                    key: "hours";
+                                    done: string;
+                                },
+                                {
+                                    /** @constant */
+                                    key: "menu";
+                                    done: boolean;
+                                }
+                            ];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     "customer.cart.validate": {
         parameters: {
             query?: never;
@@ -14446,6 +16189,8 @@ export interface operations {
                 "application/json": {
                     /** Format: uuid */
                     branch_id: string;
+                    /** @enum {string|null} */
+                    fulfilment?: "delivery" | "pickup" | null;
                     /** Format: uuid */
                     address_id?: string | null;
                     lat?: number;
@@ -14504,7 +16249,23 @@ export interface operations {
                              * @constant
                              */
                             delivery_fee_basis: "h3_grid_rings_demo_placeholder";
+                            /** @description Fee rules and tax (audit G-115). Zero when none are configured. */
+                            small_order_fee_centimes: string;
+                            minimum_order_centimes: string;
+                            tax: {
+                                tax_centimes: number;
+                                rate_basis_points: number;
+                                inclusive: boolean;
+                                label: string;
+                            } | {
+                                tax_centimes: number;
+                                rate_basis_points: null;
+                                inclusive: boolean;
+                                label: null;
+                            };
                             total_centimes: number;
+                            /** @enum {string} */
+                            fulfilment: "pickup" | "delivery";
                             changes: ({
                                 /** @constant */
                                 type: "branch_closed";
@@ -14534,7 +16295,7 @@ export interface operations {
                                 type: "quantity_reduced";
                                 item: string;
                                 detail: string;
-                                available: string;
+                                available: unknown;
                             } | string | {
                                 /** @constant */
                                 type: "price_changed";
@@ -14542,6 +16303,13 @@ export interface operations {
                                 item: "Total de la commande";
                                 /** @constant */
                                 detail: "Les prix ont changé depuis que vous avez ajouté ces articles.";
+                            } | {
+                                /** @constant */
+                                type: "below_minimum";
+                                /** @constant */
+                                item: "Total de la commande";
+                                detail: string;
+                                minimum_order_centimes: string;
                             } | {
                                 /** @constant */
                                 type: "price_changed";
@@ -14552,6 +16320,12 @@ export interface operations {
                             })[];
                             /** @description Anything that changed needs the customer to look before they pay. */
                             orderable: boolean;
+                            /** @description Null when the cart cannot be ordered as it stands. */
+                            quote: {
+                                id: string;
+                                expires_at: string;
+                                locked_minutes: number;
+                            } | null;
                         };
                         meta: unknown[];
                     } | {
@@ -14654,8 +16428,12 @@ export interface operations {
                 "application/json": {
                     /** Format: uuid */
                     branch_id: string;
+                    /** @enum {string|null} */
+                    fulfilment?: "delivery" | "pickup" | null;
                     /** Format: uuid */
-                    address_id: string;
+                    address_id?: string | null;
+                    /** Format: uuid */
+                    quote_id?: string | null;
                     loyalty_points?: number | null;
                     delivery_instructions?: string | null;
                     client_subtotal_centimes?: number | null;
@@ -15023,6 +16801,11 @@ export interface operations {
                              *     until the driver has the food (audit OP-02).
                              */
                             available_stages: unknown[];
+                            /** @description Collected by the customer, or delivered by a driver (G-131). */
+                            fulfilment: unknown;
+                            /** @description Busy mode, adjustments and failed deliveries, at a glance. */
+                            adjusted_centimes: number;
+                            delivery_failed: boolean;
                             driver: {
                                 /**
                                  * @description Given name and an initial. Enough to greet the person at the
@@ -15101,7 +16884,7 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    to_status: "accepted" | "preparing" | "ready" | "cancelled";
+                    to_status: "accepted" | "preparing" | "ready" | "delivered" | "cancelled";
                     reason?: string | null;
                     /**
                      * @description Why, from a fixed list the customer is shown translated
@@ -15144,6 +16927,142 @@ export interface operations {
                              *     until the driver has the food (audit OP-02).
                              */
                             available_stages: unknown[];
+                            /** @description Collected by the customer, or delivered by a driver (G-131). */
+                            fulfilment: unknown;
+                            /** @description Busy mode, adjustments and failed deliveries, at a glance. */
+                            adjusted_centimes: number;
+                            delivery_failed: boolean;
+                            driver: {
+                                /**
+                                 * @description Given name and an initial. Enough to greet the person at the
+                                 *     counter, not enough to identify them elsewhere.
+                                 */
+                                display_name: string;
+                                vehicle_type: string;
+                                /** @enum {string} */
+                                vehicle_label: "Moto" | "Vélo" | "Voiture";
+                                vehicle_plate: string | null;
+                                pickup_eta_at: string | null;
+                                stage: string;
+                                /** @enum {string} */
+                                stage_label: "Hors ligne" | "En attente d’une commande" | "Nouvelle commande proposée" | "Commande attribuée" | "En route vers le restaurant" | "Au restaurant" | "Commande récupérée" | "En route vers le client" | "Chez le client" | "Remise en cours de confirmation" | "Livrée" | "Annulée" | "Réattribuée";
+                                /**
+                                 * @description Contact only through the masking adapter, and only when one is
+                                 *     configured. Unconfigured, this says so plainly rather than
+                                 *     falling back to the real number - a restaurant is not owed a
+                                 *     driver's personal phone.
+                                 */
+                                contact: {
+                                    available: boolean;
+                                    method: string;
+                                } | {
+                                    available: boolean;
+                                    /** @constant */
+                                    reason: "masking_not_configured";
+                                };
+                            } | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "owner.orders.adjustments.store": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                order: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    order_item_id: string;
+                    quantity: number;
+                    /** @enum {string} */
+                    reason: "item_unavailable" | "customer_asked" | "other";
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[] | {
+                            id: string;
+                            reference: string;
+                            status: string;
+                            /** @enum {string} */
+                            status_label: "Nouvelle" | "Acceptée" | "En préparation" | "Prête" | "Livreur attribué" | "En route" | "Livrée" | "Annulée";
+                            placed_at: string | null;
+                            ready_at: string | null;
+                            delivered_at: string | null;
+                            total_centimes: number;
+                            /**
+                             * @description Paid, waiting, cash to collect, or owed back (audit NF-023).
+                             * @enum {string}
+                             */
+                            payment_state: "paid" | "awaiting_payment" | "cash_on_delivery" | "refund_required";
+                            currency: string;
+                            item_count: string;
+                            customer_name: string;
+                            /**
+                             * @description Which stages this restaurant may move the order to. The kitchen
+                             *     owns accepted, preparing and ready; everything after belongs to
+                             *     dispatch and the driver. Cancelling (with a reason) is offered
+                             *     until the driver has the food (audit OP-02).
+                             */
+                            available_stages: unknown[];
+                            /** @description Collected by the customer, or delivered by a driver (G-131). */
+                            fulfilment: unknown;
+                            /** @description Busy mode, adjustments and failed deliveries, at a glance. */
+                            adjusted_centimes: number;
+                            delivery_failed: boolean;
                             driver: {
                                 /**
                                  * @description Given name and an initial. Enough to greet the person at the
@@ -15339,13 +17258,76 @@ export interface operations {
                             payment_state: "paid" | "awaiting_payment" | "cash_on_delivery" | "refund_required";
                             subtotal_centimes: unknown;
                             delivery_fee_centimes: unknown;
+                            small_order_fee_centimes: number;
+                            tax: {
+                                tax_centimes: number;
+                                rate_basis_points: number | null;
+                                /** @description Already in the prices (shown, not added), or added on top. */
+                                inclusive: boolean;
+                                label: unknown;
+                            };
+                            fulfilment: unknown;
+                            /** @description Items taken off after ordering, and refunds they owe (G-131). */
+                            adjustments: {
+                                id: string;
+                                item: string;
+                                quantity: number;
+                                reason: string;
+                                amount_centimes: number;
+                                tax_centimes: number;
+                                /**
+                                 * @description Record only: 'due' means the customer paid online and is owed
+                                 *     this back; 'none' means they pay that much less in cash.
+                                 */
+                                refund_status: string;
+                                refund_centimes: number;
+                                created_at: string | null;
+                            }[];
+                            delivery_failures: {
+                                id: string;
+                                reason: string;
+                                /** @enum {string} */
+                                customer_message: "Votre livreur a attendu à votre adresse mais n'a pas pu vous joindre." | "Votre livreur n'a pas trouvé votre adresse." | "La commande a été refusée à la porte." | "Votre livreur n'a pas pu atteindre votre adresse en sécurité." | "Votre livreur n'a pas pu vous remettre votre commande.";
+                                note: string | null;
+                                has_photo: boolean;
+                                lat: number | null;
+                                lng: number | null;
+                                food_instruction: string;
+                                reported_at: string;
+                                status: string;
+                                resolution_note: string | null;
+                                refund_due: boolean;
+                                resolved_at: string | null;
+                                resolved_by: unknown;
+                                driver: unknown;
+                                order: {
+                                    id: string;
+                                    reference: string;
+                                    status: string;
+                                    restaurant: string | null;
+                                    customer_name: unknown;
+                                    customer_phone: unknown;
+                                    total_centimes: number;
+                                    /** @enum {string} */
+                                    payment_state: "paid" | "awaiting_payment" | "cash_on_delivery" | "refund_required";
+                                } | null;
+                            }[];
+                            /** @description Risk review (G-118). */
+                            on_risk_hold: boolean;
+                            risk_flags: {
+                                id: string;
+                                rule: string;
+                                details: {
+                                    [key: string]: unknown;
+                                } | null;
+                            }[];
                             delivered_at: string | null;
                             cancelled_at: string | null;
                             cash_collected_centimes: unknown;
                             cash_collected_at: string | null;
                             cancellation_reason: unknown;
                             cancellation_code: unknown;
-                            cancellation_message: null | string | ("Le restaurant n’a plus un des articles de votre commande." | "Le restaurant a dû fermer." | "Le restaurant est trop occupé pour préparer votre commande." | "Annulée à votre demande." | "Le restaurant n’a pas pu préparer votre commande." | "Vous avez annulé cette commande." | "Le restaurant n’a pas accepté votre commande à temps." | "Aucun livreur n’était disponible pour livrer votre commande." | "TastyLife a annulé cette commande.");
+                            cancellation_message: null | string | ("Le restaurant n’a plus un des articles de votre commande." | "Le restaurant a dû fermer." | "Le restaurant est trop occupé pour préparer votre commande." | "Annulée à votre demande." | "Le restaurant n’a pas pu préparer votre commande." | "Vous avez annulé cette commande." | "Le restaurant n’a pas accepté votre commande à temps." | "Aucun livreur n’était disponible pour livrer votre commande." | "TastyLife a annulé cette commande." | "Votre livreur n'a pas pu vous remettre cette commande ; elle n'a donc pas été livrée.");
                             items: {
                                 name: string;
                                 quantity: string;
@@ -15743,12 +17725,169 @@ export interface operations {
             };
         };
     };
-    "owner.profile.show": {
+    "admin.pricing.index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            fee_rules: {
+                                id: string;
+                                name: string;
+                                zone: {
+                                    id: string;
+                                    name: string;
+                                } | null;
+                                base_fee_centimes: number;
+                                per_ring_centimes: number;
+                                max_fee_centimes: number | null;
+                                distance_bands: {
+                                    up_to_rings: number;
+                                    fee_centimes: number;
+                                }[] | null;
+                                minimum_order_centimes: number | null;
+                                small_order_threshold_centimes: number | null;
+                                small_order_fee_centimes: number | null;
+                                currency: string;
+                                active: boolean;
+                                updated_at: string | null;
+                            }[];
+                            tax_rates: {
+                                id: string;
+                                country_code: string;
+                                city: string | null;
+                                label: string;
+                                rate_basis_points: number;
+                                inclusive: boolean;
+                                applies_to_fees: boolean;
+                                active: boolean;
+                                updated_at: string | null;
+                            }[];
+                            zones: {
+                                id: string;
+                                name: string;
+                                active: boolean;
+                            }[];
+                            /** @description What applies where no rule is set, so the console can say so. */
+                            fallback: {
+                                base_fee_centimes: number;
+                                per_ring_centimes: number;
+                                max_fee_centimes: number;
+                            };
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.pricing.fee-rules.store": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            name: string;
+                            zone: {
+                                id: string;
+                                name: string;
+                            } | null;
+                            base_fee_centimes: number;
+                            per_ring_centimes: number;
+                            max_fee_centimes: number | null;
+                            distance_bands: {
+                                up_to_rings: number;
+                                fee_centimes: number;
+                            }[] | null;
+                            minimum_order_centimes: number | null;
+                            small_order_threshold_centimes: number | null;
+                            small_order_fee_centimes: number | null;
+                            currency: string;
+                            active: boolean;
+                            updated_at: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.pricing.fee-rules.update": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                restaurant: string;
+                rule: string;
             };
             cookie?: never;
         };
@@ -15761,45 +17900,25 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: string | {
-                            id: unknown;
-                            city: {
-                                id: unknown;
-                                code: unknown;
-                                name: unknown;
-                                country_code: unknown;
-                                timezone: unknown;
-                                currency: unknown;
-                                support: {
-                                    phone: unknown;
-                                    email: unknown;
-                                    whatsapp: unknown;
-                                };
-                                active: boolean;
-                                is_default: boolean;
-                            } | null;
-                            currency: unknown;
-                            limits: {
-                                /** @constant */
-                                cuisines: 3;
-                                /** @constant */
-                                tags: 6;
-                            };
-                            cuisines: unknown[][];
-                            tags: unknown[][];
-                            districts: {
-                                id: unknown;
-                                name: unknown;
-                            }[];
-                            branches: {
+                            id: string;
+                            name: string;
+                            zone: {
                                 id: string;
                                 name: string;
-                                district_id: string | null;
-                                currency: unknown;
-                            }[];
-                            rating: {
-                                average: number | null;
-                                count: number;
-                            };
+                            } | null;
+                            base_fee_centimes: number;
+                            per_ring_centimes: number;
+                            max_fee_centimes: number | null;
+                            distance_bands: {
+                                up_to_rings: number;
+                                fee_centimes: number;
+                            }[] | null;
+                            minimum_order_centimes: number | null;
+                            small_order_threshold_centimes: number | null;
+                            small_order_fee_centimes: number | null;
+                            currency: string;
+                            active: boolean;
+                            updated_at: string | null;
                         };
                         meta: unknown[];
                     } | {
@@ -15831,25 +17950,81 @@ export interface operations {
                 };
                 content?: never;
             };
+            422: components["responses"]["ValidationException"];
         };
     };
-    "owner.profile.update": {
+    "admin.pricing.tax-rates.store": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            country_code: string;
+                            city: string | null;
+                            label: string;
+                            rate_basis_points: number;
+                            inclusive: boolean;
+                            applies_to_fees: boolean;
+                            active: boolean;
+                            updated_at: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.pricing.tax-rates.update": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                restaurant: string;
+                rate: string;
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": {
-                    cuisines: string[];
-                    tags: string[];
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {
@@ -15858,45 +18033,15 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: string | {
-                            id: unknown;
-                            city: {
-                                id: unknown;
-                                code: unknown;
-                                name: unknown;
-                                country_code: unknown;
-                                timezone: unknown;
-                                currency: unknown;
-                                support: {
-                                    phone: unknown;
-                                    email: unknown;
-                                    whatsapp: unknown;
-                                };
-                                active: boolean;
-                                is_default: boolean;
-                            } | null;
-                            currency: unknown;
-                            limits: {
-                                /** @constant */
-                                cuisines: 3;
-                                /** @constant */
-                                tags: 6;
-                            };
-                            cuisines: unknown[][];
-                            tags: unknown[][];
-                            districts: {
-                                id: unknown;
-                                name: unknown;
-                            }[];
-                            branches: {
-                                id: string;
-                                name: string;
-                                district_id: string | null;
-                                currency: unknown;
-                            }[];
-                            rating: {
-                                average: number | null;
-                                count: number;
-                            };
+                            id: string;
+                            country_code: string;
+                            city: string | null;
+                            label: string;
+                            rate_basis_points: number;
+                            inclusive: boolean;
+                            applies_to_fees: boolean;
+                            active: boolean;
+                            updated_at: string | null;
                         };
                         meta: unknown[];
                     } | {
@@ -16441,6 +18586,7 @@ export interface operations {
                              */
                             average_order_centimes: number;
                             by_branch: {
+                                branch_id: string;
                                 branch: string;
                                 orders: number;
                                 revenue_centimes: number;
@@ -16530,6 +18676,12 @@ export interface operations {
                                 status: string;
                                 timezone: string;
                                 preparation_minutes: number;
+                                /** @description Busy mode (audit G-131): extra minutes on top, until a time. */
+                                busy: {
+                                    extra_minutes: number;
+                                    until: string | null;
+                                } | null;
+                                effective_preparation_minutes: number;
                                 h3_cell: string;
                                 is_open: string;
                                 next_opening_at: string | null;
@@ -16585,6 +18737,12 @@ export interface operations {
                             status: string;
                             timezone: string;
                             preparation_minutes: number;
+                            /** @description Busy mode (audit G-131): extra minutes on top, until a time. */
+                            busy: {
+                                extra_minutes: number;
+                                until: string | null;
+                            } | null;
+                            effective_preparation_minutes: number;
                             h3_cell: string;
                             is_open: string;
                             next_opening_at: string | null;
@@ -16690,6 +18848,13 @@ export interface operations {
                             status_reason: string | null;
                             is_orderable: boolean;
                             branch_count: number;
+                            /**
+                             * @description Where the status may go next (G-176), so the console offers
+                             *     only those.
+                             */
+                            allowed_statuses: unknown[];
+                            /** @description The owner asked to go live (G-120). */
+                            setup_submitted_at: string | null;
                         };
                         meta: unknown[];
                     } | {
@@ -16759,6 +18924,13 @@ export interface operations {
                             status_reason: string | null;
                             is_orderable: boolean;
                             branch_count: number;
+                            /**
+                             * @description Where the status may go next (G-176), so the console offers
+                             *     only those.
+                             */
+                            allowed_statuses: unknown[];
+                            /** @description The owner asked to go live (G-120). */
+                            setup_submitted_at: string | null;
                         };
                         meta: unknown[];
                     } | {
@@ -16850,6 +19022,593 @@ export interface operations {
             };
             /** @description FORBIDDEN - this account may not do this. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "restaurant-applications.store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    restaurant_name: string;
+                    contact_name: string;
+                    /** Format: email */
+                    email: string;
+                    phone: string;
+                    city: string;
+                    address: string;
+                    cuisine?: string | null;
+                    branch_count?: number | null;
+                    message?: string | null;
+                };
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            received: boolean;
+                            /** @constant */
+                            message: "Merci. Notre équipe va étudier votre demande et vous contactera par e-mail.";
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.restaurant-applications.index": {
+        parameters: {
+            query?: {
+                status?: "submitted" | "approved" | "rejected" | null;
+                per_page?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.restaurant-applications.approve": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                application: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.restaurant-applications.reject": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                application: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            restaurant_name: string;
+                            contact_name: string;
+                            email: string;
+                            phone: string;
+                            city: string;
+                            address: string;
+                            cuisine: string | null;
+                            branch_count: number;
+                            message: string | null;
+                            status: string;
+                            decision_reason: string | null;
+                            decided_by: unknown;
+                            decided_at: string | null;
+                            submitted_at: string | null;
+                            restaurant: {
+                                id: string;
+                                name: string;
+                                status: string;
+                                setup: {
+                                    ready: boolean;
+                                    submitted_at: string | null;
+                                    steps: [
+                                        {
+                                            /** @constant */
+                                            key: "profile";
+                                            done: boolean;
+                                        },
+                                        {
+                                            /** @constant */
+                                            key: "branch";
+                                            done: boolean;
+                                        },
+                                        {
+                                            /** @constant */
+                                            key: "hours";
+                                            done: string;
+                                        },
+                                        {
+                                            /** @constant */
+                                            key: "menu";
+                                            done: boolean;
+                                        }
+                                    ];
+                                };
+                            } | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.risk.flags.index": {
+        parameters: {
+            query?: {
+                status?: "open" | "cleared" | "confirmed" | null;
+                rule?: "failed_handover" | "cancellations" | "new_account_cash" | "shared_device" | null;
+                per_page?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.risk.flags.resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                flag: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    decision: "cleared" | "confirmed";
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            rule: string;
+                            subject_type: string;
+                            details: {
+                                [key: string]: unknown;
+                            } | null;
+                            status: string;
+                            customer: {
+                                name: unknown;
+                                phone: unknown;
+                                joined_at: string | null;
+                            } | null;
+                            driver: {
+                                id: string;
+                                name: unknown;
+                            } | null;
+                            order: {
+                                id: string;
+                                reference: string;
+                                status: string;
+                                total_centimes: number;
+                                on_risk_hold: boolean;
+                            } | null;
+                            resolution_note: string | null;
+                            resolved_by: unknown;
+                            resolved_at: string | null;
+                            raised_at: string | null;
+                            updated_at: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.risk.settings.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.risk.settings.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    hold_before_dispatch?: boolean;
+                    failed_handover?: {
+                        enabled?: boolean;
+                        count?: number;
+                        window_hours?: number;
+                    };
+                    cancellations?: {
+                        enabled?: boolean;
+                        count?: number;
+                        window_days?: number;
+                    };
+                    new_account_cash?: {
+                        enabled?: boolean;
+                        account_age_days?: number;
+                        order_total_centimes?: number;
+                    };
+                    shared_device?: {
+                        enabled?: boolean;
+                        accounts?: number;
+                    };
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | unknown[];
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.orders.release-hold": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                order: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            on_risk_hold: boolean;
+                            released_at: string | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

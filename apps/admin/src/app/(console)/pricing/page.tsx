@@ -142,6 +142,14 @@ function RuleForm({ rule, zones, t }: { rule: FeeRule | null; zones: Pricing["zo
         {t("pricing.smallOrderFee")}
         <input name="small_order_fee" inputMode="decimal" defaultValue={francs(rule?.small_order_fee_centimes)} className={box} />
       </label>
+      <label className="text-sm">
+        {t("pricing.currency")}
+        <select name="currency" defaultValue={rule?.currency ?? "CDF"} className={box}>
+          <option value="CDF">CDF</option>
+          <option value="USD">USD</option>
+        </select>
+        <span className="text-xs text-black/60">{t("pricing.currencyHelp")}</span>
+      </label>
       <label className="text-sm sm:col-span-2">
         {t("pricing.bands")}
         <textarea name="distance_bands" defaultValue={bands} placeholder={"3: 1500\n8: 2500"} className={`${box} min-h-20`} />

@@ -915,5 +915,7 @@
   "ops.who": "Who",
   "ops.why": "Reason",
   "ops.cuisines": "Cuisines",
-  "ops.tags": "Tags"
+  "ops.tags": "Tags",
+  "pricing.currency": "Currency of these amounts",
+  "pricing.currencyHelp": "Orders in another currency are converted at the exchange rate set on the Cities page, or refused when there is none."
 }

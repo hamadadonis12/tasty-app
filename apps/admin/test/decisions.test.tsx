@@ -85,7 +85,7 @@ describe("delivery fees and tax (G-115)", () => {
 
     const result = await ops.saveFeeRule(null, form({
       id: "", name: "Gombe", zone_id: "z-1", base_fee: "1 500", per_ring: "500", max_fee: "",
-      distance_bands: "3: 1000\n8: 2 000", minimum_order: "5000", small_order_threshold: "", small_order_fee: "", active: "on",
+      distance_bands: "3: 1000\n8: 2 000", minimum_order: "5000", small_order_threshold: "", small_order_fee: "", currency: "USD", active: "on",
     }));
 
     assert.equal(result.ok, true);
@@ -95,7 +95,8 @@ describe("delivery fees and tax (G-115)", () => {
       name: "Gombe", base_fee_centimes: 150000, per_ring_centimes: 50000, max_fee_centimes: null,
       distance_bands: [{ up_to_rings: 3, fee_centimes: 100000 }, { up_to_rings: 8, fee_centimes: 200000 }],
       minimum_order_centimes: 500000, small_order_threshold_centimes: null, small_order_fee_centimes: null,
-      active: true, zone_id: "z-1",
+      // The amounts' currency goes with them (G-40).
+      currency: "USD", active: true, zone_id: "z-1",
     });
     assert.ok(revalidated.includes("/pricing"));
   });

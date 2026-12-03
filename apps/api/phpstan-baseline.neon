@@ -409,12 +409,6 @@ parameters:
 			path: app/Application/Drivers/DriverDocuments.php
 
 		-
-			message: '#^Unreachable statement \- code above always terminates\.$#'
-			identifier: deadCode.unreachable
-			count: 1
-			path: app/Application/Drivers/DriverDocuments.php
-
-		-
 			message: '#^Call to function in_array\(\) with arguments string, array\{App\\Domain\\Deliveries\\DeliveryStage\:\:Arrived, App\\Domain\\Deliveries\\DeliveryStage\:\:Handover\} and true will always evaluate to false\.$#'
 			identifier: function.impossibleType
 			count: 1
@@ -1023,7 +1017,7 @@ parameters:
 		-
 			message: '#^Cannot access property \$value on string\.$#'
 			identifier: property.nonObject
-			count: 2
+			count: 1
 			path: app/Http/Api/V1/Admin/RestaurantController.php
 
 		-

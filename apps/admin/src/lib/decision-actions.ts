@@ -96,6 +96,8 @@ export async function saveFeeRule(_state: OpsResult | null, form: FormData): Pro
     minimum_order_centimes: centimes(form, "minimum_order"),
     small_order_threshold_centimes: centimes(form, "small_order_threshold"),
     small_order_fee_centimes: centimes(form, "small_order_fee"),
+    // The money the amounts are in; other currencies are converted (G-40).
+    currency: text(form, "currency") === "USD" ? "USD" : "CDF",
     active: form.get("active") === "on",
   };
 

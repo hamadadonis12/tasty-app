@@ -915,5 +915,7 @@
   "ops.who": "Qui",
   "ops.why": "Motif",
   "ops.cuisines": "Cuisines",
-  "ops.tags": "Étiquettes"
+  "ops.tags": "Étiquettes",
+  "pricing.currency": "Devise de ces montants",
+  "pricing.currencyHelp": "Les commandes dans une autre devise sont converties au taux de change défini sur la page Villes, ou refusées s'il n'y en a pas."
 }

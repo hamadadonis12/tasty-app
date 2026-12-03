@@ -7,6 +7,7 @@ namespace App\Http\Api\V1\Admin;
 use App\Application\Audit\AuditLogger;
 use App\Application\Customers\CatalogueCache;
 use App\Domain\Accounts\Permission;
+use App\Domain\Shared\Currency;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Http\Api\V1\Concerns\RequiresPermission;
@@ -19,6 +20,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 /**
  * Delivery fee rules and tax rates, set by administrators (audit G-115).
@@ -187,6 +189,9 @@ final class PricingController extends Controller
             'minimum_order_centimes' => ['nullable', 'integer', 'min:0', 'max:10000000000'],
             'small_order_threshold_centimes' => ['nullable', 'integer', 'min:0', 'max:10000000000', 'required_with:small_order_fee_centimes'],
             'small_order_fee_centimes' => ['nullable', 'integer', 'min:0', 'max:100000000', 'required_with:small_order_threshold_centimes'],
+            // The money the amounts above are in (audit G-40). Orders in
+            // another currency get them converted at the administrators' rate.
+            'currency' => ['nullable', 'in:'.implode(',', Currency::codes())],
             'active' => ['sometimes', 'boolean'],
         ];
     }
@@ -200,8 +205,9 @@ final class PricingController extends Controller
         $attributes = [];
 
         foreach (['name', 'base_fee_centimes', 'per_ring_centimes', 'max_fee_centimes', 'minimum_order_centimes',
-            'small_order_threshold_centimes', 'small_order_fee_centimes', 'active'] as $key) {
-            if (array_key_exists($key, $validated)) {
+            'small_order_threshold_centimes', 'small_order_fee_centimes', 'currency', 'active'] as $key) {
+            // No currency given keeps the rule's own (francs for a new one).
+            if (array_key_exists($key, $validated) && ! ($key === 'currency' && $validated[$key] === null)) {
                 $attributes[$key] = $validated[$key];
             }
         }
@@ -276,6 +282,7 @@ final class PricingController extends Controller
             'minimum_order_centimes' => $rule->minimum_order_centimes,
             'small_order_threshold_centimes' => $rule->small_order_threshold_centimes,
             'small_order_fee_centimes' => $rule->small_order_fee_centimes,
+            'currency' => (string) ($rule->getAttribute('currency') ?? 'CDF'),
             'active' => $rule->active,
             'updated_at' => $rule->updated_at?->toIso8601String(),
         ];

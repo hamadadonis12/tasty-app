@@ -169,10 +169,11 @@ final class GrowthTest extends TestCase
         LoyaltyEntry::create(['customer_id' => $this->customer->id, 'reason' => 'earned', 'points' => 600, 'occurred_at' => now()->subMonth()]);
         $this->assertSame('silver', $tiers->tierFor($this->customer)['code']);
 
-        // 12,000 FC delivered: 1 point per 100 FC = 120, silver x1.25 = 150.
+        // 10,000 FC of food (the 2,000 FC delivery fee earns nothing, G-174):
+        // 1 point per 100 FC = 100, silver x1.25 = 125.
         $order = $this->deliveredOrder();
         $entry = app(LoyaltyLedger::class)->earnForDelivered($order);
-        $this->assertSame(150, $entry?->points);
+        $this->assertSame(125, $entry?->points);
 
         // Spending does not lower the tier; a year-old earning stops counting.
         LoyaltyEntry::where('points', 600)->update(['occurred_at' => now()->subMonths(13)]);

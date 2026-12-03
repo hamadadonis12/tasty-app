@@ -347,6 +347,7 @@ export type FeeRule = {
   minimum_order_centimes: number | null;
   small_order_threshold_centimes: number | null;
   small_order_fee_centimes: number | null;
+  currency: string;
   active: boolean;
   updated_at: string | null;
 };

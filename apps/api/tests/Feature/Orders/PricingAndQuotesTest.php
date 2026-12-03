@@ -9,9 +9,11 @@ use App\Application\Customers\CartValidator;
 use App\Application\Customers\LoyaltyLedger;
 use App\Application\Customers\OrderPlacement;
 use App\Application\Customers\ServiceabilityService;
+use App\Application\Money\ExchangeRates;
 use App\Domain\Accounts\Role;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Providers\H3Index;
+use App\Domain\Shared\Currency;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Models\AuditLog;
@@ -22,6 +24,8 @@ use App\Models\Customer;
 use App\Models\CustomerAddress;
 use App\Models\DeliveryFeeRule;
 use App\Models\DeliveryZone;
+use App\Models\DiscountCode;
+use App\Models\DiscountRedemption;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\Order;
@@ -29,6 +33,7 @@ use App\Models\OrderQuote;
 use App\Models\Restaurant;
 use App\Models\TaxRate;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -246,6 +251,48 @@ final class PricingAndQuotesTest extends TestCase
         $this->assertSame(850000, $result['total_centimes']);
     }
 
+    #[Test]
+    public function a_franc_fee_rule_is_converted_for_a_dollar_order_or_refused_without_a_rate(): void
+    {
+        // A dollar restaurant (audit G-40): its menu is priced in US cents.
+        $this->restaurant->forceFill(['currency' => 'USD'])->save();
+        $this->branch->forceFill(['currency' => 'USD'])->save();
+        $this->burger->forceFill(['price_centimes' => 800])->save();
+
+        // Every amount on the rule is in francs.
+        DeliveryFeeRule::create([
+            'name' => 'Kinshasa', 'currency' => 'CDF',
+            'base_fee_centimes' => 250000, 'per_ring_centimes' => 0,
+            'minimum_order_centimes' => 1250000,
+            'small_order_threshold_centimes' => 2500000, 'small_order_fee_centimes' => 100000,
+        ]);
+        TaxRate::create(['country_code' => 'CD', 'label' => 'TVA', 'rate_basis_points' => 1600]);
+
+        // No rate: refused, never priced as if francs were dollars.
+        try {
+            $this->cart();
+            $this->fail('Priced a dollar order with franc fees and no exchange rate.');
+        } catch (DomainException $e) {
+            $this->assertSame(ErrorCode::ExchangeRateMissing, $e->errorCode);
+        }
+
+        app(ExchangeRates::class)->record(Currency::USD, Currency::CDF, '2500', CarbonImmutable::now()->subDay(), User::factory()->admin()->create());
+        $result = $this->cart();
+
+        $this->assertSame('USD', $result['currency']);
+        $this->assertSame(800, $result['subtotal_centimes']);
+        // 2,500 FC at 2,500 FC to the dollar: $1.00.
+        $this->assertSame(100, $result['delivery_fee_centimes']);
+        // The threshold is 25,000 FC = $10: an $8 order pays the 1,000 FC = $0.40 fee.
+        $this->assertSame(40, $result['small_order_fee_centimes']);
+        // The 12,500 FC minimum is $5: an $8 order is above it.
+        $this->assertSame(500, $result['minimum_order_centimes']);
+        $this->assertSame([], array_values(array_filter($result['changes'], fn (array $c): bool => $c['type'] === 'below_minimum')));
+        // 16% on the $8 of food, in dollars, added on top.
+        $this->assertSame(128, $result['tax_centimes']);
+        $this->assertSame(800 + 100 + 40 + 128, $result['total_centimes']);
+    }
+
     // --- G-115: the console ------------------------------------------------------
 
     #[Test]
@@ -307,6 +354,39 @@ final class PricingAndQuotesTest extends TestCase
                 'quote_id' => $quote['quote']['id'],
                 'client_total_centimes' => $total ?? $quote['total_centimes'],
             ]);
+    }
+
+    #[Test]
+    public function a_discount_code_is_taken_off_a_locked_quote(): void
+    {
+        // Discount codes (audit G-127) on top of the locked fees (G-119).
+        DiscountCode::create([
+            'code' => 'WELCOME10', 'kind' => 'percent', 'percent_bps' => 1000, 'currency' => 'CDF',
+            'starts_at' => now()->subDay(), 'max_uses_per_customer' => 1, 'active' => true,
+        ]);
+        $quote = $this->quoteOverHttp();
+
+        // A rule raised after the quote does not reach this order.
+        DeliveryFeeRule::create(['name' => 'Pricier', 'base_fee_centimes' => 999000, 'per_ring_centimes' => 0]);
+
+        $this->forgetAuthenticatedUser();
+        $this->actingAs($this->customerUser())->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson('/api/v1/customer/orders', [
+                'branch_id' => $this->branch->public_id,
+                'address_id' => $this->address->public_id,
+                'lines' => $this->lines(),
+                'quote_id' => $quote['quote']['id'],
+                'client_total_centimes' => $quote['total_centimes'],
+                'discount_code' => 'WELCOME10',
+            ])->assertCreated();
+
+        $order = Order::query()->sole();
+        $this->assertSame($quote['quote']['id'], $order->getAttribute('quote_id'));
+        $this->assertSame($quote['delivery_fee_centimes'], (int) $order->delivery_fee_centimes);
+        // 10% of the 8,500 FC of food.
+        $this->assertSame(85000, (int) $order->getAttribute('code_discount_centimes'));
+        $this->assertSame($quote['total_centimes'] - 85000, (int) $order->total_centimes);
+        $this->assertSame(1, DiscountRedemption::query()->count());
     }
 
     #[Test]

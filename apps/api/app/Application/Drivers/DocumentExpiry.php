@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Application\Drivers;
 
-use App\Application\Realtime\EventBus;
 use App\Application\Audit\AuditLogger;
+use App\Application\Realtime\EventBus;
 use App\Models\DispatchOffer;
 use App\Models\Driver;
 use App\Models\DriverDocument;
