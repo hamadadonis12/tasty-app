@@ -152,6 +152,35 @@ final class PaymentService
 
             $to = $callback['outcome'] === 'succeeded' ? PaymentStatus::Succeeded : PaymentStatus::Failed;
 
+            /*
+             * A success is only a success for the full amount in the right
+             * currency (audit NF-024). A partial payment, one in another
+             * currency, or a callback that does not say, is never marked
+             * paid: the payment fails so the customer can pay again, the
+             * money that did move is flagged to be returned, and operations
+             * is told. This holds for every gateway, whatever its adapter.
+             */
+            $mismatch = $to === PaymentStatus::Succeeded ? $this->mismatch($payment, $callback) : null;
+
+            if ($mismatch !== null) {
+                Log::critical('A provider reported a payment that does not match what was asked. Not marked paid; reconcile by hand.', [
+                    'payment' => $payment->public_id,
+                    'provider' => $provider,
+                ] + $mismatch);
+
+                $payment->forceFill(['refund_required_at' => now()])->save();
+
+                if (! $payment->status->canTransitionTo(PaymentStatus::Failed)) {
+                    $this->record($payment, $payment->status, $payment->status, 'provider', ['ignored_outcome' => 'succeeded'] + $mismatch, $callback['event_id']);
+
+                    return $payment;
+                }
+
+                return $this->move($payment, PaymentStatus::Failed, 'provider', $mismatch, [
+                    'failure_reason' => $mismatch['reason'],
+                ], $callback['event_id']);
+            }
+
             if (! $payment->status->canTransitionTo($to)) {
                 $this->record($payment, $payment->status, $payment->status, 'provider', [
                     'ignored_outcome' => $to->value,
@@ -178,6 +207,35 @@ final class PaymentService
                 'succeeded_at' => $to === PaymentStatus::Succeeded ? now() : null,
             ], $callback['event_id']);
         });
+    }
+
+    /**
+     * Why a reported success does not match the payment, or null when it does.
+     *
+     * @param  array{amount_centimes: ?int, currency: ?string}  $callback
+     * @return array{reason: string, expected_amount_centimes: int, reported_amount_centimes: ?int, expected_currency: string, reported_currency: ?string}|null
+     */
+    private function mismatch(Payment $payment, array $callback): ?array
+    {
+        $expectedAmount = (int) $payment->amount_centimes;
+        $expectedCurrency = strtoupper((string) $payment->currency);
+        $amount = $callback['amount_centimes'];
+        $currency = $callback['currency'] === null ? null : strtoupper($callback['currency']);
+
+        $reason = match (true) {
+            $amount === null || $currency === null => 'amount_not_reported',
+            $currency !== $expectedCurrency => 'currency_mismatch',
+            $amount !== $expectedAmount => 'amount_mismatch',
+            default => null,
+        };
+
+        return $reason === null ? null : [
+            'reason' => $reason,
+            'expected_amount_centimes' => $expectedAmount,
+            'reported_amount_centimes' => $amount,
+            'expected_currency' => $expectedCurrency,
+            'reported_currency' => $currency,
+        ];
     }
 
     /**

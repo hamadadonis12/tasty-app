@@ -68,6 +68,7 @@ use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\NotPwnedVerifier;
@@ -237,10 +238,24 @@ class AppServiceProvider extends ServiceProvider
         Context::hydrated(fn (Repository $context) => Trace::restored($context));
 
         $this->limitQueryTime();
+        $this->routeJobsToTheirQueues();
         $this->configurePasswordRules();
         $this->invalidateCatalogueOnChange();
         $this->configureRateLimiting();
         $this->configureApiDocumentation();
+    }
+
+    /**
+     * Each job on its own queue (audit NF-070); see config/queue.php.
+     */
+    private function routeJobsToTheirQueues(): void
+    {
+        /** @var array<class-string, string> $routes */
+        $routes = (array) config('queue.routes', []);
+
+        if ($routes !== []) {
+            Queue::route($routes);
+        }
     }
 
     /**

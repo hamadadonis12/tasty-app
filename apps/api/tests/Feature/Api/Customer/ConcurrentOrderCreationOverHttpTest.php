@@ -184,6 +184,8 @@ final class ConcurrentOrderCreationOverHttpTest extends TestCase
 
         for ($i = 0; $i < 100; $i++) {
             if (@file_get_contents($this->baseUrl().'/up') !== false) {
+                $this->warmWorkers();
+
                 return;
             }
 
@@ -192,6 +194,44 @@ final class ConcurrentOrderCreationOverHttpTest extends TestCase
 
         $this->stopServer();
         $this->markTestSkipped('The local server did not become ready in time.');
+    }
+
+    /**
+     * Gets every server worker past its first, slow request before racing.
+     *
+     * A worker's first request boots the framework and fills its caches; a
+     * race where one request lands on a cold worker is decided by that, not
+     * by the database, and on a small CI machine the two requests then
+     * rarely overlapped (eight misses in a row failed a run). A few rounds of
+     * the real endpoint, in parallel, warm every worker.
+     */
+    private function warmWorkers(): void
+    {
+        for ($round = 0; $round < 3; $round++) {
+            $multi = curl_multi_init();
+            $handles = [];
+
+            foreach (range(1, 8) as $_) {
+                $handle = curl_init($this->baseUrl().'/api/v1/customer/orders');
+                curl_setopt_array($handle, [
+                    CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_HTTPHEADER => ['Accept: application/json', 'Authorization: Bearer '.$this->token],
+                    CURLOPT_TIMEOUT => 20,
+                ]);
+                curl_multi_add_handle($multi, $handle);
+                $handles[] = $handle;
+            }
+
+            do {
+                curl_multi_exec($multi, $running);
+                curl_multi_select($multi, 0.01);
+            } while ($running > 0);
+
+            foreach ($handles as $handle) {
+                curl_multi_remove_handle($multi, $handle);
+            }
+            curl_multi_close($multi);
+        }
     }
 
     private function stopServer(): void
@@ -317,7 +357,7 @@ final class ConcurrentOrderCreationOverHttpTest extends TestCase
      *
      * @return array{responses: array<int, array{status: int, body: array}>, peak_backends: int, lock_waits: int}
      */
-    private function raceUntilOverlapping(array $requests, int $attempts = 8, ?callable $reset = null): array
+    private function raceUntilOverlapping(array $requests, int $attempts = 25, ?callable $reset = null): array
     {
         $race = null;
 

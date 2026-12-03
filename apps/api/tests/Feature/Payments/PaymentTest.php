@@ -62,13 +62,14 @@ final class PaymentTest extends TestCase
             ]);
     }
 
-    private function providerSays(Payment $payment, string $outcome = 'succeeded', ?string $signature = null, ?string $eventId = null)
+    /** @param  array<string, mixed>  $paid  what the provider reports was paid */
+    private function providerSays(Payment $payment, string $outcome = 'succeeded', ?string $signature = null, ?string $eventId = null, ?array $paid = null)
     {
         $body = json_encode([
             'event_id' => $eventId ?? (string) Str::uuid(),
             'reference' => $payment->provider_reference,
             'outcome' => $outcome,
-        ]);
+        ] + ($paid ?? ['amount_centimes' => $payment->amount_centimes, 'currency' => $payment->currency]));
 
         return $this->call('POST', '/api/v1/payments/webhooks/simulated', [], [], [], [
             'CONTENT_TYPE' => 'application/json',
@@ -297,5 +298,71 @@ final class PaymentTest extends TestCase
 
         // Audit NF-023.
         $this->pay()->assertStatus(409)->assertJsonPath('error.code', 'PAYMENT_NOT_POSSIBLE');
+    }
+
+    // --- Audit NF-024: what the provider says was paid -------------------------
+
+    #[Test]
+    public function a_partial_payment_is_never_marked_paid(): void
+    {
+        $this->pay()->assertCreated();
+        $payment = Payment::sole();
+
+        $this->providerSays($payment, paid: ['amount_centimes' => 500_000, 'currency' => 'CDF'])->assertOk();
+
+        $payment = $payment->fresh();
+        $this->assertSame(PaymentStatus::Failed, $payment->status);
+        $this->assertSame('amount_mismatch', $payment->failure_reason);
+        $this->assertNotNull($payment->refund_required_at, 'The money that did move is flagged to be returned.');
+        $this->assertNotSame('paid', $this->order->fresh()->paymentState());
+        $this->assertSame(500_000, $payment->events()->latest('id')->first()?->details['reported_amount_centimes']);
+    }
+
+    #[Test]
+    public function a_payment_in_another_currency_is_never_marked_paid(): void
+    {
+        $this->pay()->assertCreated();
+        $payment = Payment::sole();
+
+        $this->providerSays($payment, paid: ['amount_centimes' => $payment->amount_centimes, 'currency' => 'USD'])->assertOk();
+
+        $this->assertSame('currency_mismatch', $payment->fresh()->failure_reason);
+        $this->assertSame(PaymentStatus::Failed, $payment->fresh()->status);
+    }
+
+    #[Test]
+    public function a_success_that_does_not_say_how_much_is_never_marked_paid(): void
+    {
+        $this->pay()->assertCreated();
+        $payment = Payment::sole();
+
+        $this->providerSays($payment, paid: [])->assertOk();
+
+        $this->assertSame('amount_not_reported', $payment->fresh()->failure_reason);
+    }
+
+    #[Test]
+    public function a_failure_needs_no_amount(): void
+    {
+        $this->pay()->assertCreated();
+        $payment = Payment::sole();
+
+        $this->providerSays($payment, 'failed', paid: [])->assertOk();
+
+        $payment = $payment->fresh();
+        $this->assertSame(PaymentStatus::Failed, $payment->status);
+        $this->assertNull($payment->refund_required_at);
+    }
+
+    #[Test]
+    public function the_full_amount_in_the_right_currency_is_paid(): void
+    {
+        $this->pay()->assertCreated();
+        $payment = Payment::sole();
+
+        $this->providerSays($payment, paid: ['amount_centimes' => $payment->amount_centimes, 'currency' => strtolower((string) $payment->currency)])->assertOk();
+
+        $this->assertSame(PaymentStatus::Succeeded, $payment->fresh()->status);
+        $this->assertSame('paid', $this->order->fresh()->paymentState());
     }
 }

@@ -25,7 +25,6 @@ x-api-env: &api-env
   LOG_DAILY_DAYS: "30"
   APP_KEY: ${APP_KEY:?Set APP_KEY}
   APP_URL: https://${API_HOST}
-  APP_TIMEZONE: UTC
   LOG_CHANNEL: json
   LOG_LEVEL: info
   DB_CONNECTION: pgsql
@@ -37,7 +36,8 @@ x-api-env: &api-env
   DB_USERNAME: tastylife_app
   DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD (deploy/release.sh creates one)}
   DB_TIMEZONE: UTC
-  REDIS_CLIENT: predis
+  # The C extension, built into the image (audit NF-082).
+  REDIS_CLIENT: phpredis
   REDIS_HOST: redis
   REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
   CACHE_STORE: redis
@@ -51,10 +51,11 @@ x-api-env: &api-env
   # which let any client choose the address rate limits and the audit log
   # see (audit N-11). The portals forward the visitor's address (G-162).
   TRUSTED_PROXIES: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+  # The portals' addresses. Browser origins (CORS) and cookie-session hosts
+  # are derived from these; the containers do not start in production if either
+  # list still points at localhost (ops:check-origins) (audit NF-078).
   OWNER_PORTAL_URL: https://${RESTAURANT_HOST}
   ADMIN_PORTAL_URL: https://${ADMIN_HOST}
-  FRONTEND_OWNER_URL: https://${RESTAURANT_HOST}
-  FRONTEND_ADMIN_URL: https://${ADMIN_HOST}
   REALTIME_TRANSPORT: reverb
   BROADCAST_CONNECTION: reverb
   REVERB_APP_ID: tastylife
@@ -118,6 +119,31 @@ services:
       POSTGRES_DB: tastylife
       POSTGRES_USER: tastylife
       POSTGRES_PASSWORD: ${DB_PASSWORD}
+    # Slow queries are logged and every query's totals are kept in
+    # pg_stat_statements (audit NF-083; the migrate step creates the
+    # extension). Find the worst with:
+    #   tl exec postgres psql -U tastylife -c "select calls, round(mean_exec_time) ms, query
+    #     from pg_stat_statements order by total_exec_time desc limit 20"
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - pg_stat_statements.track=top
+      - -c
+      - log_min_duration_statement=${PG_SLOW_QUERY_MS:-500}
+      - -c
+      - log_lock_waits=on
+      - -c
+      - log_temp_files=10240
+      - -c
+      - log_autovacuum_min_duration=10s
+      - -c
+      - shared_buffers=${PG_SHARED_BUFFERS:-512MB}
+      - -c
+      - effective_cache_size=${PG_EFFECTIVE_CACHE_SIZE:-1536MB}
+      - -c
+      - work_mem=${PG_WORK_MEM:-8MB}
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -130,7 +156,18 @@ services:
   redis:
     logging: *logging
     image: redis:8-bookworm
-    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD}"]
+    # A memory cap, and "noeviction" when it is reached (audit NF-083). This
+    # one Redis holds the queue, sessions, locks and the cache together. Any
+    # evicting policy could silently drop a queued job (a sign-in code, a
+    # driver offer), a session, or the lock that stops one order being
+    # dispatched twice - and the volatile-* policies are no safer, since
+    # those keys carry expiry times too. With noeviction a full Redis
+    # refuses new writes with an error that is logged and alerted on, and
+    # ops:monitor warns at 80% (MONITORING_ALERT_REDIS_MEMORY_RATIO) long
+    # before. Cache entries all expire on their own, so normal use stays well
+    # below the cap.
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD}",
+              "--maxmemory", "${REDIS_MAXMEMORY:-512mb}", "--maxmemory-policy", "noeviction"]
     volumes:
       - redis-data:/data
     healthcheck:
@@ -192,12 +229,26 @@ services:
       app:
         condition: service_healthy
 
+  # Two workers, so slow pushes and emails cannot hold up sign-in codes and
+  # driver offers (audit NF-070; queues listed in config/queue.php). Each
+  # takes its queues in the order given, then "default".
   worker:
     <<: *api
-    command: ["php", "artisan", "queue:work", "--sleep=1", "--tries=25", "--max-time=3600"]
-    # Handled a heartbeat job in the last 5 minutes (audit NF-069).
+    command: ["php", "artisan", "queue:work", "redis", "--queue=dispatch,sms,default", "--sleep=1", "--tries=25", "--max-time=3600"]
+    # Handled a heartbeat job on each of its own queues in the last 5 minutes
+    # (audit NF-069).
     healthcheck:
-      test: ["CMD", "php", "artisan", "ops:service-check", "worker"]
+      test: ["CMD", "php", "artisan", "ops:service-check", "worker", "--queue=dispatch", "--queue=sms"]
+      interval: 60s
+      timeout: 20s
+      retries: 3
+      start_period: 180s
+
+  worker-notifications:
+    <<: *api
+    command: ["php", "artisan", "queue:work", "redis", "--queue=notifications,default", "--sleep=1", "--tries=25", "--max-time=3600"]
+    healthcheck:
+      test: ["CMD", "php", "artisan", "ops:service-check", "worker", "--queue=notifications"]
       interval: 60s
       timeout: 20s
       retries: 3

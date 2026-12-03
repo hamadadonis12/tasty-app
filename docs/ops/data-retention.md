@@ -16,13 +16,17 @@ code, not by policy alone — the "Enforced by" column says where.
 | Sign-in tokens | 30 days from issue | `sanctum.expiration`, daily `sanctum:prune-expired` | A lost phone stops working on its own |
 | Password reset links | 1 hour | `auth.passwords.users.expire` | Long enough to open an email |
 | Account invitations | 3 days | `auth.passwords.invites.expire` | The person invited did not ask for the email |
+| IP addresses and email, phone and name details in audit entries | 90 days (`AUDIT_PERSONAL_DATA_DAYS`, never under 30) | Daily `audit:anonymise`; the database allows only that change | Long enough to investigate abuse. The entry itself stays; the archive never receives these fields (the IP becomes a keyed fingerprint) |
+| Handover code attempts (with the driver's IP address) | 90 days after the delivery ends | `HandoverAttempt::prunable()` | Disputes about a delivery are raised within weeks |
 
 ## Business records
 
 | Data | Kept | Why |
 | --- | --- | --- |
 | Orders, order items, deliveries, driver earnings, loyalty ledger | Indefinitely | Receipts, payouts and tax. Hard deletes are refused by foreign keys; restaurants, branches and menu items are soft-deleted so history keeps resolving |
-| Audit log | Indefinitely | Who did what. Nothing in the application can edit or delete it |
+| Audit log | 2 years in the database (`AUDIT_RETENTION_DAYS`, never under 1), then only in the signed archive | Who did what. Nothing in the application can edit it; `audit:prune` removes only archived days past the period, and personal details go after 90 days (above) |
+| Driver offers, dispatch runs and the reasons drivers were passed over | 90 days after the delivery ends (`config/retention.php`) | Enough to answer "why did nobody get this order"; beyond that they only grow |
+| Failed queue jobs | 7 days | Investigation |
 
 ## Not yet covered
 
@@ -42,6 +46,7 @@ code, not by policy alone — the "Enforced by" column says where.
 | How often | Daily |
 | Kept | 14 days (`KEEP_DAYS`) |
 | Where | `BACKUP_DIR`, which in production must be copied off the host — a versioned bucket in a different region |
+| Restored by | `deploy/restore.sh` — into a new database, verified, then switched with the old one kept (deploy/README.md) |
 | Tested by | `scripts/ops/restore-drill.sh` — restores the newest dump into a scratch database and compares row counts with the source |
 | Drill | Monthly, and after any change to the backup script |
 

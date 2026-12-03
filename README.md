@@ -4,16 +4,17 @@ A food-delivery platform for Kinshasa, as a working demo: a customer app, a
 driver app, a restaurant portal, an operations console, and one backend that
 all four talk to.
 
-**This is a private demo build.** It is not deployed anywhere, it charges
-nobody, and it is not on TestFlight, the App Store or Play. See
-[What this is not](#what-this-is-not) before reading anything else as a
-product claim.
+**This is a private demo build.** The backend and both portals run on one
+server for demos and testing ([deploy/README.md](deploy/README.md)), but it
+charges nobody, has no real customers, and the apps are not on TestFlight,
+the App Store or Play. See [What this is not](#what-this-is-not) before
+reading anything else as a product claim.
 
 ## What is here
 
 | Part | Where | What it is |
 | --- | --- | --- |
-| API | [apps/api](apps/api) | Laravel 13, PostgreSQL 17, Redis. Orders, dispatch, deliveries, handover, loyalty, audit |
+| API | [apps/api](apps/api) | Laravel 13 on PHP 8.4, PostgreSQL 17, Redis. Orders, dispatch, deliveries, handover, loyalty, payments, audit |
 | Customer | [apps/customer](apps/customer) | Flutter. Guest browsing, cart, checkout, tracking, history, rewards |
 | Driver | [apps/driver](apps/driver) | Flutter. Shifts, offers, delivery stages, handover, earnings |
 | TastyLife Restaurant Portal | [apps/owner](apps/owner) | Next.js. One branch's orders, menu, hours and takings |
@@ -178,11 +179,15 @@ These are limitations of this build, not things that happen to be untested.
   written without a native speaker and fall back to French where missing.
 - **One active order per customer.** A product rule for this version, enforced
   by the backend, and documented so it can be relaxed later.
-- **`packages/design-tokens` has one failing test.** Its theme asks
-  google_fonts for a typeface, which downloads one; a test has no network, so
-  building the theme throws. The fix is to bundle the two typefaces in the
-  package, which also means a customer's first launch on a bad connection shows
-  the intended font instead of a fallback.
+- **The typefaces are downloaded, not bundled.** The shared theme asks
+  google_fonts for them at run time, so a customer's first launch on a bad
+  connection shows a fallback font. Bundling the two typefaces in
+  `packages/design-tokens` would fix that.
+- **The customer journey tests do not run in CI.** The two device tests in
+  `apps/customer/integration_test` need a phone or emulator talking plain HTTP
+  to a test server, which the app's Android build does not allow. Every other
+  suite runs on every push, including the Driver app against a real, seeded
+  API.
 
 ## Repository
 

@@ -1,12 +1,8 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/laravel",
+    "name": "tastylife/api",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
-    "keywords": [
-        "laravel",
-        "framework"
-    ],
+    "description": "TastyLife API: orders, dispatch, payments and the realtime feed behind the customer, driver and restaurant apps and the portals.",
     "license": "MIT",
     "require": {
         "php": "^8.3",
