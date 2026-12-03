@@ -1,0 +1,60 @@
+{{- if .Values.ingress.enabled }}
+{{- $full := include "tastylife.fullname" . -}}
+{{- range $site := list "api" "restaurant" "admin" }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $full }}-{{ $site }}
+  labels:
+    {{- include "tastylife.labels" $ | nindent 4 }}
+  annotations:
+    {{- with $.Values.ingress.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+    {{- if and (eq $site "admin") $.Values.ingress.adminAllowedSourceRanges }}
+    nginx.ingress.kubernetes.io/whitelist-source-range: {{ $.Values.ingress.adminAllowedSourceRanges | quote }}
+    {{- end }}
+    {{- if eq $site "api" }}
+    nginx.ingress.kubernetes.io/proxy-body-size: 10m
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "35"
+    {{- end }}
+spec:
+  {{- with $.Values.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  {{- if $.Values.ingress.tls }}
+  tls:
+    - hosts: [{{ get $.Values.hosts $site | quote }}]
+      secretName: {{ $full }}-{{ $site }}-tls
+  {{- end }}
+  rules:
+    - host: {{ get $.Values.hosts $site | quote }}
+      http:
+        paths:
+          {{- if eq $site "api" }}
+          - path: /app
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $full }}-reverb
+                port:
+                  name: ws
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $full }}-api
+                port:
+                  name: http
+          {{- else }}
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $full }}-{{ if eq $site "restaurant" }}owner{{ else }}admin{{ end }}
+                port:
+                  name: http
+          {{- end }}
+{{- end }}
+{{- end }}

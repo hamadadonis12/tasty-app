@@ -470,5 +470,6 @@
   "money.reasonCode.order_not_settled": "Order missing from a statement",
   "money.reasonCode.customer_claim_unfair": "Customer claim is unfair",
   "money.reasonCode.missing_items": "Items missing",
-  "money.reasonCode.other": "Something else"
+  "money.reasonCode.other": "Something else",
+  "env.notLive": "test server. Orders, people and money here are not real."
 }

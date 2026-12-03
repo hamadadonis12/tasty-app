@@ -248,6 +248,11 @@ export type AdminUser = {
   two_factor_enabled: boolean;
   /** This console is closed to the account until two-factor is on. */
   two_factor_required: boolean;
+  /**
+   * While an administrator is in the grace period to turn two-factor on
+   * (audit G-69): when it ends. Null otherwise, and from older servers.
+   */
+  two_factor_grace_ends_at?: string | null;
 };
 
 /** One row of the order search (audit NF-135). */

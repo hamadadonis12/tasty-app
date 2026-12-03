@@ -40,7 +40,8 @@ pg_restore --no-owner --no-privileges --exit-on-error --dbname="$SCRATCH_URL" "$
 # is what this is here to catch. Counts in the restore must not exceed the
 # source, and must not be zero where the source is not.
 status=0
-for table in orders order_items deliveries driver_earnings loyalty_entries audit_logs users customers; do
+# DRILL_TABLES overrides the list (the off-site drill's CI test uses its own).
+for table in ${DRILL_TABLES:-orders order_items deliveries driver_earnings loyalty_entries audit_logs users customers}; do
     source="$(psql "$DATABASE_URL" -Atc "select count(*) from $table")"
     restored="$(psql "$SCRATCH_URL" -Atc "select count(*) from $table")"
     flag="ok"
@@ -51,8 +52,10 @@ for table in orders order_items deliveries driver_earnings loyalty_entries audit
     printf '  %-18s source %-8s restored %-8s %s\n' "$table" "$source" "$restored" "$flag"
 done
 
-migrations="$(psql "$SCRATCH_URL" -Atc "select count(*) from migrations")"
-echo "  migrations applied in the restore: $migrations"
+if [[ -z "${DRILL_TABLES:-}" ]]; then
+    migrations="$(psql "$SCRATCH_URL" -Atc "select count(*) from migrations")"
+    echo "  migrations applied in the restore: $migrations"
+fi
 
 if [[ $status -ne 0 ]]; then
     echo "The restore does not match. Do not trust this backup."

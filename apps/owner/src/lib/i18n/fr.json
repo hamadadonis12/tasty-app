@@ -470,5 +470,6 @@
   "money.reasonCode.order_not_settled": "Commande absente d’un relevé",
   "money.reasonCode.customer_claim_unfair": "Réclamation du client injustifiée",
   "money.reasonCode.missing_items": "Articles manquants",
-  "money.reasonCode.other": "Autre chose"
+  "money.reasonCode.other": "Autre chose",
+  "env.notLive": "serveur de test. Les commandes, les personnes et l’argent ici ne sont pas réels."
 }

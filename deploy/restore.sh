@@ -41,9 +41,20 @@
 #                                       database in place for inspection
 set -euo pipefail
 
-cd /opt/tastylife
-BACKUP_DIR="${BACKUP_DIR:-/var/backups/tastylife}"
-compose=(docker compose -f deploy/compose.yml --env-file deploy/.env)
+# The stack's files and settings (plain or SOPS-encrypted), and which
+# environment (TASTYLIFE_ENV=staging restores staging) - deploy/lib.sh.
+# shellcheck source=deploy/lib.sh
+source "$(dirname "$0")/lib.sh"
+cd "$TL_ROOT"
+tl_compose_init
+IMAGE_TAG="${IMAGE_TAG:-$(tl_current_release)}"
+export IMAGE_TAG="${IMAGE_TAG:-prod}"
+if [ "$TL_ENV" = "production" ]; then
+    BACKUP_DIR="${BACKUP_DIR:-/var/backups/tastylife}"
+else
+    BACKUP_DIR="${BACKUP_DIR:-/var/backups/tastylife-$TL_ENV}"
+fi
+compose=("${TL_COMPOSE[@]}")
 psql_admin=("${compose[@]}" exec -T postgres psql -U tastylife -d postgres -v ON_ERROR_STOP=1 -Atq)
 app_services=(app web worker worker-notifications scheduler reverb)
 
@@ -78,16 +89,25 @@ before_db="tastylife_before_${stamp,,}"
 say "1. Checking backup $stamp"
 [ -s "$dump" ] || fail "database dump missing or empty: $dump"
 [ -s "$files" ] || fail "files archive missing or empty: $files (menu photos, ID documents, audit archive)"
+# Encrypted settings are backed up encrypted (deploy/backup.sh).
+if [ ! -s "$secrets" ] && [ -s "$secrets.sops" ]; then
+    secrets_plain="$(mktemp)"
+    trap 'rm -f "$secrets_plain"; tl_cleanup' EXIT
+    sops --decrypt --input-type dotenv --output-type dotenv "$secrets.sops" > "$secrets_plain" \
+        || fail "cannot decrypt $secrets.sops (is the SOPS age key on this server?)"
+    secrets_source="$secrets.sops"
+    secrets="$secrets_plain"
+fi
 [ -s "$secrets" ] || fail "settings copy missing: $secrets"
 tar -tzf "$files" >/dev/null || fail "files archive is unreadable: $files"
 
 key_of() { grep -E '^APP_KEY=' "$1" | tail -1 | cut -d= -f2-; }
 backup_key="$(key_of "$secrets")"
-current_key="$(key_of deploy/.env)"
+current_key="$(tl_setting APP_KEY)"
 [ -n "$backup_key" ] || fail "the backup's settings copy has no APP_KEY"
 if [ "$backup_key" != "$current_key" ]; then
-    fail "APP_KEY in deploy/.env differs from the backup's. Encrypted columns would be unreadable.
-Restore the settings first:  install -m 600 $secrets deploy/.env
+    fail "APP_KEY in the settings differs from the backup's. Encrypted columns would be unreadable.
+Restore the settings first:  install -m 600 ${secrets_source:-$secrets} $TL_ENV_BASE${secrets_source:+.sops}
 (check the other values in it are still right), then run this again."
 fi
 echo "dump, files and settings present; APP_KEY matches"
@@ -142,7 +162,7 @@ echo "  live database is now the restore; the previous one is $before_db"
 
 # --- 5. Files -------------------------------------------------------------
 say "5. Restoring files (menu photos, ID documents, local audit archive)"
-docker run --rm -v tastylife_api-storage:/data -v "$BACKUP_DIR":/backup debian:bookworm-slim sh -euc "
+docker run --rm -v "${TL_PROJECT}_api-storage:/data" -v "$BACKUP_DIR":/backup debian:bookworm-slim sh -euc "
     tar -czf /backup/tastylife-storage-before-$stamp.tar.gz -C /data .
     find /data -mindepth 1 -delete
     tar -xzf /backup/$(basename "$files") -C /data

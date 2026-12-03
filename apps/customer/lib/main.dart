@@ -5,7 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
     show LiquidGlassWidgets;
 
+import 'package:tastylife_push/tastylife_push.dart' show CrashReporter;
+
 import 'api/app_config.dart';
+import 'api/app_version.dart';
 import 'features/session/customer_services.dart';
 import 'features/session/customer_session.dart';
 import 'services/live_order_notification.dart';
@@ -27,6 +30,13 @@ import 'screens/customer/splash_screen_1.dart';
 /// actually placed.
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Crashes to Sentry, only when the build has --dart-define=SENTRY_DSN
+  // (audits CA-41, RM-46).
+  CrashReporter.install(
+    dsn: const String.fromEnvironment('SENTRY_DSN'),
+    release: 'customer@$appVersion',
+    environment: const String.fromEnvironment('APP_ENVIRONMENT', defaultValue: 'production'),
+  );
   final problem = AppConfig.releaseProblem(AppConfig.fromEnvironment().apiBaseUrl);
   if (problem != null) {
     runApp(MaterialApp(home: Scaffold(body: Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(problem))))));

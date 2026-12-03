@@ -1,0 +1,15 @@
+# Findings accepted on purpose, each with its reason (audit G-77). Read by
+# .github/workflows/security.yml. Every entry is reviewed when its reason
+# changes; see docs/ops/security-scanning.md.
+
+misconfigurations:
+  # Caddy runs as root inside its container. It binds ports 80 and 443 and
+  # writes its certificates to the caddy-data volume, which existing servers
+  # created as root; switching user needs a one-off change of that volume's
+  # ownership on every server, planned with the next Caddy upgrade. The
+  # container keeps Docker's default capability set, no-new-privileges is on
+  # (Ansible's daemon.json), and it holds no application secrets.
+  - id: DS-0002
+    paths:
+      - deploy/caddy.Dockerfile
+    statement: Caddy as root until the certificate volume is re-owned (docs/ops/security-scanning.md)

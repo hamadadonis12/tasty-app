@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Http\Api\V1\Auth;
 
 use App\Application\Accounts\TwoFactor;
+use App\Application\Accounts\TwoFactorPolicy;
 use App\Application\Audit\AuditLogger;
 use App\Application\Devices\DeviceRegistry;
-use App\Domain\Accounts\Role;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Shared\ErrorCode;
 use App\Http\Api\V1\Support\ApiResponse;
@@ -197,6 +197,8 @@ final class LoginController extends Controller
 
     private function profile(User $user): array
     {
+        $policy = app(TwoFactorPolicy::class);
+
         return [
             'id' => $user->public_id,
             'name' => $user->name,
@@ -208,8 +210,11 @@ final class LoginController extends Controller
             'two_factor_enabled' => $user->hasTwoFactor(),
             // True when this account may not use the admin console until it
             // turns two-factor on, so the console can send them to set it up.
-            'two_factor_required' => (bool) config('auth.two_factor.required_for_admins')
-                && $user->hasRole(Role::TastyLifeAdmin->value),
+            // False during a grace period (audit G-69).
+            'two_factor_required' => $policy->appliesTo($user) && $policy->graceEndsAt($user) === null,
+            // While a grace period lasts: when it ends, for the console's
+            // reminder. Null otherwise.
+            'two_factor_grace_ends_at' => $policy->graceEndsAt($user)?->toIso8601String(),
         ];
     }
 

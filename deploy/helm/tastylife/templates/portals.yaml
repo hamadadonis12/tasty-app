@@ -1,0 +1,80 @@
+{{- $images := dict "owner" "tastylife-restaurant-portal" "admin" "tastylife-admin" }}
+{{- range $portal, $p := .Values.portals }}
+{{- $name := printf "%s-%s" (include "tastylife.fullname" $) $portal }}
+---
+# The {{ $portal }} portal (Next.js). It calls the API inside the cluster.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "tastylife.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $portal }}
+spec:
+  {{- if not $p.autoscaling.enabled }}
+  replicas: {{ $p.replicas }}
+  {{- end }}
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      {{- include "tastylife.selector" (dict "root" $ "component" $portal) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "tastylife.selector" (dict "root" $ "component" $portal) | nindent 8 }}
+    spec:
+      {{- include "tastylife.pullSecrets" $ | nindent 6 }}
+      {{- include "tastylife.podSecurity" 1000 | nindent 6 }}
+      containers:
+        - name: portal
+          image: {{ include "tastylife.image" (dict "root" $ "name" (get $images $portal)) }}
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          env:
+            - name: TASTYLIFE_API_URL
+              value: {{ printf "http://%s-api:8080/api/v1" (include "tastylife.fullname" $) | quote }}
+            - name: TASTYLIFE_ENVIRONMENT
+              value: {{ $.Values.config.APP_ENV | quote }}
+          ports:
+            - name: http
+              containerPort: 3000
+          {{- include "tastylife.containerSecurity" $ | nindent 10 }}
+          readinessProbe:
+            httpGet:
+              path: /login
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /login
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 30
+            timeoutSeconds: 5
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "5"]
+          resources:
+            {{- toYaml $p.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "tastylife.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $portal }}
+spec:
+  selector:
+    {{- include "tastylife.selector" (dict "root" $ "component" $portal) | nindent 4 }}
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http
+{{- end }}

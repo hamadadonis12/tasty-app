@@ -1,0 +1,84 @@
+---
+# People who may sign in, each with their own key and sudo; nobody else.
+
+- name: Group for the people who run TastyLife
+  ansible.builtin.group:
+    name: tastylife
+    state: present
+
+- name: One account per person
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    groups: [sudo, tastylife]
+    append: true
+    shell: /bin/bash
+    password: "!"
+    update_password: on_create
+    state: present
+  loop: "{{ tastylife_admins }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Their keys, and only their keys
+  ansible.posix.authorized_key:
+    user: "{{ item.name }}"
+    key: "{{ item.key }}"
+    exclusive: true
+    state: present
+  loop: "{{ tastylife_admins }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+# Sign-in is by key only and these accounts have no password, so sudo cannot
+# ask for one. Access is controlled by who holds a key (and removed with it).
+- name: Sudo for the team
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/tastylife
+    content: |
+      # Managed by Ansible (deploy/ansible/roles/users).
+      %tastylife ALL=(ALL:ALL) NOPASSWD: ALL
+    owner: root
+    group: root
+    mode: "0440"
+    validate: visudo -cf %s
+
+- name: People who left
+  ansible.builtin.user:
+    name: "{{ item }}"
+    state: absent
+    remove: true
+  loop: "{{ tastylife_removed_admins }}"
+
+# The staging deploy from GitHub Actions (audit G-62): a key that can do one
+# thing - start a release of a given commit - and nothing else: no shell, no
+# port forwarding, no other command.
+- name: Deploy account for CI
+  when: tastylife_ci_deploy_key | length > 0
+  block:
+    - name: Deploy account
+      ansible.builtin.user:
+        name: deploy
+        shell: /bin/bash
+        password: "!"
+        update_password: on_create
+        state: present
+
+    - name: Deploy key restricted to the release command
+      ansible.posix.authorized_key:
+        user: deploy
+        key: "{{ tastylife_ci_deploy_key }}"
+        key_options: 'command="sudo {{ tastylife_root }}/deploy/ci-release.sh",restrict'
+        exclusive: true
+        state: present
+
+    - name: Deploy account may run the release command only
+      ansible.builtin.copy:
+        dest: /etc/sudoers.d/tastylife-deploy
+        content: |
+          # Managed by Ansible. The CI key runs this one script as root.
+          deploy ALL=(root) NOPASSWD: {{ tastylife_root }}/deploy/ci-release.sh
+          Defaults!{{ tastylife_root }}/deploy/ci-release.sh env_keep += "SSH_ORIGINAL_COMMAND"
+        owner: root
+        group: root
+        mode: "0440"
+        validate: visudo -cf %s

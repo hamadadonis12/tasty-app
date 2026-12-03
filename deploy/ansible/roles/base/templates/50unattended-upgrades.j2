@@ -1,0 +1,20 @@
+// Managed by Ansible (deploy/ansible/roles/base). Security updates install
+// by themselves every day; the server restarts at
+// {{ tastylife_unattended_reboot_time }} UTC when an update needs it.
+Unattended-Upgrade::Allowed-Origins {
+    "${distro_id}:${distro_codename}";
+    "${distro_id}:${distro_codename}-security";
+    "${distro_id}ESMApps:${distro_codename}-apps-security";
+    "${distro_id}ESM:${distro_codename}-infra-security";
+};
+// Docker is updated deliberately (it restarts every container).
+Unattended-Upgrade::Package-Blacklist {
+    "docker-ce";
+    "docker-ce-cli";
+    "containerd.io";
+};
+Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";
+Unattended-Upgrade::Remove-Unused-Dependencies "true";
+Unattended-Upgrade::Automatic-Reboot "{{ 'true' if tastylife_unattended_reboot else 'false' }}";
+Unattended-Upgrade::Automatic-Reboot-Time "{{ tastylife_unattended_reboot_time }}";
+Unattended-Upgrade::SyslogEnable "true";

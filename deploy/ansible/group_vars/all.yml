@@ -1,0 +1,29 @@
+---
+# Defaults for every TastyLife host. Override per host or group in the inventory.
+
+tastylife_env: production
+tastylife_root: /opt/tastylife
+tastylife_timezone: Etc/UTC
+
+tastylife_admins: []
+tastylife_ci_deploy_key: ""
+# Accounts that must not exist (people who left): removed with their keys.
+tastylife_removed_admins: []
+
+tastylife_ssh_port: 22
+tastylife_ssh_allowed_from: []
+
+# Nightly backup, server time (UTC). Staging an hour later.
+tastylife_backup_hour: 2
+tastylife_backup_minute: 30
+
+# Security updates that need a restart restart the server at this time (UTC).
+tastylife_unattended_reboot: true
+tastylife_unattended_reboot_time: "04:00"
+
+# Swap for a small VPS: Composer, Next.js builds and Kafka peaks.
+tastylife_swap_size_mb: 2048
+
+tastylife_sops_version: "3.9.4"
+tastylife_docker_log_max_size: "10m"
+tastylife_docker_log_max_file: "5"

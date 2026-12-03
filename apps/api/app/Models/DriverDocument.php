@@ -26,8 +26,14 @@ class DriverDocument extends Model
 
     protected function casts(): array
     {
-        // A calendar day in Kinshasa, not an instant (audit G-121).
-        return ['reviewed_at' => 'datetime', 'expires_on' => 'date:Y-m-d'];
+        return [
+            'reviewed_at' => 'datetime',
+            // A calendar day in Kinshasa, not an instant (audit G-121).
+            'expires_on' => 'date:Y-m-d',
+            // Encrypted with the app's key (audit G-71): the path names the
+            // driver. Never queried by value.
+            'file_path' => 'encrypted',
+        ];
     }
 
     public function driver(): BelongsTo

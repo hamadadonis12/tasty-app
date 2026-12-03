@@ -730,7 +730,7 @@ It is not a language preference of the person (tracker N-10, rule in
 | `public_id` | uuid |  |  |
 | `driver_id` | bigint |  |  |
 | `type` | character varying(255) |  |  |
-| `file_path` | character varying(255) |  |  |
+| `file_path` | text |  |  |
 | `status` | character varying(255) |  | `'pending'::character varying` |
 | `reviewed_by` | bigint | yes |  |
 | `reviewed_at` | timestamp(0) with time zone | yes |  |

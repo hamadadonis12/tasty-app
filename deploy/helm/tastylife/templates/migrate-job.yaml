@@ -1,0 +1,44 @@
+{{- if .Values.migrations.enabled }}
+# Schema changes, once per install or upgrade, BEFORE the new pods start; the
+# old pods keep serving meanwhile, so migrations must be backward compatible
+# (expand/contract, docs/ops/deploys.md). A failed migration fails the
+# upgrade and leaves the running release untouched.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "tastylife.fullname" . }}-migrate-{{ .Release.Revision }}
+  labels:
+    {{- include "tastylife.labels" . | nindent 4 }}
+    app.kubernetes.io/component: migrate
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "0"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: {{ .Values.migrations.backoffLimit }}
+  activeDeadlineSeconds: {{ .Values.migrations.activeDeadlineSeconds }}
+  template:
+    metadata:
+      labels:
+        {{- include "tastylife.selector" (dict "root" . "component" "migrate") | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      {{- include "tastylife.pullSecrets" . | nindent 6 }}
+      {{- include "tastylife.podSecurity" 33 | nindent 6 }}
+      containers:
+        - name: migrate
+          image: {{ include "tastylife.image" (dict "root" . "name" "tastylife-api") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          # The schema owner's account, from the same Secret.
+          command: ["sh", "-c"]
+          args:
+            - >-
+              export APP_DB_PASSWORD="$DB_PASSWORD"
+              DB_USERNAME="$MIGRATE_DB_USERNAME" DB_PASSWORD="$MIGRATE_DB_PASSWORD"
+              && /app/docker-entrypoint.sh sh -c
+              'php artisan migrate --force && php artisan db:seed --force && php artisan db:app-role'
+          {{- include "tastylife.apiEnv" . | nindent 10 }}
+            - name: SKIP_DISPATCH_CHECK
+              value: "true"
+          {{- include "tastylife.containerSecurity" . | nindent 10 }}
+{{- end }}

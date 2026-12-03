@@ -1,0 +1,119 @@
+{{- $name := printf "%s-api" (include "tastylife.fullname" .) -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "tastylife.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+spec:
+  {{- if not .Values.api.autoscaling.enabled }}
+  replicas: {{ .Values.api.replicas }}
+  {{- end }}
+  revisionHistoryLimit: 5
+  # A new pod must be ready before an old one goes (zero downtime, audit G-63).
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      {{- include "tastylife.selector" (dict "root" . "component" "api") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "tastylife.selector" (dict "root" . "component" "api") | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/config.yaml") . | sha256sum }}
+    spec:
+      {{- include "tastylife.pullSecrets" . | nindent 6 }}
+      {{- include "tastylife.podSecurity" 33 | nindent 6 }}
+      terminationGracePeriodSeconds: 40
+      containers:
+        - name: fpm
+          image: {{ include "tastylife.image" (dict "root" . "name" "tastylife-api") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["php-fpm"]
+          {{- include "tastylife.apiEnv" . | nindent 10 }}
+          ports:
+            - name: fastcgi
+              containerPort: 9000
+          {{- include "tastylife.containerSecurity" . | nindent 10 }}
+          # php-fpm answering at all; the readiness of the whole pod is
+          # judged through nginx below.
+          livenessProbe:
+            tcpSocket:
+              port: fastcgi
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          startupProbe:
+            tcpSocket:
+              port: fastcgi
+            periodSeconds: 3
+            failureThreshold: 40
+          lifecycle:
+            # Let the ingress stop sending traffic before PHP stops.
+            preStop:
+              exec:
+                command: ["sleep", "5"]
+          resources:
+            {{- toYaml .Values.api.resources.fpm | nindent 12 }}
+        - name: nginx
+          image: {{ include "tastylife.image" (dict "root" . "name" "tastylife-api-web") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+          # The unprivileged nginx image's own user.
+          securityContext:
+            runAsUser: 101
+            runAsGroup: 101
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: nginx-config
+              mountPath: /etc/nginx/conf.d
+              readOnly: true
+          # live: the process answers. ready: the database and Redis answer
+          # too, so a pod that lost them is taken out of rotation, not killed.
+          livenessProbe:
+            httpGet:
+              path: /api/v1/health/live
+              port: http
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /api/v1/health/ready
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "5"]
+          resources:
+            {{- toYaml .Values.api.resources.nginx | nindent 12 }}
+      volumes:
+        - name: nginx-config
+          configMap:
+            name: {{ include "tastylife.fullname" . }}-nginx
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "tastylife.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+spec:
+  selector:
+    {{- include "tastylife.selector" (dict "root" . "component" "api") | nindent 4 }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

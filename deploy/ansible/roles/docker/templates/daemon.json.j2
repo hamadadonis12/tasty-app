@@ -1,0 +1,10 @@
+{
+  "log-driver": "json-file",
+  "log-opts": {
+    "max-size": "{{ tastylife_docker_log_max_size }}",
+    "max-file": "{{ tastylife_docker_log_max_file }}"
+  },
+  "live-restore": true,
+  "no-new-privileges": true,
+  "userland-proxy": false
+}

@@ -917,5 +917,8 @@
   "ops.cuisines": "Cuisines",
   "ops.tags": "Étiquettes",
   "pricing.currency": "Devise de ces montants",
-  "pricing.currencyHelp": "Les commandes dans une autre devise sont converties au taux de change défini sur la page Villes, ou refusées s'il n'y en a pas."
+  "pricing.currencyHelp": "Les commandes dans une autre devise sont converties au taux de change défini sur la page Villes, ou refusées s'il n'y en a pas.",
+  "env.notLive": "serveur de test. Les commandes, les personnes et l’argent ici ne sont pas réels.",
+  "security.graceReminder": "Activez la connexion en deux étapes avant le {date}. Ensuite, la console ne s’ouvrira que pour l’activer.",
+  "security.turnOnNow": "L’activer maintenant"
 }

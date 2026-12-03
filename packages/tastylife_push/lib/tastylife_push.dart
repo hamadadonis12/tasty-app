@@ -7,8 +7,10 @@
 /// - [DeviceRegistrar]: ties them together for an app: the device block for
 ///   sign-in requests, registering the token after sign-in and whenever it
 ///   changes, and letting go of it at sign-out.
+/// - [CrashReporter]: uncaught errors to Sentry when the build has a DSN.
 library;
 
+export 'src/crash_reporter.dart';
 export 'src/device_identity.dart';
 export 'src/device_registrar.dart';
 export 'src/firebase_push_provider.dart';

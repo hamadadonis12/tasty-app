@@ -1,0 +1,111 @@
+# Unit tests for alerts.yml: promtool test rules alerts.test.yml
+# (run by deploy/tests/monitoring-test.sh in CI).
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 30s
+
+tests:
+  # 3% of requests failing for 10 minutes pages; 1% does not.
+  - interval: 30s
+    input_series:
+      - series: 'tastylife_http_requests{job="api"}'
+        values: '200x30'
+      - series: 'tastylife_http_server_errors{job="api"}'
+        values: '6x30'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: HighErrorRate
+        exp_alerts:
+          - exp_labels:
+              severity: sev1
+              job: api
+            exp_annotations:
+              summary: "3% of API requests are failing. People see errors in the apps and portals."
+              runbook: docs/ops/incident-response.md#higherrorrate
+
+  - interval: 30s
+    input_series:
+      - series: 'tastylife_http_requests{job="api"}'
+        values: '200x30'
+      - series: 'tastylife_http_server_errors{job="api"}'
+        values: '2x30'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: HighErrorRate
+        exp_alerts: []
+
+  # Too little traffic to judge: no alert even at 50% failing.
+  - interval: 30s
+    input_series:
+      - series: 'tastylife_http_requests{job="api"}'
+        values: '10x30'
+      - series: 'tastylife_http_server_errors{job="api"}'
+        values: '5x30'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: HighErrorRate
+        exp_alerts: []
+
+  # Sign-in codes waiting over a minute for 2 minutes pages.
+  - interval: 30s
+    input_series:
+      - series: 'tastylife_queue_oldest_wait_seconds{job="api",queue="sms"}'
+        values: '0 30 90 120 150 180 210 240 270 300'
+      - series: 'tastylife_queue_oldest_wait_seconds{job="api",queue="notifications"}'
+        values: '0 30 90 120 150 180 210 240 270 300'
+    alert_rule_test:
+      - eval_time: 4m30s
+        alertname: UrgentQueueBacklog
+        exp_alerts:
+          - exp_labels:
+              severity: sev1
+              job: api
+              queue: sms
+            exp_annotations:
+              summary: "Jobs on the sms queue wait 5m 0s. Drivers miss offers or people miss sign-in codes."
+              runbook: docs/ops/incident-response.md#queuebacklog
+
+  # A stranded order for 5 minutes pages.
+  - interval: 1m
+    input_series:
+      - series: 'tastylife_stranded_orders{job="api"}'
+        values: '0 1 1 1 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: StrandedOrders
+        exp_alerts:
+          - exp_labels:
+              severity: sev1
+              job: api
+            exp_annotations:
+              summary: "1 ready order(s) have had no driver for over 10 minutes. Food is getting cold."
+              runbook: docs/ops/incident-response.md#strandedorders
+
+  # No orders at 03:00 UTC is normal: no alert.
+  - interval: 1m
+    input_series:
+      - series: 'tastylife_business_orders_last_hour{job="postgres"}'
+        values: '0x60'
+      - series: 'tastylife_business_orders_last_week{job="postgres"}'
+        values: '500x60'
+    alert_rule_test:
+      - eval_time: 59m
+        alertname: NoOrdersDuringOpeningHours
+        exp_alerts: []
+
+  # Backups: 30 hours since the last good one.
+  - interval: 1m
+    input_series:
+      - series: 'tastylife_backup_last_success_timestamp_seconds{job="node"}'
+        values: '-108000x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: BackupMissing
+        exp_alerts:
+          - exp_labels:
+              severity: sev2
+              job: node
+            exp_annotations:
+              summary: The last good backup is more than 26 hours old.
+              runbook: docs/ops/incident-response.md#backupmissing

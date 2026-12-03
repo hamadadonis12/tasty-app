@@ -1,0 +1,154 @@
+name: Customer journey (emulator)
+
+# The Customer app driven on an Android emulator against a real, seeded API
+# (audit NF-100): sign-up, browsing, basket, checkout and tracking, as
+# scripts/customer-integration.sh runs it on a laptop.
+#
+# An emulator job takes 15-25 minutes and has not yet been seen to pass
+# reliably enough to gate every pull request, so it runs nightly, by hand,
+# and on pull requests that change the Customer app or this test - not on
+# every change. Once it has run green for two weeks of nights, it can be made
+# a required check (docs/ops/ci.md).
+
+on:
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'apps/customer/**'
+      - 'scripts/customer-integration.sh'
+      - '.github/workflows/customer-journey.yml'
+
+concurrency:
+  group: customer-journey-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  journey:
+    name: Customer journey on Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: tastylife
+          POSTGRES_USER: tastylife
+          POSTGRES_PASSWORD: tastylife_local_dev
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U tastylife"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:8-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+
+    env:
+      DB_HOST: 127.0.0.1
+      DB_DATABASE: tastylife
+      H3_LIBRARY_PATH: /usr/local/lib/libh3.so
+      DEMO_PASSWORD: tastylife-demo-only
+      QUEUE_CONNECTION: sync
+      DISPATCH_STAGE_LOCATION_CHECK: 'false'
+      # The journey signs up many times from one address.
+      RATE_LIMIT_API_PER_MINUTE: '10000'
+      RATE_LIMIT_DISCOVERY_PER_MINUTE: '10000'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # The emulator needs KVM; GitHub's Linux runners have it, off by default.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Build and install H3
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch v4.5.0 https://github.com/uber/h3.git /tmp/h3
+          cmake -S /tmp/h3 -B /tmp/h3/build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
+            -DBUILD_TESTING=OFF -DENABLE_FORMAT=OFF -DENABLE_LINTING=OFF
+          cmake --build /tmp/h3/build -j"$(nproc)"
+          sudo cmake --install /tmp/h3/build
+          sudo ldconfig
+
+      - name: Install librdkafka
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq librdkafka1
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: ffi, pdo_pgsql, pgsql, redis, zip, bcmath
+          ini-values: ffi.enable=1
+          coverage: none
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache
+          key: ${{ runner.os }}-composer-${{ hashFiles('apps/api/composer.lock') }}
+
+      - name: API ready to serve
+        working-directory: apps/api
+        run: |
+          composer install --prefer-dist --no-interaction --no-progress
+          cp .env.example .env
+          php artisan key:generate
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.7'
+          channel: stable
+
+      - working-directory: apps/customer
+        run: flutter pub get
+
+      - name: AVD cache
+        uses: actions/cache@v4
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-34-x86_64-google_apis
+
+      - name: Create the emulator snapshot
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: echo "Snapshot created."
+
+      - name: Seed, serve and run the journey
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash scripts/customer-integration.sh
+
+      - name: API log on failure
+        if: failure()
+        run: tail -150 /tmp/tastylife-customer-integration.log || true

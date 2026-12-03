@@ -65,11 +65,33 @@ two workers so slow outside services cannot hold up urgent work:
 Each worker's health check asks whether its own queues' heartbeats are
 recent: `php artisan ops:service-check worker --queue=dispatch --queue=sms`.
 
-## Not done here
+## Prometheus, Grafana, Alertmanager and logs (audits G-59, G-74, RM-35, RM-34)
 
-No Sentry project, Slack webhook or Prometheus server exists for this
-project yet, so none of these has been seen receiving a real alert. Each is
-configuration only: set the variable and the code above starts sending.
+The API's own `ops:monitor` above works with nothing else installed. The
+`monitoring` profile adds the full stack on the same server
+(`deploy/compose.monitoring.yml`):
+
+| Part | Does |
+|---|---|
+| Prometheus | Reads every 30 s, keeps 30 days (`PROMETHEUS_RETENTION`): the API's `/api/v1/system/metrics` (with `METRICS_TOKEN`), the server (node-exporter), PostgreSQL (postgres-exporter), Redis, Kafka consumer lag, and the backup results |
+| Business figures | postgres-exporter's queries (`deploy/monitoring/postgres-exporter/queries.yml`), with a monitoring account that can read only `orders`, `deliveries`, `payments` and `drivers`: orders per hour, deliveries, cancellations, average minutes from order to door and the time within which 9 in 10 arrive, pickup time, payments started and failed, drivers online, deliveries under way |
+| Alert rules | `deploy/monitoring/prometheus/alerts.yml`: each with a severity and a runbook section in [incident-response.md](incident-response.md); unit-tested in CI |
+| Alertmanager | Sends to an on-call webhook, Slack and/or email (`ALERT_*` settings); repeats SEV1 every 30 min |
+| Grafana | Two dashboards kept in git: **TastyLife - Business** and **TastyLife - System** (traffic, failures, speed, queues, server, database, Redis, Kafka, backups, error logs). On `127.0.0.1:3001` only: `ssh -L 3001:127.0.0.1:3001 <server>`, then http://localhost:3001, user `admin`, password `GRAFANA_ADMIN_PASSWORD` |
+| Loki + Alloy | Every container's output, kept **31 days**, searchable in Grafana (Explore > Loki, e.g. `{service="worker"}`) |
+
+Turn it on: in the settings, `COMPOSE_PROFILES=monitoring`, a
+`METRICS_TOKEN`, at least one alert receiver, then `deploy/release.sh`. The
+release creates the monitoring database account and the Grafana password.
+Memory: about 700 MB more; on a 4 GB server, keep it, but watch
+`MemoryPressure`.
+
+The API's `ops:monitor` keeps running beside it: it covers the same ground
+through the log and Slack, and still works if Prometheus is down.
+
+External uptime check: see [slo.md](slo.md). Sentry projects for the API
+(`SENTRY_LARAVEL_DSN`) and the phone apps ([mobile-release.md](mobile-release.md))
+are configuration only.
 
 ## Load testing
 

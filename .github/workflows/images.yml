@@ -1,0 +1,104 @@
+name: Images
+
+# One image per service, published to GitHub's container registry (audit
+# G-94): the API (php-fpm), its nginx, the Push Notification Service, both
+# portals and Caddy. A server then deploys by tag - deploy/release.sh with
+# IMAGE_PREFIX=ghcr.io/<owner>/ pulls instead of building.
+#
+#   tag v1.4.0 pushed            -> :v1.4.0 (production releases)
+#   called by the staging deploy -> :sha-<first 12 of the commit>
+#   run by hand                  -> :sha-<...> of the chosen ref
+#
+# Each service is built only once per tag; a re-run of the same commit
+# reuses the build cache.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+  workflow_call:
+    outputs:
+      tag:
+        description: The image tag published
+        value: ${{ jobs.tag.outputs.tag }}
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  tag:
+    name: Image tag
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      prefix: ${{ steps.tag.outputs.prefix }}
+    steps:
+      - id: tag
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          if [ "$REF_TYPE" = "tag" ]; then tag="$REF_NAME"; else tag="sha-${GITHUB_SHA:0:12}"; fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "prefix=ghcr.io/${OWNER,,}/" >> "$GITHUB_OUTPUT"
+          echo "Publishing $tag"
+
+  build:
+    name: ${{ matrix.image }}
+    needs: tag
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - image: tastylife-api
+            context: apps/api
+            file: apps/api/Dockerfile
+            target: app
+          - image: tastylife-api-web
+            context: apps/api
+            file: apps/api/Dockerfile
+            target: web
+          - image: tastylife-push
+            context: .
+            file: deploy/push.Dockerfile
+            target: ''
+          - image: tastylife-restaurant-portal
+            context: .
+            file: deploy/portal.Dockerfile
+            target: ''
+            build-args: APP=owner
+          - image: tastylife-admin
+            context: .
+            file: deploy/portal.Dockerfile
+            target: ''
+            build-args: APP=admin
+          - image: tastylife-caddy
+            context: deploy
+            file: deploy/caddy.Dockerfile
+            target: ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          target: ${{ matrix.target }}
+          build-args: ${{ matrix.build-args }}
+          push: true
+          tags: ${{ needs.tag.outputs.prefix }}${{ matrix.image }}:${{ needs.tag.outputs.tag }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ needs.tag.outputs.tag }}
+          cache-from: type=gha,scope=publish-${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=publish-${{ matrix.image }}
+          provenance: false

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Casts\AuditDetails;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
@@ -27,7 +28,8 @@ class AuditLog extends Model
 
     protected function casts(): array
     {
-        return ['before' => 'array', 'after' => 'array'];
+        // Personal values in the details are encrypted (audit G-71).
+        return ['before' => AuditDetails::class, 'after' => AuditDetails::class];
     }
 
     public function actor(): BelongsTo

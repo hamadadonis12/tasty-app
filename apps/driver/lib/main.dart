@@ -22,6 +22,14 @@ import 'services/location_service.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Crashes to Sentry, only when the build has --dart-define=SENTRY_DSN
+  // (audits CA-41, RM-46).
+  CrashReporter.install(
+    dsn: const String.fromEnvironment('SENTRY_DSN'),
+    release: 'driver@$appVersion',
+    environment: const String.fromEnvironment('APP_ENVIRONMENT', defaultValue: 'production'),
+  );
+
   final config = AppConfig.fromEnvironment();
 
   final problem = AppConfig.releaseProblem(config.apiBaseUrl);

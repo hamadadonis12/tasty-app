@@ -144,6 +144,12 @@ return [
             'TWO_FACTOR_REQUIRED_FOR_ADMINS',
             ! in_array(env('APP_ENV', 'production'), ['local', 'testing'], true),
         ),
+
+        // Days an administrator has to turn it on, counted from
+        // enforced_from or the account's creation, whichever is later
+        // (audit G-69). 0: required at once. See TwoFactorPolicy.
+        'admin_grace_days' => (int) env('TWO_FACTOR_ADMIN_GRACE_DAYS', 0),
+        'enforced_from' => (string) env('TWO_FACTOR_ENFORCED_FROM', ''),
     ],
 
 ];

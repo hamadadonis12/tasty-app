@@ -1,0 +1,16 @@
+# Managed by Ansible (deploy/ansible/roles/fail2ban).
+[DEFAULT]
+bantime = 1h
+findtime = 10m
+maxretry = 5
+# Repeat offenders are shut out for longer each time, up to a week.
+bantime.increment = true
+bantime.maxtime = 1w
+backend = systemd
+banaction = ufw
+ignoreip = 127.0.0.1/8 ::1 {{ tastylife_ssh_allowed_from | join(' ') }}
+
+[sshd]
+enabled = true
+port = {{ tastylife_ssh_port }}
+mode = aggressive

@@ -5,8 +5,9 @@ import { LanguageSwitcher } from "@/components/language-switcher";
 import { IdleSignOut } from "@/components/idle-sign-out";
 import { LiveRefresh } from "@/components/live-refresh";
 import { SignOutButton } from "@/components/sign-out-button";
+import { shortDate } from "@/lib/format";
 import { currentUser, requireSession } from "@/lib/session";
-import { getT } from "@/lib/i18n/server";
+import { getLocale, getT } from "@/lib/i18n/server";
 
 /** Each page and the permission it needs (audit AP-06). */
 const NAV = [
@@ -93,6 +94,19 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
           </div>
         </div>
       </header>
+
+      {/* Two-step sign-in is required, and this account is in its grace
+          period (audit G-69): a reminder with the date it ends. */}
+      {user?.two_factor_grace_ends_at && !user.two_factor_enabled && (
+        <div role="status" className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-1">
+            <span>{t("security.graceReminder", { date: shortDate(user.two_factor_grace_ends_at, await getLocale()) })}</span>
+            <Link href="/security" className="font-medium underline">
+              {t("security.turnOnNow")}
+            </Link>
+          </div>
+        </div>
+      )}
 
       <main className="mx-auto max-w-6xl space-y-5 px-4 py-6">{children}</main>
     </div>
