@@ -123,7 +123,12 @@ final class MenuController extends Controller
             'description' => ['nullable', 'string', 'max:1000'],
             'price_centimes' => ['required', 'integer', 'min:0', 'max:100000000'],
             'position' => ['nullable', 'integer', 'min:0', 'max:999'],
-        ] + self::markRules());
+            // Allergen and dietary codes (audit G-125): codes, never sentences.
+            'allergens' => ['sometimes', 'array', 'max:14'],
+            'allergens.*' => ['string', Rule::in(Allergen::codes())],
+            'dietary' => ['sometimes', 'array', 'max:7'],
+            'dietary.*' => ['string', Rule::in(DietaryMark::codes())],
+        ]);
 
         $model = $this->writableBranchFor($request, $branch);
         $this->authorizeMenu($request, $model);
@@ -161,7 +166,12 @@ final class MenuController extends Controller
             'description' => ['sometimes', 'nullable', 'string', 'max:1000'],
             'price_centimes' => ['sometimes', 'integer', 'min:0', 'max:100000000'],
             'position' => ['sometimes', 'integer', 'min:0', 'max:999'],
-        ] + self::markRules());
+            // Allergen and dietary codes (audit G-125): codes, never sentences.
+            'allergens' => ['sometimes', 'array', 'max:14'],
+            'allergens.*' => ['string', Rule::in(Allergen::codes())],
+            'dietary' => ['sometimes', 'array', 'max:7'],
+            'dietary.*' => ['string', Rule::in(DietaryMark::codes())],
+        ]);
         foreach (['allergens', 'dietary'] as $marks) {
             if (array_key_exists($marks, $validated)) {
                 $validated[$marks] = array_values(array_unique($validated[$marks] ?? []));
@@ -505,21 +515,6 @@ final class MenuController extends Controller
         }
 
         return $item;
-    }
-
-    /**
-     * Allergen and dietary codes (audit G-125). Codes only, never sentences.
-     *
-     * @return array<string, array<int, mixed>>
-     */
-    public static function markRules(): array
-    {
-        return [
-            'allergens' => ['sometimes', 'array', 'max:14'],
-            'allergens.*' => ['string', Rule::in(Allergen::codes())],
-            'dietary' => ['sometimes', 'array', 'max:7'],
-            'dietary.*' => ['string', Rule::in(DietaryMark::codes())],
-        ];
     }
 
     private function authorizeMenu(Request $request, Branch $branch): void

@@ -72,7 +72,7 @@ final class OwnerOrderResource
                 // A combo's dishes, as they were when ordered (audit G-125).
                 'components' => array_map(fn (array $c): array => [
                     'item_id' => $c['item_id'] ?? null, 'name' => $c['name'] ?? '', 'quantity' => (int) ($c['quantity'] ?? 1),
-                ], is_array($item->components) ? $item->components : []),
+                ], is_array($item->getAttribute('components')) ? $item->getAttribute('components') : []),
                 'modifiers' => $item->modifiers->map(fn ($m): array => [
                     'name' => $m->name,
                     'price_delta_centimes' => $m->price_delta_centimes,

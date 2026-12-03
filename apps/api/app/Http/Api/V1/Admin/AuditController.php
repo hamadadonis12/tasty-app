@@ -9,6 +9,7 @@ use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Support\SystemText;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -58,7 +59,7 @@ final class AuditController extends Controller
             // this restaurant" needs the restaurant's name.
             'subject_id' => $subjects[$log->subject_type.'#'.$log->subject_id]['id'] ?? null,
             'subject_label' => $subjects[$log->subject_type.'#'.$log->subject_id]['label'] ?? null,
-            'reason' => $log->reason,
+            'reason' => SystemText::render($log->reason),
             'before' => $log->before,
             'after' => $log->after,
             'ip_address' => $log->ip_address,

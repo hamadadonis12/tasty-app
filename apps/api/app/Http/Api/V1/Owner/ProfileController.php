@@ -82,7 +82,7 @@ final class ProfileController extends Controller
                 ->where('city_id', $model->getAttribute('city_id'))
                 ->where('active', true)
                 ->value('id') ?? throw DomainException::of(ErrorCode::ValidationFailed, [
-                    'district_id' => [__('Choose a district in the branch’s city.')],
+                    'district_id' => [__("Choose a district in this branch's city.")],
                 ]);
         }
 

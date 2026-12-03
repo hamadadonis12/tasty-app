@@ -8,6 +8,7 @@ use App\Application\Audit\AuditLogger;
 use App\Application\Cities\CityDirectory;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Models\Branch;
 use App\Models\Delivery;
 use App\Models\Dispute;
 use App\Models\Order;
@@ -52,7 +53,8 @@ final class SupportCases
         $delivery = $about['delivery'] ?? null;
         $dispute = $about['dispute'] ?? null;
 
-        $cityId = $order?->branch()->withTrashed()->value('city_id') ?? app(CityDirectory::class)->defaultId();
+        $cityId = ($order === null ? null : Branch::withTrashed()->whereKey($order->branch_id)->value('city_id'))
+            ?? app(CityDirectory::class)->defaultId();
         [$respond, $resolve] = $this->targets($priority);
         $opened = now();
 
@@ -96,7 +98,7 @@ final class SupportCases
         try {
             return $this->open('driver_help', 'driver_stuck', 'urgent', $driverUser, $reason, 'operations', [
                 'delivery' => $delivery,
-                'order' => $delivery->order,
+                'order' => $delivery->order instanceof Order ? $delivery->order : null,
             ]);
         } catch (QueryException $e) {
             if (($e->errorInfo[0] ?? null) === '23505') {

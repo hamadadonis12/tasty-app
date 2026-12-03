@@ -377,7 +377,10 @@ final class DeliveryStateMachine
             $this->loyalty->earnForDelivered($order->fresh());
             // A referred customer's first delivery rewards their referrer
             // (audit G-127), in the same transaction.
-            app(Referrals::class)->orderDelivered($order->fresh());
+            $delivered = $order->fresh();
+            if ($delivered instanceof Order) {
+                app(Referrals::class)->orderDelivered($delivered);
+            }
         }
     }
 

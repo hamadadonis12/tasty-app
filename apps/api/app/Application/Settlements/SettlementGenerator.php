@@ -173,7 +173,7 @@ final class SettlementGenerator
                         'settlement_statement_id' => $statement->getKey(),
                         'delivery_id' => $earning->getAttribute('delivery_id'),
                         'kind' => 'delivery',
-                        'reference' => (string) ($delivery?->order?->reference ?? '—'),
+                        'reference' => (string) ($delivery?->getRelationValue('order')?->getAttribute('reference') ?? '—'),
                         'occurred_at' => $earning->getAttribute('earned_at'),
                         'gross_minor' => $amount,
                         'net_minor' => $amount,

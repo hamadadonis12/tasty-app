@@ -14,6 +14,7 @@ use App\Domain\Shared\Exceptions\DomainException;
 use App\Http\Api\V1\Resources\FinancePresenter;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
+use App\Models\Branch;
 use App\Models\CommissionRule;
 use App\Models\Dispute;
 use App\Models\Order;
@@ -103,7 +104,7 @@ final class FinanceController extends Controller
         ]);
 
         $model = Order::where('public_id', $order)->first();
-        $restaurant = $model === null ? null : Restaurant::withTrashed()->find($model->branch()->withTrashed()->value('restaurant_id'));
+        $restaurant = $model === null ? null : Restaurant::withTrashed()->find(Branch::withTrashed()->whereKey($model->branch_id)->value('restaurant_id'));
         if ($restaurant === null) {
             throw DomainException::of(ErrorCode::NotFound);
         }
@@ -153,7 +154,7 @@ final class FinanceController extends Controller
     {
         $dispute = Dispute::where('public_id', $publicId)->with(['order', 'assignee'])->first();
         $order = $dispute?->getRelationValue('order');
-        $restaurant = $order instanceof Order ? Restaurant::withTrashed()->find($order->branch()->withTrashed()->value('restaurant_id')) : null;
+        $restaurant = $order instanceof Order ? Restaurant::withTrashed()->find(Branch::withTrashed()->whereKey($order->branch_id)->value('restaurant_id')) : null;
 
         if ($dispute === null || $restaurant === null) {
             throw DomainException::of(ErrorCode::NotFound);

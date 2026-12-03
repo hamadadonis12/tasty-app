@@ -88,13 +88,14 @@ final class SupportController extends Controller
         $model = $this->find($case);
         $actor = $request->user();
 
-        match ($validated['action']) {
+        match ((string) $validated['action']) {
             'assign' => $cases->assign($model,
                 isset($validated['team']) ? SupportTeam::where('code', $validated['team'])->first() : $model->getRelationValue('team'),
                 isset($validated['assignee_id']) ? $this->admin($validated['assignee_id']) : null, $actor),
             'acknowledge' => $cases->acknowledge($model, $actor, $validated['note'] ?? null),
             'resolve' => $cases->resolve($model, $actor, (string) $validated['resolution_code'], $validated['note'] ?? null),
             'note' => $cases->note($model, $actor, (string) $validated['note']),
+            default => null,
         };
 
         return $this->show($request, $case);

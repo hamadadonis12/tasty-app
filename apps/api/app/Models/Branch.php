@@ -28,7 +28,7 @@ class Branch extends Model
             // A branch sells in its restaurant's currency and sits in its
             // restaurant's city unless placed elsewhere (audit G-117, G-40).
             if (! $branch->exists) {
-                $restaurant = $branch->restaurant_id === null ? null : Restaurant::withTrashed()->find($branch->restaurant_id);
+                $restaurant = Restaurant::withTrashed()->find($branch->getAttribute('restaurant_id'));
                 $branch->city_id ??= $restaurant?->getAttribute('city_id') ?? app(CityDirectory::class)->defaultId();
                 if (! $branch->isDirty('currency') && $restaurant !== null) {
                     $branch->currency = (string) ($restaurant->getAttribute('currency') ?? 'CDF');

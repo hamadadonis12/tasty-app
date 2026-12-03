@@ -37,7 +37,7 @@ final class CartValidator
     public function __construct(private readonly ServiceabilityService $serviceability) {}
 
     /**
-     * @param  array<int, array{item_id: string, quantity: int, modifier_ids?: array<int, string>, notes?: ?string}>  $lines
+     * @param  array<int, array<string, mixed>>  $lines  each {item_id, quantity, modifier_ids?, notes?} or {combo_id, quantity, notes?}
      * @return array{
      *     branch: Branch,
      *     currency: string,

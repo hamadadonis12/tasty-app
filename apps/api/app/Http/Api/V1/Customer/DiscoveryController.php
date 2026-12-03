@@ -164,7 +164,7 @@ final class DiscoveryController extends Controller
         return [
             'h3_cell' => $cell,
             'city' => CataloguePresenter::city($city),
-            'restaurants' => $results->map(fn (array $row): array => CataloguePresenter::storefront($row['branch']->restaurant, $row['branch']) + [
+            'restaurants' => $results->map(fn (array $row): array => CataloguePresenter::storefront($this->restaurantOf($row['branch']), $row['branch']) + [
                 'id' => $row['branch']->restaurant->public_id,
                 'branch_id' => $row['branch']->public_id,
                 'name' => $row['branch']->restaurant->name,
@@ -270,7 +270,7 @@ final class DiscoveryController extends Controller
                         $setting = $item->branchSettings->firstWhere('branch_id', $model->id);
                         $item->setRelation('category', $c);
 
-                        return CataloguePresenter::itemDetails($item, $model) + [
+                        return ($item instanceof MenuItem ? CataloguePresenter::itemDetails($item, $model) : []) + [
                             'id' => $item->public_id,
                             'name' => $item->name,
                             // The handle the app hangs bundled artwork on. A
@@ -284,7 +284,7 @@ final class DiscoveryController extends Controller
                             // Not served at this hour counts as unavailable
                             // (audit G-125); serving_times says when it is.
                             'available' => ($setting === null ? true : $setting->isOrderable())
-                                && app(MenuSchedule::class)->isServedNow($item, $model),
+                                && (! $item instanceof MenuItem || app(MenuSchedule::class)->isServedNow($item, $model)),
                             'availability' => ($setting?->availability ?? Availability::Available)->value,
                             'out_of_stock_until' => $setting?->out_of_stock_until?->toIso8601String(),
                             'modifier_groups' => $item->modifierGroups->map(fn ($g): array => [
@@ -303,6 +303,13 @@ final class DiscoveryController extends Controller
                     })->values()->all(),
             ])->values()->all(),
         ];
+    }
+
+    private function restaurantOf(Branch $branch): Restaurant
+    {
+        $restaurant = $branch->getRelationValue('restaurant');
+
+        return $restaurant instanceof Restaurant ? $restaurant : Restaurant::withTrashed()->findOrFail($branch->restaurant_id);
     }
 
     /**

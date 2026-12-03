@@ -11,6 +11,7 @@ use App\Domain\Orders\OrderStatus;
 use App\Domain\Payments\PaymentStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Models\Branch;
 use App\Models\Dispute;
 use App\Models\DisputeEvent;
 use App\Models\Order;
@@ -183,7 +184,7 @@ final class Disputes
      */
     private function settle(Dispute $dispute, Order $order, string $resolution, int $amount, User $actor, ?string $note): void
     {
-        $restaurantId = (int) $order->branch()->withTrashed()->value('restaurant_id');
+        $restaurantId = (int) Branch::withTrashed()->whereKey($order->branch_id)->value('restaurant_id');
 
         SettlementAdjustment::create([
             'party_type' => 'restaurant',

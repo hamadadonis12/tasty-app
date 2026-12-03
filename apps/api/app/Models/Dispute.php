@@ -18,7 +18,7 @@ class Dispute extends Model
 
     protected static function booted(): void
     {
-        static::creating(fn (self $m) => $m->public_id ??= (string) Str::uuid());
+        static::creating(fn (self $m) => $m->setAttribute('public_id', $m->getAttribute('public_id') ?? (string) Str::uuid()));
     }
 
     protected function casts(): array

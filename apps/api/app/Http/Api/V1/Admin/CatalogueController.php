@@ -57,7 +57,8 @@ final class CatalogueController extends Controller
 
         $entry = $model::query()->create([
             'code' => $code, 'name_en' => $validated['name_en'], 'name_fr' => $validated['name_fr'],
-            'position' => $validated['position'] ?? 0, 'active' => true,
+            // New entries go to the end of the list unless placed.
+            'position' => $validated['position'] ?? ((int) $model::query()->max('position') + 1), 'active' => true,
         ]);
         app(AuditLogger::class)->record("catalogue.{$list}_created", $entry, $request->user(), null, null, ['code' => $code]);
 

@@ -16,6 +16,7 @@ use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Delivery;
 use App\Models\Driver;
+use App\Support\SystemText;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -86,7 +87,7 @@ final class DriverDeliveryController extends Controller
             'outcome' => $ended->getAttribute('stage') instanceof DeliveryStage
                 ? $ended->getAttribute('stage')->value
                 : (string) $ended->getAttribute('stage'),
-            'reason' => $ended->getAttribute('cancellation_reason'),
+            'reason' => SystemText::render($ended->getAttribute('cancellation_reason')),
             'order_reference' => $ended->order?->getAttribute('reference'),
             // Collected and not handed over: the app tells the driver what to
             // do with the food.

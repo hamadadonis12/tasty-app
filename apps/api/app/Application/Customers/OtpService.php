@@ -250,7 +250,8 @@ final class OtpService
         if ($outcome['locked'] ?? false) {
             $this->audit->record(
                 action: 'customer.otp.locked',
-                reason: 'Too many incorrect codes for '.$phone->masked(),
+                reason: 'otp_locked_too_many_attempts',
+                after: ['phone' => $phone->masked()],
             );
 
             throw DomainException::of(

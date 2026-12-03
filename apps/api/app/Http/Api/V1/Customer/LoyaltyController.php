@@ -57,18 +57,26 @@ final class LoyaltyController extends Controller
             ->orderByDesc('id')
             ->paginate((int) $request->integer('per_page', 20));
 
-        $entries->setCollection($entries->getCollection()->map(fn (LoyaltyEntry $entry): array => [
+        $entries->setCollection($entries->getCollection()->map(fn (LoyaltyEntry $entry): array => $this->entry($entry)));
+
+        return ApiResponse::data($entries);
+    }
+
+    /** @return array<string, mixed> */
+    private function entry(LoyaltyEntry $entry): array
+    {
+        $reference = $entry->getRelationValue('order')?->getAttribute('reference');
+
+        return [
             'id' => $entry->public_id,
             'reason' => $entry->reason,
             'points' => $entry->points,
             // The administrator's own note when there is one; otherwise
             // the reason, worded now in the reader's language (NF-054).
-            'note' => $entry->note ?? $this->describe((string) $entry->reason, $entry->order?->reference),
-            'order_reference' => $entry->order?->reference,
+            'note' => $entry->note ?? $this->describe((string) $entry->reason, $reference === null ? null : (string) $reference),
+            'order_reference' => $reference,
             'occurred_at' => $entry->occurred_at->toIso8601String(),
-        ]));
-
-        return ApiResponse::data($entries);
+        ];
     }
 
     private function describe(string $reason, ?string $reference): ?string

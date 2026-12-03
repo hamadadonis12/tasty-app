@@ -39,7 +39,7 @@ final class EngagementController extends Controller
 
         return ApiResponse::data([
             'rateable' => $rating === null && $model->status->value === 'delivered'
-                && ($model->delivered_at === null || $model->delivered_at->gte(now()->subDays(OrderRatings::WINDOW_DAYS))),
+                && $this->withinWindow($model->getAttribute('delivered_at')),
             'rating' => $rating === null ? null : $this->rating($rating),
         ]);
     }
@@ -144,6 +144,11 @@ final class EngagementController extends Controller
     }
 
     // --- Helpers --------------------------------------------------------------
+
+    private function withinWindow(mixed $deliveredAt): bool
+    {
+        return ! $deliveredAt instanceof \DateTimeInterface || $deliveredAt >= now()->subDays(OrderRatings::WINDOW_DAYS);
+    }
 
     private function ownOrder(Request $request, string $publicId): Order
     {

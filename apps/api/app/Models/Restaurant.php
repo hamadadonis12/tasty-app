@@ -30,7 +30,7 @@ class Restaurant extends Model
             if ($r->city_id === null) {
                 $city = app(CityDirectory::class)->default();
                 $r->city_id = $city->getKey();
-                $r->currency ??= (string) $city->getAttribute('currency');
+                $r->setAttribute('currency', $r->getAttribute('currency') ?? (string) $city->getAttribute('currency'));
             }
         });
     }

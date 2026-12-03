@@ -55,12 +55,6 @@ parameters:
 			path: app/Application/Customers/CartValidator.php
 
 		-
-			message: '#^Offset ''quantity'' on array\{item_id\: string, quantity\: int, modifier_ids\?\: array\<int, string\>, notes\?\: string\|null\} on left side of \?\? always exists and is not nullable\.$#'
-			identifier: nullCoalesce.offset
-			count: 1
-			path: app/Application/Customers/CartValidator.php
-
-		-
 			message: '#^Strict comparison using \=\=\= between string and App\\Domain\\Menus\\Availability\:\:Hidden will always evaluate to false\.$#'
 			identifier: identical.alwaysFalse
 			count: 1
@@ -425,18 +419,6 @@ parameters:
 			identifier: deadCode.unreachable
 			count: 1
 			path: app/Application/Drivers/DriverDocuments.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$currency\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Application/Earnings/EarningsLedger.php
-
-		-
-			message: '#^Using nullsafe property access "\?\-\>currency" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
-			identifier: nullsafe.neverNull
-			count: 1
-			path: app/Application/Earnings/EarningsLedger.php
 
 		-
 			message: '#^Call to function in_array\(\) with arguments string, array\{App\\Domain\\Deliveries\\DeliveryStage\:\:Arrived, App\\Domain\\Deliveries\\DeliveryStage\:\:Handover\} and true will always evaluate to false\.$#'
@@ -1219,26 +1201,8 @@ parameters:
 			path: app/Http/Api/V1/Customer/HandoverCodeController.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$reference\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Api/V1/Customer/LoyaltyController.php
-
-		-
 			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
 			identifier: method.nonObject
-			count: 1
-			path: app/Http/Api/V1/Customer/LoyaltyController.php
-
-		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\LoyaltyEntry\>\:\:map\(\) contains unresolvable type\.$#'
-			identifier: argument.unresolvableType
-			count: 1
-			path: app/Http/Api/V1/Customer/LoyaltyController.php
-
-		-
-			message: '#^Parameter \#1 \$collection of method Illuminate\\Pagination\\AbstractPaginator\<int,App\\Models\\LoyaltyEntry\>\:\:setCollection\(\) contains unresolvable type\.$#'
-			identifier: argument.unresolvableType
 			count: 1
 			path: app/Http/Api/V1/Customer/LoyaltyController.php
 

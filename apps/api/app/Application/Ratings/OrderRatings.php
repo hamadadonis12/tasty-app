@@ -10,6 +10,7 @@ use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\Delivery;
 use App\Models\Driver;
@@ -49,7 +50,8 @@ final class OrderRatings
             throw DomainException::of(ErrorCode::RatingNotAllowed, ['reason' => 'not_delivered']);
         }
 
-        if ($order->delivered_at !== null && $order->delivered_at->lt(now()->subDays(self::WINDOW_DAYS))) {
+        $deliveredAt = $order->getAttribute('delivered_at');
+        if ($deliveredAt instanceof \DateTimeInterface && $deliveredAt < now()->subDays(self::WINDOW_DAYS)) {
             throw DomainException::of(ErrorCode::RatingNotAllowed, ['reason' => 'too_late'],
                 __('Orders can be rated for :days days after delivery.', ['days' => self::WINDOW_DAYS]));
         }
@@ -68,7 +70,7 @@ final class OrderRatings
 
         try {
             $rating = DB::transaction(function () use ($order, $customer, $driverId, $restaurantScore, $driverScore, $comment): OrderRating {
-                $branch = $order->branch;
+                $branch = Branch::withTrashed()->findOrFail($order->branch_id);
 
                 $rating = OrderRating::create([
                     'order_id' => $order->id,

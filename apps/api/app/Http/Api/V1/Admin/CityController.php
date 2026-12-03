@@ -21,6 +21,7 @@ use App\Models\District;
 use App\Models\Driver;
 use App\Models\ExchangeRate;
 use App\Models\Restaurant;
+use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -171,7 +172,7 @@ final class CityController extends Controller
             foreach (Currency::cases() as $to) {
                 if ($from !== $to) {
                     $rate = $rates->rateFor($from, $to);
-                    $current[] = ['base_currency' => $from->value, 'quote_currency' => $to->value, 'rate' => $rate === null ? null : (string) $rate->toScale(8)];
+                    $current[] = ['base_currency' => $from->value, 'quote_currency' => $to->value, 'rate' => $rate === null ? null : (string) $rate->toScale(8, RoundingMode::HalfUp)];
                 }
             }
         }

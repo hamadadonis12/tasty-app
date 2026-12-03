@@ -61,7 +61,7 @@ final class ExchangeRates
 
         return $latest->getAttribute('base_currency') === $from->value
             ? $rate
-            : BigDecimal::one()->dividedBy($rate, 12, RoundingMode::HALF_UP);
+            : BigDecimal::one()->dividedBy($rate, 12, RoundingMode::HalfUp);
     }
 
     /**
@@ -85,7 +85,7 @@ final class ExchangeRates
             ]);
         }
 
-        $converted = BigDecimal::of($money->minor)->multipliedBy($rate)->toScale(0, RoundingMode::HALF_UP);
+        $converted = BigDecimal::of($money->minor)->multipliedBy($rate)->toScale(0, RoundingMode::HalfUp);
 
         return Money::of($converted->toInt(), $to);
     }

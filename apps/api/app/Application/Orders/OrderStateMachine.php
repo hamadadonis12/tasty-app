@@ -124,7 +124,7 @@ final class OrderStateMachine
             $delivery->forceFill([
                 'stage' => DeliveryStage::Cancelled,
                 'cancelled_at' => now(),
-                'cancellation_reason' => $reason ?? 'Order cancelled',
+                'cancellation_reason' => $reason ?? 'order_cancelled',
             ])->save();
 
             DeliveryEvent::create([
@@ -133,7 +133,8 @@ final class OrderStateMachine
                 'to_stage' => DeliveryStage::Cancelled->value,
                 'actor_type' => $actor === null ? 'system' : 'user',
                 'actor_id' => $actor?->id,
-                'reason' => 'Order cancelled'.($reason ? ': '.$reason : ''),
+                // A code; the order's own history carries its reason (NF-054).
+                'reason' => 'order_cancelled',
                 'occurred_at' => now(),
             ]);
 

@@ -216,7 +216,9 @@ final class OrderController extends Controller
             $model,
             OrderStatus::Cancelled,
             $request->user(),
-            trim((string) ($validated['reason'] ?? '')) ?: 'Cancelled by the customer',
+            // The customer's own words if they gave any, otherwise a code
+            // (audit NF-054).
+            trim((string) ($validated['reason'] ?? '')) ?: 'cancelled_by_customer',
             CancellationReason::CustomerCancelled,
         );
 

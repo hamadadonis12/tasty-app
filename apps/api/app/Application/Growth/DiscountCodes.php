@@ -136,7 +136,7 @@ final class DiscountCodes
             'customer_id' => $customer->id,
             'order_id' => $order->id,
             'amount_minor' => $amount,
-            'currency' => $order->currency,
+            'currency' => (string) $order->getAttribute('currency'),
             'status' => 'applied',
         ]);
     }

@@ -100,7 +100,9 @@ final class SimplePdf
         $objects[2] = '<< /Type /Pages /Kids ['.implode(' ', $kids).'] /Count '.count($kids).' >>';
         ksort($objects);
 
-        $out = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";
+        // The binary-marker comment PDF readers expect, built from bytes
+        // rather than written as a literal.
+        $out = "%PDF-1.4\n%".implode('', array_map('chr', [0xE2, 0xE3, 0xCF, 0xD3]))."\n";
         $offsets = [];
         foreach ($objects as $id => $body) {
             $offsets[$id] = strlen($out);
