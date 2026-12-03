@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:tastylife_push/tastylife_push.dart';
 
 import 'app/app_config.dart';
+import 'app/app_version.dart';
 import 'app/driver_app.dart';
 import 'app/locale_controller.dart';
 import 'data/api_client.dart';
@@ -42,13 +46,44 @@ void main() {
     onSessionEnded: () => session.handleSessionEnded(),
   );
 
+  // The phone's record with the API: sent with every sign-up and sign-in,
+  // push token registered once signed in (tastylife_push).
+  final devices = DeviceRegistrar(
+    app: 'driver',
+    installId: tokenStore.installId,
+    appVersion: appVersion,
+    register: (body) async => (await client.post('/devices', body: body)).isSuccess,
+    unregister: (installId) async => client.delete('/devices', body: {'install_id': installId}),
+  );
+
   session = DriverSession(
-    repository: ApiDriverRepository(client: client, tokenStore: tokenStore),
+    repository: ApiDriverRepository(client: client, tokenStore: tokenStore, devices: devices),
     locationService: GeolocatorLocationService(config: config),
     config: config,
     // Actions tapped with no signal survive the app closing (audit DA-17).
     pendingActionStore: SecurePendingActionStore(),
   );
+
+  // Signed in (including a session restored at launch): register for push.
+  // Signed out some other way: stop, without calling an API that would refuse.
+  session.addListener(() {
+    switch (session.authState) {
+      case AuthState.signedIn:
+        unawaited(devices.activate());
+      case AuthState.signedOut || AuthState.sessionExpired:
+        unawaited(devices.forget());
+      case AuthState.unknown:
+        break;
+    }
+  });
+
+  // A push while the app is open (a new offer, a cancelled delivery): ask
+  // the server now rather than at the next poll. The dashboard's own offer
+  // alert then sounds. With the app closed, the phone shows the push itself.
+  void refreshNow() => unawaited(session.refreshFromPush());
+
+  devices.notices.listen((_) => refreshNow());
+  devices.opened.listen((_) => refreshNow());
 
   runApp(DriverApp(session: session, config: config, locale: locale));
 }

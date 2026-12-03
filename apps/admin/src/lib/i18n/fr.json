@@ -516,5 +516,15 @@
   "audit.auth.invitation.sent": "Invitation envoyée",
   "audit.auth.password.reset": "Mot de passe réinitialisé",
   "delivery.needsHelp": "Livreur demande de l’aide",
-  "delivery.helpAsked": "Demandé {when}"
+  "delivery.helpAsked": "Demandé {when}",
+  "drivers.phones": "Téléphones",
+  "drivers.phones_none": "Aucun téléphone enregistré. La prochaine connexion du livreur l'enregistrera.",
+  "drivers.phone_push_on": "Notifications actives",
+  "drivers.phone_push_off": "Pas de notifications",
+  "drivers.phone_signed_up_on": "Téléphone d'inscription",
+  "drivers.phone_last_seen": "Vu pour la dernière fois",
+  "drivers.platform.ios": "iPhone",
+  "drivers.platform.android": "Android",
+  "drivers.platform.huawei": "Huawei",
+  "drivers.platform.web": "Web"
 }

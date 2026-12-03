@@ -33,6 +33,10 @@ if ! [[ "$tag" =~ ^[A-Za-z0-9._-]{1,64}$ ]]; then
 fi
 compose=(docker compose -f deploy/compose.yml --env-file deploy/.env)
 
+# Provider key files (Firebase service account) live here, outside git, and are
+# mounted read-only into the push service.
+mkdir -p deploy/secrets && chmod 700 deploy/secrets
+
 # The admin console should only open from known addresses (audit NF-140).
 if ! grep -qE '^ADMIN_ALLOWED_IPS=.+' deploy/.env; then
     echo "WARNING: ADMIN_ALLOWED_IPS is not set in deploy/.env - the admin console is open to the whole internet."

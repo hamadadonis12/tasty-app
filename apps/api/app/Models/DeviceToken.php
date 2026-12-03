@@ -15,13 +15,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 final class DeviceToken extends Model
 {
-    protected $fillable = ['user_id', 'token', 'platform', 'app', 'locale', 'last_seen_at'];
+    protected $fillable = [
+        'user_id', 'token', 'platform', 'app', 'locale', 'last_seen_at',
+        'install_id', 'push_service', 'model', 'os_version', 'app_version', 'registered_at_signup',
+    ];
 
     protected $hidden = ['token'];
 
     protected function casts(): array
     {
-        return ['last_seen_at' => 'datetime'];
+        return ['last_seen_at' => 'datetime', 'registered_at_signup' => 'boolean'];
     }
 
     public function user(): BelongsTo

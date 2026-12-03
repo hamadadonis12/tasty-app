@@ -1,4 +1,9 @@
+import 'dart:async';
+
+import 'package:tastylife_push/tastylife_push.dart';
+
 import '../../api/api_client.dart';
+import '../../api/app_version.dart';
 import '../../api/app_config.dart';
 import '../../data/api_customer_repositories.dart';
 import '../../data/token_store.dart';
@@ -20,6 +25,7 @@ class CustomerServices {
     required this.config,
     required this.session,
     this.client,
+    this.devices,
   });
 
   /// The real thing: secure storage, HTTP, the device's GPS.
@@ -38,8 +44,18 @@ class CustomerServices {
       onAccountSuspended: () => session.markSuspended(),
     );
 
+    // The phone's record with the API: sent with every sign-up and
+    // sign-in, push token registered once signed in (tastylife_push).
+    final devices = DeviceRegistrar(
+      app: 'customer',
+      installId: tokens.installId,
+      appVersion: appVersion,
+      register: (body) async => (await client.post('/devices', body: body)).isSuccess,
+      unregister: (installId) async => client.delete('/devices', body: {'install_id': installId}),
+    );
+
     session = CustomerSession(
-      auth: ApiAuthRepository(client: client, tokens: tokens),
+      auth: ApiAuthRepository(client: client, tokens: tokens, devices: devices),
       discovery: ApiDiscoveryRepository(client: client),
       ordering: ApiOrderingRepository(client: client),
       loyalty: ApiLoyaltyRepository(client: client),
@@ -48,12 +64,26 @@ class CustomerServices {
       memory: PreferencesLocalStore(),
     );
 
-    return CustomerServices(config: config, session: session, client: client);
+    // Signed in (including a session restored at launch): register for push.
+    // Signed out some other way (expired, suspended): stop, without calling
+    // an API that would refuse.
+    session.addListener(() {
+      if (session.isAuthenticated) {
+        unawaited(devices.activate());
+      } else if (!session.isStarting) {
+        unawaited(devices.forget());
+      }
+    });
+
+    return CustomerServices(config: config, session: session, client: client, devices: devices);
   }
 
   final AppConfig config;
   final CustomerSession session;
   final ApiClient? client;
+
+  /// This phone and its push notifications; null in tests.
+  final DeviceRegistrar? devices;
 
   /// What can be ordered from, where the customer is.
   ///

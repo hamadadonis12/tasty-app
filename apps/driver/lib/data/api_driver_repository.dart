@@ -1,3 +1,5 @@
+import 'package:tastylife_push/tastylife_push.dart';
+
 import '../core/api_error.dart';
 import '../core/result.dart';
 import '../domain/models/delivery_models.dart';
@@ -13,12 +15,27 @@ import '../app/locale_controller.dart';
 /// "what the driver is probably doing" and no method that invents a stage:
 /// each call asks the server and returns what it said.
 class ApiDriverRepository implements DriverRepository {
-  ApiDriverRepository({required ApiClient client, required TokenStore tokenStore})
+  ApiDriverRepository({required ApiClient client, required TokenStore tokenStore, DeviceRegistrar? devices})
     : _client = client,
-      _tokenStore = tokenStore;
+      _tokenStore = tokenStore,
+      _devices = devices;
 
   final ApiClient _client;
   final TokenStore _tokenStore;
+
+  /// Records this phone with every sign-up and sign-in (system, model,
+  /// versions, push token) and lets go of it at sign-out. Optional so tests
+  /// can leave it out.
+  final DeviceRegistrar? _devices;
+
+  /// The phone this sign-in comes from; left out if it cannot be read.
+  Future<Map<String, dynamic>?> _deviceBlock() async {
+    try {
+      return await _devices?.deviceBlock();
+    } catch (_) {
+      return null;
+    }
+  }
 
   @override
   Future<Result<DriverProfile>> login({
@@ -26,6 +43,7 @@ class ApiDriverRepository implements DriverRepository {
     required String password,
     required String deviceName,
   }) async {
+    final device = await _deviceBlock();
     final result = await _client.post(
       '/auth/login',
       body: {
@@ -34,6 +52,7 @@ class ApiDriverRepository implements DriverRepository {
         // Sending this is what makes the backend issue a bearer token rather
         // than a browser session, which a phone cannot hold.
         'device_name': deviceName,
+        'device': ?device,
       },
     );
 
@@ -64,9 +83,11 @@ class ApiDriverRepository implements DriverRepository {
 
   @override
   Future<Result<DriverProfile>> answerTwoFactor({required String challenge, required String code}) async {
+    // The phone is recorded when the token is issued, at this second step.
+    final device = await _deviceBlock();
     final result = await _client.post(
       '/auth/login/two-factor',
-      body: {'challenge': challenge, 'code': code},
+      body: {'challenge': challenge, 'code': code, 'device': ?device},
     );
 
     final failure = result.failureOrNull;
@@ -108,6 +129,9 @@ class ApiDriverRepository implements DriverRepository {
 
   @override
   Future<Result<void>> logout() async {
+    // While the token still works: this phone stops receiving the driver's
+    // notifications (offers, cancellations).
+    await _devices?.deactivate();
     final result = await _client.post('/auth/logout');
 
     /*
@@ -280,9 +304,16 @@ class ApiDriverRepository implements DriverRepository {
     required String code,
     required String applicationId,
   }) async {
+    final device = await _deviceBlock();
     final result = await _client.post(
       '/driver/signup/verify',
-      body: {'phone': phone, 'code': code, 'device_name': 'tastylife-driver', 'application_id': applicationId},
+      body: {
+        'phone': phone,
+        'code': code,
+        'device_name': 'tastylife-driver',
+        'application_id': applicationId,
+        'device': ?device,
+      },
     );
 
     final failure = result.failureOrNull;

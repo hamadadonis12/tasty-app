@@ -1,0 +1,241 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Infrastructure\Kafka;
+
+use FFI;
+use FFI\CData;
+use Throwable;
+
+/**
+ * librdkafka, the standard Kafka client library, bound by FFI.
+ *
+ * The same approach the API takes for H3: no PHP extension to compile, only
+ * the system library (Debian package librdkafka1) and ffi.enable. Only the
+ * calls the producer and consumer use are declared. Delivery reports are
+ * read from the event queue rather than through a callback, so no PHP code
+ * runs inside the library.
+ *
+ * An instance forwards each call to the library; the signatures below are
+ * what it accepts.
+ *
+ * @method string rd_kafka_err2str(int $err)
+ * @method int rd_kafka_last_error()
+ * @method CData rd_kafka_conf_new()
+ * @method int rd_kafka_conf_set(CData $conf, string $name, string $value, CData $errstr, int $size)
+ * @method void rd_kafka_conf_set_events(CData $conf, int $events)
+ * @method void rd_kafka_conf_destroy(CData $conf)
+ * @method CData|null rd_kafka_new(int $type, CData $conf, CData $errstr, int $size)
+ * @method void rd_kafka_destroy(CData $rk)
+ * @method CData|null rd_kafka_topic_new(CData $rk, string $topic, null $conf)
+ * @method void rd_kafka_topic_destroy(CData $rkt)
+ * @method int rd_kafka_produce(CData $rkt, int $partition, int $flags, string $payload, int $len, string $key, int $keylen, null $opaque)
+ * @method int rd_kafka_flush(CData $rk, int $timeoutMs)
+ * @method CData rd_kafka_queue_get_main(CData $rk)
+ * @method void rd_kafka_queue_destroy(CData $queue)
+ * @method CData|null rd_kafka_queue_poll(CData $queue, int $timeoutMs)
+ * @method int rd_kafka_event_type(CData $event)
+ * @method CData|null rd_kafka_event_message_next(CData $event)
+ * @method string rd_kafka_event_error_string(CData $event)
+ * @method int rd_kafka_event_error_is_fatal(CData $event)
+ * @method void rd_kafka_event_destroy(CData $event)
+ * @method int rd_kafka_poll_set_consumer(CData $rk)
+ * @method CData rd_kafka_topic_partition_list_new(int $size)
+ * @method mixed rd_kafka_topic_partition_list_add(CData $list, string $topic, int $partition)
+ * @method void rd_kafka_topic_partition_list_destroy(CData $list)
+ * @method int rd_kafka_subscribe(CData $rk, CData $topics)
+ * @method CData|null rd_kafka_consumer_poll(CData $rk, int $timeoutMs)
+ * @method int rd_kafka_commit_message(CData $rk, CData $message, int $async)
+ * @method int rd_kafka_consumer_close(CData $rk)
+ * @method void rd_kafka_message_destroy(CData $message)
+ */
+final class Librdkafka
+{
+    public const PRODUCER = 0;
+
+    public const CONSUMER = 1;
+
+    public const PARTITION_UNASSIGNED = -1;
+
+    public const MSG_F_COPY = 0x2;
+
+    public const EVENT_DR = 0x1;
+
+    public const EVENT_ERROR = 0x8;
+
+    public const ERR_QUEUE_FULL = -184;
+
+    public const ERR_PARTITION_EOF = -191;
+
+    public const ERR_TIMED_OUT = -185;
+
+    private const HEADER = <<<'C'
+        typedef struct rd_kafka_s rd_kafka_t;
+        typedef struct rd_kafka_conf_s rd_kafka_conf_t;
+        typedef struct rd_kafka_topic_s rd_kafka_topic_t;
+        typedef struct rd_kafka_topic_conf_s rd_kafka_topic_conf_t;
+        typedef struct rd_kafka_queue_s rd_kafka_queue_t;
+        typedef struct rd_kafka_op_s rd_kafka_event_t;
+        typedef struct rd_kafka_topic_partition_list_s rd_kafka_topic_partition_list_t;
+
+        typedef struct rd_kafka_message_s {
+            int err;
+            rd_kafka_topic_t *rkt;
+            int32_t partition;
+            void *payload;
+            size_t len;
+            void *key;
+            size_t key_len;
+            int64_t offset;
+            void *_private;
+        } rd_kafka_message_t;
+
+        const char *rd_kafka_version_str(void);
+        const char *rd_kafka_err2str(int err);
+        int rd_kafka_last_error(void);
+
+        rd_kafka_conf_t *rd_kafka_conf_new(void);
+        int rd_kafka_conf_set(rd_kafka_conf_t *conf, const char *name, const char *value, char *errstr, size_t errstr_size);
+        void rd_kafka_conf_set_events(rd_kafka_conf_t *conf, int events);
+        void rd_kafka_conf_destroy(rd_kafka_conf_t *conf);
+
+        rd_kafka_t *rd_kafka_new(int type, rd_kafka_conf_t *conf, char *errstr, size_t errstr_size);
+        void rd_kafka_destroy(rd_kafka_t *rk);
+
+        rd_kafka_topic_t *rd_kafka_topic_new(rd_kafka_t *rk, const char *topic, rd_kafka_topic_conf_t *conf);
+        void rd_kafka_topic_destroy(rd_kafka_topic_t *rkt);
+        int rd_kafka_produce(rd_kafka_topic_t *rkt, int32_t partition, int msgflags, const char *payload, size_t len, const char *key, size_t keylen, void *msg_opaque);
+        int rd_kafka_flush(rd_kafka_t *rk, int timeout_ms);
+        int rd_kafka_outq_len(rd_kafka_t *rk);
+
+        rd_kafka_queue_t *rd_kafka_queue_get_main(rd_kafka_t *rk);
+        void rd_kafka_queue_destroy(rd_kafka_queue_t *rkqu);
+        rd_kafka_event_t *rd_kafka_queue_poll(rd_kafka_queue_t *rkqu, int timeout_ms);
+        int rd_kafka_event_type(const rd_kafka_event_t *rkev);
+        const rd_kafka_message_t *rd_kafka_event_message_next(rd_kafka_event_t *rkev);
+        int rd_kafka_event_error(rd_kafka_event_t *rkev);
+        const char *rd_kafka_event_error_string(rd_kafka_event_t *rkev);
+        int rd_kafka_event_error_is_fatal(rd_kafka_event_t *rkev);
+        void rd_kafka_event_destroy(rd_kafka_event_t *rkev);
+
+        int rd_kafka_poll_set_consumer(rd_kafka_t *rk);
+        rd_kafka_topic_partition_list_t *rd_kafka_topic_partition_list_new(int size);
+        void *rd_kafka_topic_partition_list_add(rd_kafka_topic_partition_list_t *rktparlist, const char *topic, int32_t partition);
+        void rd_kafka_topic_partition_list_destroy(rd_kafka_topic_partition_list_t *rkparlist);
+        int rd_kafka_subscribe(rd_kafka_t *rk, const rd_kafka_topic_partition_list_t *topics);
+        rd_kafka_message_t *rd_kafka_consumer_poll(rd_kafka_t *rk, int timeout_ms);
+        int rd_kafka_commit_message(rd_kafka_t *rk, const rd_kafka_message_t *rkmessage, int async);
+        int rd_kafka_consumer_close(rd_kafka_t *rk);
+        void rd_kafka_message_destroy(rd_kafka_message_t *rkmessage);
+        C;
+
+    /** @var array<string, self> */
+    private static array $loaded = [];
+
+    private function __construct(private readonly FFI $ffi) {}
+
+    /**
+     * @param  list<mixed>  $arguments
+     */
+    public function __call(string $name, array $arguments): mixed
+    {
+        return $this->ffi->{$name}(...$arguments);
+    }
+
+    /** A zeroed buffer for the library to write an error message into. */
+    public function buffer(int $size = 512): CData
+    {
+        return $this->ffi->new("char[{$size}]");
+    }
+
+    /**
+     * The parts of a message (rd_kafka_message_t) the client reads.
+     *
+     * @return array{err: int, key: string, value: string}
+     */
+    public static function read(CData $message): array
+    {
+        $m = self::shape($message);
+
+        return [
+            'err' => $m->err,
+            'key' => $m->key !== null && $m->key_len > 0 ? FFI::string($m->key, $m->key_len) : '',
+            'value' => $m->payload !== null && $m->len > 0 ? FFI::string($m->payload, $m->len) : '',
+        ];
+    }
+
+    /**
+     * @throws KafkaException when the library or FFI is missing
+     */
+    /**
+     * Lets the type checker see the struct's fields; CData has none declared.
+     *
+     * @return object{err: int, key: CData|null, key_len: int, payload: CData|null, len: int}
+     */
+    private static function shape(object $message): object
+    {
+        /** @var object{err: int, key: CData|null, key_len: int, payload: CData|null, len: int} $message */
+        return $message;
+    }
+
+    public static function load(?string $path = null): self
+    {
+        $path ??= (string) config('services.kafka.library', 'librdkafka.so.1');
+
+        if (! isset(self::$loaded[$path])) {
+            if (! extension_loaded('ffi')) {
+                throw new KafkaException('The PHP FFI extension is not loaded.');
+            }
+
+            try {
+                self::$loaded[$path] = new self(FFI::cdef(self::HEADER, $path));
+            } catch (Throwable $e) {
+                throw new KafkaException("librdkafka could not be loaded from {$path}: {$e->getMessage()}", previous: $e);
+            }
+        }
+
+        return self::$loaded[$path];
+    }
+
+    /**
+     * A configuration object with the given settings applied.
+     *
+     * @param  array<string, string>  $settings
+     */
+    public static function conf(self $lib, array $settings): CData
+    {
+        $conf = $lib->rd_kafka_conf_new();
+        $error = $lib->buffer();
+
+        foreach ($settings as $name => $value) {
+            if ($lib->rd_kafka_conf_set($conf, $name, $value, $error, 512) !== 0) {
+                $lib->rd_kafka_conf_destroy($conf);
+
+                throw new KafkaException("Kafka setting {$name} refused: ".FFI::string($error));
+            }
+        }
+
+        return $conf;
+    }
+
+    /** Creates a client; the configuration then belongs to it. */
+    public static function client(self $lib, int $type, CData $conf): CData
+    {
+        $error = $lib->buffer();
+        $client = $lib->rd_kafka_new($type, $conf, $error, 512);
+
+        if ($client === null) {
+            $lib->rd_kafka_conf_destroy($conf);
+
+            throw new KafkaException('Kafka client could not be created: '.FFI::string($error));
+        }
+
+        return $client;
+    }
+
+    public static function error(self $lib, int $code): string
+    {
+        return (string) $lib->rd_kafka_err2str($code);
+    }
+}

@@ -86,6 +86,37 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
         </Card>
       </div>
 
+      <Card title={t("drivers.phones")}>
+        {(driver.devices ?? []).length === 0 ? (
+          <p className="text-sm text-black/60">{t("drivers.phones_none")}</p>
+        ) : (
+          <ul className="space-y-2 text-sm">
+            {(driver.devices ?? []).map((device, index) => (
+              <li key={`${device.platform}-${device.model ?? ""}-${index}`} className="flex flex-wrap items-center justify-between gap-3">
+                <span>
+                  {t(`drivers.platform.${device.platform}`)}
+                  {device.model && <span className="text-black/65"> · {device.model}</span>}
+                  {device.os_version && <span className="text-black/65"> · {device.os_version}</span>}
+                  {device.app_version && <span className="text-black/65"> · v{device.app_version}</span>}
+                  {device.last_seen_at && (
+                    <span className="text-black/60">
+                      {" "}
+                      · {t("drivers.phone_last_seen")} {ago(device.last_seen_at, locale)}
+                    </span>
+                  )}
+                </span>
+                <span className="flex gap-2">
+                  {device.signed_up_on && <Pill tone="neutral">{t("drivers.phone_signed_up_on")}</Pill>}
+                  <Pill tone={device.push ? "good" : "warn"}>
+                    {device.push ? t("drivers.phone_push_on") : t("drivers.phone_push_off")}
+                  </Pill>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
       {/* The documents come first, so a decision is made after looking at them (audit AP-02). */}
       <Card title={t("kyc.documents")}>
         {/*

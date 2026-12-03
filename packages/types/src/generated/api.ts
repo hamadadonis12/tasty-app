@@ -2223,6 +2223,29 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * DeviceRegistry
+         * @description Every phone a person uses, from sign-up on.
+         *
+         *     Each sign-up and sign-in records the phone's system (iOS, Android, or
+         *     Huawei without Google services), its model and versions, and its push
+         *     token when it has one. One row per install: the app's own random install
+         *     id identifies the phone, because a push token can be missing (no Firebase
+         *     yet) and changes on its own.
+         */
+        DeviceRegistry: {
+            device?: {
+                install_id?: string;
+                /** @enum {string} */
+                platform?: "ios" | "android" | "huawei" | "web";
+                push_token?: string | null;
+                /** @enum {string|null} */
+                push_service?: "fcm" | "hms" | null;
+                model?: string | null;
+                os_version?: string | null;
+                app_version?: string | null;
+            };
+        };
         /** LoyaltyEntry */
         LoyaltyEntry: {
             id: number;
@@ -3204,6 +3227,17 @@ export interface operations {
                     phone: string;
                     code: string;
                     device_name: string;
+                    device?: {
+                        install_id?: string;
+                        /** @enum {string} */
+                        platform?: "ios" | "android" | "huawei" | "web";
+                        push_token?: string | null;
+                        /** @enum {string|null} */
+                        push_service?: "fcm" | "hms" | null;
+                        model?: string | null;
+                        os_version?: string | null;
+                        app_version?: string | null;
+                    };
                 };
             };
         };
@@ -3340,6 +3374,17 @@ export interface operations {
                      *     the same number cannot have it create *their* account (G-168).
                      */
                     registration_id: string;
+                    device?: {
+                        install_id?: string;
+                        /** @enum {string} */
+                        platform?: "ios" | "android" | "huawei" | "web";
+                        push_token?: string | null;
+                        /** @enum {string|null} */
+                        push_service?: "fcm" | "hms" | null;
+                        model?: string | null;
+                        os_version?: string | null;
+                        app_version?: string | null;
+                    };
                 };
             };
         };
@@ -4698,12 +4743,9 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
-                "application/json": {
-                    token: string;
-                    /** @enum {string} */
-                    platform: "ios" | "android" | "web";
+                "application/json": components["schemas"]["DeviceRegistry"] & {
                     /** @enum {string} */
                     app: "customer" | "driver";
                 };
@@ -4747,8 +4789,9 @@ export interface operations {
     };
     "devices.destroy": {
         parameters: {
-            query: {
-                token: string;
+            query?: {
+                install_id?: string | null;
+                token?: string | null;
             };
             header?: never;
             path?: never;
@@ -5054,6 +5097,16 @@ export interface operations {
                                 reason: string | null;
                                 occurred_at: string;
                             }[];
+                            devices: {
+                                platform: unknown;
+                                model: unknown;
+                                os_version: unknown;
+                                app_version: unknown;
+                                push: boolean;
+                                push_service: unknown;
+                                signed_up_on: boolean;
+                                last_seen_at: string | null;
+                            }[];
                             documents: {
                                 id: string;
                                 type: string;
@@ -5246,6 +5299,16 @@ export interface operations {
                                 to: string;
                                 reason: string | null;
                                 occurred_at: string;
+                            }[];
+                            devices: {
+                                platform: unknown;
+                                model: unknown;
+                                os_version: unknown;
+                                app_version: unknown;
+                                push: boolean;
+                                push_service: unknown;
+                                signed_up_on: boolean;
+                                last_seen_at: string | null;
                             }[];
                             documents: {
                                 id: string;
@@ -6836,14 +6899,25 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
-                "application/json": {
+                "application/json": components["schemas"]["DeviceRegistry"] & {
                     phone: string;
                     code: string;
                     device_name: string;
                     /** @description Returned by the first step; ties the code to this application. */
                     application_id: string;
+                    device?: {
+                        install_id?: string;
+                        /** @enum {string} */
+                        platform?: "ios" | "android" | "huawei" | "web";
+                        push_token?: string | null;
+                        /** @enum {string|null} */
+                        push_service?: "fcm" | "hms" | null;
+                        model?: string | null;
+                        os_version?: string | null;
+                        app_version?: string | null;
+                    };
                 };
             };
         };
@@ -7443,6 +7517,17 @@ export interface operations {
                     identifier: string;
                     password: string;
                     device_name?: string | null;
+                    device?: {
+                        install_id?: string;
+                        /** @enum {string} */
+                        platform?: "ios" | "android" | "huawei" | "web";
+                        push_token?: string | null;
+                        /** @enum {string|null} */
+                        push_service?: "fcm" | "hms" | null;
+                        model?: string | null;
+                        os_version?: string | null;
+                        app_version?: string | null;
+                    };
                 };
             };
         };
@@ -7509,6 +7594,17 @@ export interface operations {
                 "application/json": {
                     challenge: string;
                     code: string;
+                    device?: {
+                        install_id?: string;
+                        /** @enum {string} */
+                        platform?: "ios" | "android" | "huawei" | "web";
+                        push_token?: string | null;
+                        /** @enum {string|null} */
+                        push_service?: "fcm" | "hms" | null;
+                        model?: string | null;
+                        os_version?: string | null;
+                        app_version?: string | null;
+                    };
                 };
             };
         };

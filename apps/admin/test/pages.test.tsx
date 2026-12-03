@@ -55,6 +55,18 @@ function driverAnswer(withDocuments: boolean) {
     kyc_history: [
       { from: "rejected", to: "pending", reason: "New licence sent", occurred_at: "2026-12-01T09:00:00+00:00" },
     ],
+    devices: [
+      {
+        platform: "huawei",
+        model: "HUAWEI nova 11",
+        os_version: "Android 12",
+        app_version: "1.0.0",
+        push: true,
+        push_service: "hms",
+        signed_up_on: true,
+        last_seen_at: "2026-12-01T09:00:00+00:00",
+      },
+    ],
     ...(withDocuments
       ? {
           documents: [
@@ -79,6 +91,16 @@ describe("a driver's page (NF-128)", () => {
     assert.match(view.text(), /Driving licence/);
     assert.ok(view.get('a[href="/documents/d-1/doc-1"]'));
     assert.doesNotMatch(view.text(), /undefined/);
+  });
+
+  it("lists the driver's phones: system, model, versions and whether notifications reach them", async () => {
+    apiAnswers(() => ({ body: { data: driverAnswer(false) } }));
+    view = await renderDriverPage();
+
+    assert.match(view.text(), /Phones/);
+    assert.match(view.text(), /Huawei · HUAWEI nova 11 · Android 12 · v1\.0\.0/);
+    assert.match(view.text(), /Notifications on/);
+    assert.match(view.text(), /Sign-up phone/);
   });
 
   it("does not crash for an administrator the API sends no documents to, and says why", async () => {

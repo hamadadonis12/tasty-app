@@ -78,6 +78,8 @@ out*.txt
 
 # Server secrets for deploy/compose.yml
 deploy/.env
+# Provider key files (Firebase service account), mounted into the push service.
+deploy/secrets/
 
 # Which release is live on the server (deploy/release.sh)
 deploy/.release-current

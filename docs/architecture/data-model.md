@@ -347,17 +347,26 @@ See [docs/ops/data-retention.md](../ops/data-retention.md).
 |---|---|---|---|
 | `id` | bigint |  | `sequence` |
 | `user_id` | bigint |  |  |
-| `token` | character varying(4096) |  |  |
+| `token` | character varying(4096) | yes |  |
 | `platform` | character varying(16) |  |  |
 | `app` | character varying(16) |  |  |
 | `locale` | character varying(8) |  | `'fr'::character varying` |
 | `last_seen_at` | timestamp(0) with time zone |  |  |
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
+| `install_id` | character varying(64) | yes |  |
+| `push_service` | character varying(8) | yes |  |
+| `model` | character varying(80) | yes |  |
+| `os_version` | character varying(40) | yes |  |
+| `app_version` | character varying(20) | yes |  |
+| `registered_at_signup` | boolean |  | `false` |
 
 - Rule: `CHECK (((app)::text = ANY ((ARRAY['customer'::character varying, 'driver'::character varying])::text[])))`
-- Rule: `CHECK (((platform)::text = ANY ((ARRAY['ios'::character varying, 'android'::character varying, 'web'::character varying])::text[])))`
+- Rule: `CHECK (((token IS NOT NULL) OR (install_id IS NOT NULL)))`
+- Rule: `CHECK (((platform)::text = ANY ((ARRAY['ios'::character varying, 'android'::character varying, 'huawei'::character varying, 'web'::character varying])::text[])))`
+- Rule: `CHECK (((push_service IS NULL) OR ((push_service)::text = ANY ((ARRAY['fcm'::character varying, 'hms'::character varying])::text[]))))`
 - Link: `FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE`
+- Unique: `UNIQUE (app, install_id)`
 - Unique: `UNIQUE (token)`
 
 ### `dispatch_attempt_rejections`

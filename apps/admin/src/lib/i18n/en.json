@@ -516,5 +516,15 @@
   "audit.auth.invitation.sent": "Invitation sent",
   "audit.auth.password.reset": "Password reset",
   "delivery.needsHelp": "Driver asked for help",
-  "delivery.helpAsked": "Asked {when}"
+  "delivery.helpAsked": "Asked {when}",
+  "drivers.phones": "Phones",
+  "drivers.phones_none": "No phone recorded yet. The driver's next sign-in records it.",
+  "drivers.phone_push_on": "Notifications on",
+  "drivers.phone_push_off": "No notifications",
+  "drivers.phone_signed_up_on": "Sign-up phone",
+  "drivers.phone_last_seen": "Last seen",
+  "drivers.platform.ios": "iPhone",
+  "drivers.platform.android": "Android",
+  "drivers.platform.huawei": "Huawei",
+  "drivers.platform.web": "Web"
 }

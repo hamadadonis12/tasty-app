@@ -134,8 +134,21 @@ export type Driver = Corrected<
     kyc_status: KycStatus;
     availability: "online" | "offline";
     documents?: ApiDriver["documents"];
+    /** The phones the driver uses the app on; the push token never leaves the API. */
+    devices: DriverDevice[];
   }
 >;
+
+export type DriverDevice = {
+  platform: "ios" | "android" | "huawei" | "web";
+  model: string | null;
+  os_version: string | null;
+  app_version: string | null;
+  push: boolean;
+  push_service: "fcm" | "hms" | null;
+  signed_up_on: boolean;
+  last_seen_at: string | null;
+};
 
 /** `vehicle_type` is empty for a driver with no active vehicle. */
 export type DriverLocation = Corrected<

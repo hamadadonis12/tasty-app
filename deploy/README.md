@@ -215,3 +215,43 @@ snapshots too.
 
 A failed backup leaves `LAST_FAILURE` in the backup folder and the API raises
 an alert; the next good run clears it.
+
+## Push notifications (Kafka + Push Notification Service)
+
+How a notification travels:
+
+1. Something happens (order accepted, driver on the way, a new delivery offer).
+2. The API's queue worker writes one message per person to the Kafka topic
+   `push.notifications`. The text is already translated for each of that
+   person's phones.
+3. The `push-notifications` container (apps/push-notifications, Node.js) reads
+   it and sends:
+   - through **Firebase** for iPhones and Android phones;
+   - through **Huawei Push Kit** for Huawei phones without Google services.
+4. It writes each phone's outcome to `push.results`. The `push-results`
+   container (`php artisan push:results`) forgets tokens that no longer work.
+   Messages it cannot read go to `push.notifications.dead`.
+
+Every sign-up and sign-in records the phone it came from (system, model,
+versions, push token) in `device_tokens`.
+
+Keys (in deploy/.env; until they are set, notifications are logged, not sent):
+
+| Setting | Where to get it |
+| --- | --- |
+| `FCM_CREDENTIALS=/run/secrets/tastylife/firebase.json` | Firebase console > Project settings > Service accounts > Generate new private key. Save the file as `deploy/secrets/firebase.json` on the server (never in git). |
+| `HMS_APP_ID`, `HMS_CLIENT_ID`, `HMS_CLIENT_SECRET` | AppGallery Connect > your app > App information (App ID; OAuth 2.0 client ID and secret). |
+
+The phone apps also need their Firebase app files at build time (see
+apps/customer and apps/driver READMEs, "Push notifications").
+
+Useful commands:
+
+```bash
+# Is the push service up and reading?
+docker compose -f deploy/compose.yml --env-file deploy/.env ps push-notifications push-results kafka
+docker compose -f deploy/compose.yml --env-file deploy/.env logs --tail=50 push-notifications
+# How far behind is it? (LAG = notifications waiting)
+docker compose -f deploy/compose.yml --env-file deploy/.env exec kafka \
+  /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe --group push-notifications
+```

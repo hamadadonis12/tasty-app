@@ -60,6 +60,29 @@ return [
         'credentials' => env('FCM_CREDENTIALS', ''),
     ],
 
+    /*
+     * Kafka, between the API and the Push Notification Service
+     * (apps/push-notifications). With KAFKA_BROKERS set, notifications go to
+     * the push.notifications topic and the service sends them through
+     * Firebase and Huawei Push Kit; `php artisan push:results` reads back
+     * dead tokens. Unset, the API sends Firebase pushes itself (or logs).
+     * Needs librdkafka (Debian package librdkafka1) and FFI.
+     */
+    'kafka' => [
+        'brokers' => array_values(array_filter(array_map('trim', explode(',', (string) env('KAFKA_BROKERS', ''))))),
+        'client_id' => env('KAFKA_CLIENT_ID', 'tastylife-api'),
+        'library' => env('KAFKA_LIBRARY_PATH', 'librdkafka.so.1'),
+        'notifications_topic' => env('PUSH_TOPIC', 'push.notifications'),
+        'results_topic' => env('PUSH_RESULTS_TOPIC', 'push.results'),
+        'results_group' => env('PUSH_RESULTS_GROUP', 'tastylife-api-push-results'),
+        'timeout_ms' => (int) env('KAFKA_TIMEOUT_MS', 15000),
+    ],
+
+    'push' => [
+        // A notification not delivered within this is dropped as stale.
+        'ttl_minutes' => (int) env('PUSH_TTL_MINUTES', 60),
+    ],
+
     'rate_limits' => [
         'discovery_per_minute' => (int) env('RATE_LIMIT_DISCOVERY_PER_MINUTE', 120),
         'api_per_minute' => (int) env('RATE_LIMIT_API_PER_MINUTE', 120),
