@@ -43,7 +43,27 @@ class Branch extends Model
 
     protected function casts(): array
     {
-        return ['lat' => 'float', 'lng' => 'float', 'preparation_minutes' => 'integer'];
+        return [
+            'lat' => 'float',
+            'lng' => 'float',
+            'preparation_minutes' => 'integer',
+            'busy_extra_minutes' => 'integer',
+            'busy_until' => 'datetime',
+        ];
+    }
+
+    /** The kitchen said it is busy, and that has not run out (audit G-131). */
+    public function isBusy(): bool
+    {
+        $until = $this->getAttribute('busy_until');
+
+        return $until !== null && $until->gt(now()) && (int) $this->getAttribute('busy_extra_minutes') > 0;
+    }
+
+    /** Preparation time as customers and dispatch should plan with it now. */
+    public function effectivePreparationMinutes(): int
+    {
+        return (int) $this->preparation_minutes + ($this->isBusy() ? (int) $this->getAttribute('busy_extra_minutes') : 0);
     }
 
     public function restaurant(): BelongsTo

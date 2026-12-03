@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Domain\Deliveries\DeliveryStage;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -83,5 +84,23 @@ class Delivery extends Model
     public function isActive(): bool
     {
         return $this->stage->isActive();
+    }
+
+    /** How long a live delivery may sit unmoved before it is "stuck". */
+    public const STUCK_AFTER_MINUTES = 15;
+
+    /**
+     * Live deliveries that have not moved for a while: the one definition of
+     * "stuck", used by the dashboard count and the deliveries filter alike.
+     * They used to define it separately and could drift apart (audit G-176).
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeStuck(Builder $query): Builder
+    {
+        return $query
+            ->whereNotIn('stage', [DeliveryStage::Delivered->value, DeliveryStage::Cancelled->value, DeliveryStage::Reassigned->value])
+            ->where('updated_at', '<', now()->subMinutes(self::STUCK_AFTER_MINUTES));
     }
 }

@@ -26,7 +26,7 @@ class Restaurant extends Model
 
     protected function casts(): array
     {
-        return ['status' => RestaurantStatus::class];
+        return ['status' => RestaurantStatus::class, 'setup_submitted_at' => 'datetime'];
     }
 
     public function branches(): HasMany

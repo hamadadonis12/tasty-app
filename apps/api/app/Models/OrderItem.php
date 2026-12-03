@@ -8,12 +8,20 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 class OrderItem extends Model
 {
     use HasFactory;
 
     protected $guarded = [];
+
+    protected static function booted(): void
+    {
+        // Set here as well as by the column default, so a freshly created
+        // line knows its id without a reload (audit G-131 adjustments).
+        static::creating(fn (self $item) => $item->public_id ??= (string) Str::uuid());
+    }
 
     protected function casts(): array
     {

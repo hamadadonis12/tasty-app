@@ -26,7 +26,8 @@ class DriverDocument extends Model
 
     protected function casts(): array
     {
-        return ['reviewed_at' => 'datetime'];
+        // A calendar day in Kinshasa, not an instant (audit G-121).
+        return ['reviewed_at' => 'datetime', 'expires_on' => 'date:Y-m-d'];
     }
 
     public function driver(): BelongsTo
