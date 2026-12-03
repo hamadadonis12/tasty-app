@@ -29,8 +29,16 @@ API worker ──► push.notifications ──► this service ──► Firebas
   notifications are written to the log and reported delivered, so the rest of
   the chain can be tried first.
 - **Health.** `GET /health` on `HEALTH_PORT` (8090) answers 200 while reading.
+- **Tracing.** The API puts its request id and W3C traceparent on each
+  message as Kafka headers (`x-request-id`, `traceparent`). Every log line
+  about that notification carries `request_id`, and the results and
+  dead-letter messages carry both headers back (audit G-73).
+- **Errors to Sentry** when `SENTRY_DSN` is set, tagged with the request id
+  and the release; off without it (audit G-23).
 
-The message formats are in [src/contract.ts](src/contract.ts).
+The message formats are JSON Schemas in [docs/events](../../docs/events);
+[src/contract.ts](src/contract.ts) is the parser, and
+`test/schema-contract.test.ts` checks the two agree (audit G-95).
 
 ## Settings
 
@@ -43,6 +51,8 @@ The message formats are in [src/contract.ts](src/contract.ts).
 | `KAFKA_GROUP_ID` | `push-notifications` | Run more copies with the same group to share the work |
 | `KAFKA_PARTITIONS`, `KAFKA_REPLICATION_FACTOR` | 3, 1 | Used when creating missing topics |
 | `HEALTH_PORT` | 8090 | |
+| `SENTRY_DSN` | | Error reports; off when empty |
+| `SENTRY_ENVIRONMENT`, `SENTRY_RELEASE` | `production`, `APP_VERSION` | |
 
 ## Development
 

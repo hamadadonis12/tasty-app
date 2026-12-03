@@ -42,6 +42,11 @@ final class TokenCacheTest extends TestCase
         return $this->withToken($token ?? $this->token)->getJson('/api/v1/auth/me');
     }
 
+    private function mine(): PersonalAccessToken
+    {
+        return PersonalAccessToken::query()->findOrFail((int) explode('|', $this->token, 2)[0]);
+    }
+
     /** @return list<string> the token-table statements a request ran */
     private function tokenQueries(callable $request): array
     {
@@ -141,16 +146,16 @@ final class TokenCacheTest extends TestCase
     public function last_used_at_is_written_at_most_once_a_minute(): void
     {
         $this->me()->assertOk();
-        $first = PersonalAccessToken::query()->sole()->getAttribute('last_used_at');
+        $first = $this->mine()->getAttribute('last_used_at');
         $this->assertNotNull($first);
 
         $this->travel(20)->seconds();
         $this->me()->assertOk();
-        $this->assertEquals($first, PersonalAccessToken::query()->sole()->getAttribute('last_used_at'));
+        $this->assertEquals($first, $this->mine()->getAttribute('last_used_at'));
 
         $this->travel(2)->minutes();
         $this->me()->assertOk();
-        $this->assertTrue(PersonalAccessToken::query()->sole()->getAttribute('last_used_at')->gt($first));
+        $this->assertTrue($this->mine()->getAttribute('last_used_at')->gt($first));
     }
 
     #[Test]
