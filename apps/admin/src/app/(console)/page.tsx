@@ -57,6 +57,30 @@ export default async function OverviewPage() {
         />
       </StatRow>
 
+      {/* Work waiting for a person (audits G-118, G-120, G-121, G-131). */}
+      {dashboard.attention && (
+        <Card title={t("ops.attention")}>
+          <ul className="grid gap-2 text-sm sm:grid-cols-3">
+            {(
+              [
+                ["/delivery-failures", "ops.attention.failed", dashboard.attention.failed_deliveries],
+                ["/risk", "ops.attention.flags", dashboard.attention.risk_flags],
+                ["/risk", "ops.attention.held", dashboard.attention.orders_on_hold],
+                ["/applications", "ops.attention.applications", dashboard.attention.restaurant_applications],
+                ["/restaurants?status=pending", "ops.attention.readyToOpen", dashboard.attention.restaurants_ready_to_open],
+                ["/drivers/documents?days=14", "ops.attention.documents", dashboard.attention.documents_expiring],
+              ] as const
+            ).map(([href, label, count]) => (
+              <li key={label}>
+                <Link href={href} className={Number(count) > 0 ? "font-semibold underline" : "text-black/60 underline"}>
+                  {t(label, { count: Number(count) })}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <Card

@@ -166,6 +166,10 @@ export type RestaurantRow = {
   status_reason: string | null;
   is_orderable: boolean;
   branch_count: number;
+  /** Where the status may go next (audit G-176). Absent from older API builds. */
+  allowed_statuses?: RestaurantStatus[];
+  /** The owner asked to go live (audit G-120). */
+  setup_submitted_at?: string | null;
 };
 
 export type Restaurant = RestaurantRow & {
@@ -180,6 +184,8 @@ export type Restaurant = RestaurantRow & {
     next_opening_at: string | null;
   }[];
   members: { name: string; email: string; role: string; suspended: boolean }[];
+  /** The owner's setup checklist (audit G-120). */
+  setup?: SetupChecklist;
 };
 
 export type PromotionState = "draft" | "scheduled" | "active" | "paused" | "stopped" | "expired";
@@ -259,6 +265,149 @@ export type AdminOrderRow = {
   placed_at: string | null;
 };
 
+/** VAT kept with an order (audit G-115). */
+export type OrderTax = { tax_centimes: number; rate_basis_points: number | null; inclusive: boolean; label: string | null };
+
+/** Something taken off an order after it was placed (audit G-131). */
+export type OrderAdjustment = {
+  id: string;
+  item: string;
+  quantity: number;
+  reason: string;
+  amount_centimes: number;
+  tax_centimes: number;
+  refund_status: "none" | "due";
+  refund_centimes: number;
+  created_at: string | null;
+};
+
+/** A delivery the driver could not hand over (audit G-131). */
+export type DeliveryFailure = {
+  id: string;
+  reason: string;
+  customer_message: string;
+  note: string | null;
+  has_photo: boolean;
+  lat: number | null;
+  lng: number | null;
+  food_instruction: "return" | "discard";
+  reported_at: string;
+  status: "open" | "returned" | "discarded";
+  resolution_note: string | null;
+  refund_due: boolean;
+  resolved_at: string | null;
+  resolved_by: string | null;
+  driver: string | null;
+  order: {
+    id: string;
+    reference: string;
+    status: string;
+    restaurant: string | null;
+    customer_name: string | null;
+    customer_phone: string | null;
+    total_centimes: number;
+    payment_state: string;
+  } | null;
+};
+
+/** A risk rule's flag (audit G-118). */
+export type RiskFlag = {
+  id: string;
+  rule: "failed_handover" | "cancellations" | "new_account_cash" | "shared_device";
+  subject_type: string;
+  details: Record<string, unknown> | null;
+  status: "open" | "cleared" | "confirmed";
+  customer: { name: string | null; phone: string | null; joined_at: string | null } | null;
+  driver: { id: string; name: string | null } | null;
+  order: { id: string; reference: string; status: string; total_centimes: number; on_risk_hold: boolean } | null;
+  resolution_note: string | null;
+  resolved_by: string | null;
+  resolved_at: string | null;
+  raised_at: string | null;
+  updated_at: string | null;
+};
+
+export type RiskSettings = {
+  hold_before_dispatch: boolean;
+  failed_handover: { enabled: boolean; count: number; window_hours: number };
+  cancellations: { enabled: boolean; count: number; window_days: number };
+  new_account_cash: { enabled: boolean; account_age_days: number; order_total_centimes: number };
+  shared_device: { enabled: boolean; accounts: number };
+};
+
+/** Delivery fee rules and tax rates (audit G-115). */
+export type FeeRule = {
+  id: string;
+  name: string;
+  zone: { id: string; name: string } | null;
+  base_fee_centimes: number;
+  per_ring_centimes: number;
+  max_fee_centimes: number | null;
+  distance_bands: { up_to_rings: number; fee_centimes: number }[] | null;
+  minimum_order_centimes: number | null;
+  small_order_threshold_centimes: number | null;
+  small_order_fee_centimes: number | null;
+  active: boolean;
+  updated_at: string | null;
+};
+
+export type TaxRate = {
+  id: string;
+  country_code: string;
+  city: string | null;
+  label: string;
+  rate_basis_points: number;
+  inclusive: boolean;
+  applies_to_fees: boolean;
+  active: boolean;
+  updated_at: string | null;
+};
+
+export type Pricing = {
+  fee_rules: FeeRule[];
+  tax_rates: TaxRate[];
+  zones: { id: string; name: string; active: boolean }[];
+  fallback: { base_fee_centimes: number; per_ring_centimes: number; max_fee_centimes: number };
+};
+
+/** A restaurant's setup checklist (audit G-120). */
+export type SetupChecklist = {
+  ready: boolean;
+  submitted_at: string | null;
+  steps: { key: "profile" | "branch" | "hours" | "menu"; done: boolean }[];
+};
+
+export type RestaurantApplication = {
+  id: string;
+  restaurant_name: string;
+  contact_name: string;
+  email: string;
+  phone: string;
+  city: string;
+  address: string;
+  cuisine: string | null;
+  branch_count: number;
+  message: string | null;
+  status: "submitted" | "approved" | "rejected";
+  decision_reason: string | null;
+  decided_by: string | null;
+  decided_at: string | null;
+  submitted_at: string | null;
+  restaurant: { id: string; name: string; status: string; setup: SetupChecklist } | null;
+};
+
+/** An approved document that expires soon or has (audit G-121). */
+export type ExpiringDocument = {
+  document_id: string;
+  type: string;
+  expires_on: string;
+  days_left: number;
+  expired: boolean;
+  required: boolean;
+  renewal_pending: boolean;
+  driver: { id: string; name: string | null; availability: string } | null;
+};
+
 export type AdminOrderDetail = {
   id: string;
   reference: string;
@@ -274,6 +423,14 @@ export type AdminOrderDetail = {
   currency: string;
   subtotal_centimes: number;
   delivery_fee_centimes: number;
+  small_order_fee_centimes: number;
+  tax: OrderTax;
+  fulfilment: "delivery" | "pickup";
+  adjustments: OrderAdjustment[];
+  delivery_failures: DeliveryFailure[];
+  /** Waiting for a risk review before dispatch (audit G-118). */
+  on_risk_hold: boolean;
+  risk_flags: { id: string; rule: string; details: Record<string, unknown> | null }[];
   total_centimes: number;
   placed_at: string | null;
   delivered_at: string | null;

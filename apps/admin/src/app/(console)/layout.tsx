@@ -15,6 +15,12 @@ const NAV = [
   { href: "/orders", label: "orders.title", needs: "admin.order.view" },
   { href: "/drivers", label: "src_layout.drivers", needs: "admin.driver.view" },
   { href: "/restaurants", label: "src_layout.restaurants", needs: "admin.restaurant.manage" },
+  // Operations features (audits G-115, G-118, G-120, G-121, G-131).
+  { href: "/applications", label: "nav.applications", needs: "admin.restaurant.manage" },
+  { href: "/delivery-failures", label: "nav.failures", needs: "admin.delivery.view" },
+  { href: "/drivers/documents", label: "nav.documents", needs: "admin.driver.view" },
+  { href: "/pricing", label: "nav.pricing", needs: "admin.pricing.manage" },
+  { href: "/risk", label: "nav.risk", needs: "admin.risk.manage" },
   { href: "/promotions", label: "src_layout.promotions", needs: "admin.promotion.manage" },
   { href: "/dispatch", label: "nav.dispatch", needs: "admin.dispatch.view" },
   { href: "/features", label: "nav.features", needs: "admin.feature.manage" },
