@@ -108,7 +108,11 @@ final class AvailabilityService
                 $setting->low_stock_threshold = $threshold;
             }
 
-            $setting->availability ??= Availability::Available;
+            // A new row starts available. Written through setAttribute so the
+            // enum cast applies; Larastan types the bare property as the column.
+            if ($setting->getAttribute('availability') === null) {
+                $setting->setAttribute('availability', Availability::Available);
+            }
             $setting->save();
 
             return $setting->fresh();
