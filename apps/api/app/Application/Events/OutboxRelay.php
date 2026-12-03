@@ -6,6 +6,7 @@ namespace App\Application\Events;
 
 use App\Domain\Providers\EventPublisher;
 use App\Models\OutboxMessage;
+use App\Support\Resilience\CircuitOpenException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -78,6 +79,10 @@ final class OutboxRelay
 
         try {
             $failures = $this->publisher->publish($messages);
+        } catch (CircuitOpenException) {
+            // Kafka failed just before and is not being called: nothing was
+            // tried, so no row uses up one of its attempts (audit G-96).
+            return ['published' => 0, 'failed' => 0, 'dead' => 0];
         } catch (Throwable $e) {
             // Nothing is known to have been stored: every row tries again.
             $failures = array_fill_keys(array_keys($messages), $e->getMessage());

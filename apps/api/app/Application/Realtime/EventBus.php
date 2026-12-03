@@ -11,6 +11,8 @@ use App\Models\Delivery;
 use App\Models\Driver;
 use App\Models\Order;
 use App\Models\RealtimeEvent;
+use App\Support\Resilience\CircuitOpenException;
+use App\Support\Resilience\Resilience;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -48,6 +50,7 @@ final class EventBus
     public function __construct(
         private readonly RealtimeTransport $transport,
         private readonly PushNotifier $push,
+        private readonly Resilience $resilience,
     ) {}
 
     /**
@@ -92,7 +95,15 @@ final class EventBus
              */
             DB::afterCommit(function () use ($audienceType, $audienceId, $type, $payload, $eventId): void {
                 try {
-                    $this->transport->publish("{$audienceType}.{$audienceId}", $type, $payload + ['event_id' => $eventId]);
+                    /*
+                     * Behind the "realtime" circuit breaker (audit G-96). With
+                     * Reverb down, every push used to wait out its timeout -
+                     * once per audience, inside the request. Once the breaker
+                     * opens they are skipped at once; clients poll meanwhile.
+                     */
+                    $this->resilience->guard('realtime', fn () => $this->transport->publish("{$audienceType}.{$audienceId}", $type, $payload + ['event_id' => $eventId]));
+                } catch (CircuitOpenException) {
+                    // Already reported when it opened; not once per event.
                 } catch (Throwable $e) {
                     Log::warning('Realtime push failed; the event is still durable and pollable.', [
                         'type' => $type,

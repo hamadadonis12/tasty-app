@@ -74,6 +74,15 @@ return [
     'expiration' => env('SANCTUM_TOKEN_EXPIRATION', 60 * 24 * 30),
 
     /*
+     * How long a token row is kept in the cache instead of being read from
+     * the database on every request (audit G-90). Signing out, revoking,
+     * suspending and changing a password forget it at once, so this only
+     * bounds how long an unchanged token is trusted from the cache. 0 reads
+     * the database every time.
+     */
+    'token_cache_seconds' => (int) env('SANCTUM_TOKEN_CACHE_SECONDS', 60),
+
+    /*
     |--------------------------------------------------------------------------
     | Token Prefix
     |--------------------------------------------------------------------------

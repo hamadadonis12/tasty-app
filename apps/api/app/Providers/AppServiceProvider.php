@@ -46,6 +46,7 @@ use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\MenuItemModifier;
 use App\Models\MenuItemModifierGroup;
+use App\Models\PersonalAccessToken;
 use App\Models\Promotion;
 use App\Models\Restaurant;
 use App\Support\Tracing\Trace;
@@ -73,6 +74,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\NotPwnedVerifier;
 use Illuminate\Validation\Rules\Password;
+use Laravel\Sanctum\Sanctum;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -232,6 +234,9 @@ class AppServiceProvider extends ServiceProvider
         // migrate:fresh, migrate:reset and db:wipe refuse to run on a
         // production server, even with --force: each drops every table.
         DB::prohibitDestructiveCommands($this->app->isProduction());
+
+        // Sign-in tokens come from the cache on most requests (audit G-90).
+        Sanctum::usePersonalAccessTokenModel(PersonalAccessToken::class);
 
         // A queued job's error reports carry the id of the request that
         // queued it, like its log lines do (audits G-73, G-23).

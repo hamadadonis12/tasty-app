@@ -6,6 +6,7 @@ namespace App\Infrastructure\Push;
 
 use App\Domain\Providers\PushGateway;
 use App\Infrastructure\Kafka\KafkaProducer;
+use App\Support\Resilience\Resilience;
 use App\Support\Tracing\Trace;
 
 /**
@@ -22,13 +23,16 @@ final class KafkaPushGateway implements PushGateway
 
     public function publish(string $key, array $notification): void
     {
-        $this->producer->send($this->topic, [[
+        // Behind the "kafka" breaker (audit G-96): while Kafka is down, the
+        // job fails at once and retries later instead of waiting out the
+        // producer's timeout in every worker.
+        app(Resilience::class)->guard('kafka', fn () => $this->producer->send($this->topic, [[
             'key' => $key,
             'value' => self::encode($notification),
             // The id of the request that caused it, so the Push Notification
             // Service's log lines can be tied back to it (audit G-73).
             'headers' => Trace::headers(),
-        ]]);
+        ]]));
     }
 
     /**
