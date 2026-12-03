@@ -50,6 +50,15 @@ enum ErrorCode: string
     case ProviderNotConfigured = 'PROVIDER_NOT_CONFIGURED';
     case RateLimited = 'RATE_LIMITED';
 
+    // Money, growth and support (audit G-122, G-127, G-111, G-123).
+    case CurrencyMismatch = 'CURRENCY_MISMATCH';
+    case ExchangeRateMissing = 'EXCHANGE_RATE_MISSING';
+    case DiscountCodeInvalid = 'DISCOUNT_CODE_INVALID';
+    case ReferralNotAllowed = 'REFERRAL_NOT_ALLOWED';
+    case RatingNotAllowed = 'RATING_NOT_ALLOWED';
+    case DisputeNotAllowed = 'DISPUTE_NOT_ALLOWED';
+    case StatementAlreadyPaid = 'STATEMENT_ALREADY_PAID';
+
     // --- Transport-level refusals that used to surface as 500 ---------------
     case CsrfTokenMismatch = 'CSRF_TOKEN_MISMATCH';
     case PayloadTooLarge = 'PAYLOAD_TOO_LARGE';
@@ -67,7 +76,9 @@ enum ErrorCode: string
             self::ValidationFailed,
             self::HandoverCodeInvalid,
             self::InsufficientLoyaltyPoints,
-            self::ModifierSelectionInvalid => 422,
+            self::ModifierSelectionInvalid,
+            self::DiscountCodeInvalid,
+            self::ReferralNotAllowed => 422,
             self::IdempotencyKeyReused,
             self::RequestInProgress,
             self::OfferExpired,
@@ -84,7 +95,12 @@ enum ErrorCode: string
             self::StockChanged,
             self::OrderAlreadyActive,
             self::PaymentAlreadyMade,
-            self::PaymentNotPossible => 409,
+            self::PaymentNotPossible,
+            self::CurrencyMismatch,
+            self::ExchangeRateMissing,
+            self::RatingNotAllowed,
+            self::DisputeNotAllowed,
+            self::StatementAlreadyPaid => 409,
             self::HandoverLocked => 423,
             self::RateLimited => 429,
             self::CsrfTokenMismatch => 419,
@@ -136,6 +152,13 @@ enum ErrorCode: string
             self::DispatchH3Unavailable => __('Dispatch is temporarily unavailable.'),
             self::ProviderNotConfigured => __('This service is not available right now.'),
             self::RateLimited => __('Too many attempts. Please wait and try again.'),
+            self::CurrencyMismatch => __('Amounts in different currencies cannot be added together.'),
+            self::ExchangeRateMissing => __('No exchange rate has been entered for these currencies.'),
+            self::DiscountCodeInvalid => __('That discount code cannot be used on this order.'),
+            self::ReferralNotAllowed => __('That referral code cannot be used on this account.'),
+            self::RatingNotAllowed => __('This order cannot be rated.'),
+            self::DisputeNotAllowed => __('A dispute cannot be opened on this order.'),
+            self::StatementAlreadyPaid => __('This statement has already been marked as paid.'),
             self::CsrfTokenMismatch => __('This page has expired. Reload it and try again.'),
             self::PayloadTooLarge => __('That file is too large.'),
             self::Maintenance => __('TastyLife is being updated. Please try again in a few minutes.'),

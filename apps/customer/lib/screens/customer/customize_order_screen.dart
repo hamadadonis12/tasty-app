@@ -1,6 +1,7 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
+import '../../widgets/dish_details.dart';
 import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
@@ -346,6 +347,9 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
                         color: scheme.onSurfaceVariant,
                       ),
                     ),
+                    // Serving times, allergens, dietary marks and extra
+                    // photos (audit G-125).
+                    DishDetails(item: _item),
                     if (_item.modifiers.isEmpty) ...[
                       const SizedBox(height: TastySpacing.sectionGap),
                       Container(

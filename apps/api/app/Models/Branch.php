@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Application\Cities\CityDirectory;
 use App\Domain\Providers\H3Index;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -23,6 +24,16 @@ class Branch extends Model
     {
         static::saving(function (self $branch): void {
             $branch->public_id ??= (string) Str::uuid();
+
+            // A branch sells in its restaurant's currency and sits in its
+            // restaurant's city unless placed elsewhere (audit G-117, G-40).
+            if (! $branch->exists) {
+                $restaurant = Restaurant::withTrashed()->find($branch->getAttribute('restaurant_id'));
+                $branch->city_id ??= $restaurant?->getAttribute('city_id') ?? app(CityDirectory::class)->defaultId();
+                if (! $branch->isDirty('currency') && $restaurant !== null) {
+                    $branch->currency = (string) ($restaurant->getAttribute('currency') ?? 'CDF');
+                }
+            }
 
             /*
              * The cell is derived here, from the coordinates, on every write.
@@ -49,6 +60,18 @@ class Branch extends Model
     public function restaurant(): BelongsTo
     {
         return $this->belongsTo(Restaurant::class)->withTrashed();
+    }
+
+    /** @return BelongsTo<City, $this> */
+    public function city(): BelongsTo
+    {
+        return $this->belongsTo(City::class);
+    }
+
+    /** @return BelongsTo<District, $this> */
+    public function district(): BelongsTo
+    {
+        return $this->belongsTo(District::class);
     }
 
     public function deliveryZone(): BelongsTo

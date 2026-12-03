@@ -22,6 +22,17 @@ String formatFc(int fc, {bool signed = false}) {
   return '$sign${buf.toString()} FC';
 }
 
+/// An amount in minor units in its own currency (audit G-40): francs as
+/// [formatFc] shows them, dollars with their cents. Never converted here.
+String formatMoney(int minor, String currency) {
+  if (currency != 'USD') return formatFc(minor ~/ 100);
+
+  final neg = minor < 0;
+  final whole = formatFc(minor.abs() ~/ 100).replaceAll(' FC', '');
+  final cents = (minor.abs() % 100).toString().padLeft(2, '0');
+  return '${neg ? '−' : ''}\$$whole.$cents';
+}
+
 /// The three launch languages for the Kinshasa / Brazzaville market.
 enum AppLanguage { francais, english, lingala }
 

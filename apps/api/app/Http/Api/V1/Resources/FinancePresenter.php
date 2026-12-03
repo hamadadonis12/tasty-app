@@ -1,0 +1,118 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Api\V1\Resources;
+
+use App\Domain\Disputes\DisputeReason;
+use App\Models\CommissionRule;
+use App\Models\Dispute;
+use App\Models\DisputeEvent;
+use App\Models\SettlementLine;
+use App\Models\SettlementStatement;
+
+/**
+ * Settlement statements, commission rules and disputes as the portals show
+ * them (audit G-110, G-123). Every amount is minor units with its currency.
+ */
+final class FinancePresenter
+{
+    /** @return array<string, mixed> */
+    public static function statement(SettlementStatement $s, bool $withLines = false): array
+    {
+        $party = $s->getAttribute('party_type') === 'restaurant'
+            ? $s->getRelationValue('restaurant')?->getAttribute('name')
+            : $s->getRelationValue('driver')?->getRelationValue('user')?->getAttribute('name');
+
+        $out = [
+            'id' => $s->getAttribute('public_id'),
+            'number' => $s->getAttribute('number'),
+            'party_type' => $s->getAttribute('party_type'),
+            'party_id' => $s->getAttribute('party_type') === 'restaurant'
+                ? $s->getRelationValue('restaurant')?->getAttribute('public_id')
+                : $s->getRelationValue('driver')?->getAttribute('public_id'),
+            'party_name' => $party,
+            'currency' => $s->getAttribute('currency'),
+            'period_start' => $s->getAttribute('period_start')?->toIso8601String(),
+            'period_end' => $s->getAttribute('period_end')?->toIso8601String(),
+            'line_count' => (int) $s->getAttribute('line_count'),
+            'gross_minor' => (int) $s->getAttribute('gross_minor'),
+            'commission_minor' => (int) $s->getAttribute('commission_minor'),
+            'adjustments_minor' => (int) $s->getAttribute('adjustments_minor'),
+            'net_minor' => (int) $s->getAttribute('net_minor'),
+            'status' => $s->getAttribute('status'),
+            'paid_at' => $s->getAttribute('paid_at')?->toIso8601String(),
+            'payment_reference' => $s->getAttribute('payment_reference'),
+            'created_at' => $s->getAttribute('created_at')?->toIso8601String(),
+        ];
+
+        if ($withLines) {
+            $out['lines'] = SettlementLine::where('settlement_statement_id', $s->getKey())->orderBy('occurred_at')->orderBy('id')->get()
+                ->map(fn (SettlementLine $l): array => [
+                    'kind' => $l->getAttribute('kind'),
+                    'reference' => $l->getAttribute('reference'),
+                    'occurred_at' => $l->getAttribute('occurred_at')?->toIso8601String(),
+                    'gross_minor' => (int) $l->getAttribute('gross_minor'),
+                    'commission_minor' => (int) $l->getAttribute('commission_minor'),
+                    'adjustment_minor' => (int) $l->getAttribute('adjustment_minor'),
+                    'net_minor' => (int) $l->getAttribute('net_minor'),
+                ])->values()->all();
+        }
+
+        return $out;
+    }
+
+    /** @return array<string, mixed> */
+    public static function rule(CommissionRule $r): array
+    {
+        return [
+            'id' => $r->getAttribute('public_id'),
+            'percent_bps' => (int) $r->getAttribute('percent_bps'),
+            'fixed_minor' => (int) $r->getAttribute('fixed_minor'),
+            'currency' => $r->getAttribute('currency'),
+            'effective_from' => $r->getAttribute('effective_from')?->toIso8601String(),
+            'effective_to' => $r->getAttribute('effective_to')?->toIso8601String(),
+            'note' => $r->getAttribute('note'),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public static function dispute(Dispute $d, bool $withEvents = false): array
+    {
+        $order = $d->getRelationValue('order');
+
+        $out = [
+            'id' => $d->getAttribute('public_id'),
+            'order_id' => $order?->getAttribute('public_id'),
+            'order_reference' => $order?->getAttribute('reference'),
+            'restaurant' => $order?->getAttribute('restaurant_name'),
+            'opened_by_party' => $d->getAttribute('opened_by_party'),
+            'reason_code' => $d->getAttribute('reason_code'),
+            'reason' => DisputeReason::tryFrom((string) $d->getAttribute('reason_code'))?->label(),
+            'description' => $d->getAttribute('description'),
+            'status' => $d->getAttribute('status'),
+            'assigned_to' => $d->getRelationValue('assignee')?->getAttribute('name'),
+            'resolution_code' => $d->getAttribute('resolution_code'),
+            'resolution_amount_minor' => $d->getAttribute('resolution_amount_minor'),
+            'currency' => $d->getAttribute('currency'),
+            'order_total_minor' => $order === null ? null : (int) $order->getAttribute('total_centimes'),
+            'created_at' => $d->getAttribute('created_at')?->toIso8601String(),
+            'resolved_at' => $d->getAttribute('resolved_at')?->toIso8601String(),
+        ];
+
+        if ($withEvents) {
+            $out['events'] = DisputeEvent::where('dispute_id', $d->getKey())->with('actor:id,name')->orderBy('occurred_at')->orderBy('id')->get()
+                ->map(fn (DisputeEvent $e): array => [
+                    'action' => $e->getAttribute('action'),
+                    'from_status' => $e->getAttribute('from_status'),
+                    'to_status' => $e->getAttribute('to_status'),
+                    'actor_party' => $e->getAttribute('actor_party'),
+                    'actor' => $e->getRelationValue('actor')?->getAttribute('name'),
+                    'note' => $e->getAttribute('note'),
+                    'occurred_at' => $e->getAttribute('occurred_at')?->toIso8601String(),
+                ])->values()->all();
+        }
+
+        return $out;
+    }
+}

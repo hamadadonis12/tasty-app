@@ -18,6 +18,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Delivery;
 use App\Models\DispatchAttempt;
 use App\Models\DispatchOffer;
+use App\Support\SystemText;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -79,7 +80,8 @@ final class DeliveryController extends Controller
                 'from' => $e->from_stage,
                 'to' => $e->to_stage,
                 'actor_type' => $e->actor_type,
-                'reason' => $e->reason,
+                // Codes worded for the reader; typed text as written (NF-063).
+                'reason' => SystemText::render($e->reason),
                 'occurred_at' => $e->occurred_at->toIso8601String(),
             ])->values()->all(),
 

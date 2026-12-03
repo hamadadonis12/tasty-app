@@ -22,6 +22,7 @@ use App\Models\Order;
 use App\Models\OrderEvent;
 use App\Models\OrderItem;
 use App\Models\User;
+use App\Support\SystemText;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -168,7 +169,7 @@ final class OrderController extends Controller
                 'to' => $e->getAttribute('to_status'),
                 'by' => $by,
                 'by_name' => $by === 'user' ? ($userNames[(int) self::actingLogin($e)] ?? null) : null,
-                'reason' => $e->getAttribute('reason'),
+                'reason' => SystemText::render($e->getAttribute('reason')),
                 'occurred_at' => self::iso($e->getAttribute('occurred_at')),
             ];
         }

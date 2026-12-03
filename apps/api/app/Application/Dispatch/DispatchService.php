@@ -392,6 +392,9 @@ final class DispatchService
                     'dropoff_grid_distance' => $pickupToDropoff,
                     'dropoff_eta_at' => now()->addMinutes((int) ceil((float) $dropoff['minutes'])),
                     'payout_centimes' => $this->payoutFor($pickupToDropoff),
+                    // The payout rates are set in francs, so the payout is in
+                    // francs whatever the order's currency (audit NF-050).
+                    'payout_currency' => 'CDF',
                 ]);
 
                 // In the same savepoint: a lost race takes its event with it.

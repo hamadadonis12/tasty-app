@@ -1,0 +1,191 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\Growth;
+
+use App\Application\Money\ExchangeRates;
+use App\Domain\Orders\OrderStatus;
+use App\Domain\Shared\Currency;
+use App\Domain\Shared\ErrorCode;
+use App\Domain\Shared\Exceptions\DomainException;
+use App\Domain\Shared\Money;
+use App\Models\Branch;
+use App\Models\Customer;
+use App\Models\DiscountCode;
+use App\Models\DiscountRedemption;
+use App\Models\Order;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Discount codes at checkout (audit G-127).
+ *
+ * The limits are the point: a code has a total number of uses, a number per
+ * customer, an optional minimum basket, a cap on the discount, dates, and can
+ * be tied to a restaurant, a city or a customer's first order. All of them are
+ * checked when the cart is priced and again when the order is placed, under
+ * the customer's lock and a lock on the code - two phones racing for the last
+ * use get one success and one refusal. A code used on an order that is then
+ * cancelled is released, so it was never really spent.
+ *
+ * TastyLife funds these discounts: what the restaurant is settled on is its
+ * food subtotal, unchanged.
+ */
+final class DiscountCodes
+{
+    public function __construct(private readonly ExchangeRates $rates) {}
+
+    public static function normalise(string $code): string
+    {
+        return strtoupper(preg_replace('/\s+/', '', $code) ?? '');
+    }
+
+    /**
+     * What this code takes off this basket, or a refusal saying why.
+     *
+     * @return array{code_id: int, code: string, amount_minor: int, currency: string}
+     */
+    public function quote(string $code, Customer $customer, Branch $branch, Money $subtotal, bool $lock = false): array
+    {
+        $query = DiscountCode::where('code', self::normalise($code));
+        $record = $lock ? $query->lockForUpdate()->first() : $query->first();
+
+        if ($record === null) {
+            $this->refuse('unknown');
+        }
+
+        if (! $record->getAttribute('active')) {
+            $this->refuse('inactive');
+        }
+
+        if ($record->getAttribute('starts_at') !== null && $record->getAttribute('starts_at')->isFuture()) {
+            $this->refuse('not_started');
+        }
+
+        if ($record->getAttribute('ends_at') !== null && $record->getAttribute('ends_at')->isPast()) {
+            $this->refuse('expired');
+        }
+
+        $maxTotal = $record->getAttribute('max_uses_total');
+        if ($maxTotal !== null && (int) $record->getAttribute('uses_count') >= (int) $maxTotal) {
+            $this->refuse('exhausted');
+        }
+
+        $restaurantId = $record->getAttribute('restaurant_id');
+        if ($restaurantId !== null && (int) $restaurantId !== (int) $branch->restaurant_id) {
+            $this->refuse('wrong_restaurant');
+        }
+
+        $cityId = $record->getAttribute('city_id');
+        if ($cityId !== null && (int) $cityId !== (int) $branch->getAttribute('city_id')) {
+            $this->refuse('wrong_city');
+        }
+
+        $used = DiscountRedemption::where('discount_code_id', $record->getKey())
+            ->where('customer_id', $customer->id)
+            ->where('status', 'applied')
+            ->count();
+        if ($used >= (int) $record->getAttribute('max_uses_per_customer')) {
+            $this->refuse('already_used');
+        }
+
+        if ($record->getAttribute('first_order_only')) {
+            $earlier = Order::where('customer_id', $customer->id)
+                ->where('status', '!=', OrderStatus::Cancelled->value)
+                ->exists();
+            if ($earlier) {
+                $this->refuse('first_order_only');
+            }
+        }
+
+        $codeCurrency = Currency::from((string) $record->getAttribute('currency'));
+        $minimum = $this->in(Money::of((int) $record->getAttribute('min_subtotal_minor'), $codeCurrency), $subtotal->currency);
+        if ($subtotal->minor < $minimum) {
+            $this->refuse('minimum_not_met', ['minimum_minor' => $minimum, 'currency' => $subtotal->currency->value]);
+        }
+
+        $amount = $record->getAttribute('kind') === 'percent'
+            ? intdiv($subtotal->minor * (int) $record->getAttribute('percent_bps'), 10000)
+            : $this->in(Money::of((int) $record->getAttribute('amount_minor'), $codeCurrency), $subtotal->currency);
+
+        $cap = $record->getAttribute('max_discount_minor');
+        if ($cap !== null) {
+            $amount = min($amount, $this->in(Money::of((int) $cap, $codeCurrency), $subtotal->currency));
+        }
+
+        // Never more than the food: the delivery fee is always paid.
+        $amount = max(0, min($amount, $subtotal->minor));
+
+        return [
+            'code_id' => (int) $record->getKey(),
+            'code' => (string) $record->getAttribute('code'),
+            'amount_minor' => $amount,
+            'currency' => $subtotal->currency->value,
+        ];
+    }
+
+    /**
+     * Record the code's use on an order. Runs inside the order transaction.
+     */
+    public function redeem(int $codeId, Customer $customer, Order $order, int $amount): DiscountRedemption
+    {
+        DiscountCode::whereKey($codeId)->increment('uses_count');
+
+        return DiscountRedemption::create([
+            'discount_code_id' => $codeId,
+            'customer_id' => $customer->id,
+            'order_id' => $order->id,
+            'amount_minor' => $amount,
+            'currency' => (string) $order->getAttribute('currency'),
+            'status' => 'applied',
+        ]);
+    }
+
+    /**
+     * Give the use back when the order is cancelled.
+     */
+    public function release(Order $order): void
+    {
+        DB::transaction(function () use ($order): void {
+            $redemption = DiscountRedemption::where('order_id', $order->id)
+                ->where('status', 'applied')
+                ->lockForUpdate()
+                ->first();
+
+            if ($redemption === null) {
+                return;
+            }
+
+            $redemption->forceFill(['status' => 'released'])->save();
+            DiscountCode::whereKey($redemption->getAttribute('discount_code_id'))
+                ->where('uses_count', '>', 0)
+                ->decrement('uses_count');
+        });
+    }
+
+    private function in(Money $money, Currency $currency): int
+    {
+        return $this->rates->convert($money, $currency)->minor;
+    }
+
+    /**
+     * @param  array<string, mixed>  $extra
+     */
+    private function refuse(string $reason, array $extra = []): never
+    {
+        $messages = [
+            'unknown' => __('That discount code does not exist.'),
+            'inactive' => __('That discount code is no longer active.'),
+            'not_started' => __('That discount code cannot be used yet.'),
+            'expired' => __('That discount code has expired.'),
+            'exhausted' => __('That discount code has been used up.'),
+            'wrong_restaurant' => __('That discount code is for a different restaurant.'),
+            'wrong_city' => __('That discount code is not valid in this city.'),
+            'already_used' => __('You have already used that discount code.'),
+            'first_order_only' => __('That discount code is for a first order only.'),
+            'minimum_not_met' => __('Your order is below the minimum for that discount code.'),
+        ];
+
+        throw DomainException::of(ErrorCode::DiscountCodeInvalid, ['reason' => $reason] + $extra, $messages[$reason] ?? null);
+    }
+}

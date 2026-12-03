@@ -1,0 +1,229 @@
+/** @jsxRuntime automatic @jsxImportSource react */
+import assert from "node:assert/strict";
+import { afterEach, before, beforeEach, describe, it } from "node:test";
+
+import { apiAnswers, apiCalls, apiError, cookieJar, resetNext, revalidated } from "./support/next.ts";
+import { render, type Rendered } from "./support/dom.tsx";
+
+/**
+ * Cities, finance, disputes, growth and support pages and their actions
+ * (G-117, G-122, G-110, G-123, G-127, G-129), rendered from what the API
+ * answers.
+ */
+let FinancePage: typeof import("../src/app/(console)/finance/page.tsx").default;
+let StatementPage: typeof import("../src/app/(console)/finance/[statement]/page.tsx").default;
+let DisputePage: typeof import("../src/app/(console)/disputes/[dispute]/page.tsx").default;
+let SupportPage: typeof import("../src/app/(console)/support/page.tsx").default;
+let CitiesPage: typeof import("../src/app/(console)/cities/page.tsx").default;
+let actions: typeof import("../src/lib/operations-actions.ts");
+
+before(async () => {
+  FinancePage = (await import("../src/app/(console)/finance/page.tsx")).default;
+  StatementPage = (await import("../src/app/(console)/finance/[statement]/page.tsx")).default;
+  DisputePage = (await import("../src/app/(console)/disputes/[dispute]/page.tsx")).default;
+  SupportPage = (await import("../src/app/(console)/support/page.tsx")).default;
+  CitiesPage = (await import("../src/app/(console)/cities/page.tsx")).default;
+  actions = await import("../src/lib/operations-actions.ts");
+});
+
+let view: Rendered | null = null;
+
+beforeEach(() => {
+  resetNext();
+  cookieJar.set("tastylife_admin_session", { value: "tok-1" });
+  cookieJar.set("tastylife_lang", { value: "en" });
+});
+
+afterEach(async () => {
+  await view?.unmount();
+  view = null;
+});
+
+const statement = (over: Record<string, unknown> = {}) => ({
+  id: "11111111-1111-1111-1111-111111111111",
+  number: "SR-20261124-ABC123",
+  party_type: "restaurant",
+  party_id: "r-1",
+  party_name: "Burger Lab",
+  currency: "CDF",
+  period_start: "2026-11-23T23:00:00+00:00",
+  period_end: "2026-11-30T23:00:00+00:00",
+  line_count: 2,
+  gross_minor: 3000000,
+  commission_minor: 550000,
+  adjustments_minor: -100000,
+  net_minor: 2350000,
+  status: "issued",
+  paid_at: null,
+  payment_reference: null,
+  created_at: "2026-12-01T02:00:00+00:00",
+  ...over,
+});
+
+const form = (fields: Record<string, string>): FormData => {
+  const data = new FormData();
+  for (const [k, v] of Object.entries(fields)) data.set(k, v);
+  return data;
+};
+
+describe("finance (G-110, G-122)", () => {
+  it("lists statements and what is still owed, francs and dollars apart", async () => {
+    apiAnswers((call) => {
+      if (call.path.startsWith("/admin/statements")) {
+        return { body: { data: [statement(), statement({ id: "s-2", number: "SR-2", currency: "USD", net_minor: 1250 })], meta: {} } };
+      }
+      if (call.path === "/admin/cities") return { body: { data: [] } };
+      return { body: { data: [], meta: {} } };
+    });
+
+    view = await render(await FinancePage({ searchParams: Promise.resolve({}) }));
+
+    assert.match(view.text(), /SR-20261124-ABC123/);
+    assert.match(view.text(), /23 500 FC/);
+    assert.match(view.text(), /\$12\.50/);
+    assert.doesNotMatch(view.text(), /undefined|NaN/);
+  });
+
+  it("shows a statement's figures and its downloads", async () => {
+    apiAnswers(() => ({ body: { data: { ...statement(), lines: [
+      { kind: "order", reference: "TL-AAA111", occurred_at: "2026-11-26T12:00:00+00:00", gross_minor: 1000000, commission_minor: 200000, adjustment_minor: 0, net_minor: 800000 },
+    ] } } }));
+
+    view = await render(await StatementPage({ params: Promise.resolve({ statement: statement().id }) }));
+
+    assert.match(view.text(), /TL-AAA111/);
+    assert.ok(view.get(`a[href="/statements/${statement().id}/pdf"]`));
+    assert.ok(view.get(`a[href="/statements/${statement().id}/csv"]`));
+    assert.match(view.text(), /Mark as paid/);
+  });
+
+  it("marks a statement paid only with a reference, once per click", async () => {
+    const empty = await actions.markStatementPaid(null, form({ statement: statement().id, payment_reference: "" }));
+    assert.equal(empty.ok, false);
+    assert.equal(apiCalls.length, 0);
+
+    apiAnswers(() => ({ body: { data: statement({ status: "paid" }) } }));
+    const done = await actions.markStatementPaid(null, form({ statement: statement().id, payment_reference: "BANK-77" }));
+
+    assert.equal(done.ok, true);
+    assert.equal(apiCalls[0].path, `/admin/statements/${statement().id}/paid`);
+    assert.deepEqual(apiCalls[0].body, { payment_reference: "BANK-77", note: null });
+    assert.ok(apiCalls[0].headers["Idempotency-Key"] ?? apiCalls[0].headers["idempotency-key"]);
+    assert.ok(revalidated.includes("/finance"));
+  });
+
+  it("sends amounts typed in francs as minor units, and a percentage as basis points", async () => {
+    await actions.addCommissionRule(null, form({
+      restaurant: "22222222-2222-2222-2222-222222222222", percent: "15", fixed: "500", currency: "CDF", effective_from: "2026-12-01",
+    }));
+    assert.deepEqual(apiCalls[0].body, {
+      percent_bps: 1500, fixed_minor: 50000, currency: "CDF", effective_from: "2026-12-01", note: null,
+    });
+
+    await actions.addAdjustment(null, form({ party_type: "driver", party_id: "d-1", amount: "-12,50", currency: "USD", reason_code: "penalty", note: "Late" }));
+    assert.equal((apiCalls[1].body as { amount_minor: number }).amount_minor, -1250);
+  });
+
+  it("says what the API refused", async () => {
+    apiAnswers(() => apiError(409, "STATEMENT_ALREADY_PAID", "This statement has already been marked as paid."));
+    const result = await actions.markStatementPaid(null, form({ statement: statement().id, payment_reference: "X" }));
+
+    assert.deepEqual(result, { ok: false, message: "This statement has already been marked as paid." });
+  });
+});
+
+describe("disputes (G-123)", () => {
+  const dispute = {
+    id: "33333333-3333-3333-3333-333333333333",
+    order_id: "o-1",
+    order_reference: "TL-ZZZ999",
+    restaurant: "Burger Lab",
+    opened_by_party: "customer",
+    reason_code: "missing_items",
+    reason: "Items missing",
+    description: "No drink",
+    status: "open",
+    assigned_to: null,
+    resolution_code: null,
+    resolution_amount_minor: null,
+    currency: "CDF",
+    order_total_minor: 1200000,
+    created_at: "2026-12-02T10:00:00+00:00",
+    resolved_at: null,
+    events: [{ action: "opened", from_status: null, to_status: "open", actor_party: "customer", actor: "Amani", note: "No drink", occurred_at: "2026-12-02T10:00:00+00:00" }],
+  };
+
+  it("shows the claim, its trail and how to resolve it", async () => {
+    apiAnswers(() => ({ body: { data: dispute } }));
+    view = await render(await DisputePage({ params: Promise.resolve({ dispute: dispute.id }) }));
+
+    assert.match(view.text(), /Dispute on TL-ZZZ999/);
+    assert.match(view.text(), /Amani/);
+    assert.match(view.text(), /Refund the customer/);
+  });
+
+  it("resolves with an amount, and with none when no money changes hands", async () => {
+    await actions.moveDispute(null, form({ dispute: dispute.id, status: "resolved", resolution_code: "refund_customer", amount: "3000", note: "" }));
+    assert.deepEqual(apiCalls[0].body, { status: "resolved", resolution_code: "refund_customer", resolution_amount_minor: 300000, note: null });
+
+    await actions.moveDispute(null, form({ dispute: dispute.id, status: "resolved", resolution_code: "no_action", amount: "3000" }));
+    assert.equal((apiCalls[1].body as { resolution_amount_minor: number | null }).resolution_amount_minor, null);
+  });
+});
+
+describe("support (G-129)", () => {
+  it("flags a case that missed its target", async () => {
+    apiAnswers((call) => {
+      if (call.path.startsWith("/admin/support/cases")) {
+        return { body: { data: [{
+          id: "c-1", reference: "SC-ABCD1234", source: "driver_help", topic_code: "driver_stuck", message: "Gate locked",
+          priority: "urgent", status: "open", team: "Operations", team_code: "operations", assignee: null, requester: "Patrick",
+          order_id: null, order_reference: "TL-1", opened_at: "2026-12-03T09:00:00+00:00", respond_by: "2026-12-03T09:05:00+00:00",
+          resolve_by: "2026-12-03T10:00:00+00:00", first_response_at: null, resolved_at: null, response_breached: true,
+          resolution_breached: false, resolution_code: null,
+        }], meta: {} } };
+      }
+      if (call.path === "/admin/support/teams") return { body: { data: { teams: [], targets: [{ priority: "urgent", response_minutes: 5, resolution_minutes: 60 }] } } };
+      return { body: { data: [] } };
+    });
+
+    view = await render(await SupportPage({ searchParams: Promise.resolve({}) }));
+
+    assert.match(view.text(), /SC-ABCD1234/);
+    assert.match(view.text(), /Target missed/);
+    assert.match(view.text(), /Urgent/);
+  });
+
+  it("refuses targets with a missing value before calling the API", async () => {
+    const result = await actions.saveTargets(null, form({ urgent_response: "5" }));
+    assert.equal(result.ok, false);
+    assert.equal(apiCalls.length, 0);
+  });
+});
+
+describe("cities and rates (G-117, G-122)", () => {
+  it("shows each city's currency, districts and the current rate", async () => {
+    apiAnswers((call) => {
+      if (call.path === "/admin/cities") {
+        return { body: { data: [{
+          id: "k-1", code: "kinshasa", name: "Kinshasa", country_code: "CD", timezone: "Africa/Kinshasa", currency: "CDF",
+          support: { phone: "+243897005500", email: "support@tastylife.cd", whatsapp: null }, active: true, is_default: true,
+          districts: [{ id: "d-1", code: "gombe", name: "Gombe", active: true }], zones: [], restaurants: 3, drivers: 7,
+        }] } };
+      }
+      return { body: { data: { currencies: ["CDF", "USD"], current: [{ base_currency: "USD", quote_currency: "CDF", rate: "2850.00000000" }], history: [] } } };
+    });
+
+    view = await render(await CitiesPage());
+
+    assert.match(view.text(), /Kinshasa · CDF · Africa\/Kinshasa/);
+    assert.match(view.text(), /Gombe/);
+    assert.match(view.text(), /1 USD = 2850\.00000000 CDF/);
+    assert.match(view.text(), /Default city/);
+  });
+
+  it("records a rate typed with a comma", async () => {
+    await actions.recordRate(null, form({ base_currency: "USD", quote_currency: "CDF", rate: "2850,5" }));
+    assert.deepEqual(apiCalls[0].body, { base_currency: "USD", quote_currency: "CDF", rate: "2850.5", note: null });
+  });
+});

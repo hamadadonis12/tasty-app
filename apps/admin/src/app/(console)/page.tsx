@@ -36,7 +36,11 @@ export default async function OverviewPage() {
 
   const { orders, deliveries, drivers, dispatch, restaurants, promotions, earnings } = dashboard;
   const trend = dashboard.trend ?? [];
+  // Every money figure is in one currency; the others are listed apart and
+  // never added in (audit G-122).
+  const currency = dashboard.currency ?? "CDF";
   const trendRevenue = trend.reduce((sum, d) => sum + d.revenue_centimes, 0);
+  const otherPayouts = Object.entries(earnings.paid_today_by_currency ?? {}).filter(([c]) => c !== currency);
   const trendOrders = trend.reduce((sum, d) => sum + d.orders, 0);
 
   return (
@@ -52,8 +56,8 @@ export default async function OverviewPage() {
         <Stat label={t("src_page.cancelled_today")} value={String(orders.cancelled_today)} />
         <Stat
           label={t("src_page.driver_payouts_today")}
-          value={money(earnings.paid_today_centimes)}
-          hint={t("manual.entries", { count: earnings.entries_today })}
+          value={money(earnings.paid_today_centimes, currency)}
+          hint={[t("manual.entries", { count: earnings.entries_today }), ...otherPayouts.map(([c, v]) => money(Number(v), c))].join(" · ")}
         />
       </StatRow>
 
@@ -63,7 +67,7 @@ export default async function OverviewPage() {
             title={t("live.revenueTrend")}
             action={
               <span className="text-sm tabular-nums text-black/60">
-                <span className="font-semibold text-black">{money(trendRevenue)}</span>
+                <span className="font-semibold text-black">{money(trendRevenue, currency)}</span>
                 {" · "}
                 {t("live.ordersCount", { count: trendOrders })}
               </span>
@@ -71,7 +75,7 @@ export default async function OverviewPage() {
           >
             <DailyBars
               points={trend.map((d) => ({ date: d.date, value: d.revenue_centimes }))}
-              format={(v) => money(v)}
+              format={(v) => money(v, currency)}
               formatDate={(d) => dayLabel(d, locale)}
               todayLabel={t("live.today")}
               emptyLabel={t("live.noSales")}
@@ -84,7 +88,7 @@ export default async function OverviewPage() {
             rows={(dashboard.top_restaurants ?? []).map((r) => ({
               label: r.name,
               value: r.revenue_centimes,
-              detail: money(r.revenue_centimes),
+              detail: money(r.revenue_centimes, currency),
             }))}
             emptyLabel={t("live.noSales")}
           />

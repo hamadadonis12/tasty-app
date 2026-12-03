@@ -7,6 +7,7 @@ namespace App\Http\Api\V1\Driver;
 use App\Application\Audit\AuditLogger;
 use App\Application\Deliveries\DeliveryStateMachine;
 use App\Application\Handover\HandoverService;
+use App\Application\Support\SupportCases;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
@@ -15,6 +16,7 @@ use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Delivery;
 use App\Models\Driver;
+use App\Support\SystemText;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -85,7 +87,7 @@ final class DriverDeliveryController extends Controller
             'outcome' => $ended->getAttribute('stage') instanceof DeliveryStage
                 ? $ended->getAttribute('stage')->value
                 : (string) $ended->getAttribute('stage'),
-            'reason' => $ended->getAttribute('cancellation_reason'),
+            'reason' => SystemText::render($ended->getAttribute('cancellation_reason')),
             'order_reference' => $ended->order?->getAttribute('reference'),
             // Collected and not handed over: the app tells the driver what to
             // do with the food.
@@ -174,7 +176,12 @@ final class DriverDeliveryController extends Controller
             reason: $validated['reason'] ?? null,
         );
 
+        // An urgent support case for the operations team, with its
+        // response target (audit G-129). Sent again, it is the same case.
+        $case = app(SupportCases::class)->openForDriverHelp($model, $request->user(), (string) ($validated['reason'] ?? ''));
+
         return ApiResponse::data([
+            'case_reference' => $case->getAttribute('reference'),
             'help_requested_at' => now()->toIso8601String(),
             'message' => __('Operations have been told and will contact you.'),
         ]);

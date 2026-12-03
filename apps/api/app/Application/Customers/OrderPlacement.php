@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace App\Application\Customers;
 
 use App\Application\Events\DomainEvents;
+use App\Application\Growth\DiscountCodes;
 use App\Application\Menus\BranchStock;
 use App\Application\Realtime\EventBus;
 use App\Domain\Orders\OrderStatus;
+use App\Domain\Shared\Currency;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Domain\Shared\Money;
 use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\CustomerAddress;
@@ -68,6 +71,7 @@ final class OrderPlacement
         ?string $deliveryInstructions = null,
         ?int $clientSubtotalCentimes = null,
         ?int $clientTotalCentimes = null,
+        ?string $discountCode = null,
     ): Order {
         /*
          * An existing order for this key ends the request here.
@@ -83,7 +87,7 @@ final class OrderPlacement
 
         return DB::transaction(function () use (
             $customer, $branch, $address, $lines, $idempotencyKey,
-            $loyaltyPointsToRedeem, $deliveryInstructions, $clientSubtotalCentimes, $clientTotalCentimes
+            $loyaltyPointsToRedeem, $deliveryInstructions, $clientSubtotalCentimes, $clientTotalCentimes, $discountCode
         ): Order {
             /*
              * The customer row is locked for the rest of the transaction.
@@ -160,6 +164,17 @@ final class OrderPlacement
             }
 
             $discount = 0;
+            $currency = Currency::from($validated['currency']);
+
+            /*
+             * A discount code first, then points against what is left
+             * (audit G-127). The code's limits are checked again here, under
+             * the customer lock, and its use is written with the order.
+             */
+            $codeQuote = $discountCode === null || trim($discountCode) === ''
+                ? null
+                : app(DiscountCodes::class)->quote($discountCode, $customer, $branch, Money::of($validated['subtotal_centimes'], $currency), lock: true);
+            $codeDiscount = $codeQuote['amount_minor'] ?? 0;
 
             if ($loyaltyPointsToRedeem > 0) {
                 // Checked before the order exists so an unaffordable spend
@@ -175,17 +190,18 @@ final class OrderPlacement
                 }
 
                 $discount = min(
-                    $this->loyalty->centimesFor($loyaltyPointsToRedeem),
-                    $validated['subtotal_centimes'],
+                    $this->loyalty->valueIn($loyaltyPointsToRedeem, $currency),
+                    $validated['subtotal_centimes'] - $codeDiscount,
                 );
 
                 // Only the points the discount actually used are spent. When
                 // the discount is capped at the food total, asking for more
                 // points used to take all of them (audit G-142).
-                $loyaltyPointsToRedeem = $this->loyalty->pointsFor($discount);
-                $discount = $this->loyalty->centimesFor($loyaltyPointsToRedeem);
+                $loyaltyPointsToRedeem = $this->loyalty->pointsWorth($discount, $currency);
+                $discount = $this->loyalty->valueIn($loyaltyPointsToRedeem, $currency);
             }
 
+            $discount += $codeDiscount;
             $total = max(0, $validated['total_centimes'] - $discount);
 
             try {
@@ -196,7 +212,7 @@ final class OrderPlacement
                     'branch_id' => $branch->id,
                     // Fixed with the order: a restaurant that later changes
                     // the currency it prices in cannot relabel this one.
-                    'currency' => $branch->restaurant->currency ?? 'CDF',
+                    'currency' => $currency->value,
                     'customer_id' => $customer->id,
                     'customer_address_id' => $address->id,
                     'idempotency_key' => $idempotencyKey,
@@ -217,6 +233,8 @@ final class OrderPlacement
                     'delivery_fee_centimes' => $validated['delivery_fee_centimes'],
                     'loyalty_points_redeemed' => $loyaltyPointsToRedeem,
                     'discount_centimes' => $discount,
+                    'code_discount_centimes' => $codeDiscount,
+                    'discount_code_id' => $codeQuote['code_id'] ?? null,
                     'total_centimes' => $total,
                     'allowed_vehicle_types' => ['moto', 'car'],
                     'placed_at' => now(),
@@ -246,6 +264,8 @@ final class OrderPlacement
                     'quantity' => $line['quantity'],
                     'line_total_centimes' => $line['line_total_centimes'],
                     'notes' => $line['notes'],
+                    'menu_combo_id' => $line['_combo_model_id'] ?? null,
+                    'components' => $line['_components'] ?? null,
                 ]);
 
                 foreach ($line['_modifier_models'] as $modifier) {
@@ -259,17 +279,32 @@ final class OrderPlacement
             }
 
             // The menu module's stock, through the menu module (audit NF-055).
-            $this->stock->take((int) $branch->id, array_values(array_map(
-                fn (array $line): array => [
-                    'menu_item_id' => (int) $line['_model_id'],
-                    'item_id' => (string) $line['item_id'],
-                    'name' => (string) $line['name'],
-                    'quantity' => (int) $line['quantity'],
-                ],
-                // A null stock_count means the branch does not count this
-                // item, not that it has none.
-                array_filter($validated['lines'], fn (array $line): bool => $line['_tracks_stock'] === true),
-            )));
+            /*
+             * Through the menu module (audit NF-055). A null stock_count means
+             * the branch does not count that item, not that it has none; a
+             * combo takes stock from each counted dish in it (audit G-125).
+             */
+            $units = [];
+            foreach ($validated['lines'] as $line) {
+                foreach ($line['_stock'] ?? [] as $part) {
+                    $units[] = [
+                        'menu_item_id' => (int) $part['menu_item_id'],
+                        'item_id' => (string) ($line['combo_id'] ?? $line['item_id'] ?? ''),
+                        'name' => (string) $line['name'],
+                        'quantity' => (int) $part['quantity'],
+                    ];
+                }
+
+                if (($line['_tracks_stock'] ?? false) === true) {
+                    $units[] = [
+                        'menu_item_id' => (int) $line['_model_id'],
+                        'item_id' => (string) $line['item_id'],
+                        'name' => (string) $line['name'],
+                        'quantity' => (int) $line['quantity'],
+                    ];
+                }
+            }
+            $this->stock->take((int) $branch->id, $units);
 
             /*
              * The order's first history row, written in the same transaction.
@@ -291,6 +326,10 @@ final class OrderPlacement
 
             if ($loyaltyPointsToRedeem > 0) {
                 $this->loyalty->redeem($customer, $loyaltyPointsToRedeem, $order);
+            }
+
+            if ($codeQuote !== null && $codeDiscount > 0) {
+                app(DiscountCodes::class)->redeem($codeQuote['code_id'], $customer, $order, $codeDiscount);
             }
 
             if ($deliveryInstructions !== null && $deliveryInstructions !== '') {

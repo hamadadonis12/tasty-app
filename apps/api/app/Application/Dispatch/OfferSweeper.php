@@ -141,7 +141,8 @@ final class OfferSweeper
                 app(OrderStateMachine::class)->transition(
                     $order,
                     OrderStatus::Cancelled,
-                    reason: 'No driver accepted the order',
+                    // A code, worded when shown (audit NF-054).
+                    reason: 'no_driver_accepted',
                     code: CancellationReason::NoDriver,
                 );
             }, $delivery);

@@ -564,3 +564,6 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         }
     });
 });
+
+// Catalogue, growth, money and support (audit G-111, G-117, G-110, G-123, G-127, G-129).
+require __DIR__.'/api_catalogue_growth.php';

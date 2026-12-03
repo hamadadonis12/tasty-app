@@ -18,7 +18,10 @@ const NAV = [
   { href: "/orders", label: "nav.orders", needs: ["owner.order.view"] },
   { href: "/menu", label: "nav.menu", needs: ["owner.menu.manage", "owner.inventory.manage"] },
   { href: "/hours", label: "nav.hours", needs: ["owner.hours.manage"] },
+  { href: "/menu-extras", label: "nav.menuExtras", needs: ["owner.menu.manage"] },
+  { href: "/listing", label: "nav.listing", needs: ["owner.menu.manage"] },
   { href: "/reports", label: "nav.reports", needs: ["owner.report.view"] },
+  { href: "/money", label: "nav.money", needs: ["owner.finance.view"] },
   { href: "/staff", label: "nav.staff", needs: ["owner.staff.manage"] },
 ] as const;
 
