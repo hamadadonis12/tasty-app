@@ -7,6 +7,7 @@ namespace App\Application\Handover;
 use App\Application\Audit\AuditLogger;
 use App\Application\Deliveries\DeliveryStateMachine;
 use App\Application\Earnings\EarningsLedger;
+use App\Application\Risk\RiskRules;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
@@ -100,6 +101,11 @@ final class HandoverService
                     actor: $driver->user,
                     reason: 'Maximum failed handover attempts reached',
                 );
+            }
+
+            // Many wrong codes across deliveries is someone guessing (G-118).
+            if ($outcome['code'] === ErrorCode::HandoverCodeInvalid || $outcome['code'] === ErrorCode::HandoverLocked) {
+                app(RiskRules::class)->handoverFailed($driver);
             }
 
             throw DomainException::of($outcome['code'], $outcome['details']);

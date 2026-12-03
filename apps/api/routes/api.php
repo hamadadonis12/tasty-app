@@ -6,13 +6,17 @@ use App\Http\Api\V1\Admin\AccountController as AdminAccountController;
 use App\Http\Api\V1\Admin\AuditController as AdminAuditController;
 use App\Http\Api\V1\Admin\DashboardController as AdminDashboardController;
 use App\Http\Api\V1\Admin\DeliveryController as AdminDeliveryController;
+use App\Http\Api\V1\Admin\DeliveryFailureController as AdminDeliveryFailureController;
 use App\Http\Api\V1\Admin\DemoController as AdminDemoController;
 use App\Http\Api\V1\Admin\DriverController as AdminDriverController;
 use App\Http\Api\V1\Admin\DriverLocationController as AdminDriverLocationController;
 use App\Http\Api\V1\Admin\FeatureController as AdminFeatureController;
 use App\Http\Api\V1\Admin\OrderController as AdminOrderController;
+use App\Http\Api\V1\Admin\PricingController as AdminPricingController;
 use App\Http\Api\V1\Admin\PromotionController as AdminPromotionController;
+use App\Http\Api\V1\Admin\RestaurantApplicationController as AdminRestaurantApplicationController;
 use App\Http\Api\V1\Admin\RestaurantController as AdminRestaurantController;
+use App\Http\Api\V1\Admin\RiskController as AdminRiskController;
 use App\Http\Api\V1\Auth\LoginController;
 use App\Http\Api\V1\Auth\PasswordController;
 use App\Http\Api\V1\Auth\TwoFactorController;
@@ -35,11 +39,13 @@ use App\Http\Api\V1\Driver\DriverProfileController;
 use App\Http\Api\V1\Driver\DriverSignupController;
 use App\Http\Api\V1\Owner\BranchController as OwnerBranchController;
 use App\Http\Api\V1\Owner\MenuController as OwnerMenuController;
+use App\Http\Api\V1\Owner\OnboardingController as OwnerOnboardingController;
 use App\Http\Api\V1\Owner\OrderController as OwnerOrderController;
 use App\Http\Api\V1\Owner\ReportController as OwnerReportController;
 use App\Http\Api\V1\Owner\RestaurantController as OwnerRestaurantController;
 use App\Http\Api\V1\Owner\StaffController as OwnerStaffController;
 use App\Http\Api\V1\Payments\PaymentWebhookController;
+use App\Http\Api\V1\Public\RestaurantApplicationController;
 use App\Http\Api\V1\Realtime\EventController;
 use App\Http\Api\V1\System\AppVersionController;
 use App\Http\Api\V1\System\HealthController;
@@ -91,6 +97,10 @@ Route::post('auth/password/forgot', [PasswordController::class, 'forgot'])
     ->middleware('throttle:password')->name('auth.password.forgot');
 Route::post('auth/password/reset', [PasswordController::class, 'reset'])
     ->middleware('throttle:password')->name('auth.password.reset');
+
+// A restaurant asking to join (audit G-120). Creates only an application.
+Route::post('restaurant-applications', [RestaurantApplicationController::class, 'store'])
+    ->middleware('throttle:password')->name('restaurant-applications.store');
 
 /*
  * Customer, unauthenticated.
@@ -252,6 +262,13 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         // sent again after a lost answer alerts operations once (DA-17).
         Route::post('delivery/{delivery}/help', [DriverDeliveryController::class, 'help'])
             ->whereUuid('delivery')->middleware(['throttle:account-actions', 'idempotency'])->name('delivery.help');
+        // The handover failed: report it with a photo (audit G-131).
+        Route::post('delivery/{delivery}/failed', [DriverDeliveryController::class, 'failed'])
+            ->whereUuid('delivery')->middleware('throttle:account-actions')->name('delivery.failed');
+
+        // The driver's inbox: document reminders and the like (audit G-121).
+        Route::get('notifications', [CustomerNotificationController::class, 'index'])->name('notifications.index');
+        Route::post('notifications/read-all', [CustomerNotificationController::class, 'readAll'])->name('notifications.read-all');
 
         Route::get('documents', [DriverDocumentController::class, 'index'])->name('documents.index');
         Route::post('documents', [DriverDocumentController::class, 'store'])
@@ -382,11 +399,29 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->where($branchScope, $scopePattern)->middleware('idempotency')->name('branches.closures.store');
         Route::post('branches/{branch}/closures/{closure}/end', [OwnerBranchController::class, 'endClosure'])
             ->where($branchScope, $scopePattern)->whereUuid('closure')->middleware('idempotency')->name('branches.closures.end');
+        // Busy mode: extra preparation minutes for a while (audit G-131).
+        Route::put('branches/{branch}/busy', [OwnerBranchController::class, 'busy'])
+            ->where($branchScope, $scopePattern)->name('branches.busy');
+        Route::delete('branches/{branch}/busy', [OwnerBranchController::class, 'endBusy'])
+            ->where($branchScope, $scopePattern)->name('branches.busy.end');
 
         Route::get('orders/{order}', [OwnerOrderController::class, 'show'])
             ->whereUuid('order')->name('orders.show');
         Route::post('orders/{order}/stage', [OwnerOrderController::class, 'stage'])
             ->whereUuid('order')->middleware('idempotency')->name('orders.stage');
+        // Take an item off after it ran out (audit G-131).
+        Route::post('orders/{order}/adjustments', [OwnerOrderController::class, 'adjust'])
+            ->whereUuid('order')->middleware('idempotency')->name('orders.adjustments.store');
+
+        // Joining TastyLife: the setup checklist (audit G-120).
+        Route::get('restaurants/{restaurant}/setup', [OwnerOnboardingController::class, 'setup'])
+            ->whereUuid('restaurant')->name('restaurants.setup');
+        Route::patch('restaurants/{restaurant}/profile', [OwnerOnboardingController::class, 'updateProfile'])
+            ->whereUuid('restaurant')->name('restaurants.profile');
+        Route::post('restaurants/{restaurant}/branches', [OwnerOnboardingController::class, 'storeBranch'])
+            ->whereUuid('restaurant')->middleware('idempotency')->name('restaurants.branches.store');
+        Route::post('restaurants/{restaurant}/setup/submit', [OwnerOnboardingController::class, 'submit'])
+            ->whereUuid('restaurant')->name('restaurants.setup.submit');
 
         Route::get('branches/{branch}/menu', [OwnerMenuController::class, 'index'])
             ->whereUuid('branch')->name('menu.index');
@@ -454,6 +489,26 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->whereUuid('restaurant')->middleware('idempotency')->name('restaurants.status');
         Route::post('owners', [AdminRestaurantController::class, 'storeOwner'])->middleware('idempotency')->name('owners.store');
 
+        // Restaurant applications (audit G-120).
+        Route::get('restaurant-applications', [AdminRestaurantApplicationController::class, 'index'])->name('restaurant-applications.index');
+        Route::post('restaurant-applications/{application}/approve', [AdminRestaurantApplicationController::class, 'approve'])
+            ->whereUuid('application')->middleware('idempotency')->name('restaurant-applications.approve');
+        Route::post('restaurant-applications/{application}/reject', [AdminRestaurantApplicationController::class, 'reject'])
+            ->whereUuid('application')->middleware('idempotency')->name('restaurant-applications.reject');
+
+        // Delivery fees and tax (audit G-115).
+        Route::get('pricing', [AdminPricingController::class, 'index'])->name('pricing.index');
+        Route::post('pricing/fee-rules', [AdminPricingController::class, 'storeRule'])->middleware('idempotency')->name('pricing.fee-rules.store');
+        Route::patch('pricing/fee-rules/{rule}', [AdminPricingController::class, 'updateRule'])->whereUuid('rule')->name('pricing.fee-rules.update');
+        Route::post('pricing/tax-rates', [AdminPricingController::class, 'storeRate'])->middleware('idempotency')->name('pricing.tax-rates.store');
+        Route::patch('pricing/tax-rates/{rate}', [AdminPricingController::class, 'updateRate'])->whereUuid('rate')->name('pricing.tax-rates.update');
+
+        // Fraud and risk (audit G-118).
+        Route::get('risk/flags', [AdminRiskController::class, 'flags'])->name('risk.flags.index');
+        Route::post('risk/flags/{flag}/resolve', [AdminRiskController::class, 'resolve'])->whereUuid('flag')->name('risk.flags.resolve');
+        Route::get('risk/settings', [AdminRiskController::class, 'settings'])->name('risk.settings.show');
+        Route::put('risk/settings', [AdminRiskController::class, 'updateSettings'])->name('risk.settings.update');
+
         // Stopping an account and managing administrators (audit NF-006).
         Route::get('accounts', [AdminAccountController::class, 'index'])->name('accounts.index');
         Route::middleware('throttle:account-actions')->group(function (): void {
@@ -472,10 +527,14 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         });
 
         Route::get('drivers', [AdminDriverController::class, 'index'])->name('drivers.index');
+        // Documents expiring soon or expired (audit G-121). Before drivers/{driver}.
+        Route::get('drivers/documents/expiring', [AdminDriverController::class, 'expiringDocuments'])->name('drivers.documents.expiring');
         Route::get('drivers/{driver}', [AdminDriverController::class, 'show'])
             ->whereUuid('driver')->name('drivers.show');
         Route::get('drivers/{driver}/documents/{document}', [AdminDriverController::class, 'document'])
             ->whereUuid('driver')->whereUuid('document')->name('drivers.documents.show');
+        Route::post('drivers/{driver}/documents/{document}/review', [AdminDriverController::class, 'reviewDocument'])
+            ->whereUuid('driver')->whereUuid('document')->middleware('idempotency')->name('drivers.documents.review');
         Route::post('drivers/{driver}/kyc', [AdminDriverController::class, 'decide'])
             ->whereUuid('driver')->middleware('idempotency')->name('drivers.kyc');
 
@@ -506,6 +565,15 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->whereUuid('order')->name('orders.show');
         Route::post('orders/{order}/dispatch', [AdminOrderController::class, 'dispatchOrder'])
             ->whereUuid('order')->middleware('idempotency')->name('orders.dispatch');
+        Route::post('orders/{order}/release-hold', [AdminRiskController::class, 'releaseHold'])
+            ->whereUuid('order')->middleware('idempotency')->name('orders.release-hold');
+
+        // Failed deliveries (audit G-131).
+        Route::get('delivery-failures', [AdminDeliveryFailureController::class, 'index'])->name('delivery-failures.index');
+        Route::post('delivery-failures/{failure}/resolve', [AdminDeliveryFailureController::class, 'resolve'])
+            ->whereUuid('failure')->middleware('idempotency')->name('delivery-failures.resolve');
+        Route::get('delivery-failures/{failure}/evidence', [AdminDeliveryFailureController::class, 'evidence'])
+            ->whereUuid('failure')->name('delivery-failures.evidence');
 
         Route::get('deliveries', [AdminDeliveryController::class, 'index'])->name('deliveries.index');
         Route::get('deliveries/{delivery}', [AdminDeliveryController::class, 'show'])

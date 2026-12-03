@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Driver;
 
+use App\Application\Drivers\DocumentExpiry;
 use App\Domain\Providers\H3Index;
 use App\Domain\Shared\ErrorCode;
 use App\Http\Api\V1\Resources\DriverResource;
@@ -42,6 +43,18 @@ final class DriverProfileController extends Controller
                 ErrorCode::KycNotApproved,
                 ['kyc_status' => $driver->kyc_status->value],
                 $driver->kyc_status->driverFacingMessage(),
+            );
+        }
+
+        // A required document has expired (audit G-121): said plainly, rather
+        // than letting them sit online and never be offered anything.
+        $expired = $validated['online'] ? app(DocumentExpiry::class)->expiredRequired($driver) : [];
+
+        if ($expired !== []) {
+            return ApiResponse::error(
+                ErrorCode::Forbidden,
+                ['hint' => 'document_expired', 'expired' => $expired],
+                __('A required document has expired. Upload the renewed one; you can go online again once it is approved.'),
             );
         }
 

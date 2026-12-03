@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Customers;
 
 use App\Application\Realtime\EventBus;
+use App\Application\Risk\RiskRules;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
@@ -48,6 +49,8 @@ final class OrderPlacement
         private readonly CartValidator $cart,
         private readonly LoyaltyLedger $loyalty,
         private readonly EventBus $events,
+        private readonly QuoteBook $quotes,
+        private readonly RiskRules $risk,
     ) {}
 
     /**
@@ -56,14 +59,25 @@ final class OrderPlacement
     public function place(
         Customer $customer,
         Branch $branch,
-        CustomerAddress $address,
+        ?CustomerAddress $address,
         array $lines,
         string $idempotencyKey,
         int $loyaltyPointsToRedeem = 0,
         ?string $deliveryInstructions = null,
         ?int $clientSubtotalCentimes = null,
         ?int $clientTotalCentimes = null,
+        string $fulfilment = CartValidator::DELIVERY,
+        ?string $quoteId = null,
     ): Order {
+        $pickup = $fulfilment === CartValidator::PICKUP;
+
+        // A delivery needs somewhere to go; a pickup needs nowhere.
+        if (! $pickup && $address === null) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'address_id' => [__('Choose a delivery address.')],
+            ]);
+        }
+
         /*
          * An existing order for this key ends the request here.
          *
@@ -76,9 +90,51 @@ final class OrderPlacement
             return $existing;
         }
 
+        try {
+            return $this->placeOnce(
+                $customer, $branch, $pickup ? null : $address, $lines, $idempotencyKey, $loyaltyPointsToRedeem,
+                $deliveryInstructions, $clientSubtotalCentimes, $clientTotalCentimes, $pickup ? CartValidator::PICKUP : CartValidator::DELIVERY, $quoteId,
+            );
+        } catch (DomainException $e) {
+            /*
+             * A quote that no longer holds comes back with a new one.
+             *
+             * Issued after the failed transaction has rolled back, so the new
+             * quote is kept: the app shows the new total and the customer
+             * confirms it in one more tap rather than starting checkout over.
+             */
+            if ($quoteId !== null && in_array($e->errorCode, [ErrorCode::QuoteExpired, ErrorCode::MenuChanged], true)) {
+                throw DomainException::of($e->errorCode, $e->details + [
+                    'quote' => $this->freshQuote($customer, $branch, $address, $lines, $pickup),
+                ], $e->getMessage());
+            }
+
+            throw $e;
+        }
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $lines
+     */
+    private function placeOnce(
+        Customer $customer,
+        Branch $branch,
+        ?CustomerAddress $address,
+        array $lines,
+        string $idempotencyKey,
+        int $loyaltyPointsToRedeem,
+        ?string $deliveryInstructions,
+        ?int $clientSubtotalCentimes,
+        ?int $clientTotalCentimes,
+        string $fulfilment,
+        ?string $quoteId,
+    ): Order {
+        $pickup = $fulfilment === CartValidator::PICKUP;
+
         return DB::transaction(function () use (
             $customer, $branch, $address, $lines, $idempotencyKey,
-            $loyaltyPointsToRedeem, $deliveryInstructions, $clientSubtotalCentimes, $clientTotalCentimes
+            $loyaltyPointsToRedeem, $deliveryInstructions, $clientSubtotalCentimes, $clientTotalCentimes,
+            $fulfilment, $pickup, $quoteId
         ): Order {
             /*
              * The customer row is locked for the rest of the transaction.
@@ -122,15 +178,21 @@ final class OrderPlacement
             }
 
             // Priced from the database, now, inside the transaction that will
-            // write the order.
+            // write the order. With a quote, the total is compared with the
+            // quote below rather than with today's fee rules.
             $validated = $this->cart->validate(
                 $branch->fresh(['restaurant']),
                 $lines,
-                (float) $address->lat,
-                (float) $address->lng,
+                $address === null ? null : (float) $address->lat,
+                $address === null ? null : (float) $address->lng,
                 $clientSubtotalCentimes,
-                $clientTotalCentimes,
+                $quoteId === null ? $clientTotalCentimes : null,
+                $fulfilment,
             );
+
+            $quote = $quoteId === null
+                ? null
+                : $this->quotes->claimable($quoteId, $customer, $branch, $lines, $fulfilment, $validated['dropoff_cell']);
 
             /*
              * Changes block placement.
@@ -152,6 +214,41 @@ final class OrderPlacement
                     ],
                     __('Some items changed. Please review your order before confirming.'),
                 );
+            }
+
+            /*
+             * The locked quote (audit G-119).
+             *
+             * Within its time, the customer pays exactly what it said - the
+             * fees and tax it was priced with, even if an administrator has
+             * changed a rule since. A price or option the restaurant changed
+             * is not ours to hold, so that refuses with the reason; so does a
+             * quote that has run out.
+             */
+            if ($quote !== null) {
+                if ($quote->isExpired()) {
+                    throw DomainException::of(ErrorCode::QuoteExpired, ['hint' => 'quote_expired']);
+                }
+
+                if ($quote->menu_hash !== $validated['menu_hash']) {
+                    throw DomainException::of(ErrorCode::MenuChanged, [
+                        'hint' => 'menu_changed',
+                        'changes' => [[
+                            'type' => 'price_changed',
+                            'item' => __('Order total'),
+                            'detail' => __('The restaurant changed a price or an option since you were shown this total.'),
+                        ]],
+                    ]);
+                }
+
+                $validated = array_merge($validated, $quote->pricing);
+
+                if ($clientTotalCentimes !== null && $clientTotalCentimes !== $quote->total_centimes) {
+                    throw DomainException::of(ErrorCode::PriceChanged, [
+                        'hint' => 'confirm_changes',
+                        'total_centimes' => $quote->total_centimes,
+                    ], __('The total has changed since you last saw it.'));
+                }
             }
 
             $discount = 0;
@@ -193,9 +290,11 @@ final class OrderPlacement
                     // the currency it prices in cannot relabel this one.
                     'currency' => $branch->restaurant->currency ?? 'CDF',
                     'customer_id' => $customer->id,
-                    'customer_address_id' => $address->id,
+                    'customer_address_id' => $address?->id,
                     'idempotency_key' => $idempotencyKey,
                     'status' => OrderStatus::Placed,
+                    'fulfilment' => $fulfilment,
+                    'quote_id' => $quote?->public_id,
 
                     /*
                      * Copied, not joined.
@@ -206,14 +305,21 @@ final class OrderPlacement
                      */
                     'restaurant_name' => $branch->restaurant->name,
                     'branch_name' => $branch->name,
-                    'address_snapshot' => $this->snapshotAddress($address, $deliveryInstructions),
+                    'address_snapshot' => $address === null ? null : $this->snapshotAddress($address, $deliveryInstructions),
 
                     'subtotal_centimes' => $validated['subtotal_centimes'],
                     'delivery_fee_centimes' => $validated['delivery_fee_centimes'],
+                    'small_order_fee_centimes' => $validated['small_order_fee_centimes'],
+                    // Kept with the order, so a rate changed next month
+                    // cannot rewrite this receipt (audit G-115).
+                    'tax_centimes' => (int) $validated['tax']['tax_centimes'],
+                    'tax_rate_basis_points' => $validated['tax']['rate_basis_points'],
+                    'tax_inclusive' => (bool) $validated['tax']['inclusive'],
+                    'tax_label' => $validated['tax']['label'],
                     'loyalty_points_redeemed' => $loyaltyPointsToRedeem,
                     'discount_centimes' => $discount,
                     'total_centimes' => $total,
-                    'allowed_vehicle_types' => ['moto', 'car'],
+                    'allowed_vehicle_types' => $pickup ? [] : ['moto', 'car'],
                     'placed_at' => now(),
                 ]));
             } catch (QueryException $e) {
@@ -275,11 +381,23 @@ final class OrderPlacement
                 $this->loyalty->redeem($customer, $loyaltyPointsToRedeem, $order);
             }
 
-            if ($deliveryInstructions !== null && $deliveryInstructions !== '') {
-                $address->forceFill([
-                    'instructions' => mb_substr($deliveryInstructions, 0, 500),
-                ])->save();
+            /*
+             * Instructions typed at checkout belong to this order only.
+             *
+             * They used to be written over the saved address too, so "leave
+             * it with the guard tonight" became the standing instruction for
+             * every later order (audit G-174). The order keeps them in its
+             * address snapshot; the saved address is changed in the address
+             * book, by the customer.
+             */
+
+            if ($quote !== null) {
+                $this->quotes->markUsed($quote, $order->id, $customer->id);
             }
+
+            // Fraud and risk rules (audit G-118): flags for an administrator,
+            // and a hold before dispatch when that is switched on.
+            $this->risk->orderPlaced($order, $customer);
 
             $this->events->orderChanged($order, null, OrderStatus::Placed->value);
 
@@ -407,12 +525,66 @@ final class OrderPlacement
         ];
     }
 
+    /**
+     * The order this key already placed, inside the idempotency window.
+     *
+     * Within config('orders.idempotency_window_minutes') a repeated key is a
+     * retry and gets the same order back. After it, the key is not a retry of
+     * anything a person is still waiting on: it is refused rather than
+     * quietly returning an order from last week as if it were new (audit
+     * G-174 - the setting existed but nothing read it).
+     */
     private function existingFor(Customer $customer, string $key): ?Order
     {
-        return Order::where('customer_id', $customer->id)
+        $order = Order::where('customer_id', $customer->id)
             ->where('idempotency_key', $key)
-            ->first()
-            ?->load(['items.modifiers', 'branch.restaurant', 'address']);
+            ->first();
+
+        if ($order === null) {
+            return null;
+        }
+
+        $window = max(1, (int) config('orders.idempotency_window_minutes'));
+
+        if ($order->created_at !== null && $order->created_at->lt(now()->subMinutes($window))) {
+            throw DomainException::of(ErrorCode::IdempotencyKeyReused, [
+                'hint' => 'key_expired',
+                'order_id' => $order->public_id,
+            ]);
+        }
+
+        return $order->load(['items.modifiers', 'branch.restaurant', 'address']);
+    }
+
+    /**
+     * A new quote for the same basket, for a refusal to carry.
+     *
+     * @param  array<int, array<string, mixed>>  $lines
+     * @return array<string, mixed>|null
+     */
+    private function freshQuote(Customer $customer, Branch $branch, ?CustomerAddress $address, array $lines, bool $pickup): ?array
+    {
+        try {
+            $validated = $this->cart->validate(
+                $branch->fresh(['restaurant']),
+                $lines,
+                $address === null ? null : (float) $address->lat,
+                $address === null ? null : (float) $address->lng,
+                fulfilment: $pickup ? CartValidator::PICKUP : CartValidator::DELIVERY,
+            );
+        } catch (DomainException) {
+            // The basket cannot be priced at all now; the refusal says why
+            // on its own and the app sends the customer back to the cart.
+            return null;
+        }
+
+        $quote = $this->quotes->issue($customer, $branch, $lines, $validated);
+
+        return $quote === null ? null : [
+            'id' => $quote->public_id,
+            'expires_at' => $quote->expires_at->toIso8601String(),
+            ...QuoteBook::pricingOf($validated),
+        ];
     }
 
     /**

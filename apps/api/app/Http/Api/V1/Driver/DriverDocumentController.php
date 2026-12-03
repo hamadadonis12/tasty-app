@@ -40,9 +40,16 @@ final class DriverDocumentController extends Controller
             'type' => ['required', Rule::in(DriverDocuments::TYPES)],
             // 8 MB: a phone photo of a card, with room to spare.
             'file' => ['required', 'file', 'mimetypes:image/jpeg,image/png,application/pdf', 'max:8192'],
+            // The date printed on the card (audit G-121).
+            'expires_on' => ['nullable', 'date_format:Y-m-d', 'after:today'],
         ]);
 
-        $document = $this->documents->upload($this->driver($request), $validated['type'], $validated['file']);
+        $document = $this->documents->upload(
+            $this->driver($request),
+            $validated['type'],
+            $validated['file'],
+            $validated['expires_on'] ?? null,
+        );
 
         return ApiResponse::data(self::present($document), status: 201);
     }
@@ -57,6 +64,7 @@ final class DriverDocumentController extends Controller
             'type' => $document->type,
             'status' => $document->status,
             'review_note' => $document->review_note,
+            'expires_on' => $document->getAttribute('expires_on')?->format('Y-m-d'),
             'uploaded_at' => $document->created_at?->toIso8601String(),
             'reviewed_at' => $document->reviewed_at?->toIso8601String(),
         ];

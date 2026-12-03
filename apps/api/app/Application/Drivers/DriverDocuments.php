@@ -37,9 +37,17 @@ final class DriverDocuments
 
     public function __construct(private readonly AuditLogger $audit) {}
 
-    public function upload(Driver $driver, string $type, UploadedFile $file): DriverDocument
+    public function upload(Driver $driver, string $type, UploadedFile $file, ?string $expiresOn = null): DriverDocument
     {
-        if (! in_array($driver->kyc_status, [KycStatus::Pending, KycStatus::Rejected], true)) {
+        /*
+         * An approved driver may still send a renewal of a document that
+         * expires (audit G-121): that is how they stay on the road. Anything
+         * else about an approved account goes through support.
+         */
+        $renewal = $driver->kyc_status === KycStatus::Approved
+            && in_array($type, (array) config('dispatch.expiring_documents', []), true);
+
+        if (! $renewal && ! in_array($driver->kyc_status, [KycStatus::Pending, KycStatus::Rejected], true)) {
             throw DomainException::of(ErrorCode::Forbidden, message: __('Your documents have already been approved. Contact support to change them.'));
         }
 
@@ -71,7 +79,7 @@ final class DriverDocuments
         Storage::disk('documents')->put($path, Crypt::encryptString((string) file_get_contents($file->getRealPath())));
 
         try {
-            return DB::transaction(function () use ($driver, $type, $path): DriverDocument {
+            return DB::transaction(function () use ($driver, $type, $path, $expiresOn): DriverDocument {
                 $replaced = DriverDocument::where('driver_id', $driver->id)
                     ->where('type', $type)
                     ->where('status', 'pending');
@@ -90,6 +98,9 @@ final class DriverDocuments
                     'type' => $type,
                     'file_path' => $path,
                     'status' => 'pending',
+                    // As the driver read it off the card; confirmed or
+                    // corrected by the administrator who approves it.
+                    'expires_on' => $expiresOn,
                 ]);
 
                 $this->audit->record('driver.document_uploaded', $document, after: ['type' => $type]);
@@ -108,6 +119,68 @@ final class DriverDocuments
      * The file itself, for a reviewer. Every opening is written to the audit
      * trail: looking at someone's identity papers is an act worth recording.
      */
+    /**
+     * An administrator decides one document (audit G-121): a renewal sent by
+     * an approved driver, or a correction of an expiry date.
+     *
+     * Approving a renewal replaces the document it renews, and a driver who
+     * was off the road because of it can go online again. Documents that
+     * expire need a date to be approved.
+     */
+    public function review(DriverDocument $document, string $decision, ?string $expiresOn, ?string $note, User $reviewer): DriverDocument
+    {
+        $expiring = in_array($document->type, (array) config('dispatch.expiring_documents', []), true);
+        $expiresOn ??= $document->getAttribute('expires_on')?->format('Y-m-d');
+
+        if ($decision === 'approved' && $expiring && $expiresOn === null) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'expires_on' => [__('Enter the date this document expires.')],
+            ]);
+        }
+
+        if ($decision === 'approved' && $expiresOn !== null && $expiresOn < DocumentExpiry::today()->toDateString()) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'expires_on' => [__('This document has already expired.')],
+            ]);
+        }
+
+        return DB::transaction(function () use ($document, $decision, $expiresOn, $note, $reviewer): DriverDocument {
+            $document = DriverDocument::query()->whereKey($document->id)->lockForUpdate()->firstOrFail();
+            $before = ['status' => $document->status, 'expires_on' => $document->getAttribute('expires_on')?->format('Y-m-d')];
+
+            if (! in_array($document->status, ['pending', 'approved'], true)) {
+                throw DomainException::of(ErrorCode::InvalidStageTransition, [
+                    'hint' => __('This document was replaced or rejected and can no longer be decided.'),
+                ]);
+            }
+
+            if ($decision === 'approved') {
+                // The one it renews steps aside.
+                DriverDocument::query()
+                    ->where('driver_id', $document->driver_id)
+                    ->where('type', $document->type)
+                    ->where('status', 'approved')
+                    ->where('id', '!=', $document->id)
+                    ->update(['status' => 'superseded', 'updated_at' => now()]);
+            }
+
+            $document->forceFill([
+                'status' => $decision,
+                'expires_on' => $expiresOn,
+                'review_note' => $note,
+                'reviewed_by' => $reviewer->id,
+                'reviewed_at' => now(),
+            ])->save();
+
+            $this->audit->record('driver.document_'.$decision, $document, $reviewer, $note, before: $before, after: [
+                'status' => $decision,
+                'expires_on' => $expiresOn,
+            ]);
+
+            return $document;
+        });
+    }
+
     public function open(DriverDocument $document, User $reviewer): Response
     {
         $this->audit->record('driver.document_viewed', $document, $reviewer, after: ['type' => $document->type]);

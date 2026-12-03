@@ -52,9 +52,7 @@ final class DeliveryController extends Controller
              * plain list of everything in flight buries the three that need a
              * person among the forty that are fine.
              */
-            ->when($request->boolean('stuck'), fn ($q) => $q
-                ->whereNotIn('stage', ['delivered', 'cancelled', 'reassigned'])
-                ->where('updated_at', '<', now()->subMinutes(15)))
+            ->when($request->boolean('stuck'), fn ($q) => $q->stuck())
             // Drivers who asked for help and are still waiting (NF-102).
             ->when($request->boolean('needs_help'), fn ($q) => $q
                 ->whereNotNull('help_requested_at')

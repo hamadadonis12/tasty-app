@@ -8,6 +8,7 @@ use App\Application\Customers\CatalogueCache;
 use App\Application\Customers\LoyaltyLedger;
 use App\Application\Payments\PaymentService;
 use App\Application\Realtime\EventBus;
+use App\Application\Risk\RiskRules;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderStatus;
@@ -52,11 +53,15 @@ final class OrderStateMachine
                 return $order;
             }
 
-            if (! $from->canTransitionTo($to)) {
+            // A pickup order goes from ready to collected, never to a driver
+            // (audit G-131).
+            $allowed = $from->allowedNextFor($order->isPickup());
+
+            if (! in_array($to, $allowed, true)) {
                 throw DomainException::of(ErrorCode::InvalidStageTransition, [
                     'from' => $from->value,
                     'to' => $to->value,
-                    'allowed' => array_map(fn (OrderStatus $s): string => $s->value, $from->allowedNext()),
+                    'allowed' => array_map(fn (OrderStatus $s): string => $s->value, $allowed),
                 ]);
             }
 
@@ -93,8 +98,19 @@ final class OrderStateMachine
 
             // After the commit, by the event's own contract: a transition that
             // rolls back must not start dispatch for an order still cooking.
-            if ($to === OrderStatus::Ready) {
+            // A pickup order needs no driver (audit G-131).
+            if ($to === OrderStatus::Ready && ! $order->isPickup()) {
                 OrderBecameReady::dispatch($order->id);
+            }
+
+            // Collected at the counter: points are earned as for a delivery.
+            if ($to === OrderStatus::Delivered && $order->isPickup()) {
+                app(LoyaltyLedger::class)->earnForDelivered($order);
+            }
+
+            // A customer who keeps cancelling is noticed (audit G-118).
+            if ($to === OrderStatus::Cancelled && $code === CancellationReason::CustomerCancelled) {
+                app(RiskRules::class)->customerCancelled($order);
             }
 
             return $order->fresh();
@@ -161,6 +177,13 @@ final class OrderStateMachine
      */
     public function kitchenTransition(Order $order, OrderStatus $to, User $actor): Order
     {
+        // The customer collected a pickup order at the counter (G-131): the
+        // one time a restaurant closes an order out itself, because there is
+        // no driver to do it.
+        if ($to === OrderStatus::Delivered && $order->isPickup()) {
+            return $this->transition($order, $to, $actor, 'Collected by the customer');
+        }
+
         if (! $to->isKitchenOwned()) {
             throw DomainException::of(ErrorCode::InvalidStageTransition, [
                 'from' => $order->status->value,

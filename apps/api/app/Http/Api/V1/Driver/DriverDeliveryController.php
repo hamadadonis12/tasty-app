@@ -6,6 +6,7 @@ namespace App\Http\Api\V1\Driver;
 
 use App\Application\Audit\AuditLogger;
 use App\Application\Deliveries\DeliveryStateMachine;
+use App\Application\Deliveries\FailedDeliveries;
 use App\Application\Handover\HandoverService;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Shared\ErrorCode;
@@ -14,6 +15,7 @@ use App\Http\Api\V1\Resources\DriverDeliveryResource;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Delivery;
+use App\Models\DeliveryFailure;
 use App\Models\Driver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -90,6 +92,8 @@ final class DriverDeliveryController extends Controller
             // Collected and not handed over: the app tells the driver what to
             // do with the food.
             'had_food' => $ended->getAttribute('picked_up_at') !== null,
+            // Reported by this driver as failed (G-131): what to do with it.
+            'food_instruction' => DeliveryFailure::query()->where('delivery_id', $ended->id)->value('food_instruction'),
             'ended_at' => $ended->getAttribute('cancelled_at')?->toIso8601String(),
         ];
     }
@@ -178,6 +182,42 @@ final class DriverDeliveryController extends Controller
             'help_requested_at' => now()->toIso8601String(),
             'message' => __('Operations have been told and will contact you.'),
         ]);
+    }
+
+    /**
+     * The handover failed: customer not reachable, wrong address, refused,
+     * or unsafe (audit G-131). Multipart, with a photo where it helps. The
+     * driver is released and told what to do with the food.
+     */
+    public function failed(Request $request, string $delivery): JsonResponse
+    {
+        $validated = $request->validate([
+            'reason' => ['required', Rule::in(DeliveryFailure::REASONS)],
+            'note' => ['nullable', 'string', 'max:500'],
+            // 8 MB: a phone photo of a door or a street.
+            'photo' => ['nullable', 'file', 'mimetypes:image/jpeg,image/png', 'max:8192'],
+            'lat' => ['nullable', 'numeric', 'between:-90,90'],
+            'lng' => ['nullable', 'numeric', 'between:-180,180'],
+        ]);
+
+        $failure = app(FailedDeliveries::class)->report(
+            $this->findOwn($request, $delivery),
+            $this->driver($request),
+            $validated['reason'],
+            $validated['note'] ?? null,
+            $request->file('photo'),
+            isset($validated['lat']) ? (float) $validated['lat'] : null,
+            isset($validated['lng']) ? (float) $validated['lng'] : null,
+        );
+
+        return ApiResponse::data([
+            'id' => $failure->public_id,
+            'reason' => $failure->reason,
+            'food_instruction' => $failure->food_instruction,
+            'message' => $failure->food_instruction === 'discard'
+                ? __('Thank you. You do not need to return the food. You are free for the next order.')
+                : __('Thank you. Take the food back to the restaurant. You are free for the next order.'),
+        ], status: 201);
     }
 
     private function findOwn(Request $request, string $publicId): Delivery

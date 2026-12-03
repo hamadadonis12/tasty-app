@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Jobs;
 
 use App\Application\Dispatch\DispatchService;
+use App\Application\Risk\RiskRules;
 use App\Domain\Orders\OrderStatus;
 use App\Models\Delivery;
 use App\Models\Order;
@@ -52,6 +53,17 @@ final class DispatchReadyOrder implements ShouldBeUnique, ShouldQueue
 
         // Cancelled, or already on its way: nothing left to do.
         if ($order === null || $order->status !== OrderStatus::Ready) {
+            return;
+        }
+
+        // The customer collects a pickup order; no driver is sent (G-131).
+        if ($order->isPickup()) {
+            return;
+        }
+
+        // Waiting for an administrator to look at a risk flag (G-118). The
+        // release puts it back on this queue.
+        if (! app(RiskRules::class)->mayDispatch($order)) {
             return;
         }
 

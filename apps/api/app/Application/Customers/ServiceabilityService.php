@@ -113,7 +113,7 @@ final class ServiceabilityService
                 // active - all three, decided here rather than in three places.
                 'orderable' => $isOpen && $row['orderable'],
                 'eta' => [
-                    'minutes' => $estimate['minutes'] + $branch->preparation_minutes,
+                    'minutes' => $estimate['minutes'] + $branch->effectivePreparationMinutes(),
                     'estimator' => $estimate['estimator'],
                     // Never presented as a road-routing time.
                     'simulated' => $estimate['simulated'],

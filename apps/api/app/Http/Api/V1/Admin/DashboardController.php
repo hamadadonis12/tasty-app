@@ -12,13 +12,17 @@ use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Delivery;
+use App\Models\DeliveryFailure;
 use App\Models\DispatchAttempt;
 use App\Models\DispatchOffer;
 use App\Models\Driver;
+use App\Models\DriverDocument;
 use App\Models\DriverEarning;
 use App\Models\Order;
 use App\Models\Promotion;
 use App\Models\Restaurant;
+use App\Models\RestaurantApplication;
+use App\Models\RiskFlag;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -51,8 +55,7 @@ final class DashboardController extends Controller
                  * is the number an operator actually acts on - "deliveries in
                  * flight" is context, "stuck" is a queue of work.
                  */
-                'stuck' => Delivery::whereIn('stage', $liveStages)
-                    ->where('updated_at', '<', now()->subMinutes(15))->count(),
+                'stuck' => Delivery::query()->stuck()->count(),
                 'unassigned' => Delivery::where('stage', 'offerPending')->whereNull('driver_id')->count(),
             ],
 
@@ -75,6 +78,20 @@ final class DashboardController extends Controller
                 'acceptance_rate' => $offerCount > 0 ? round(($acceptedCount / $offerCount) * 100, 1) : null,
                 'failed_attempts_today' => DispatchAttempt::where('occurred_at', '>=', $today)
                     ->where('outcome', 'no_drivers_available')->count(),
+            ],
+
+            // Work waiting for an operator from the operations features
+            // (audits G-118, G-120, G-121, G-131).
+            'attention' => [
+                'failed_deliveries' => DeliveryFailure::query()->where('status', 'open')->count(),
+                'risk_flags' => RiskFlag::query()->where('status', 'open')->count(),
+                'orders_on_hold' => Order::query()->whereNotNull('risk_hold_at')->whereNull('risk_released_at')
+                    ->whereNotIn('status', ['delivered', 'cancelled'])->count(),
+                'restaurant_applications' => RestaurantApplication::query()->where('status', 'submitted')->count(),
+                'restaurants_ready_to_open' => Restaurant::query()->where('status', RestaurantStatus::Pending)
+                    ->whereNotNull('setup_submitted_at')->count(),
+                'documents_expiring' => DriverDocument::query()->where('status', 'approved')->whereNotNull('expires_on')
+                    ->where('expires_on', '<=', now('Africa/Kinshasa')->addDays(14)->toDateString())->count(),
             ],
 
             'restaurants' => [

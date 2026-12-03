@@ -101,11 +101,15 @@ final class ReportController extends Controller
                 ->join('branches', 'orders.branch_id', '=', 'branches.id')
                 // Delivered francs only: cancelled orders and dollars used to be
                 // counted as revenue here.
-                ->selectRaw("branches.name, count(*) as orders, coalesce(sum(orders.total_centimes) filter (where orders.status = 'delivered' and coalesce(orders.currency, 'CDF') = 'CDF'), 0) as revenue")
-                ->groupBy('branches.name')
+                // Grouped by the branch itself, not its name: two branches both
+                // called "Gombe" used to be added together (audit G-176).
+                ->selectRaw("branches.id, branches.public_id, branches.name, count(*) as orders, coalesce(sum(orders.total_centimes) filter (where orders.status = 'delivered' and coalesce(orders.currency, 'CDF') = 'CDF'), 0) as revenue")
+                ->groupBy('branches.id', 'branches.public_id', 'branches.name')
                 ->orderBy('branches.name')
+                ->orderBy('branches.id')
                 ->get()
                 ->map(fn ($row): array => [
+                    'branch_id' => $row->public_id,
                     'branch' => $row->name,
                     'orders' => (int) $row->orders,
                     'revenue_centimes' => (int) $row->revenue,

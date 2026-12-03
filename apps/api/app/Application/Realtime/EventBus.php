@@ -176,6 +176,29 @@ final class EventBus
         $this->push->orderChanged($order, $to);
     }
 
+    /**
+     * Something about an order changed without its status moving: an item
+     * taken off, a delivery that failed, a hold released (audit G-131). Every
+     * screen showing it refetches; no push is sent from here - the caller
+     * decides whether the change is worth waking someone for.
+     */
+    public function orderUpdated(Order $order, string $change): void
+    {
+        $audiences = [
+            ['branch', $order->branch_id],
+            ['restaurant', $order->branch->restaurant_id],
+            ['customer', $order->customer_id],
+        ];
+
+        $this->publish(self::ORDER_CHANGED, [
+            'order_id' => $order->public_id,
+            'reference' => $order->reference,
+            'from' => $order->status->value,
+            'to' => $order->status->value,
+            'change' => $change,
+        ], $audiences);
+    }
+
     public function restaurantAvailabilityChanged(Branch $branch): void
     {
         $this->publish(self::RESTAURANT_AVAILABILITY_CHANGED, [

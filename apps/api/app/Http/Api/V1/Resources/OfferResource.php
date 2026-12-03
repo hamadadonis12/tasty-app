@@ -38,7 +38,7 @@ final class OfferResource
                 'address' => $branch->address,
                 'lat' => $branch->lat,
                 'lng' => $branch->lng,
-                'preparation_minutes' => $branch->preparation_minutes,
+                'preparation_minutes' => $branch->effectivePreparationMinutes(),
             ],
 
             /*

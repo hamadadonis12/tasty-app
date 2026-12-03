@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Dispatch;
 
+use App\Application\Drivers\DocumentExpiry;
 use App\Domain\Drivers\VehicleType;
 use App\Models\Branch;
 use App\Models\Driver;
@@ -24,6 +25,8 @@ final class DriverEligibility
     public const SUSPENDED = 'account_suspended';
 
     public const KYC = 'kyc_not_approved';
+
+    public const DOCUMENT_EXPIRED = 'document_expired';
 
     public const OFFLINE = 'offline';
 
@@ -54,6 +57,14 @@ final class DriverEligibility
 
         if (! $driver->kyc_status->permitsWork()) {
             return self::KYC;
+        }
+
+        // A required document has run out (audit G-121). Checked here, at
+        // the moment of dispatch, as well as by the daily pass that takes
+        // the driver offline - so a document expiring at midnight stops
+        // offers at midnight, not when the job next runs.
+        if (app(DocumentExpiry::class)->expiredRequired($driver) !== []) {
+            return self::DOCUMENT_EXPIRED;
         }
 
         if (! $driver->isOnline()) {

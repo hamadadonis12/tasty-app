@@ -225,7 +225,9 @@ final class DiscoveryController extends Controller
                 'id' => $model->public_id,
                 'name' => $model->name,
                 'address' => $model->address,
-                'preparation_minutes' => $model->preparation_minutes,
+                // Busy mode adds to it (audit G-131).
+                'preparation_minutes' => $model->effectivePreparationMinutes(),
+                'busy' => $model->isBusy(),
             ],
             'categories' => $categories->map(fn (MenuCategory $c): array => [
                 'id' => $c->public_id,

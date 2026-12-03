@@ -66,6 +66,12 @@ enum Permission: string
     case AdminEarningsView = 'admin.earnings.view';
     case AdminFeatureManage = 'admin.feature.manage';
 
+    // Delivery fees and tax rates (audit G-115).
+    case AdminPricingManage = 'admin.pricing.manage';
+
+    // Fraud and risk flags and their thresholds (audit G-118).
+    case AdminRiskManage = 'admin.risk.manage';
+
     public function describe(): string
     {
         return match ($this) {
@@ -98,6 +104,8 @@ enum Permission: string
             self::AdminReportView => __('View operational and financial reporting'),
             self::AdminEarningsView => __('View the driver earnings ledger'),
             self::AdminFeatureManage => __('Switch features on or off for everyone'),
+            self::AdminPricingManage => __('Set delivery fees and tax rates'),
+            self::AdminRiskManage => __('Review risk flags and set their thresholds'),
         };
     }
 }

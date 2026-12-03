@@ -183,14 +183,36 @@ final class StaffController extends Controller
             throw DomainException::of(ErrorCode::Forbidden);
         }
 
-        $this->audit->record(
-            action: 'restaurant.staff.removed',
-            subject: $membership,
-            actor: $request->user(),
-            before: ['user_id' => $membership->user_id],
-        );
+        /*
+         * Removal takes the access with it (audit G-176). Deleting only the
+         * membership left the person's staff role and their signed-in
+         * sessions in place: a sacked cashier's open portal tab kept working
+         * until the token expired. When this was their last restaurant, the
+         * role goes and every session they hold is ended.
+         */
+        DB::transaction(function () use ($membership, $request): void {
+            $user = $membership->user;
 
-        $membership->delete();
+            $this->audit->record(
+                action: 'restaurant.staff.removed',
+                subject: $membership,
+                actor: $request->user(),
+                before: ['user_id' => $membership->user_id],
+            );
+
+            $membership->delete();
+
+            $stillMember = RestaurantUser::query()->where('user_id', $membership->user_id)->exists();
+
+            if ($user !== null && ! $stillMember) {
+                $user->removeRole(Role::RestaurantStaff->value);
+                $user->tokens()->delete();
+
+                if (config('session.driver') === 'database') {
+                    DB::table((string) config('session.table', 'sessions'))->where('user_id', $user->id)->delete();
+                }
+            }
+        });
 
         return ApiResponse::noContent();
     }

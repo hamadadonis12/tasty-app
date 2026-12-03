@@ -48,7 +48,14 @@ final class LoyaltyLedger
             return null;
         }
 
-        $points = intdiv($order->total_centimes, 100 * 100) * self::POINTS_PER_HUNDRED_CDF;
+        /*
+         * Earned on the food, not on the delivery fee, the small-order fee or
+         * tax (audit G-174): points reward what was bought from the
+         * restaurant. Less any discount, and less anything taken off the
+         * order after it was placed.
+         */
+        $food = max(0, (int) $order->subtotal_centimes - (int) $order->discount_centimes);
+        $points = intdiv($food, 100 * 100) * self::POINTS_PER_HUNDRED_CDF;
 
         if ($points <= 0) {
             return null;

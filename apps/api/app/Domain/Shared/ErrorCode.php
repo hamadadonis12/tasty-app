@@ -43,6 +43,10 @@ enum ErrorCode: string
     case StockChanged = 'STOCK_CHANGED';
     case InsufficientLoyaltyPoints = 'INSUFFICIENT_LOYALTY_POINTS';
     case OrderAlreadyActive = 'ORDER_ALREADY_ACTIVE';
+    // A locked price ran out or was used (audit G-119).
+    case QuoteExpired = 'QUOTE_EXPIRED';
+    // The restaurant changed a price or option after the customer was quoted.
+    case MenuChanged = 'MENU_CHANGED';
     case PaymentAlreadyMade = 'PAYMENT_ALREADY_MADE';
     case PaymentNotPossible = 'PAYMENT_NOT_POSSIBLE';
     case RestaurantSuspended = 'RESTAURANT_SUSPENDED';
@@ -83,6 +87,8 @@ enum ErrorCode: string
             self::PriceChanged,
             self::StockChanged,
             self::OrderAlreadyActive,
+            self::QuoteExpired,
+            self::MenuChanged,
             self::PaymentAlreadyMade,
             self::PaymentNotPossible => 409,
             self::HandoverLocked => 423,
@@ -130,6 +136,8 @@ enum ErrorCode: string
             self::StockChanged => __('Orders have changed this stock since you looked. Check the new number and save again.'),
             self::InsufficientLoyaltyPoints => __('You do not have enough points for that.'),
             self::OrderAlreadyActive => __('You already have an order on the way.'),
+            self::QuoteExpired => __('This price has expired. Check the new total before confirming.'),
+            self::MenuChanged => __('The restaurant changed its menu since you were shown this price. Check the new total before confirming.'),
             self::PaymentAlreadyMade => __('This order has already been paid.'),
             self::PaymentNotPossible => __('This order can no longer be paid for.'),
             self::RestaurantSuspended => __('This restaurant is suspended.'),

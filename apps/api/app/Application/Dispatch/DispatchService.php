@@ -295,7 +295,12 @@ final class DispatchService
             return null;
         }
 
-        return $this->offerTo($delivery, $this->ranker->rank($candidates, $order, $branch));
+        /*
+         * As many drivers as a first dispatch asks (audit G-175): re-dispatch
+         * used to ask exactly one, whatever dispatch.broadcast_count said, so
+         * a declined order crawled through drivers one at a time.
+         */
+        return $this->offerToTop($delivery, $this->ranker->rank($candidates, $order, $branch))[0] ?? null;
     }
 
     /** @return Collection<int, Driver> */
@@ -419,9 +424,8 @@ final class DispatchService
      */
     private function payoutFor(int $gridDistance): int
     {
-        $base = 150000;      // 1,500 CDF
-        $perRing = 40000;    //   400 CDF
-
-        return $base + ($gridDistance * $perRing);
+        // One place for the rate, shared with the earnings ledger (G-175).
+        return (int) config('dispatch.payout.base_centimes')
+            + ($gridDistance * (int) config('dispatch.payout.per_ring_centimes'));
     }
 }

@@ -76,6 +76,14 @@ Schedule::command('orders:cancel-unaccepted')->everyMinute()->withoutOverlapping
 // (audit NF-021).
 Schedule::command('payments:expire-stuck')->everyFiveMinutes()->withoutOverlapping(10);
 
+// Driver document reminders and expiry (audit G-121). Hourly, so a document
+// that runs out at midnight in Kinshasa stops the driver within the hour;
+// each reminder is sent once.
+Schedule::command('drivers:document-expiry')->hourly()->withoutOverlapping(30);
+
+// Unused checkout quotes (audit G-119).
+Schedule::command('orders:prune-quotes')->dailyAt('03:15')->timezone('UTC')->withoutOverlapping(60);
+
 // Heartbeats for the scheduler and worker health checks (audit NF-069).
 Schedule::call(fn () => Cache::put('ops:heartbeat:scheduler', now()->getTimestamp(), now()->addHour()))
     ->name('ops:heartbeat')->everyMinute()->withoutOverlapping(5);

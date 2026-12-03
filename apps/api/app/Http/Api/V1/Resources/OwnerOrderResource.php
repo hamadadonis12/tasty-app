@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Resources;
 
+use App\Application\Orders\OrderAdjustments;
 use App\Domain\Accounts\Permission;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Orders\CancellationReason;
@@ -49,11 +50,20 @@ final class OwnerOrderResource
             'available_stages' => array_values(array_map(
                 fn ($s): string => $s->value,
                 array_filter(
-                    $order->status->allowedNext(),
+                    $order->status->allowedNextFor($order->isPickup()),
                     fn ($s): bool => $s->isKitchenOwned()
+                        // A pickup order is closed out at the counter (G-131).
+                        || ($s === OrderStatus::Delivered && $order->isPickup())
                         || ($s === OrderStatus::Cancelled && $order->status !== OrderStatus::PickedUp && self::mayCancel()),
                 ),
             )),
+
+            // Collected by the customer, or delivered by a driver (G-131).
+            'fulfilment' => $order->getAttribute('fulfilment') ?? 'delivery',
+
+            // Busy mode, adjustments and failed deliveries, at a glance.
+            'adjusted_centimes' => (int) ($order->getAttribute('adjusted_centimes') ?? 0),
+            'delivery_failed' => $order->getAttribute('delivery_failed_at') !== null,
 
             'driver' => self::driver($order->delivery ?? $order->deliveries->last()),
         ];
@@ -77,6 +87,19 @@ final class OwnerOrderResource
 
             'subtotal_centimes' => $order->subtotal_centimes,
             'delivery_fee_centimes' => $order->delivery_fee_centimes,
+            'small_order_fee_centimes' => (int) ($order->getAttribute('small_order_fee_centimes') ?? 0),
+            'tax' => OrderMoney::tax($order),
+
+            // Items taken off after the order was placed (G-131).
+            'adjustments' => OrderMoney::adjustments($order),
+            // Which lines can still be reduced, and by how much.
+            'adjustable' => in_array($order->status, OrderAdjustments::ADJUSTABLE, true),
+            'item_lines' => $order->items->map(fn ($item): array => [
+                'id' => $item->getAttribute('public_id'),
+                'name' => $item->name,
+                'quantity' => $item->quantity,
+            ])->values()->all(),
+
             'cancellation_reason' => $order->cancellation_reason,
             'cancellation_code' => $order->cancellation_code,
             // In the reader's language (audit NF-130).

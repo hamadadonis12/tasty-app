@@ -179,9 +179,12 @@ final class OfferAcceptance
             }
 
             // Declining frees the driver immediately, so they are a candidate
-            // for the next order rather than being parked until the offer
-            // would have expired.
-            $driver->forceFill(['idle_since' => now()])->save();
+            // for the next order. Their place in the waiting queue is kept:
+            // resetting it to now sent a driver who had waited an hour to the
+            // back for saying no once (audit G-175).
+            if ($driver->idle_since === null) {
+                $driver->forceFill(['idle_since' => now()])->save();
+            }
         });
 
         $this->dispatch->redispatch($offer->delivery->fresh());

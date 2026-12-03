@@ -28,6 +28,12 @@ final class BranchResource
             'status' => $branch->status,
             'timezone' => $branch->timezone,
             'preparation_minutes' => $branch->preparation_minutes,
+            // Busy mode (audit G-131): extra minutes on top, until a time.
+            'busy' => $branch->isBusy() ? [
+                'extra_minutes' => (int) $branch->getAttribute('busy_extra_minutes'),
+                'until' => $branch->getAttribute('busy_until')?->toIso8601String(),
+            ] : null,
+            'effective_preparation_minutes' => $branch->effectivePreparationMinutes(),
             'h3_cell' => $branch->h3_cell,
             'is_open' => $isOpen,
             'next_opening_at' => $isOpen ? null : $schedule->nextOpeningAt($branch)?->toIso8601String(),

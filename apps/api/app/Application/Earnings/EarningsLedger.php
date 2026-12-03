@@ -38,8 +38,9 @@ final class EarningsLedger
                 'amount_centimes' => $delivery->payout_centimes,
                 'currency' => $delivery->order?->currency ?? 'CDF',
                 'breakdown' => [
-                    'base_centimes' => 150000,
-                    'distance_centimes' => max(0, $delivery->payout_centimes - 150000),
+                    // The same configured base dispatch priced it with (G-175).
+                    'base_centimes' => min($delivery->payout_centimes, (int) config('dispatch.payout.base_centimes')),
+                    'distance_centimes' => max(0, $delivery->payout_centimes - (int) config('dispatch.payout.base_centimes')),
                     'dropoff_grid_distance' => $delivery->dropoff_grid_distance,
                 ],
                 'earned_at' => now(),

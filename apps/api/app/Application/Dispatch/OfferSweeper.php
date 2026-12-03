@@ -73,7 +73,11 @@ final class OfferSweeper
                 // the race must not have its driver's waiting time reset
                 // (audit G-152).
                 if ($updated > 0) {
-                    $offer->driver?->forceFill(['idle_since' => now()])->save();
+                    // Their waiting time is kept, not restarted (G-175).
+                    $missedBy = $offer->driver;
+                    if ($missedBy !== null && $missedBy->idle_since === null) {
+                        $missedBy->forceFill(['idle_since' => now()])->save();
+                    }
 
                     $driver = $offer->getRelationValue('driver');
                     $delivery = $offer->getRelationValue('delivery');
