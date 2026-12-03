@@ -14,9 +14,9 @@
     "test": "node --import tsx --experimental-test-module-mocks --test test/*.test.ts test/*.test.tsx"
   },
   "dependencies": {
-    "next": "16.4.5",
-    "react": "19.2.4",
-    "react-dom": "19.2.4"
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "21.0.4",
@@ -26,9 +26,9 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
-    "eslint-config-next": "16.4.5",
+    "eslint-config-next": "16.4.6",
     "tailwindcss": "^4",
-    "tsx": "4.21.0",
+    "tsx": "4.23.15",
     "typescript": "^5"
   }
 }
