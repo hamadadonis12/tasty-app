@@ -6,6 +6,7 @@ namespace App\Application\Deliveries;
 
 use App\Application\Audit\AuditLogger;
 use App\Application\Customers\LoyaltyLedger;
+use App\Application\Growth\Referrals;
 use App\Application\Orders\OrderStateMachine;
 use App\Application\Realtime\EventBus;
 use App\Domain\Deliveries\DeliveryStage;
@@ -374,6 +375,9 @@ final class DeliveryStateMachine
          */
         if ($target === OrderStatus::Delivered) {
             $this->loyalty->earnForDelivered($order->fresh());
+            // A referred customer's first delivery rewards their referrer
+            // (audit G-127), in the same transaction.
+            app(Referrals::class)->orderDelivered($order->fresh());
         }
     }
 

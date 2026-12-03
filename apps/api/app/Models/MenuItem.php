@@ -25,7 +25,12 @@ class MenuItem extends Model
 
     protected function casts(): array
     {
-        return ['price_centimes' => 'integer'];
+        return [
+            'price_centimes' => 'integer',
+            // Codes, translated when shown (audit G-125, NF-063).
+            'allergens' => 'array',
+            'dietary' => 'array',
+        ];
     }
 
     public function category(): BelongsTo
@@ -36,6 +41,18 @@ class MenuItem extends Model
     public function modifierGroups(): HasMany
     {
         return $this->hasMany(MenuItemModifierGroup::class)->orderBy('position');
+    }
+
+    /** @return HasMany<MenuItemPhoto, $this> */
+    public function photos(): HasMany
+    {
+        return $this->hasMany(MenuItemPhoto::class)->orderBy('position')->orderBy('id');
+    }
+
+    /** @return HasMany<MenuAvailabilityWindow, $this> */
+    public function windows(): HasMany
+    {
+        return $this->hasMany(MenuAvailabilityWindow::class)->orderBy('weekday')->orderBy('starts_at');
     }
 
     public function branchSettings(): HasMany

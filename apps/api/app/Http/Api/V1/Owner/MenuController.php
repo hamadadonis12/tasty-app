@@ -7,11 +7,15 @@ namespace App\Http\Api\V1\Owner;
 use App\Application\Audit\AuditLogger;
 use App\Application\Menus\AvailabilityService;
 use App\Application\Menus\MenuImages;
+use App\Application\Menus\MenuSchedule;
 use App\Application\Restaurants\BranchSchedule;
 use App\Domain\Accounts\Permission;
+use App\Domain\Menus\Allergen;
 use App\Domain\Menus\Availability;
+use App\Domain\Menus\DietaryMark;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Resources\CataloguePresenter;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
@@ -47,7 +51,7 @@ final class MenuController extends Controller
         $model = $this->authorizedBranchFor($request, $branch, 'view');
 
         $categories = MenuCategory::where('restaurant_id', $model->restaurant_id)
-            ->with(['items.modifierGroups.modifiers', 'items.branchSettings' => fn ($q) => $q->where('branch_id', $model->id)])
+            ->with(['windows', 'items.windows', 'items.photos', 'items.modifierGroups.modifiers', 'items.branchSettings' => fn ($q) => $q->where('branch_id', $model->id)])
             ->orderBy('position')
             ->get();
 
@@ -57,7 +61,8 @@ final class MenuController extends Controller
                 'id' => $c->public_id,
                 'name' => $c->name,
                 'position' => $c->position,
-                'items' => $c->items->map(fn (MenuItem $i): array => $this->item($i, $model))->values()->all(),
+                'serving_times' => MenuSchedule::present($c->getRelationValue('windows')),
+                'items' => $c->items->map(fn (MenuItem $i): array => $this->item($i->setRelation('category', $c), $model))->values()->all(),
             ])->values()->all(),
         ]);
     }
@@ -118,7 +123,7 @@ final class MenuController extends Controller
             'description' => ['nullable', 'string', 'max:1000'],
             'price_centimes' => ['required', 'integer', 'min:0', 'max:100000000'],
             'position' => ['nullable', 'integer', 'min:0', 'max:999'],
-        ]);
+        ] + self::markRules());
 
         $model = $this->writableBranchFor($request, $branch);
         $this->authorizeMenu($request, $model);
@@ -133,6 +138,8 @@ final class MenuController extends Controller
             'description' => $validated['description'] ?? null,
             'price_centimes' => $validated['price_centimes'],
             'position' => $validated['position'] ?? 0,
+            'allergens' => array_values(array_unique($validated['allergens'] ?? [])),
+            'dietary' => array_values(array_unique($validated['dietary'] ?? [])),
         ]);
 
         $this->audited('menu.item_created', $item, null, $item->only(['name', 'price_centimes', 'menu_category_id']));
@@ -154,7 +161,12 @@ final class MenuController extends Controller
             'description' => ['sometimes', 'nullable', 'string', 'max:1000'],
             'price_centimes' => ['sometimes', 'integer', 'min:0', 'max:100000000'],
             'position' => ['sometimes', 'integer', 'min:0', 'max:999'],
-        ]);
+        ] + self::markRules());
+        foreach (['allergens', 'dietary'] as $marks) {
+            if (array_key_exists($marks, $validated)) {
+                $validated[$marks] = array_values(array_unique($validated[$marks] ?? []));
+            }
+        }
 
         $model = $this->writableBranchFor($request, $branch);
         $this->authorizeMenu($request, $model);
@@ -495,6 +507,21 @@ final class MenuController extends Controller
         return $item;
     }
 
+    /**
+     * Allergen and dietary codes (audit G-125). Codes only, never sentences.
+     *
+     * @return array<string, array<int, mixed>>
+     */
+    public static function markRules(): array
+    {
+        return [
+            'allergens' => ['sometimes', 'array', 'max:14'],
+            'allergens.*' => ['string', Rule::in(Allergen::codes())],
+            'dietary' => ['sometimes', 'array', 'max:7'],
+            'dietary.*' => ['string', Rule::in(DietaryMark::codes())],
+        ];
+    }
+
     private function authorizeMenu(Request $request, Branch $branch): void
     {
         // Staff run the kitchen and may mark things out of stock; changing a
@@ -509,7 +536,8 @@ final class MenuController extends Controller
         $setting = $item->branchSettings->firstWhere('branch_id', $branch->id)
             ?? BranchMenuItem::where('branch_id', $branch->id)->where('menu_item_id', $item->id)->first();
 
-        return [
+        return CataloguePresenter::itemDetails($item, $branch) + [
+            'own_serving_times' => MenuSchedule::present($item->windows),
             'id' => $item->public_id,
             'name' => $item->name,
             'description' => $item->description,

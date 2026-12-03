@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Api\V1\Customer;
 
 use App\Application\Customers\LoyaltyLedger;
+use App\Application\Growth\LoyaltyTiers;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\LoyaltyEntry;
@@ -37,6 +38,10 @@ final class LoyaltyController extends Controller
             'value_centimes' => $this->loyalty->centimesFor($balance),
             'points_per_hundred_cdf' => 1,
             'centimes_per_point' => $this->loyalty->centimesFor(1),
+            // The tier the last twelve months of earning put them in
+            // (audit G-127).
+            'tier' => app(LoyaltyTiers::class)->tierFor($customer),
+            'next_tier' => app(LoyaltyTiers::class)->nextTierFor($customer),
         ]);
     }
 
@@ -56,11 +61,24 @@ final class LoyaltyController extends Controller
             'id' => $entry->public_id,
             'reason' => $entry->reason,
             'points' => $entry->points,
-            'note' => $entry->note,
+            // The administrator's own note when there is one; otherwise
+            // the reason, worded now in the reader's language (NF-054).
+            'note' => $entry->note ?? $this->describe((string) $entry->reason, $entry->order?->reference),
             'order_reference' => $entry->order?->reference,
             'occurred_at' => $entry->occurred_at->toIso8601String(),
         ]));
 
         return ApiResponse::data($entries);
+    }
+
+    private function describe(string $reason, ?string $reference): ?string
+    {
+        return match ($reason) {
+            'earned' => __('Delivered order :reference', ['reference' => (string) $reference]),
+            'redeemed' => __('Used on order :reference', ['reference' => (string) $reference]),
+            'reversed' => __('Returned from cancelled order :reference', ['reference' => (string) $reference]),
+            'referral' => __('A friend you invited received their first order'),
+            default => null,
+        };
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Application\Cities\CityDirectory;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Drivers\KycStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -21,7 +22,11 @@ class Driver extends Model
 
     protected static function booted(): void
     {
-        static::creating(fn (self $d) => $d->public_id ??= (string) Str::uuid());
+        static::creating(function (self $d): void {
+            $d->public_id ??= (string) Str::uuid();
+            // A driver works in one city (audit G-117).
+            $d->city_id ??= app(CityDirectory::class)->defaultId();
+        });
     }
 
     protected function casts(): array
@@ -31,7 +36,15 @@ class Driver extends Model
             'last_online_at' => 'datetime',
             'kyc_decided_at' => 'datetime',
             'idle_since' => 'datetime',
+            'rating_count' => 'integer',
+            'rating_total' => 'integer',
         ];
+    }
+
+    /** @return BelongsTo<City, $this> */
+    public function city(): BelongsTo
+    {
+        return $this->belongsTo(City::class);
     }
 
     public function user(): BelongsTo

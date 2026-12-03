@@ -37,6 +37,8 @@ final class DriverEligibility
 
     public const NO_VEHICLE = 'no_active_vehicle';
 
+    public const CITY = 'other_city';
+
     /**
      * @return string|null the rejection reason, or null when eligible
      */
@@ -44,6 +46,11 @@ final class DriverEligibility
     {
         if (! $driver->isTastyManaged()) {
             return self::MANAGED;
+        }
+
+        // Drivers work in their own city (audit G-117).
+        if ((int) $driver->getAttribute('city_id') !== (int) $branch->getAttribute('city_id')) {
+            return self::CITY;
         }
 
         // Checked here as well as in middleware: dispatch runs from a queue

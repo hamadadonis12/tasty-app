@@ -6,6 +6,7 @@ namespace App\Application\Orders;
 
 use App\Application\Customers\CatalogueCache;
 use App\Application\Customers\LoyaltyLedger;
+use App\Application\Growth\DiscountCodes;
 use App\Application\Payments\PaymentService;
 use App\Application\Realtime\EventBus;
 use App\Domain\Deliveries\DeliveryStage;
@@ -83,6 +84,8 @@ final class OrderStateMachine
                 // Points spent on an order that did not happen go back to the
                 // customer (audit G-135).
                 app(LoyaltyLedger::class)->reverse($order);
+                // A discount code's use is given back (audit G-127).
+                app(DiscountCodes::class)->release($order);
 
                 // And money: a waiting payment is stopped, a completed one
                 // flagged for refund (audit NF-022).
@@ -201,6 +204,16 @@ final class OrderStateMachine
             ->groupBy('menu_item_id')
             ->selectRaw('menu_item_id, sum(quantity) as quantity')
             ->pluck('quantity', 'menu_item_id');
+
+        // A combo's counted dishes go back too (audit G-125).
+        foreach (DB::table('order_items')->where('order_id', $order->id)->whereNotNull('menu_combo_id')->get(['quantity', 'components']) as $row) {
+            foreach ((array) json_decode((string) $row->components, true) as $part) {
+                $id = (int) ($part['menu_item_id'] ?? 0);
+                if ($id > 0) {
+                    $quantities[$id] = (int) ($quantities[$id] ?? 0) + (int) $row->quantity * (int) ($part['quantity'] ?? 1);
+                }
+            }
+        }
 
         $returned = 0;
 

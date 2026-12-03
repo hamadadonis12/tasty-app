@@ -4,19 +4,24 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Customer;
 
+use App\Application\Cities\CityDirectory;
 use App\Application\Customers\CatalogueCache;
 use App\Application\Customers\ServiceabilityService;
 use App\Application\Menus\MenuImages;
+use App\Application\Menus\MenuSchedule;
 use App\Domain\Menus\Availability;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Resources\CataloguePresenter;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\BranchMenuItem;
 use App\Models\MenuCategory;
+use App\Models\MenuCombo;
 use App\Models\MenuItem;
 use App\Models\Restaurant;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -151,9 +156,15 @@ final class DiscoveryController extends Controller
     {
         $results = $this->serviceability->serviceableBranches($lat, $lng);
 
+        // Cuisines, tags, district and ratings from the database, not the
+        // app's demo catalogue (audit G-111). One query each for the page.
+        (new EloquentCollection($results->pluck('branch')->all()))->load(['restaurant.cuisines', 'restaurant.tags', 'district']);
+        $city = app(CityDirectory::class)->forCell($cell);
+
         return [
             'h3_cell' => $cell,
-            'restaurants' => $results->map(fn (array $row): array => [
+            'city' => CataloguePresenter::city($city),
+            'restaurants' => $results->map(fn (array $row): array => CataloguePresenter::storefront($row['branch']->restaurant, $row['branch']) + [
                 'id' => $row['branch']->restaurant->public_id,
                 'branch_id' => $row['branch']->public_id,
                 'name' => $row['branch']->restaurant->name,
@@ -209,6 +220,9 @@ final class DiscoveryController extends Controller
     {
         $categories = MenuCategory::where('restaurant_id', $model->restaurant_id)
             ->with([
+                'windows',
+                'items.windows',
+                'items.photos',
                 'items.modifierGroups.modifiers',
                 'items.branchSettings' => fn ($q) => $q->where('branch_id', $model->id),
             ])
@@ -226,10 +240,21 @@ final class DiscoveryController extends Controller
                 'name' => $model->name,
                 'address' => $model->address,
                 'preparation_minutes' => $model->preparation_minutes,
+                // Every price on this menu is in this currency (audit G-40).
+                'currency' => (string) ($model->getAttribute('currency') ?? 'CDF'),
             ],
+            // Meal deals at one bundle price (audit G-125).
+            'combos' => MenuCombo::where('restaurant_id', $model->restaurant_id)
+                ->where('active', true)
+                ->with('components.item')
+                ->orderBy('position')
+                ->get()
+                ->map(fn (MenuCombo $c): array => CataloguePresenter::combo($c))
+                ->values()->all(),
             'categories' => $categories->map(fn (MenuCategory $c): array => [
                 'id' => $c->public_id,
                 'name' => $c->name,
+                'serving_times' => MenuSchedule::present($c->getRelationValue('windows')),
                 'items' => $c->items
                     // Hidden items are absent entirely; an out-of-stock item is
                     // shown and marked, because a regular who came for it
@@ -241,10 +266,11 @@ final class DiscoveryController extends Controller
                         return $setting === null
                             || $setting->availability->isVisibleToCustomers();
                     })
-                    ->map(function ($item) use ($model): array {
+                    ->map(function ($item) use ($model, $c): array {
                         $setting = $item->branchSettings->firstWhere('branch_id', $model->id);
+                        $item->setRelation('category', $c);
 
-                        return [
+                        return CataloguePresenter::itemDetails($item, $model) + [
                             'id' => $item->public_id,
                             'name' => $item->name,
                             // The handle the app hangs bundled artwork on. A
@@ -255,7 +281,10 @@ final class DiscoveryController extends Controller
                             'description' => $item->description,
                             'price_centimes' => $item->price_centimes,
                             'image_url' => MenuImages::url($item->image_path),
-                            'available' => $setting === null ? true : $setting->isOrderable(),
+                            // Not served at this hour counts as unavailable
+                            // (audit G-125); serving_times says when it is.
+                            'available' => ($setting === null ? true : $setting->isOrderable())
+                                && app(MenuSchedule::class)->isServedNow($item, $model),
                             'availability' => ($setting?->availability ?? Availability::Available)->value,
                             'out_of_stock_until' => $setting?->out_of_stock_until?->toIso8601String(),
                             'modifier_groups' => $item->modifierGroups->map(fn ($g): array => [

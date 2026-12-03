@@ -6,15 +6,18 @@ namespace App\Http\Api\V1\Customer;
 
 use App\Application\Customers\CartValidator;
 use App\Application\Customers\OrderPlacement;
+use App\Application\Growth\DiscountCodes;
 use App\Application\Orders\OrderStateMachine;
 use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Domain\Shared\Money;
 use App\Http\Api\V1\Resources\CustomerOrderResource;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
+use App\Models\Customer;
 use App\Models\Order;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -58,6 +61,7 @@ final class OrderController extends Controller
             'lat' => ['required_without:address_id', 'numeric', 'between:-90,90'],
             'lng' => ['required_without:address_id', 'numeric', 'between:-180,180'],
             'client_subtotal_centimes' => ['nullable', 'integer', 'min:0'],
+            'discount_code' => ['nullable', 'string', 'max:32'],
         ] + $this->lineRules());
 
         $branch = $this->branch($validated['branch_id']);
@@ -71,10 +75,16 @@ final class OrderController extends Controller
             isset($validated['client_subtotal_centimes']) ? (int) $validated['client_subtotal_centimes'] : null,
         );
 
+        $discount = $this->discountPreview($request, $validated['discount_code'] ?? null, $branch, $result);
+
         return ApiResponse::data([
             'branch_id' => $branch->public_id,
+            'currency' => $result['currency'],
+            'discount' => $discount,
             'lines' => array_map(fn (array $line): array => [
                 'item_id' => $line['item_id'],
+                'combo_id' => $line['combo_id'] ?? null,
+                'components' => $line['components'] ?? null,
                 'name' => $line['name'],
                 'quantity' => $line['quantity'],
                 'unit_price_centimes' => $line['unit_price_centimes'],
@@ -116,6 +126,7 @@ final class OrderController extends Controller
             // confirmed. Required: an order is never placed at a total nobody
             // was shown (audit G-155).
             'client_total_centimes' => ['required', 'integer', 'min:0'],
+            'discount_code' => ['nullable', 'string', 'max:32'],
         ] + $this->lineRules());
 
         $customer = $this->customer($request);
@@ -133,6 +144,7 @@ final class OrderController extends Controller
                 ? (int) $validated['client_subtotal_centimes']
                 : null,
             clientTotalCentimes: (int) $validated['client_total_centimes'],
+            discountCode: $validated['discount_code'] ?? null,
         );
 
         return ApiResponse::data(CustomerOrderResource::make($order), status: 201);
@@ -254,6 +266,39 @@ final class OrderController extends Controller
     }
 
     /**
+     * What a discount code would take off, shown before the order is placed
+     * (audit G-127). A refused code comes back with its reason rather than
+     * failing the whole quote; placement checks it again.
+     *
+     * @param  array<string, mixed>  $result
+     * @return array<string, mixed>|null
+     */
+    private function discountPreview(Request $request, ?string $code, Branch $branch, array $result): ?array
+    {
+        if ($code === null || trim($code) === '') {
+            return null;
+        }
+
+        $user = $request->user();
+        $customer = $user === null ? null : Customer::where('user_id', $user->getKey())->first();
+
+        if ($customer === null) {
+            return ['code' => DiscountCodes::normalise($code), 'valid' => false, 'reason' => 'sign_in_required',
+                'message' => __('Sign in to use a discount code.'), 'amount_minor' => 0];
+        }
+
+        try {
+            $quote = app(DiscountCodes::class)->quote($code, $customer, $branch,
+                Money::of((int) $result['subtotal_centimes'], (string) $result['currency']));
+
+            return ['code' => $quote['code'], 'valid' => true, 'reason' => null, 'message' => null, 'amount_minor' => $quote['amount_minor']];
+        } catch (DomainException $e) {
+            return ['code' => DiscountCodes::normalise($code), 'valid' => false,
+                'reason' => $e->details['reason'] ?? $e->errorCode->value, 'message' => $e->getMessage(), 'amount_minor' => 0];
+        }
+    }
+
+    /**
      * @return array<int, float>
      */
     private function coordinates(Request $request, array $validated): array
@@ -280,7 +325,9 @@ final class OrderController extends Controller
     {
         return [
             'lines' => ['required', 'array', 'min:1', 'max:50'],
-            'lines.*.item_id' => ['required', 'uuid'],
+            // A dish, or a combo sold at its bundle price (audit G-125).
+            'lines.*.item_id' => ['required_without:lines.*.combo_id', 'nullable', 'uuid'],
+            'lines.*.combo_id' => ['nullable', 'uuid'],
             'lines.*.quantity' => ['required', 'integer', 'min:1', 'max:50'],
             'lines.*.modifier_ids' => ['nullable', 'array', 'max:20'],
             'lines.*.modifier_ids.*' => ['uuid'],
