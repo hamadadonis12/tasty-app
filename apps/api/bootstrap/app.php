@@ -11,6 +11,7 @@ use App\Http\Middleware\EnforcesIdempotency;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\MarkDeprecated;
 use App\Http\Middleware\RecordRequestMetrics;
+use App\Http\Middleware\RememberPhoneLanguage;
 use App\Http\Middleware\RequireFeature;
 use App\Http\Middleware\RequireTwoFactorForAdmins;
 use App\Http\Middleware\ResolvesDriver;
@@ -57,6 +58,10 @@ return Application::configure(basePath: dirname(__DIR__))
             SetLocale::class,
             EnsureFrontendRequestsAreStateful::class,
         ]);
+
+        // Each phone's push language follows the language its app asks in
+        // (tracker N-10). Acts after the route, once the caller is known.
+        $middleware->api(append: [RememberPhoneLanguage::class]);
 
         /*
          * The balancer's own address is not the client's.
