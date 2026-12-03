@@ -191,8 +191,9 @@ void main() {
             theme: TastyTheme.lightTheme,
             home: const CategoryRestaurantsScreen(
               categoryLabel: 'All',
-              // Every catalogue restaurant carries at least one of these.
-              tags: ['burgers', 'shawarma', 'dessert'],
+              // Every catalogue restaurant carries at least one of these
+              // cuisine codes (test/support/fake_backend.dart).
+              tags: ['burgers', 'lebanese', 'desserts'],
             ),
           ));
           await tester.pumpAndSettle();

@@ -168,7 +168,9 @@ class FakeBackend {
     isDefault: true,
   );
 
-  /// The four demo storefronts, by the slugs the backend seeds.
+  /// The four demo storefronts, by the slugs the backend seeds, each with a
+  /// cuisine from the backend's list (ReferenceDataSeeder::CUISINES), which is
+  /// where the category filters now get their tags (audit G-111).
   List<ServiceableRestaurant> restaurantsFor(double lat, double lng) {
     // A point far from Gombe is out of every zone, which is how the tests
     // exercise "this address is not covered".
@@ -185,6 +187,7 @@ class FakeBackend {
         orderable: true,
         promoted: false,
         etaMinutes: 25,
+        cuisines: [CatalogueEntry(code: 'burgers', name: 'Burgers')],
       ),
       ServiceableRestaurant(
         id: 'r-shawar',
@@ -196,6 +199,7 @@ class FakeBackend {
         orderable: true,
         promoted: true,
         etaMinutes: 30,
+        cuisines: [CatalogueEntry(code: 'lebanese', name: 'Lebanese')],
       ),
       ServiceableRestaurant(
         id: 'r-nice',
@@ -207,6 +211,7 @@ class FakeBackend {
         orderable: true,
         promoted: false,
         etaMinutes: 20,
+        cuisines: [CatalogueEntry(code: 'desserts', name: 'Desserts')],
       ),
       ServiceableRestaurant(
         id: 'r-sarayi',
@@ -218,6 +223,7 @@ class FakeBackend {
         orderable: true,
         promoted: false,
         etaMinutes: 35,
+        cuisines: [CatalogueEntry(code: 'desserts', name: 'Desserts')],
       ),
     ];
   }
