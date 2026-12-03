@@ -71,6 +71,18 @@ const frenchStrings = <String, String>{
   'Check your connection and try again.':
       'Vérifiez votre connexion et réessayez.',
   'Try again': 'Réessayer',
+  // Pickup, fees and tax, items taken off (audits G-115, G-131).
+  'Pick up': 'À emporter',
+  'You collect it at {restaurant}. No delivery fee.':
+      'Vous la retirez chez {restaurant}. Pas de frais de livraison.',
+  'the restaurant': 'le restaurant',
+  'Small order fee': 'Frais de petite commande',
+  '{label} included': '{label} incluse',
+  'Tax': 'Taxe',
+  'Taken off: {quantity}× {item}': 'Retiré : {quantity}× {item}',
+  'Taken off: {quantity}× {item} (refund due)':
+      'Retiré : {quantity}× {item} (remboursement dû)',
+  'Collected at the restaurant': 'Retirée au restaurant',
   '1 item':
       '1 article',
   'Map showing {places}':

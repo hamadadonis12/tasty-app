@@ -255,10 +255,61 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
           120,
         ),
         children: [
-          _SectionHeader(icon: Icons.location_on, label: tr('Delivery Address')),
-          const SizedBox(height: TastySpacing.stackSm),
-          _AddressCard(controller: _instructionsCtrl),
+          // Delivered, or collected at the restaurant (audit G-131). The
+          // server prices both; a pickup has no delivery fee.
+          ListenableBuilder(
+            listenable: _checkout,
+            builder: (context, _) => Wrap(
+              spacing: 8,
+              children: [
+                ChoiceChip(
+                  key: const Key('checkout-delivery'),
+                  label: Text(tr('Delivery')),
+                  selected: !_checkout.isPickup,
+                  onSelected: _checkout.isBusy
+                      ? null
+                      : (_) => _checkout.setFulfilment('delivery'),
+                ),
+                ChoiceChip(
+                  key: const Key('checkout-pickup'),
+                  label: Text(tr('Pick up')),
+                  selected: _checkout.isPickup,
+                  onSelected: _checkout.isBusy
+                      ? null
+                      : (_) => _checkout.setFulfilment('pickup'),
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: TastySpacing.sectionGap),
+
+          ListenableBuilder(
+            listenable: _checkout,
+            builder: (context, _) {
+              if (_checkout.isPickup) {
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: TastySpacing.sectionGap),
+                  child: Text(
+                    tr('You collect it at {restaurant}. No delivery fee.', {
+                      'restaurant': _checkout.branch?.name ?? tr('the restaurant'),
+                    }),
+                    key: const Key('checkout-pickup-note'),
+                    style: text.bodyMedium,
+                  ),
+                );
+              }
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _SectionHeader(icon: Icons.location_on, label: tr('Delivery Address')),
+                  const SizedBox(height: TastySpacing.stackSm),
+                  _AddressCard(controller: _instructionsCtrl),
+                  const SizedBox(height: TastySpacing.sectionGap),
+                ],
+              );
+            },
+          ),
 
           _SectionHeader(icon: Icons.schedule, label: tr('Delivery Time')),
           const SizedBox(height: TastySpacing.stackSm),
@@ -360,12 +411,26 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                             quote?.subtotalCentimes ?? _localSubtotalCentimes,
                           ),
                         ),
-                        _SummaryRow(
-                          label: tr('Delivery Fee'),
-                          value: quote == null
-                              ? _pending
-                              : _fc(quote.deliveryFeeCentimes),
-                        ),
+                        if (!_checkout.isPickup)
+                          _SummaryRow(
+                            label: tr('Delivery Fee'),
+                            value: quote == null
+                                ? _pending
+                                : _fc(quote.deliveryFeeCentimes),
+                          ),
+                        // Fee rules and tax (audit G-115).
+                        if (quote != null && quote.smallOrderFeeCentimes > 0)
+                          _SummaryRow(
+                            label: tr('Small order fee'),
+                            value: _fc(quote.smallOrderFeeCentimes),
+                          ),
+                        if (quote != null && quote.taxCentimes > 0)
+                          _SummaryRow(
+                            label: quote.taxInclusive
+                                ? tr('{label} included', {'label': quote.taxLabel ?? tr('Tax')})
+                                : (quote.taxLabel ?? tr('Tax')),
+                            value: _fc(quote.taxCentimes),
+                          ),
                         const Divider(height: 16),
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.end,

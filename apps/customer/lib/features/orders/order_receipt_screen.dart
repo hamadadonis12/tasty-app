@@ -85,6 +85,19 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                       key: const Key('receipt-date-status'),
                       style: text.bodyMedium,
                     ),
+                    // The driver could not hand it over (audit G-131).
+                    if (order.deliveryFailureMessage != null) ...[
+                      const SizedBox(height: TastySpacing.stackSm),
+                      Text(
+                        order.deliveryFailureMessage!,
+                        key: const Key('receipt-delivery-failed'),
+                        style: text.bodyMedium?.copyWith(color: scheme.error),
+                      ),
+                    ],
+                    if (order.isPickup) ...[
+                      const SizedBox(height: TastySpacing.stackSm),
+                      Text(tr('Collected at the restaurant'), key: const Key('receipt-pickup'), style: text.bodyMedium),
+                    ],
                     const SizedBox(height: TastySpacing.gutterCard),
                     if (order.addressLine != null) ...[
                       Text(tr('Delivered to'), style: text.labelMedium),
@@ -128,7 +141,29 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                     if (order.totals != null) ...[
                       const Divider(height: TastySpacing.stackLg),
                       _row(context, tr('Subtotal'), _money(order.totals!.subtotalCentimes)),
-                      _row(context, tr('Delivery'), _money(order.totals!.deliveryFeeCentimes)),
+                      // A pickup has no delivery (audit G-131).
+                      if (!order.isPickup)
+                        _row(context, tr('Delivery'), _money(order.totals!.deliveryFeeCentimes)),
+                      // Fee rules and tax (audit G-115).
+                      if (order.totals!.smallOrderFeeCentimes > 0)
+                        _row(context, tr('Small order fee'), _money(order.totals!.smallOrderFeeCentimes)),
+                      if (order.totals!.taxCentimes > 0)
+                        _row(
+                          context,
+                          order.totals!.taxInclusive
+                              ? tr('{label} included', {'label': order.totals!.taxLabel ?? tr('Tax')})
+                              : (order.totals!.taxLabel ?? tr('Tax')),
+                          _money(order.totals!.taxCentimes),
+                        ),
+                      // Taken off because the restaurant ran out (audit G-131).
+                      for (final adjustment in order.adjustments)
+                        _row(
+                          context,
+                          adjustment.refundDue
+                              ? tr('Taken off: {quantity}× {item} (refund due)', {'quantity': adjustment.quantity, 'item': adjustment.item})
+                              : tr('Taken off: {quantity}× {item}', {'quantity': adjustment.quantity, 'item': adjustment.item}),
+                          '−${_money(adjustment.amountCentimes)}',
+                        ),
                       if (order.totals!.loyaltyPointsRedeemed > 0)
                         _row(
                           context,
