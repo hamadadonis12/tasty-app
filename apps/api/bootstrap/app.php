@@ -16,6 +16,7 @@ use App\Http\Middleware\RequireTwoFactorForAdmins;
 use App\Http\Middleware\ResolvesDriver;
 use App\Http\Middleware\ResolvesOptionalCustomer;
 use App\Http\Middleware\SetLocale;
+use App\Http\Middleware\UseReadReplica;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -116,6 +117,8 @@ return Application::configure(basePath: dirname(__DIR__))
             // Honours a bearer token on an endpoint that does not require
             // one, so a guest route can still answer a signed-in customer.
             'optional-customer' => ResolvesOptionalCustomer::class,
+            // Reports, dashboards and admin lists read the replica (G-81).
+            'read-replica' => UseReadReplica::class,
             'permission' => PermissionMiddleware::class,
             'role' => RoleMiddleware::class,
         ]);

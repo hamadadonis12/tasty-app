@@ -367,11 +367,11 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         $branchScope = 'branch';
         $scopePattern = '[0-9a-fA-F-]{36}|all';
 
-        Route::get('branches/{branch}/dashboard', [OwnerBranchController::class, 'dashboard'])
+        Route::get('branches/{branch}/dashboard', [OwnerBranchController::class, 'dashboard'])->middleware('read-replica')
             ->where($branchScope, $scopePattern)->name('branches.dashboard');
         Route::get('branches/{branch}/orders', [OwnerOrderController::class, 'index'])
             ->where($branchScope, $scopePattern)->name('branches.orders');
-        Route::get('branches/{branch}/reports', OwnerReportController::class)
+        Route::get('branches/{branch}/reports', OwnerReportController::class)->middleware('read-replica')
             ->where($branchScope, $scopePattern)->name('branches.reports');
 
         Route::get('branches/{branch}/hours', [OwnerBranchController::class, 'hours'])
@@ -445,9 +445,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
      * refused by the first check they reach.
      */
     Route::prefix('admin')->name('admin.')->middleware('admin-two-factor')->group(function (): void {
-        Route::get('dashboard', AdminDashboardController::class)->name('dashboard');
+        Route::get('dashboard', AdminDashboardController::class)->middleware('read-replica')->name('dashboard');
 
-        Route::get('restaurants', [AdminRestaurantController::class, 'index'])->name('restaurants.index');
+        Route::get('restaurants', [AdminRestaurantController::class, 'index'])->middleware('read-replica')->name('restaurants.index');
         Route::get('restaurants/{restaurant}', [AdminRestaurantController::class, 'show'])
             ->whereUuid('restaurant')->name('restaurants.show');
         Route::post('restaurants/{restaurant}/status', [AdminRestaurantController::class, 'changeStatus'])
@@ -455,7 +455,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::post('owners', [AdminRestaurantController::class, 'storeOwner'])->middleware('idempotency')->name('owners.store');
 
         // Stopping an account and managing administrators (audit NF-006).
-        Route::get('accounts', [AdminAccountController::class, 'index'])->name('accounts.index');
+        Route::get('accounts', [AdminAccountController::class, 'index'])->middleware('read-replica')->name('accounts.index');
         Route::middleware('throttle:account-actions')->group(function (): void {
             Route::post('accounts/{user}/suspend', [AdminAccountController::class, 'suspend'])
                 ->whereUuid('user')->name('accounts.suspend');
@@ -471,7 +471,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
                 ->whereUuid('user')->name('administrators.destroy');
         });
 
-        Route::get('drivers', [AdminDriverController::class, 'index'])->name('drivers.index');
+        Route::get('drivers', [AdminDriverController::class, 'index'])->middleware('read-replica')->name('drivers.index');
         Route::get('drivers/{driver}', [AdminDriverController::class, 'show'])
             ->whereUuid('driver')->name('drivers.show');
         Route::get('drivers/{driver}/documents/{document}', [AdminDriverController::class, 'document'])
@@ -501,13 +501,13 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::get('orders/awaiting-dispatch', [AdminOrderController::class, 'awaitingDispatch'])
             ->name('orders.awaiting-dispatch');
         // Any order, by reference, customer name or phone (audit NF-135).
-        Route::get('orders', [AdminOrderController::class, 'index'])->name('orders.index');
+        Route::get('orders', [AdminOrderController::class, 'index'])->middleware('read-replica')->name('orders.index');
         Route::get('orders/{order}', [AdminOrderController::class, 'show'])
             ->whereUuid('order')->name('orders.show');
         Route::post('orders/{order}/dispatch', [AdminOrderController::class, 'dispatchOrder'])
             ->whereUuid('order')->middleware('idempotency')->name('orders.dispatch');
 
-        Route::get('deliveries', [AdminDeliveryController::class, 'index'])->name('deliveries.index');
+        Route::get('deliveries', [AdminDeliveryController::class, 'index'])->middleware('read-replica')->name('deliveries.index');
         Route::get('deliveries/{delivery}', [AdminDeliveryController::class, 'show'])
             ->whereUuid('delivery')->name('deliveries.show');
         Route::post('deliveries/{delivery}/cancel', [AdminDeliveryController::class, 'cancel'])
@@ -519,7 +519,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
 
         Route::get('dispatch/offers', [AdminDeliveryController::class, 'offers'])->name('dispatch.offers');
 
-        Route::get('promotions', [AdminPromotionController::class, 'index'])->name('promotions.index');
+        Route::get('promotions', [AdminPromotionController::class, 'index'])->middleware('read-replica')->name('promotions.index');
         Route::post('promotions', [AdminPromotionController::class, 'store'])
             ->middleware('idempotency')->name('promotions.store');
         Route::get('promotions/preview', [AdminPromotionController::class, 'preview'])->name('promotions.preview');
@@ -528,7 +528,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::post('promotions/{promotion}/state', [AdminPromotionController::class, 'changeState'])
             ->whereUuid('promotion')->middleware('idempotency')->name('promotions.state');
 
-        Route::get('audit-logs', AdminAuditController::class)->name('audit-logs');
+        Route::get('audit-logs', AdminAuditController::class)->middleware('read-replica')->name('audit-logs');
 
         Route::get('features', [AdminFeatureController::class, 'index'])->name('features.index');
         Route::put('features/{feature}', [AdminFeatureController::class, 'update'])
