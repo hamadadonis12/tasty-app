@@ -491,14 +491,18 @@ class ApiOrderingRepository with _Envelope implements OrderingRepository {
     double? lng,
     String? addressId,
     int? clientSubtotalCentimes,
+    String fulfilment = 'delivery',
   }) async {
+    final pickup = fulfilment == 'pickup';
+
     return map(
       await _client.post('/customer/cart/validate', body: {
         'branch_id': branchId,
         'lines': lines.map((l) => l.toJson()).toList(),
-        'address_id': ?addressId,
-        if (addressId == null && lat != null) 'lat': lat,
-        if (addressId == null && lng != null) 'lng': lng,
+        if (pickup) 'fulfilment': 'pickup',
+        if (!pickup && addressId != null) 'address_id': addressId,
+        if (!pickup && addressId == null && lat != null) 'lat': lat,
+        if (!pickup && addressId == null && lng != null) 'lng': lng,
         'client_subtotal_centimes': ?clientSubtotalCentimes,
       }),
       CartValidation.fromJson,
@@ -515,14 +519,20 @@ class ApiOrderingRepository with _Envelope implements OrderingRepository {
     String? deliveryInstructions,
     int? clientSubtotalCentimes,
     int? clientTotalCentimes,
+    String? quoteId,
+    String fulfilment = 'delivery',
   }) async {
+    final pickup = fulfilment == 'pickup';
+
     return map(
       await _client.post(
         '/customer/orders',
         idempotencyKey: idempotencyKey,
         body: {
           'branch_id': branchId,
-          'address_id': addressId,
+          if (pickup) 'fulfilment': 'pickup',
+          if (!pickup) 'address_id': addressId,
+          'quote_id': ?quoteId,
           'lines': lines.map((l) => l.toJson()).toList(),
           if (loyaltyPoints > 0) 'loyalty_points': loyaltyPoints,
           if (deliveryInstructions != null && deliveryInstructions.trim().isNotEmpty)

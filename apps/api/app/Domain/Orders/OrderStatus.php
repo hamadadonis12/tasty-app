@@ -42,6 +42,28 @@ enum OrderStatus: string
         return in_array($next, $this->allowedNext(), true);
     }
 
+    /**
+     * The next statuses for an order collected by the customer (audit G-131).
+     *
+     * A pickup order never has a driver: once ready, it is either collected
+     * (delivered) at the counter or cancelled. Everything before ready is
+     * the same as for a delivery.
+     *
+     * @return array<int, self>
+     */
+    public function allowedNextFor(bool $pickup): array
+    {
+        if ($pickup && $this === self::Ready) {
+            return [self::Delivered, self::Cancelled];
+        }
+
+        if ($pickup && in_array($this, [self::Dispatched, self::PickedUp], true)) {
+            return [self::Cancelled];
+        }
+
+        return $this->allowedNext();
+    }
+
     public function isTerminal(): bool
     {
         return $this->allowedNext() === [];

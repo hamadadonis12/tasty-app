@@ -60,6 +60,7 @@ enum Role: string
                 Permission::OwnerHoursManage,
                 Permission::OwnerStaffManage,
                 Permission::OwnerReportView,
+                Permission::OwnerFinanceView,
             ],
 
             // Staff run the kitchen. They do not hire, fire or reprice.

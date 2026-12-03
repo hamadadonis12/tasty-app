@@ -100,6 +100,57 @@ export type OrderDetail = OrderSummary & {
   cancellation_message: string | null;
   /** The neighbourhood, never the doorstep. */
   delivery_area: string | null;
+  /** "pickup": the customer collects it at the counter (audit G-131). */
+  fulfilment?: "delivery" | "pickup";
+  small_order_fee_centimes?: number;
+  /** VAT kept with the order: added on top, or already in the prices (audit G-115). */
+  tax?: OrderTax;
+  /** What was taken off after the order was placed (audit G-131). */
+  adjustments?: OrderAdjustment[];
+  adjusted_centimes?: number;
+  /** Whether items can still be taken off (before the driver collects). */
+  adjustable?: boolean;
+  /** The lines, by id, for taking something off. */
+  item_lines?: { id: string; name: string; quantity: number }[];
+  /** The driver could not hand it over; operations are dealing with it. */
+  delivery_failed?: boolean;
+};
+
+export type OrderTax = {
+  tax_centimes: number;
+  rate_basis_points: number | null;
+  inclusive: boolean;
+  label: string | null;
+};
+
+export type OrderAdjustment = {
+  id: string;
+  item: string;
+  quantity: number;
+  reason: string;
+  amount_centimes: number;
+  tax_centimes: number;
+  /** "due": paid online and owed back; "none": the customer pays less in cash. */
+  refund_status: "none" | "due";
+  refund_centimes: number;
+  created_at: string | null;
+};
+
+/** Busy mode: extra preparation minutes until a time (audit G-131). */
+export type Busy = { extra_minutes: number; until: string | null };
+
+/** The owner's setup checklist (audit G-120). */
+export type SetupStep = { key: "profile" | "branch" | "hours" | "menu"; done: boolean };
+
+export type Setup = {
+  id: string;
+  name: string;
+  status: string;
+  description: string | null;
+  cuisine: string | null;
+  ready: boolean;
+  submitted_at: string | null;
+  steps: SetupStep[];
 };
 
 type ApiMenu = ResponseData<"owner.menu.index">;
@@ -126,7 +177,11 @@ export type OpeningHour = ApiHours["hours"][number];
 /** A closure's reason may be empty, and `active` is true or false (the document says text). */
 export type Closure = Corrected<ApiHours["closures"][number], { reason: string | null; active: boolean }>;
 
-export type Hours = Corrected<ApiHours, { closures: Closure[] }>;
+export type Hours = Omit<Corrected<ApiHours, { closures: Closure[] }>, "busy" | "preparation_minutes"> & {
+  /** Busy mode, when switched on (audit G-131). */
+  busy?: Busy | null;
+  preparation_minutes?: number;
+};
 
 /**
  * Revenue is francs only; other currencies are apart in `revenue_by_currency`

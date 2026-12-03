@@ -14,14 +14,18 @@ use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Http\Api\V1\Concerns\RequiresPermission;
+use App\Http\Api\V1\Resources\OrderMoney;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Jobs\DispatchReadyOrder;
 use App\Models\Delivery;
+use App\Models\DeliveryFailure;
 use App\Models\Order;
 use App\Models\OrderEvent;
 use App\Models\OrderItem;
+use App\Models\RiskFlag;
 use App\Models\User;
+use App\Support\SystemText;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -132,8 +136,8 @@ final class OrderController extends Controller
 
         $actorIds = [];
         foreach ($events as $e) {
-            if ($e->getAttribute('actor_type') === 'user' && $e->getAttribute('actor_id') !== null) {
-                $actorIds[] = (int) $e->getAttribute('actor_id');
+            if ($e->getAttribute('actor_type') === 'user' && self::actingLogin($e) !== null) {
+                $actorIds[] = self::actingLogin($e);
             }
         }
         $userNames = User::query()->whereIn('id', array_unique($actorIds))->pluck('name', 'id')->all();
@@ -167,8 +171,8 @@ final class OrderController extends Controller
                 'from' => $e->getAttribute('from_status'),
                 'to' => $e->getAttribute('to_status'),
                 'by' => $by,
-                'by_name' => $by === 'user' ? ($userNames[(int) $e->getAttribute('actor_id')] ?? null) : null,
-                'reason' => $e->getAttribute('reason'),
+                'by_name' => $by === 'user' ? ($userNames[(int) self::actingLogin($e)] ?? null) : null,
+                'reason' => SystemText::render($e->getAttribute('reason')),
                 'occurred_at' => self::iso($e->getAttribute('occurred_at')),
             ];
         }
@@ -198,6 +202,21 @@ final class OrderController extends Controller
             'payment_state' => $model->paymentState(),
             'subtotal_centimes' => $model->getAttribute('subtotal_centimes'),
             'delivery_fee_centimes' => $model->getAttribute('delivery_fee_centimes'),
+            'small_order_fee_centimes' => (int) $model->getAttribute('small_order_fee_centimes'),
+            'tax' => OrderMoney::tax($model),
+            'fulfilment' => $model->getAttribute('fulfilment') ?? 'delivery',
+            // Items taken off after ordering, and refunds they owe (G-131).
+            'adjustments' => OrderMoney::adjustments($model),
+            'delivery_failures' => DeliveryFailure::query()->where('order_id', $model->getKey())
+                ->with(['order.branch.restaurant', 'order.customer', 'driver.user', 'resolver'])->orderBy('id')->get()
+                ->map(fn (DeliveryFailure $f): array => DeliveryFailureController::present($f))->values()->all(),
+            // Risk review (G-118).
+            'on_risk_hold' => $model->isOnRiskHold(),
+            'risk_flags' => RiskFlag::query()->where('status', 'open')
+                ->where(fn ($q) => $q->where('order_id', $model->getKey())->orWhere('customer_id', $model->getAttribute('customer_id')))
+                ->get(['public_id', 'rule', 'details'])
+                ->map(fn (RiskFlag $f): array => ['id' => $f->public_id, 'rule' => $f->rule, 'details' => $f->details])
+                ->values()->all(),
             'delivered_at' => self::iso($model->getAttribute('delivered_at')),
             'cancelled_at' => self::iso($model->getAttribute('cancelled_at')),
             'cash_collected_centimes' => $model->getAttribute('cash_collected_centimes'),
@@ -259,6 +278,10 @@ final class OrderController extends Controller
              * exactly the ones an operator had just touched.
              */
             ->whereIn('status', [OrderStatus::Ready->value, OrderStatus::Dispatched->value, OrderStatus::PickedUp->value])
+            // A pickup waits for its customer, not for a driver (G-131).
+            ->where('fulfilment', 'delivery')
+            // A failed delivery is worked from its own queue (G-131).
+            ->whereNull('delivery_failed_at')
             /*
              * Waiting means one of two things: no delivery yet, or a delivery
              * nobody is being asked to take. The second used to be invisible
@@ -292,6 +315,8 @@ final class OrderController extends Controller
             'ready_for_seconds' => ($since = $order->ready_at ?? $order->updated_at) === null
                 ? null
                 : (int) $since->diffInSeconds(now()),
+            // Waiting for a risk review rather than for a driver (G-118).
+            'on_risk_hold' => $order->isOnRiskHold(),
         ]));
 
         return ApiResponse::paginated($orders);
@@ -333,6 +358,20 @@ final class OrderController extends Controller
             ]);
         }
 
+        // The customer collects it (G-131).
+        if ($model->isPickup()) {
+            throw DomainException::of(ErrorCode::InvalidStageTransition, [
+                'hint' => __('The customer collects this order. No driver is needed.'),
+            ]);
+        }
+
+        // Held for a risk review (G-118): released on purpose, not around.
+        if ($model->isOnRiskHold()) {
+            throw DomainException::of(ErrorCode::InvalidStageTransition, [
+                'hint' => __('This order is on hold for a risk review. Release the hold first.'),
+            ]);
+        }
+
         // A starved delivery is offered again rather than duplicated: one
         // order, one live delivery.
         if ($current !== null) {
@@ -369,5 +408,17 @@ final class OrderController extends Controller
                 ? __('A driver is being asked to take this order.')
                 : __('No driver is available right now. The order keeps being offered automatically.'),
         ], status: $live > 0 ? 201 : 202);
+    }
+
+    /**
+     * The login that moved the order (audit NF-056). A row written by the
+     * previous release during a deploy has only actor_id, which for a "user"
+     * row is that same login.
+     */
+    private static function actingLogin(Model $event): ?int
+    {
+        $id = $event->getAttribute('actor_user_id') ?? ($event->getAttribute('actor_type') === 'user' ? $event->getAttribute('actor_id') : null);
+
+        return $id === null ? null : (int) $id;
     }
 }

@@ -80,7 +80,17 @@ class ActiveDelivery {
     this.dropoffArea,
     this.orderReference,
     this.cashToCollectCentimes = 0,
+    this.canReportFailure = false,
+    this.unreachableAfter,
   });
+
+  /// Whether the server accepts a failed-delivery report now - once the food
+  /// is collected (audit G-131). Off unless the server says so.
+  final bool canReportFailure;
+
+  /// "Customer not reachable" is accepted from this time: after the wait at
+  /// the door. Null before the driver has arrived.
+  final DateTime? unreachableAfter;
 
   final String id;
   final DeliveryStage stage;
@@ -116,6 +126,7 @@ class ActiveDelivery {
     final pickup = json['pickup'] as Map<String, dynamic>? ?? const {};
     final dropoff = json['dropoff'] as Map<String, dynamic>? ?? const {};
     final order = json['order'] as Map<String, dynamic>? ?? const {};
+    final failure = json['failure'] as Map<String, dynamic>? ?? const {};
     final stage = DeliveryStage.fromWire(json['stage'] as String?);
 
     // The dropoff block changes shape with the stage: an area before pickup,
@@ -160,6 +171,8 @@ class ActiveDelivery {
           .toList(),
       orderReference: order['reference'] as String?,
       cashToCollectCentimes: (order['cash_to_collect_centimes'] as num?)?.toInt() ?? 0,
+      canReportFailure: failure['can_report'] as bool? ?? false,
+      unreachableAfter: DateTime.tryParse(failure['unreachable_after'] as String? ?? ''),
     );
   }
 }

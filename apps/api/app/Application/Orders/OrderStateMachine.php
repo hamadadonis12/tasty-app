@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Application\Orders;
 
-use App\Application\Customers\CatalogueCache;
 use App\Application\Customers\LoyaltyLedger;
+use App\Application\Events\DomainEvents;
+use App\Application\Growth\DiscountCodes;
+use App\Application\Menus\BranchStock;
 use App\Application\Payments\PaymentService;
 use App\Application\Realtime\EventBus;
+use App\Application\Risk\RiskRules;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderStatus;
@@ -31,7 +34,10 @@ use Illuminate\Support\Facades\DB;
  */
 final class OrderStateMachine
 {
-    public function __construct(private readonly EventBus $events) {}
+    public function __construct(
+        private readonly EventBus $events,
+        private readonly DomainEvents $domainEvents,
+    ) {}
 
     public function transition(
         Order $order,
@@ -41,6 +47,23 @@ final class OrderStateMachine
         ?CancellationReason $code = null,
     ): Order {
         return DB::transaction(function () use ($order, $to, $actor, $reason, $code): Order {
+            /*
+             * One lock order everywhere (audit G-97, docs/architecture/
+             * locking.md): delivery rows first, then the order, then offers
+             * and drivers. A cancellation touches the order's delivery, so it
+             * takes the delivery lock before the order's - the order an
+             * offer acceptance takes them in. Taken the other way round, a
+             * driver accepting while the restaurant cancelled deadlocked and
+             * one of the two failed with a server error.
+             */
+            if ($to === OrderStatus::Cancelled) {
+                Delivery::where('order_id', $order->id)
+                    ->whereNotIn('stage', [DeliveryStage::Delivered->value, DeliveryStage::Cancelled->value, DeliveryStage::Reassigned->value])
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->pluck('id');
+            }
+
             // Locked for the duration: two staff tapping "Ready" at once must
             // not both pass the check and write two events.
             $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
@@ -52,11 +75,15 @@ final class OrderStateMachine
                 return $order;
             }
 
-            if (! $from->canTransitionTo($to)) {
+            // A pickup order goes from ready to collected, never to a driver
+            // (audit G-131).
+            $allowed = $from->allowedNextFor($order->isPickup());
+
+            if (! in_array($to, $allowed, true)) {
                 throw DomainException::of(ErrorCode::InvalidStageTransition, [
                     'from' => $from->value,
                     'to' => $to->value,
-                    'allowed' => array_map(fn (OrderStatus $s): string => $s->value, $from->allowedNext()),
+                    'allowed' => array_map(fn (OrderStatus $s): string => $s->value, $allowed),
                 ]);
             }
 
@@ -70,6 +97,7 @@ final class OrderStateMachine
                 'to_status' => $to->value,
                 'actor_type' => $actor === null ? 'system' : 'user',
                 'actor_id' => $actor?->id,
+                'actor_user_id' => $actor?->id,
                 'reason' => $reason,
                 'occurred_at' => now(),
             ]);
@@ -83,6 +111,8 @@ final class OrderStateMachine
                 // Points spent on an order that did not happen go back to the
                 // customer (audit G-135).
                 app(LoyaltyLedger::class)->reverse($order);
+                // A discount code's use is given back (audit G-127).
+                app(DiscountCodes::class)->release($order);
 
                 // And money: a waiting payment is stopped, a completed one
                 // flagged for refund (audit NF-022).
@@ -90,11 +120,23 @@ final class OrderStateMachine
             }
 
             $this->events->orderChanged($order, $from->value, $to->value);
+            $this->domainEvents->orderStatusChanged($order, $from->value, $to->value, $actor);
 
             // After the commit, by the event's own contract: a transition that
             // rolls back must not start dispatch for an order still cooking.
-            if ($to === OrderStatus::Ready) {
+            // A pickup order needs no driver (audit G-131).
+            if ($to === OrderStatus::Ready && ! $order->isPickup()) {
                 OrderBecameReady::dispatch($order->id);
+            }
+
+            // Collected at the counter: points are earned as for a delivery.
+            if ($to === OrderStatus::Delivered && $order->isPickup()) {
+                app(LoyaltyLedger::class)->earnForDelivered($order);
+            }
+
+            // A customer who keeps cancelling is noticed (audit G-118).
+            if ($to === OrderStatus::Cancelled && $code === CancellationReason::CustomerCancelled) {
+                app(RiskRules::class)->customerCancelled($order);
             }
 
             return $order->fresh();
@@ -116,12 +158,13 @@ final class OrderStateMachine
             ->get();
 
         foreach ($live as $delivery) {
+            /** @var DeliveryStage $from */
             $from = $delivery->stage;
 
             $delivery->forceFill([
                 'stage' => DeliveryStage::Cancelled,
                 'cancelled_at' => now(),
-                'cancellation_reason' => $reason ?? 'Order cancelled',
+                'cancellation_reason' => $reason ?? 'order_cancelled',
             ])->save();
 
             DeliveryEvent::create([
@@ -130,7 +173,9 @@ final class OrderStateMachine
                 'to_stage' => DeliveryStage::Cancelled->value,
                 'actor_type' => $actor === null ? 'system' : 'user',
                 'actor_id' => $actor?->id,
-                'reason' => 'Order cancelled'.($reason ? ': '.$reason : ''),
+                'actor_user_id' => $actor?->id,
+                // A code; the order's own history carries its reason (NF-054).
+                'reason' => 'order_cancelled',
                 'occurred_at' => now(),
             ]);
 
@@ -149,6 +194,7 @@ final class OrderStateMachine
             $delivery->driver?->forceFill(['idle_since' => now()])->save();
 
             $this->events->deliveryStageChanged($delivery, $from->value, DeliveryStage::Cancelled->value);
+            $this->domainEvents->deliveryStageChanged($delivery, $from->value, DeliveryStage::Cancelled->value, $actor === null ? 'system' : 'admin');
         }
     }
 
@@ -161,6 +207,13 @@ final class OrderStateMachine
      */
     public function kitchenTransition(Order $order, OrderStatus $to, User $actor): Order
     {
+        // The customer collected a pickup order at the counter (G-131): the
+        // one time a restaurant closes an order out itself, because there is
+        // no driver to do it.
+        if ($to === OrderStatus::Delivered && $order->isPickup()) {
+            return $this->transition($order, $to, $actor, 'Collected by the customer');
+        }
+
         if (! $to->isKitchenOwned()) {
             throw DomainException::of(ErrorCode::InvalidStageTransition, [
                 'from' => $order->status->value,
@@ -202,24 +255,18 @@ final class OrderStateMachine
             ->selectRaw('menu_item_id, sum(quantity) as quantity')
             ->pluck('quantity', 'menu_item_id');
 
-        $returned = 0;
-
-        foreach ($quantities as $menuItemId => $quantity) {
-            $returned += DB::table('branch_menu_items')
-                ->where('branch_id', $order->branch_id)
-                ->where('menu_item_id', $menuItemId)
-                ->whereNotNull('stock_count')
-                ->update([
-                    'stock_count' => DB::raw('stock_count + '.(int) $quantity),
-                    'updated_at' => now(),
-                ]);
+        // A combo's counted dishes go back too (audit G-125).
+        foreach (DB::table('order_items')->where('order_id', $order->id)->whereNotNull('menu_combo_id')->get(['quantity', 'components']) as $row) {
+            foreach ((array) json_decode((string) $row->components, true) as $part) {
+                $id = (int) ($part['menu_item_id'] ?? 0);
+                if ($id > 0) {
+                    $quantities[$id] = (int) ($quantities[$id] ?? 0) + (int) $row->quantity * (int) ($part['quantity'] ?? 1);
+                }
+            }
         }
 
-        // A sold-out item may be orderable again; guests' cached menus must
-        // see that. After the commit, so a rolled-back cancel changes nothing.
-        if ($returned > 0) {
-            DB::afterCommit(fn () => app(CatalogueCache::class)->bump());
-        }
+        // The menu module puts it back (audit NF-055).
+        app(BranchStock::class)->giveBack((int) $order->branch_id, array_map('intval', $quantities->all()));
     }
 
     private function stampTimestamp(Order $order, OrderStatus $to, ?string $reason, ?CancellationReason $code): void

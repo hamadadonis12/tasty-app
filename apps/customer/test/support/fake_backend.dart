@@ -51,6 +51,10 @@ class FakeBackend {
   /// The bill the app said the customer confirmed (audit G-155).
   int? lastClientTotalCentimes;
 
+  /// The quote id and fulfilment the last placement used (audits G-119, G-131).
+  String? lastQuoteId;
+  String lastFulfilment = 'delivery';
+
   /// What the app sent back with the last sign-up code (audit G-168).
   String? lastRegistrationId;
 
@@ -674,8 +678,10 @@ class FakeOrderingRepository implements OrderingRepository {
     double? lng,
     String? addressId,
     int? clientSubtotalCentimes,
+    String fulfilment = 'delivery',
   }) async {
     backend.calls.add('validateCart');
+    backend.lastFulfilment = fulfilment;
 
     final override = backend.cartAnswer;
     if (override != null) return Success(override(lines));
@@ -707,11 +713,15 @@ class FakeOrderingRepository implements OrderingRepository {
             )
             .toList(),
         subtotalCentimes: subtotal,
-        deliveryFeeCentimes: 150000,
-        totalCentimes: subtotal + 150000,
+        // A pickup has no delivery fee (audit G-131).
+        deliveryFeeCentimes: fulfilment == 'pickup' ? 0 : 150000,
+        totalCentimes: subtotal + (fulfilment == 'pickup' ? 0 : 150000),
         deliveryFeeBasis: 'h3_grid_rings_demo_placeholder',
         changes: const [],
         orderable: true,
+        quoteId: 'quote-${backend.calls.length}',
+        quoteExpiresAt: DateTime.now().add(const Duration(minutes: 10)),
+        fulfilment: fulfilment,
       ),
     );
   }
@@ -726,9 +736,13 @@ class FakeOrderingRepository implements OrderingRepository {
     String? deliveryInstructions,
     int? clientSubtotalCentimes,
     int? clientTotalCentimes,
+    String? quoteId,
+    String fulfilment = 'delivery',
   }) async {
     backend.calls.add('placeOrder');
     backend.lastClientTotalCentimes = clientTotalCentimes;
+    backend.lastQuoteId = quoteId;
+    backend.lastFulfilment = fulfilment;
     backend.placeOrderCalls++;
 
     // The guarantee the real backend provides through a unique index: the same

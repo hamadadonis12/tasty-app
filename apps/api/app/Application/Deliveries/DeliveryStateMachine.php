@@ -6,6 +6,8 @@ namespace App\Application\Deliveries;
 
 use App\Application\Audit\AuditLogger;
 use App\Application\Customers\LoyaltyLedger;
+use App\Application\Events\DomainEvents;
+use App\Application\Growth\Referrals;
 use App\Application\Orders\OrderStateMachine;
 use App\Application\Realtime\EventBus;
 use App\Domain\Deliveries\DeliveryStage;
@@ -36,6 +38,7 @@ final class DeliveryStateMachine
         private readonly EventBus $events,
         private readonly OrderStateMachine $orders,
         private readonly LoyaltyLedger $loyalty,
+        private readonly DomainEvents $domainEvents,
     ) {}
 
     /**
@@ -78,6 +81,7 @@ final class DeliveryStateMachine
             $this->record($delivery, $from, $to, 'driver', $driver->id);
             $this->syncOrder($delivery, $to);
             $this->events->deliveryStageChanged($delivery, $from->value, $to->value);
+            $this->domainEvents->deliveryStageChanged($delivery, $from->value, $to->value, 'driver');
 
             return $delivery->fresh();
         });
@@ -174,6 +178,7 @@ final class DeliveryStateMachine
             $this->record($delivery, $from, DeliveryStage::Delivered, 'driver', $driver->id);
             $this->syncOrder($delivery, DeliveryStage::Delivered);
             $this->events->deliveryStageChanged($delivery, $from->value, DeliveryStage::Delivered->value);
+            $this->domainEvents->deliveryStageChanged($delivery, $from->value, DeliveryStage::Delivered->value, 'driver');
 
             // Back in the queue for the next order.
             $driver->forceFill(['idle_since' => now()])->save();
@@ -197,6 +202,7 @@ final class DeliveryStateMachine
 
         return DB::transaction(function () use ($delivery, $actor, $reason): Delivery {
             $delivery = Delivery::whereKey($delivery->id)->lockForUpdate()->firstOrFail();
+            /** @var DeliveryStage $from */
             $from = $delivery->stage;
 
             if ($from->isTerminal()) {
@@ -215,6 +221,7 @@ final class DeliveryStateMachine
 
             $this->record($delivery, $from, DeliveryStage::Cancelled, 'admin', $actor->id, $reason);
             $this->events->deliveryStageChanged($delivery, $from->value, DeliveryStage::Cancelled->value);
+            $this->domainEvents->deliveryStageChanged($delivery, $from->value, DeliveryStage::Cancelled->value, 'admin');
 
             $delivery->driver?->forceFill(['idle_since' => now()])->save();
 
@@ -286,6 +293,7 @@ final class DeliveryStateMachine
 
             $this->record($delivery, $from, DeliveryStage::Reassigned, 'admin', $actor->id, $reason);
             $this->events->deliveryStageChanged($delivery, $from->value, DeliveryStage::Reassigned->value);
+            $this->domainEvents->deliveryStageChanged($delivery, $from->value, DeliveryStage::Reassigned->value, 'admin');
 
             /*
              * The reassigned delivery is closed and a fresh one opened, rather
@@ -315,6 +323,7 @@ final class DeliveryStateMachine
                 'dropoff_eta_at' => $delivery->dropoff_eta_at,
                 'payout_centimes' => $delivery->payout_centimes,
             ]);
+            $this->domainEvents->deliveryCreated($replacement);
 
             $this->audit->record(
                 action: 'delivery.reassigned',
@@ -374,6 +383,12 @@ final class DeliveryStateMachine
          */
         if ($target === OrderStatus::Delivered) {
             $this->loyalty->earnForDelivered($order->fresh());
+            // A referred customer's first delivery rewards their referrer
+            // (audit G-127), in the same transaction.
+            $delivered = $order->fresh();
+            if ($delivered instanceof Order) {
+                app(Referrals::class)->orderDelivered($delivered);
+            }
         }
     }
 
@@ -404,6 +419,11 @@ final class DeliveryStateMachine
             'to_stage' => $to->value,
             'actor_type' => $actorType,
             'actor_id' => $actorId,
+            // Always a users row, whoever acted (audit NF-056).
+            'actor_user_id' => match ($actorType) {
+                'driver' => $actorId === null ? null : Driver::query()->whereKey($actorId)->value('user_id'),
+                default => $actorId,
+            },
             'reason' => $reason,
             'occurred_at' => now(),
         ]);

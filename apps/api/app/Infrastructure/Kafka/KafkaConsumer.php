@@ -28,10 +28,11 @@ final class KafkaConsumer
     ) {}
 
     /**
-     * Calls $handle(string $key, string $value) for each message until stop()
-     * or until $until returns true (checked about once a second).
+     * Calls $handle(string $key, string $value, array $headers) for each
+     * message until stop() or until $until returns true (checked about once a
+     * second).
      *
-     * @param  Closure(string, string): void  $handle
+     * @param  Closure(string, string, array<string, string>): void  $handle
      * @param  (Closure(): bool)|null  $until
      *
      * @throws KafkaException
@@ -71,7 +72,7 @@ final class KafkaConsumer
                     $read = Librdkafka::read($message);
 
                     if ($read['err'] === 0) {
-                        $handle($read['key'], $read['value']);
+                        $handle($read['key'], $read['value'], $lib->headers($message));
                         $lib->rd_kafka_commit_message($client, $message, 0);
                     } elseif ($read['err'] !== Librdkafka::ERR_PARTITION_EOF) {
                         // Reported, not fatal: the library reconnects by itself.

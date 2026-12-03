@@ -2,6 +2,7 @@ import { ApiError, api, shortDateTime } from "@/lib/api";
 import { Card, Empty, ErrorPanel, Pill, ReadOnlyNotice } from "@/components/ui";
 import { HoursEditor } from "@/components/hours-editor";
 import { ClosureControls } from "@/components/closure-controls";
+import { BusyControls } from "@/components/busy-controls";
 import { ownedRestaurants, selectedBranch } from "@/lib/session";
 import type { Hours } from "@/lib/types";
 import { getLocale, getT } from "@/lib/i18n/server";
@@ -55,6 +56,16 @@ export default async function HoursPage() {
 
       <Card title={t("hours.weekly")}>
         <HoursEditor key={branch.id} branchId={branch.id} hours={hours.hours} />
+      </Card>
+
+      <Card title={t("busy.title")}>
+        <BusyControls
+          key={`busy-${branch.id}`}
+          branchId={branch.id}
+          busy={hours.busy ?? null}
+          preparationMinutes={hours.preparation_minutes ?? null}
+          locale={locale}
+        />
       </Card>
 
       <Card title={t("hours.closeTemporarily")}>

@@ -1,0 +1,68 @@
+{{- range $worker, $w := .Values.workers }}
+{{- $name := printf "%s-%s" (include "tastylife.fullname" $) $worker }}
+---
+# Queue worker: {{ join ", " $w.queues }}. A worker finishes the job in hand
+# before stopping (queue:work handles SIGTERM).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "tastylife.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $worker }}
+spec:
+  {{- if not $w.autoscaling.enabled }}
+  replicas: {{ $w.replicas }}
+  {{- end }}
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      {{- include "tastylife.selector" (dict "root" $ "component" $worker) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "tastylife.selector" (dict "root" $ "component" $worker) | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/config.yaml") $ | sha256sum }}
+    spec:
+      {{- include "tastylife.pullSecrets" $ | nindent 6 }}
+      {{- include "tastylife.podSecurity" 33 | nindent 6 }}
+      terminationGracePeriodSeconds: 90
+      containers:
+        - name: worker
+          image: {{ include "tastylife.image" (dict "root" $ "name" "tastylife-api") }}
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          args:
+            - php
+            - artisan
+            - queue:work
+            - redis
+            - --queue={{ join "," $w.queues }}
+            - --sleep=1
+            - --tries=25
+            - --max-time=3600
+          {{- include "tastylife.apiEnv" $ | nindent 10 }}
+          {{- include "tastylife.containerSecurity" $ | nindent 10 }}
+          # Took a heartbeat job from each of its queues recently.
+          livenessProbe:
+            exec:
+              command:
+                - php
+                - artisan
+                - ops:service-check
+                - worker
+                {{- range $w.healthQueues }}
+                - --queue={{ . }}
+                {{- end }}
+            initialDelaySeconds: 180
+            periodSeconds: 60
+            timeoutSeconds: 20
+            failureThreshold: 3
+          resources:
+            {{- toYaml $w.resources | nindent 12 }}
+{{- end }}

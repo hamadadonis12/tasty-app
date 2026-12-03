@@ -163,6 +163,36 @@ final class EventController extends Controller
             'channels' => config('realtime.transport') === 'reverb'
                 ? array_map(fn (array $a): string => "private-{$a[0]}.{$a[1]}", $audiences)
                 : [],
+
+            /*
+             * Where to open the socket (audit G-20): nothing listened before,
+             * because no client was told where the live-update server was.
+             * Reverb speaks the Pusher protocol behind Caddy's /app/* route
+             * on the API's own host, so a client joins its API address with
+             * this path - or uses the full url when one is configured. The
+             * socket only says "something changed, read the feed now"; the
+             * feed above stays the source of truth and the fallback.
+             */
+            'socket' => self::socket(),
         ]);
+    }
+
+    /** @return array{key: string, path: string, url: ?string, protocol: int}|null */
+    private static function socket(): ?array
+    {
+        $key = (string) config('broadcasting.connections.reverb.key');
+
+        if (config('realtime.transport') !== 'reverb' || $key === '') {
+            return null;
+        }
+
+        $url = trim((string) config('realtime.public_socket_url'));
+
+        return [
+            'key' => $key,
+            'path' => '/app/'.$key,
+            'url' => $url === '' ? null : rtrim($url, '/').'/app/'.$key,
+            'protocol' => 7,
+        ];
     }
 }

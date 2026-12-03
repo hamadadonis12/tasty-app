@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.tastylife.cd/events/push.result.v1.schema.json",
+  "title": "Push delivery result, version 1",
+  "description": "Topic push.results, written by apps/push-notifications, read by `php artisan push:results`. What happened on one phone; the API forgets the token on \"unregistered\". Keyed by device id.",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "notification_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "device_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "token": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "service": {
+      "type": "string",
+      "enum": [
+        "fcm",
+        "hms"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "delivered",
+        "unregistered",
+        "failed",
+        "expired"
+      ]
+    },
+    "reference": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "error": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "attempts": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "schema",
+    "notification_id",
+    "device_id",
+    "token",
+    "service",
+    "status",
+    "reference",
+    "error",
+    "attempts",
+    "at"
+  ],
+  "additionalProperties": false
+}

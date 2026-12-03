@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Dispatch;
 
+use App\Application\Events\DomainEvents;
 use App\Application\Orders\OrderStateMachine;
 use App\Application\Realtime\EventBus;
 use App\Domain\Deliveries\DeliveryStage;
@@ -39,6 +40,7 @@ final class OfferAcceptance
         private readonly DispatchService $dispatch,
         private readonly EventBus $events,
         private readonly OrderStateMachine $orders,
+        private readonly DomainEvents $domainEvents,
     ) {}
 
     public function accept(DispatchOffer $offer, Driver $driver): Delivery
@@ -87,6 +89,16 @@ final class OfferAcceptance
             }
 
             /*
+             * The delivery is locked before anything else (audit G-97): the
+             * same order every path takes - delivery, then order, then
+             * offers and drivers. It used to be taken after the offer, while
+             * a cancellation took the order and then the delivery, so the
+             * two could deadlock. Drivers racing for one delivery now queue
+             * here, briefly, and the loser finds the offer superseded.
+             */
+            $delivery = Delivery::whereKey($offer->delivery_id)->lockForUpdate()->firstOrFail();
+
+            /*
              * The conditional update is the race.
              *
              * Exactly one concurrent caller can match status = 'offered', and
@@ -127,8 +139,6 @@ final class OfferAcceptance
                 throw $this->explainLoss($offer->fresh());
             }
 
-            $delivery = Delivery::whereKey($offer->delivery_id)->lockForUpdate()->firstOrFail();
-
             // Re-checked after winning, not before: eligibility can lapse in
             // the seconds an offer sits on screen - a driver goes offline, or
             // takes another job - and assigning work to someone who no longer
@@ -158,6 +168,7 @@ final class OfferAcceptance
             }
 
             $this->events->deliveryAssigned($delivery->fresh()->load('order.branch'));
+            $this->domainEvents->deliveryAssigned($delivery);
 
             return $delivery->fresh();
         });
@@ -179,9 +190,12 @@ final class OfferAcceptance
             }
 
             // Declining frees the driver immediately, so they are a candidate
-            // for the next order rather than being parked until the offer
-            // would have expired.
-            $driver->forceFill(['idle_since' => now()])->save();
+            // for the next order. Their place in the waiting queue is kept:
+            // resetting it to now sent a driver who had waited an hour to the
+            // back for saying no once (audit G-175).
+            if ($driver->idle_since === null) {
+                $driver->forceFill(['idle_since' => now()])->save();
+            }
         });
 
         $this->dispatch->redispatch($offer->delivery->fresh());
@@ -247,6 +261,7 @@ final class OfferAcceptance
             'to_stage' => DeliveryStage::Assigned->value,
             'actor_type' => 'driver',
             'actor_id' => $driver->id,
+            'actor_user_id' => $driver->user_id,
             'reason' => "Accepted offer {$offer->public_id}",
             'occurred_at' => now(),
         ]);

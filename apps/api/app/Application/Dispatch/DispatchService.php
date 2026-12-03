@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Dispatch;
 
+use App\Application\Events\DomainEvents;
 use App\Application\Realtime\EventBus;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Providers\H3Index;
@@ -295,7 +296,12 @@ final class DispatchService
             return null;
         }
 
-        return $this->offerTo($delivery, $this->ranker->rank($candidates, $order, $branch));
+        /*
+         * As many drivers as a first dispatch asks (audit G-175): re-dispatch
+         * used to ask exactly one, whatever dispatch.broadcast_count said, so
+         * a declined order crawled through drivers one at a time.
+         */
+        return $this->offerToTop($delivery, $this->ranker->rank($candidates, $order, $branch))[0] ?? null;
     }
 
     /** @return Collection<int, Driver> */
@@ -382,15 +388,25 @@ final class DispatchService
         try {
             // Its own savepoint, so a lost race does not poison an outer
             // transaction.
-            return DB::transaction(fn (): Delivery => Delivery::create([
-                'order_id' => $order->id,
-                'stage' => DeliveryStage::OfferPending,
-                'branch_h3' => $branch->h3_cell,
-                'customer_h3' => $customerCell,
-                'dropoff_grid_distance' => $pickupToDropoff,
-                'dropoff_eta_at' => now()->addMinutes((int) ceil((float) $dropoff['minutes'])),
-                'payout_centimes' => $this->payoutFor($pickupToDropoff),
-            ]));
+            return DB::transaction(function () use ($order, $branch, $customerCell, $pickupToDropoff, $dropoff): Delivery {
+                $delivery = Delivery::create([
+                    'order_id' => $order->id,
+                    'stage' => DeliveryStage::OfferPending,
+                    'branch_h3' => $branch->h3_cell,
+                    'customer_h3' => $customerCell,
+                    'dropoff_grid_distance' => $pickupToDropoff,
+                    'dropoff_eta_at' => now()->addMinutes((int) ceil((float) $dropoff['minutes'])),
+                    'payout_centimes' => $this->payoutFor($pickupToDropoff),
+                    // The payout rates are set in francs, so the payout is in
+                    // francs whatever the order's currency (audit NF-050).
+                    'payout_currency' => 'CDF',
+                ]);
+
+                // In the same savepoint: a lost race takes its event with it.
+                app(DomainEvents::class)->deliveryCreated($delivery);
+
+                return $delivery;
+            });
         } catch (UniqueConstraintViolationException $e) {
             /*
              * Admin dispatch and the background job ran at the same moment
@@ -419,9 +435,8 @@ final class DispatchService
      */
     private function payoutFor(int $gridDistance): int
     {
-        $base = 150000;      // 1,500 CDF
-        $perRing = 40000;    //   400 CDF
-
-        return $base + ($gridDistance * $perRing);
+        // One place for the rate, shared with the earnings ledger (G-175).
+        return (int) config('dispatch.payout.base_centimes')
+            + ($gridDistance * (int) config('dispatch.payout.per_ring_centimes'));
     }
 }

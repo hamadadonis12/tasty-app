@@ -55,12 +55,6 @@ parameters:
 			path: app/Application/Customers/CartValidator.php
 
 		-
-			message: '#^Offset ''quantity'' on array\{item_id\: string, quantity\: int, modifier_ids\?\: array\<int, string\>, notes\?\: string\|null\} on left side of \?\? always exists and is not nullable\.$#'
-			identifier: nullCoalesce.offset
-			count: 1
-			path: app/Application/Customers/CartValidator.php
-
-		-
 			message: '#^Strict comparison using \=\=\= between string and App\\Domain\\Menus\\Availability\:\:Hidden will always evaluate to false\.$#'
 			identifier: identical.alwaysFalse
 			count: 1
@@ -171,7 +165,7 @@ parameters:
 		-
 			message: '#^Cannot access property \$value on string\.$#'
 			identifier: property.nonObject
-			count: 6
+			count: 4
 			path: app/Application/Deliveries/DeliveryStateMachine.php
 
 		-
@@ -182,12 +176,6 @@ parameters:
 
 		-
 			message: '#^Cannot call method canTransitionTo\(\) on string\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: app/Application/Deliveries/DeliveryStateMachine.php
-
-		-
-			message: '#^Cannot call method isTerminal\(\) on string\.$#'
 			identifier: method.nonObject
 			count: 1
 			path: app/Application/Deliveries/DeliveryStateMachine.php
@@ -207,7 +195,7 @@ parameters:
 		-
 			message: '#^Parameter \#2 \$from of method App\\Application\\Deliveries\\DeliveryStateMachine\:\:record\(\) expects App\\Domain\\Deliveries\\DeliveryStage, string given\.$#'
 			identifier: argument.type
-			count: 2
+			count: 1
 			path: app/Application/Deliveries/DeliveryStateMachine.php
 
 		-
@@ -421,24 +409,6 @@ parameters:
 			path: app/Application/Drivers/DriverDocuments.php
 
 		-
-			message: '#^Unreachable statement \- code above always terminates\.$#'
-			identifier: deadCode.unreachable
-			count: 1
-			path: app/Application/Drivers/DriverDocuments.php
-
-		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$currency\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Application/Earnings/EarningsLedger.php
-
-		-
-			message: '#^Using nullsafe property access "\?\-\>currency" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
-			identifier: nullsafe.neverNull
-			count: 1
-			path: app/Application/Earnings/EarningsLedger.php
-
-		-
 			message: '#^Call to function in_array\(\) with arguments string, array\{App\\Domain\\Deliveries\\DeliveryStage\:\:Arrived, App\\Domain\\Deliveries\\DeliveryStage\:\:Handover\} and true will always evaluate to false\.$#'
 			identifier: function.impossibleType
 			count: 1
@@ -515,12 +485,6 @@ parameters:
 			identifier: property.notFound
 			count: 1
 			path: app/Application/Notifications/PushNotifier.php
-
-		-
-			message: '#^Cannot access property \$value on string\.$#'
-			identifier: property.nonObject
-			count: 2
-			path: app/Application/Orders/OrderStateMachine.php
 
 		-
 			message: '#^Property App\\Models\\Order\:\:\$accepted_at \(string\|null\) does not accept Illuminate\\Support\\Carbon\.$#'
@@ -1053,7 +1017,7 @@ parameters:
 		-
 			message: '#^Cannot access property \$value on string\.$#'
 			identifier: property.nonObject
-			count: 2
+			count: 1
 			path: app/Http/Api/V1/Admin/RestaurantController.php
 
 		-
@@ -1219,26 +1183,8 @@ parameters:
 			path: app/Http/Api/V1/Customer/HandoverCodeController.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$reference\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Api/V1/Customer/LoyaltyController.php
-
-		-
 			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
 			identifier: method.nonObject
-			count: 1
-			path: app/Http/Api/V1/Customer/LoyaltyController.php
-
-		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\LoyaltyEntry\>\:\:map\(\) contains unresolvable type\.$#'
-			identifier: argument.unresolvableType
-			count: 1
-			path: app/Http/Api/V1/Customer/LoyaltyController.php
-
-		-
-			message: '#^Parameter \#1 \$collection of method Illuminate\\Pagination\\AbstractPaginator\<int,App\\Models\\LoyaltyEntry\>\:\:setCollection\(\) contains unresolvable type\.$#'
-			identifier: argument.unresolvableType
 			count: 1
 			path: app/Http/Api/V1/Customer/LoyaltyController.php
 
@@ -2075,12 +2021,6 @@ parameters:
 			identifier: notIdentical.alwaysTrue
 			count: 1
 			path: app/Http/Api/V1/System/HealthController.php
-
-		-
-			message: '#^Expression on left side of \?\? is not nullable\.$#'
-			identifier: nullCoalesce.expr
-			count: 1
-			path: app/Infrastructure/Push/FcmPushSender.php
 
 		-
 			message: '#^Cannot call method isTerminal\(\) on string\.$#'

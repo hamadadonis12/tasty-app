@@ -4,6 +4,24 @@ The API answers in the language the client asks for in `Accept-Language`:
 `fr`, `en`, `ln` (Lingala) or `kg` (Kikongo). With no header, or another
 language, it answers in French.
 
+## The language rule
+
+**Each request is answered in the language it asks for. The API keeps no
+language setting for a person.** The apps follow the phone's language (or the
+one chosen in the app) and say so on every request; the portals follow the
+browser.
+
+**One exception: push notifications** (tracker N-10). A push answers no
+request, so there is nothing to ask. Each phone's device record
+(`device_tokens.locale`) holds the language that phone's app last asked in,
+and every notification is rendered once per phone in that language - two
+phones on one account can get it in two languages. It is not a preference
+the person sets: it is set when the phone registers and kept in step by
+every signed-in app request that names one of our languages
+(`RememberPhoneLanguage`). A phone that never named one stays in French.
+Nothing else may read it as "the person's language" - an SMS or email goes
+out in the language of the request that caused it.
+
 Keys are the English sentences themselves, as they appear in the code inside
 `__()` or `trans_choice()`. English therefore needs no file.
 

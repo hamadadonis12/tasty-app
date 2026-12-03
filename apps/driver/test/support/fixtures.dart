@@ -9,6 +9,7 @@ DriverProfile profileFixture({
   bool online = true,
   bool freshLocation = true,
   bool activeDelivery = false,
+  Map<String, dynamic>? documentExpiry,
 }) {
   return DriverProfile.fromJson({
     'id': '11111111-1111-1111-1111-111111111111',
@@ -30,6 +31,7 @@ DriverProfile profileFixture({
       'h3_cell': '88838e32c9fffff',
     },
     'has_active_delivery': activeDelivery,
+    'document_expiry': ?documentExpiry,
   });
 }
 
@@ -66,6 +68,7 @@ ActiveDelivery deliveryFixture({
   String stage = 'assigned',
   int attemptsRemaining = 5,
   bool locked = false,
+  Map<String, dynamic>? failure,
 }) {
   final parsed = DeliveryStage.fromWire(stage);
 
@@ -128,6 +131,7 @@ ActiveDelivery deliveryFixture({
       ],
     },
     'handover': {'required': true, 'attempts_remaining': attemptsRemaining, 'locked': locked},
+    'failure': ?failure,
   });
 }
 

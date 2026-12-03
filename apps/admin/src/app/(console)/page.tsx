@@ -36,7 +36,11 @@ export default async function OverviewPage() {
 
   const { orders, deliveries, drivers, dispatch, restaurants, promotions, earnings } = dashboard;
   const trend = dashboard.trend ?? [];
+  // Every money figure is in one currency; the others are listed apart and
+  // never added in (audit G-122).
+  const currency = dashboard.currency ?? "CDF";
   const trendRevenue = trend.reduce((sum, d) => sum + d.revenue_centimes, 0);
+  const otherPayouts = Object.entries(earnings.paid_today_by_currency ?? {}).filter(([c]) => c !== currency);
   const trendOrders = trend.reduce((sum, d) => sum + d.orders, 0);
 
   return (
@@ -52,10 +56,34 @@ export default async function OverviewPage() {
         <Stat label={t("src_page.cancelled_today")} value={String(orders.cancelled_today)} />
         <Stat
           label={t("src_page.driver_payouts_today")}
-          value={money(earnings.paid_today_centimes)}
-          hint={t("manual.entries", { count: earnings.entries_today })}
+          value={money(earnings.paid_today_centimes, currency)}
+          hint={[t("manual.entries", { count: earnings.entries_today }), ...otherPayouts.map(([c, v]) => money(Number(v), c))].join(" · ")}
         />
       </StatRow>
+
+      {/* Work waiting for a person (audits G-118, G-120, G-121, G-131). */}
+      {dashboard.attention && (
+        <Card title={t("ops.attention")}>
+          <ul className="grid gap-2 text-sm sm:grid-cols-3">
+            {(
+              [
+                ["/delivery-failures", "ops.attention.failed", dashboard.attention.failed_deliveries],
+                ["/risk", "ops.attention.flags", dashboard.attention.risk_flags],
+                ["/risk", "ops.attention.held", dashboard.attention.orders_on_hold],
+                ["/applications", "ops.attention.applications", dashboard.attention.restaurant_applications],
+                ["/restaurants?status=pending", "ops.attention.readyToOpen", dashboard.attention.restaurants_ready_to_open],
+                ["/drivers/documents?days=14", "ops.attention.documents", dashboard.attention.documents_expiring],
+              ] as const
+            ).map(([href, label, count]) => (
+              <li key={label}>
+                <Link href={href} className={Number(count) > 0 ? "font-semibold underline" : "text-black/60 underline"}>
+                  {t(label, { count: Number(count) })}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2">
@@ -63,7 +91,7 @@ export default async function OverviewPage() {
             title={t("live.revenueTrend")}
             action={
               <span className="text-sm tabular-nums text-black/60">
-                <span className="font-semibold text-black">{money(trendRevenue)}</span>
+                <span className="font-semibold text-black">{money(trendRevenue, currency)}</span>
                 {" · "}
                 {t("live.ordersCount", { count: trendOrders })}
               </span>
@@ -71,7 +99,7 @@ export default async function OverviewPage() {
           >
             <DailyBars
               points={trend.map((d) => ({ date: d.date, value: d.revenue_centimes }))}
-              format={(v) => money(v)}
+              format={(v) => money(v, currency)}
               formatDate={(d) => dayLabel(d, locale)}
               todayLabel={t("live.today")}
               emptyLabel={t("live.noSales")}
@@ -84,7 +112,7 @@ export default async function OverviewPage() {
             rows={(dashboard.top_restaurants ?? []).map((r) => ({
               label: r.name,
               value: r.revenue_centimes,
-              detail: money(r.revenue_centimes),
+              detail: money(r.revenue_centimes, currency),
             }))}
             emptyLabel={t("live.noSales")}
           />

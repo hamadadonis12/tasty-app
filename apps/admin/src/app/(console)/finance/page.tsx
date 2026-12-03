@@ -1,0 +1,179 @@
+import Link from "next/link";
+
+import { ActionForm, Choice, Field } from "@/components/action-form";
+import { LoadFailure } from "@/components/load-failure";
+import { Card, Empty, Pill, Table } from "@/components/ui";
+import { ApiError, api, apiPage, money } from "@/lib/api";
+import { shortDate } from "@/lib/format";
+import { getLocale, getT } from "@/lib/i18n/server";
+import {
+  addAdjustment,
+  addCommissionRule,
+  generateStatements,
+  runReconciliation,
+} from "@/lib/operations-actions";
+import type { Adjustment, City, ReconciliationReport, Statement } from "@/lib/operations-types";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * Money owed to restaurants and drivers (audits G-110, G-123): settlement
+ * statements, corrections, commission rules and the daily reconciliation.
+ * Records only - payment happens outside TastyLife and is marked here.
+ */
+export default async function FinancePage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
+  const t = await getT();
+  const locale = await getLocale();
+  const status = (await searchParams).status === "paid" ? "paid" : (await searchParams).status === "issued" ? "issued" : undefined;
+
+  let statements: Statement[];
+  let adjustments: Adjustment[];
+  let reports: ReconciliationReport[];
+  let cities: City[];
+  let restaurants: { id: string; name: string }[];
+
+  try {
+    [{ items: statements }, { items: adjustments }, { items: reports }, cities, { items: restaurants }] = await Promise.all([
+      apiPage<Statement>(`/admin/statements${status ? `?status=${status}` : ""}`),
+      apiPage<Adjustment>("/admin/adjustments"),
+      apiPage<ReconciliationReport>("/admin/reconciliation"),
+      api<City[]>("/admin/cities"),
+      apiPage<{ id: string; name: string }>("/admin/restaurants?per_page=100"),
+    ]);
+  } catch (error) {
+    return <LoadFailure what={t("ops.finance")} detail={error instanceof ApiError ? error.message : t("src_page.unknown_error")} />;
+  }
+
+  const cityOptions = cities.map((c) => ({ value: c.id, label: c.name }));
+  const currencies = [...new Set(cities.map((c) => c.currency)).add("CDF").add("USD")].map((c) => ({ value: c, label: c }));
+
+  // What is still owed, per currency: francs and dollars are never added.
+  const owed = new Map<string, number>();
+  for (const s of statements.filter((s) => s.status === "issued")) owed.set(s.currency, (owed.get(s.currency) ?? 0) + s.net_minor);
+
+  return (
+    <>
+      <h1 className="text-xl font-semibold">{t("ops.finance")}</h1>
+
+      <Card
+        title={t("ops.statements")}
+        action={
+          <span className="flex gap-3 text-sm">
+            <Link href="/finance">{t("ops.all")}</Link>
+            <Link href="/finance?status=issued">{t("ops.unpaid")}</Link>
+            <Link href="/finance?status=paid">{t("ops.paid")}</Link>
+          </span>
+        }
+      >
+        {owed.size > 0 && (
+          <p className="mb-3 text-sm">
+            {t("ops.stillOwed")}{" "}
+            {[...owed.entries()].map(([currency, net]) => (
+              <span key={currency} className="mr-3 font-semibold tabular-nums">{money(net, currency)}</span>
+            ))}
+          </p>
+        )}
+        {statements.length === 0 ? (
+          <Empty title={t("ops.noStatements")} />
+        ) : (
+          <Table
+            head={
+              <tr>
+                <th className="py-2 pr-3">{t("ops.statement")}</th>
+                <th className="py-2 pr-3">{t("ops.party")}</th>
+                <th className="py-2 pr-3">{t("ops.period")}</th>
+                <th className="py-2 pr-3">{t("ops.net")}</th>
+                <th className="py-2 pr-3">{t("ops.status")}</th>
+              </tr>
+            }
+          >
+            {statements.map((s) => (
+              <tr key={s.id}>
+                <td className="py-2 pr-3"><Link className="underline" href={`/finance/${s.id}`}>{s.number}</Link></td>
+                <td className="py-2 pr-3">{s.party_name} <span className="text-xs text-black/55">{t(s.party_type === "restaurant" ? "ops.restaurant" : "ops.driver")}</span></td>
+                <td className="py-2 pr-3">{shortDate(s.period_start, locale)} — {shortDate(s.period_end, locale)}</td>
+                <td className="py-2 pr-3 tabular-nums">{money(s.net_minor, s.currency)}</td>
+                <td className="py-2 pr-3">{s.status === "paid" ? <Pill tone="good">{t("ops.paid")}</Pill> : <Pill tone="warn">{t("ops.unpaid")}</Pill>}</td>
+              </tr>
+            ))}
+          </Table>
+        )}
+        <div className="mt-4">
+          <p className="mb-1 text-xs text-black/65">{t("ops.generateNote")}</p>
+          <ActionForm action={generateStatements} submitLabel={t("ops.generate")}>
+            <Choice label={t("ops.city")} name="city" options={cityOptions} />
+            <Field label={t("ops.from")} name="from" type="date" required />
+            <Field label={t("ops.toExclusive")} name="to" type="date" required />
+          </ActionForm>
+        </div>
+      </Card>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card title={t("ops.commission")}>
+          <p className="mb-2 text-xs text-black/65">{t("ops.commissionNote")}</p>
+          <ActionForm action={addCommissionRule} submitLabel={t("ops.add")}>
+            <Choice label={t("ops.restaurant")} name="restaurant" options={restaurants.map((r) => ({ value: r.id, label: r.name }))} />
+            <Field label={t("ops.percent")} name="percent" required defaultValue="15" />
+            <Field label={t("ops.fixedPerOrder")} name="fixed" defaultValue="0" />
+            <Choice label={t("ops.currency")} name="currency" options={currencies} defaultValue="CDF" />
+            <Field label={t("ops.from")} name="effective_from" type="date" required />
+            <Field label={t("ops.note")} name="note" />
+          </ActionForm>
+        </Card>
+
+        <Card title={t("ops.adjustments")}>
+          <ActionForm action={addAdjustment} submitLabel={t("ops.add")}>
+            <Choice label={t("ops.party")} name="party_type" options={[{ value: "restaurant", label: t("ops.restaurant") }, { value: "driver", label: t("ops.driver") }]} />
+            <Field label={t("ops.partyId")} name="party_id" required />
+            <Field label={t("ops.amountSigned")} name="amount" required />
+            <Choice label={t("ops.currency")} name="currency" options={currencies} defaultValue="CDF" />
+            <Choice
+              label={t("ops.why")}
+              name="reason_code"
+              options={(["correction", "bonus", "penalty", "equipment", "other"] as const).map((c) => ({ value: c, label: t(`ops.adjustment.${c}`) }))}
+            />
+            <Field label={t("ops.note")} name="note" required />
+          </ActionForm>
+          <ul className="mt-3 space-y-1 text-sm">
+            {adjustments.slice(0, 10).map((a) => (
+              <li key={a.id}>
+                <span className="tabular-nums">{money(a.amount_minor, a.currency)}</span> · {a.party_name} · {a.note}
+                <span className="text-xs text-black/55"> {a.statement_number ?? t("ops.waitingForStatement")}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </div>
+
+      <Card title={t("ops.reconciliation")}>
+        <ActionForm action={runReconciliation} submitLabel={t("ops.runNow")}>
+          <Choice label={t("ops.city")} name="city" options={cityOptions} />
+          <Field label={t("ops.day")} name="date" type="date" required />
+        </ActionForm>
+        {reports.length === 0 ? (
+          <Empty title={t("ops.noReports")} />
+        ) : (
+          <Table
+            head={
+              <tr>
+                <th className="py-2 pr-3">{t("ops.day")}</th>
+                <th className="py-2 pr-3">{t("ops.city")}</th>
+                <th className="py-2 pr-3">{t("ops.ordersChecked")}</th>
+                <th className="py-2 pr-3">{t("ops.mismatches")}</th>
+              </tr>
+            }
+          >
+            {reports.map((r) => (
+              <tr key={r.id}>
+                <td className="py-2 pr-3"><Link className="underline" href={`/finance/reconciliation/${r.id}`}>{r.business_date}</Link></td>
+                <td className="py-2 pr-3">{r.city}</td>
+                <td className="py-2 pr-3 tabular-nums">{r.orders_checked}</td>
+                <td className="py-2 pr-3">{r.mismatch_count === 0 ? <Pill tone="good">0</Pill> : <Pill tone="bad">{r.mismatch_count}</Pill>}</td>
+              </tr>
+            ))}
+          </Table>
+        )}
+      </Card>
+    </>
+  );
+}

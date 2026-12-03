@@ -64,6 +64,25 @@ class CheckoutController extends ChangeNotifier {
 
   int _loyaltyPoints = 0;
 
+  /// 'delivery', or 'pickup' when the customer collects the order at the
+  /// restaurant: no driver, no delivery fee (audit G-131).
+  String _fulfilment = 'delivery';
+
+  String get fulfilment => _fulfilment;
+  bool get isPickup => _fulfilment == 'pickup';
+
+  /// Switch between delivery and collecting it, and price the cart again:
+  /// the total changes (no delivery fee), so the old price no longer holds.
+  Future<void> setFulfilment(String value) {
+    final next = value == 'pickup' ? 'pickup' : 'delivery';
+    if (next == _fulfilment) return Future.value();
+    _fulfilment = next;
+    _quote = null;
+    _quotedAt = null;
+    notifyListeners();
+    return prepare();
+  }
+
   CheckoutStage get stage => _stage;
   CartValidation? get quote => _quote;
   ApiFailure? get failure => _failure;
@@ -125,6 +144,7 @@ class CheckoutController extends ChangeNotifier {
     final point = _session.deliveryPoint;
     return [
       _cart.branchId,
+      _fulfilment,
       _cart.items.length,
       _cart.subtotal.toStringAsFixed(2),
       point?.addressId,
@@ -234,6 +254,7 @@ class CheckoutController extends ChangeNotifier {
       addressId: point.addressId,
       lat: point.addressId == null ? point.lat : null,
       lng: point.addressId == null ? point.lng : null,
+      fulfilment: _fulfilment,
     );
 
     result.fold(
@@ -282,7 +303,11 @@ class CheckoutController extends ChangeNotifier {
 
     if (!canPlace) return false;
 
-    if (point!.addressId == null) {
+    // Always set by now (prepare refuses without one); this also promotes it.
+    final savedAddressId = point!.addressId;
+
+    // A pickup goes nowhere, so it needs no saved address (audit G-131).
+    if (!isPickup && savedAddressId == null) {
       return _failAndReturn(
         ApiFailure(
           code: ApiErrorCode.validationFailed,
@@ -310,7 +335,11 @@ class CheckoutController extends ChangeNotifier {
 
     final result = await _session.ordering.placeOrder(
       branchId: branch.branchId,
-      addressId: point.addressId!,
+      addressId: point.addressId ?? '',
+      fulfilment: _fulfilment,
+      // The price the customer was shown, held by the server for a few
+      // minutes (audit G-119).
+      quoteId: _quote?.quoteId,
       lines: lines,
       idempotencyKey: key,
       loyaltyPoints: _loyaltyPoints,
@@ -499,6 +528,8 @@ class CheckoutController extends ChangeNotifier {
 
     return [
       branchId,
+      // Collecting it is a different order from having it delivered.
+      _fulfilment,
       point.addressId ?? 'unsaved',
       parts.join('|'),
       _loyaltyPoints.toString(),

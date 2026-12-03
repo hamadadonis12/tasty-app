@@ -128,6 +128,10 @@ function LoginForm() {
       <Link href="/forgot-password" className="mt-4 text-sm underline">
         {t("login.forgot")}
       </Link>
+      {/* A restaurant not yet on TastyLife applies here (audit G-120). */}
+      <Link href="/apply" className="mt-2 text-sm underline">
+        {t("login.apply")}
+      </Link>
     </main>
   );
 }

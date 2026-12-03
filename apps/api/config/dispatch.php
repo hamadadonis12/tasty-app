@@ -175,4 +175,21 @@ return [
      * cancelled, and the customer is told why (audit G-134). 0 turns it off.
      */
     'starved_cancel_after_minutes' => (int) env('DISPATCH_STARVED_CANCEL_AFTER_MINUTES', 45),
+
+    /*
+     * Documents that expire and that a driver needs to work (audit G-121).
+     * When the approved one runs out the driver is taken out of dispatch
+     * until a renewal is approved.
+     */
+    'expiring_documents' => ['licence', 'insurance'],
+
+    /*
+     * What a driver is paid for a delivery (audit G-175): a flat base, so a
+     * short hop is still worth taking, plus an amount per hexagon ring of the
+     * drop-off leg. One place, read by dispatch and by the earnings ledger.
+     */
+    'payout' => [
+        'base_centimes' => (int) env('DISPATCH_PAYOUT_BASE_CENTIMES', 150000),
+        'per_ring_centimes' => (int) env('DISPATCH_PAYOUT_PER_RING_CENTIMES', 40000),
+    ],
 ];

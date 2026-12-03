@@ -97,8 +97,28 @@ export default async function RestaurantPage({
         )}
       </Card>
 
+      {restaurant.setup && (
+        <Card title={t("setup.title")}>
+          <ul className="space-y-1 text-sm">
+            {restaurant.setup.steps.map((step) => (
+              <li key={step.key} className="flex items-center gap-2">
+                <Pill tone={step.done ? "good" : "warn"}>{step.done ? t("setup.done") : t("setup.todo")}</Pill>
+                {t(`setup.step.${step.key}`)}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-sm text-black/65">
+            {restaurant.setup.submitted_at
+              ? t("setup.submitted")
+              : restaurant.setup.ready
+                ? t("setup.readyNotAsked")
+                : t("setup.notReady")}
+          </p>
+        </Card>
+      )}
+
       <div className="grid gap-4 md:grid-cols-2">
-        <RestaurantStatusForm restaurantId={restaurant.id} current={restaurant.status} />
+        <RestaurantStatusForm restaurantId={restaurant.id} current={restaurant.status} allowed={restaurant.allowed_statuses} />
         <OwnerInvite restaurantId={restaurant.id} restaurantName={restaurant.name} />
       </div>
     </>

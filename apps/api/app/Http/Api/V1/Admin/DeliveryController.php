@@ -18,6 +18,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Delivery;
 use App\Models\DispatchAttempt;
 use App\Models\DispatchOffer;
+use App\Support\SystemText;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -52,9 +53,7 @@ final class DeliveryController extends Controller
              * plain list of everything in flight buries the three that need a
              * person among the forty that are fine.
              */
-            ->when($request->boolean('stuck'), fn ($q) => $q
-                ->whereNotIn('stage', ['delivered', 'cancelled', 'reassigned'])
-                ->where('updated_at', '<', now()->subMinutes(15)))
+            ->when($request->boolean('stuck'), fn ($q) => $q->stuck())
             // Drivers who asked for help and are still waiting (NF-102).
             ->when($request->boolean('needs_help'), fn ($q) => $q
                 ->whereNotNull('help_requested_at')
@@ -79,7 +78,8 @@ final class DeliveryController extends Controller
                 'from' => $e->from_stage,
                 'to' => $e->to_stage,
                 'actor_type' => $e->actor_type,
-                'reason' => $e->reason,
+                // Codes worded for the reader; typed text as written (NF-063).
+                'reason' => SystemText::render($e->reason),
                 'occurred_at' => $e->occurred_at->toIso8601String(),
             ])->values()->all(),
 

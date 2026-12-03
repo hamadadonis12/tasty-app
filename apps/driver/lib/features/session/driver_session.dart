@@ -776,6 +776,43 @@ class DriverSession extends ChangeNotifier {
     });
   }
 
+  /// The handover failed: report it, with a photo where it helps (audit
+  /// G-131). On success the delivery is over for this driver - the server
+  /// releases them and says what to do with the food, which is shown as the
+  /// banner - and the screen goes back to waiting for the next order.
+  ///
+  /// Not queued without signal like a help request: the server checks how
+  /// long the driver has waited at the door, and a report sent later would
+  /// be judged against the wrong time. The driver is told to try again.
+  Future<FailedDeliveryReport?> reportFailedDelivery({
+    required String reason,
+    String? note,
+    List<int>? photo,
+    String? photoName,
+  }) async {
+    final current = delivery;
+    if (current == null) return null;
+
+    final result = await _repository.reportFailedDelivery(
+      current.id,
+      reason: reason,
+      note: note,
+      photo: photo,
+      photoName: photoName,
+    );
+
+    return result.fold((report) async {
+      _banner = report.message.isEmpty ? null : report.message;
+      await _refreshAuthoritativeState();
+      notifyListeners();
+      return report;
+    }, (failure) async {
+      _fail(failure);
+      notifyListeners();
+      return null;
+    });
+  }
+
   Future<bool> submitHandoverCode(String code) async {
     final current = delivery;
     if (current == null) return false;

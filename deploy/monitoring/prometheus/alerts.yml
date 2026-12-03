@@ -1,0 +1,213 @@
+# Alerts (audits G-74, G-75). Every alert names what customers, drivers or
+# restaurants notice, a severity from docs/ops/incident-response.md, and the
+# runbook section that says what to do.
+#
+# Severity: sev1 = people cannot order or deliver now (page, any hour);
+#           sev2 = degraded or at risk (working hours, same day);
+#           sev3 = needs attention this week.
+#
+# Checked in CI with promtool (deploy/tests/monitoring-test.sh).
+
+groups:
+  - name: availability
+    rules:
+      - alert: ApiDown
+        expr: up{job="api"} == 0
+        for: 2m
+        labels:
+          severity: sev1
+        annotations:
+          summary: The API is not answering. Customers cannot order; drivers cannot deliver.
+          runbook: docs/ops/incident-response.md#apidown
+
+      - alert: HighErrorRate
+        # The API reports counts over its own 5-minute window. The ratio is
+        # written first: an "and" keeps the left side's value for the summary.
+        expr: (tastylife_http_server_errors / tastylife_http_requests) >= 0.02 and tastylife_http_requests >= 50
+        for: 5m
+        labels:
+          severity: sev1
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of API requests are failing. People see errors in the apps and portals."
+          runbook: docs/ops/incident-response.md#higherrorrate
+
+      - alert: SlowResponses
+        expr: (tastylife_http_slow_requests / tastylife_http_requests) >= 0.10 and tastylife_http_requests >= 50
+        for: 10m
+        labels:
+          severity: sev2
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of API requests take over a second. The apps feel slow."
+          runbook: docs/ops/incident-response.md#slowresponses
+
+      - alert: DatabaseDown
+        expr: pg_up == 0
+        for: 1m
+        labels:
+          severity: sev1
+        annotations:
+          summary: PostgreSQL cannot be reached. Nothing can be ordered or changed.
+          runbook: docs/ops/incident-response.md#databasedown
+
+      - alert: RedisDown
+        expr: redis_up == 0
+        for: 1m
+        labels:
+          severity: sev1
+        annotations:
+          summary: Redis cannot be reached. Sign-ins, queues and live updates stop.
+          runbook: docs/ops/incident-response.md#redisdown
+
+      - alert: MonitoringTargetDown
+        expr: up{job=~"node|postgres|redis|kafka"} == 0
+        for: 10m
+        labels:
+          severity: sev3
+        annotations:
+          summary: "Prometheus cannot read {{ $labels.job }}; its alerts are blind until it is back."
+          runbook: docs/ops/incident-response.md#monitoringtargetdown
+
+  - name: orders-and-dispatch
+    rules:
+      - alert: StrandedOrders
+        expr: tastylife_stranded_orders > 0
+        for: 5m
+        labels:
+          severity: sev1
+        annotations:
+          summary: "{{ $value }} ready order(s) have had no driver for over 10 minutes. Food is getting cold."
+          runbook: docs/ops/incident-response.md#strandedorders
+
+      - alert: UrgentQueueBacklog
+        # Driver offers and sign-in codes must move within a minute.
+        expr: tastylife_queue_oldest_wait_seconds{queue=~"dispatch|sms"} > 60
+        for: 2m
+        labels:
+          severity: sev1
+        annotations:
+          summary: "Jobs on the {{ $labels.queue }} queue wait {{ $value | humanizeDuration }}. Drivers miss offers or people miss sign-in codes."
+          runbook: docs/ops/incident-response.md#queuebacklog
+
+      - alert: QueueBacklog
+        expr: tastylife_queue_waiting >= 100 or tastylife_queue_oldest_wait_seconds{queue=~"notifications|default"} > 300
+        for: 5m
+        labels:
+          severity: sev2
+        annotations:
+          summary: "The {{ $labels.queue }} queue is backing up. Notifications and emails arrive late."
+          runbook: docs/ops/incident-response.md#queuebacklog
+
+      - alert: FailedJobs
+        expr: tastylife_failed_jobs > 0
+        for: 1m
+        labels:
+          severity: sev2
+        annotations:
+          summary: "{{ $value }} queued job(s) failed in the last 5 minutes."
+          runbook: docs/ops/incident-response.md#failedjobs
+
+      - alert: PushNotificationsBehind
+        expr: sum by (consumergroup) (kafka_consumergroup_lag_sum{consumergroup="push-notifications"}) > 500
+        for: 10m
+        labels:
+          severity: sev2
+        annotations:
+          summary: "{{ $value }} push notifications are waiting to be sent. Customers and drivers are not told about changes."
+          runbook: docs/ops/incident-response.md#pushnotificationsbehind
+
+      - alert: NoOrdersDuringOpeningHours
+        # Lunch and dinner in Kinshasa (UTC+1): 10:00-21:00 UTC. Silence
+        # while there are no restaurants yet.
+        expr: tastylife_business_orders_last_hour == 0 and on() (hour() >= 10 and hour() < 21) and on() tastylife_business_orders_last_week > 50
+        for: 30m
+        labels:
+          severity: sev2
+        annotations:
+          summary: No order placed in the last hour during opening hours. Ordering may be broken in a way the error rate does not show.
+          runbook: docs/ops/incident-response.md#noorders
+
+      - alert: PaymentFailures
+        expr: (tastylife_business_payments_failed_last_hour / tastylife_business_payments_last_hour) >= 0.2 and tastylife_business_payments_last_hour >= 10
+        for: 15m
+        labels:
+          severity: sev2
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of payments failed in the last hour. Customers cannot pay."
+          runbook: docs/ops/incident-response.md#paymentfailures
+
+      - alert: SlowDeliveries
+        expr: tastylife_business_delivery_minutes_avg_last_hour > 60 and tastylife_business_deliveries_last_hour >= 5
+        for: 30m
+        labels:
+          severity: sev3
+        annotations:
+          summary: "Deliveries take {{ $value | humanize }} minutes on average from order to door."
+          runbook: docs/ops/incident-response.md#slowdeliveries
+
+  - name: capacity
+    rules:
+      - alert: DiskFillingUp
+        expr: (node_filesystem_avail_bytes{mountpoint="/",fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{mountpoint="/",fstype!~"tmpfs|overlay"}) < 0.15
+        for: 10m
+        labels:
+          severity: sev2
+        annotations:
+          summary: "Only {{ $value | humanizePercentage }} of the disk is free. At zero the database stops."
+          runbook: docs/ops/incident-response.md#diskfillingup
+
+      - alert: DiskAlmostFull
+        expr: (node_filesystem_avail_bytes{mountpoint="/",fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{mountpoint="/",fstype!~"tmpfs|overlay"}) < 0.05
+        for: 2m
+        labels:
+          severity: sev1
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of the disk is free. The database is about to stop."
+          runbook: docs/ops/incident-response.md#diskfillingup
+
+      - alert: MemoryPressure
+        expr: (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) < 0.10
+        for: 10m
+        labels:
+          severity: sev2
+        annotations:
+          summary: "Only {{ $value | humanizePercentage }} of memory is free; services may be killed."
+          runbook: docs/ops/incident-response.md#memorypressure
+
+      - alert: RedisMemoryHigh
+        expr: (tastylife_redis_memory_used_bytes / tastylife_redis_memory_max_bytes) >= 0.8 and tastylife_redis_memory_max_bytes > 0
+        for: 5m
+        labels:
+          severity: sev2
+        annotations:
+          summary: "Redis uses {{ $value | humanizePercentage }} of its cap. At the cap it refuses new jobs and sessions."
+          runbook: docs/ops/incident-response.md#redismemoryhigh
+
+      - alert: DatabaseConnectionsHigh
+        expr: sum(pg_stat_activity_count) / max(pg_settings_max_connections) > 0.8
+        for: 10m
+        labels:
+          severity: sev2
+        annotations:
+          summary: "PostgreSQL uses {{ $value | humanizePercentage }} of its connections."
+          runbook: docs/ops/incident-response.md#databaseconnectionshigh
+
+  - name: backups
+    rules:
+      - alert: BackupMissing
+        # Written by deploy/backup.sh into the node exporter's text files.
+        expr: time() - tastylife_backup_last_success_timestamp_seconds > 26 * 3600
+        for: 10m
+        labels:
+          severity: sev2
+        annotations:
+          summary: The last good backup is more than 26 hours old.
+          runbook: docs/ops/incident-response.md#backupmissing
+
+      - alert: OffsiteBackupMissing
+        expr: tastylife_backup_offsite_configured == 1 and time() - tastylife_backup_offsite_last_success_timestamp_seconds > 26 * 3600
+        for: 10m
+        labels:
+          severity: sev2
+        annotations:
+          summary: No backup has reached the off-site bucket for more than 26 hours.
+          runbook: docs/ops/incident-response.md#backupmissing

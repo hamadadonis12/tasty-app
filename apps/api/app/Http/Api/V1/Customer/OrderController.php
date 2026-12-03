@@ -6,18 +6,23 @@ namespace App\Http\Api\V1\Customer;
 
 use App\Application\Customers\CartValidator;
 use App\Application\Customers\OrderPlacement;
+use App\Application\Customers\QuoteBook;
+use App\Application\Growth\DiscountCodes;
 use App\Application\Orders\OrderStateMachine;
 use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Domain\Shared\Money;
 use App\Http\Api\V1\Resources\CustomerOrderResource;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
+use App\Models\Customer;
 use App\Models\Order;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
  * Ordering, from cart to doorstep.
@@ -54,14 +59,18 @@ final class OrderController extends Controller
     {
         $validated = $request->validate([
             'branch_id' => ['required', 'uuid'],
+            // "pickup": the customer collects it, so no address (G-131).
+            'fulfilment' => ['nullable', Rule::in([CartValidator::DELIVERY, CartValidator::PICKUP])],
             'address_id' => ['nullable', 'uuid'],
-            'lat' => ['required_without:address_id', 'numeric', 'between:-90,90'],
-            'lng' => ['required_without:address_id', 'numeric', 'between:-180,180'],
+            'lat' => ['exclude_if:fulfilment,pickup', 'required_without:address_id', 'numeric', 'between:-90,90'],
+            'lng' => ['exclude_if:fulfilment,pickup', 'required_without:address_id', 'numeric', 'between:-180,180'],
             'client_subtotal_centimes' => ['nullable', 'integer', 'min:0'],
+            'discount_code' => ['nullable', 'string', 'max:32'],
         ] + $this->lineRules());
 
+        $fulfilment = $validated['fulfilment'] ?? CartValidator::DELIVERY;
         $branch = $this->branch($validated['branch_id']);
-        [$lat, $lng] = $this->coordinates($request, $validated);
+        [$lat, $lng] = $fulfilment === CartValidator::PICKUP ? [null, null] : $this->coordinates($request, $validated);
 
         $result = $this->cart->validate(
             $branch,
@@ -69,12 +78,27 @@ final class OrderController extends Controller
             $lat,
             $lng,
             isset($validated['client_subtotal_centimes']) ? (int) $validated['client_subtotal_centimes'] : null,
+            fulfilment: $fulfilment,
         );
+
+        /*
+         * A locked quote (audit G-119): placing the order with this id within
+         * its time charges exactly these amounts. Bound to the customer when
+         * signed in; a guest's quote is claimed by whoever places it.
+         */
+        $user = $request->user();
+        $customer = $user === null ? null : Customer::query()->where('user_id', $user->id)->first();
+        $quote = app(QuoteBook::class)->issue($customer, $branch, $validated['lines'], $result);
+        $discount = $this->discountPreview($request, $validated['discount_code'] ?? null, $branch, $result);
 
         return ApiResponse::data([
             'branch_id' => $branch->public_id,
+            'currency' => $result['currency'],
+            'discount' => $discount,
             'lines' => array_map(fn (array $line): array => [
                 'item_id' => $line['item_id'],
+                'combo_id' => $line['combo_id'] ?? null,
+                'components' => $line['components'] ?? null,
                 'name' => $line['name'],
                 'quantity' => $line['quantity'],
                 'unit_price_centimes' => $line['unit_price_centimes'],
@@ -85,9 +109,20 @@ final class OrderController extends Controller
             'subtotal_centimes' => $result['subtotal_centimes'],
             'delivery_fee_centimes' => $result['delivery_fee_centimes'],
             'delivery_fee_basis' => $result['delivery_fee_basis'],
+            // Fee rules and tax (audit G-115). Zero when none are configured.
+            'small_order_fee_centimes' => $result['small_order_fee_centimes'],
+            'minimum_order_centimes' => $result['minimum_order_centimes'],
+            'tax' => $result['tax'],
             'total_centimes' => $result['total_centimes'],
+            'fulfilment' => $result['fulfilment'],
             'changes' => $result['changes'],
             'orderable' => $result['orderable'],
+            // Null when the cart cannot be ordered as it stands.
+            'quote' => $quote === null ? null : [
+                'id' => $quote->public_id,
+                'expires_at' => $quote->expires_at->toIso8601String(),
+                'locked_minutes' => QuoteBook::lockMinutes(),
+            ],
         ], meta: [
             // Stated in the response, not only in the documentation.
             'advisory' => true,
@@ -106,7 +141,12 @@ final class OrderController extends Controller
     {
         $validated = $request->validate([
             'branch_id' => ['required', 'uuid'],
-            'address_id' => ['required', 'uuid'],
+            'fulfilment' => ['nullable', Rule::in([CartValidator::DELIVERY, CartValidator::PICKUP])],
+            // Not needed for a pickup (G-131).
+            'address_id' => ['required_unless:fulfilment,pickup', 'nullable', 'uuid'],
+            // The quote from cart/validate (G-119). Optional, so older app
+            // versions keep working; with it, the quoted amounts are charged.
+            'quote_id' => ['nullable', 'uuid'],
             'loyalty_points' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'delivery_instructions' => ['nullable', 'string', 'max:500'],
             // Only ever used to detect disagreement; never what the customer
@@ -116,10 +156,14 @@ final class OrderController extends Controller
             // confirmed. Required: an order is never placed at a total nobody
             // was shown (audit G-155).
             'client_total_centimes' => ['required', 'integer', 'min:0'],
+            'discount_code' => ['nullable', 'string', 'max:32'],
         ] + $this->lineRules());
 
         $customer = $this->customer($request);
-        $address = $this->ownAddress($request, $validated['address_id']);
+        $fulfilment = $validated['fulfilment'] ?? CartValidator::DELIVERY;
+        $address = $fulfilment === CartValidator::PICKUP || ! isset($validated['address_id'])
+            ? null
+            : $this->ownAddress($request, $validated['address_id']);
 
         $order = $this->orders->place(
             $customer,
@@ -133,6 +177,9 @@ final class OrderController extends Controller
                 ? (int) $validated['client_subtotal_centimes']
                 : null,
             clientTotalCentimes: (int) $validated['client_total_centimes'],
+            fulfilment: $fulfilment,
+            quoteId: $validated['quote_id'] ?? null,
+            discountCode: $validated['discount_code'] ?? null,
         );
 
         return ApiResponse::data(CustomerOrderResource::make($order), status: 201);
@@ -204,7 +251,9 @@ final class OrderController extends Controller
             $model,
             OrderStatus::Cancelled,
             $request->user(),
-            trim((string) ($validated['reason'] ?? '')) ?: 'Cancelled by the customer',
+            // The customer's own words if they gave any, otherwise a code
+            // (audit NF-054).
+            trim((string) ($validated['reason'] ?? '')) ?: 'cancelled_by_customer',
             CancellationReason::CustomerCancelled,
         );
 
@@ -254,6 +303,39 @@ final class OrderController extends Controller
     }
 
     /**
+     * What a discount code would take off, shown before the order is placed
+     * (audit G-127). A refused code comes back with its reason rather than
+     * failing the whole quote; placement checks it again.
+     *
+     * @param  array<string, mixed>  $result
+     * @return array<string, mixed>|null
+     */
+    private function discountPreview(Request $request, ?string $code, Branch $branch, array $result): ?array
+    {
+        if ($code === null || trim($code) === '') {
+            return null;
+        }
+
+        $user = $request->user();
+        $customer = $user === null ? null : Customer::where('user_id', $user->getKey())->first();
+
+        if ($customer === null) {
+            return ['code' => DiscountCodes::normalise($code), 'valid' => false, 'reason' => 'sign_in_required',
+                'message' => __('Sign in to use a discount code.'), 'amount_minor' => 0];
+        }
+
+        try {
+            $quote = app(DiscountCodes::class)->quote($code, $customer, $branch,
+                Money::of((int) $result['subtotal_centimes'], (string) $result['currency']));
+
+            return ['code' => $quote['code'], 'valid' => true, 'reason' => null, 'message' => null, 'amount_minor' => $quote['amount_minor']];
+        } catch (DomainException $e) {
+            return ['code' => DiscountCodes::normalise($code), 'valid' => false,
+                'reason' => $e->details['reason'] ?? $e->errorCode->value, 'message' => $e->getMessage(), 'amount_minor' => 0];
+        }
+    }
+
+    /**
      * @return array<int, float>
      */
     private function coordinates(Request $request, array $validated): array
@@ -280,7 +362,9 @@ final class OrderController extends Controller
     {
         return [
             'lines' => ['required', 'array', 'min:1', 'max:50'],
-            'lines.*.item_id' => ['required', 'uuid'],
+            // A dish, or a combo sold at its bundle price (audit G-125).
+            'lines.*.item_id' => ['required_without:lines.*.combo_id', 'nullable', 'uuid'],
+            'lines.*.combo_id' => ['nullable', 'uuid'],
             'lines.*.quantity' => ['required', 'integer', 'min:1', 'max:50'],
             'lines.*.modifier_ids' => ['nullable', 'array', 'max:20'],
             'lines.*.modifier_ids.*' => ['uuid'],

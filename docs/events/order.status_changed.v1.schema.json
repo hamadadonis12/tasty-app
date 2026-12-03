@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.tastylife.cd/events/order.status_changed.v1.schema.json",
+  "title": "order.status_changed, version 1",
+  "description": "An order moved to another status: accepted, preparing, ready, dispatched, picked_up, delivered or cancelled. Topic tastylife.orders, keyed by the order id (driver events: the driver id).",
+  "allOf": [
+    {
+      "$ref": "envelope.v1.schema.json"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "order.status_changed.v1"
+        },
+        "type": {
+          "const": "order.status_changed"
+        },
+        "version": {
+          "const": 1
+        },
+        "aggregate": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "order"
+            }
+          }
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "order_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "reference": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32
+            },
+            "branch_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "from": {
+              "type": "string",
+              "enum": [
+                "placed",
+                "accepted",
+                "preparing",
+                "ready",
+                "dispatched",
+                "picked_up",
+                "delivered",
+                "cancelled"
+              ]
+            },
+            "to": {
+              "type": "string",
+              "enum": [
+                "placed",
+                "accepted",
+                "preparing",
+                "ready",
+                "dispatched",
+                "picked_up",
+                "delivered",
+                "cancelled"
+              ]
+            },
+            "cancellation_code": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "item_unavailable",
+                "kitchen_closed",
+                "too_busy",
+                "customer_asked",
+                "other",
+                "customer_cancelled",
+                "not_accepted",
+                "no_driver",
+                "operations",
+                null
+              ],
+              "description": "Set only when to is cancelled."
+            },
+            "actor": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "system",
+                    "user"
+                  ]
+                },
+                "id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                }
+              },
+              "required": [
+                "type",
+                "id"
+              ],
+              "additionalProperties": false,
+              "description": "Who made the change: a signed-in person (their public user id) or the system."
+            }
+          },
+          "required": [
+            "order_id",
+            "reference",
+            "branch_id",
+            "from",
+            "to",
+            "cancellation_code",
+            "actor"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  ]
+}

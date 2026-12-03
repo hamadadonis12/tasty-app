@@ -1,0 +1,13 @@
+apiVersion: v2
+name: tastylife
+description: >-
+  TastyLife on Kubernetes (audit G-66): the API, the realtime server, queue
+  workers, the scheduler, both portals and the Push Notification Service.
+  PostgreSQL, Redis and Kafka are expected as managed services. Docker Compose
+  (deploy/compose.yml) stays the default; see docs/ops/kubernetes.md for when
+  to move.
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
+kubeVersion: ">=1.27.0-0"
+home: https://github.com/hagsak/Tastylife-Mobile-app-and-portals-

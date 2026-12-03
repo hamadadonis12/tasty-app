@@ -44,4 +44,27 @@ return [
      * cancelled automatically and the customer's points are returned.
      */
     'accept_within_minutes' => (int) env('ORDER_ACCEPT_WITHIN_MINUTES', 15),
+
+    /*
+     * How long a checkout price holds (audit G-119). Placing the order with
+     * the quote's id inside this time charges exactly the quoted fees and
+     * tax; after it, the customer is shown the new total first.
+     */
+    'quote_lock_minutes' => (int) env('ORDER_QUOTE_LOCK_MINUTES', 10),
+
+    /*
+     * Failed deliveries (audit G-131).
+     *
+     * A driver may report "customer not reachable" only after waiting this
+     * long at the door, so a customer who is on their way down is not given
+     * up on. What the driver does with the food is a business rule:
+     * "return" takes it back to the restaurant, "discard" lets the driver
+     * dispose of it. Operations can still decide otherwise afterwards.
+     */
+    'failed_delivery_wait_minutes' => (int) env('ORDER_FAILED_DELIVERY_WAIT_MINUTES', 10),
+    'failed_delivery_food_rule' => env('ORDER_FAILED_DELIVERY_FOOD_RULE', 'return'),
+
+    // Busy mode: the most extra minutes a kitchen can add, and for how long.
+    'busy_max_extra_minutes' => 90,
+    'busy_max_hours' => 12,
 ];

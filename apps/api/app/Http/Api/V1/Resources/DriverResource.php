@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Resources;
 
+use App\Application\Drivers\DocumentExpiry;
 use App\Models\Driver;
 
 /**
@@ -48,6 +49,10 @@ final class DriverResource
             ],
 
             'has_active_delivery' => $driver->hasActiveDelivery(),
+
+            // Expiry dates of the documents in force, and any that have run
+            // out and keep the driver offline (audit G-121).
+            'document_expiry' => app(DocumentExpiry::class)->summary($driver),
         ];
     }
 }

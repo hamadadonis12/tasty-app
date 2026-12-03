@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Api\V1\Owner;
 
 use App\Application\Audit\AuditLogger;
+use App\Application\Customers\CatalogueCache;
 use App\Application\Reporting\BranchDashboard;
 use App\Application\Restaurants\BranchSchedule;
 use App\Application\Restaurants\RestaurantAccess;
@@ -68,6 +69,12 @@ final class BranchController extends Controller
             'timezone' => $model->timezone,
             'is_open' => $this->schedule->isOpen($model),
             'next_opening_at' => $this->schedule->nextOpeningAt($model)?->toIso8601String(),
+            // Busy mode (audit G-131), shown beside the closures.
+            'preparation_minutes' => $model->preparation_minutes,
+            'busy' => $model->isBusy() ? [
+                'extra_minutes' => (int) $model->getAttribute('busy_extra_minutes'),
+                'until' => $model->getAttribute('busy_until')?->toIso8601String(),
+            ] : null,
             'hours' => $model->hours()->orderBy('weekday')->orderBy('opens_at')->get()
                 ->map(fn (BranchHour $h): array => [
                     'weekday' => $h->weekday,
@@ -223,6 +230,53 @@ final class BranchController extends Controller
             'id' => $closure->public_id,
             'branch' => BranchResource::make($model->fresh()),
         ], status: 201);
+    }
+
+    /**
+     * Busy mode (audit G-131): "we are busy, add 20 minutes" for a while.
+     *
+     * Customers see the longer wait before they order, and dispatch plans the
+     * driver's arrival around it. It ends by itself at the chosen time, so a
+     * kitchen that forgets to switch it off is not slow for ever. To stop
+     * taking orders altogether, a temporary closure is the tool.
+     */
+    public function busy(Request $request, string $branch): JsonResponse
+    {
+        $validated = $request->validate([
+            'extra_minutes' => ['required', 'integer', 'between:5,'.(int) config('orders.busy_max_extra_minutes', 90)],
+            'for_minutes' => ['required', 'integer', 'between:5,'.((int) config('orders.busy_max_hours', 12) * 60)],
+        ]);
+
+        $model = $this->authorizedBranchFor($request, $branch, 'manageHours');
+        $until = now()->addMinutes((int) $validated['for_minutes']);
+
+        $model->forceFill([
+            'busy_extra_minutes' => (int) $validated['extra_minutes'],
+            'busy_until' => $until,
+        ])->save();
+
+        $this->audit->record('branch.busy', $model, $this->user($request), after: [
+            'extra_minutes' => (int) $validated['extra_minutes'],
+            'until' => $until->toIso8601String(),
+        ]);
+
+        // Menus and restaurant lists show the new wait at once.
+        app(CatalogueCache::class)->bump();
+
+        return ApiResponse::data(BranchResource::make($model->fresh()));
+    }
+
+    public function endBusy(Request $request, string $branch): JsonResponse
+    {
+        $model = $this->authorizedBranchFor($request, $branch, 'manageHours');
+
+        if ($model->isBusy()) {
+            $model->forceFill(['busy_extra_minutes' => 0, 'busy_until' => null])->save();
+            $this->audit->record('branch.busy_ended', $model, $this->user($request));
+            app(CatalogueCache::class)->bump();
+        }
+
+        return ApiResponse::data(BranchResource::make($model->fresh()));
     }
 
     public function endClosure(Request $request, string $branch, string $closure): JsonResponse

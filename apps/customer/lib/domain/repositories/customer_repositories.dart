@@ -262,6 +262,8 @@ abstract class OrderingRepository {
     double? lng,
     String? addressId,
     int? clientSubtotalCentimes,
+    // 'delivery', or 'pickup' when the customer collects it (audit G-131).
+    String fulfilment = 'delivery',
   });
 
   /// Places the order. [idempotencyKey] is the caller's, deliberately: the
@@ -276,6 +278,11 @@ abstract class OrderingRepository {
     String? deliveryInstructions,
     int? clientSubtotalCentimes,
     int? clientTotalCentimes,
+    // The locked price from validateCart (audit G-119); the server charges
+    // exactly it, or refuses with the reason and a new price.
+    String? quoteId,
+    // For a pickup the address is not sent (audit G-131).
+    String fulfilment = 'delivery',
   });
 
   Future<Result<Paged<CustomerOrder>>> history({int page = 1, int perPage = 20});

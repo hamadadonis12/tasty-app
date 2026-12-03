@@ -50,7 +50,38 @@ class Order extends Model
             'cancelled_at' => 'datetime',
             'cash_collected_at' => 'datetime',
             'cash_collected_centimes' => 'integer',
+            'small_order_fee_centimes' => 'integer',
+            'tax_centimes' => 'integer',
+            'tax_rate_basis_points' => 'integer',
+            'tax_inclusive' => 'boolean',
+            'adjusted_centimes' => 'integer',
+            'delivery_failed_at' => 'datetime',
+            'risk_hold_at' => 'datetime',
+            'risk_released_at' => 'datetime',
+            'code_discount_centimes' => 'integer',
         ];
+    }
+
+    /** The customer collects it; no driver, no delivery fee (audit G-131). */
+    public function isPickup(): bool
+    {
+        return $this->getAttribute('fulfilment') === 'pickup';
+    }
+
+    /** Waiting for an administrator before dispatch (audit G-118). */
+    public function isOnRiskHold(): bool
+    {
+        return $this->getAttribute('risk_hold_at') !== null && $this->getAttribute('risk_released_at') === null;
+    }
+
+    public function adjustments(): HasMany
+    {
+        return $this->hasMany(OrderAdjustment::class)->orderBy('id');
+    }
+
+    public function failures(): HasMany
+    {
+        return $this->hasMany(DeliveryFailure::class)->orderBy('id');
     }
 
     public function branch(): BelongsTo
@@ -97,6 +128,18 @@ class Order extends Model
     public function deliveries(): HasMany
     {
         return $this->hasMany(Delivery::class);
+    }
+
+    /** @return HasOne<OrderRating, $this> */
+    public function rating(): HasOne
+    {
+        return $this->hasOne(OrderRating::class);
+    }
+
+    /** @return HasMany<Dispute, $this> */
+    public function disputes(): HasMany
+    {
+        return $this->hasMany(Dispute::class);
     }
 
     public function payments(): HasMany

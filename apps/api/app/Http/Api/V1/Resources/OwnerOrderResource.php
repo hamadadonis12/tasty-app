@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Resources;
 
+use App\Application\Orders\OrderAdjustments;
 use App\Domain\Accounts\Permission;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Orders\CancellationReason;
@@ -11,6 +12,7 @@ use App\Domain\Orders\OrderStatus;
 use App\Domain\Providers\PhoneMasker;
 use App\Models\Delivery;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\User;
 
 /**
@@ -49,11 +51,20 @@ final class OwnerOrderResource
             'available_stages' => array_values(array_map(
                 fn ($s): string => $s->value,
                 array_filter(
-                    $order->status->allowedNext(),
+                    $order->status->allowedNextFor($order->isPickup()),
                     fn ($s): bool => $s->isKitchenOwned()
+                        // A pickup order is closed out at the counter (G-131).
+                        || ($s === OrderStatus::Delivered && $order->isPickup())
                         || ($s === OrderStatus::Cancelled && $order->status !== OrderStatus::PickedUp && self::mayCancel()),
                 ),
             )),
+
+            // Collected by the customer, or delivered by a driver (G-131).
+            'fulfilment' => $order->getAttribute('fulfilment') ?? 'delivery',
+
+            // Busy mode, adjustments and failed deliveries, at a glance.
+            'adjusted_centimes' => (int) ($order->getAttribute('adjusted_centimes') ?? 0),
+            'delivery_failed' => $order->getAttribute('delivery_failed_at') !== null,
 
             'driver' => self::driver($order->delivery ?? $order->deliveries->last()),
         ];
@@ -69,6 +80,10 @@ final class OwnerOrderResource
                 'unit_price_centimes' => $item->unit_price_centimes,
                 'line_total_centimes' => $item->line_total_centimes,
                 'notes' => $item->notes,
+                // A combo's dishes, as they were when ordered (audit G-125).
+                'components' => array_map(fn (array $c): array => [
+                    'item_id' => $c['item_id'] ?? null, 'name' => $c['name'] ?? '', 'quantity' => (int) ($c['quantity'] ?? 1),
+                ], is_array($item->getAttribute('components')) ? $item->getAttribute('components') : []),
                 'modifiers' => $item->modifiers->map(fn ($m): array => [
                     'name' => $m->name,
                     'price_delta_centimes' => $m->price_delta_centimes,
@@ -77,6 +92,15 @@ final class OwnerOrderResource
 
             'subtotal_centimes' => $order->subtotal_centimes,
             'delivery_fee_centimes' => $order->delivery_fee_centimes,
+            'small_order_fee_centimes' => (int) ($order->getAttribute('small_order_fee_centimes') ?? 0),
+            'tax' => OrderMoney::tax($order),
+
+            // Items taken off after the order was placed (G-131).
+            'adjustments' => OrderMoney::adjustments($order),
+            // Which lines can still be reduced, and by how much.
+            'adjustable' => in_array($order->status, OrderAdjustments::ADJUSTABLE, true),
+            'item_lines' => self::itemLines($order),
+
             'cancellation_reason' => $order->cancellation_reason,
             'cancellation_code' => $order->cancellation_code,
             // In the reader's language (audit NF-130).
@@ -93,6 +117,26 @@ final class OwnerOrderResource
     /**
      * Exactly five facts, and only once a driver is assigned.
      */
+    /**
+     * The lines, by id, for taking something off (audit G-131).
+     *
+     * @return array<int, array{id: string, name: string, quantity: int}>
+     */
+    private static function itemLines(Order $order): array
+    {
+        $lines = [];
+
+        foreach (OrderItem::query()->where('order_id', $order->getKey())->orderBy('id')->get() as $item) {
+            $lines[] = [
+                'id' => (string) $item->getAttribute('public_id'),
+                'name' => (string) $item->getAttribute('name'),
+                'quantity' => (int) $item->getAttribute('quantity'),
+            ];
+        }
+
+        return $lines;
+    }
+
     private static function driver(?Delivery $delivery): ?array
     {
         if ($delivery === null || $delivery->driver_id === null) {

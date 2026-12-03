@@ -18,13 +18,18 @@ import { useT } from "@/components/i18n-provider";
 export function RestaurantStatusForm({
   restaurantId,
   current,
+  allowed,
 }: {
   restaurantId: string;
   current: string;
+  /** Where the API lets this status go (audit G-176); every option when absent. */
+  allowed?: string[];
 }) {
   const t = useT();
   const [state, submit, pending] = useActionState(changeRestaurantStatus, null);
   const [status, setStatus] = useState(current);
+  // The current status and the moves the API allows, nothing else.
+  const offered = (value: string) => allowed === undefined || value === current || allowed.includes(value);
 
   return (
     <Card title={t("src_c_restaurant_status.status")}>
@@ -42,11 +47,13 @@ export function RestaurantStatusForm({
             onChange={(event) => setStatus(event.target.value)}
             className="mt-1 w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-sm"
           >
-            <option value="active">{t("src_c_restaurant_status.active_takes_orders")}</option>
-            <option value="pending">{t("src_c_restaurant_status.pending_not_yet_live")}</option>
-            <option value="suspended">{t("src_c_restaurant_status.suspended_stops_orders_now")}</option>
+            {offered("active") && <option value="active">{t("src_c_restaurant_status.active_takes_orders")}</option>}
+            {offered("pending") && <option value="pending">{t("src_c_restaurant_status.pending_not_yet_live")}</option>}
+            {offered("suspended") && (
+              <option value="suspended">{t("src_c_restaurant_status.suspended_stops_orders_now")}</option>
+            )}
             {/* The API's "closed" status had no option here (audit NF-145). */}
-            <option value="closed">{t("restaurantStatus.closed")}</option>
+            {offered("closed") && <option value="closed">{t("restaurantStatus.closed")}</option>}
           </select>
         </div>
 

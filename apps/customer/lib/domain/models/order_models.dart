@@ -83,10 +83,29 @@ class CartValidation {
     required this.changes,
     required this.orderable,
     required this.deliveryFeeBasis,
+    this.smallOrderFeeCentimes = 0,
+    this.taxCentimes = 0,
+    this.taxLabel,
+    this.taxInclusive = false,
+    this.quoteId,
+    this.quoteExpiresAt,
+    this.fulfilment = 'delivery',
   });
 
   factory CartValidation.fromJson(Map<String, dynamic> json) {
+    final tax = json['tax'] is Map ? (json['tax'] as Map).cast<String, dynamic>() : const <String, dynamic>{};
+    final quote = json['quote'] is Map ? (json['quote'] as Map).cast<String, dynamic>() : const <String, dynamic>{};
+
     return CartValidation(
+      // Fees and tax from the rules administrators set (audit G-115).
+      smallOrderFeeCentimes: json['small_order_fee_centimes'] as int? ?? 0,
+      taxCentimes: tax['tax_centimes'] as int? ?? 0,
+      taxLabel: tax['label'] as String?,
+      taxInclusive: tax['inclusive'] as bool? ?? false,
+      // The price, held for a few minutes under this id (audit G-119).
+      quoteId: quote['id'] as String?,
+      quoteExpiresAt: DateTime.tryParse(quote['expires_at'] as String? ?? ''),
+      fulfilment: json['fulfilment'] as String? ?? 'delivery',
       branchId: json['branch_id'] as String? ?? '',
       lines: ((json['lines'] as List?) ?? const [])
           .whereType<Map>()
@@ -112,6 +131,24 @@ class CartValidation {
   final String deliveryFeeBasis;
   final List<CartChange> changes;
   final bool orderable;
+
+  /// A fee for a small order, when the zone's rule sets one.
+  final int smallOrderFeeCentimes;
+
+  /// VAT: added to the total, or already in the prices when [taxInclusive].
+  final int taxCentimes;
+  final String? taxLabel;
+  final bool taxInclusive;
+
+  /// The locked price: placing the order with this id before
+  /// [quoteExpiresAt] charges exactly these amounts.
+  final String? quoteId;
+  final DateTime? quoteExpiresAt;
+
+  /// 'delivery', or 'pickup' when the customer collects it (audit G-131).
+  final String fulfilment;
+
+  bool get isPickup => fulfilment == 'pickup';
 
   /// True when the fee came from the H3 ring placeholder rather than a real
   /// routing provider, so the UI can say so instead of implying a fare.
@@ -189,10 +226,23 @@ class CustomerOrder {
     this.totals,
     this.address,
     this.cancellationReason,
+    this.fulfilment = 'delivery',
+    this.adjustments = const [],
+    this.deliveryFailureMessage,
   });
 
   factory CustomerOrder.fromJson(Map<String, dynamic> json) {
+    final failure = json['delivery_failure'] is Map
+        ? (json['delivery_failure'] as Map).cast<String, dynamic>()
+        : null;
+
     return CustomerOrder(
+      fulfilment: json['fulfilment'] as String? ?? 'delivery',
+      adjustments: ((json['adjustments'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => OrderAdjustment.fromJson(e.cast<String, dynamic>()))
+          .toList(growable: false),
+      deliveryFailureMessage: failure?['message'] as String?,
       id: json['id'] as String? ?? '',
       reference: json['reference'] as String? ?? '',
       status: json['status'] as String? ?? '',
@@ -238,7 +288,44 @@ class CustomerOrder {
   final OrderTotals? totals;
   final List<OrderLine> items;
 
+  /// 'delivery', or 'pickup' when the customer collects it (audit G-131).
+  final String fulfilment;
+
+  /// Items the restaurant took off after the order was placed (audit G-131).
+  final List<OrderAdjustment> adjustments;
+
+  /// Why the driver could not hand it over, in the reader's language, while
+  /// that is being dealt with (audit G-131).
+  final String? deliveryFailureMessage;
+
+  bool get isPickup => fulfilment == 'pickup';
+
   String? get addressLine => address?['address'] as String?;
+}
+
+/// Something taken off an order after it was placed (audit G-131).
+@immutable
+class OrderAdjustment {
+  const OrderAdjustment({
+    required this.item,
+    required this.quantity,
+    required this.amountCentimes,
+    this.refundDue = false,
+  });
+
+  factory OrderAdjustment.fromJson(Map<String, dynamic> json) => OrderAdjustment(
+        item: json['item'] as String? ?? '',
+        quantity: json['quantity'] as int? ?? 0,
+        amountCentimes: json['amount_centimes'] as int? ?? 0,
+        refundDue: json['refund_status'] == 'due',
+      );
+
+  final String item;
+  final int quantity;
+  final int amountCentimes;
+
+  /// Paid online: this is owed back. Otherwise the customer pays less.
+  final bool refundDue;
 }
 
 @immutable
@@ -250,16 +337,39 @@ class OrderTotals {
     required this.loyaltyPointsRedeemed,
     required this.totalCentimes,
     required this.deliveryFeeBasis,
+    this.smallOrderFeeCentimes = 0,
+    this.taxCentimes = 0,
+    this.taxLabel,
+    this.taxInclusive = false,
+    this.adjustedCentimes = 0,
   });
 
-  factory OrderTotals.fromJson(Map<String, dynamic> json) => OrderTotals(
-        subtotalCentimes: json['subtotal_centimes'] as int? ?? 0,
-        deliveryFeeCentimes: json['delivery_fee_centimes'] as int? ?? 0,
-        discountCentimes: json['discount_centimes'] as int? ?? 0,
-        loyaltyPointsRedeemed: json['loyalty_points_redeemed'] as int? ?? 0,
-        totalCentimes: json['total_centimes'] as int? ?? 0,
-        deliveryFeeBasis: json['delivery_fee_basis'] as String? ?? '',
-      );
+  factory OrderTotals.fromJson(Map<String, dynamic> json) {
+    final tax = json['tax'] is Map ? (json['tax'] as Map).cast<String, dynamic>() : const <String, dynamic>{};
+
+    return OrderTotals(
+      subtotalCentimes: json['subtotal_centimes'] as int? ?? 0,
+      deliveryFeeCentimes: json['delivery_fee_centimes'] as int? ?? 0,
+      discountCentimes: json['discount_centimes'] as int? ?? 0,
+      loyaltyPointsRedeemed: json['loyalty_points_redeemed'] as int? ?? 0,
+      totalCentimes: json['total_centimes'] as int? ?? 0,
+      deliveryFeeBasis: json['delivery_fee_basis'] as String? ?? '',
+      smallOrderFeeCentimes: json['small_order_fee_centimes'] as int? ?? 0,
+      taxCentimes: tax['tax_centimes'] as int? ?? 0,
+      taxLabel: tax['label'] as String?,
+      taxInclusive: tax['inclusive'] as bool? ?? false,
+      adjustedCentimes: json['adjusted_centimes'] as int? ?? 0,
+    );
+  }
+
+  /// Fee rules and tax kept with the order (audit G-115).
+  final int smallOrderFeeCentimes;
+  final int taxCentimes;
+  final String? taxLabel;
+  final bool taxInclusive;
+
+  /// What came off after ordering because an item ran out (audit G-131).
+  final int adjustedCentimes;
 
   final int subtotalCentimes;
   final int deliveryFeeCentimes;

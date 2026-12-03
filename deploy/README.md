@@ -18,12 +18,26 @@ each name's DNS `A` record at the server, set the three `*_HOST` lines in
 
 | File | Purpose |
 |---|---|
-| `deploy/compose.yml` | Every service: PostgreSQL, Redis, API, two queue workers, scheduler, realtime, both portals, Caddy |
-| `deploy/backup.sh` | Nightly backup of the database, files and settings |
+| `deploy/compose.yml` | Every service: PostgreSQL, Redis, Kafka, API, two queue workers, scheduler, realtime, push service, both portals, Caddy |
+| `deploy/compose.monitoring.yml` | Prometheus, Alertmanager, Grafana, exporters, Loki - on with `COMPOSE_PROFILES=monitoring` ([monitoring](../docs/ops/monitoring.md)) |
+| `deploy/compose.staging.yml` | What staging adds: demo data, smaller database ([staging](../docs/ops/staging.md)) |
+| `deploy/tl` | `docker compose` with the right files and settings: `deploy/tl ps` |
+| `deploy/release.sh`, `deploy/rollback.sh`, `deploy/lib.sh` | Releases without downtime, with automatic rollback ([deploys](../docs/ops/deploys.md)) |
+| `deploy/backup.sh`, `deploy/offsite.sh`, `deploy/offsite-drill.sh` | Nightly backup, encrypted copy off the server, restore drill ([disaster recovery](../docs/ops/disaster-recovery.md)) |
 | `deploy/restore.sh` | Restores a backup safely (see [Restore](#restore)) |
-| `deploy/portal.Dockerfile` | Builds either portal (`APP=owner` or `APP=admin`) |
-| `deploy/Caddyfile` | HTTPS and routing by address |
-| `deploy/.env` | Secrets. **Only on the server**, readable by root only, never in git |
+| `deploy/Caddyfile`, `deploy/caddy/`, `deploy/caddy.Dockerfile` | HTTPS, routing, rate limits, block list, security headers ([gateway](../docs/ops/gateway.md)) |
+| `deploy/portal.Dockerfile`, `deploy/push.Dockerfile` | Portal and push service images |
+| `deploy/ansible/` | Turns a fresh Ubuntu VPS into a TastyLife server ([server setup](../docs/ops/server-setup.md)) |
+| `deploy/helm/tastylife` | The same services on Kubernetes, for later ([kubernetes](../docs/ops/kubernetes.md)) |
+| `deploy/ci-release.sh` | The only command the staging deploy key may run |
+| `deploy/tests/` | Checks CI runs on all of the above |
+| `deploy/.env` (or `.env.sops`) | Settings and secrets. **Only on the server**, mode 600, never in git ([secrets](../docs/ops/secrets.md)) |
+
+Operations documents: [service targets](../docs/ops/slo.md),
+[incidents and on-call](../docs/ops/incident-response.md),
+[personal data](../docs/ops/data-protection.md),
+[CI](../docs/ops/ci.md), [security scans](../docs/ops/security-scanning.md),
+[phone app releases](../docs/ops/mobile-release.md).
 
 ## Update the server with new code
 
@@ -37,17 +51,25 @@ rsync -az --delete \
   --exclude packages/design-tokens --exclude 'apps/api/storage/logs/*' \
   --exclude 'apps/api/storage/framework/*/*' \
   --exclude apps/api/.env --exclude deploy/.env --exclude '*.tsbuildinfo' \
+  --rsync-path="sudo rsync" \
   ./ tastylife-vps:/opt/tastylife/
 
 # Files on the Mac are private to your user; the containers run as another
 # user and must be able to read them. (macOS rsync has no --chmod.)
-ssh tastylife-vps 'cd /opt/tastylife && find . -path ./deploy/.env -prune -o -type d -exec chmod 755 {} + -o -type f -exec chmod go+r {} +'
+ssh tastylife-vps 'cd /opt/tastylife && sudo find . -path ./deploy/.env -prune -o -path ./deploy/secrets -prune -o -type d -exec chmod 755 {} + -o -type f -exec chmod go+r {} +'
 
 # Build and start a named release (the previous one is kept for rollback).
-ssh tastylife-vps 'cd /opt/tastylife && deploy/release.sh 2026-12-02-pr4'
+ssh tastylife-vps 'cd /opt/tastylife && sudo deploy/release.sh 2026-12-02-pr4'
 ```
 
-Migrations run automatically on every update, before the API starts.
+Or, with `IMAGE_PREFIX=ghcr.io/<owner>/` in the settings, tag the commit
+(`git tag v1.4.0 && git push origin v1.4.0`), wait for the Images workflow,
+and run `sudo deploy/release.sh v1.4.0`: the server pulls what CI built.
+
+Migrations run first, with the old release still serving; then each service
+is replaced one at a time behind its health check, and the release rolls
+itself back if anything is unhealthy ([deploys](../docs/ops/deploys.md) -
+read the expand/contract rules before writing a migration).
 `https://<API_HOST>/api/v1/health` shows which release is live (`version`).
 
 ### Roll back a bad release
@@ -98,8 +120,7 @@ updates the account on every deploy.
 ## Everyday commands (on the server)
 
 ```bash
-cd /opt/tastylife
-alias tl='docker compose -f deploy/compose.yml --env-file deploy/.env'
+# `tl` is set up for everyone by the Ansible playbook; it is deploy/tl.
 
 tl ps                      # what is running and healthy
 tl logs -f app worker      # follow the API and the dispatch/SMS worker
@@ -141,8 +162,9 @@ could sign in as that customer. Use a `local` or staging server for demos.
 
 ## Backups
 
-Every night at 02:30 (server time) `deploy/backup.sh` saves the database and the
-menu photos to `/var/backups/tastylife`, keeping 14 days. The log is
+Every night at 02:30 UTC `deploy/backup.sh` (cron, from the Ansible playbook)
+saves the database and the stored files to `/var/backups/tastylife`, keeping
+14 days. The log is
 `/var/log/tastylife-backup.log`. Run one by hand any time:
 
 ```bash
@@ -207,11 +229,12 @@ Run `php artisan audit:verify` after a restore to check it still verifies.
 Restore drills (`scripts/ops/restore-drill.sh`) restore the newest dump into
 a scratch database and compare row counts, without touching anything live.
 
-These copies sit on the same disk as the database. To copy every backup off
-the server, configure an rclone remote (`docker run -it --rm -v
-/root/.config/rclone:/config/rclone rclone/rclone:1.68 config`) and set
-`BACKUP_REMOTE=<remote>:<bucket>` in `deploy/.env`. Turn on Hostinger's VPS
-snapshots too.
+These copies sit on the same disk as the database. Every backup is also
+encrypted to the team's public age key and copied to an S3-compatible bucket
+when `BACKUP_AGE_RECIPIENTS` and `BACKUP_S3_*` are set; the private key that
+reads them is never on the server. Setup, the monthly drill and the
+lost-server runbook: [disaster recovery](../docs/ops/disaster-recovery.md).
+Turn on the provider's VPS snapshots too.
 
 A failed backup leaves `LAST_FAILURE` in the backup folder and the API raises
 an alert; the next good run clears it.

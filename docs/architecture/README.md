@@ -132,3 +132,13 @@ before the previous one is verified.
 
 "Demo-ready" is claimed only after gate 7 passes in full, and never with the
 word "production".
+
+## Scaling (December 2026)
+
+- [service-boundaries.md](service-boundaries.md) — modules, owned tables,
+  allowed calls, today's exceptions and the plan to move to services.
+- [locking.md](locking.md) — the one lock order dispatch and orders follow.
+- [../events/README.md](../events/README.md) — domain events and push
+  messages on Kafka, with their JSON Schemas.
+- [../../loadtest/README.md](../../loadtest/README.md) — k6 load tests.
+

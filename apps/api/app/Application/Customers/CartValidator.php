@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace App\Application\Customers;
 
+use App\Application\Menus\ComboPricer;
+use App\Application\Menus\MenuSchedule;
+use App\Application\Pricing\DeliveryPricing;
 use App\Application\Restaurants\BranchSchedule;
 use App\Domain\Menus\Availability;
 use App\Domain\Providers\H3Index;
+use App\Domain\Shared\Currency;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Models\Branch;
@@ -29,48 +33,75 @@ use App\Models\MenuItemModifier;
  */
 final class CartValidator
 {
-    public function __construct(private readonly ServiceabilityService $serviceability) {}
+    public const DELIVERY = 'delivery';
+
+    /** The customer collects the order themselves: no driver, no delivery fee (audit G-131). */
+    public const PICKUP = 'pickup';
+
+    public function __construct(
+        private readonly ServiceabilityService $serviceability,
+        private readonly DeliveryPricing $pricing,
+    ) {}
 
     /**
-     * @param  array<int, array{item_id: string, quantity: int, modifier_ids?: array<int, string>, notes?: ?string}>  $lines
+     * @param  array<int, array<string, mixed>>  $lines  each {item_id, quantity, modifier_ids?, notes?} or {combo_id, quantity, notes?}
      * @return array{
      *     branch: Branch,
+     *     currency: string,
      *     lines: array<int, array<string, mixed>>,
      *     subtotal_centimes: int,
      *     delivery_fee_centimes: int,
+     *     small_order_fee_centimes: int,
+     *     minimum_order_centimes: ?int,
+     *     tax: array{tax_centimes: int, rate_basis_points: ?int, inclusive: bool, label: ?string},
+     *     tax_centimes: int,
      *     total_centimes: int,
-     *     changes: array<int, array{type: string, item: string, detail: string}>,
+     *     changes: array<int, array<string, mixed>>,
      *     delivery_fee_basis: string,
+     *     fulfilment: string,
+     *     menu_hash: string,
+     *     dropoff_cell: ?string,
      *     orderable: bool
      * }
      */
     public function validate(
         Branch $branch,
         array $lines,
-        float $lat,
-        float $lng,
+        ?float $lat,
+        ?float $lng,
         ?int $clientSubtotalCentimes = null,
         ?int $clientTotalCentimes = null,
+        string $fulfilment = self::DELIVERY,
     ): array {
         $changes = [];
+        $pickup = $fulfilment === self::PICKUP;
 
         /*
-         * Coverage first.
+         * A restaurant that is not trading is said to be not trading.
+         *
+         * Checked before coverage: a suspended restaurant used to be
+         * reported as "does not deliver to your address", which sent the
+         * customer off to change an address that was never the problem
+         * (audit G-174).
+         */
+        if (! $branch->restaurant->status->isOrderable() || $branch->status !== 'active') {
+            throw DomainException::of(ErrorCode::RestaurantSuspended, [], __('This restaurant is not taking orders.'));
+        }
+
+        /*
+         * Coverage next, for a delivery.
          *
          * A cart is built over minutes, and a customer can change address
          * halfway through. If the branch can no longer reach them, nothing
          * else about the cart matters - and checkout must be blocked rather
-         * than the cart silently emptied.
+         * than the cart silently emptied. A pickup goes nowhere, so it has
+         * no area to be outside of.
          */
-        if (! $this->serviceability->branchCovers($branch, $lat, $lng)) {
+        if (! $pickup && ($lat === null || $lng === null || ! $this->serviceability->branchCovers($branch, $lat, $lng))) {
             throw DomainException::of(ErrorCode::OutsideDeliveryArea, [
                 'hint' => 'out_of_coverage',
                 'branch' => $branch->public_id,
             ], __('This restaurant does not deliver to the selected address.'));
-        }
-
-        if (! $branch->restaurant->status->isOrderable() || $branch->status !== 'active') {
-            throw DomainException::of(ErrorCode::RestaurantSuspended, [], __('This restaurant is not taking orders.'));
         }
 
         if (! app(BranchSchedule::class)->isOpen($branch)) {
@@ -87,8 +118,22 @@ final class CartValidator
             ]);
         }
 
+        // Combos are priced as bundles, apart from single dishes (audit G-125).
+        $comboLines = array_values(array_filter($lines, fn (array $l): bool => ! empty($l['combo_id'])));
+        $lines = array_values(array_filter($lines, fn (array $l): bool => empty($l['combo_id'])));
+        $currency = $this->currencyFor($branch);
+
         $priced = [];
         $subtotal = 0;
+
+        // Portions already counted against a branch's stock by earlier lines:
+        // the same burger on two lines (one with cheese, one without) used to
+        // be checked against the shelf one line at a time (audit G-174).
+        $claimed = [];
+
+        // What priced this cart, so a locked quote can tell later whether the
+        // menu changed underneath it (audit G-119).
+        $fingerprint = [];
 
         /*
          * Every item and its branch setting in two queries, not two per line
@@ -96,7 +141,7 @@ final class CartValidator
          */
         $items = MenuItem::whereIn('public_id', collect($lines)->pluck('item_id')->filter()->unique()->values())
             ->whereHas('category', fn ($q) => $q->where('restaurant_id', $branch->restaurant_id))
-            ->with('modifierGroups.modifiers')
+            ->with(['modifierGroups.modifiers', 'windows', 'category.windows'])
             ->get()
             ->keyBy('public_id');
 
@@ -134,6 +179,17 @@ final class CartValidator
                 continue;
             }
 
+            // Served at set times only, such as breakfast (audit G-125).
+            if (! app(MenuSchedule::class)->isServedNow($item, $branch)) {
+                $changes[] = [
+                    'type' => 'unavailable',
+                    'item' => $item->name,
+                    'detail' => __('This item is not served at this time.'),
+                ];
+
+                continue;
+            }
+
             $quantity = max(1, min(50, (int) ($line['quantity'] ?? 1)));
 
             /*
@@ -144,22 +200,26 @@ final class CartValidator
              * OrderPlacement, which runs inside the order transaction - this
              * read is a courtesy and is already stale by the time it returns.
              */
-            if ($setting !== null && $setting->stock_count !== null && $setting->stock_count < $quantity) {
+            $left = $setting?->stock_count === null ? null : max(0, $setting->stock_count - ($claimed[$item->id] ?? 0));
+
+            if ($left !== null && $left < $quantity) {
                 $changes[] = [
                     'type' => 'quantity_reduced',
                     'item' => $item->name,
-                    'detail' => $setting->stock_count === 0
+                    'detail' => $left === 0
                         ? __('Sold out.')
-                        : __('Only :count left.', ['count' => $setting->stock_count]),
-                    'available' => $setting->stock_count,
+                        : __('Only :count left.', ['count' => $left]),
+                    'available' => $left,
                 ];
 
-                if ($setting->stock_count === 0) {
+                if ($left === 0) {
                     continue;
                 }
 
-                $quantity = $setting->stock_count;
+                $quantity = $left;
             }
+
+            $claimed[$item->id] = ($claimed[$item->id] ?? 0) + $quantity;
 
             [$modifiers, $problems] = $this->resolveModifiers($item, $line['modifier_ids'] ?? []);
 
@@ -181,6 +241,12 @@ final class CartValidator
             $lineTotal = $unit * $quantity;
             $subtotal += $lineTotal;
 
+            $fingerprint[] = [
+                $item->public_id,
+                $item->price_centimes,
+                array_map(fn (MenuItemModifier $m): array => [$m->public_id, $m->price_delta_centimes], $modifiers),
+            ];
+
             $priced[] = [
                 'item_id' => $item->public_id,
                 'name' => $item->name,
@@ -197,6 +263,28 @@ final class CartValidator
                 '_tracks_stock' => $setting !== null && $setting->stock_count !== null,
                 '_modifier_models' => $modifiers,
             ];
+        }
+
+        foreach ($comboLines as $comboLine) {
+            $result = app(ComboPricer::class)->price($branch, $comboLine);
+
+            if ($result['change'] !== null) {
+                $changes[] = $result['change'];
+            }
+
+            if ($result['line'] !== null) {
+                $priced[] = $result['line'];
+                $subtotal += $result['line']['line_total_centimes'];
+
+                // A combo whose price or contents change also breaks a
+                // locked quote (audit G-119).
+                $fingerprint[] = [
+                    'combo',
+                    $result['line']['combo_id'] ?? null,
+                    $result['line']['unit_price_centimes'],
+                    $result['line']['components'] ?? null,
+                ];
+            }
         }
 
         if ($priced === []) {
@@ -221,7 +309,38 @@ final class CartValidator
             ];
         }
 
-        $deliveryFee = $this->deliveryFeeFor($branch, $lat, $lng);
+        $dropoffCell = $pickup ? null : $this->serviceability->cellFor((float) $lat, (float) $lng);
+
+        /*
+         * Fees and tax from the rules administrators set (audit G-115). A
+         * pickup has no delivery, so no delivery fee and no small-order fee.
+         *
+         * Every amount comes back in this order's currency (audit G-122): a
+         * rule set in francs is converted at the administrators' rate, and
+         * with no rate the cart is refused rather than priced in the wrong
+         * money. Tax is then worked out on amounts that are all the same
+         * money.
+         */
+        $fees = $pickup
+            ? ['delivery_fee_centimes' => 0, 'small_order_fee_centimes' => 0, 'minimum_order_centimes' => null, 'rule_id' => null]
+            : $this->pricing->fees($branch, $this->ringsTo($branch, (string) $dropoffCell), $subtotal, $currency);
+
+        $deliveryFee = $fees['delivery_fee_centimes'];
+        $smallOrderFee = $fees['small_order_fee_centimes'];
+        $tax = $this->pricing->tax($branch, $subtotal, $deliveryFee + $smallOrderFee);
+        $total = $subtotal + $deliveryFee + $smallOrderFee + ($tax['inclusive'] ? 0 : $tax['tax_centimes']);
+
+        if ($fees['minimum_order_centimes'] !== null && $subtotal < $fees['minimum_order_centimes']) {
+            $changes[] = [
+                'type' => 'below_minimum',
+                'item' => __('Order total'),
+                'detail' => __('This restaurant delivers orders of :amount or more.', [
+                    'amount' => number_format(intdiv($fees['minimum_order_centimes'], 100), 0, ',', ' ')
+                        .' '.($currency === Currency::CDF ? 'FC' : $currency->value),
+                ]),
+                'minimum_order_centimes' => $fees['minimum_order_centimes'],
+            ];
+        }
 
         /*
          * The whole bill the customer saw, delivery fee included (audit G-155).
@@ -230,7 +349,7 @@ final class CartValidator
          * with the address - change between the quote and the order without
          * anyone being told.
          */
-        if ($clientTotalCentimes !== null && $clientTotalCentimes !== $subtotal + $deliveryFee) {
+        if ($clientTotalCentimes !== null && $clientTotalCentimes !== $total) {
             $changes[] = [
                 'type' => 'price_changed',
                 'item' => __('Delivery fee'),
@@ -240,14 +359,22 @@ final class CartValidator
 
         return [
             'branch' => $branch,
+            'currency' => $currency->value,
             'lines' => $priced,
             'subtotal_centimes' => $subtotal,
             'delivery_fee_centimes' => $deliveryFee,
+            'small_order_fee_centimes' => $smallOrderFee,
+            'minimum_order_centimes' => $fees['minimum_order_centimes'],
+            'tax' => $tax,
+            'tax_centimes' => $tax['tax_centimes'],
             // Named so nothing downstream can present this as a road-distance
             // fare. It is hexagon rings, and it is a demo placeholder.
             'delivery_fee_basis' => 'h3_grid_rings_demo_placeholder',
-            'total_centimes' => $subtotal + $deliveryFee,
+            'total_centimes' => $total,
             'changes' => $changes,
+            'fulfilment' => $pickup ? self::PICKUP : self::DELIVERY,
+            'menu_hash' => hash('sha256', (string) json_encode([$branch->id, $fingerprint])),
+            'dropoff_cell' => $dropoffCell,
             // Anything that changed needs the customer to look before they pay.
             'orderable' => $changes === [],
         ];
@@ -374,32 +501,37 @@ final class CartValidator
     }
 
     /**
-     * Delivery fee, as a demo placeholder.
+     * The currency this branch sells in (audit G-40).
      *
-     * This is hexagon ring distance - how many H3 cells lie between the branch
-     * and the customer - multiplied by a configured rate. It is not road
-     * distance, not travel time, and not a quote from a routing provider. It
-     * ignores the river, one-way streets and traffic, so a branch across the
-     * water can price identically to one down the road.
-     *
-     * Good enough to demonstrate that fees vary with distance and are computed
-     * server-side. It must be replaced with a real routing or pricing provider
-     * before anyone is charged one of these numbers.
+     * The menu is priced in the restaurant's currency. A branch set to sell
+     * in another one cannot be quoted: its prices would be read as the wrong
+     * money, so the cart is refused rather than relabelled.
      */
-    private function deliveryFeeFor(Branch $branch, float $lat, float $lng): int
+    private function currencyFor(Branch $branch): Currency
     {
-        $h3 = app(H3Index::class);
+        $menu = (string) ($branch->restaurant->getAttribute('currency') ?? 'CDF');
+        $sells = (string) ($branch->getAttribute('currency') ?? $menu);
 
-        $rings = $h3->gridDistance(
-            $branch->h3_cell,
-            $this->serviceability->cellFor($lat, $lng),
-        );
+        if ($menu !== $sells) {
+            throw DomainException::of(ErrorCode::CurrencyMismatch, [
+                'menu_currency' => $menu,
+                'branch_currency' => $sells,
+            ]);
+        }
 
-        $base = (int) config('orders.delivery_fee_base_centimes');
-        $perRing = (int) config('orders.delivery_fee_per_ring_centimes');
+        return Currency::from($menu);
+    }
 
-        // Capped (audit NF-025): a fee that grows without limit is never
-        // what a customer agreed to.
-        return min($base + ($rings * $perRing), (int) config('orders.delivery_fee_max_centimes'));
+    /**
+     * How far the customer is from the branch, in hexagon rings.
+     *
+     * This is H3 ring distance - how many cells lie between the branch and
+     * the customer. It is not road distance, not travel time, and not a quote
+     * from a routing provider: it ignores the river, one-way streets and
+     * traffic. Fee rules price by it until a routing provider is connected.
+     */
+    private function ringsTo(Branch $branch, string $dropoffCell): int
+    {
+        return app(H3Index::class)->gridDistance($branch->h3_cell, $dropoffCell);
     }
 }

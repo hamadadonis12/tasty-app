@@ -1,0 +1,32 @@
+# Requests refused before they reach anything (audit G-72). Imported into
+# every site by deploy/Caddyfile. Edit and reload with:
+#   deploy/tl exec caddy caddy reload --config /etc/caddy/Caddyfile
+#
+# Each refusal is a `handle` block: handle blocks run before respond and
+# reverse_proxy, and the first that matches is the only one that runs. A bare
+# `respond` here would come after the sites' own handle blocks and never run.
+
+# Addresses: BLOCKED_IPS in deploy/.env (space-separated IPs or ranges).
+@blockedIp remote_ip {$BLOCKED_IPS:192.0.2.1/32}
+handle @blockedIp {
+	respond 403
+}
+
+# Paths only a vulnerability scanner asks for: none exists in TastyLife.
+@scannerPath path /.env /.env.* /.git /.git/* /wp-admin /wp-admin/* /wp-login.php /xmlrpc.php /phpmyadmin* /pma/* /vendor/phpunit/* /cgi-bin/* /.aws/* /server-status /actuator/* /boaform/* *.php.bak
+handle @scannerPath {
+	respond 404
+}
+
+# Tools that identify themselves as attack or mass-scanning tools. Real
+# browsers and the TastyLife apps never send these.
+@badAgent header_regexp User-Agent (?i)(sqlmap|nikto|nmap|masscan|zgrab|nuclei|acunetix|wpscan|dirbuster|gobuster|ffuf|feroxbuster|hydra|fimap|jorgee)
+handle @badAgent {
+	respond 403
+}
+
+# No User-Agent at all: every browser, the apps and uptime checkers send one.
+@noAgent not header User-Agent *
+handle @noAgent {
+	respond 403
+}

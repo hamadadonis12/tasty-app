@@ -115,6 +115,8 @@ final class AdminDriverResource
                 'type' => $d->type,
                 'status' => $d->status,
                 'reviewed_at' => $d->reviewed_at?->toIso8601String(),
+                // When it runs out (audit G-121).
+                'expires_on' => $d->getAttribute('expires_on')?->format('Y-m-d'),
                 // A reference for the reviewer to open, not the file itself.
                 'reference' => $d->public_id,
             ])->values()->all();

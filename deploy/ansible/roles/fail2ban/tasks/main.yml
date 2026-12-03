@@ -1,0 +1,23 @@
+---
+# Addresses that keep failing SSH sign-in are shut out for a while
+# (audit G-72). Web abuse is handled by Caddy's rate limits and block list.
+
+- name: Fail2ban installed
+  ansible.builtin.apt:
+    name: fail2ban
+    state: present
+
+- name: Fail2ban settings
+  ansible.builtin.template:
+    src: jail.local.j2
+    dest: /etc/fail2ban/jail.local
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart fail2ban
+
+- name: Fail2ban running
+  ansible.builtin.systemd_service:
+    name: fail2ban
+    enabled: true
+    state: started

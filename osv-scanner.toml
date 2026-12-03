@@ -1,0 +1,8 @@
+# Known vulnerabilities accepted on purpose in the pull-request dependency
+# review (.github/workflows/security.yml), each with its reason and an expiry.
+# Empty: every known vulnerability in a changed lock file fails the review.
+#
+# [[IgnoredVulns]]
+# id = "GHSA-xxxx-xxxx-xxxx"
+# ignoreUntil = 2027-01-31
+# reason = "Why it does not apply, and what will remove it."

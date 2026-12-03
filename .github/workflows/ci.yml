@@ -4,14 +4,88 @@ on:
   push:
     branches: ['**']
   pull_request:
+  # Everything, every night, whatever changed (audit G-165): catches what a
+  # path-filtered pull request skipped and anything that broke by itself
+  # (a new advisory, a moved dependency).
+  schedule:
+    - cron: '17 1 * * *'
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # Which parts a change touches (audit G-94). A pull request that changes
+  # only the admin portal does not rebuild the phone apps or run the API's
+  # suite. On main, on the nightly run, on a manual run, and whenever CI
+  # itself changes, every job runs.
+  changes:
+    name: What changed
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      api: ${{ steps.out.outputs.api }}
+      driver: ${{ steps.out.outputs.driver }}
+      customer: ${{ steps.out.outputs.customer }}
+      android: ${{ steps.out.outputs.android }}
+      driver_backend: ${{ steps.out.outputs.driver_backend }}
+      design_tokens: ${{ steps.out.outputs.design_tokens }}
+      portals: ${{ steps.out.outputs.portals }}
+      push_service: ${{ steps.out.outputs.push_service }}
+      images: ${{ steps.out.outputs.images }}
+      portal_images: ${{ steps.out.outputs.portal_images }}
+      ops: ${{ steps.out.outputs.ops }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          base: ${{ github.event_name == 'push' && github.event.repository.default_branch || '' }}
+          filters: |
+            ci: ['.github/workflows/ci.yml']
+            api: ['apps/api/**']
+            driver: ['apps/driver/**', 'packages/tastylife_push/**', 'packages/design-tokens/**']
+            customer: ['apps/customer/**', 'packages/tastylife_push/**', 'packages/design-tokens/**']
+            android: ['apps/customer/**', 'apps/driver/**', 'packages/tastylife_push/**', 'packages/design-tokens/**']
+            driver_backend: ['apps/api/**', 'apps/driver/**', 'scripts/driver-integration.sh']
+            design_tokens: ['packages/design-tokens/**']
+            portals: ['apps/admin/**', 'apps/owner/**', 'packages/types/**', 'apps/api/api.json', 'pnpm-lock.yaml', 'package.json', 'pnpm-workspace.yaml', '.nvmrc', 'scripts/ci/**']
+            push_service: ['apps/push-notifications/**', 'pnpm-lock.yaml', 'package.json']
+            images: ['apps/api/**', 'apps/push-notifications/**', 'deploy/push.Dockerfile', 'pnpm-lock.yaml']
+            portal_images: ['apps/admin/**', 'apps/owner/**', 'packages/**', 'deploy/portal.Dockerfile', 'pnpm-lock.yaml', '.nvmrc', 'scripts/ci/**']
+            ops: ['deploy/**', 'scripts/ops/**', 'scripts/*.sh', '.github/**', 'docs/ops/**']
+      - id: out
+        env:
+          ALL: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' || steps.filter.outputs.ci == 'true' }}
+          F_API: ${{ steps.filter.outputs.api }}
+          F_DRIVER: ${{ steps.filter.outputs.driver }}
+          F_CUSTOMER: ${{ steps.filter.outputs.customer }}
+          F_ANDROID: ${{ steps.filter.outputs.android }}
+          F_DRIVER_BACKEND: ${{ steps.filter.outputs.driver_backend }}
+          F_DESIGN_TOKENS: ${{ steps.filter.outputs.design_tokens }}
+          F_PORTALS: ${{ steps.filter.outputs.portals }}
+          F_PUSH_SERVICE: ${{ steps.filter.outputs.push_service }}
+          F_IMAGES: ${{ steps.filter.outputs.images }}
+          F_PORTAL_IMAGES: ${{ steps.filter.outputs.portal_images }}
+          F_OPS: ${{ steps.filter.outputs.ops }}
+        run: |
+          for name in api driver customer android driver_backend design_tokens portals push_service images portal_images ops; do
+            var="F_${name^^}"
+            value="${!var:-false}"
+            if [ "$ALL" = "true" ]; then value=true; fi
+            echo "$name=$value" >> "$GITHUB_OUTPUT"
+            echo "$name: $value"
+          done
+
   api:
     name: API — lint, migrate, test
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
     runs-on: ubuntu-latest
 
     services:
@@ -185,8 +259,28 @@ jobs:
             exit 1
           }
 
+      # A small k6 run of the hot paths against this build, with the demo
+      # data (audit G-76; loadtest/README.md). Proves the load-test scripts
+      # still match the API and that nothing became suddenly very slow.
+      - uses: grafana/setup-k6-action@v1
+      - name: Load-test smoke (k6)
+        env:
+          DB_HOST: 127.0.0.1
+          DB_DATABASE: tastylife_test
+          H3_LIBRARY_PATH: /usr/local/lib/libh3.so
+          DEMO_PASSWORD: ci-demo-password-only
+          PHP_CLI_SERVER_WORKERS: 4
+        run: |
+          php artisan migrate:fresh --force
+          php artisan demo:seed
+          php -S 127.0.0.1:8000 -t public public/index.php > /tmp/api-serve.log 2>&1 &
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:8000/api/v1/health >/dev/null && break; sleep 1; done
+          k6 run -q -e BASE_URL=http://127.0.0.1:8000 -e RUN_ID=ci-${{ github.run_id }} ../../loadtest/smoke.js || { tail -50 /tmp/api-serve.log; exit 1; }
+
   driver:
     name: Driver app — analyze and test
+    needs: changes
+    if: needs.changes.outputs.driver == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -212,6 +306,8 @@ jobs:
   # bridge, Firebase): analyze and test never run Gradle.
   android:
     name: Android builds (${{ matrix.app }})
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -235,6 +331,8 @@ jobs:
 
   customer:
     name: Customer app — the freeze, enforced
+    needs: changes
+    if: needs.changes.outputs.customer == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -257,6 +355,8 @@ jobs:
   # app and the API still agree. Same script a developer runs locally.
   driver-backend:
     name: Driver app against the real API
+    needs: changes
+    if: needs.changes.outputs.driver_backend == 'true'
     runs-on: ubuntu-latest
 
     services:
@@ -341,6 +441,8 @@ jobs:
   # The shared design package was never tested in CI (audit NF-075); the package's one test had been failing unnoticed.
   design-tokens:
     name: Design tokens — analyze and test
+    needs: changes
+    if: needs.changes.outputs.design_tokens == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -359,6 +461,8 @@ jobs:
   # ignored it, so CI was installing whatever versions npm resolved that day.
   admin:
     name: Admin portal — lint, type-check, test, build
+    needs: changes
+    if: needs.changes.outputs.portals == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -383,6 +487,8 @@ jobs:
 
   owner:
     name: Owner portal — lint, type-check, test, build
+    needs: changes
+    if: needs.changes.outputs.portals == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -407,6 +513,8 @@ jobs:
   # round trip through a real Kafka.
   push-service:
     name: Push Notification Service — type-check, test, build
+    needs: changes
+    if: needs.changes.outputs.push_service == 'true'
     runs-on: ubuntu-latest
     services:
       kafka:
@@ -433,6 +541,8 @@ jobs:
 
   image:
     name: Container images build
+    needs: changes
+    if: needs.changes.outputs.images == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -464,6 +574,8 @@ jobs:
   # the server during a release. Built, not pushed.
   portal-image:
     name: Portal container image build (${{ matrix.app }})
+    needs: changes
+    if: needs.changes.outputs.portal_images == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -485,6 +597,87 @@ jobs:
           push: false
           cache-from: type=gha,scope=portal-${{ matrix.app }}
           cache-to: type=gha,mode=max,scope=portal-${{ matrix.app }}
+
+  # The single-server platform (audits G-62..G-72, G-92): every deploy script
+  # and configuration checked, and the edge and backups exercised for real.
+  ops:
+    name: Platform — deploy, edge, monitoring, backups
+    needs: changes
+    if: needs.changes.outputs.ops == 'true'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: tastylife
+          POSTGRES_PASSWORD: tastylife_local_dev
+          POSTGRES_DB: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U tastylife"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Tools
+        run: |
+          set -euo pipefail
+          pip install --quiet ansible-core==2.18.6 ansible-lint==25.6.1 shellcheck-py==0.10.0.1 yamllint==1.37.1
+          ansible-galaxy collection install --upgrade -r deploy/ansible/requirements.yml
+          sudo apt-get update -qq && sudo apt-get install -y -qq age rclone postgresql-client
+          curl -fsSL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | sudo tar xz -C /usr/local/bin kubeconform
+          curl -fsSL https://github.com/prometheus/prometheus/releases/download/v3.5.0/prometheus-3.5.0.linux-amd64.tar.gz | sudo tar xz -C /usr/local/bin --strip-components=1 prometheus-3.5.0.linux-amd64/promtool
+          curl -fsSL https://github.com/prometheus/alertmanager/releases/download/v0.28.1/alertmanager-0.28.1.linux-amd64.tar.gz | sudo tar xz -C /usr/local/bin --strip-components=1 alertmanager-0.28.1.linux-amd64/amtool
+          helm version --short
+
+      - name: Shell scripts (bash -n, shellcheck)
+        run: |
+          for f in deploy/*.sh deploy/tl deploy/tests/*.sh deploy/monitoring/*.sh scripts/ops/*.sh scripts/*.sh; do bash -n "$f"; done
+          shellcheck -x -S warning deploy/*.sh deploy/tl deploy/tests/*.sh deploy/monitoring/*.sh scripts/*.sh
+          shellcheck -S warning -s sh deploy/monitoring/alertmanager/entrypoint.sh
+
+      - name: YAML
+        run: |
+          python - <<'PY'
+          import glob, yaml
+          files = glob.glob('.github/workflows/*.yml') + glob.glob('deploy/**/*.yml', recursive=True)
+          files = [f for f in files if '/helm/' not in f]
+          for f in files:
+              list(yaml.safe_load_all(open(f)))
+          print(len(files), 'YAML files parse')
+          PY
+
+      - name: Compose (production, staging, monitoring)
+        run: deploy/tests/compose-test.sh
+
+      - name: Ansible playbook (syntax, ansible-lint)
+        working-directory: deploy/ansible
+        run: |
+          ansible-playbook -i inventory.example.yml site.yml --syntax-check
+          ansible-lint --offline
+
+      - name: Helm chart (lint, render, kubeconform)
+        run: |
+          helm lint deploy/helm/tastylife --set image.tag=ci
+          helm template prod deploy/helm/tastylife --set image.tag=ci \
+            --set workers.worker.autoscaling.queueMetric.enabled=true \
+            --set secrets.firebase.existingSecret=firebase > /tmp/chart.yaml
+          kubeconform -strict -summary -kubernetes-version 1.30.0 /tmp/chart.yaml
+
+      - name: Prometheus rules and Alertmanager configuration
+        run: deploy/tests/monitoring-test.sh
+
+      - name: Caddy edge (validate, headers, block list, limits)
+        run: deploy/tests/caddy-test.sh
+
+      - name: Off-site backup round trip and restore drill
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: tastylife
+          PGPASSWORD: tastylife_local_dev
+        run: deploy/tests/offsite-backup-test.sh
 
   secrets:
     name: Secret scan

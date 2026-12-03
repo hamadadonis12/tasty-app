@@ -1,0 +1,12 @@
+# Managed by Ansible (deploy/ansible/roles/tastylife). Container output is
+# rotated by Docker (daemon.json) and kept 31 days in Loki with monitoring on;
+# the API's own files rotate daily inside their volume (30 days).
+/var/log/tastylife-*.log {
+    weekly
+    rotate 12
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0640 root adm
+}

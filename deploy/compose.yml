@@ -2,9 +2,15 @@
 #
 #   cd /opt/tastylife && docker compose -f deploy/compose.yml --env-file deploy/.env up -d --build
 #
-# Secrets come from deploy/.env, which lives only on the server (see
-# deploy/.env.example). Nothing but Caddy publishes a port: the database, Redis,
-# the API and both portals are reachable only on the private Docker network.
+# Secrets come from deploy/.env (or its SOPS-encrypted form), which lives only
+# on the server (see deploy/.env.example and docs/ops/secrets.md). Nothing but
+# Caddy publishes a port: the database, Redis, the API and both portals are
+# reachable only on the private Docker network.
+#
+# Use deploy/tl rather than calling docker compose by hand: it adds the
+# monitoring and staging files and the right settings file (docs/ops/deploys.md).
+# Releases go through deploy/release.sh, which replaces containers one at a
+# time behind health checks (audit G-63).
 
 name: tastylife
 
@@ -16,7 +22,8 @@ x-logging: &logging
 
 x-api-env: &api-env
   APP_NAME: TastyLife
-  APP_ENV: production
+  # "staging" on the staging server (deploy/.env.staging, audit G-62).
+  APP_ENV: ${APP_ENV:-production}
   APP_DEBUG: "false"
   # Which release is running (audit NF-072); set by deploy/release.sh.
   APP_VERSION: ${IMAGE_TAG:-unknown}
@@ -24,6 +31,8 @@ x-api-env: &api-env
   LOG_STACK: daily,stderr
   LOG_DAILY_DAYS: "30"
   APP_KEY: ${APP_KEY:?Set APP_KEY}
+  # Old keys still readable during an APP_KEY rotation (docs/ops/secrets.md).
+  APP_PREVIOUS_KEYS: ${APP_PREVIOUS_KEYS:-}
   APP_URL: https://${API_HOST}
   LOG_CHANNEL: json
   LOG_LEVEL: info
@@ -36,6 +45,9 @@ x-api-env: &api-env
   DB_USERNAME: tastylife_app
   DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD (deploy/release.sh creates one)}
   DB_TIMEZONE: UTC
+  # Reports, dashboards and admin lists read a replica when this is set
+  # (audit G-81); see the commented postgres-replica service below.
+  DB_READ_HOST: ${DB_READ_HOST:-}
   # The C extension, built into the image (audit NF-082).
   REDIS_CLIENT: phpredis
   REDIS_HOST: redis
@@ -64,6 +76,10 @@ x-api-env: &api-env
   REVERB_HOST: reverb
   REVERB_PORT: 8085
   REVERB_SCHEME: http
+  # During a rolling release two realtime servers run side by side for a few
+  # seconds; through Redis, a message sent to either reaches every client
+  # (audit G-63).
+  REVERB_SCALING_ENABLED: "true"
   DEMO_ENDPOINTS_ENABLED: "false"
   # Invitations and password resets (audit G-5). Until a mail service is
   # set, these emails are not sent at all - never written to the log.
@@ -78,7 +94,7 @@ x-api-env: &api-env
   # Provider settings reach the containers (audit N-03). Each stays off until
   # its value is set in deploy/.env; nothing here needs changing.
   SENTRY_LARAVEL_DSN: ${SENTRY_LARAVEL_DSN:-}
-  SENTRY_ENVIRONMENT: production
+  SENTRY_ENVIRONMENT: ${APP_ENV:-production}
   SMS_DRIVER: ${SMS_DRIVER:-log}
   AFRICASTALKING_USERNAME: ${AFRICASTALKING_USERNAME:-}
   AFRICASTALKING_API_KEY: ${AFRICASTALKING_API_KEY:-}
@@ -94,9 +110,23 @@ x-api-env: &api-env
   # How long a driver has to accept an offer before it moves on.
   DISPATCH_OFFER_TTL_SECONDS: ${DISPATCH_OFFER_TTL_SECONDS:-120}
   SKIP_DISPATCH_CHECK: "false"
+  # Forced update (audit G-116): below the minimum an app must be updated
+  # before it can be used. Raise only once the store has the new version.
+  CUSTOMER_APP_MINIMUM_VERSION: ${CUSTOMER_APP_MINIMUM_VERSION:-1.0.0}
+  CUSTOMER_APP_LATEST_VERSION: ${CUSTOMER_APP_LATEST_VERSION:-1.0.0}
+  DRIVER_APP_MINIMUM_VERSION: ${DRIVER_APP_MINIMUM_VERSION:-1.0.0}
+  DRIVER_APP_LATEST_VERSION: ${DRIVER_APP_LATEST_VERSION:-1.0.0}
+  # Two-step sign-in for administrators (audit G-69): required, with this
+  # many days to turn it on, counted from TWO_FACTOR_ENFORCED_FROM or the
+  # account's creation, whichever is later.
+  TWO_FACTOR_REQUIRED_FOR_ADMINS: ${TWO_FACTOR_REQUIRED_FOR_ADMINS:-true}
+  TWO_FACTOR_ADMIN_GRACE_DAYS: ${TWO_FACTOR_ADMIN_GRACE_DAYS:-0}
+  TWO_FACTOR_ENFORCED_FROM: ${TWO_FACTOR_ENFORCED_FROM:-}
 
+# Images come from this server's own build, or from the registry when
+# IMAGE_PREFIX is set (e.g. ghcr.io/hagsak/; audit G-94).
 x-api: &api
-  image: tastylife-api:${IMAGE_TAG:-prod}
+  image: ${IMAGE_PREFIX:-}tastylife-api:${IMAGE_TAG:-prod}
   logging: *logging
   environment: *api-env
   volumes:
@@ -185,7 +215,7 @@ services:
     build:
       context: ../apps/api
       target: app
-    image: tastylife-api:${IMAGE_TAG:-prod}
+    image: ${IMAGE_PREFIX:-}tastylife-api:${IMAGE_TAG:-prod}
     environment:
       <<: *api-env
       SKIP_DISPATCH_CHECK: "true"
@@ -206,25 +236,32 @@ services:
   app:
     <<: *api
     command: ["php-fpm"]
+    # php-fpm stops gracefully (SIGQUIT) and finishes requests in hand.
+    stop_grace_period: 35s
     healthcheck:
       test: ["CMD", "php", "artisan", "dispatch:check"]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 30s
+      start_interval: 5s
 
   web:
     logging: *logging
     build:
       context: ../apps/api
       target: web
-    image: tastylife-api-web:${IMAGE_TAG:-prod}
+    image: ${IMAGE_PREFIX:-}tastylife-api-web:${IMAGE_TAG:-prod}
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/v1/health/live"]
       interval: 15s
       timeout: 5s
       retries: 3
+      start_period: 20s
+      start_interval: 2s
+    # In-flight requests finish before the old container goes (audit G-63).
+    stop_grace_period: 30s
     depends_on:
       app:
         condition: service_healthy
@@ -234,6 +271,9 @@ services:
   # takes its queues in the order given, then "default".
   worker:
     <<: *api
+    # A worker finishes the job in hand before it stops (queue:work handles
+    # SIGTERM); a release waits this long for it (audit G-63).
+    stop_grace_period: 90s
     command: ["php", "artisan", "queue:work", "redis", "--queue=dispatch,sms,default", "--sleep=1", "--tries=25", "--max-time=3600"]
     # Handled a heartbeat job on each of its own queues in the last 5 minutes
     # (audit NF-069).
@@ -243,9 +283,11 @@ services:
       timeout: 20s
       retries: 3
       start_period: 180s
+      start_interval: 5s
 
   worker-notifications:
     <<: *api
+    stop_grace_period: 90s
     command: ["php", "artisan", "queue:work", "redis", "--queue=notifications,default", "--sleep=1", "--tries=25", "--max-time=3600"]
     healthcheck:
       test: ["CMD", "php", "artisan", "ops:service-check", "worker", "--queue=notifications"]
@@ -253,6 +295,7 @@ services:
       timeout: 20s
       retries: 3
       start_period: 180s
+      start_interval: 5s
 
   scheduler:
     <<: *api
@@ -263,6 +306,7 @@ services:
       timeout: 20s
       retries: 3
       start_period: 180s
+      start_interval: 5s
 
   reverb:
     <<: *api
@@ -276,6 +320,7 @@ services:
       timeout: 10s
       retries: 3
       start_period: 30s
+      start_interval: 5s
 
   # Kafka, single node (KRaft, no ZooKeeper). Carries push notifications
   # from the API to the Push Notification Service and results back. Private
@@ -319,7 +364,7 @@ services:
     build:
       context: ..
       dockerfile: deploy/push.Dockerfile
-    image: tastylife-push:${IMAGE_TAG:-prod}
+    image: ${IMAGE_PREFIX:-}tastylife-push:${IMAGE_TAG:-prod}
     environment:
       KAFKA_BROKERS: kafka:9092
       # Path inside the container to the Firebase service-account JSON,
@@ -328,6 +373,10 @@ services:
       HMS_APP_ID: ${HMS_APP_ID:-}
       HMS_CLIENT_ID: ${HMS_CLIENT_ID:-}
       HMS_CLIENT_SECRET: ${HMS_CLIENT_SECRET:-}
+      # Error reports (audit G-23); off while empty.
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_ENVIRONMENT: production
+      APP_VERSION: ${IMAGE_TAG:-unknown}
     volumes:
       - ./secrets:/run/secrets/tastylife:ro
     depends_on:
@@ -345,6 +394,62 @@ services:
       kafka:
         condition: service_healthy
 
+  # The domain-event topics (audit G-87). Kafka does not create topics on
+  # its own here, so they are created once, with explicit settings.
+  kafka-topics:
+    logging: *logging
+    image: apache/kafka:3.9.1
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        for t in tastylife.orders tastylife.deliveries tastylife.drivers tastylife.payments; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists \
+            --topic "$$t" --partitions 6 --replication-factor 1 --config retention.ms=1209600000 || exit 1
+        done
+    depends_on:
+      kafka:
+        condition: service_healthy
+    restart: "no"
+
+  # Publishes domain events from the outbox to Kafka (audit G-87). One
+  # publishes at a time; a second copy would wait as a standby.
+  outbox-relay:
+    <<: *api
+    command: ["php", "artisan", "outbox:relay"]
+    healthcheck:
+      test: ["CMD", "php", "artisan", "outbox:status", "--max-age=300"]
+      interval: 60s
+      timeout: 20s
+      retries: 3
+      start_period: 60s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      kafka-topics:
+        condition: service_completed_successfully
+
+  # A read replica for reports and dashboards (audit G-81). To attach one:
+  # uncomment this, set DB_READ_HOST=postgres-replica in deploy/.env, and
+  # create the replication user on the primary (docs/ops/runbooks.md,
+  # "Read replica"). Streaming replication; read-only by construction.
+  #
+  # postgres-replica:
+  #   logging: *logging
+  #   image: postgres:17-bookworm
+  #   user: postgres
+  #   environment:
+  #     PGPASSWORD: ${REPLICATION_PASSWORD:?Set REPLICATION_PASSWORD}
+  #   command: |
+  #     bash -c 'if [ ! -s /var/lib/postgresql/data/PG_VERSION ]; then
+  #       pg_basebackup -h postgres -U replicator -D /var/lib/postgresql/data -R -X stream -C -S replica1;
+  #     fi; exec postgres -c hot_standby=on'
+  #   volumes:
+  #     - postgres-replica-data:/var/lib/postgresql/data
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #   restart: unless-stopped
+
   owner:
     logging: *logging
     build:
@@ -352,9 +457,11 @@ services:
       dockerfile: deploy/portal.Dockerfile
       args:
         APP: owner
-    image: tastylife-restaurant-portal:${IMAGE_TAG:-prod}
+    image: ${IMAGE_PREFIX:-}tastylife-restaurant-portal:${IMAGE_TAG:-prod}
     environment:
       TASTYLIFE_API_URL: http://web:8080/api/v1
+      # "staging" shows a STAGING band on every page (audit G-62).
+      TASTYLIFE_ENVIRONMENT: ${APP_ENV:-production}
     restart: unless-stopped
     # The portal answers its sign-in page (audits NF-148, NF-069).
     healthcheck:
@@ -363,6 +470,7 @@ services:
       timeout: 10s
       retries: 3
       start_period: 30s
+      start_interval: 5s
     depends_on:
       web:
         condition: service_healthy
@@ -374,9 +482,11 @@ services:
       dockerfile: deploy/portal.Dockerfile
       args:
         APP: admin
-    image: tastylife-admin:${IMAGE_TAG:-prod}
+    image: ${IMAGE_PREFIX:-}tastylife-admin:${IMAGE_TAG:-prod}
     environment:
       TASTYLIFE_API_URL: http://web:8080/api/v1
+      # "staging" shows a STAGING band on every page (audit G-62).
+      TASTYLIFE_ENVIRONMENT: ${APP_ENV:-production}
     restart: unless-stopped
     # The portal answers its sign-in page (audits NF-148, NF-069).
     healthcheck:
@@ -385,13 +495,18 @@ services:
       timeout: 10s
       retries: 3
       start_period: 30s
+      start_interval: 5s
     depends_on:
       web:
         condition: service_healthy
 
   caddy:
     logging: *logging
-    image: caddy:2.10
+    # Caddy with per-address rate limits (deploy/caddy.Dockerfile, audit G-72).
+    build:
+      context: .
+      dockerfile: caddy.Dockerfile
+    image: ${IMAGE_PREFIX:-}tastylife-caddy:${IMAGE_TAG:-prod}
     ports:
       - "80:80"
       - "443:443"
@@ -403,8 +518,20 @@ services:
       ADMIN_ALLOWED_IPS: ${ADMIN_ALLOWED_IPS:-0.0.0.0/0 ::/0}
       RESTAURANT_HOST: ${RESTAURANT_HOST:?Set RESTAURANT_HOST}
       API_HOST: ${API_HOST:?Set API_HOST}
+      # "staging" adds the STAGING header and keeps search engines out.
+      DEPLOY_ENV: ${APP_ENV:-production}
+      # Extra addresses refused outright (abuse, scanners), space-separated.
+      BLOCKED_IPS: ${BLOCKED_IPS:-192.0.2.1/32}
+      # Requests per minute from one address to the sign-in and code
+      # endpoints, on top of the API's own limits.
+      AUTH_RATE_PER_MINUTE: ${AUTH_RATE_PER_MINUTE:-20}
+      OTP_RATE_PER_MINUTE: ${OTP_RATE_PER_MINUTE:-6}
+      API_RATE_PER_MINUTE: ${API_RATE_PER_MINUTE:-600}
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # The Caddyfile is in the image (so a release can tell whether it
+      # changed); the block list and per-environment snippets are mounted, so
+      # an address can be blocked with a reload, without a release.
+      - ./caddy:/etc/caddy/conf.d:ro
       - api-storage:/srv/storage:ro
       - caddy-data:/data
       - caddy-config:/config
@@ -416,6 +543,7 @@ services:
 
 volumes:
   postgres-data:
+  # postgres-replica-data:
   redis-data:
   api-storage:
   api-logs:

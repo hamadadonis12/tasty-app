@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Resources;
 
+use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Providers\PhoneMasker;
 use App\Models\Delivery;
+use App\Models\DeliveryEvent;
+use App\Models\DeliveryFailure;
 use App\Models\Order;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
 /**
  * The delivery as its assigned driver sees it.
@@ -36,6 +40,10 @@ final class DriverDeliveryResource
             // filled button, so a rider in traffic is never asked to choose.
             'primary_action' => $stage->primaryAction(),
             'next_stage' => $stage->allowedNext()[0]->value ?? null,
+
+            // The failed-delivery report (audit G-131): open once the food is
+            // collected; "customer not reachable" only from this time on.
+            'failure' => self::failureWindow($delivery),
 
             'payout_centimes' => $delivery->payout_centimes,
             'pickup_eta_at' => $delivery->pickup_eta_at?->toIso8601String(),
@@ -131,6 +139,29 @@ final class DriverDeliveryResource
         return $masker->isConfigured()
             ? ['available' => true, 'method' => $masker->name()]
             : ['available' => false, 'reason' => 'masking_not_configured'];
+    }
+
+    /**
+     * @return array{can_report: bool, unreachable_after: ?string, reasons: array<int, string>}
+     */
+    private static function failureWindow(Delivery $delivery): array
+    {
+        $stage = $delivery->getAttribute('stage');
+        $canReport = (bool) ($stage instanceof DeliveryStage
+            && in_array($stage->value, ['pickedUp', 'toCustomer', 'arrived', 'handover'], true));
+        $arrivedAt = $canReport
+            ? DeliveryEvent::query()->where('delivery_id', $delivery->id)->where('to_stage', 'arrived')->max('occurred_at')
+            : null;
+
+        return [
+            'can_report' => $canReport,
+            'unreachable_after' => $arrivedAt === null
+                ? null
+                : Carbon::parse($arrivedAt)
+                    ->addMinutes((int) config('orders.failed_delivery_wait_minutes', 10))
+                    ->toIso8601String(),
+            'reasons' => DeliveryFailure::REASONS,
+        ];
     }
 
     private static function placedOrder(Model $order): Order

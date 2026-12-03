@@ -21,6 +21,13 @@ enum ApiErrorCode {
   insufficientLoyaltyPoints('INSUFFICIENT_LOYALTY_POINTS'),
   orderAlreadyActive('ORDER_ALREADY_ACTIVE'),
 
+  /// The locked price ran out, or was already used (audit G-119).
+  quoteExpired('QUOTE_EXPIRED'),
+
+  /// The restaurant changed a price or option after the customer was
+  /// quoted (audit G-119).
+  menuChanged('MENU_CHANGED'),
+
   /// The delivery is not at a point where the action makes sense - asking for
   /// a handover code before a driver has collected the order, for instance.
   invalidStageTransition('INVALID_STAGE_TRANSITION'),
@@ -72,6 +79,8 @@ enum ApiErrorCode {
   bool get needsCartReview =>
       this == ApiErrorCode.itemUnavailable ||
       this == ApiErrorCode.priceChanged ||
+      this == ApiErrorCode.quoteExpired ||
+      this == ApiErrorCode.menuChanged ||
       this == ApiErrorCode.modifierSelectionInvalid ||
       this == ApiErrorCode.branchClosed ||
       this == ApiErrorCode.outsideDeliveryArea;

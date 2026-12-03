@@ -94,6 +94,16 @@ final class DeviceRegistry
                 ->limit(self::MAX_DEVICES)->pluck('id');
             DeviceToken::where('user_id', $user->id)->where('app', $app)->whereNotIn('id', $keep)->delete();
 
+            // Every account this install has been used by, for the shared
+            // device risk rule (audit G-118).
+            DB::table('device_accounts')->upsert([[
+                'app' => $app,
+                'install_id' => (string) $device['install_id'],
+                'user_id' => $user->id,
+                'first_seen_at' => now(),
+                'last_seen_at' => now(),
+            ]], ['app', 'install_id', 'user_id'], ['last_seen_at']);
+
             return $record;
         });
     }

@@ -84,3 +84,8 @@ deploy/secrets/
 # Which release is live on the server (deploy/release.sh)
 deploy/.release-current
 deploy/.release-previous
+# Staging's settings, release records, and the real server inventory
+# (audits G-62, G-63, G-65). The SOPS-encrypted forms (*.sops) may be kept.
+deploy/.env.staging
+deploy/.state/
+deploy/ansible/inventory.yml

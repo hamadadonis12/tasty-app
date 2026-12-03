@@ -6,6 +6,7 @@ import '../../api/api_client.dart';
 import '../../api/app_version.dart';
 import '../../api/app_config.dart';
 import '../../data/api_customer_repositories.dart';
+import '../../data/api_engagement_repository.dart';
 import '../../data/token_store.dart';
 import '../../services/location_provider.dart';
 import '../../state/local_store.dart';
@@ -26,6 +27,7 @@ class CustomerServices {
     required this.session,
     this.client,
     this.devices,
+    this.engagement,
   });
 
   /// The real thing: secure storage, HTTP, the device's GPS.
@@ -75,7 +77,13 @@ class CustomerServices {
       }
     });
 
-    return CustomerServices(config: config, session: session, client: client, devices: devices);
+    return CustomerServices(
+      config: config,
+      session: session,
+      client: client,
+      devices: devices,
+      engagement: ApiEngagementRepository(client: client),
+    );
   }
 
   final AppConfig config;
@@ -84,6 +92,11 @@ class CustomerServices {
 
   /// This phone and its push notifications; null in tests.
   final DeviceRegistrar? devices;
+
+  /// Ratings, help articles and requests, referrals (audits G-111, G-129,
+  /// G-127). Null in tests that do not install one; screens then fall back
+  /// to what they showed before.
+  final EngagementRepository? engagement;
 
   /// What can be ordered from, where the customer is.
   ///

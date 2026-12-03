@@ -80,6 +80,13 @@ class DriverDashboardScreen extends StatelessWidget {
               _Greeting(name: profile?.name ?? ''),
               const SizedBox(height: 20),
 
+              // A document ran out or soon will (audit G-121). Only shown when
+              // the server says so, so the screen is unchanged otherwise.
+              if (profile != null && profile.kycStatus.permitsWork && profile.needsDocumentRenewal) ...[
+                _DocumentRenewal(expired: profile.expiredDocuments.isNotEmpty),
+                const SizedBox(height: 16),
+              ],
+
               if (profile != null && !profile.kycStatus.permitsWork)
                 _KycBlocked(profile: profile)
               else
@@ -133,6 +140,37 @@ class _EndedNotice extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _DocumentRenewal extends StatelessWidget {
+  const _DocumentRenewal({required this.expired});
+
+  /// A required document has already expired: the driver cannot go online.
+  final bool expired;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return Column(
+      key: const Key('document-renewal'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DriverBanner(
+          message: expired ? l.documentsExpiredBanner : l.documentsExpiringBanner,
+          tone: expired ? BannerTone.error : BannerTone.warning,
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          key: const Key('document-renew'),
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const DriverDocumentsScreen()),
+          ),
+          icon: const Icon(Icons.badge_outlined),
+          label: Text(l.documentsRenew),
+        ),
+      ],
     );
   }
 }

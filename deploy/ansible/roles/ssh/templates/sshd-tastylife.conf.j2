@@ -1,0 +1,20 @@
+# Managed by Ansible (deploy/ansible/roles/ssh). Read before the distribution's
+# own settings, so these win.
+Port {{ tastylife_ssh_port }}
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+AuthenticationMethods publickey
+PermitEmptyPasswords no
+MaxAuthTries 3
+MaxSessions 4
+LoginGraceTime 30
+ClientAliveInterval 300
+ClientAliveCountMax 2
+X11Forwarding no
+AllowAgentForwarding no
+# Port forwarding stays on for the team: Grafana is reached through a tunnel.
+AllowTcpForwarding local
+PermitTunnel no
+AllowGroups tastylife{{ ' deploy' if tastylife_ci_deploy_key | length > 0 else '' }}

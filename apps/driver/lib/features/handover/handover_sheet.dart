@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../../ui/driver_ui.dart';
 import '../session/driver_session.dart';
+import 'failed_delivery_sheet.dart';
 import '../../l10n/app_localizations.dart';
 
 /// Ask the customer for their code and send it to the server.
@@ -258,6 +259,24 @@ class _HandoverSheetState extends State<HandoverSheet> {
                       : l.helpRequested,
                 ),
               ),
+
+              // Nobody to hand it to (audit G-131): report it and be
+              // released. Offered only when the server says it can be.
+              if (widget.session.delivery?.canReportFailure ?? false) ...[
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  key: const Key('handover-cannot-deliver'),
+                  onPressed: _submitting
+                      ? null
+                      : () async {
+                          final navigator = Navigator.of(context);
+                          final reported = await showFailedDeliverySheet(context, widget.session);
+                          if (reported == true && mounted) navigator.pop();
+                        },
+                  icon: const Icon(Icons.report_problem_outlined),
+                  label: Text(l.cannotDeliver),
+                ),
+              ],
             ],
           ),
         ),

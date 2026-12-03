@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Dispatch;
 
+use App\Application\Drivers\DocumentExpiry;
 use App\Domain\Drivers\VehicleType;
 use App\Models\Branch;
 use App\Models\Driver;
@@ -25,6 +26,8 @@ final class DriverEligibility
 
     public const KYC = 'kyc_not_approved';
 
+    public const DOCUMENT_EXPIRED = 'document_expired';
+
     public const OFFLINE = 'offline';
 
     public const STALE_LOCATION = 'location_stale';
@@ -37,6 +40,8 @@ final class DriverEligibility
 
     public const NO_VEHICLE = 'no_active_vehicle';
 
+    public const CITY = 'other_city';
+
     /**
      * @return string|null the rejection reason, or null when eligible
      */
@@ -44,6 +49,11 @@ final class DriverEligibility
     {
         if (! $driver->isTastyManaged()) {
             return self::MANAGED;
+        }
+
+        // Drivers work in their own city (audit G-117).
+        if ((int) $driver->getAttribute('city_id') !== (int) $branch->getAttribute('city_id')) {
+            return self::CITY;
         }
 
         // Checked here as well as in middleware: dispatch runs from a queue
@@ -54,6 +64,14 @@ final class DriverEligibility
 
         if (! $driver->kyc_status->permitsWork()) {
             return self::KYC;
+        }
+
+        // A required document has run out (audit G-121). Checked here, at
+        // the moment of dispatch, as well as by the daily pass that takes
+        // the driver offline - so a document expiring at midnight stops
+        // offers at midnight, not when the job next runs.
+        if (app(DocumentExpiry::class)->expiredRequired($driver) !== []) {
+            return self::DOCUMENT_EXPIRED;
         }
 
         if (! $driver->isOnline()) {

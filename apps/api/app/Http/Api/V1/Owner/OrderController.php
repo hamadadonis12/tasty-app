@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Api\V1\Owner;
 
 use App\Application\Audit\AuditLogger;
+use App\Application\Orders\OrderAdjustments;
 use App\Application\Orders\OrderStateMachine;
 use App\Application\Restaurants\RestaurantAccess;
 use App\Domain\Accounts\Permission;
@@ -16,6 +17,7 @@ use App\Http\Api\V1\Resources\OwnerOrderResource;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Models\OrderAdjustment;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -91,9 +93,12 @@ final class OrderController extends Controller
                 // Only the three the kitchen owns. Dispatched, picked up and
                 // delivered are not offered here at all, because a branch able
                 // to set them could close out food that never left the counter.
+                // Delivered only means "collected at the counter", and only
+                // for a pickup order (audit G-131); the state machine refuses
+                // it for a delivery.
                 array_map(fn ($s) => $s->value, array_filter(
                     OrderStatus::cases(),
-                    fn (OrderStatus $s): bool => $s->isKitchenOwned() || $s === OrderStatus::Cancelled,
+                    fn (OrderStatus $s): bool => $s->isKitchenOwned() || $s === OrderStatus::Cancelled || $s === OrderStatus::Delivered,
                 ))
             )],
             'reason' => ['nullable', 'string', 'max:500'],
@@ -152,6 +157,37 @@ final class OrderController extends Controller
      * that does not exist. The ability is checked second and answered with
      * forbidden: by then the caller can already see the branch.
      */
+    /**
+     * Take an item off an accepted order (audit G-131): the kitchen ran out
+     * after accepting. The totals are recomputed, the customer is told, and
+     * any refund owed is recorded.
+     */
+    public function adjust(Request $request, string $order): JsonResponse
+    {
+        $validated = $request->validate([
+            'order_item_id' => ['required', 'uuid'],
+            'quantity' => ['required', 'integer', 'min:1', 'max:50'],
+            'reason' => ['required', Rule::in(OrderAdjustment::REASONS)],
+            'note' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $model = $this->orderFor($request, $order, 'stageOrders');
+
+        app(OrderAdjustments::class)->takeOff(
+            $model,
+            $validated['order_item_id'],
+            (int) $validated['quantity'],
+            $validated['reason'],
+            $validated['note'] ?? null,
+            $this->user($request),
+        );
+
+        return ApiResponse::data(OwnerOrderResource::make(
+            $this->orderFor($request, $order, 'viewOrders'),
+            detailed: true,
+        ), status: 201);
+    }
+
     private function orderFor(Request $request, string $publicId, string $ability): Order
     {
         $order = Order::where('public_id', $publicId)

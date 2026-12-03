@@ -73,6 +73,10 @@ class MenuItem {
     this.priceCentimes,
     this.available = true,
     this.availabilityNote,
+    this.allergens = const [],
+    this.dietary = const [],
+    this.gallery = const [],
+    this.servingNote,
   });
 
   /// The backend's identifier, for anything that reaches the database.
@@ -105,6 +109,17 @@ class MenuItem {
   final String? badge;
   final bool featured;
   final List<ModifierGroup> modifiers;
+
+  /// Allergens and dietary marks, in the customer's language (audit G-125).
+  final List<String> allergens;
+  final List<String> dietary;
+
+  /// Photos of the dish beyond the cover.
+  final List<String> gallery;
+
+  /// When it is served, for a dish only sold at set times ("Mon–Fri
+  /// 07:00–11:00"). Null when it is served whenever the branch is open.
+  final String? servingNote;
 
   /// Section heading this item lives under on the restaurant page
   /// (e.g. "Signature Plates", "Drinks"). Items sharing a category group
