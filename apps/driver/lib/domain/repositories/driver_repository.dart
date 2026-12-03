@@ -100,6 +100,17 @@ abstract class DriverRepository {
   /// With [idempotencyKey], a request sent again tells operations once.
   Future<Result<String>> requestHelp(String deliveryId, {String? reason, String? idempotencyKey});
 
+  /// The handover failed - customer not reachable, wrong address, refused or
+  /// unsafe (audit G-131). With a photo where it helps. The driver is
+  /// released and told what to do with the food.
+  Future<Result<FailedDeliveryReport>> reportFailedDelivery(
+    String deliveryId, {
+    required String reason,
+    String? note,
+    List<int>? photo,
+    String? photoName,
+  });
+
   Future<Result<EarningsSummary>> earnings({String period = 'today'});
 
   /// One page of past deliveries, newest first; [historyPageSize] a page.

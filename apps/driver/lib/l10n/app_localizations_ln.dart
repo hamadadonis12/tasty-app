@@ -578,4 +578,62 @@ class AppLocalizationsLn extends AppLocalizations {
 
   @override
   String get handoverCodeSaved => 'Pas de réseau. Le code est enregistré et sera envoyé dès qu’il y aura du réseau. La livraison n’est pas encore confirmée.';
+
+  @override
+  String get cannotDeliver => 'Je ne peux pas remettre cette commande';
+
+  @override
+  String get failedTitle => 'Que s\'est-il passé ?';
+
+  @override
+  String get failedIntro => 'L\'assistance TastyLife contactera le client. On vous dira quoi faire de la nourriture.';
+
+  @override
+  String get failedReasonUnreachable => 'Le client est injoignable';
+
+  @override
+  String get failedReasonWrongAddress => 'L\'adresse est fausse';
+
+  @override
+  String get failedReasonRefused => 'Le client a refusé la commande';
+
+  @override
+  String get failedReasonUnsafe => 'Il n\'est pas sûr de livrer ici';
+
+  @override
+  String get failedReasonOther => 'Autre chose';
+
+  @override
+  String failedWaitUntil(String time) {
+    return 'Continuez d\'essayer de joindre le client jusqu\'à $time.';
+  }
+
+  @override
+  String get failedNote => 'Ce qui s\'est passé (facultatif)';
+
+  @override
+  String get failedPhoto => 'Prenez une photo de l\'endroit où vous êtes';
+
+  @override
+  String get failedPhotoAdded => 'Photo ajoutée';
+
+  @override
+  String get failedPhotoNeeded => 'Une photo est nécessaire pour ce motif.';
+
+  @override
+  String get failedSubmit => 'Signaler et terminer';
+
+  @override
+  String documentExpires(String date) {
+    return 'Expire le $date';
+  }
+
+  @override
+  String get documentsRenew => 'Renouveler mes documents';
+
+  @override
+  String get documentsExpiredBanner => 'Un document obligatoire a expiré. Envoyez le document renouvelé pour vous remettre en ligne.';
+
+  @override
+  String get documentsExpiringBanner => 'Un document expire bientôt. Envoyez le document renouvelé à temps pour continuer à recevoir des commandes.';
 }

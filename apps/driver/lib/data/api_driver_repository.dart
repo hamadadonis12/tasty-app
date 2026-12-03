@@ -376,6 +376,40 @@ class ApiDriverRepository implements DriverRepository {
   }
 
   @override
+  Future<Result<FailedDeliveryReport>> reportFailedDelivery(
+    String deliveryId, {
+    required String reason,
+    String? note,
+    List<int>? photo,
+    String? photoName,
+  }) async {
+    final path = '/driver/delivery/${Uri.encodeComponent(deliveryId)}/failed';
+    final trimmed = note?.trim();
+
+    // A photo goes as a form; without one (an unsafe street) as JSON.
+    final result = photo == null
+        ? await _client.post(path, body: {
+            'reason': reason,
+            if (trimmed != null && trimmed.isNotEmpty) 'note': trimmed,
+          })
+        : await _client.upload(
+            path,
+            fields: {
+              'reason': reason,
+              if (trimmed != null && trimmed.isNotEmpty) 'note': trimmed,
+            },
+            fileField: 'photo',
+            bytes: photo,
+            filename: photoName ?? 'photo.jpg',
+          );
+
+    return result.fold(
+      (json) => Success(FailedDeliveryReport.fromJson((json['data'] as Map?)?.cast<String, dynamic>() ?? const {})),
+      (failure) => Failure(failure),
+    );
+  }
+
+  @override
   Future<Result<ActiveDelivery>> verifyHandover(
     String deliveryId, {
     required String code,

@@ -1131,6 +1131,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No signal. The code is saved and will be sent as soon as there is signal. The delivery is not confirmed yet.'**
   String get handoverCodeSaved;
+
+  /// I can't hand this order over
+  ///
+  /// In en, this message translates to:
+  /// **'I can't hand this order over'**
+  String get cannotDeliver;
+
+  /// What went wrong?
+  ///
+  /// In en, this message translates to:
+  /// **'What went wrong?'**
+  String get failedTitle;
+
+  /// TastyLife support will contact the customer. You will be told what to do with the food.
+  ///
+  /// In en, this message translates to:
+  /// **'TastyLife support will contact the customer. You will be told what to do with the food.'**
+  String get failedIntro;
+
+  /// The customer cannot be reached
+  ///
+  /// In en, this message translates to:
+  /// **'The customer cannot be reached'**
+  String get failedReasonUnreachable;
+
+  /// The address is wrong
+  ///
+  /// In en, this message translates to:
+  /// **'The address is wrong'**
+  String get failedReasonWrongAddress;
+
+  /// The customer refused the order
+  ///
+  /// In en, this message translates to:
+  /// **'The customer refused the order'**
+  String get failedReasonRefused;
+
+  /// It is not safe to deliver here
+  ///
+  /// In en, this message translates to:
+  /// **'It is not safe to deliver here'**
+  String get failedReasonUnsafe;
+
+  /// Something else
+  ///
+  /// In en, this message translates to:
+  /// **'Something else'**
+  String get failedReasonOther;
+
+  /// Keep trying to reach the customer until {time}.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep trying to reach the customer until {time}.'**
+  String failedWaitUntil(String time);
+
+  /// What happened (optional)
+  ///
+  /// In en, this message translates to:
+  /// **'What happened (optional)'**
+  String get failedNote;
+
+  /// Take a photo of where you are
+  ///
+  /// In en, this message translates to:
+  /// **'Take a photo of where you are'**
+  String get failedPhoto;
+
+  /// Photo added
+  ///
+  /// In en, this message translates to:
+  /// **'Photo added'**
+  String get failedPhotoAdded;
+
+  /// A photo is needed for this reason.
+  ///
+  /// In en, this message translates to:
+  /// **'A photo is needed for this reason.'**
+  String get failedPhotoNeeded;
+
+  /// Report and finish
+  ///
+  /// In en, this message translates to:
+  /// **'Report and finish'**
+  String get failedSubmit;
+
+  /// Expires {date}
+  ///
+  /// In en, this message translates to:
+  /// **'Expires {date}'**
+  String documentExpires(String date);
+
+  /// Renew my documents
+  ///
+  /// In en, this message translates to:
+  /// **'Renew my documents'**
+  String get documentsRenew;
+
+  /// A required document has expired. Send the renewed one to go online again.
+  ///
+  /// In en, this message translates to:
+  /// **'A required document has expired. Send the renewed one to go online again.'**
+  String get documentsExpiredBanner;
+
+  /// A document expires soon. Send the renewed one in time to keep receiving orders.
+  ///
+  /// In en, this message translates to:
+  /// **'A document expires soon. Send the renewed one in time to keep receiving orders.'**
+  String get documentsExpiringBanner;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

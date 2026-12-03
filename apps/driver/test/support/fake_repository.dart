@@ -215,6 +215,29 @@ class FakeDriverRepository implements DriverRepository {
     return helpResult ?? const Success('Operations have been told and will contact you.');
   }
 
+  /// What the next failed-delivery report answers (audit G-131).
+  Result<FailedDeliveryReport>? failedResult;
+  String? lastFailedReason;
+  bool lastFailedHadPhoto = false;
+
+  @override
+  Future<Result<FailedDeliveryReport>> reportFailedDelivery(
+    String deliveryId, {
+    required String reason,
+    String? note,
+    List<int>? photo,
+    String? photoName,
+  }) async {
+    calls.add('failed:$deliveryId');
+    lastFailedReason = reason;
+    lastFailedHadPhoto = photo != null;
+    return failedResult ??
+        const Success(FailedDeliveryReport(
+          foodInstruction: 'return',
+          message: 'Thank you. Take the food back to the restaurant. You are free for the next order.',
+        ));
+  }
+
   @override
   Future<Result<ActiveDelivery>> verifyHandover(
     String deliveryId, {

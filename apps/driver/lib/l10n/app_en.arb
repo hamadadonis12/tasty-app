@@ -756,5 +756,87 @@
   "handoverCodeSaved": "No signal. The code is saved and will be sent as soon as there is signal. The delivery is not confirmed yet.",
   "@handoverCodeSaved": {
     "description": "No signal. The code is saved and will be sent as soon as there is signal. The delivery is not confirmed yet."
+  },
+  "cannotDeliver": "I can't hand this order over",
+  "@cannotDeliver": {
+    "description": "I can't hand this order over"
+  },
+  "failedTitle": "What went wrong?",
+  "@failedTitle": {
+    "description": "What went wrong?"
+  },
+  "failedIntro": "TastyLife support will contact the customer. You will be told what to do with the food.",
+  "@failedIntro": {
+    "description": "TastyLife support will contact the customer. You will be told what to do with the food."
+  },
+  "failedReasonUnreachable": "The customer cannot be reached",
+  "@failedReasonUnreachable": {
+    "description": "The customer cannot be reached"
+  },
+  "failedReasonWrongAddress": "The address is wrong",
+  "@failedReasonWrongAddress": {
+    "description": "The address is wrong"
+  },
+  "failedReasonRefused": "The customer refused the order",
+  "@failedReasonRefused": {
+    "description": "The customer refused the order"
+  },
+  "failedReasonUnsafe": "It is not safe to deliver here",
+  "@failedReasonUnsafe": {
+    "description": "It is not safe to deliver here"
+  },
+  "failedReasonOther": "Something else",
+  "@failedReasonOther": {
+    "description": "Something else"
+  },
+  "failedWaitUntil": "Keep trying to reach the customer until {time}.",
+  "@failedWaitUntil": {
+    "description": "Keep trying to reach the customer until {time}.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "failedNote": "What happened (optional)",
+  "@failedNote": {
+    "description": "What happened (optional)"
+  },
+  "failedPhoto": "Take a photo of where you are",
+  "@failedPhoto": {
+    "description": "Take a photo of where you are"
+  },
+  "failedPhotoAdded": "Photo added",
+  "@failedPhotoAdded": {
+    "description": "Photo added"
+  },
+  "failedPhotoNeeded": "A photo is needed for this reason.",
+  "@failedPhotoNeeded": {
+    "description": "A photo is needed for this reason."
+  },
+  "failedSubmit": "Report and finish",
+  "@failedSubmit": {
+    "description": "Report and finish"
+  },
+  "documentExpires": "Expires {date}",
+  "@documentExpires": {
+    "description": "Expires {date}",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "documentsRenew": "Renew my documents",
+  "@documentsRenew": {
+    "description": "Renew my documents"
+  },
+  "documentsExpiredBanner": "A required document has expired. Send the renewed one to go online again.",
+  "@documentsExpiredBanner": {
+    "description": "A required document has expired. Send the renewed one to go online again."
+  },
+  "documentsExpiringBanner": "A document expires soon. Send the renewed one in time to keep receiving orders.",
+  "@documentsExpiringBanner": {
+    "description": "A document expires soon. Send the renewed one in time to keep receiving orders."
   }
 }

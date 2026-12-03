@@ -112,12 +112,24 @@ class DriverProfile {
     this.phone,
     this.vehicle,
     this.location,
+    this.expiredDocuments = const [],
+    this.expiringSoon = false,
   });
 
   final String id;
   final String name;
   final String? phone;
   final KycStatus kycStatus;
+
+  /// Required documents that have run out and keep the driver offline until
+  /// a renewal is approved (audit G-121).
+  final List<String> expiredDocuments;
+
+  /// A document in force expires within 30 days: time to send the renewal.
+  final bool expiringSoon;
+
+  /// Whether to offer the documents screen to an approved driver.
+  bool get needsDocumentRenewal => expiredDocuments.isNotEmpty || expiringSoon;
 
   /// The backend's own sentence for the driver.
   ///
@@ -141,12 +153,23 @@ class DriverProfile {
     phone: phone,
     vehicle: vehicle,
     location: status,
+    expiredDocuments: expiredDocuments,
+    expiringSoon: expiringSoon,
   );
 
   factory DriverProfile.fromJson(Map<String, dynamic> json) {
     final kyc = json['kyc'] as Map<String, dynamic>? ?? const {};
+    final expiry = json['document_expiry'] as Map<String, dynamic>? ?? const {};
+    final documents = (expiry['documents'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
 
     return DriverProfile(
+      expiredDocuments: (expiry['expired'] as List<dynamic>? ?? const []).whereType<String>().toList(),
+      expiringSoon: documents.any((d) {
+        final days = d['days_left'];
+        return days is int && days <= 30 && d['renewal_pending'] != true;
+      }),
       id: json['id'] as String? ?? '',
       name: json['name'] as String? ?? '',
       phone: json['phone'] as String?,
@@ -264,14 +287,25 @@ class DispatchOffer {
 
 /// One identity document the driver has sent (audit DA-20).
 class DriverDocumentStatus {
-  const DriverDocumentStatus({required this.id, required this.type, required this.status, this.reviewNote});
+  const DriverDocumentStatus({
+    required this.id,
+    required this.type,
+    required this.status,
+    this.reviewNote,
+    this.expiresOn,
+  });
 
   factory DriverDocumentStatus.fromJson(Map<String, dynamic> json) => DriverDocumentStatus(
     id: json['id'] as String? ?? '',
     type: json['type'] as String? ?? '',
     status: json['status'] as String? ?? 'pending',
     reviewNote: json['review_note'] as String?,
+    expiresOn: json['expires_on'] as String?,
   );
+
+  /// The date it runs out, as YYYY-MM-DD (audit G-121); null when it does
+  /// not expire or nobody has entered the date yet.
+  final String? expiresOn;
 
   /// id_card, licence, insurance or photo.
   final String type;
@@ -310,4 +344,20 @@ class DriverApplication {
     'password_confirmation': password,
     'vehicle': {'type': vehicleType, 'plate': ?plate, 'model': ?model},
   };
+}
+
+/// What the server said after a failed delivery was reported (audit G-131).
+class FailedDeliveryReport {
+  const FailedDeliveryReport({required this.foodInstruction, required this.message});
+
+  factory FailedDeliveryReport.fromJson(Map<String, dynamic> json) => FailedDeliveryReport(
+    foodInstruction: json['food_instruction'] as String? ?? 'return',
+    message: json['message'] as String? ?? '',
+  );
+
+  /// 'return' (take it back to the restaurant) or 'discard'.
+  final String foodInstruction;
+
+  /// The server's sentence for the driver, in their language.
+  final String message;
 }
