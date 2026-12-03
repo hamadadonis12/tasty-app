@@ -26,7 +26,12 @@ class DriverDocument extends Model
 
     protected function casts(): array
     {
-        return ['reviewed_at' => 'datetime'];
+        return [
+            'reviewed_at' => 'datetime',
+            // Encrypted with the app's key (audit G-71): the path names the
+            // driver. Never queried by value.
+            'file_path' => 'encrypted',
+        ];
     }
 
     public function driver(): BelongsTo

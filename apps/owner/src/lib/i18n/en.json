@@ -280,5 +280,6 @@
   "reports.to": "To",
   "reports.show": "Show",
   "reports.cancellations": "Why orders were cancelled",
-  "reports.noCancellations": "No cancelled orders in this period."
+  "reports.noCancellations": "No cancelled orders in this period.",
+  "env.notLive": "test server. Orders, people and money here are not real."
 }

@@ -1,0 +1,33 @@
+---
+# A fresh Ubuntu 24.04 VPS -> a TastyLife production (or staging) host
+# (audit G-65). Idempotent: run it again any time, and after changing
+# group_vars; a second run changes nothing.
+#
+#   cd deploy/ansible
+#   ansible-galaxy collection install -r requirements.yml
+#   cp inventory.example.yml inventory.yml     # and fill in
+#   ansible-playbook -i inventory.yml site.yml --check --diff   # see what it would do
+#   ansible-playbook -i inventory.yml site.yml
+#
+# The first run logs in as root (or the provider's sudo user) with a key;
+# from then on root login and passwords are off and the deploy users sign in.
+# See docs/ops/server-setup.md.
+
+- name: TastyLife host
+  hosts: tastylife
+  become: true
+  roles:
+    - role: base
+      tags: [base]
+    - role: users
+      tags: [users]
+    - role: ssh
+      tags: [ssh]
+    - role: firewall
+      tags: [firewall]
+    - role: fail2ban
+      tags: [fail2ban]
+    - role: docker
+      tags: [docker]
+    - role: tastylife
+      tags: [tastylife]

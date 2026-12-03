@@ -526,5 +526,8 @@
   "drivers.platform.ios": "iPhone",
   "drivers.platform.android": "Android",
   "drivers.platform.huawei": "Huawei",
-  "drivers.platform.web": "Web"
+  "drivers.platform.web": "Web",
+  "env.notLive": "test server. Orders, people and money here are not real.",
+  "security.graceReminder": "Turn on two-factor sign-in before {date}. After that, the console opens only to set it up.",
+  "security.turnOnNow": "Turn it on now"
 }

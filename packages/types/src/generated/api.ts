@@ -7552,8 +7552,14 @@ export interface operations {
                                 /**
                                  * @description True when this account may not use the admin console until it
                                  *     turns two-factor on, so the console can send them to set it up.
+                                 *     False during a grace period (audit G-69).
                                  */
                                 two_factor_required: string;
+                                /**
+                                 * @description While a grace period lasts: when it ends, for the console's
+                                 *     reminder. Null otherwise.
+                                 */
+                                two_factor_grace_ends_at: string | null;
                             };
                             token: string;
                         };
@@ -7629,8 +7635,14 @@ export interface operations {
                                 /**
                                  * @description True when this account may not use the admin console until it
                                  *     turns two-factor on, so the console can send them to set it up.
+                                 *     False during a grace period (audit G-69).
                                  */
                                 two_factor_required: string;
+                                /**
+                                 * @description While a grace period lasts: when it ends, for the console's
+                                 *     reminder. Null otherwise.
+                                 */
+                                two_factor_grace_ends_at: string | null;
                             };
                             token: string;
                         };
@@ -7714,8 +7726,14 @@ export interface operations {
                                 /**
                                  * @description True when this account may not use the admin console until it
                                  *     turns two-factor on, so the console can send them to set it up.
+                                 *     False during a grace period (audit G-69).
                                  */
                                 two_factor_required: string;
+                                /**
+                                 * @description While a grace period lasts: when it ends, for the console's
+                                 *     reminder. Null otherwise.
+                                 */
+                                two_factor_grace_ends_at: string | null;
                             };
                         };
                         meta: unknown[];

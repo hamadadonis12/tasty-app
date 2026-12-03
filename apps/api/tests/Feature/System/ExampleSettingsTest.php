@@ -38,7 +38,14 @@ final class ExampleSettingsTest extends TestCase
             $this->markTestSkipped('deploy/ is not beside the API here.');
         }
 
-        $used = $this->namesIn([$deploy.'/compose.yml', $deploy.'/backup.sh', $deploy.'/release.sh', $deploy.'/Caddyfile']);
+        // The stack, its optional monitoring and staging parts, the release
+        // and backup scripts and the edge (audits G-59, G-62, G-63, G-68).
+        $used = $this->namesIn(array_merge(
+            glob($deploy.'/compose*.yml') ?: [],
+            glob($deploy.'/*.sh') ?: [],
+            glob($deploy.'/caddy/*.caddy') ?: [],
+            [$deploy.'/Caddyfile', $deploy.'/tl'],
+        ));
         $unused = array_diff($this->exampleNames($deploy.'/.env.example'), $used);
 
         $this->assertSame([], array_values($unused), 'deploy/.env.example lists settings nothing uses.');

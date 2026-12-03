@@ -1,0 +1,29 @@
+---
+# Copy to inventory.yml (not committed: it names the real servers) and fill in.
+tastylife:
+  children:
+    production:
+      hosts:
+        tastylife-prod:
+          ansible_host: 203.0.113.10
+          tastylife_env: production
+    staging:
+      hosts:
+        tastylife-staging:
+          ansible_host: 203.0.113.20
+          tastylife_env: staging
+  vars:
+    # The first run: the provider's initial account. Afterwards one of the
+    # deploy users below (with sudo).
+    ansible_user: root
+    # People who may sign in, with their public SSH keys. Removing someone
+    # here and running the playbook removes their access.
+    tastylife_admins:
+      - name: alice
+        key: "ssh-ed25519 AAAA... alice@laptop"
+    # The key the staging deploy workflow uses (GitHub secret STAGING_SSH_KEY's
+    # public half). It may only run the release, nothing else - see
+    # roles/users. Leave empty on production.
+    tastylife_ci_deploy_key: ""
+    # Addresses that may reach SSH. Empty: anywhere (fail2ban still applies).
+    tastylife_ssh_allowed_from: []

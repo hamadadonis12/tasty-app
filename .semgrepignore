@@ -1,0 +1,12 @@
+# Not scanned by Semgrep (.github/workflows/security.yml): installed or
+# generated code, and test fixtures that contain fake secrets on purpose.
+node_modules/
+apps/api/vendor/
+**/.next/
+**/build/
+packages/types/src/generated/
+apps/api/api.json
+apps/api/storage/
+apps/api/tests/
+**/test/
+**/integration_test/

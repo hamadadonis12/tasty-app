@@ -1,0 +1,122 @@
+---
+# Packages, time, swap, kernel settings and automatic security updates.
+
+- name: Supported system
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] == 'Ubuntu'
+      - ansible_facts['distribution_major_version'] | int >= 22
+    fail_msg: This playbook sets up Ubuntu 22.04 or later.
+
+- name: Base packages
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+      - gnupg
+      - jq
+      - age
+      - rclone
+      - postgresql-client
+      - unattended-upgrades
+      - apt-listchanges
+      - logrotate
+      - chrony
+      - needrestart
+      # For the Docker repository task (deb822_repository).
+      - python3-debian
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Time zone
+  community.general.timezone:
+    name: "{{ tastylife_timezone }}"
+
+- name: Automatic security updates
+  ansible.builtin.template:
+    src: 50unattended-upgrades.j2
+    dest: /etc/apt/apt.conf.d/50unattended-upgrades
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Automatic updates every day
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+      APT::Periodic::AutocleanInterval "7";
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Kernel network hardening
+  ansible.posix.sysctl:
+    name: "{{ item.name }}"
+    value: "{{ item.value }}"
+    sysctl_file: /etc/sysctl.d/60-tastylife.conf
+    reload: true
+  loop:
+    - { name: net.ipv4.conf.all.rp_filter, value: "1" }
+    - { name: net.ipv4.conf.all.accept_redirects, value: "0" }
+    - { name: net.ipv6.conf.all.accept_redirects, value: "0" }
+    - { name: net.ipv4.conf.all.send_redirects, value: "0" }
+    - { name: net.ipv4.conf.all.accept_source_route, value: "0" }
+    - { name: net.ipv4.tcp_syncookies, value: "1" }
+    - { name: net.ipv4.icmp_echo_ignore_broadcasts, value: "1" }
+    - { name: kernel.kptr_restrict, value: "2" }
+    - { name: kernel.dmesg_restrict, value: "1" }
+    - { name: fs.protected_hardlinks, value: "1" }
+    - { name: fs.protected_symlinks, value: "1" }
+    - { name: vm.swappiness, value: "10" }
+    # Redis's own advice; avoids failed background saves under memory pressure.
+    - { name: vm.overcommit_memory, value: "1" }
+
+- name: Swap file
+  when: tastylife_swap_size_mb | int > 0
+  block:
+    - name: Swap file present
+      ansible.builtin.command:
+        cmd: "fallocate -l {{ tastylife_swap_size_mb }}M /swapfile"
+        creates: /swapfile
+      notify: Format and enable swap
+
+    - name: Swap file private
+      ansible.builtin.file:
+        path: /swapfile
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Swap formatted before it is mounted
+      ansible.builtin.meta: flush_handlers
+
+    - name: Swap on at boot
+      ansible.posix.mount:
+        src: /swapfile
+        path: none
+        fstype: swap
+        opts: sw
+        state: present
+
+- name: Journal settings folder
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: System journal kept 30 days, at most 1 GB
+  ansible.builtin.copy:
+    dest: /etc/systemd/journald.conf.d/tastylife.conf
+    content: |
+      [Journal]
+      SystemMaxUse=1G
+      MaxRetentionSec=30day
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart journald

@@ -1,37 +1,189 @@
-# Public entry point. Caddy obtains and renews HTTPS certificates by itself.
-# Only ports 80 and 443 reach this machine; every other service stays on the
-# private Docker network.
+# Public entry point and API gateway (docs/ops/gateway.md, audits G-72, G-92).
+# Caddy obtains and renews HTTPS certificates by itself. Only ports 80 and 443
+# reach this machine; every other service stays on the private Docker network.
+#
+# Built with the rate-limit module (deploy/caddy.Dockerfile). Validated in CI
+# with that image, and exercised by deploy/tests/caddy-test.sh.
+{
+	# Per-address limits run before anything else answers (audit G-72).
+	order rate_limit before basic_auth
+}
+
+# --- Shared pieces -----------------------------------------------------------
 
 (common) {
 	encode zstd gzip
+
+	# A request id on every request, so one problem can be followed from
+	# Caddy's log to the API's log and Sentry (audit G-93). One the client or
+	# an upstream proxy already sent is kept, never replaced.
+	@noRequestId not header X-Request-Id *
+	request_header @noRequestId X-Request-Id {http.request.uuid}
+
 	header {
-		Strict-Transport-Security "max-age=31536000"
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
 		-Server
+		-X-Powered-By
+	}
+
+	# Scanners and abusive addresses (audit G-72). The lists live in
+	# deploy/caddy/blocklist.caddy; BLOCKED_IPS in deploy/.env adds addresses.
+	import /etc/caddy/conf.d/blocklist.caddy
+
+	# On staging: say so on every answer, and keep search engines out.
+	import /etc/caddy/conf.d/env-{$DEPLOY_ENV:production}.caddy
+
+	log {
+		output stdout
+		format json
 	}
 }
+
+# A portal: a Next.js server behind a strict content policy (audit G-72).
+# Pages load scripts and styles only from the portal itself (Next.js inlines
+# its bootstrap, hence 'unsafe-inline'), images also from the API's storage.
+(portal) {
+	import common
+	header X-Frame-Options DENY
+
+	# The policy replaces the portal's own shorter one (deferred, after the
+	# upstream answered). Driver documents opened in the admin console are
+	# files, not pages, and keep the browser's own viewer working.
+	@page not path /documents/*
+	header @page >Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://{$API_HOST}; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
+
+	# Sign-in, password and invitation forms post here: few per address.
+	rate_limit {
+		zone portal_auth {
+			match {
+				method POST
+				path /login /login/* /forgot-password /forgot-password/* /set-password /set-password/*
+			}
+			key {client_ip}
+			events {$AUTH_RATE_PER_MINUTE:20}
+			window 1m
+		}
+	}
+
+	# Small forms only; a menu photo goes to the API, not through a portal.
+	request_body {
+		max_size 2MB
+	}
+}
+
+(proxy_retry) {
+	# During a rolling release two containers answer to one name for a few
+	# seconds and then one goes away; a request that cannot reach one is
+	# tried on the other instead of failing (audit G-63).
+	lb_try_duration 5s
+	lb_try_interval 250ms
+	fail_duration 10s
+}
+
+# --- Admin console -----------------------------------------------------------
 
 # The admin console only from approved addresses (audit NF-140): the office,
 # the VPN. Set ADMIN_ALLOWED_IPS in deploy/.env, e.g. "41.243.12.0/24 10.8.0.0/16".
 {$ADMIN_HOST} {
-	import common
-	header X-Frame-Options DENY
+	import portal
 
 	@outsider not remote_ip {$ADMIN_ALLOWED_IPS}
 	respond @outsider "Not available from this network." 403
 
-	reverse_proxy admin:3000
+	reverse_proxy admin:3000 {
+		import proxy_retry
+		transport http {
+			dial_timeout 2s
+			response_header_timeout 30s
+		}
+	}
 }
 
+# --- Restaurant portal -------------------------------------------------------
+
 {$RESTAURANT_HOST} {
-	import common
-	header X-Frame-Options DENY
-	reverse_proxy owner:3000
+	import portal
+
+	reverse_proxy owner:3000 {
+		import proxy_retry
+		transport http {
+			dial_timeout 2s
+			response_header_timeout 30s
+		}
+	}
 }
+
+# --- API for the phone apps --------------------------------------------------
 
 {$API_HOST} {
 	import common
+	header X-Frame-Options DENY
+	# JSON only: nothing here is a page that may run a script.
+	header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
+
+	# Per-address limits in front of the API's own (audit G-72). The API
+	# limits per account and per phone number as well; these stop one
+	# address hammering it before PHP runs at all.
+	#
+	# Codes sent by SMS cost money and reach real phones: the fewest. Then
+	# every other sign-in or code check. Then a ceiling for everything.
+	rate_limit {
+		zone otp {
+			match {
+				method POST
+				path /api/v1/customer/auth/login/request /api/v1/customer/auth/signup /api/v1/driver/signup /api/v1/auth/password/forgot /api/v1/driver/password/forgot /api/v1/customer/account/deletion-code
+			}
+			key {client_ip}
+			events {$OTP_RATE_PER_MINUTE:6}
+			window 1m
+		}
+		zone auth {
+			match {
+				method POST
+				path /api/v1/auth/login /api/v1/auth/login/* /api/v1/customer/auth/* /api/v1/driver/signup/verify /api/v1/auth/password/reset /api/v1/driver/password/reset
+			}
+			key {client_ip}
+			events {$AUTH_RATE_PER_MINUTE:20}
+			window 1m
+		}
+		zone api {
+			key {client_ip}
+			events {$API_RATE_PER_MINUTE:600}
+			window 1m
+		}
+	}
+
+	# Request sizes (audit G-92): menu photos and driver documents are the
+	# largest uploads (10 MB, as nginx and PHP allow); everything else is
+	# a small JSON body.
+	@upload path /api/v1/owner/* /api/v1/driver/documents
+	request_body @upload {
+		max_size 10MB
+	}
+	@notUpload not path /api/v1/owner/* /api/v1/driver/documents
+	request_body @notUpload {
+		max_size 1MB
+	}
+
+	# The admin API is for the admin console, which reaches it on the private
+	# network. From the internet it does not exist (audit NF-140).
+	#
+	# A `handle` block, not a bare `respond`: Caddy runs handle blocks before
+	# respond, so the catch-all `handle` below used to take these requests
+	# first and pass them to the API. deploy/tests/caddy-test.sh checks it.
+	@adminApi path /api/v1/admin /api/v1/admin/*
+	handle @adminApi {
+		respond 404
+	}
+
+	# The metrics are for Prometheus on the private network only.
+	@metrics path /api/v1/system/metrics
+	handle @metrics {
+		respond 404
+	}
 
 	# Menu photos, straight from the shared storage volume.
 	handle_path /storage/* {
@@ -39,17 +191,25 @@
 		file_server
 	}
 
-	# The admin API is for the admin console, which reaches it on the private
-	# network. From the internet it does not exist (audit NF-140).
-	@adminApi path /api/v1/admin /api/v1/admin/*
-	respond @adminApi 404
-
-	# Live updates for the customer and driver apps.
+	# Live updates for the customer and driver apps: long-lived connections,
+	# no read timeout.
 	handle /app/* {
-		reverse_proxy reverb:8085
+		reverse_proxy reverb:8085 {
+			import proxy_retry
+			transport http {
+				dial_timeout 2s
+			}
+		}
 	}
 
+	# Everything else: answered within 30 s (PHP's own limit) or dropped.
 	handle {
-		reverse_proxy web:8080
+		reverse_proxy web:8080 {
+			import proxy_retry
+			transport http {
+				dial_timeout 2s
+				response_header_timeout 35s
+			}
+		}
 	}
 }

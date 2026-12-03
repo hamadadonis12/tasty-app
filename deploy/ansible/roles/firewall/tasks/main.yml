@@ -1,0 +1,56 @@
+---
+# Host firewall (audit G-72): in, only SSH, HTTP and HTTPS (and HTTP/3);
+# everything else refused. Out, anything.
+#
+# Docker publishes container ports by writing its own iptables rules, which
+# ufw does not see - a `ports:` line in compose would bypass this firewall.
+# Only Caddy publishes ports (80, 443), and Grafana binds to 127.0.0.1 only,
+# so nothing else is reachable; docs/ops/server-setup.md says to keep it so.
+
+- name: Firewall installed
+  ansible.builtin.apt:
+    name: ufw
+    state: present
+
+- name: Refuse incoming by default
+  community.general.ufw:
+    direction: incoming
+    default: deny
+
+- name: Allow outgoing by default
+  community.general.ufw:
+    direction: outgoing
+    default: allow
+
+- name: SSH from anywhere (rate-limited; fail2ban too)
+  when: tastylife_ssh_allowed_from | length == 0
+  community.general.ufw:
+    rule: limit
+    port: "{{ tastylife_ssh_port | string }}"
+    proto: tcp
+    comment: ssh
+
+- name: SSH from the allowed addresses only
+  community.general.ufw:
+    rule: allow
+    port: "{{ tastylife_ssh_port | string }}"
+    proto: tcp
+    src: "{{ item }}"
+    comment: ssh
+  loop: "{{ tastylife_ssh_allowed_from }}"
+
+- name: Web traffic
+  community.general.ufw:
+    rule: allow
+    port: "{{ item.port }}"
+    proto: "{{ item.proto }}"
+    comment: "{{ item.comment }}"
+  loop:
+    - { port: "80", proto: tcp, comment: http }
+    - { port: "443", proto: tcp, comment: https }
+    - { port: "443", proto: udp, comment: http3 }
+
+- name: Firewall on
+  community.general.ufw:
+    state: enabled
+    logging: low

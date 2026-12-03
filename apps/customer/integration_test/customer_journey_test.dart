@@ -86,8 +86,13 @@ void main() {
   }
 
   /// A fresh screenshot, named for the step it documents.
+  ///
+  /// Off with --dart-define=JOURNEY_SCREENSHOTS=false: the CI emulator run
+  /// (scripts/customer-integration.sh, audit NF-100) checks the journey, and
+  /// screen capture on an emulator is the slowest and least reliable part.
   Future<void> shot(WidgetTester tester, String name) async {
     await settle(tester, 6);
+    if (!const bool.fromEnvironment('JOURNEY_SCREENSHOTS', defaultValue: true)) return;
     await IntegrationTestWidgetsFlutterBinding.instance.convertFlutterSurfaceToImage();
     await tester.pump();
     await IntegrationTestWidgetsFlutterBinding.instance.takeScreenshot(name);

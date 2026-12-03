@@ -1,0 +1,78 @@
+{{- /*
+Autoscaling on CPU for every stateless part, and on queue length for the
+workers (audit G-66). The queue metric is the API's tastylife_queue_waiting,
+served to the autoscaler as an External metric by prometheus-adapter.
+*/ -}}
+{{- $full := include "tastylife.fullname" . -}}
+{{- $targets := list
+  (dict "component" "api" "a" .Values.api.autoscaling "pdb" .Values.api.pdb)
+  (dict "component" "reverb" "a" .Values.reverb.autoscaling "pdb" .Values.reverb.pdb)
+  (dict "component" "push-notifications" "a" .Values.pushNotifications.autoscaling "pdb" .Values.pushNotifications.pdb)
+-}}
+{{- range $portal, $p := .Values.portals }}
+{{- $targets = append $targets (dict "component" $portal "a" $p.autoscaling "pdb" $p.pdb) }}
+{{- end }}
+{{- range $worker, $w := .Values.workers }}
+{{- $targets = append $targets (dict "component" $worker "a" $w.autoscaling "pdb" $w.pdb) }}
+{{- end }}
+{{- range $targets }}
+{{- if .a.enabled }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $full }}-{{ .component }}
+  labels:
+    {{- include "tastylife.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ .component }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ $full }}-{{ .component }}
+  minReplicas: {{ .a.minReplicas }}
+  maxReplicas: {{ .a.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ .a.targetCPUUtilizationPercentage }}
+    {{- if and .a.queueMetric .a.queueMetric.enabled }}
+    - type: External
+      external:
+        metric:
+          name: {{ .a.queueMetric.name }}
+          selector:
+            matchLabels:
+              queue: {{ .a.queueMetric.queue }}
+        target:
+          type: AverageValue
+          averageValue: {{ .a.queueMetric.averageValue | quote }}
+    {{- end }}
+  behavior:
+    scaleDown:
+      # Calm down slowly: a lunch rush comes in waves.
+      stabilizationWindowSeconds: 300
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 60
+{{- end }}
+{{- if gt (int .pdb.minAvailable) 0 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $full }}-{{ .component }}
+  labels:
+    {{- include "tastylife.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ .component }}
+spec:
+  minAvailable: {{ .pdb.minAvailable }}
+  selector:
+    matchLabels:
+      {{- include "tastylife.selector" (dict "root" $ "component" .component) | nindent 6 }}
+{{- end }}
+{{- end }}

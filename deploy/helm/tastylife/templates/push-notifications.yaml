@@ -1,0 +1,93 @@
+# The Push Notification Service (apps/push-notifications): reads Kafka and
+# sends through Firebase and Huawei Push Kit. It holds the provider keys; the
+# API holds none.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "tastylife.fullname" . }}-push-notifications
+  labels:
+    {{- include "tastylife.labels" . | nindent 4 }}
+    app.kubernetes.io/component: push-notifications
+spec:
+  {{- if not .Values.pushNotifications.autoscaling.enabled }}
+  replicas: {{ .Values.pushNotifications.replicas }}
+  {{- end }}
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      {{- include "tastylife.selector" (dict "root" . "component" "push-notifications") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "tastylife.selector" (dict "root" . "component" "push-notifications") | nindent 8 }}
+    spec:
+      {{- include "tastylife.pullSecrets" . | nindent 6 }}
+      {{- include "tastylife.podSecurity" 1000 | nindent 6 }}
+      containers:
+        - name: push-notifications
+          image: {{ include "tastylife.image" (dict "root" . "name" "tastylife-push") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: KAFKA_BROKERS
+              value: {{ .Values.config.KAFKA_BROKERS | quote }}
+            - name: HEALTH_PORT
+              value: "8090"
+            {{- if .Values.secrets.firebase.existingSecret }}
+            - name: FCM_CREDENTIALS
+              value: /run/secrets/tastylife/firebase.json
+            {{- end }}
+            {{- range $key, $value := .Values.pushNotifications.env }}
+            - name: {{ $key }}
+              value: {{ $value | quote }}
+            {{- end }}
+            - name: HMS_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.existingSecret }}
+                  key: HMS_CLIENT_ID
+                  optional: true
+            - name: HMS_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secrets.existingSecret }}
+                  key: HMS_CLIENT_SECRET
+                  optional: true
+          ports:
+            - name: health
+              containerPort: 8090
+          {{- include "tastylife.containerSecurity" . | nindent 10 }}
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: health
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: health
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            failureThreshold: 4
+          {{- if .Values.secrets.firebase.existingSecret }}
+          volumeMounts:
+            - name: firebase
+              mountPath: /run/secrets/tastylife
+              readOnly: true
+          {{- end }}
+          resources:
+            {{- toYaml .Values.pushNotifications.resources | nindent 12 }}
+      {{- if .Values.secrets.firebase.existingSecret }}
+      volumes:
+        - name: firebase
+          secret:
+            secretName: {{ .Values.secrets.firebase.existingSecret }}
+            defaultMode: 0400
+            items:
+              - key: {{ .Values.secrets.firebase.key }}
+                path: firebase.json
+      {{- end }}

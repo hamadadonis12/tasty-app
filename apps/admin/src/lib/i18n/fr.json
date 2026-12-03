@@ -526,5 +526,8 @@
   "drivers.platform.ios": "iPhone",
   "drivers.platform.android": "Android",
   "drivers.platform.huawei": "Huawei",
-  "drivers.platform.web": "Web"
+  "drivers.platform.web": "Web",
+  "env.notLive": "serveur de test. Les commandes, les personnes et l’argent ici ne sont pas réels.",
+  "security.graceReminder": "Activez la connexion en deux étapes avant le {date}. Ensuite, la console ne s’ouvrira que pour l’activer.",
+  "security.turnOnNow": "L’activer maintenant"
 }

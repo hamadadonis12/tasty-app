@@ -12312,7 +12312,14 @@
                                                                         },
                                                                         "two_factor_required": {
                                                                             "type": "string",
-                                                                            "description": "True when this account may not use the admin console until it\nturns two-factor on, so the console can send them to set it up."
+                                                                            "description": "True when this account may not use the admin console until it\nturns two-factor on, so the console can send them to set it up.\nFalse during a grace period (audit G-69)."
+                                                                        },
+                                                                        "two_factor_grace_ends_at": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ],
+                                                                            "description": "While a grace period lasts: when it ends, for the console's\nreminder. Null otherwise."
                                                                         }
                                                                     },
                                                                     "required": [
@@ -12324,7 +12331,8 @@
                                                                         "role_label",
                                                                         "permissions",
                                                                         "two_factor_enabled",
-                                                                        "two_factor_required"
+                                                                        "two_factor_required",
+                                                                        "two_factor_grace_ends_at"
                                                                     ]
                                                                 },
                                                                 "token": {
@@ -12580,7 +12588,14 @@
                                                                         },
                                                                         "two_factor_required": {
                                                                             "type": "string",
-                                                                            "description": "True when this account may not use the admin console until it\nturns two-factor on, so the console can send them to set it up."
+                                                                            "description": "True when this account may not use the admin console until it\nturns two-factor on, so the console can send them to set it up.\nFalse during a grace period (audit G-69)."
+                                                                        },
+                                                                        "two_factor_grace_ends_at": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ],
+                                                                            "description": "While a grace period lasts: when it ends, for the console's\nreminder. Null otherwise."
                                                                         }
                                                                     },
                                                                     "required": [
@@ -12592,7 +12607,8 @@
                                                                         "role_label",
                                                                         "permissions",
                                                                         "two_factor_enabled",
-                                                                        "two_factor_required"
+                                                                        "two_factor_required",
+                                                                        "two_factor_grace_ends_at"
                                                                     ]
                                                                 },
                                                                 "token": {
@@ -12748,7 +12764,14 @@
                                                                         },
                                                                         "two_factor_required": {
                                                                             "type": "string",
-                                                                            "description": "True when this account may not use the admin console until it\nturns two-factor on, so the console can send them to set it up."
+                                                                            "description": "True when this account may not use the admin console until it\nturns two-factor on, so the console can send them to set it up.\nFalse during a grace period (audit G-69)."
+                                                                        },
+                                                                        "two_factor_grace_ends_at": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ],
+                                                                            "description": "While a grace period lasts: when it ends, for the console's\nreminder. Null otherwise."
                                                                         }
                                                                     },
                                                                     "required": [
@@ -12760,7 +12783,8 @@
                                                                         "role_label",
                                                                         "permissions",
                                                                         "two_factor_enabled",
-                                                                        "two_factor_required"
+                                                                        "two_factor_required",
+                                                                        "two_factor_grace_ends_at"
                                                                     ]
                                                                 }
                                                             },

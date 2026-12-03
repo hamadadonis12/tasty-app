@@ -1,0 +1,214 @@
+# TastyLife on Kubernetes (audit G-66). Every value here has a working
+# default except the ones marked REQUIRED. See docs/ops/kubernetes.md.
+
+image:
+  # The images CI publishes on a version tag (.github/workflows/images.yml).
+  registry: ghcr.io/hagsak
+  # REQUIRED in practice: the release to run, e.g. v1.4.0 or sha-<12 chars>.
+  tag: ""
+  pullPolicy: IfNotPresent
+  pullSecrets: []
+
+# Public host names. The portals call the API inside the cluster.
+hosts:
+  api: api.example.com
+  restaurant: restaurant.example.com
+  admin: admin.example.com
+
+ingress:
+  enabled: true
+  className: nginx
+  annotations: {}
+    # cert-manager.io/cluster-issuer: letsencrypt
+  tls: true
+  # Addresses allowed to open the admin console (audit NF-140), in the
+  # ingress controller's own annotation; empty means anyone.
+  adminAllowedSourceRanges: ""
+
+# Settings that are not secret; they become environment variables of every
+# API-based container. The keys match deploy/.env.example.
+config:
+  APP_ENV: production
+  APP_DEBUG: "false"
+  LOG_CHANNEL: stderr
+  LOG_LEVEL: info
+  DB_CONNECTION: pgsql
+  DB_HOST: postgres.example.internal
+  DB_PORT: "5432"
+  DB_DATABASE: tastylife
+  DB_USERNAME: tastylife_app
+  DB_TIMEZONE: UTC
+  REDIS_CLIENT: phpredis
+  REDIS_HOST: redis.example.internal
+  CACHE_STORE: redis
+  QUEUE_CONNECTION: redis
+  SESSION_DRIVER: redis
+  SESSION_SECURE_COOKIE: "true"
+  FILESYSTEM_DISK: s3
+  MENU_IMAGE_DISK: s3
+  H3_LIBRARY_PATH: /usr/local/lib/libh3.so
+  TRUSTED_PROXIES: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+  REALTIME_TRANSPORT: reverb
+  BROADCAST_CONNECTION: reverb
+  REVERB_APP_ID: tastylife
+  REVERB_SCALING_ENABLED: "true"
+  REVERB_PORT: "8085"
+  REVERB_SCHEME: http
+  KAFKA_BROKERS: kafka.example.internal:9092
+  DEMO_ENDPOINTS_ENABLED: "false"
+  SMS_DRIVER: africastalking
+  MAIL_MAILER: smtp
+  TWO_FACTOR_REQUIRED_FOR_ADMINS: "true"
+
+# Secrets are referenced, never written into these values: create the
+# Secret with kubectl, SOPS, External Secrets or Sealed Secrets (audit G-64).
+# It must hold at least APP_KEY, DB_PASSWORD, REDIS_PASSWORD,
+# REVERB_APP_KEY, REVERB_APP_SECRET, METRICS_TOKEN and, for migrations,
+# MIGRATE_DB_USERNAME and MIGRATE_DB_PASSWORD (the schema owner).
+secrets:
+  # REQUIRED: the name of an existing Secret in the release's namespace.
+  existingSecret: tastylife-secrets
+  # The Firebase service-account JSON for the push service, as a key in a
+  # Secret (mounted as a file, never an environment variable).
+  firebase:
+    existingSecret: ""
+    key: firebase.json
+
+podSecurity:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: false
+
+# The API: php-fpm and nginx in one pod (nginx reaches PHP on localhost).
+api:
+  replicas: 2
+  resources:
+    fpm:
+      requests: { cpu: 250m, memory: 256Mi }
+      limits: { cpu: "1", memory: 512Mi }
+    nginx:
+      requests: { cpu: 50m, memory: 32Mi }
+      limits: { cpu: 500m, memory: 128Mi }
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+  pdb:
+    minAvailable: 1
+
+reverb:
+  replicas: 2
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { cpu: "1", memory: 512Mi }
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 70
+  pdb:
+    minAvailable: 1
+
+# Queue workers. Besides CPU they scale on queue length: the API's
+# tastylife_queue_waiting metric, made available to the autoscaler by
+# prometheus-adapter (or KEDA) as an External metric (docs/ops/kubernetes.md).
+workers:
+  worker:
+    queues: [dispatch, sms, default]
+    healthQueues: [dispatch, sms]
+    replicas: 2
+    resources:
+      requests: { cpu: 100m, memory: 192Mi }
+      limits: { cpu: "1", memory: 512Mi }
+    autoscaling:
+      enabled: true
+      minReplicas: 2
+      maxReplicas: 8
+      targetCPUUtilizationPercentage: 75
+      queueMetric:
+        enabled: false
+        name: tastylife_queue_waiting
+        queue: dispatch
+        # Jobs waiting per worker before another is added.
+        averageValue: "20"
+    pdb:
+      minAvailable: 1
+  worker-notifications:
+    queues: [notifications, default]
+    healthQueues: [notifications]
+    replicas: 1
+    resources:
+      requests: { cpu: 100m, memory: 192Mi }
+      limits: { cpu: "1", memory: 512Mi }
+    autoscaling:
+      enabled: true
+      minReplicas: 1
+      maxReplicas: 6
+      targetCPUUtilizationPercentage: 75
+      queueMetric:
+        enabled: false
+        name: tastylife_queue_waiting
+        queue: notifications
+        averageValue: "100"
+    pdb:
+      minAvailable: 0
+
+# Exactly one scheduler, ever (it starts the every-minute jobs).
+scheduler:
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { cpu: 500m, memory: 384Mi }
+
+pushResults:
+  replicas: 1
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { cpu: 500m, memory: 256Mi }
+
+pushNotifications:
+  replicas: 2
+  resources:
+    requests: { cpu: 50m, memory: 96Mi }
+    limits: { cpu: 500m, memory: 256Mi }
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 70
+  pdb:
+    minAvailable: 1
+  env:
+    HMS_APP_ID: ""
+
+portals:
+  owner:
+    replicas: 2
+    resources:
+      requests: { cpu: 100m, memory: 128Mi }
+      limits: { cpu: "1", memory: 384Mi }
+    autoscaling:
+      enabled: true
+      minReplicas: 2
+      maxReplicas: 4
+      targetCPUUtilizationPercentage: 70
+    pdb:
+      minAvailable: 1
+  admin:
+    replicas: 1
+    resources:
+      requests: { cpu: 50m, memory: 128Mi }
+      limits: { cpu: 500m, memory: 384Mi }
+    autoscaling:
+      enabled: false
+      minReplicas: 1
+      maxReplicas: 2
+      targetCPUUtilizationPercentage: 70
+    pdb:
+      minAvailable: 0
+
+# Schema changes run once per release, before the new pods start, as the
+# schema owner (expand/contract rules: docs/ops/deploys.md).
+migrations:
+  enabled: true
+  backoffLimit: 0
+  activeDeadlineSeconds: 600

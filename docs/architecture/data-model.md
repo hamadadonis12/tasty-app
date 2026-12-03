@@ -430,7 +430,7 @@ See [docs/ops/data-retention.md](../ops/data-retention.md).
 | `public_id` | uuid |  |  |
 | `driver_id` | bigint |  |  |
 | `type` | character varying(255) |  |  |
-| `file_path` | character varying(255) |  |  |
+| `file_path` | text |  |  |
 | `status` | character varying(255) |  | `'pending'::character varying` |
 | `reviewed_by` | bigint | yes |  |
 | `reviewed_at` | timestamp(0) with time zone | yes |  |

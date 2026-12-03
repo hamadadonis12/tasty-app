@@ -280,5 +280,6 @@
   "reports.to": "Au",
   "reports.show": "Afficher",
   "reports.cancellations": "Pourquoi des commandes ont été annulées",
-  "reports.noCancellations": "Aucune commande annulée sur cette période."
+  "reports.noCancellations": "Aucune commande annulée sur cette période.",
+  "env.notLive": "serveur de test. Les commandes, les personnes et l’argent ici ne sont pas réels."
 }

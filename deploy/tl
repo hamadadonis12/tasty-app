@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+#
+# docker compose for this server's TastyLife stack, with the right files,
+# settings and profiles (audits G-62, G-64):
+#
+#   deploy/tl ps
+#   deploy/tl logs -f app worker
+#   deploy/tl exec postgres psql -U tastylife
+#   deploy/tl --staging ps           (same as TASTYLIFE_ENV=staging deploy/tl ps)
+set -euo pipefail
+
+if [ "${1:-}" = "--staging" ]; then
+    export TASTYLIFE_ENV=staging
+    shift
+fi
+
+# shellcheck source=deploy/lib.sh
+source "$(dirname "$0")/lib.sh"
+tl_compose_init
+
+# The images of the release that is live, unless told otherwise.
+IMAGE_TAG="${IMAGE_TAG:-$(tl_current_release)}"
+export IMAGE_TAG="${IMAGE_TAG:-prod}"
+
+"${TL_COMPOSE[@]}" "$@"
