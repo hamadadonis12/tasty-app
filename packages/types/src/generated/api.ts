@@ -5469,7 +5469,7 @@ export interface operations {
                             id: string;
                             reason: string;
                             /** @enum {string} */
-                            customer_message: "Your driver waited at your address but could not reach you." | "Your driver could not find your address." | "The order was refused at the door." | "Your driver could not safely reach your address." | "Your driver could not hand over your order.";
+                            customer_message: "Votre livreur a attendu à votre adresse mais n'a pas pu vous joindre." | "Votre livreur n'a pas trouvé votre adresse." | "La commande a été refusée à la porte." | "Votre livreur n'a pas pu atteindre votre adresse en sécurité." | "Votre livreur n'a pas pu vous remettre votre commande.";
                             note: string | null;
                             has_photo: boolean;
                             lat: number | null;
@@ -5486,7 +5486,7 @@ export interface operations {
                                 id: string;
                                 reference: string;
                                 status: string;
-                                restaurant: string;
+                                restaurant: string | null;
                                 customer_name: unknown;
                                 customer_phone: unknown;
                                 total_centimes: number;
@@ -6980,7 +6980,7 @@ export interface operations {
                             reason: string;
                             food_instruction: string;
                             /** @enum {string} */
-                            message: "Thank you. You do not need to return the food. You are free for the next order." | "Thank you. Take the food back to the restaurant. You are free for the next order.";
+                            message: "Merci. Vous n'avez pas à rapporter la nourriture. Vous êtes libre pour la prochaine commande." | "Merci. Rapportez la nourriture au restaurant. Vous êtes libre pour la prochaine commande.";
                         };
                         meta: unknown[];
                     } | {
@@ -11900,7 +11900,7 @@ export interface operations {
                                 id: string;
                                 reason: string;
                                 /** @enum {string} */
-                                customer_message: "Your driver waited at your address but could not reach you." | "Your driver could not find your address." | "The order was refused at the door." | "Your driver could not safely reach your address." | "Your driver could not hand over your order.";
+                                customer_message: "Votre livreur a attendu à votre adresse mais n'a pas pu vous joindre." | "Votre livreur n'a pas trouvé votre adresse." | "La commande a été refusée à la porte." | "Votre livreur n'a pas pu atteindre votre adresse en sécurité." | "Votre livreur n'a pas pu vous remettre votre commande.";
                                 note: string | null;
                                 has_photo: boolean;
                                 lat: number | null;
@@ -11917,7 +11917,7 @@ export interface operations {
                                     id: string;
                                     reference: string;
                                     status: string;
-                                    restaurant: string;
+                                    restaurant: string | null;
                                     customer_name: unknown;
                                     customer_phone: unknown;
                                     total_centimes: number;
@@ -11940,7 +11940,7 @@ export interface operations {
                             cash_collected_at: string | null;
                             cancellation_reason: unknown;
                             cancellation_code: unknown;
-                            cancellation_message: null | string | ("Le restaurant n’a plus un des articles de votre commande." | "Le restaurant a dû fermer." | "Le restaurant est trop occupé pour préparer votre commande." | "Annulée à votre demande." | "Le restaurant n’a pas pu préparer votre commande." | "Vous avez annulé cette commande." | "Le restaurant n’a pas accepté votre commande à temps." | "Aucun livreur n’était disponible pour livrer votre commande." | "TastyLife a annulé cette commande." | "Your driver could not hand this order over, so it was not delivered.");
+                            cancellation_message: null | string | ("Le restaurant n’a plus un des articles de votre commande." | "Le restaurant a dû fermer." | "Le restaurant est trop occupé pour préparer votre commande." | "Annulée à votre demande." | "Le restaurant n’a pas pu préparer votre commande." | "Vous avez annulé cette commande." | "Le restaurant n’a pas accepté votre commande à temps." | "Aucun livreur n’était disponible pour livrer votre commande." | "TastyLife a annulé cette commande." | "Votre livreur n'a pas pu vous remettre cette commande ; elle n'a donc pas été livrée.");
                             items: {
                                 name: string;
                                 quantity: string;
@@ -13572,7 +13572,7 @@ export interface operations {
                         data: string | {
                             received: boolean;
                             /** @constant */
-                            message: "Thank you. Our team will review your application and contact you by email.";
+                            message: "Merci. Notre équipe va étudier votre demande et vous contactera par e-mail.";
                         };
                         meta: unknown[];
                     } | {

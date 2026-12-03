@@ -6151,11 +6151,11 @@
                                                                 "customer_message": {
                                                                     "type": "string",
                                                                     "enum": [
-                                                                        "Your driver waited at your address but could not reach you.",
-                                                                        "Your driver could not find your address.",
-                                                                        "The order was refused at the door.",
-                                                                        "Your driver could not safely reach your address.",
-                                                                        "Your driver could not hand over your order."
+                                                                        "Votre livreur a attendu \u00e0 votre adresse mais n'a pas pu vous joindre.",
+                                                                        "Votre livreur n'a pas trouv\u00e9 votre adresse.",
+                                                                        "La commande a \u00e9t\u00e9 refus\u00e9e \u00e0 la porte.",
+                                                                        "Votre livreur n'a pas pu atteindre votre adresse en s\u00e9curit\u00e9.",
+                                                                        "Votre livreur n'a pas pu vous remettre votre commande."
                                                                     ]
                                                                 },
                                                                 "note": {
@@ -6221,7 +6221,10 @@
                                                                             "type": "string"
                                                                         },
                                                                         "restaurant": {
-                                                                            "type": "string"
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
                                                                         },
                                                                         "customer_name": {},
                                                                         "customer_phone": {},
@@ -10103,8 +10106,8 @@
                                                                 "message": {
                                                                     "type": "string",
                                                                     "enum": [
-                                                                        "Thank you. You do not need to return the food. You are free for the next order.",
-                                                                        "Thank you. Take the food back to the restaurant. You are free for the next order."
+                                                                        "Merci. Vous n'avez pas \u00e0 rapporter la nourriture. Vous \u00eates libre pour la prochaine commande.",
+                                                                        "Merci. Rapportez la nourriture au restaurant. Vous \u00eates libre pour la prochaine commande."
                                                                     ]
                                                                 }
                                                             },
@@ -21678,11 +21681,11 @@
                                                                             "customer_message": {
                                                                                 "type": "string",
                                                                                 "enum": [
-                                                                                    "Your driver waited at your address but could not reach you.",
-                                                                                    "Your driver could not find your address.",
-                                                                                    "The order was refused at the door.",
-                                                                                    "Your driver could not safely reach your address.",
-                                                                                    "Your driver could not hand over your order."
+                                                                                    "Votre livreur a attendu \u00e0 votre adresse mais n'a pas pu vous joindre.",
+                                                                                    "Votre livreur n'a pas trouv\u00e9 votre adresse.",
+                                                                                    "La commande a \u00e9t\u00e9 refus\u00e9e \u00e0 la porte.",
+                                                                                    "Votre livreur n'a pas pu atteindre votre adresse en s\u00e9curit\u00e9.",
+                                                                                    "Votre livreur n'a pas pu vous remettre votre commande."
                                                                                 ]
                                                                             },
                                                                             "note": {
@@ -21748,7 +21751,10 @@
                                                                                         "type": "string"
                                                                                     },
                                                                                     "restaurant": {
-                                                                                        "type": "string"
+                                                                                        "type": [
+                                                                                            "string",
+                                                                                            "null"
+                                                                                        ]
                                                                                     },
                                                                                     "customer_name": {},
                                                                                     "customer_phone": {},
@@ -21868,7 +21874,7 @@
                                                                                 "Le restaurant n\u2019a pas accept\u00e9 votre commande \u00e0 temps.",
                                                                                 "Aucun livreur n\u2019\u00e9tait disponible pour livrer votre commande.",
                                                                                 "TastyLife a annul\u00e9 cette commande.",
-                                                                                "Your driver could not hand this order over, so it was not delivered."
+                                                                                "Votre livreur n'a pas pu vous remettre cette commande ; elle n'a donc pas \u00e9t\u00e9 livr\u00e9e."
                                                                             ]
                                                                         }
                                                                     ]
@@ -25771,7 +25777,7 @@
                                                                 },
                                                                 "message": {
                                                                     "type": "string",
-                                                                    "const": "Thank you. Our team will review your application and contact you by email."
+                                                                    "const": "Merci. Notre \u00e9quipe va \u00e9tudier votre demande et vous contactera par e-mail."
                                                                 }
                                                             },
                                                             "required": [

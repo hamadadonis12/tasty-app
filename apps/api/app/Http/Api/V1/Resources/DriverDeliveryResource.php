@@ -147,8 +147,8 @@ final class DriverDeliveryResource
     private static function failureWindow(Delivery $delivery): array
     {
         $stage = $delivery->getAttribute('stage');
-        $canReport = $stage instanceof DeliveryStage
-            && in_array($stage->value, ['pickedUp', 'toCustomer', 'arrived', 'handover'], true);
+        $canReport = (bool) ($stage instanceof DeliveryStage
+            && in_array($stage->value, ['pickedUp', 'toCustomer', 'arrived', 'handover'], true));
         $arrivedAt = $canReport
             ? DeliveryEvent::query()->where('delivery_id', $delivery->id)->where('to_stage', 'arrived')->max('occurred_at')
             : null;
