@@ -12,7 +12,6 @@ use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Jobs\DispatchReadyOrder;
 use App\Models\Customer;
-use App\Models\DeviceToken;
 use App\Models\Driver;
 use App\Models\HandoverAttempt;
 use App\Models\Order;
@@ -257,17 +256,18 @@ final class RiskRules
             return false;
         }
 
-        $installs = DeviceToken::query()
+        // From the history of sign-ins per install: device_tokens holds only
+        // the latest account on each phone.
+        $installs = DB::table('device_accounts')
             ->where('user_id', $customer->user_id)
             ->where('app', 'customer')
-            ->whereNotNull('install_id')
             ->pluck('install_id')
             ->unique();
 
         $raised = false;
 
         foreach ($installs as $install) {
-            $accounts = DeviceToken::query()
+            $accounts = DB::table('device_accounts')
                 ->where('app', 'customer')
                 ->where('install_id', $install)
                 ->distinct()

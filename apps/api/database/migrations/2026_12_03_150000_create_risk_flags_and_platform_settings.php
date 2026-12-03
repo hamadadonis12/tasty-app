@@ -64,6 +64,23 @@ return new class extends Migration
         DB::statement("create unique index one_open_risk_flag on risk_flags (rule, subject_type, subject_key) where status = 'open'");
         DB::statement("alter table risk_flags add constraint risk_flags_status_known check (status in ('open', 'cleared', 'confirmed'))");
 
+        /*
+         * Which accounts have signed in on which app install. device_tokens
+         * keeps one row per install and hands it to whoever signed in last,
+         * so it cannot say "five accounts used this phone"; this can.
+         */
+        Schema::create('device_accounts', function (Blueprint $table): void {
+            $table->id();
+            $table->string('app', 16);
+            $table->string('install_id', 64);
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->timestampTz('first_seen_at');
+            $table->timestampTz('last_seen_at');
+
+            $table->unique(['app', 'install_id', 'user_id']);
+            $table->index('user_id');
+        });
+
         Schema::table('orders', function (Blueprint $table): void {
             // Waiting for an administrator before dispatch.
             $table->timestampTz('risk_hold_at')->nullable();
@@ -85,6 +102,7 @@ return new class extends Migration
             $table->dropConstrainedForeignId('risk_released_by');
             $table->dropColumn(['risk_hold_at', 'risk_released_at']);
         });
+        Schema::dropIfExists('device_accounts');
         Schema::dropIfExists('risk_flags');
         Schema::dropIfExists('platform_settings');
     }
