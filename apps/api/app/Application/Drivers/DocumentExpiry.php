@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Application\Drivers;
 
+use App\Application\Realtime\EventBus;
 use App\Application\Audit\AuditLogger;
-use App\Application\Notifications\PushNotifier;
 use App\Models\DispatchOffer;
 use App\Models\Driver;
 use App\Models\DriverDocument;
@@ -38,7 +38,7 @@ final class DocumentExpiry
     public const STEPS = ['days_30' => 30, 'days_7' => 7, 'days_1' => 1];
 
     public function __construct(
-        private readonly PushNotifier $push,
+        private readonly EventBus $events,
         private readonly AuditLogger $audit,
     ) {}
 
@@ -234,18 +234,18 @@ final class DocumentExpiry
     {
         $body = match ($document->type) {
             'licence' => $daysLeft <= 1
-                ? PushNotifier::translatable('Your driving licence expires tomorrow. Upload the renewed one in the app to keep receiving orders.')
-                : PushNotifier::translatable('Your driving licence expires in :days days. Upload the renewed one in the app to keep receiving orders.'),
+                ? EventBus::translatable('Your driving licence expires tomorrow. Upload the renewed one in the app to keep receiving orders.')
+                : EventBus::translatable('Your driving licence expires in :days days. Upload the renewed one in the app to keep receiving orders.'),
             'insurance' => $daysLeft <= 1
-                ? PushNotifier::translatable('Your insurance expires tomorrow. Upload the renewed certificate in the app to keep receiving orders.')
-                : PushNotifier::translatable('Your insurance expires in :days days. Upload the renewed certificate in the app to keep receiving orders.'),
+                ? EventBus::translatable('Your insurance expires tomorrow. Upload the renewed certificate in the app to keep receiving orders.')
+                : EventBus::translatable('Your insurance expires in :days days. Upload the renewed certificate in the app to keep receiving orders.'),
             default => $daysLeft <= 1
-                ? PushNotifier::translatable('One of your documents expires tomorrow. Upload the renewed one in the app.')
-                : PushNotifier::translatable('One of your documents expires in :days days. Upload the renewed one in the app.'),
+                ? EventBus::translatable('One of your documents expires tomorrow. Upload the renewed one in the app.')
+                : EventBus::translatable('One of your documents expires in :days days. Upload the renewed one in the app.'),
         };
 
-        $this->push->notify((int) $driver->user_id, 'driver', [
-            PushNotifier::translatable('A document expires soon'),
+        $this->events->notify((int) $driver->user_id, 'driver', [
+            EventBus::translatable('A document expires soon'),
             $body,
         ], [
             'days' => (string) $daysLeft,
@@ -255,13 +255,13 @@ final class DocumentExpiry
     private function notifyExpired(Driver $driver, DriverDocument $document): void
     {
         $body = match ($document->type) {
-            'licence' => PushNotifier::translatable('Your driving licence has expired. You will not receive orders until the renewed one is approved.'),
-            'insurance' => PushNotifier::translatable('Your insurance has expired. You will not receive orders until the renewed certificate is approved.'),
-            default => PushNotifier::translatable('One of your documents has expired. Upload the renewed one in the app.'),
+            'licence' => EventBus::translatable('Your driving licence has expired. You will not receive orders until the renewed one is approved.'),
+            'insurance' => EventBus::translatable('Your insurance has expired. You will not receive orders until the renewed certificate is approved.'),
+            default => EventBus::translatable('One of your documents has expired. Upload the renewed one in the app.'),
         };
 
-        $this->push->notify((int) $driver->user_id, 'driver', [
-            PushNotifier::translatable('A document has expired'),
+        $this->events->notify((int) $driver->user_id, 'driver', [
+            EventBus::translatable('A document has expired'),
             $body,
         ], [], ['type' => 'driver.document_expired', 'document_type' => $document->type]);
     }

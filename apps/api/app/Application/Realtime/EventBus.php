@@ -54,6 +54,31 @@ final class EventBus
     ) {}
 
     /**
+     * A message for one person: in their inbox and as a push (audit G-121,
+     * G-131).
+     *
+     * Modules send notifications through here, the platform's feed, rather
+     * than calling the notifications module themselves (service boundaries).
+     * $message is [title, body] as translation keys marked with
+     * translatable(); they are translated into the person's language when
+     * sent.
+     *
+     * @param  array{0: string, 1: string}  $message
+     * @param  array<string, string>  $replace
+     * @param  array<string, string>  $data  must include 'type'
+     */
+    public function notify(int $userId, string $app, array $message, array $replace = [], array $data = [], bool $inbox = true): void
+    {
+        $this->push->notify($userId, $app, $message, $replace, $data, $inbox);
+    }
+
+    /** Marks a notification text for translation (lang/fr.json); returns it unchanged. */
+    public static function translatable(string $key): string
+    {
+        return $key;
+    }
+
+    /**
      * @param  array<int, array{0: string, 1: int}>  $audiences  [type, id] pairs
      */
     public function publish(string $type, array $payload, array $audiences): void

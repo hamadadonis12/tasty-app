@@ -41,12 +41,28 @@ final class ModuleBoundariesTest extends TestCase
         'Devices' => 'Notifications',
         'Notifications' => 'Notifications',
         'Reporting' => 'Reporting',
+        // Growth (referrals, loyalty tiers, discount codes) is customer
+        // marketing on top of the loyalty ledger (audit G-127).
+        'Growth' => 'Customers',
+        'Ratings' => 'Catalogue',
+        'Settlements' => 'Payments',
+        'Support' => 'Support',
+        'Disputes' => 'Support',
+        // Delivery fees, minimum orders and tax: how an order is priced (G-115).
+        'Pricing' => 'Ordering',
+        // Fraud and risk flags, consulted before dispatch (G-118).
+        'Risk' => 'Risk',
         // The platform every module may use.
         'Audit' => 'Platform',
         'Events' => 'Platform',
         'Realtime' => 'Platform',
         'Features' => 'Platform',
         'Monitoring' => 'Platform',
+        // Reference data and money arithmetic every module reads (G-117, NF-050).
+        'Cities' => 'Platform',
+        'Money' => 'Platform',
+        // Settings an administrator changes at runtime (G-118 thresholds).
+        'Settings' => 'Platform',
     ];
 
     /** Files whose namespace is not (yet) their module's. */
@@ -55,19 +71,25 @@ final class ModuleBoundariesTest extends TestCase
         'Customers/CartValidator.php' => 'Ordering',
         'Customers/CatalogueCache.php' => 'Catalogue',
         'Customers/ServiceabilityService.php' => 'Catalogue',
+        // The locked checkout quote (G-119) is part of placing an order.
+        'Customers/QuoteBook.php' => 'Ordering',
     ];
 
     /** Module => the modules it may call directly. */
     private const ALLOWED = [
         'Identity' => [],
-        'Catalogue' => [],
+        // Approving a restaurant application invites its owner (G-120).
+        'Catalogue' => ['Identity'],
         'Customers' => ['Identity'],
-        'Ordering' => ['Customers', 'Catalogue'],
+        'Ordering' => ['Customers', 'Catalogue', 'Risk'],
         'Payments' => ['Ordering'],
-        'Fulfilment' => ['Drivers', 'Catalogue'],
+        'Fulfilment' => ['Drivers', 'Catalogue', 'Risk'],
         'Drivers' => ['Identity'],
         'Notifications' => [],
-        'Reporting' => ['Identity', 'Customers', 'Catalogue', 'Ordering', 'Payments', 'Fulfilment', 'Drivers', 'Notifications'],
+        'Support' => [],
+        // Asked by placement, handover and cancellation; calls no module.
+        'Risk' => [],
+        'Reporting' => ['Identity', 'Customers', 'Catalogue', 'Ordering', 'Payments', 'Fulfilment', 'Drivers', 'Notifications', 'Support', 'Risk'],
         'Platform' => [],
     ];
 
@@ -82,8 +104,11 @@ final class ModuleBoundariesTest extends TestCase
         'Deliveries/DeliveryStateMachine.php => App\Application\Orders\OrderStateMachine',
         'Dispatch/OfferAcceptance.php => App\Application\Orders\OrderStateMachine',
         'Dispatch/OfferSweeper.php => App\Application\Orders\OrderStateMachine',
-        // Fulfilment -> Customers: loyalty points on delivery.
+        // ...and a failed delivery cancels its order (G-131).
+        'Deliveries/FailedDeliveries.php => App\Application\Orders\OrderStateMachine',
+        // Fulfilment -> Customers: loyalty points and the referral reward on delivery.
         'Deliveries/DeliveryStateMachine.php => App\Application\Customers\LoyaltyLedger',
+        'Deliveries/DeliveryStateMachine.php => App\Application\Growth\Referrals',
         // Drivers -> Fulfilment: a suspended driver's delivery is reassigned.
         'Drivers/KycService.php => App\Application\Deliveries\DeliveryStateMachine',
         // Drivers -> Customers: driver sign-up uses the customers' code sender.

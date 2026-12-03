@@ -165,7 +165,7 @@ parameters:
 		-
 			message: '#^Cannot access property \$value on string\.$#'
 			identifier: property.nonObject
-			count: 8
+			count: 4
 			path: app/Application/Deliveries/DeliveryStateMachine.php
 
 		-
@@ -176,12 +176,6 @@ parameters:
 
 		-
 			message: '#^Cannot call method canTransitionTo\(\) on string\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: app/Application/Deliveries/DeliveryStateMachine.php
-
-		-
-			message: '#^Cannot call method isTerminal\(\) on string\.$#'
 			identifier: method.nonObject
 			count: 1
 			path: app/Application/Deliveries/DeliveryStateMachine.php
@@ -201,7 +195,7 @@ parameters:
 		-
 			message: '#^Parameter \#2 \$from of method App\\Application\\Deliveries\\DeliveryStateMachine\:\:record\(\) expects App\\Domain\\Deliveries\\DeliveryStage, string given\.$#'
 			identifier: argument.type
-			count: 2
+			count: 1
 			path: app/Application/Deliveries/DeliveryStateMachine.php
 
 		-
@@ -415,16 +409,10 @@ parameters:
 			path: app/Application/Drivers/DriverDocuments.php
 
 		-
-			message: '#^Cannot access property \$value on string\.$#'
-			identifier: property.nonObject
+			message: '#^Unreachable statement \- code above always terminates\.$#'
+			identifier: deadCode.unreachable
 			count: 1
-			path: app/Application/Events/DomainEvents.php
-
-		-
-			message: '#^Using nullsafe property access "\?\-\>value" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
-			identifier: nullsafe.neverNull
-			count: 1
-			path: app/Application/Events/DomainEvents.php
+			path: app/Application/Drivers/DriverDocuments.php
 
 		-
 			message: '#^Call to function in_array\(\) with arguments string, array\{App\\Domain\\Deliveries\\DeliveryStage\:\:Arrived, App\\Domain\\Deliveries\\DeliveryStage\:\:Handover\} and true will always evaluate to false\.$#'
@@ -503,12 +491,6 @@ parameters:
 			identifier: property.notFound
 			count: 1
 			path: app/Application/Notifications/PushNotifier.php
-
-		-
-			message: '#^Cannot access property \$value on string\.$#'
-			identifier: property.nonObject
-			count: 3
-			path: app/Application/Orders/OrderStateMachine.php
 
 		-
 			message: '#^Property App\\Models\\Order\:\:\$accepted_at \(string\|null\) does not accept Illuminate\\Support\\Carbon\.$#'
@@ -1041,7 +1023,7 @@ parameters:
 		-
 			message: '#^Cannot access property \$value on string\.$#'
 			identifier: property.nonObject
-			count: 1
+			count: 2
 			path: app/Http/Api/V1/Admin/RestaurantController.php
 
 		-
@@ -2045,66 +2027,6 @@ parameters:
 			identifier: notIdentical.alwaysTrue
 			count: 1
 			path: app/Http/Api/V1/System/HealthController.php
-
-		-
-			message: '#^Access to an undefined property FFI\\CData\:\:\$cdata\.$#'
-			identifier: property.notFound
-			count: 2
-			path: app/Infrastructure/Kafka/Librdkafka.php
-
-		-
-			message: '#^Call to an undefined method FFI\:\:rd_kafka_error_code\(\)\.$#'
-			identifier: method.notFound
-			count: 1
-			path: app/Infrastructure/Kafka/Librdkafka.php
-
-		-
-			message: '#^Call to an undefined method FFI\:\:rd_kafka_error_destroy\(\)\.$#'
-			identifier: method.notFound
-			count: 1
-			path: app/Infrastructure/Kafka/Librdkafka.php
-
-		-
-			message: '#^Call to an undefined method FFI\:\:rd_kafka_error_string\(\)\.$#'
-			identifier: method.notFound
-			count: 1
-			path: app/Infrastructure/Kafka/Librdkafka.php
-
-		-
-			message: '#^Call to an undefined method FFI\:\:rd_kafka_header_get_all\(\)\.$#'
-			identifier: method.notFound
-			count: 1
-			path: app/Infrastructure/Kafka/Librdkafka.php
-
-		-
-			message: '#^Call to an undefined method FFI\:\:rd_kafka_message_headers\(\)\.$#'
-			identifier: method.notFound
-			count: 1
-			path: app/Infrastructure/Kafka/Librdkafka.php
-
-		-
-			message: '#^Call to an undefined method FFI\:\:rd_kafka_produceva\(\)\.$#'
-			identifier: method.notFound
-			count: 1
-			path: app/Infrastructure/Kafka/Librdkafka.php
-
-		-
-			message: '#^Constant App\\Infrastructure\\Kafka\\Librdkafka\:\:VTYPE_END is unused\.$#'
-			identifier: classConstant.unused
-			count: 1
-			path: app/Infrastructure/Kafka/Librdkafka.php
-
-		-
-			message: '#^PHPDoc tag @var with type object\{_private\: FFI\\CData\|null\} is not subtype of native type FFI\\CData\.$#'
-			identifier: varTag.nativeType
-			count: 1
-			path: app/Infrastructure/Kafka/Librdkafka.php
-
-		-
-			message: '#^Property object\{vtype\: int, u\: object\}\:\:\$vtype is not writable\.$#'
-			identifier: assign.propertyReadOnly
-			count: 1
-			path: app/Infrastructure/Kafka/Librdkafka.php
 
 		-
 			message: '#^Cannot call method isTerminal\(\) on string\.$#'

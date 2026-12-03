@@ -6,7 +6,6 @@ namespace App\Application\Deliveries;
 
 use App\Application\Audit\AuditLogger;
 use App\Application\Earnings\EarningsLedger;
-use App\Application\Notifications\PushNotifier;
 use App\Application\Orders\OrderStateMachine;
 use App\Application\Realtime\EventBus;
 use App\Domain\Deliveries\DeliveryStage;
@@ -58,7 +57,6 @@ final class FailedDeliveries
     public function __construct(
         private readonly AuditLogger $audit,
         private readonly EventBus $events,
-        private readonly PushNotifier $push,
         private readonly OrderStateMachine $orders,
         private readonly EarningsLedger $earnings,
     ) {}
@@ -312,9 +310,9 @@ final class FailedDeliveries
             return;
         }
 
-        $this->push->notify((int) $userId, 'customer', [
-            PushNotifier::translatable('We could not deliver your order'),
-            PushNotifier::translatable('Order :reference could not be handed over. TastyLife support will contact you about what happens next.'),
+        $this->events->notify((int) $userId, 'customer', [
+            EventBus::translatable('We could not deliver your order'),
+            EventBus::translatable('Order :reference could not be handed over. TastyLife support will contact you about what happens next.'),
         ], [
             'reference' => (string) $order->reference,
         ], ['type' => 'order.delivery_failed', 'order_id' => (string) $order->public_id, 'reason' => $reason]);

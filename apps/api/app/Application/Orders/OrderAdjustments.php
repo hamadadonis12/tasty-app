@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Application\Orders;
 
 use App\Application\Audit\AuditLogger;
-use App\Application\Notifications\PushNotifier;
 use App\Application\Pricing\DeliveryPricing;
 use App\Application\Realtime\EventBus;
 use App\Domain\Orders\OrderStatus;
@@ -37,7 +36,6 @@ final class OrderAdjustments
     public function __construct(
         private readonly AuditLogger $audit,
         private readonly EventBus $events,
-        private readonly PushNotifier $push,
     ) {}
 
     public function takeOff(Order $order, string $orderItemId, int $quantity, string $reason, ?string $note, User $actor): OrderAdjustment
@@ -168,11 +166,11 @@ final class OrderAdjustments
             return;
         }
 
-        $this->push->notify((int) $userId, 'customer', [
-            PushNotifier::translatable('Your order was changed'),
+        $this->events->notify((int) $userId, 'customer', [
+            EventBus::translatable('Your order was changed'),
             $paidOnline
-                ? PushNotifier::translatable(':restaurant ran out of :item (x:quantity) and took it off order :reference. :amount will be refunded.')
-                : PushNotifier::translatable(':restaurant ran out of :item (x:quantity) and took it off order :reference. You pay :amount less.'),
+                ? EventBus::translatable(':restaurant ran out of :item (x:quantity) and took it off order :reference. :amount will be refunded.')
+                : EventBus::translatable(':restaurant ran out of :item (x:quantity) and took it off order :reference. You pay :amount less.'),
         ], [
             'restaurant' => (string) $order->getRelationValue('branch')?->getRelationValue('restaurant')?->getAttribute('name'),
             'item' => $item,

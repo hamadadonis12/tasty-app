@@ -98,7 +98,7 @@ final class DomainEvents
         $this->record('delivery.created', 'delivery', (string) $delivery->public_id, $orderId, [
             'delivery_id' => (string) $delivery->public_id,
             'order_id' => $orderId,
-            'stage' => $delivery->stage->value,
+            'stage' => $delivery->getAttribute('stage') instanceof \BackedEnum ? (string) $delivery->getAttribute('stage')->value : (string) $delivery->getAttribute('stage'),
             'payout_centimes' => (int) $delivery->payout_centimes,
         ]);
     }
@@ -151,7 +151,7 @@ final class DomainEvents
             'from' => $from,
             'to' => $to,
             'provider' => (string) $payment->getAttribute('provider'),
-            'method' => (string) ($payment->getAttribute('method')?->value ?? $payment->getAttribute('method')),
+            'method' => $payment->getAttribute('method') instanceof \BackedEnum ? (string) $payment->getAttribute('method')->value : (string) $payment->getAttribute('method'),
             'amount_centimes' => (int) $payment->getAttribute('amount_centimes'),
             'currency' => (string) $payment->getAttribute('currency'),
         ]);
