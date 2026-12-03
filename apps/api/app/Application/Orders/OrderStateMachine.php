@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Application\Orders;
 
-use App\Application\Customers\CatalogueCache;
 use App\Application\Customers\LoyaltyLedger;
 use App\Application\Events\DomainEvents;
+use App\Application\Menus\BranchStock;
 use App\Application\Payments\PaymentService;
 use App\Application\Realtime\EventBus;
 use App\Domain\Deliveries\DeliveryStage;
@@ -91,6 +91,7 @@ final class OrderStateMachine
                 'to_status' => $to->value,
                 'actor_type' => $actor === null ? 'system' : 'user',
                 'actor_id' => $actor?->id,
+                'actor_user_id' => $actor?->id,
                 'reason' => $reason,
                 'occurred_at' => now(),
             ]);
@@ -152,6 +153,7 @@ final class OrderStateMachine
                 'to_stage' => DeliveryStage::Cancelled->value,
                 'actor_type' => $actor === null ? 'system' : 'user',
                 'actor_id' => $actor?->id,
+                'actor_user_id' => $actor?->id,
                 'reason' => 'Order cancelled'.($reason ? ': '.$reason : ''),
                 'occurred_at' => now(),
             ]);
@@ -225,24 +227,8 @@ final class OrderStateMachine
             ->selectRaw('menu_item_id, sum(quantity) as quantity')
             ->pluck('quantity', 'menu_item_id');
 
-        $returned = 0;
-
-        foreach ($quantities as $menuItemId => $quantity) {
-            $returned += DB::table('branch_menu_items')
-                ->where('branch_id', $order->branch_id)
-                ->where('menu_item_id', $menuItemId)
-                ->whereNotNull('stock_count')
-                ->update([
-                    'stock_count' => DB::raw('stock_count + '.(int) $quantity),
-                    'updated_at' => now(),
-                ]);
-        }
-
-        // A sold-out item may be orderable again; guests' cached menus must
-        // see that. After the commit, so a rolled-back cancel changes nothing.
-        if ($returned > 0) {
-            DB::afterCommit(fn () => app(CatalogueCache::class)->bump());
-        }
+        // The menu module puts it back (audit NF-055).
+        app(BranchStock::class)->giveBack((int) $order->branch_id, array_map('intval', $quantities->all()));
     }
 
     private function stampTimestamp(Order $order, OrderStatus $to, ?string $reason, ?CancellationReason $code): void

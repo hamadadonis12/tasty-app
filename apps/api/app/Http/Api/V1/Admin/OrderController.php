@@ -132,8 +132,8 @@ final class OrderController extends Controller
 
         $actorIds = [];
         foreach ($events as $e) {
-            if ($e->getAttribute('actor_type') === 'user' && $e->getAttribute('actor_id') !== null) {
-                $actorIds[] = (int) $e->getAttribute('actor_id');
+            if ($e->getAttribute('actor_type') === 'user' && self::actingLogin($e) !== null) {
+                $actorIds[] = self::actingLogin($e);
             }
         }
         $userNames = User::query()->whereIn('id', array_unique($actorIds))->pluck('name', 'id')->all();
@@ -167,7 +167,7 @@ final class OrderController extends Controller
                 'from' => $e->getAttribute('from_status'),
                 'to' => $e->getAttribute('to_status'),
                 'by' => $by,
-                'by_name' => $by === 'user' ? ($userNames[(int) $e->getAttribute('actor_id')] ?? null) : null,
+                'by_name' => $by === 'user' ? ($userNames[(int) self::actingLogin($e)] ?? null) : null,
                 'reason' => $e->getAttribute('reason'),
                 'occurred_at' => self::iso($e->getAttribute('occurred_at')),
             ];
@@ -369,5 +369,17 @@ final class OrderController extends Controller
                 ? __('A driver is being asked to take this order.')
                 : __('No driver is available right now. The order keeps being offered automatically.'),
         ], status: $live > 0 ? 201 : 202);
+    }
+
+    /**
+     * The login that moved the order (audit NF-056). A row written by the
+     * previous release during a deploy has only actor_id, which for a "user"
+     * row is that same login.
+     */
+    private static function actingLogin(Model $event): ?int
+    {
+        $id = $event->getAttribute('actor_user_id') ?? ($event->getAttribute('actor_type') === 'user' ? $event->getAttribute('actor_id') : null);
+
+        return $id === null ? null : (int) $id;
     }
 }

@@ -234,7 +234,8 @@ final class OutboxTest extends TestCase
 
         $this->assertSame(0, OutboxMessage::query()->count());
         // Placed and accepted, to the branch, restaurant and customer each.
-        $this->assertSame(6, RealtimeEvent::query()->where('type', 'order.changed')->count());
+        $this->assertSame(6, RealtimeEvent::query()->where('type', 'order.changed')
+            ->where('payload->order_id', $order->public_id)->count());
     }
 
     #[Test]

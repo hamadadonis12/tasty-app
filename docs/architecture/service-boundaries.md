@@ -1,0 +1,152 @@
+# Service boundaries
+
+Tracker G-84, G-85, G-182, G-183, G-179, G-180, N-09, G-98, G-99, NF-055, NF-056.
+
+TastyLife is one Laravel application and stays one for now. Splitting it
+into services before the boundaries hold inside one codebase would turn
+today's function calls into network calls with the same tangles, plus
+partial failures. This page fixes the boundaries first: which module owns
+which tables, which module may call which, every place that crosses a
+boundary today and how each goes away, and the order in which modules can
+later leave the monolith.
+
+`apps/api/tests/Unit/Architecture/ModuleBoundariesTest.php` enforces it: it
+reads every `use` statement under `app/Application` and `app/Domain` and
+fails on a call this page does not allow. Today's exceptions are listed there
+and below under the same names; the test also fails when one disappears, so
+the list can only shrink.
+
+## Modules
+
+| Module | Code (`app/Application/...`) | Owns these tables |
+|---|---|---|
+| **Identity** | `Accounts` | `users`, `personal_access_tokens`, `roles`, `permissions`, `model_has_roles`, `model_has_permissions`, `role_has_permissions`, `account_invitation_tokens` |
+| **Customers** | `Customers` (except the files below) | `customers`, `customer_addresses`, `customer_favourites`, `loyalty_entries`, `otp_codes`, `pending_registrations` |
+| **Catalogue** | `Restaurants`, `Menus`, `Promotions`, `Customers/CatalogueCache`, `Customers/ServiceabilityService` | `restaurants`, `restaurant_users`, `restaurant_user_branches`, `branches`, `branch_hours`, `branch_closures`, `branch_menu_items`, `menu_categories`, `menu_items`, `menu_item_modifier_groups`, `menu_item_modifiers`, `delivery_zones`, `delivery_zone_cells`, `promotions`, `promotion_events` |
+| **Ordering** | `Orders`, `Customers/OrderPlacement`, `Customers/CartValidator` | `orders`, `order_items`, `order_item_modifiers`, `order_events` |
+| **Payments** | `Payments` | `payments`, `payment_events` |
+| **Fulfilment** | `Deliveries`, `Dispatch`, `Handover`, `Earnings` | `deliveries`, `delivery_events`, `dispatch_offers`, `dispatch_attempts`, `dispatch_attempt_rejections`, `handover_codes`, `handover_attempts`, `driver_earnings` |
+| **Drivers** | `Drivers` | `drivers`, `driver_vehicles`, `driver_documents`, `driver_kyc_events`, `driver_locations`, `driver_location_history` |
+| **Notifications** | `Notifications`, `Devices` | `device_tokens`, `user_notifications` |
+| **Reporting** | `Reporting` | none: reads, from the replica where there is one |
+| **Platform** | `Audit`, `Events`, `Realtime`, `Features`, `Monitoring` | `audit_logs`, `outbox_messages`, `realtime_events`, `feature_overrides`, `idempotency_keys` |
+
+Three files sit in the `Customers` namespace but belong to Ordering or
+Catalogue (the test maps them by file). Moving them is a rename with no
+behaviour change, left for when Ordering is extracted.
+
+## Allowed calls
+
+A module may call its own code, the Platform, and:
+
+| Module | May call |
+|---|---|
+| Identity | - |
+| Catalogue | - |
+| Customers | Identity |
+| Ordering | Customers (cart pricing, loyalty at checkout), Catalogue (menu, stock, opening hours) |
+| Payments | Ordering |
+| Fulfilment | Drivers, Catalogue |
+| Drivers | Identity |
+| Notifications | - |
+| Reporting | everything, read-only |
+
+Any module may use any module's **Domain value types** (`OrderStatus`,
+`DeliveryStage`, `PhoneNumber`...): they are the shared language, and the
+same values appear in the event schemas in `docs/events`.
+
+Calls in the other direction - a downstream module telling an upstream one
+to change - are what domain events are for: the upstream module consumes the
+event instead.
+
+## Cross-module calls today, and the plan for each
+
+Each line is a `KNOWN_EXCEPTIONS` entry in the test, written
+"caller → called".
+
+| Call | What it does | Plan |
+|---|---|---|
+| OrderStateMachine → PaymentService | A cancelled order stops its waiting payment or flags it for refund | Payments consumes `order.status_changed` (to `cancelled`) from `tastylife.orders` |
+| DeliveryStateMachine → OrderStateMachine | Picked up / delivered moves the order | Ordering consumes `delivery.stage_changed` (`pickedUp`, `delivered`) |
+| OfferAcceptance → OrderStateMachine | Assignment moves the order to dispatched | Ordering consumes `delivery.assigned` |
+| OfferSweeper → OrderStateMachine | An order nobody would carry is cancelled (`no_driver`) | Fulfilment publishes a `delivery.unassignable` event; Ordering cancels |
+| DeliveryStateMachine → LoyaltyLedger | Points are earned on delivery | Customers consumes `order.status_changed` (to `delivered`); the ledger's unique index already makes it safe to run twice |
+| KycService → DeliveryStateMachine | A suspended driver's delivery goes back to dispatch | Fulfilment consumes `driver.kyc_status_changed` (to `suspended` / `rejected`) |
+| DriverSignup → OtpService | Driver sign-up sends its code through the customers' sender | Move OTP issuing to Identity (it is about proving a phone, not about customers) |
+| EventBus → PushNotifier | The realtime feed also triggers pushes | Notifications consumes the domain events and decides what to push |
+| RealtimeAudiences → RestaurantAccess | Who may listen to a restaurant's feed | Stays a synchronous read; RestaurantAccess becomes a small published query of Catalogue |
+
+## Cross-module writes today, and the plan for each
+
+The calls above go through the owner's code. These write another module's
+**table** directly, which is what stops a module being moved out:
+
+| Writer | Table written (owner) | Status |
+|---|---|---|
+| Order placement | `branch_menu_items` stock (Catalogue) | **Fixed (NF-055):** through `Menus\BranchStock::take()` |
+| Order placement | `customer_addresses` instructions (Customers) | **Fixed (NF-055):** through `Customers\AddressBook` |
+| Order cancellation | `branch_menu_items` stock back (Catalogue) | **Fixed (NF-055):** through `Menus\BranchStock::giveBack()` |
+| Order cancellation (`OrderStateMachine::closeLiveDeliveries`) | `deliveries`, `delivery_events`, `dispatch_offers` (Fulfilment), `drivers.idle_since` (Drivers) | Fulfilment consumes `order.status_changed` (to `cancelled`) and closes its own delivery. Kept synchronous until then: the driver must stop being offered the order at once, which an event can do once the consumer runs in-process (step 1 below) |
+| Delivery, dispatch and handover | `drivers.idle_since`, `drivers.availability` (Drivers) | Move "who is free for dispatch" to a Fulfilment-owned table fed by driver location and `delivery.*` events; Drivers keeps identity and documents |
+| Handover (`HandoverService`) | `orders.cash_collected_*` (Ordering) | Payments records cash on delivery from `delivery.stage_changed` (to `delivered`) |
+| KYC decision (`KycService`) | `dispatch_offers` (Fulfilment) | Same consumer as the reassignment above |
+| Order placement | locks `customers` row (Customers) | A lock, not a write; goes with the loyalty call when Customers moves |
+
+**NF-056, fixed.** `order_events.actor_id` and `delivery_events.actor_id`
+held a customer, driver or user id depending on `actor_type`, so nothing
+could join them without knowing three other modules' tables. Every actor is
+a login, so `actor_user_id` now always names `users.id`, with a foreign key;
+older rows were filled in by the migration
+(`2026_12_04_110000_history_rows_name_the_acting_login.php`, tested in
+`HistoryActorTest`). `actor_id` is still written for one release and read by
+nothing; the next release drops it.
+
+## Moving to services: the strangler steps
+
+The outbox (`docs/events`, audit G-87) is what makes each step safe: every
+module boundary that a call crosses today already has the event that will
+replace it, published in the same transaction as the change.
+
+1. **Consume our own events in-process.** A `domain-events` queue worker
+   reads the `tastylife.*` topics and runs the consumers listed above, still
+   inside the monolith. Each synchronous call in the tables above is replaced
+   by its consumer one at a time, with the old call removed in the same
+   change (the boundaries test then requires removing the exception).
+2. **Notifications first out** (lowest risk, already half out:
+   `apps/push-notifications`). It consumes `order.status_changed`,
+   `delivery.assigned`, `delivery.stage_changed` and decides what to push.
+   Owns `device_tokens`, `user_notifications`.
+3. **Payments.** Consumes `order.placed` (amount due), `order.status_changed`
+   (cancelled: stop or refund) and `delivery.stage_changed` (delivered: cash
+   collected). Publishes `payment.status_changed`, which Ordering already
+   gets today. Owns `payments`, `payment_events`.
+4. **Fulfilment (dispatch).** The busiest write path. Consumes
+   `order.status_changed` (to `ready`: dispatch; to `cancelled`: close),
+   `driver.kyc_status_changed`; reads driver positions. Publishes
+   `delivery.created`, `delivery.assigned`, `delivery.stage_changed`. Owns
+   the Fulfilment tables and the "free for dispatch" table above.
+5. **Catalogue.** Read-heavy, already cached; behind its own read replica
+   first (audit G-81), then a service. Ordering calls it synchronously for
+   cart pricing and stock (a request needs the answer), so its API is a
+   small, versioned HTTP contract with the timeouts and circuit breaker of
+   audit G-96.
+6. **Ordering and Customers** stay together longest: checkout needs prices,
+   stock, loyalty and the order in one transaction. They split only once
+   stock reservation is an explicit step (reserve, confirm, release).
+
+Which future service consumes which event:
+
+| Event (topic) | Notifications | Payments | Fulfilment | Ordering | Customers (loyalty) | Reporting |
+|---|---|---|---|---|---|---|
+| `order.placed` (orders) | yes | yes | | | | yes |
+| `order.status_changed` (orders) | yes | cancelled | ready, cancelled | | delivered, cancelled | yes |
+| `delivery.created` (deliveries) | | | | | | yes |
+| `delivery.assigned` (deliveries) | yes | | | dispatched | | yes |
+| `delivery.stage_changed` (deliveries) | yes | delivered (cash) | | picked up, delivered | | yes |
+| `driver.kyc_status_changed` (drivers) | yes | | suspended, rejected | | | yes |
+| `payment.status_changed` (payments) | yes | | | yes | | yes |
+
+Rules for each step: a service owns its tables and nobody else reads them;
+other data arrives by event or through the owner's API; consumers are
+idempotent by event `id`; and the per-order key keeps an order's events in
+order across all topics.

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Customers;
 
 use App\Application\Events\DomainEvents;
+use App\Application\Menus\BranchStock;
 use App\Application\Realtime\EventBus;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\ErrorCode;
@@ -50,6 +51,8 @@ final class OrderPlacement
         private readonly LoyaltyLedger $loyalty,
         private readonly EventBus $events,
         private readonly DomainEvents $domainEvents,
+        private readonly BranchStock $stock,
+        private readonly AddressBook $addresses,
     ) {}
 
     /**
@@ -255,7 +258,18 @@ final class OrderPlacement
                 }
             }
 
-            $this->decrementStock($branch, $validated['lines']);
+            // The menu module's stock, through the menu module (audit NF-055).
+            $this->stock->take((int) $branch->id, array_values(array_map(
+                fn (array $line): array => [
+                    'menu_item_id' => (int) $line['_model_id'],
+                    'item_id' => (string) $line['item_id'],
+                    'name' => (string) $line['name'],
+                    'quantity' => (int) $line['quantity'],
+                ],
+                // A null stock_count means the branch does not count this
+                // item, not that it has none.
+                array_filter($validated['lines'], fn (array $line): bool => $line['_tracks_stock'] === true),
+            )));
 
             /*
              * The order's first history row, written in the same transaction.
@@ -270,6 +284,8 @@ final class OrderPlacement
                 'to_status' => OrderStatus::Placed->value,
                 'actor_type' => 'customer',
                 'actor_id' => $customer->id,
+                // The login behind the customer (audit NF-056).
+                'actor_user_id' => $customer->user_id,
                 'occurred_at' => now(),
             ]);
 
@@ -278,9 +294,7 @@ final class OrderPlacement
             }
 
             if ($deliveryInstructions !== null && $deliveryInstructions !== '') {
-                $address->forceFill([
-                    'instructions' => mb_substr($deliveryInstructions, 0, 500),
-                ])->save();
+                $this->addresses->rememberInstructions($address, $deliveryInstructions);
             }
 
             $this->events->orderChanged($order, null, OrderStatus::Placed->value);
@@ -290,82 +304,6 @@ final class OrderPlacement
 
             return $order->load(['items.modifiers', 'branch.restaurant', 'address']);
         });
-    }
-
-    /**
-     * Take the ordered quantities out of branch stock.
-     *
-     * One conditional statement per line: the row is only decremented if it
-     * still holds enough, so the check and the write cannot come apart. Two
-     * customers racing for the last portion produce one success and one
-     * refusal, and the refusal rolls back the order with it - never a
-     * half-placed order for stock that was not there.
-     *
-     * @param  array<int, array<string, mixed>>  $lines
-     */
-    private function decrementStock(Branch $branch, array $lines): void
-    {
-        $short = [];
-
-        foreach ($lines as $line) {
-            if ($line['_tracks_stock'] !== true) {
-                // A null stock_count means the branch does not count this
-                // item, not that it has none.
-                continue;
-            }
-
-            $quantity = (int) $line['quantity'];
-
-            $updated = DB::table('branch_menu_items')
-                ->where('branch_id', $branch->id)
-                ->where('menu_item_id', $line['_model_id'])
-                ->where('stock_count', '>=', $quantity)
-                ->update([
-                    'stock_count' => DB::raw('stock_count - '.$quantity),
-                    'updated_at' => now(),
-                ]);
-
-            /*
-             * The one stock change a guest's menu shows: the last one sold.
-             *
-             * A query-builder update fires no model event, so the cached menu
-             * would keep offering it for up to five minutes. Order placement
-             * would still refuse the order, but the customer should not be
-             * shown something that is gone. Only a sell-out invalidates -
-             * bumping on every sale would empty every cached menu on every
-             * order during a rush.
-             */
-            if ($updated > 0) {
-                $soldOut = DB::table('branch_menu_items')
-                    ->where('branch_id', $branch->id)
-                    ->where('menu_item_id', $line['_model_id'])
-                    ->where('stock_count', '<=', 0)
-                    ->exists();
-
-                if ($soldOut) {
-                    DB::afterCommit(fn () => app(CatalogueCache::class)->bump());
-                }
-            }
-
-            if ($updated === 0) {
-                $short[] = [
-                    'item_id' => $line['item_id'],
-                    'name' => $line['name'],
-                    'requested' => $quantity,
-                    'available' => (int) (DB::table('branch_menu_items')
-                        ->where('branch_id', $branch->id)
-                        ->where('menu_item_id', $line['_model_id'])
-                        ->value('stock_count') ?? 0),
-                ];
-            }
-        }
-
-        if ($short !== []) {
-            throw DomainException::of(ErrorCode::ItemUnavailable, [
-                'hint' => 'stock_changed',
-                'items' => $short,
-            ], __('Someone else took the last of something in your order.'));
-        }
     }
 
     /**

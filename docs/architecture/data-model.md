@@ -326,7 +326,9 @@ It is not a language preference of the person (tracker N-10, rule in
 | `occurred_at` | timestamp(0) with time zone |  |  |
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
+| `actor_user_id` | bigint | yes |  |
 
+- Link: `FOREIGN KEY (actor_user_id) REFERENCES users(id) ON DELETE SET NULL`
 - Link: `FOREIGN KEY (delivery_id) REFERENCES deliveries(id) ON DELETE CASCADE`
 
 ### `delivery_zone_cells`
@@ -772,7 +774,9 @@ Partitioned by day; one partition per day plus a catch-all.
 | `occurred_at` | timestamp(0) with time zone |  |  |
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
+| `actor_user_id` | bigint | yes |  |
 
+- Link: `FOREIGN KEY (actor_user_id) REFERENCES users(id) ON DELETE SET NULL`
 - Link: `FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE`
 
 ### `order_item_modifiers`

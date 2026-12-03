@@ -411,6 +411,11 @@ final class DeliveryStateMachine
             'to_stage' => $to->value,
             'actor_type' => $actorType,
             'actor_id' => $actorId,
+            // Always a users row, whoever acted (audit NF-056).
+            'actor_user_id' => match ($actorType) {
+                'driver' => $actorId === null ? null : Driver::query()->whereKey($actorId)->value('user_id'),
+                default => $actorId,
+            },
             'reason' => $reason,
             'occurred_at' => now(),
         ]);

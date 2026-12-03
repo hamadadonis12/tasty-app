@@ -127,7 +127,9 @@ final class OutboxKafkaRoundTripTest extends TestCase
         $this->assertSame([1], array_keys($failures));
         $this->assertNotSame('', $failures[1]);
 
+        // Two keys, so two partitions: no order between them.
         $read = $this->read($topic, 2);
+        usort($read, fn (array $a, array $b): int => strcmp($a[1], $b[1]));
         $this->assertSame(['small one', 'small two'], array_column($read, 1));
         $this->assertSame(['x-request-id' => 'abc'], $read[0][2]);
         $this->assertSame([], $read[1][2]);

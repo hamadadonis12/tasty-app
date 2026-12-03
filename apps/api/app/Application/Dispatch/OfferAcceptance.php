@@ -258,6 +258,7 @@ final class OfferAcceptance
             'to_stage' => DeliveryStage::Assigned->value,
             'actor_type' => 'driver',
             'actor_id' => $driver->id,
+            'actor_user_id' => $driver->user_id,
             'reason' => "Accepted offer {$offer->public_id}",
             'occurred_at' => now(),
         ]);
