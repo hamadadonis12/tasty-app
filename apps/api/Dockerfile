@@ -111,6 +111,6 @@ CMD ["php-fpm"]
 # nginx in front of FPM: static files directly, everything else to PHP.
 # ---------------------------------------------------------------------------
 # The unprivileged variant: listens on 8080 and runs as a non-root user.
-FROM nginxinc/nginx-unprivileged:1.27-alpine AS web
+FROM nginxinc/nginx-unprivileged:1.31-alpine AS web
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=vendor /app/public /app/public
