@@ -105,6 +105,29 @@ final class WebSocketChannelTest extends TestCase
     }
 
     #[Test]
+    public function the_feed_says_where_the_socket_is_so_clients_can_listen(): void
+    {
+        // Audit G-20: nothing connected, because nothing was told where to.
+        $this->actingAs($this->owner)->getJson('/api/v1/events')
+            ->assertOk()
+            ->assertJsonPath('data.socket.key', 'test-key')
+            ->assertJsonPath('data.socket.path', '/app/test-key')
+            ->assertJsonPath('data.socket.url', null)
+            ->assertJsonPath('data.socket.protocol', 7);
+
+        config(['realtime.public_socket_url' => 'wss://live.tastylife.test/']);
+        $this->forgetAuthenticatedUser();
+
+        $this->actingAs($this->owner)->getJson('/api/v1/events')
+            ->assertJsonPath('data.socket.url', 'wss://live.tastylife.test/app/test-key');
+
+        // Polling only: no socket offered.
+        config(['realtime.transport' => 'redis']);
+        $this->forgetAuthenticatedUser();
+        $this->actingAs($this->owner)->getJson('/api/v1/events')->assertJsonPath('data.socket', null);
+    }
+
+    #[Test]
     public function an_event_is_broadcast_privately_to_its_audience(): void
     {
         Event::fake([RealtimeBroadcast::class]);

@@ -300,7 +300,12 @@ final class OpenApiDocumentTest extends TestCase
     {
         $schema = $this->document()['paths']['/customer/orders']['post']['requestBody']['content']['application/json']['schema'];
 
-        $this->assertSame(['branch_id', 'address_id', 'client_total_centimes', 'lines'], $schema['required']);
+        // address_id is required for a delivery only: a pickup order has no
+        // address (audit G-131), so the document lists it as optional.
+        $this->assertSame(['branch_id', 'client_total_centimes', 'lines'], $schema['required']);
+        $this->assertArrayHasKey('address_id', $schema['properties']);
+        $this->assertArrayHasKey('fulfilment', $schema['properties']);
+        $this->assertArrayHasKey('quote_id', $schema['properties']);
         $this->assertArrayHasKey('loyalty_points', $schema['properties']);
 
         $line = $schema['properties']['lines']['items'];

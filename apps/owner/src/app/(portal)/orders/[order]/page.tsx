@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ApiError, api, money, shortDateTime } from "@/lib/api";
 import { Card, ErrorPanel, Pill } from "@/components/ui";
 import { StageActions } from "@/components/stage-actions";
+import { AdjustOrder } from "@/components/adjust-order";
 import type { OrderDetail } from "@/lib/types";
 import { getLocale, getT } from "@/lib/i18n/server";
 import type { MessageKey } from "@/lib/i18n/translate";
@@ -42,9 +43,24 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
         >
           {order.status_label}
         </Pill>
+        {order.fulfilment === "pickup" && <Pill tone="info">{t("order.pickup")}</Pill>}
       </div>
 
+      {order.fulfilment === "pickup" && order.status === "ready" && (
+        <p className="text-sm text-black/65">{t("order.pickupReady")}</p>
+      )}
+
+      {order.delivery_failed && order.status !== "cancelled" && (
+        <ErrorPanel title={t("order.deliveryFailed")} detail={t("order.deliveryFailedDetail")} />
+      )}
+
       <StageActions orderId={order.id} stages={order.available_stages} />
+
+      {order.adjustable && (order.item_lines?.length ?? 0) > 0 && (
+        <Card title={t("adjust.title")}>
+          <AdjustOrder orderId={order.id} lines={order.item_lines ?? []} />
+        </Card>
+      )}
 
       <Card title={t("order.items")}>
         <ul className="divide-y divide-black/10">
@@ -72,10 +88,37 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
             <dt>{t("order.subtotal")}</dt>
             <dd className="tabular-nums">{money(order.subtotal_centimes, order.currency)}</dd>
           </div>
-          <div className="flex justify-between">
-            <dt>{t("order.deliveryFee")}</dt>
-            <dd className="tabular-nums">{money(order.delivery_fee_centimes, order.currency)}</dd>
-          </div>
+          {order.fulfilment !== "pickup" && (
+            <div className="flex justify-between">
+              <dt>{t("order.deliveryFee")}</dt>
+              <dd className="tabular-nums">{money(order.delivery_fee_centimes, order.currency)}</dd>
+            </div>
+          )}
+          {(order.small_order_fee_centimes ?? 0) > 0 && (
+            <div className="flex justify-between">
+              <dt>{t("order.smallOrderFee")}</dt>
+              <dd className="tabular-nums">{money(order.small_order_fee_centimes ?? 0, order.currency)}</dd>
+            </div>
+          )}
+          {order.tax && order.tax.tax_centimes > 0 && (
+            <div className="flex justify-between">
+              <dt>
+                {order.tax.inclusive
+                  ? t("order.taxIncluded", { label: order.tax.label ?? t("order.tax") })
+                  : (order.tax.label ?? t("order.tax"))}
+              </dt>
+              <dd className="tabular-nums">{money(order.tax.tax_centimes, order.currency)}</dd>
+            </div>
+          )}
+          {(order.adjustments ?? []).map((a) => (
+            <div key={a.id} className="flex justify-between text-black/70">
+              <dt>
+                {t("order.adjustmentLine", { quantity: a.quantity, item: a.item })}
+                {a.refund_status === "due" && <span className="block text-xs">{t("order.refundDue")}</span>}
+              </dt>
+              <dd className="tabular-nums">−{money(a.amount_centimes, order.currency)}</dd>
+            </div>
+          ))}
           <div className="flex justify-between font-semibold">
             <dt>{t("order.total")}</dt>
             <dd className="tabular-nums">{money(order.total_centimes, order.currency)}</dd>

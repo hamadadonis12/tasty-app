@@ -20,6 +20,8 @@ const NAV = [
   { href: "/hours", label: "nav.hours", needs: ["owner.hours.manage"] },
   { href: "/reports", label: "nav.reports", needs: ["owner.report.view"] },
   { href: "/staff", label: "nav.staff", needs: ["owner.staff.manage"] },
+  // Profile, branches and going live (audit G-120). Owners only.
+  { href: "/setup", label: "nav.setup", needs: ["owner.staff.manage"] },
 ] as const;
 
 /**
