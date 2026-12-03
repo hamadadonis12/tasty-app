@@ -71,6 +71,73 @@ const frenchStrings = <String, String>{
   'Check your connection and try again.':
       'Vérifiez votre connexion et réessayez.',
   'Try again': 'Réessayer',
+  // Ratings, help, referrals, menu details (G-111, G-129, G-127, G-125).
+  'A problem with payment':
+      'Un problème de paiement',
+  'Add':
+      'Ajouter',
+  'Anything to add? (optional)':
+      'Autre chose à ajouter ? (facultatif)',
+  'Code added. Your friend is rewarded after your first delivered order.':
+      'Code ajouté. Votre ami sera récompensé après votre première commande livrée.',
+  'Code copied':
+      'Code copié',
+  'Contains':
+      'Contient',
+  'Mon':
+      'Lun',
+  'Tue':
+      'Mar',
+  'Wed':
+      'Mer',
+  'Thu':
+      'Jeu',
+  'Fri':
+      'Ven',
+  'Sat':
+      'Sam',
+  'Sun':
+      'Dim',
+  'How was your order?':
+      'Comment était votre commande ?',
+  'Invite a friend':
+      'Invitez un ami',
+  'Meal deals':
+      'Menus combinés',
+  'My order is late':
+      'Ma commande est en retard',
+  'Photo of {dish}':
+      'Photo de {dish}',
+  'Send rating':
+      'Envoyer la note',
+  'Sending…':
+      'Envoi…',
+  'Served {times}':
+      'Servi {times}',
+  'Something is wrong with my order':
+      'Il y a un problème avec ma commande',
+  'Support has your request ({reference}) and will contact you.':
+      'L\'assistance a reçu votre demande ({reference}) et vous contactera.',
+  'The driver (optional)':
+      'Le livreur (facultatif)',
+  'The restaurant':
+      'Le restaurant',
+  'Were you invited?':
+      'Avez-vous été invité ?',
+  'You get {points} points when a friend you invited receives their first order.':
+      'Vous recevez {points} points quand un ami que vous avez invité reçoit sa première commande.',
+  'You rated this order {score} out of 5. Thank you.':
+      'Vous avez noté cette commande {score} sur 5. Merci.',
+  'Your friend\'s code':
+      'Le code de votre ami',
+  '{count} out of 5':
+      '{count} sur 5',
+  '{invited} invited · {rewarded} rewarded':
+      '{invited} invités · {rewarded} récompensés',
+  '{points} more points to reach {tier}':
+      'Encore {points} points pour atteindre {tier}',
+  '{tier} member':
+      'Membre {tier}',
   '1 item':
       '1 article',
   'Map showing {places}':

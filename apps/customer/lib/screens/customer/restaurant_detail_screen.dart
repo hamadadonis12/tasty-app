@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import '../../widgets/dish_details.dart';
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
@@ -612,6 +613,11 @@ class _MenuListState extends State<_MenuList> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                  // Meal deals at their bundle price (audit G-125).
+                  if (widget.restaurant.combos.isNotEmpty) ...[
+                    CombosSection(combos: widget.restaurant.combos, currency: widget.restaurant.currency),
+                    const SizedBox(height: TastySpacing.sectionGap),
+                  ],
                   for (var s = 0; s < _order.length; s++) ...[
                     if (s > 0) const SizedBox(height: TastySpacing.sectionGap),
                     Padding(

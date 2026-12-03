@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../auth/auth_gate.dart';
 import '../auth/sign_in_invitation.dart';
 import '../session/customer_services.dart';
+import 'referral_card.dart';
 import '../../l10n/tr.dart';
 
 /// Points, and the ledger that explains them.
@@ -131,6 +132,8 @@ class _CustomerRewardsScreenState extends State<CustomerRewardsScreen> {
                     ],
                   ),
                 ),
+                // Tier and referral code (audit G-127).
+                const ReferralCard(),
                 const SizedBox(height: TastySpacing.gutterCard),
                 Text(tr('How you earned them'), style: text.titleMedium),
                 const SizedBox(height: TastySpacing.stackSm),

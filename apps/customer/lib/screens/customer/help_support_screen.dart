@@ -26,6 +26,22 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
   final _searchCtrl = TextEditingController();
   String _query = '';
 
+  /// Articles administrators wrote, in the customer's language (audit G-129).
+  /// Null until loaded; the bundled answers below stand in until then, and if
+  /// the request fails.
+  List<(String, String)>? _articles;
+
+  Future<void> _loadArticles() async {
+    final engagement = CustomerServices.instance.engagement;
+    if (engagement == null) return;
+
+    final result = await engagement.helpArticles();
+    final articles = result.valueOrNull;
+    if (!mounted || articles == null || articles.isEmpty) return;
+
+    setState(() => _articles = [for (final a in articles) (a.title, a.body)]);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -35,6 +51,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
     // The customer's own last order, from the backend - not a seeded one.
     final orders = CustomerServices.instance.orders;
     if (orders.orders.isEmpty && !orders.isLoading) orders.load();
+    _loadArticles();
   }
 
   @override
@@ -44,8 +61,9 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
   }
 
   List<(String, String)> get _filteredFaqs {
-    if (_query.isEmpty) return _faqs;
-    return _faqs.where((f) {
+    final all = _articles ?? _faqs;
+    if (_query.isEmpty) return all;
+    return all.where((f) {
       return f.$1.toLowerCase().contains(_query) ||
           f.$2.toLowerCase().contains(_query);
     }).toList();
@@ -169,11 +187,69 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
 
   /// Help with one order.
   ///
-  /// There is no issue-reporting API, so nothing is "reported" from here: the
-  /// customer is given the real support line, with the order's reference to
-  /// quote. It used to show "Reported - support will follow up in <1h" and
-  /// send nothing.
-  void _openOrderIssueSheet(CustomerOrder order) {
+  /// A support case is opened for the order (audit G-129) and the customer
+  /// is told its reference. The phone line is offered as well, and is what
+  /// they get if the request cannot be sent.
+  Future<void> _openOrderIssueSheet(CustomerOrder order) async {
+    final engagement = CustomerServices.instance.engagement;
+
+    if (engagement != null) {
+      final topic = await showModalBottomSheet<String>(
+        context: context,
+        showDragHandle: true,
+        builder: (ctx) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                key: const Key('help-topic-order_late'),
+                leading: const Icon(Icons.schedule),
+                title: Text(tr('My order is late')),
+                onTap: () => Navigator.pop(ctx, 'order_late'),
+              ),
+              ListTile(
+                key: const Key('help-topic-order_wrong'),
+                leading: const Icon(Icons.report_outlined),
+                title: Text(tr('Something is wrong with my order')),
+                onTap: () => Navigator.pop(ctx, 'order_wrong'),
+              ),
+              ListTile(
+                key: const Key('help-topic-payment'),
+                leading: const Icon(Icons.payments_outlined),
+                title: Text(tr('A problem with payment')),
+                onTap: () => Navigator.pop(ctx, 'payment'),
+              ),
+              ListTile(
+                key: const Key('help-topic-call'),
+                leading: const Icon(Icons.call),
+                title: Text(tr('Call us')),
+                onTap: () => Navigator.pop(ctx, 'call'),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      if (!mounted || topic == null) return;
+
+      if (topic != 'call') {
+        final result = await engagement.askForHelp(
+          order.id,
+          topic: topic,
+          idempotencyKey: 'help-${order.id}-$topic',
+        );
+        if (!mounted) return;
+
+        final reference = result.valueOrNull;
+        if (reference != null) {
+          _toast(tr('Support has your request ({reference}) and will contact you.', {'reference': reference}));
+          return;
+        }
+      }
+    }
+
+    if (!mounted) return;
+
     _openChannel(
       tr('Call us'),
       _supportPhone,
