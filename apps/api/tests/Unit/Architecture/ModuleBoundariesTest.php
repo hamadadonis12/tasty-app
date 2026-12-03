@@ -41,12 +41,22 @@ final class ModuleBoundariesTest extends TestCase
         'Devices' => 'Notifications',
         'Notifications' => 'Notifications',
         'Reporting' => 'Reporting',
+        // Growth (referrals, loyalty tiers, discount codes) is customer
+        // marketing on top of the loyalty ledger (audit G-127).
+        'Growth' => 'Customers',
+        'Ratings' => 'Catalogue',
+        'Settlements' => 'Payments',
+        'Support' => 'Support',
+        'Disputes' => 'Support',
         // The platform every module may use.
         'Audit' => 'Platform',
         'Events' => 'Platform',
         'Realtime' => 'Platform',
         'Features' => 'Platform',
         'Monitoring' => 'Platform',
+        // Reference data and money arithmetic every module reads (G-117, NF-050).
+        'Cities' => 'Platform',
+        'Money' => 'Platform',
     ];
 
     /** Files whose namespace is not (yet) their module's. */
@@ -67,7 +77,8 @@ final class ModuleBoundariesTest extends TestCase
         'Fulfilment' => ['Drivers', 'Catalogue'],
         'Drivers' => ['Identity'],
         'Notifications' => [],
-        'Reporting' => ['Identity', 'Customers', 'Catalogue', 'Ordering', 'Payments', 'Fulfilment', 'Drivers', 'Notifications'],
+        'Support' => [],
+        'Reporting' => ['Identity', 'Customers', 'Catalogue', 'Ordering', 'Payments', 'Fulfilment', 'Drivers', 'Notifications', 'Support'],
         'Platform' => [],
     ];
 
@@ -82,8 +93,9 @@ final class ModuleBoundariesTest extends TestCase
         'Deliveries/DeliveryStateMachine.php => App\Application\Orders\OrderStateMachine',
         'Dispatch/OfferAcceptance.php => App\Application\Orders\OrderStateMachine',
         'Dispatch/OfferSweeper.php => App\Application\Orders\OrderStateMachine',
-        // Fulfilment -> Customers: loyalty points on delivery.
+        // Fulfilment -> Customers: loyalty points and the referral reward on delivery.
         'Deliveries/DeliveryStateMachine.php => App\Application\Customers\LoyaltyLedger',
+        'Deliveries/DeliveryStateMachine.php => App\Application\Growth\Referrals',
         // Drivers -> Fulfilment: a suspended driver's delivery is reassigned.
         'Drivers/KycService.php => App\Application\Deliveries\DeliveryStateMachine',
         // Drivers -> Customers: driver sign-up uses the customers' code sender.

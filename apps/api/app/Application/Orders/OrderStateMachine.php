@@ -142,6 +142,7 @@ final class OrderStateMachine
             ->get();
 
         foreach ($live as $delivery) {
+            /** @var DeliveryStage $from */
             $from = $delivery->stage;
 
             $delivery->forceFill([

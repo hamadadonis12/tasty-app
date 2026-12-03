@@ -80,8 +80,6 @@ final class Librdkafka
     public const ERR_NOENT = -156;
 
     /** rd_kafka_vtype_t, the field kinds rd_kafka_produceva() takes. */
-    private const VTYPE_END = 0;
-
     private const VTYPE_TOPIC = 1;
 
     private const VTYPE_VALUE = 4;
@@ -224,7 +222,7 @@ final class Librdkafka
     {
         $list = $this->ffi->new('rd_kafka_headers_t*');
 
-        if ($this->ffi->rd_kafka_message_headers($message, FFI::addr($list)) !== 0) {
+        if ($this->rd_kafka_message_headers($message, FFI::addr($list)) !== 0) {
             return []; // RD_KAFKA_RESP_ERR__NOENT: the message has none.
         }
 
@@ -233,10 +231,11 @@ final class Librdkafka
         $value = $this->ffi->new('const void*');
         $size = $this->ffi->new('size_t');
 
-        for ($i = 0; $this->ffi->rd_kafka_header_get_all($list, $i, FFI::addr($name), FFI::addr($value), FFI::addr($size)) === 0; $i++) {
+        for ($i = 0; $this->rd_kafka_header_get_all($list, $i, FFI::addr($name), FFI::addr($value), FFI::addr($size)) === 0; $i++) {
             /** @var CData $name */
             /** @var CData|null $value */
-            $headers[FFI::string($name)] = $value !== null && $size->cdata > 0 ? FFI::string($value, $size->cdata) : '';
+            $length = (int) $size->cdata; // @phpstan-ignore property.notFound (a scalar CData's value)
+            $headers[FFI::string($name)] = $value !== null && $length > 0 ? FFI::string($value, $length) : '';
         }
 
         return $headers;
@@ -269,7 +268,7 @@ final class Librdkafka
         };
 
         $set = function (int $index, int $type, Closure $fill) use ($fields): void {
-            /** @var object{vtype: int, u: object} $field */
+            /** @var \stdClass $field a C struct field; the type checker cannot see its members */
             $field = $fields[$index];
             $field->vtype = $type;
             $fill($field->u);
@@ -297,14 +296,14 @@ final class Librdkafka
         }
 
         try {
-            $error = $this->ffi->rd_kafka_produceva($client, $fields, $count);
+            $error = $this->rd_kafka_produceva($client, $fields, $count);
 
             if ($error === null) {
                 return [0, ''];
             }
 
-            $result = [(int) $this->ffi->rd_kafka_error_code($error), (string) $this->ffi->rd_kafka_error_string($error)];
-            $this->ffi->rd_kafka_error_destroy($error);
+            $result = [(int) $this->rd_kafka_error_code($error), (string) $this->rd_kafka_error_string($error)];
+            $this->rd_kafka_error_destroy($error);
 
             return $result;
         } finally {
@@ -318,7 +317,8 @@ final class Librdkafka
     public function opaque(int $value): CData
     {
         $cell = $this->ffi->new('intptr_t', false);
-        $cell->cdata = $value;
+        // A scalar CData's value is its `cdata` field, which the type checker cannot see.
+        $cell->cdata = $value; // @phpstan-ignore property.notFound
 
         return $cell;
     }
@@ -326,10 +326,20 @@ final class Librdkafka
     /** Reads back the number opaque() stored, from a delivery report. */
     public function opaqueOf(CData $message): int
     {
-        /** @var object{_private: CData|null} $m */
-        $m = $message;
+        $m = self::privateOf($message);
 
         return $m->_private === null ? -1 : (int) $this->ffi->cast('intptr_t*', $m->_private)[0];
+    }
+
+    /**
+     * Lets the type checker see the message's private field; CData declares none.
+     *
+     * @return object{_private: CData|null}
+     */
+    private static function privateOf(object $message): object
+    {
+        /** @var object{_private: CData|null} $message */
+        return $message;
     }
 
     public static function freeOpaque(CData $cell): void

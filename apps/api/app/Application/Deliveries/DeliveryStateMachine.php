@@ -202,6 +202,7 @@ final class DeliveryStateMachine
 
         return DB::transaction(function () use ($delivery, $actor, $reason): Delivery {
             $delivery = Delivery::whereKey($delivery->id)->lockForUpdate()->firstOrFail();
+            /** @var DeliveryStage $from */
             $from = $delivery->stage;
 
             if ($from->isTerminal()) {

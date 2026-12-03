@@ -21,15 +21,16 @@ the list can only shrink.
 | Module | Code (`app/Application/...`) | Owns these tables |
 |---|---|---|
 | **Identity** | `Accounts` | `users`, `personal_access_tokens`, `roles`, `permissions`, `model_has_roles`, `model_has_permissions`, `role_has_permissions`, `account_invitation_tokens` |
-| **Customers** | `Customers` (except the files below) | `customers`, `customer_addresses`, `customer_favourites`, `loyalty_entries`, `otp_codes`, `pending_registrations` |
-| **Catalogue** | `Restaurants`, `Menus`, `Promotions`, `Customers/CatalogueCache`, `Customers/ServiceabilityService` | `restaurants`, `restaurant_users`, `restaurant_user_branches`, `branches`, `branch_hours`, `branch_closures`, `branch_menu_items`, `menu_categories`, `menu_items`, `menu_item_modifier_groups`, `menu_item_modifiers`, `delivery_zones`, `delivery_zone_cells`, `promotions`, `promotion_events` |
+| **Customers** | `Customers` (except the files below), `Growth` | `customers`, `customer_addresses`, `customer_favourites`, `loyalty_entries`, `otp_codes`, `pending_registrations`, `loyalty_tiers`, `referral_codes`, `referrals`, `discount_codes`, `discount_redemptions` |
+| **Catalogue** | `Restaurants`, `Menus`, `Promotions`, `Ratings`, `Customers/CatalogueCache`, `Customers/ServiceabilityService` | `restaurant_cuisines`, `restaurant_tags`, `menu_availability_windows`, `menu_combos`, `menu_combo_items`, `menu_item_photos`, `order_ratings`, `restaurants`, `restaurant_users`, `restaurant_user_branches`, `branches`, `branch_hours`, `branch_closures`, `branch_menu_items`, `menu_categories`, `menu_items`, `menu_item_modifier_groups`, `menu_item_modifiers`, `delivery_zones`, `delivery_zone_cells`, `promotions`, `promotion_events` |
 | **Ordering** | `Orders`, `Customers/OrderPlacement`, `Customers/CartValidator` | `orders`, `order_items`, `order_item_modifiers`, `order_events` |
-| **Payments** | `Payments` | `payments`, `payment_events` |
+| **Payments** | `Payments`, `Settlements` | `payments`, `payment_events`, `commission_rules`, `settlement_statements`, `settlement_lines`, `settlement_adjustments`, `reconciliation_reports`, `reconciliation_mismatches` |
 | **Fulfilment** | `Deliveries`, `Dispatch`, `Handover`, `Earnings` | `deliveries`, `delivery_events`, `dispatch_offers`, `dispatch_attempts`, `dispatch_attempt_rejections`, `handover_codes`, `handover_attempts`, `driver_earnings` |
 | **Drivers** | `Drivers` | `drivers`, `driver_vehicles`, `driver_documents`, `driver_kyc_events`, `driver_locations`, `driver_location_history` |
 | **Notifications** | `Notifications`, `Devices` | `device_tokens`, `user_notifications` |
+| **Support** | `Support`, `Disputes` | `support_teams`, `support_team_members`, `support_sla_targets`, `support_cases`, `support_case_events`, `help_articles`, `disputes`, `dispute_events` |
 | **Reporting** | `Reporting` | none: reads, from the replica where there is one |
-| **Platform** | `Audit`, `Events`, `Realtime`, `Features`, `Monitoring` | `audit_logs`, `outbox_messages`, `realtime_events`, `feature_overrides`, `idempotency_keys` |
+| **Platform** | `Audit`, `Events`, `Realtime`, `Features`, `Monitoring`, `Cities`, `Money` | `audit_logs`, `outbox_messages`, `realtime_events`, `feature_overrides`, `idempotency_keys`, `cities`, `districts`, `exchange_rates` |
 
 Three files sit in the `Customers` namespace but belong to Ordering or
 Catalogue (the test maps them by file). Moving them is a rename with no
@@ -49,6 +50,7 @@ A module may call its own code, the Platform, and:
 | Fulfilment | Drivers, Catalogue |
 | Drivers | Identity |
 | Notifications | - |
+| Support | - |
 | Reporting | everything, read-only |
 
 Any module may use any module's **Domain value types** (`OrderStatus`,
@@ -71,6 +73,7 @@ Each line is a `KNOWN_EXCEPTIONS` entry in the test, written
 | OfferAcceptance → OrderStateMachine | Assignment moves the order to dispatched | Ordering consumes `delivery.assigned` |
 | OfferSweeper → OrderStateMachine | An order nobody would carry is cancelled (`no_driver`) | Fulfilment publishes a `delivery.unassignable` event; Ordering cancels |
 | DeliveryStateMachine → LoyaltyLedger | Points are earned on delivery | Customers consumes `order.status_changed` (to `delivered`); the ledger's unique index already makes it safe to run twice |
+| DeliveryStateMachine → Referrals | A referrer is rewarded after the friend's first delivered order (G-127) | Customers consumes `order.status_changed` (to `delivered`), with the loyalty reward above; the referral row's state makes it safe to run twice |
 | KycService → DeliveryStateMachine | A suspended driver's delivery goes back to dispatch | Fulfilment consumes `driver.kyc_status_changed` (to `suspended` / `rejected`) |
 | DriverSignup → OtpService | Driver sign-up sends its code through the customers' sender | Move OTP issuing to Identity (it is about proving a phone, not about customers) |
 | EventBus → PushNotifier | The realtime feed also triggers pushes | Notifications consumes the domain events and decides what to push |
