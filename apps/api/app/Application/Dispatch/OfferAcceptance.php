@@ -89,6 +89,16 @@ final class OfferAcceptance
             }
 
             /*
+             * The delivery is locked before anything else (audit G-97): the
+             * same order every path takes - delivery, then order, then
+             * offers and drivers. It used to be taken after the offer, while
+             * a cancellation took the order and then the delivery, so the
+             * two could deadlock. Drivers racing for one delivery now queue
+             * here, briefly, and the loser finds the offer superseded.
+             */
+            $delivery = Delivery::whereKey($offer->delivery_id)->lockForUpdate()->firstOrFail();
+
+            /*
              * The conditional update is the race.
              *
              * Exactly one concurrent caller can match status = 'offered', and
@@ -128,8 +138,6 @@ final class OfferAcceptance
             if ($claimed === 0) {
                 throw $this->explainLoss($offer->fresh());
             }
-
-            $delivery = Delivery::whereKey($offer->delivery_id)->lockForUpdate()->firstOrFail();
 
             // Re-checked after winning, not before: eligibility can lapse in
             // the seconds an offer sits on screen - a driver goes offline, or

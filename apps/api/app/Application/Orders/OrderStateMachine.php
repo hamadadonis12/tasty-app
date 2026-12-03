@@ -45,6 +45,23 @@ final class OrderStateMachine
         ?CancellationReason $code = null,
     ): Order {
         return DB::transaction(function () use ($order, $to, $actor, $reason, $code): Order {
+            /*
+             * One lock order everywhere (audit G-97, docs/architecture/
+             * locking.md): delivery rows first, then the order, then offers
+             * and drivers. A cancellation touches the order's delivery, so it
+             * takes the delivery lock before the order's - the order an
+             * offer acceptance takes them in. Taken the other way round, a
+             * driver accepting while the restaurant cancelled deadlocked and
+             * one of the two failed with a server error.
+             */
+            if ($to === OrderStatus::Cancelled) {
+                Delivery::where('order_id', $order->id)
+                    ->whereNotIn('stage', [DeliveryStage::Delivered->value, DeliveryStage::Cancelled->value, DeliveryStage::Reassigned->value])
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->pluck('id');
+            }
+
             // Locked for the duration: two staff tapping "Ready" at once must
             // not both pass the check and write two events.
             $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
