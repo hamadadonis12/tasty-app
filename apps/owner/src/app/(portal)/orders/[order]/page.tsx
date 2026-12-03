@@ -1,5 +1,8 @@
 import Link from "next/link";
 
+import { ActionForm } from "@/components/action-form";
+import { openDispute } from "@/lib/catalogue-actions";
+import { RESTAURANT_DISPUTE_REASONS } from "@/lib/catalogue-types";
 import { ApiError, api, money, shortDateTime } from "@/lib/api";
 import { Card, ErrorPanel, Pill } from "@/components/ui";
 import { StageActions } from "@/components/stage-actions";
@@ -145,6 +148,26 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
           {t("order.noMasking")}
         </p>
       </Card>
+
+      {(order.status === "delivered" || order.status === "cancelled") && (
+        <Card title={t("money.reportProblem")}>
+          {/* A dispute TastyLife staff look into (audit G-123). */}
+          <ActionForm action={openDispute} submitLabel={t("money.openDispute")} quiet>
+            <input type="hidden" name="order" value={order.id} />
+            <label className="flex flex-col">
+              <span className="text-black/65">{t("money.reason")}</span>
+              <select name="reason_code" className="min-h-11 rounded-xl border border-black/15 bg-white px-3">
+                {RESTAURANT_DISPUTE_REASONS.map((code) => (
+                  <option key={code} value={code}>
+                    {t(`money.reasonCode.${code}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <input name="description" maxLength={2000} placeholder={t("money.notePlaceholder")} className="min-h-11 min-w-64 rounded-xl border border-black/15 bg-white px-3" />
+          </ActionForm>
+        </Card>
+      )}
     </>
   );
 }

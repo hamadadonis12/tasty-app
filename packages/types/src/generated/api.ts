@@ -12376,9 +12376,11 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: string | {
+                            /** @description Prices on this menu are in this currency (audit G-40). */
                             branch: {
                                 id: string;
                                 name: string;
+                                currency: string;
                             };
                             categories: {
                                 id: string;
@@ -12389,7 +12391,55 @@ export interface operations {
                                     starts_at: string;
                                     ends_at: string;
                                 }[];
-                                items: unknown[][];
+                                items: {
+                                    id: string;
+                                    name: string;
+                                    description: string | null;
+                                    price_centimes: number;
+                                    image_url: null;
+                                    position: number;
+                                    availability: string;
+                                    /** @enum {string} */
+                                    availability_label: "Disponible" | "Épuisé jusqu’à la prochaine ouverture" | "Masqué";
+                                    out_of_stock_until: string | null;
+                                    is_orderable: boolean;
+                                    stock_count: number | null;
+                                    low_stock_threshold: number | null;
+                                    is_low_stock: boolean;
+                                    /** @description Allergens, dietary marks, gallery and serving times (audit G-125). */
+                                    allergens: {
+                                        code: string;
+                                        label: string;
+                                    }[];
+                                    dietary: {
+                                        code: string;
+                                        label: string;
+                                    }[];
+                                    photos: string | string[];
+                                    serving_times: {
+                                        weekday: number;
+                                        starts_at: string;
+                                        ends_at: string;
+                                    }[];
+                                    served_now: boolean | string;
+                                    own_serving_times: {
+                                        weekday: number;
+                                        starts_at: string;
+                                        ends_at: string;
+                                    }[];
+                                    modifier_groups: {
+                                        id: string;
+                                        name: string;
+                                        required: boolean;
+                                        min_select: number;
+                                        max_select: number;
+                                        modifiers: {
+                                            id: string;
+                                            name: string;
+                                            price_delta_centimes: number;
+                                        }[];
+                                    }[];
+                                }[];
                             }[];
                         };
                         meta: unknown[];
@@ -12580,7 +12630,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: string | unknown[];
+                        data: string | {
+                            id: string;
+                            name: string;
+                            description: string | null;
+                            price_centimes: number;
+                            image_url: null;
+                            position: number;
+                            availability: string;
+                            /** @enum {string} */
+                            availability_label: "Disponible" | "Épuisé jusqu’à la prochaine ouverture" | "Masqué";
+                            out_of_stock_until: string | null;
+                            is_orderable: boolean;
+                            stock_count: number | null;
+                            low_stock_threshold: number | null;
+                            is_low_stock: boolean;
+                            /** @description Allergens, dietary marks, gallery and serving times (audit G-125). */
+                            allergens: {
+                                code: string;
+                                label: string;
+                            }[];
+                            dietary: {
+                                code: string;
+                                label: string;
+                            }[];
+                            photos: string | string[];
+                            serving_times: {
+                                weekday: number;
+                                starts_at: string;
+                                ends_at: string;
+                            }[];
+                            served_now: boolean | string;
+                            own_serving_times: {
+                                weekday: number;
+                                starts_at: string;
+                                ends_at: string;
+                            }[];
+                            modifier_groups: {
+                                id: string;
+                                name: string;
+                                required: boolean;
+                                min_select: number;
+                                max_select: number;
+                                modifiers: {
+                                    id: string;
+                                    name: string;
+                                    price_delta_centimes: number;
+                                }[];
+                            }[];
+                        };
                         meta: unknown[];
                     } | {
                         data: {
@@ -12686,7 +12784,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: string | unknown[];
+                        data: string | {
+                            id: string;
+                            name: string;
+                            description: string | null;
+                            price_centimes: number;
+                            image_url: null;
+                            position: number;
+                            availability: string;
+                            /** @enum {string} */
+                            availability_label: "Disponible" | "Épuisé jusqu’à la prochaine ouverture" | "Masqué";
+                            out_of_stock_until: string | null;
+                            is_orderable: boolean;
+                            stock_count: number | null;
+                            low_stock_threshold: number | null;
+                            is_low_stock: boolean;
+                            /** @description Allergens, dietary marks, gallery and serving times (audit G-125). */
+                            allergens: {
+                                code: string;
+                                label: string;
+                            }[];
+                            dietary: {
+                                code: string;
+                                label: string;
+                            }[];
+                            photos: string | string[];
+                            serving_times: {
+                                weekday: number;
+                                starts_at: string;
+                                ends_at: string;
+                            }[];
+                            served_now: boolean | string;
+                            own_serving_times: {
+                                weekday: number;
+                                starts_at: string;
+                                ends_at: string;
+                            }[];
+                            modifier_groups: {
+                                id: string;
+                                name: string;
+                                required: boolean;
+                                min_select: number;
+                                max_select: number;
+                                modifiers: {
+                                    id: string;
+                                    name: string;
+                                    price_delta_centimes: number;
+                                }[];
+                            }[];
+                        };
                         meta: unknown[];
                     } | {
                         data: {
@@ -12748,7 +12894,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: string | unknown[];
+                        data: string | {
+                            id: string;
+                            name: string;
+                            description: string | null;
+                            price_centimes: number;
+                            image_url: null;
+                            position: number;
+                            availability: string;
+                            /** @enum {string} */
+                            availability_label: "Disponible" | "Épuisé jusqu’à la prochaine ouverture" | "Masqué";
+                            out_of_stock_until: string | null;
+                            is_orderable: boolean;
+                            stock_count: number | null;
+                            low_stock_threshold: number | null;
+                            is_low_stock: boolean;
+                            /** @description Allergens, dietary marks, gallery and serving times (audit G-125). */
+                            allergens: {
+                                code: string;
+                                label: string;
+                            }[];
+                            dietary: {
+                                code: string;
+                                label: string;
+                            }[];
+                            photos: string | string[];
+                            serving_times: {
+                                weekday: number;
+                                starts_at: string;
+                                ends_at: string;
+                            }[];
+                            served_now: boolean | string;
+                            own_serving_times: {
+                                weekday: number;
+                                starts_at: string;
+                                ends_at: string;
+                            }[];
+                            modifier_groups: {
+                                id: string;
+                                name: string;
+                                required: boolean;
+                                min_select: number;
+                                max_select: number;
+                                modifiers: {
+                                    id: string;
+                                    name: string;
+                                    price_delta_centimes: number;
+                                }[];
+                            }[];
+                        };
                         meta: unknown[];
                     } | {
                         data: {
@@ -12871,7 +13065,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: string | unknown[];
+                        data: string | {
+                            id: string;
+                            name: string;
+                            description: string | null;
+                            price_centimes: number;
+                            image_url: null;
+                            position: number;
+                            availability: string;
+                            /** @enum {string} */
+                            availability_label: "Disponible" | "Épuisé jusqu’à la prochaine ouverture" | "Masqué";
+                            out_of_stock_until: string | null;
+                            is_orderable: boolean;
+                            stock_count: number | null;
+                            low_stock_threshold: number | null;
+                            is_low_stock: boolean;
+                            /** @description Allergens, dietary marks, gallery and serving times (audit G-125). */
+                            allergens: {
+                                code: string;
+                                label: string;
+                            }[];
+                            dietary: {
+                                code: string;
+                                label: string;
+                            }[];
+                            photos: string | string[];
+                            serving_times: {
+                                weekday: number;
+                                starts_at: string;
+                                ends_at: string;
+                            }[];
+                            served_now: boolean | string;
+                            own_serving_times: {
+                                weekday: number;
+                                starts_at: string;
+                                ends_at: string;
+                            }[];
+                            modifier_groups: {
+                                id: string;
+                                name: string;
+                                required: boolean;
+                                min_select: number;
+                                max_select: number;
+                                modifiers: {
+                                    id: string;
+                                    name: string;
+                                    price_delta_centimes: number;
+                                }[];
+                            }[];
+                        };
                         meta: unknown[];
                     } | {
                         data: {
@@ -12923,7 +13165,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: string | unknown[];
+                        data: string | {
+                            id: string;
+                            name: string;
+                            description: string | null;
+                            price_centimes: number;
+                            image_url: null;
+                            position: number;
+                            availability: string;
+                            /** @enum {string} */
+                            availability_label: "Disponible" | "Épuisé jusqu’à la prochaine ouverture" | "Masqué";
+                            out_of_stock_until: string | null;
+                            is_orderable: boolean;
+                            stock_count: number | null;
+                            low_stock_threshold: number | null;
+                            is_low_stock: boolean;
+                            /** @description Allergens, dietary marks, gallery and serving times (audit G-125). */
+                            allergens: {
+                                code: string;
+                                label: string;
+                            }[];
+                            dietary: {
+                                code: string;
+                                label: string;
+                            }[];
+                            photos: string | string[];
+                            serving_times: {
+                                weekday: number;
+                                starts_at: string;
+                                ends_at: string;
+                            }[];
+                            served_now: boolean | string;
+                            own_serving_times: {
+                                weekday: number;
+                                starts_at: string;
+                                ends_at: string;
+                            }[];
+                            modifier_groups: {
+                                id: string;
+                                name: string;
+                                required: boolean;
+                                min_select: number;
+                                max_select: number;
+                                modifiers: {
+                                    id: string;
+                                    name: string;
+                                    price_delta_centimes: number;
+                                }[];
+                            }[];
+                        };
                         meta: unknown[];
                     } | {
                         data: {
@@ -12974,7 +13264,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: string | unknown[];
+                        data: string | {
+                            id: string;
+                            name: string;
+                            description: string | null;
+                            price_centimes: number;
+                            image_url: null;
+                            position: number;
+                            availability: string;
+                            /** @enum {string} */
+                            availability_label: "Disponible" | "Épuisé jusqu’à la prochaine ouverture" | "Masqué";
+                            out_of_stock_until: string | null;
+                            is_orderable: boolean;
+                            stock_count: number | null;
+                            low_stock_threshold: number | null;
+                            is_low_stock: boolean;
+                            /** @description Allergens, dietary marks, gallery and serving times (audit G-125). */
+                            allergens: {
+                                code: string;
+                                label: string;
+                            }[];
+                            dietary: {
+                                code: string;
+                                label: string;
+                            }[];
+                            photos: string | string[];
+                            serving_times: {
+                                weekday: number;
+                                starts_at: string;
+                                ends_at: string;
+                            }[];
+                            served_now: boolean | string;
+                            own_serving_times: {
+                                weekday: number;
+                                starts_at: string;
+                                ends_at: string;
+                            }[];
+                            modifier_groups: {
+                                id: string;
+                                name: string;
+                                required: boolean;
+                                min_select: number;
+                                max_select: number;
+                                modifiers: {
+                                    id: string;
+                                    name: string;
+                                    price_delta_centimes: number;
+                                }[];
+                            }[];
+                        };
                         meta: unknown[];
                     } | {
                         data: {
@@ -13025,7 +13363,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: string | unknown[];
+                        data: string | {
+                            id: string;
+                            name: string;
+                            description: string | null;
+                            price_centimes: number;
+                            image_url: null;
+                            position: number;
+                            availability: string;
+                            /** @enum {string} */
+                            availability_label: "Disponible" | "Épuisé jusqu’à la prochaine ouverture" | "Masqué";
+                            out_of_stock_until: string | null;
+                            is_orderable: boolean;
+                            stock_count: number | null;
+                            low_stock_threshold: number | null;
+                            is_low_stock: boolean;
+                            /** @description Allergens, dietary marks, gallery and serving times (audit G-125). */
+                            allergens: {
+                                code: string;
+                                label: string;
+                            }[];
+                            dietary: {
+                                code: string;
+                                label: string;
+                            }[];
+                            photos: string | string[];
+                            serving_times: {
+                                weekday: number;
+                                starts_at: string;
+                                ends_at: string;
+                            }[];
+                            served_now: boolean | string;
+                            own_serving_times: {
+                                weekday: number;
+                                starts_at: string;
+                                ends_at: string;
+                            }[];
+                            modifier_groups: {
+                                id: string;
+                                name: string;
+                                required: boolean;
+                                min_select: number;
+                                max_select: number;
+                                modifiers: {
+                                    id: string;
+                                    name: string;
+                                    price_delta_centimes: number;
+                                }[];
+                            }[];
+                        };
                         meta: unknown[];
                     } | {
                         data: {
@@ -13083,7 +13469,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: string | unknown[];
+                        data: string | {
+                            id: string;
+                            name: string;
+                            description: string | null;
+                            price_centimes: number;
+                            image_url: null;
+                            position: number;
+                            availability: string;
+                            /** @enum {string} */
+                            availability_label: "Disponible" | "Épuisé jusqu’à la prochaine ouverture" | "Masqué";
+                            out_of_stock_until: string | null;
+                            is_orderable: boolean;
+                            stock_count: number | null;
+                            low_stock_threshold: number | null;
+                            is_low_stock: boolean;
+                            /** @description Allergens, dietary marks, gallery and serving times (audit G-125). */
+                            allergens: {
+                                code: string;
+                                label: string;
+                            }[];
+                            dietary: {
+                                code: string;
+                                label: string;
+                            }[];
+                            photos: string | string[];
+                            serving_times: {
+                                weekday: number;
+                                starts_at: string;
+                                ends_at: string;
+                            }[];
+                            served_now: boolean | string;
+                            own_serving_times: {
+                                weekday: number;
+                                starts_at: string;
+                                ends_at: string;
+                            }[];
+                            modifier_groups: {
+                                id: string;
+                                name: string;
+                                required: boolean;
+                                min_select: number;
+                                max_select: number;
+                                modifiers: {
+                                    id: string;
+                                    name: string;
+                                    price_delta_centimes: number;
+                                }[];
+                            }[];
+                        };
                         meta: unknown[];
                     } | {
                         data: {
@@ -13135,7 +13569,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: string | unknown[];
+                        data: string | {
+                            id: string;
+                            name: string;
+                            description: string | null;
+                            price_centimes: number;
+                            image_url: null;
+                            position: number;
+                            availability: string;
+                            /** @enum {string} */
+                            availability_label: "Disponible" | "Épuisé jusqu’à la prochaine ouverture" | "Masqué";
+                            out_of_stock_until: string | null;
+                            is_orderable: boolean;
+                            stock_count: number | null;
+                            low_stock_threshold: number | null;
+                            is_low_stock: boolean;
+                            /** @description Allergens, dietary marks, gallery and serving times (audit G-125). */
+                            allergens: {
+                                code: string;
+                                label: string;
+                            }[];
+                            dietary: {
+                                code: string;
+                                label: string;
+                            }[];
+                            photos: string | string[];
+                            serving_times: {
+                                weekday: number;
+                                starts_at: string;
+                                ends_at: string;
+                            }[];
+                            served_now: boolean | string;
+                            own_serving_times: {
+                                weekday: number;
+                                starts_at: string;
+                                ends_at: string;
+                            }[];
+                            modifier_groups: {
+                                id: string;
+                                name: string;
+                                required: boolean;
+                                min_select: number;
+                                max_select: number;
+                                modifiers: {
+                                    id: string;
+                                    name: string;
+                                    price_delta_centimes: number;
+                                }[];
+                            }[];
+                        };
                         meta: unknown[];
                     } | {
                         data: {
@@ -13193,7 +13675,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: string | unknown[];
+                        data: string | {
+                            id: string;
+                            name: string;
+                            description: string | null;
+                            price_centimes: number;
+                            image_url: null;
+                            position: number;
+                            availability: string;
+                            /** @enum {string} */
+                            availability_label: "Disponible" | "Épuisé jusqu’à la prochaine ouverture" | "Masqué";
+                            out_of_stock_until: string | null;
+                            is_orderable: boolean;
+                            stock_count: number | null;
+                            low_stock_threshold: number | null;
+                            is_low_stock: boolean;
+                            /** @description Allergens, dietary marks, gallery and serving times (audit G-125). */
+                            allergens: {
+                                code: string;
+                                label: string;
+                            }[];
+                            dietary: {
+                                code: string;
+                                label: string;
+                            }[];
+                            photos: string | string[];
+                            serving_times: {
+                                weekday: number;
+                                starts_at: string;
+                                ends_at: string;
+                            }[];
+                            served_now: boolean | string;
+                            own_serving_times: {
+                                weekday: number;
+                                starts_at: string;
+                                ends_at: string;
+                            }[];
+                            modifier_groups: {
+                                id: string;
+                                name: string;
+                                required: boolean;
+                                min_select: number;
+                                max_select: number;
+                                modifiers: {
+                                    id: string;
+                                    name: string;
+                                    price_delta_centimes: number;
+                                }[];
+                            }[];
+                        };
                         meta: unknown[];
                     } | {
                         data: {

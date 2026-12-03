@@ -56,7 +56,8 @@ final class MenuController extends Controller
             ->get();
 
         return ApiResponse::data([
-            'branch' => ['id' => $model->public_id, 'name' => $model->name],
+            // Prices on this menu are in this currency (audit G-40).
+            'branch' => ['id' => $model->public_id, 'name' => $model->name, 'currency' => (string) ($model->getAttribute('currency') ?? 'CDF')],
             'categories' => $categories->map(fn (MenuCategory $c): array => [
                 'id' => $c->public_id,
                 'name' => $c->name,
@@ -531,8 +532,9 @@ final class MenuController extends Controller
         $setting = $item->branchSettings->firstWhere('branch_id', $branch->id)
             ?? BranchMenuItem::where('branch_id', $branch->id)->where('menu_item_id', $item->id)->first();
 
-        return CataloguePresenter::itemDetails($item, $branch) + [
-            'own_serving_times' => MenuSchedule::present($item->windows),
+        $details = CataloguePresenter::itemDetails($item, $branch);
+
+        return [
             'id' => $item->public_id,
             'name' => $item->name,
             'description' => $item->description,
@@ -547,6 +549,14 @@ final class MenuController extends Controller
             'stock_count' => $setting?->stock_count,
             'low_stock_threshold' => $setting?->low_stock_threshold,
             'is_low_stock' => (bool) $setting?->isLowOnStock(),
+
+            // Allergens, dietary marks, gallery and serving times (audit G-125).
+            'allergens' => $details['allergens'],
+            'dietary' => $details['dietary'],
+            'photos' => $details['photos'],
+            'serving_times' => $details['serving_times'],
+            'served_now' => $details['served_now'],
+            'own_serving_times' => MenuSchedule::present($item->windows),
 
             'modifier_groups' => $item->modifierGroups->map(fn ($g): array => [
                 'id' => $g->public_id,

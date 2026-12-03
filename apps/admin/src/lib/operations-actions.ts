@@ -1,0 +1,301 @@
+"use server";
+
+import { createHash } from "node:crypto";
+
+import { revalidatePath } from "next/cache";
+
+import { ApiError, api } from "./api";
+import { getT } from "./i18n/server";
+import type { MessageKey } from "./i18n/messages";
+
+/**
+ * Changes for cities, catalogue, money, disputes, growth and support
+ * (audits G-117, G-111, G-122, G-110, G-123, G-127, G-129).
+ *
+ * Same contract as actions.ts: server actions, so the token stays on the
+ * server; each returns a message rather than throwing, and a write that could
+ * be repeated by a double click carries a duplicate-protection key.
+ */
+export type OperationResult = { ok: boolean; message: string };
+
+const text = (form: FormData, name: string): string => String(form.get(name) ?? "").trim();
+const optional = (form: FormData, name: string): string | null => text(form, name) || null;
+const whole = (form: FormData, name: string): number | null => {
+  const raw = text(form, name);
+  if (raw === "") return null;
+  const n = Number(raw);
+  return Number.isFinite(n) ? Math.round(n) : null;
+};
+/** "12.50" typed by a person, as minor units (two decimals for both currencies). */
+const minor = (form: FormData, name: string): number | null => {
+  const raw = text(form, name).replace(/\s/g, "").replace(",", ".");
+  if (raw === "" || !/^-?\d+(\.\d{1,2})?$/.test(raw)) return null;
+  return Math.round(Number(raw) * 100);
+};
+const uuid = (value: string): boolean => /^[0-9a-f-]{36}$/i.test(value);
+
+function keyFor(path: string, body: unknown): string {
+  const window = Math.floor(Date.now() / 120_000);
+  return createHash("sha256").update(`${path}|${JSON.stringify(body)}|${window}`).digest("hex").slice(0, 64);
+}
+
+async function send(
+  path: string,
+  method: string,
+  body: unknown,
+  success: MessageKey,
+  revalidate: string[],
+  idempotent = false,
+): Promise<OperationResult> {
+  const t = await getT();
+
+  try {
+    await api(path, { method, body, ...(idempotent ? { idempotencyKey: keyFor(path, body) } : {}) });
+  } catch (error) {
+    if (error instanceof ApiError) {
+      const fields = Object.values(error.fieldErrors).flat();
+      return { ok: false, message: fields.length > 0 ? fields.join(" ") : error.message };
+    }
+
+    return { ok: false, message: t("ops.failed") };
+  }
+
+  for (const path of revalidate) revalidatePath(path);
+
+  return { ok: true, message: t(success) };
+}
+
+async function refuse(key: MessageKey): Promise<OperationResult> {
+  return { ok: false, message: (await getT())(key) };
+}
+
+// --- Cities and rates ---------------------------------------------------------
+
+export async function createCity(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  return send("/admin/cities", "POST", {
+    code: text(form, "code"),
+    name: text(form, "name"),
+    country_code: text(form, "country_code").toUpperCase(),
+    timezone: text(form, "timezone"),
+    currency: text(form, "currency"),
+    support_phone: optional(form, "support_phone"),
+    support_email: optional(form, "support_email"),
+  }, "ops.saved", ["/cities"]);
+}
+
+export async function updateCity(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const id = text(form, "city");
+  if (!uuid(id)) return refuse("ops.failed");
+
+  return send(`/admin/cities/${id}`, "PATCH", {
+    support_phone: optional(form, "support_phone"),
+    support_email: optional(form, "support_email"),
+    support_whatsapp: optional(form, "support_whatsapp"),
+    active: form.get("active") === "on",
+  }, "ops.saved", ["/cities"]);
+}
+
+export async function addDistrict(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const id = text(form, "city");
+  if (!uuid(id)) return refuse("ops.failed");
+
+  return send(`/admin/cities/${id}/districts`, "POST", { name: text(form, "name") }, "ops.saved", ["/cities"]);
+}
+
+export async function recordRate(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  return send("/admin/exchange-rates", "POST", {
+    base_currency: text(form, "base_currency"),
+    quote_currency: text(form, "quote_currency"),
+    rate: text(form, "rate").replace(",", "."),
+    note: optional(form, "note"),
+  }, "ops.rateSaved", ["/cities"], true);
+}
+
+// --- Catalogue and ratings ----------------------------------------------------
+
+export async function addCatalogueEntry(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const list = text(form, "list");
+  if (list !== "cuisines" && list !== "tags") return refuse("ops.failed");
+
+  return send(`/admin/catalogue/${list}`, "POST", { name_en: text(form, "name_en"), name_fr: text(form, "name_fr") }, "ops.saved", ["/catalogue"]);
+}
+
+export async function toggleCatalogueEntry(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const list = text(form, "list");
+  const id = text(form, "id");
+  if ((list !== "cuisines" && list !== "tags") || !uuid(id)) return refuse("ops.failed");
+
+  return send(`/admin/catalogue/${list}/${id}`, "PATCH", { active: text(form, "active") === "1" }, "ops.saved", ["/catalogue"]);
+}
+
+export async function moderateRating(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const id = text(form, "rating");
+  if (!uuid(id)) return refuse("ops.failed");
+  const status = text(form, "status");
+
+  return send(`/admin/ratings/${id}/moderation`, "POST", {
+    status,
+    moderation_code: status === "hidden" ? text(form, "moderation_code") : null,
+  }, "ops.saved", ["/catalogue"]);
+}
+
+// --- Money --------------------------------------------------------------------
+
+export async function addCommissionRule(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const id = text(form, "restaurant");
+  const percent = Number(text(form, "percent").replace(",", "."));
+  const fixed = minor(form, "fixed") ?? 0;
+  if (!uuid(id) || !Number.isFinite(percent)) return refuse("ops.checkFields");
+
+  return send(`/admin/restaurants/${id}/commission`, "POST", {
+    percent_bps: Math.round(percent * 100),
+    fixed_minor: fixed,
+    currency: text(form, "currency"),
+    effective_from: text(form, "effective_from"),
+    note: optional(form, "note"),
+  }, "ops.saved", ["/finance"], true);
+}
+
+export async function generateStatements(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  return send("/admin/statements/generate", "POST", {
+    city_id: text(form, "city"),
+    from: text(form, "from"),
+    to: text(form, "to"),
+  }, "ops.generated", ["/finance"], true);
+}
+
+export async function markStatementPaid(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const id = text(form, "statement");
+  if (!uuid(id)) return refuse("ops.failed");
+  if (text(form, "payment_reference") === "") return refuse("ops.referenceNeeded");
+
+  return send(`/admin/statements/${id}/paid`, "POST", {
+    payment_reference: text(form, "payment_reference"),
+    note: optional(form, "note"),
+  }, "ops.markedPaid", ["/finance", `/finance/${id}`], true);
+}
+
+export async function addAdjustment(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const amount = minor(form, "amount");
+  if (amount === null || amount === 0) return refuse("ops.checkFields");
+
+  return send("/admin/adjustments", "POST", {
+    party_type: text(form, "party_type"),
+    party_id: text(form, "party_id"),
+    amount_minor: amount,
+    currency: text(form, "currency"),
+    reason_code: text(form, "reason_code"),
+    note: text(form, "note"),
+  }, "ops.saved", ["/finance"], true);
+}
+
+export async function runReconciliation(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  return send("/admin/reconciliation", "POST", { city_id: text(form, "city"), date: text(form, "date") }, "ops.generated", ["/finance"]);
+}
+
+// --- Disputes -----------------------------------------------------------------
+
+export async function moveDispute(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const id = text(form, "dispute");
+  if (!uuid(id)) return refuse("ops.failed");
+  const status = text(form, "status");
+  const resolution = optional(form, "resolution_code");
+
+  return send(`/admin/disputes/${id}/status`, "POST", {
+    status,
+    resolution_code: status === "resolved" ? resolution : null,
+    resolution_amount_minor: status === "resolved" && resolution !== "no_action" ? minor(form, "amount") : null,
+    note: optional(form, "note"),
+  }, "ops.saved", ["/disputes", `/disputes/${id}`], true);
+}
+
+export async function commentOnDispute(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const id = text(form, "dispute");
+  if (!uuid(id)) return refuse("ops.failed");
+
+  return send(`/admin/disputes/${id}/comments`, "POST", { note: text(form, "note") }, "ops.saved", [`/disputes/${id}`]);
+}
+
+// --- Growth -------------------------------------------------------------------
+
+export async function createDiscountCode(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const kind = text(form, "kind");
+  const percent = Number(text(form, "percent").replace(",", "."));
+
+  return send("/admin/discount-codes", "POST", {
+    code: text(form, "code"),
+    kind,
+    percent_bps: kind === "percent" && Number.isFinite(percent) ? Math.round(percent * 100) : null,
+    amount_minor: kind === "fixed" ? minor(form, "amount") : null,
+    currency: text(form, "currency"),
+    min_subtotal_minor: minor(form, "min_subtotal") ?? 0,
+    max_discount_minor: minor(form, "max_discount"),
+    starts_at: text(form, "starts_at") || new Date().toISOString(),
+    ends_at: optional(form, "ends_at"),
+    max_uses_total: whole(form, "max_uses_total"),
+    max_uses_per_customer: whole(form, "max_uses_per_customer") ?? 1,
+    first_order_only: form.get("first_order_only") === "on",
+  }, "ops.saved", ["/growth"], true);
+}
+
+export async function toggleDiscountCode(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const id = text(form, "code");
+  if (!uuid(id)) return refuse("ops.failed");
+
+  return send(`/admin/discount-codes/${id}`, "PATCH", { active: text(form, "active") === "1" }, "ops.saved", ["/growth"]);
+}
+
+export async function updateTier(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const id = text(form, "tier");
+  if (!uuid(id)) return refuse("ops.failed");
+
+  return send(`/admin/loyalty-tiers/${id}`, "PATCH", {
+    name_en: text(form, "name_en"),
+    name_fr: text(form, "name_fr"),
+    min_points: whole(form, "min_points"),
+    earn_multiplier_percent: whole(form, "earn_multiplier_percent"),
+  }, "ops.saved", ["/growth"]);
+}
+
+// --- Support ------------------------------------------------------------------
+
+export async function actOnCase(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const id = text(form, "case");
+  if (!uuid(id)) return refuse("ops.failed");
+
+  return send(`/admin/support/cases/${id}/actions`, "POST", {
+    action: text(form, "action"),
+    team: optional(form, "team"),
+    assignee_id: optional(form, "assignee_id"),
+    resolution_code: optional(form, "resolution_code"),
+    note: optional(form, "note"),
+  }, "ops.saved", ["/support", `/support/${id}`]);
+}
+
+export async function saveTargets(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const targets = ["urgent", "high", "normal", "low"].map((priority) => ({
+    priority,
+    response_minutes: whole(form, `${priority}_response`),
+    resolution_minutes: whole(form, `${priority}_resolution`),
+  }));
+  if (targets.some((t) => t.response_minutes === null || t.resolution_minutes === null)) return refuse("ops.checkFields");
+
+  return send("/admin/support/targets", "PUT", { targets }, "ops.saved", ["/support"]);
+}
+
+export async function saveArticle(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const id = text(form, "article");
+  const body = {
+    slug: text(form, "slug"),
+    category: text(form, "category"),
+    title_en: text(form, "title_en"),
+    title_fr: text(form, "title_fr"),
+    body_en: text(form, "body_en"),
+    body_fr: text(form, "body_fr"),
+    published: form.get("published") === "on",
+  };
+
+  return uuid(id)
+    ? send(`/admin/help-articles/${id}`, "PATCH", body, "ops.saved", ["/support"])
+    : send("/admin/help-articles", "POST", body, "ops.saved", ["/support"]);
+}

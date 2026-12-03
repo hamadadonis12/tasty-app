@@ -19,6 +19,12 @@ const NAV = [
   { href: "/dispatch", label: "nav.dispatch", needs: "admin.dispatch.view" },
   { href: "/features", label: "nav.features", needs: "admin.feature.manage" },
   { href: "/accounts", label: "nav.accounts", needs: "admin.owner.manage" },
+  { href: "/cities", label: "ops.cities", needs: "admin.city.manage" },
+  { href: "/catalogue", label: "ops.catalogue", needs: "admin.catalogue.manage" },
+  { href: "/finance", label: "ops.finance", needs: "admin.finance.manage" },
+  { href: "/disputes", label: "ops.disputes", needs: "admin.dispute.manage" },
+  { href: "/growth", label: "ops.growth", needs: "admin.growth.manage" },
+  { href: "/support", label: "ops.support", needs: "admin.support.manage" },
   { href: "/audit", label: "src_layout.audit", needs: "admin.audit.view" },
 ] as const;
 
