@@ -2,14 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Domain\Deliveries\DeliveryStage;
-use App\Domain\Drivers\KycStatus;
-use App\Domain\Drivers\VehicleType;
-use App\Domain\Menus\Availability;
-use App\Domain\Orders\OrderStatus;
-use App\Domain\Promotions\PromotionPlacement;
-use App\Domain\Promotions\PromotionState;
-use App\Domain\Restaurants\RestaurantStatus;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -27,10 +19,12 @@ use Illuminate\Support\Facades\DB;
  * negative price, a weekday of 9, or an order status nothing recognises, and
  * the first anyone would know is a crash in a screen that read it.
  *
- * The allowed status lists are read from the PHP enums when this runs, so the
- * two start identical. Adding a case to one of those enums now needs a
- * migration that widens the matching constraint; SchemaRulesTest fails until
- * it has one, which is the point.
+ * The allowed status lists are written out here as they were when this
+ * migration was made (audit NF-061). They used to be read from the PHP enums
+ * at run time, so a fresh database and an upgraded one could end up with
+ * different rules once an enum changed. Adding a case to one of those enums
+ * now needs a migration that widens the matching constraint; SchemaRulesTest
+ * fails until it has one, which is the point.
  */
 return new class extends Migration
 {
@@ -92,25 +86,26 @@ return new class extends Migration
             'modifier_groups_selection_range' => ['menu_item_modifier_groups', 'min_select >= 0 and min_select <= max_select'],
 
             // Vocabularies.
-            'orders_status_known' => ['orders', $this->in('status', OrderStatus::cases())],
-            'deliveries_stage_known' => ['deliveries', $this->in('stage', DeliveryStage::cases())],
-            'restaurants_status_known' => ['restaurants', $this->in('status', RestaurantStatus::cases())],
-            'drivers_kyc_status_known' => ['drivers', $this->in('kyc_status', KycStatus::cases())],
+            'orders_status_known' => ['orders', $this->in('status', ['placed', 'accepted', 'preparing', 'ready', 'dispatched', 'picked_up', 'delivered', 'cancelled'])],
+            'deliveries_stage_known' => ['deliveries', $this->in('stage', ['offline', 'idle', 'offerPending', 'assigned', 'toRestaurant', 'atRestaurant', 'pickedUp', 'toCustomer', 'arrived', 'handover', 'delivered', 'cancelled', 'reassigned'])],
+            'restaurants_status_known' => ['restaurants', $this->in('status', ['pending', 'active', 'suspended', 'closed'])],
+            'drivers_kyc_status_known' => ['drivers', $this->in('kyc_status', ['pending', 'approved', 'rejected', 'suspended'])],
             'drivers_availability_known' => ['drivers', $this->in('availability', ['online', 'offline'])],
-            'driver_vehicles_type_known' => ['driver_vehicles', $this->in('type', VehicleType::cases())],
-            'promotions_state_known' => ['promotions', $this->in('state', PromotionState::cases())],
-            'promotions_placement_known' => ['promotions', $this->in('placement', PromotionPlacement::cases())],
-            'branch_menu_items_availability_known' => ['branch_menu_items', $this->in('availability', Availability::cases())],
+            'driver_vehicles_type_known' => ['driver_vehicles', $this->in('type', ['moto', 'bicycle', 'car'])],
+            'promotions_state_known' => ['promotions', $this->in('state', ['scheduled', 'active', 'paused', 'stopped', 'expired'])],
+            'promotions_placement_known' => ['promotions', $this->in('placement', ['explore_featured', 'explore_banner', 'explore_collection'])],
+            'branch_menu_items_availability_known' => ['branch_menu_items', $this->in('availability', ['available', 'out_of_stock_until_open', 'hidden'])],
             'dispatch_offers_status_known' => ['dispatch_offers',
                 $this->in('status', ['offered', 'accepted', 'declined', 'expired', 'superseded'])],
             'restaurant_users_role_known' => ['restaurant_users', $this->in('role', ['owner', 'staff'])],
         ];
     }
 
+    /** @param  list<string>  $values */
     private function in(string $column, array $values): string
     {
         $list = implode(', ', array_map(
-            fn ($v): string => "'".str_replace("'", "''", $v instanceof BackedEnum ? $v->value : (string) $v)."'",
+            fn (string $v): string => "'".str_replace("'", "''", $v)."'",
             $values,
         ));
 

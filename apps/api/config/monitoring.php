@@ -25,6 +25,20 @@ return [
         // The newest backup in backups_path older than this is an alert
         // (audit NF-071). The nightly backup runs once a day.
         'backup_max_age_hours' => (int) env('MONITORING_BACKUP_MAX_AGE_HOURS', 26),
+        // Queue backlog (audit NF-068). An alert when this many jobs are
+        // ready and waiting on one queue...
+        'queue_waiting' => (int) env('MONITORING_ALERT_QUEUE_WAITING', 100),
+        // ...or when the oldest of them has waited longer than this many
+        // seconds. Codes and driver offers must leave within a minute or so;
+        // pushes and emails can wait a little longer.
+        'queue_wait_seconds' => [
+            'dispatch' => (int) env('MONITORING_ALERT_DISPATCH_WAIT_SECONDS', 60),
+            'sms' => (int) env('MONITORING_ALERT_SMS_WAIT_SECONDS', 60),
+            'notifications' => (int) env('MONITORING_ALERT_NOTIFICATIONS_WAIT_SECONDS', 300),
+            'default' => (int) env('MONITORING_ALERT_DEFAULT_WAIT_SECONDS', 300),
+        ],
+        // Redis memory use, as a share of its cap (audit NF-083).
+        'redis_memory_ratio' => (float) env('MONITORING_ALERT_REDIS_MEMORY_RATIO', 0.8),
         // The same alert is not repeated within this many minutes.
         'repeat_after_minutes' => (int) env('MONITORING_ALERT_REPEAT_MINUTES', 15),
     ],

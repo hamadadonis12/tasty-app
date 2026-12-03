@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Api\V1\Resources;
 
 use App\Domain\Accounts\Permission;
+use App\Models\DeviceToken;
 use App\Models\Driver;
 use App\Models\User;
 
@@ -80,6 +81,26 @@ final class AdminDriverResource
             'reason' => $e->reason,
             'occurred_at' => $e->occurred_at->toIso8601String(),
         ])->values()->all();
+
+        /*
+         * The phones the driver uses the app on, newest first: which system,
+         * whether offers can be pushed to it, and whether it is the phone
+         * they signed up on. Never the push token itself.
+         */
+        $payload['devices'] = DeviceToken::where('user_id', $driver->user_id)
+            ->where('app', 'driver')
+            ->orderByDesc('last_seen_at')
+            ->get()
+            ->map(fn (DeviceToken $d): array => [
+                'platform' => $d->getAttribute('platform'),
+                'model' => $d->getAttribute('model'),
+                'os_version' => $d->getAttribute('os_version'),
+                'app_version' => $d->getAttribute('app_version'),
+                'push' => $d->getAttribute('token') !== null,
+                'push_service' => $d->getAttribute('push_service'),
+                'signed_up_on' => (bool) $d->getAttribute('registered_at_signup'),
+                'last_seen_at' => $d->getAttribute('last_seen_at')?->toIso8601String(),
+            ])->values()->all();
 
         /*
          * Documents only for a holder of drivers.kyc.review.

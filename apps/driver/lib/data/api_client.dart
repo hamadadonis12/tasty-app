@@ -44,6 +44,9 @@ class ApiClient {
     String? idempotencyKey,
   }) => _send('POST', path, body: body, idempotencyKey: idempotencyKey);
 
+  Future<Result<Map<String, dynamic>>> delete(String path, {Map<String, dynamic>? body}) =>
+      _send('DELETE', path, body: body);
+
   /// Sends a file as a form upload - an ID photo (audit DA-20).
   Future<Result<Map<String, dynamic>>> upload(
     String path, {

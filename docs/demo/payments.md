@@ -45,6 +45,11 @@ are kept. The app learns the outcome from the payment endpoint or from a
 1. Implement `PaymentGateway`. `parseCallback` must authenticate the callback
    with whatever the provider uses (signature, mutual TLS, IP allow-list plus
    a status query) and return `null` for anything it cannot authenticate.
+   It must also return the amount and currency the provider says were paid,
+   as the provider reports them. `PaymentService` never marks a payment paid
+   when either is missing or differs from the payment: the payment fails, the
+   money that moved is flagged for refund, and an alert is logged (audit
+   NF-024).
 2. Add it as a value of `PAYMENT_GATEWAY` in `AppServiceProvider`, keeping the
    simulated gateway unreachable outside local and testing.
 3. Test it against the provider's sandbox before any customer sees it.

@@ -24,12 +24,14 @@ if (!/^\d+$/.test(wanted)) problems.push(`.nvmrc should hold a major version onl
 
 const range = `>=${wanted} <${Number(wanted) + 1}`;
 
-const dockerfile = read("deploy/portal.Dockerfile").match(/^ARG NODE_VERSION=(\S+)/m)?.[1];
-if (dockerfile !== wanted) {
-  problems.push(`deploy/portal.Dockerfile builds on Node ${dockerfile ?? "(none)"}, .nvmrc says ${wanted}`);
+for (const file of ["deploy/portal.Dockerfile", "deploy/push.Dockerfile"]) {
+  const dockerfile = read(file).match(/^ARG NODE_VERSION=(\S+)/m)?.[1];
+  if (dockerfile !== wanted) {
+    problems.push(`${file} builds on Node ${dockerfile ?? "(none)"}, .nvmrc says ${wanted}`);
+  }
 }
 
-for (const file of ["package.json", "apps/owner/package.json", "apps/admin/package.json", "packages/types/package.json"]) {
+for (const file of ["package.json", "apps/owner/package.json", "apps/admin/package.json", "packages/types/package.json", "apps/push-notifications/package.json"]) {
   const engines = JSON.parse(read(file)).engines?.node;
   if (engines !== range) problems.push(`${file} engines.node is "${engines ?? "(none)"}", expected "${range}"`);
 }

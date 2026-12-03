@@ -1780,6 +1780,65 @@
                                     "device_name": {
                                         "type": "string",
                                         "maxLength": 120
+                                    },
+                                    "device": {
+                                        "type": "object",
+                                        "properties": {
+                                            "install_id": {
+                                                "type": "string",
+                                                "pattern": "^[A-Za-z0-9_-]+$",
+                                                "minLength": 8,
+                                                "maxLength": 64
+                                            },
+                                            "platform": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "ios",
+                                                    "android",
+                                                    "huawei",
+                                                    "web"
+                                                ]
+                                            },
+                                            "push_token": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "maxLength": 512
+                                            },
+                                            "push_service": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "enum": [
+                                                    "fcm",
+                                                    "hms",
+                                                    null
+                                                ]
+                                            },
+                                            "model": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "maxLength": 80
+                                            },
+                                            "os_version": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "maxLength": 40
+                                            },
+                                            "app_version": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "maxLength": 20
+                                            }
+                                        }
                                     }
                                 },
                                 "required": [
@@ -2147,6 +2206,65 @@
                                         "type": "string",
                                         "format": "uuid",
                                         "description": "Returned by the sign-up request. Ties the code to the details\nthis person typed, so a stranger restarting the sign-up for\nthe same number cannot have it create *their* account (G-168)."
+                                    },
+                                    "device": {
+                                        "type": "object",
+                                        "properties": {
+                                            "install_id": {
+                                                "type": "string",
+                                                "pattern": "^[A-Za-z0-9_-]+$",
+                                                "minLength": 8,
+                                                "maxLength": 64
+                                            },
+                                            "platform": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "ios",
+                                                    "android",
+                                                    "huawei",
+                                                    "web"
+                                                ]
+                                            },
+                                            "push_token": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "maxLength": 512
+                                            },
+                                            "push_service": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "enum": [
+                                                    "fcm",
+                                                    "hms",
+                                                    null
+                                                ]
+                                            },
+                                            "model": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "maxLength": 80
+                                            },
+                                            "os_version": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "maxLength": 40
+                                            },
+                                            "app_version": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "maxLength": 20
+                                            }
+                                        }
                                     }
                                 },
                                 "required": [
@@ -5396,36 +5514,28 @@
                     "Device"
                 ],
                 "requestBody": {
-                    "required": true,
                     "content": {
                         "application/json": {
                             "schema": {
-                                "type": "object",
-                                "properties": {
-                                    "token": {
-                                        "type": "string",
-                                        "maxLength": 512
+                                "allOf": [
+                                    {
+                                        "$ref": "#/components/schemas/DeviceRegistry"
                                     },
-                                    "platform": {
-                                        "type": "string",
-                                        "enum": [
-                                            "ios",
-                                            "android",
-                                            "web"
-                                        ]
-                                    },
-                                    "app": {
-                                        "type": "string",
-                                        "enum": [
-                                            "customer",
-                                            "driver"
+                                    {
+                                        "type": "object",
+                                        "properties": {
+                                            "app": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "customer",
+                                                    "driver"
+                                                ]
+                                            }
+                                        },
+                                        "required": [
+                                            "app"
                                         ]
                                     }
-                                },
-                                "required": [
-                                    "token",
-                                    "platform",
-                                    "app"
                                 ]
                             }
                         }
@@ -5511,11 +5621,24 @@
                 ],
                 "parameters": [
                     {
+                        "name": "install_id",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "maxLength": 64
+                        }
+                    },
+                    {
                         "name": "token",
                         "in": "query",
-                        "required": true,
                         "schema": {
-                            "type": "string",
+                            "type": [
+                                "string",
+                                "null"
+                            ],
                             "maxLength": 512
                         }
                     }
@@ -6221,6 +6344,41 @@
                                                                         ]
                                                                     }
                                                                 },
+                                                                "devices": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "platform": {},
+                                                                            "model": {},
+                                                                            "os_version": {},
+                                                                            "app_version": {},
+                                                                            "push": {
+                                                                                "type": "boolean"
+                                                                            },
+                                                                            "push_service": {},
+                                                                            "signed_up_on": {
+                                                                                "type": "boolean"
+                                                                            },
+                                                                            "last_seen_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "platform",
+                                                                            "model",
+                                                                            "os_version",
+                                                                            "app_version",
+                                                                            "push",
+                                                                            "push_service",
+                                                                            "signed_up_on",
+                                                                            "last_seen_at"
+                                                                        ]
+                                                                    }
+                                                                },
                                                                 "documents": {
                                                                     "type": "array",
                                                                     "items": {
@@ -6272,6 +6430,7 @@
                                                                 "active_delivery",
                                                                 "vehicles",
                                                                 "kyc_history",
+                                                                "devices",
                                                                 "documents"
                                                             ]
                                                         },
@@ -6767,6 +6926,41 @@
                                                                         ]
                                                                     }
                                                                 },
+                                                                "devices": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "platform": {},
+                                                                            "model": {},
+                                                                            "os_version": {},
+                                                                            "app_version": {},
+                                                                            "push": {
+                                                                                "type": "boolean"
+                                                                            },
+                                                                            "push_service": {},
+                                                                            "signed_up_on": {
+                                                                                "type": "boolean"
+                                                                            },
+                                                                            "last_seen_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "platform",
+                                                                            "model",
+                                                                            "os_version",
+                                                                            "app_version",
+                                                                            "push",
+                                                                            "push_service",
+                                                                            "signed_up_on",
+                                                                            "last_seen_at"
+                                                                        ]
+                                                                    }
+                                                                },
                                                                 "documents": {
                                                                     "type": "array",
                                                                     "items": {
@@ -6818,6 +7012,7 @@
                                                                 "active_delivery",
                                                                 "vehicles",
                                                                 "kyc_history",
+                                                                "devices",
                                                                 "documents"
                                                             ]
                                                         },
@@ -10492,6 +10687,10 @@
                                             "null"
                                         ],
                                         "format": "date-time"
+                                    },
+                                    "is_mocked": {
+                                        "type": "boolean",
+                                        "description": "The phone's own flag for a position made up by a mock-location\napp (Android's isMock). Optional; older apps do not send it."
                                     }
                                 },
                                 "required": [
@@ -10743,36 +10942,101 @@
                     "DriverSignup"
                 ],
                 "requestBody": {
-                    "required": true,
                     "content": {
                         "application/json": {
                             "schema": {
-                                "type": "object",
-                                "properties": {
-                                    "phone": {
-                                        "type": "string",
-                                        "maxLength": 24
+                                "allOf": [
+                                    {
+                                        "$ref": "#/components/schemas/DeviceRegistry"
                                     },
-                                    "code": {
-                                        "type": "string",
-                                        "maxLength": 12
-                                    },
-                                    "device_name": {
-                                        "type": "string",
-                                        "maxLength": 120
-                                    },
-                                    "application_id": {
-                                        "type": "string",
-                                        "description": "Returned by the first step; ties the code to this application.",
-                                        "minLength": 40,
-                                        "maxLength": 40
+                                    {
+                                        "type": "object",
+                                        "properties": {
+                                            "phone": {
+                                                "type": "string",
+                                                "maxLength": 24
+                                            },
+                                            "code": {
+                                                "type": "string",
+                                                "maxLength": 12
+                                            },
+                                            "device_name": {
+                                                "type": "string",
+                                                "maxLength": 120
+                                            },
+                                            "application_id": {
+                                                "type": "string",
+                                                "description": "Returned by the first step; ties the code to this application.",
+                                                "minLength": 40,
+                                                "maxLength": 40
+                                            },
+                                            "device": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "install_id": {
+                                                        "type": "string",
+                                                        "pattern": "^[A-Za-z0-9_-]+$",
+                                                        "minLength": 8,
+                                                        "maxLength": 64
+                                                    },
+                                                    "platform": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "ios",
+                                                            "android",
+                                                            "huawei",
+                                                            "web"
+                                                        ]
+                                                    },
+                                                    "push_token": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ],
+                                                        "maxLength": 512
+                                                    },
+                                                    "push_service": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ],
+                                                        "enum": [
+                                                            "fcm",
+                                                            "hms",
+                                                            null
+                                                        ]
+                                                    },
+                                                    "model": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ],
+                                                        "maxLength": 80
+                                                    },
+                                                    "os_version": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ],
+                                                        "maxLength": 40
+                                                    },
+                                                    "app_version": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ],
+                                                        "maxLength": 20
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        "required": [
+                                            "phone",
+                                            "code",
+                                            "device_name",
+                                            "application_id"
+                                        ]
                                     }
-                                },
-                                "required": [
-                                    "phone",
-                                    "code",
-                                    "device_name",
-                                    "application_id"
                                 ]
                             }
                         }
@@ -11051,7 +11315,7 @@
                                                                 },
                                                                 "cursor": {
                                                                     "type": "string",
-                                                                    "description": "The last row consumed, not the last event returned: duplicate\nrows that were skipped must not be re-delivered next poll."
+                                                                    "description": "The last settled row consumed, not the last event returned:\nduplicate rows that were skipped must not be re-delivered next\npoll, and recent rows are read again until settled (G-140)."
                                                                 },
                                                                 "has_more": {
                                                                     "type": "boolean"
@@ -11911,6 +12175,65 @@
                                             "null"
                                         ],
                                         "maxLength": 255
+                                    },
+                                    "device": {
+                                        "type": "object",
+                                        "properties": {
+                                            "install_id": {
+                                                "type": "string",
+                                                "pattern": "^[A-Za-z0-9_-]+$",
+                                                "minLength": 8,
+                                                "maxLength": 64
+                                            },
+                                            "platform": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "ios",
+                                                    "android",
+                                                    "huawei",
+                                                    "web"
+                                                ]
+                                            },
+                                            "push_token": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "maxLength": 512
+                                            },
+                                            "push_service": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "enum": [
+                                                    "fcm",
+                                                    "hms",
+                                                    null
+                                                ]
+                                            },
+                                            "model": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "maxLength": 80
+                                            },
+                                            "os_version": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "maxLength": 40
+                                            },
+                                            "app_version": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "maxLength": 20
+                                            }
+                                        }
                                     }
                                 },
                                 "required": [
@@ -12120,6 +12443,65 @@
                                     "code": {
                                         "type": "string",
                                         "maxLength": 32
+                                    },
+                                    "device": {
+                                        "type": "object",
+                                        "properties": {
+                                            "install_id": {
+                                                "type": "string",
+                                                "pattern": "^[A-Za-z0-9_-]+$",
+                                                "minLength": 8,
+                                                "maxLength": 64
+                                            },
+                                            "platform": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "ios",
+                                                    "android",
+                                                    "huawei",
+                                                    "web"
+                                                ]
+                                            },
+                                            "push_token": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "maxLength": 512
+                                            },
+                                            "push_service": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "enum": [
+                                                    "fcm",
+                                                    "hms",
+                                                    null
+                                                ]
+                                            },
+                                            "model": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "maxLength": 80
+                                            },
+                                            "os_version": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "maxLength": 40
+                                            },
+                                            "app_version": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "maxLength": 20
+                                            }
+                                        }
                                     }
                                 },
                                 "required": [
@@ -21739,6 +22121,72 @@
             }
         },
         "schemas": {
+            "DeviceRegistry": {
+                "type": "object",
+                "description": "Every phone a person uses, from sign-up on.\n\nEach sign-up and sign-in records the phone's system (iOS, Android, or\nHuawei without Google services), its model and versions, and its push\ntoken when it has one. One row per install: the app's own random install\nid identifies the phone, because a push token can be missing (no Firebase\nyet) and changes on its own.",
+                "properties": {
+                    "device": {
+                        "type": "object",
+                        "properties": {
+                            "install_id": {
+                                "type": "string",
+                                "pattern": "^[A-Za-z0-9_-]+$",
+                                "minLength": 8,
+                                "maxLength": 64
+                            },
+                            "platform": {
+                                "type": "string",
+                                "enum": [
+                                    "ios",
+                                    "android",
+                                    "huawei",
+                                    "web"
+                                ]
+                            },
+                            "push_token": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "maxLength": 512
+                            },
+                            "push_service": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "enum": [
+                                    "fcm",
+                                    "hms",
+                                    null
+                                ]
+                            },
+                            "model": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "maxLength": 80
+                            },
+                            "os_version": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "maxLength": 40
+                            },
+                            "app_version": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "maxLength": 20
+                            }
+                        }
+                    }
+                },
+                "title": "DeviceRegistry"
+            },
             "LoyaltyEntry": {
                 "type": "object",
                 "properties": {

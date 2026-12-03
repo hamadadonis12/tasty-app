@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Notifications;
 
+use App\Application\Devices\PushResultHandler;
 use App\Application\Orders\OrderStateMachine;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Providers\PushSender;
+use App\Infrastructure\Push\DirectPushGateway;
 use App\Infrastructure\Push\FcmPushSender;
 use App\Infrastructure\Push\LoggingPushSender;
 use App\Jobs\SendPushNotification;
@@ -151,10 +153,12 @@ final class PushNotificationTest extends TestCase
     #[Test]
     public function each_install_gets_its_own_language_and_dead_tokens_are_forgotten(): void
     {
+        // Without Kafka the API sends Firebase pushes itself (DirectPushGateway).
         $user = User::factory()->create();
         DeviceToken::create(['user_id' => $user->id, 'token' => 'french', 'platform' => 'android', 'app' => 'customer', 'locale' => 'fr', 'last_seen_at' => now()]);
         DeviceToken::create(['user_id' => $user->id, 'token' => 'english', 'platform' => 'ios', 'app' => 'customer', 'locale' => 'en', 'last_seen_at' => now()]);
         DeviceToken::create(['user_id' => $user->id, 'token' => 'uninstalled', 'platform' => 'ios', 'app' => 'customer', 'locale' => 'en', 'last_seen_at' => now()]);
+        DeviceToken::create(['user_id' => $user->id, 'token' => 'reinstalled', 'install_id' => 'install-kept-1', 'platform' => 'android', 'app' => 'customer', 'locale' => 'en', 'last_seen_at' => now()]);
 
         $sender = new class implements PushSender
         {
@@ -163,8 +167,9 @@ final class PushNotificationTest extends TestCase
             public function send(string $token, string $title, string $body, array $data = []): array
             {
                 $this->sent[$token] = $body;
+                $dead = in_array($token, ['uninstalled', 'reinstalled'], true);
 
-                return ['delivered' => $token !== 'uninstalled', 'simulated' => false, 'unregistered' => $token === 'uninstalled', 'provider' => 'fake', 'reference' => null];
+                return ['delivered' => ! $dead, 'simulated' => false, 'unregistered' => $dead, 'provider' => 'fake', 'reference' => null];
             }
 
             public function isConfigured(): bool
@@ -179,12 +184,14 @@ final class PushNotificationTest extends TestCase
         };
 
         (new SendPushNotification($user->id, 'customer', 'Order cancelled', 'Order :reference was cancelled.', ['reference' => 'TL-1234']))
-            ->handle($sender);
+            ->handle(new DirectPushGateway($sender, new PushResultHandler));
 
         $this->assertSame('La commande TL-1234 a été annulée.', $sender->sent['french']);
         $this->assertSame('Order TL-1234 was cancelled.', $sender->sent['english']);
         $this->assertDatabaseMissing('device_tokens', ['token' => 'uninstalled']);
         $this->assertDatabaseHas('device_tokens', ['token' => 'french']);
+        // A phone with an install id stays on record without its dead token.
+        $this->assertDatabaseHas('device_tokens', ['install_id' => 'install-kept-1', 'token' => null]);
     }
 
     #[Test]

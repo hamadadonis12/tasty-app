@@ -35,6 +35,10 @@ dependencies:
   intl: any
   design_tokens:
     path: ../../packages/design-tokens
+  # The phone's identity at sign-up/sign-in, and push notifications
+  # (Firebase, Huawei Push Kit).
+  tastylife_push:
+    path: ../../packages/tastylife_push
   cupertino_icons: ^1.0.8
   http: ^1.6.0
   flutter_secure_storage: ^11.2.0

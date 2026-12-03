@@ -6,6 +6,7 @@ namespace App\Http\Api\V1\Auth;
 
 use App\Application\Accounts\TwoFactor;
 use App\Application\Audit\AuditLogger;
+use App\Application\Devices\DeviceRegistry;
 use App\Domain\Accounts\Role;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Shared\ErrorCode;
@@ -39,6 +40,8 @@ final class LoginController extends Controller
             'identifier' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string'],
             'device_name' => ['nullable', 'string', 'max:255'],
+            // The driver app's phone: install id, system, push token (optional).
+            ...DeviceRegistry::rules(),
         ]);
 
         /*
@@ -108,6 +111,7 @@ final class LoginController extends Controller
         $validated = $request->validate([
             'challenge' => ['required', 'string', 'max:64'],
             'code' => ['required', 'string', 'max:32'],
+            ...DeviceRegistry::rules(),
         ]);
 
         ['user' => $user, 'device' => $device] = $this->twoFactor->answer($validated['challenge'], $validated['code']);
@@ -136,6 +140,11 @@ final class LoginController extends Controller
              */
             $keep = $user->tokens()->orderByDesc('id')->limit(self::LIVE_TOKENS_PER_ACCOUNT)->pluck('id');
             $user->tokens()->whereNotIn('id', $keep)->delete();
+
+            // Only the driver app sends its phone; staff sign-ins have none.
+            if ($request->has('device') && Driver::where('user_id', $user->id)->exists()) {
+                app(DeviceRegistry::class)->recordFromRequest($request, $user, 'driver');
+            }
         } elseif ($request->hasSession()) {
             auth('web')->login($user, remember: false);
             // Rotate the id so a session fixed before sign-in cannot be reused.

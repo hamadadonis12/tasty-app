@@ -234,4 +234,16 @@ final class SchemaRulesTest extends TestCase
 
         $this->assertSame(1, DB::table('driver_location_history_default')->count());
     }
+
+    #[Test]
+    public function migrations_write_their_allowed_values_out_rather_than_reading_todays_code(): void
+    {
+        // Audit NF-061: a migration that reads an enum gives a fresh database
+        // different rules from an upgraded one once the enum changes.
+        foreach (glob(database_path('migrations/*.php')) ?: [] as $file) {
+            $code = (string) file_get_contents($file);
+
+            $this->assertDoesNotMatchRegularExpression('/use App\\\\(Domain|Models)\\\\|::cases\(\)/', $code, basename($file).' reads application code for its values.');
+        }
+    }
 }

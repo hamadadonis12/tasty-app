@@ -48,6 +48,8 @@ final class SimulatedPaymentGateway implements PaymentGateway
             'reference' => (string) $body['reference'],
             'outcome' => $body['outcome'],
             'reason' => isset($body['reason']) ? (string) $body['reason'] : null,
+            'amount_centimes' => isset($body['amount_centimes']) && is_int($body['amount_centimes']) ? $body['amount_centimes'] : null,
+            'currency' => isset($body['currency']) && is_string($body['currency']) ? strtoupper($body['currency']) : null,
         ];
     }
 
@@ -63,6 +65,9 @@ final class SimulatedPaymentGateway implements PaymentGateway
             'reference' => $payment->provider_reference,
             'outcome' => $outcome,
             'reason' => $reason,
+            // What was paid, as a real provider reports it (audit NF-024).
+            'amount_centimes' => $payment->amount_centimes,
+            'currency' => $payment->currency,
         ]);
 
         return ['body' => $body, 'headers' => ['x-tastylife-signature' => WebhookSignature::sign($body, $this->secret)]];

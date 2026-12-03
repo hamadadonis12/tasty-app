@@ -34,6 +34,8 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // Required by flutter_local_notifications (the lock-screen order card).
+        isCoreLibraryDesugaringEnabled = true
     }
 
     kotlinOptions {
@@ -60,7 +62,8 @@ android {
      * Without that file a release build falls back to the debug key so
      * `flutter run --release` still works on a laptop, and says so.
      */
-    val keyProperties = java.util.Properties()
+    // `java` inside android {} is the Java extension, not the package.
+    val keyProperties = Properties()
     val keyFile = rootProject.file("key.properties")
     if (keyFile.exists()) {
         keyFile.inputStream().use { keyProperties.load(it) }
@@ -91,4 +94,12 @@ android {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // Huawei Push Kit, for Huawei phones without Google services
+    // (HuaweiPush.kt). Firebase comes in through the Flutter plugin.
+    implementation("com.huawei.hms:push:6.12.0.300")
+    implementation("androidx.core:core-ktx:1.13.1")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
