@@ -174,11 +174,11 @@ final class OrderAdjustments
                 ? PushNotifier::translatable(':restaurant ran out of :item (x:quantity) and took it off order :reference. :amount will be refunded.')
                 : PushNotifier::translatable(':restaurant ran out of :item (x:quantity) and took it off order :reference. You pay :amount less.'),
         ], [
-            'restaurant' => (string) $order->branch->restaurant->name,
+            'restaurant' => (string) $order->getRelationValue('branch')?->getRelationValue('restaurant')?->getAttribute('name'),
             'item' => $item,
             'quantity' => (string) $quantity,
             'reference' => (string) $order->reference,
-            'amount' => number_format(intdiv($saved, 100), 0, ',', ' ').' '.($order->currency === 'USD' ? 'USD' : 'FC'),
+            'amount' => number_format(intdiv($saved, 100), 0, ',', ' ').' '.($order->getAttribute('currency') === 'USD' ? 'USD' : 'FC'),
         ], ['type' => 'order.adjusted', 'order_id' => (string) $order->public_id]);
     }
 }

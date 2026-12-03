@@ -74,8 +74,8 @@ final class OfferSweeper
                 // (audit G-152).
                 if ($updated > 0) {
                     // Their waiting time is kept, not restarted (G-175).
-                    $missedBy = $offer->driver;
-                    if ($missedBy !== null && $missedBy->idle_since === null) {
+                    $missedBy = $offer->getRelationValue('driver');
+                    if ($missedBy instanceof Driver && $missedBy->getAttribute('idle_since') === null) {
                         $missedBy->forceFill(['idle_since' => now()])->save();
                     }
 

@@ -421,12 +421,6 @@ parameters:
 			path: app/Application/Drivers/DriverDocuments.php
 
 		-
-			message: '#^Unreachable statement \- code above always terminates\.$#'
-			identifier: deadCode.unreachable
-			count: 1
-			path: app/Application/Drivers/DriverDocuments.php
-
-		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$currency\.$#'
 			identifier: property.notFound
 			count: 1
@@ -1053,7 +1047,7 @@ parameters:
 		-
 			message: '#^Cannot access property \$value on string\.$#'
 			identifier: property.nonObject
-			count: 2
+			count: 1
 			path: app/Http/Api/V1/Admin/RestaurantController.php
 
 		-

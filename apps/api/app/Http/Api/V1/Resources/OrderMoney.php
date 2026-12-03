@@ -32,7 +32,7 @@ final class OrderMoney
      */
     public static function adjustments(Order $order): array
     {
-        return $order->adjustments()->get()->map(fn (OrderAdjustment $a): array => [
+        return OrderAdjustment::query()->where('order_id', $order->getKey())->orderBy('id')->get()->map(fn (OrderAdjustment $a): array => [
             'id' => $a->public_id,
             'item' => $a->item_name,
             'quantity' => $a->quantity,

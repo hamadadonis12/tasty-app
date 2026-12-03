@@ -20,7 +20,11 @@ class OrderItem extends Model
     {
         // Set here as well as by the column default, so a freshly created
         // line knows its id without a reload (audit G-131 adjustments).
-        static::creating(fn (self $item) => $item->public_id ??= (string) Str::uuid());
+        static::creating(function (self $item): void {
+            if ($item->getAttribute('public_id') === null) {
+                $item->setAttribute('public_id', (string) Str::uuid());
+            }
+        });
     }
 
     protected function casts(): array

@@ -94,7 +94,8 @@ final class RestaurantController extends Controller
             ]);
         }
 
-        $before = $model->status;
+        $before = $model->getAttribute('status');
+        assert($before instanceof RestaurantStatus);
 
         // Only the moves that make sense (audit G-176). Asking for the status
         // it already has is not an error and changes nothing.
@@ -217,7 +218,9 @@ final class RestaurantController extends Controller
             'branch_count' => $restaurant->branches->count(),
             // Where the status may go next (G-176), so the console offers
             // only those.
-            'allowed_statuses' => array_map(fn (RestaurantStatus $s): string => $s->value, $restaurant->status->allowedNext()),
+            'allowed_statuses' => $restaurant->getAttribute('status') instanceof RestaurantStatus
+                ? array_map(fn (RestaurantStatus $s): string => $s->value, $restaurant->getAttribute('status')->allowedNext())
+                : [],
             // The owner asked to go live (G-120).
             'setup_submitted_at' => $restaurant->getAttribute('setup_submitted_at')?->toIso8601String(),
         ];

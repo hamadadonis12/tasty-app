@@ -101,7 +101,7 @@ final class DeliveryFailureController extends Controller
                 'id' => $order->public_id,
                 'reference' => $order->reference,
                 'status' => $order->status->value,
-                'restaurant' => $order->branch?->restaurant?->name,
+                'restaurant' => $order->getRelationValue('branch')?->getRelationValue('restaurant')?->getAttribute('name'),
                 'customer_name' => $order->customer?->getAttribute('name'),
                 'customer_phone' => $order->customer?->getAttribute('phone'),
                 'total_centimes' => $order->total_centimes,

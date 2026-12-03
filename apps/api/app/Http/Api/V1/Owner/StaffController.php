@@ -193,7 +193,7 @@ final class StaffController extends Controller
          * role goes and every session they hold is ended.
          */
         DB::transaction(function () use ($membership, $request): void {
-            $user = $membership->user;
+            $user = User::query()->find($membership->user_id);
 
             $this->audit->record(
                 action: 'restaurant.staff.removed',

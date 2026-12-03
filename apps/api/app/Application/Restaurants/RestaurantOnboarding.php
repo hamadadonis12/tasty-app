@@ -196,7 +196,7 @@ final class RestaurantOnboarding
             ]);
         }
 
-        if ($restaurant->status !== RestaurantStatus::Pending) {
+        if ($restaurant->getAttribute('status') !== RestaurantStatus::Pending) {
             throw DomainException::of(ErrorCode::InvalidStageTransition, [
                 'hint' => __('This restaurant is already live.'),
             ]);

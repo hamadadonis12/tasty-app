@@ -44,7 +44,7 @@ final class DriverDocuments
          * expires (audit G-121): that is how they stay on the road. Anything
          * else about an approved account goes through support.
          */
-        $renewal = $driver->kyc_status === KycStatus::Approved
+        $renewal = $driver->getAttribute('kyc_status') === KycStatus::Approved
             && in_array($type, (array) config('dispatch.expiring_documents', []), true);
 
         if (! $renewal && ! in_array($driver->kyc_status, [KycStatus::Pending, KycStatus::Rejected], true)) {

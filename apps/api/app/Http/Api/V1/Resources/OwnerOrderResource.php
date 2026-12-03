@@ -12,6 +12,7 @@ use App\Domain\Orders\OrderStatus;
 use App\Domain\Providers\PhoneMasker;
 use App\Models\Delivery;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\User;
 
 /**
@@ -94,11 +95,7 @@ final class OwnerOrderResource
             'adjustments' => OrderMoney::adjustments($order),
             // Which lines can still be reduced, and by how much.
             'adjustable' => in_array($order->status, OrderAdjustments::ADJUSTABLE, true),
-            'item_lines' => $order->items->map(fn ($item): array => [
-                'id' => $item->getAttribute('public_id'),
-                'name' => $item->name,
-                'quantity' => $item->quantity,
-            ])->values()->all(),
+            'item_lines' => self::itemLines($order),
 
             'cancellation_reason' => $order->cancellation_reason,
             'cancellation_code' => $order->cancellation_code,
@@ -116,6 +113,26 @@ final class OwnerOrderResource
     /**
      * Exactly five facts, and only once a driver is assigned.
      */
+    /**
+     * The lines, by id, for taking something off (audit G-131).
+     *
+     * @return array<int, array{id: string, name: string, quantity: int}>
+     */
+    private static function itemLines(Order $order): array
+    {
+        $lines = [];
+
+        foreach (OrderItem::query()->where('order_id', $order->getKey())->orderBy('id')->get() as $item) {
+            $lines[] = [
+                'id' => (string) $item->getAttribute('public_id'),
+                'name' => (string) $item->getAttribute('name'),
+                'quantity' => (int) $item->getAttribute('quantity'),
+            ];
+        }
+
+        return $lines;
+    }
+
     private static function driver(?Delivery $delivery): ?array
     {
         if ($delivery === null || $delivery->driver_id === null) {

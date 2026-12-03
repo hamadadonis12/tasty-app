@@ -6,6 +6,7 @@ namespace App\Http\Api\V1\Owner;
 
 use App\Application\Audit\AuditLogger;
 use App\Application\Restaurants\RestaurantOnboarding;
+use App\Domain\Restaurants\RestaurantStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Http\Api\V1\Resources\BranchResource;
@@ -112,7 +113,9 @@ final class OnboardingController extends Controller
         return [
             'id' => $restaurant->public_id,
             'name' => $restaurant->name,
-            'status' => $restaurant->status->value,
+            'status' => $restaurant->getAttribute('status') instanceof RestaurantStatus
+                ? $restaurant->getAttribute('status')->value
+                : (string) $restaurant->getAttribute('status'),
             'description' => $restaurant->description,
             'cuisine' => $restaurant->getAttribute('cuisine'),
             ...$this->onboarding->checklist($restaurant),

@@ -19,6 +19,7 @@ use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Jobs\DispatchReadyOrder;
 use App\Models\Delivery;
+use App\Models\DeliveryFailure;
 use App\Models\Order;
 use App\Models\OrderEvent;
 use App\Models\OrderItem;
@@ -205,8 +206,9 @@ final class OrderController extends Controller
             'fulfilment' => $model->getAttribute('fulfilment') ?? 'delivery',
             // Items taken off after ordering, and refunds they owe (G-131).
             'adjustments' => OrderMoney::adjustments($model),
-            'delivery_failures' => $model->failures()->with(['order.branch.restaurant', 'order.customer', 'driver.user', 'resolver'])->get()
-                ->map(fn ($f): array => DeliveryFailureController::present($f))->values()->all(),
+            'delivery_failures' => DeliveryFailure::query()->where('order_id', $model->getKey())
+                ->with(['order.branch.restaurant', 'order.customer', 'driver.user', 'resolver'])->orderBy('id')->get()
+                ->map(fn (DeliveryFailure $f): array => DeliveryFailureController::present($f))->values()->all(),
             // Risk review (G-118).
             'on_risk_hold' => $model->isOnRiskHold(),
             'risk_flags' => RiskFlag::query()->where('status', 'open')

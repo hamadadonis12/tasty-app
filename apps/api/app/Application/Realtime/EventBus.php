@@ -186,7 +186,7 @@ final class EventBus
     {
         $audiences = [
             ['branch', $order->branch_id],
-            ['restaurant', $order->branch->restaurant_id],
+            ['restaurant', (int) $order->getRelationValue('branch')?->getAttribute('restaurant_id')],
             ['customer', $order->customer_id],
         ];
 

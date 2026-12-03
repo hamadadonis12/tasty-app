@@ -6,6 +6,7 @@ namespace App\Http\Api\V1\Admin;
 
 use App\Application\Restaurants\RestaurantOnboarding;
 use App\Domain\Accounts\Permission;
+use App\Domain\Restaurants\RestaurantStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Http\Api\V1\Concerns\RequiresPermission;
@@ -104,7 +105,9 @@ final class RestaurantApplicationController extends Controller
             'restaurant' => $restaurant === null ? null : [
                 'id' => $restaurant->public_id,
                 'name' => $restaurant->name,
-                'status' => $restaurant->status->value,
+                'status' => $restaurant->getAttribute('status') instanceof RestaurantStatus
+                    ? $restaurant->getAttribute('status')->value
+                    : (string) $restaurant->getAttribute('status'),
                 'setup' => $this->onboarding->checklist($restaurant),
             ],
         ];

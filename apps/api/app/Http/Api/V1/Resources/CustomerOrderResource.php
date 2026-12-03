@@ -8,6 +8,7 @@ use App\Application\Deliveries\FailedDeliveries;
 use App\Domain\Orders\CancellationReason;
 use App\Domain\Providers\PhoneMasker;
 use App\Models\Delivery;
+use App\Models\DeliveryFailure;
 use App\Models\Order;
 
 /**
@@ -59,7 +60,7 @@ final class CustomerOrderResource
             return null;
         }
 
-        $failure = $order->failures()->latest('id')->first();
+        $failure = DeliveryFailure::query()->where('order_id', $order->getKey())->latest('id')->first();
 
         return $failure === null ? null : [
             'reason' => $failure->reason,
@@ -146,7 +147,7 @@ final class CustomerOrderResource
                 'restaurant' => $order->restaurant_name ?? $branch?->restaurant?->name,
                 'branch' => $branch?->name,
                 // Where to collect a pickup order (G-131).
-                'address' => $branch?->address,
+                'address' => $branch?->getAttribute('address'),
                 // A restaurant's own address is public information.
                 'lat' => $branch === null ? null : (float) $branch->lat,
                 'lng' => $branch === null ? null : (float) $branch->lng,

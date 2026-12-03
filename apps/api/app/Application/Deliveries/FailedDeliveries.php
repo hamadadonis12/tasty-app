@@ -94,7 +94,11 @@ final class FailedDeliveries
                     return $existing;
                 }
 
-                $from = $delivery->stage;
+                $from = $delivery->getAttribute('stage');
+
+                if (! $from instanceof DeliveryStage) {
+                    throw DomainException::of(ErrorCode::InvalidStageTransition);
+                }
 
                 if (! in_array($from, self::REPORTABLE, true)) {
                     throw DomainException::of(ErrorCode::InvalidStageTransition, [
@@ -148,7 +152,7 @@ final class FailedDeliveries
 
                 $order->forceFill(['delivery_failed_at' => now()])->save();
 
-                $this->audit->record('delivery.failed', $delivery, $driver->user, $note, after: [
+                $this->audit->record('delivery.failed', $delivery, User::query()->find($driver->user_id), $note, after: [
                     'reason' => $reason,
                     'food' => $instruction,
                     'has_photo' => $path !== null,
