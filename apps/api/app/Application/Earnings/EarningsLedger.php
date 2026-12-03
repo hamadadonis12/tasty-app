@@ -36,7 +36,10 @@ final class EarningsLedger
                 'driver_id' => $delivery->driver_id,
                 'delivery_id' => $delivery->id,
                 'amount_centimes' => $delivery->payout_centimes,
-                'currency' => $delivery->order?->currency ?? 'CDF',
+                // The payout's own currency. It used to copy the order's,
+                // labelling a franc amount as dollars on a dollar order
+                // (audit NF-050).
+                'currency' => $delivery->getAttribute('payout_currency') ?? 'CDF',
                 'breakdown' => [
                     // The same configured base dispatch priced it with (G-175).
                     'base_centimes' => min($delivery->payout_centimes, (int) config('dispatch.payout.base_centimes')),

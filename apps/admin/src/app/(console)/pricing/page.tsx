@@ -1,8 +1,8 @@
-import { ActionForm } from "@/components/action-form";
+import { DecisionForm } from "@/components/decision-form";
 import { Card, Empty, Pill } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
 import { ApiError, api, money } from "@/lib/api";
-import { saveFeeRule, saveTaxRate } from "@/lib/operations-actions";
+import { saveFeeRule, saveTaxRate } from "@/lib/decision-actions";
 import type { FeeRule, Pricing, TaxRate } from "@/lib/types";
 import { getT } from "@/lib/i18n/server";
 
@@ -97,7 +97,7 @@ function RuleForm({ rule, zones, t }: { rule: FeeRule | null; zones: Pricing["zo
   const bands = (rule?.distance_bands ?? []).map((b) => `${b.up_to_rings}: ${b.fee_centimes / 100}`).join("\n");
 
   return (
-    <ActionForm action={saveFeeRule} label={rule ? t("pricing.save") : t("pricing.create")} confirm={rule !== null} className="grid gap-3 sm:grid-cols-2">
+    <DecisionForm action={saveFeeRule} label={rule ? t("pricing.save") : t("pricing.create")} confirm={rule !== null} className="grid gap-3 sm:grid-cols-2">
       <input type="hidden" name="id" value={rule?.id ?? ""} />
       <label className="text-sm">
         {t("pricing.name")}
@@ -151,13 +151,13 @@ function RuleForm({ rule, zones, t }: { rule: FeeRule | null; zones: Pricing["zo
         <input type="checkbox" name="active" defaultChecked={rule?.active ?? true} />
         {t("pricing.activeLabel")}
       </label>
-    </ActionForm>
+    </DecisionForm>
   );
 }
 
 function RateForm({ rate, t }: { rate: TaxRate | null; t: T }) {
   return (
-    <ActionForm action={saveTaxRate} label={rate ? t("pricing.save") : t("pricing.create")} confirm={rate !== null} className="grid gap-3 sm:grid-cols-2">
+    <DecisionForm action={saveTaxRate} label={rate ? t("pricing.save") : t("pricing.create")} confirm={rate !== null} className="grid gap-3 sm:grid-cols-2">
       <input type="hidden" name="id" value={rate?.id ?? ""} />
       {rate === null && (
         <>
@@ -191,6 +191,6 @@ function RateForm({ rate, t }: { rate: TaxRate | null; t: T }) {
         <input type="checkbox" name="active" defaultChecked={rate?.active ?? true} />
         {t("pricing.activeLabel")}
       </label>
-    </ActionForm>
+    </DecisionForm>
   );
 }

@@ -111,6 +111,9 @@ final class QuoteBook
     public static function pricingOf(array $validated): array
     {
         return [
+            // The money every amount here is in (audit G-40): a quote is
+            // never honoured for an order in another currency.
+            'currency' => (string) ($validated['currency'] ?? 'CDF'),
             'subtotal_centimes' => (int) $validated['subtotal_centimes'],
             'delivery_fee_centimes' => (int) $validated['delivery_fee_centimes'],
             'small_order_fee_centimes' => (int) $validated['small_order_fee_centimes'],
@@ -132,6 +135,8 @@ final class QuoteBook
 
             return [
                 (string) ($line['item_id'] ?? ''),
+                // A meal deal is its own line (audit G-125).
+                (string) ($line['combo_id'] ?? ''),
                 (int) ($line['quantity'] ?? 1),
                 $modifiers,
                 trim((string) ($line['notes'] ?? '')),

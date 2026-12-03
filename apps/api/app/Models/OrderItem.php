@@ -33,6 +33,8 @@ class OrderItem extends Model
             'unit_price_centimes' => 'integer',
             'line_total_centimes' => 'integer',
             'quantity' => 'integer',
+            // What a combo held when it was ordered (audit G-125).
+            'components' => 'array',
         ];
     }
 

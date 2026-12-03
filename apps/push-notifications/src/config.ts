@@ -18,6 +18,8 @@ export interface Config {
   healthPort: number;
   fcmCredentialsPath: string;
   hms: { appId: string; clientId: string; clientSecret: string };
+  /** Error reports; off when empty. */
+  sentry: { dsn: string; release: string; environment: string };
 }
 
 const required = (env: NodeJS.ProcessEnv, name: string): string => {
@@ -42,6 +44,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       appId: env.HMS_APP_ID?.trim() || '',
       clientId: env.HMS_CLIENT_ID?.trim() || '',
       clientSecret: env.HMS_CLIENT_SECRET?.trim() || '',
+    },
+    sentry: {
+      dsn: env.SENTRY_DSN?.trim() || '',
+      release: env.SENTRY_RELEASE?.trim() || env.APP_VERSION?.trim() || 'unknown',
+      environment: env.SENTRY_ENVIRONMENT?.trim() || 'production',
     },
   };
 }

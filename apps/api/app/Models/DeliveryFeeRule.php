@@ -22,6 +22,7 @@ use Illuminate\Support\Str;
  * @property ?int $minimum_order_centimes
  * @property ?int $small_order_threshold_centimes
  * @property ?int $small_order_fee_centimes
+ * @property string $currency
  * @property bool $active
  */
 class DeliveryFeeRule extends Model

@@ -28,6 +28,12 @@ class MenuCategory extends Model
         return $this->belongsTo(Restaurant::class)->withTrashed();
     }
 
+    /** @return HasMany<MenuAvailabilityWindow, $this> */
+    public function windows(): HasMany
+    {
+        return $this->hasMany(MenuAvailabilityWindow::class)->orderBy('weekday')->orderBy('starts_at');
+    }
+
     public function items(): HasMany
     {
         return $this->hasMany(MenuItem::class)->orderBy('position');

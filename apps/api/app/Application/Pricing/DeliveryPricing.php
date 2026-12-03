@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace App\Application\Pricing;
 
+use App\Application\Money\ExchangeRates;
+use App\Domain\Shared\Currency;
+use App\Domain\Shared\Money;
 use App\Models\Branch;
+use App\Models\City;
 use App\Models\DeliveryFeeRule;
 use App\Models\TaxRate;
 
@@ -31,38 +35,63 @@ final class DeliveryPricing
      *     rule_id: ?string,
      * }
      */
-    public function fees(Branch $branch, int $rings, int $subtotalCentimes): array
+    public function fees(Branch $branch, int $rings, int $subtotalCentimes, Currency|string $currency = Currency::CDF): array
     {
+        $currency = $currency instanceof Currency ? $currency : Currency::from($currency);
         $rule = $this->ruleFor($branch);
 
         if ($rule === null) {
             $fee = (int) config('orders.delivery_fee_base_centimes')
                 + ($rings * (int) config('orders.delivery_fee_per_ring_centimes'));
 
+            // Capped (audit NF-025): a fee that grows without limit is
+            // never what a customer agreed to.
+            $fee = min($fee, (int) config('orders.delivery_fee_max_centimes'));
+
             return [
-                // Capped (audit NF-025): a fee that grows without limit is
-                // never what a customer agreed to.
-                'delivery_fee_centimes' => min($fee, (int) config('orders.delivery_fee_max_centimes')),
+                // The configured fee is in francs; another currency gets it
+                // converted, never added as the same money (audit G-122).
+                'delivery_fee_centimes' => $this->in($fee, (string) config('orders.fee_currency', 'CDF'), $currency),
                 'small_order_fee_centimes' => 0,
                 'minimum_order_centimes' => null,
                 'rule_id' => null,
             ];
         }
 
+        // Every amount on the rule is in the rule's currency. Converted
+        // first, so the comparisons below compare the same money.
+        $from = (string) ($rule->getAttribute('currency') ?? 'CDF');
+        $threshold = $rule->small_order_threshold_centimes === null ? null : $this->in($rule->small_order_threshold_centimes, $from, $currency);
+        $minimum = $rule->minimum_order_centimes === null ? null : $this->in($rule->minimum_order_centimes, $from, $currency);
         $smallOrderFee = 0;
 
-        if ($rule->small_order_threshold_centimes !== null
+        if ($threshold !== null
             && $rule->small_order_fee_centimes !== null
-            && $subtotalCentimes < $rule->small_order_threshold_centimes) {
-            $smallOrderFee = $rule->small_order_fee_centimes;
+            && $subtotalCentimes < $threshold) {
+            $smallOrderFee = $this->in($rule->small_order_fee_centimes, $from, $currency);
         }
 
         return [
-            'delivery_fee_centimes' => $this->ruleFee($rule, $rings),
+            'delivery_fee_centimes' => $this->in($this->ruleFee($rule, $rings), $from, $currency),
             'small_order_fee_centimes' => $smallOrderFee,
-            'minimum_order_centimes' => $rule->minimum_order_centimes,
+            'minimum_order_centimes' => $minimum,
             'rule_id' => $rule->public_id,
         ];
+    }
+
+    /**
+     * An amount in $from, in the order's currency.
+     *
+     * At the administrators' rate in force now. With no rate the cart is
+     * refused (EXCHANGE_RATE_MISSING) rather than priced with a guess.
+     */
+    private function in(int $minor, string $from, Currency $to): int
+    {
+        if ($minor === 0 || $from === $to->value) {
+            return $minor;
+        }
+
+        return app(ExchangeRates::class)->convert(Money::of($minor, $from), $to)->minor;
     }
 
     /**
@@ -131,8 +160,14 @@ final class DeliveryPricing
 
     public function taxRateFor(Branch $branch): ?TaxRate
     {
-        $country = strtoupper((string) ($branch->getAttribute('country_code') ?? 'CD'));
-        $city = trim((string) ($branch->getAttribute('city') ?? ''));
+        /*
+         * The branch's city record (audit G-117): its name and country are
+         * what an administrator picks a tax rate by. A branch without one is
+         * in the default country, with no city rate.
+         */
+        $cityModel = $branch->getRelationValue('city');
+        $country = strtoupper((string) ($cityModel instanceof City ? $cityModel->getAttribute('country_code') : 'CD'));
+        $city = trim((string) ($cityModel instanceof City ? $cityModel->getAttribute('name') : ''));
 
         $rates = TaxRate::query()
             ->where('active', true)
@@ -170,7 +205,12 @@ final class DeliveryPricing
         }
 
         $fee = $rule->base_fee_centimes + ($rings * $rule->per_ring_centimes);
-        $cap = $rule->max_fee_centimes ?? (int) config('orders.delivery_fee_max_centimes');
+        // The platform cap is in francs: in the rule's own money for the comparison.
+        $cap = $rule->max_fee_centimes ?? $this->in(
+            (int) config('orders.delivery_fee_max_centimes'),
+            (string) config('orders.fee_currency', 'CDF'),
+            Currency::from((string) ($rule->getAttribute('currency') ?? 'CDF')),
+        );
 
         return min($fee, $cap);
     }

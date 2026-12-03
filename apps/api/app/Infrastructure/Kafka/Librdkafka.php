@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Kafka;
 
+use Closure;
 use FFI;
 use FFI\CData;
 use Throwable;
@@ -49,6 +50,12 @@ use Throwable;
  * @method int rd_kafka_commit_message(CData $rk, CData $message, int $async)
  * @method int rd_kafka_consumer_close(CData $rk)
  * @method void rd_kafka_message_destroy(CData $message)
+ * @method CData|null rd_kafka_produceva(CData $rk, CData $vus, int $count)
+ * @method int rd_kafka_error_code(CData $error)
+ * @method string rd_kafka_error_string(CData $error)
+ * @method void rd_kafka_error_destroy(CData $error)
+ * @method int rd_kafka_message_headers(CData $message, CData $headers)
+ * @method int rd_kafka_header_get_all(CData $headers, int $index, CData $name, CData $value, CData $size)
  */
 final class Librdkafka
 {
@@ -70,6 +77,23 @@ final class Librdkafka
 
     public const ERR_TIMED_OUT = -185;
 
+    public const ERR_NOENT = -156;
+
+    /** rd_kafka_vtype_t, the field kinds rd_kafka_produceva() takes. */
+    private const VTYPE_END = 0;
+
+    private const VTYPE_TOPIC = 1;
+
+    private const VTYPE_VALUE = 4;
+
+    private const VTYPE_KEY = 5;
+
+    private const VTYPE_OPAQUE = 6;
+
+    private const VTYPE_MSGFLAGS = 7;
+
+    private const VTYPE_HEADER = 9;
+
     private const HEADER = <<<'C'
         typedef struct rd_kafka_s rd_kafka_t;
         typedef struct rd_kafka_conf_s rd_kafka_conf_t;
@@ -78,6 +102,8 @@ final class Librdkafka
         typedef struct rd_kafka_queue_s rd_kafka_queue_t;
         typedef struct rd_kafka_op_s rd_kafka_event_t;
         typedef struct rd_kafka_topic_partition_list_s rd_kafka_topic_partition_list_t;
+        typedef struct rd_kafka_headers_s rd_kafka_headers_t;
+        typedef struct rd_kafka_error_s rd_kafka_error_t;
 
         typedef struct rd_kafka_message_s {
             int err;
@@ -90,6 +116,22 @@ final class Librdkafka
             int64_t offset;
             void *_private;
         } rd_kafka_message_t;
+
+        typedef struct rd_kafka_vu_s {
+            int vtype;
+            union {
+                const char *cstr;
+                rd_kafka_topic_t *rkt;
+                int i;
+                int32_t i32;
+                int64_t i64;
+                struct { void *ptr; size_t size; } mem;
+                struct { const char *name; const void *val; ssize_t size; } header;
+                rd_kafka_headers_t *headers;
+                void *ptr;
+                char _pad[64];
+            } u;
+        } rd_kafka_vu_t;
 
         const char *rd_kafka_version_str(void);
         const char *rd_kafka_err2str(int err);
@@ -128,6 +170,13 @@ final class Librdkafka
         int rd_kafka_commit_message(rd_kafka_t *rk, const rd_kafka_message_t *rkmessage, int async);
         int rd_kafka_consumer_close(rd_kafka_t *rk);
         void rd_kafka_message_destroy(rd_kafka_message_t *rkmessage);
+
+        rd_kafka_error_t *rd_kafka_produceva(rd_kafka_t *rk, const rd_kafka_vu_t *vus, size_t cnt);
+        int rd_kafka_error_code(const rd_kafka_error_t *error);
+        const char *rd_kafka_error_string(const rd_kafka_error_t *error);
+        void rd_kafka_error_destroy(rd_kafka_error_t *error);
+        int rd_kafka_message_headers(const rd_kafka_message_t *rkmessage, rd_kafka_headers_t **hdrsp);
+        int rd_kafka_header_get_all(const rd_kafka_headers_t *hdrs, size_t idx, const char **namep, const void **valuep, size_t *sizep);
         C;
 
     /** @var array<string, self> */
@@ -166,8 +215,128 @@ final class Librdkafka
     }
 
     /**
-     * @throws KafkaException when the library or FFI is missing
+     * A consumed message's headers, by name (the last value wins when a name
+     * repeats).
+     *
+     * @return array<string, string>
      */
+    public function headers(CData $message): array
+    {
+        $list = $this->ffi->new('rd_kafka_headers_t*');
+
+        if ($this->ffi->rd_kafka_message_headers($message, FFI::addr($list)) !== 0) {
+            return []; // RD_KAFKA_RESP_ERR__NOENT: the message has none.
+        }
+
+        $headers = [];
+        $name = $this->ffi->new('const char*');
+        $value = $this->ffi->new('const void*');
+        $size = $this->ffi->new('size_t');
+
+        for ($i = 0; $this->ffi->rd_kafka_header_get_all($list, $i, FFI::addr($name), FFI::addr($value), FFI::addr($size)) === 0; $i++) {
+            /** @var CData $name */
+            /** @var CData|null $value */
+            $headers[FFI::string($name)] = $value !== null && $size->cdata > 0 ? FFI::string($value, $size->cdata) : '';
+        }
+
+        return $headers;
+    }
+
+    /**
+     * Queues one message with its headers (rd_kafka_produceva).
+     *
+     * Every byte is copied by the library (RD_KAFKA_MSG_F_COPY), so the
+     * buffers built here are freed before returning. $opaque is handed back
+     * with the delivery report, which is how a batch learns which of its
+     * messages failed; it must stay allocated until that report is read.
+     *
+     * @param  array<string, string>  $headers
+     * @return array{0: int, 1: string} error code (0 = queued) and reason
+     */
+    public function produce(CData $client, string $topic, string $key, string $value, array $headers, CData $opaque): array
+    {
+        $count = 5 + count($headers);
+        $fields = $this->ffi->new("rd_kafka_vu_t[{$count}]");
+        $owned = [];
+
+        $bytes = function (string $text, bool $terminated = false) use (&$owned): CData {
+            $length = strlen($text) + ($terminated ? 1 : 0);
+            $buffer = $this->ffi->new('char['.max(1, $length).']', false);
+            FFI::memcpy($buffer, $text.($terminated ? "\0" : ''), $length);
+            $owned[] = $buffer;
+
+            return $buffer;
+        };
+
+        $set = function (int $index, int $type, Closure $fill) use ($fields): void {
+            /** @var object{vtype: int, u: object} $field */
+            $field = $fields[$index];
+            $field->vtype = $type;
+            $fill($field->u);
+        };
+
+        $set(0, self::VTYPE_TOPIC, fn (object $u) => $u->cstr = $this->ffi->cast('char*', FFI::addr($bytes($topic, true))));
+        $set(1, self::VTYPE_MSGFLAGS, fn (object $u) => $u->i = self::MSG_F_COPY);
+        $set(2, self::VTYPE_VALUE, function (object $u) use ($bytes, $value): void {
+            $u->mem->ptr = $this->ffi->cast('void*', FFI::addr($bytes($value)));
+            $u->mem->size = strlen($value);
+        });
+        $set(3, self::VTYPE_KEY, function (object $u) use ($bytes, $key): void {
+            $u->mem->ptr = $this->ffi->cast('void*', FFI::addr($bytes($key)));
+            $u->mem->size = strlen($key);
+        });
+        $set(4, self::VTYPE_OPAQUE, fn (object $u) => $u->ptr = $this->ffi->cast('void*', FFI::addr($opaque)));
+
+        $index = 5;
+        foreach ($headers as $name => $text) {
+            $set($index++, self::VTYPE_HEADER, function (object $u) use ($bytes, $name, $text): void {
+                $u->header->name = $this->ffi->cast('char*', FFI::addr($bytes((string) $name, true)));
+                $u->header->val = $this->ffi->cast('void*', FFI::addr($bytes($text)));
+                $u->header->size = strlen($text);
+            });
+        }
+
+        try {
+            $error = $this->ffi->rd_kafka_produceva($client, $fields, $count);
+
+            if ($error === null) {
+                return [0, ''];
+            }
+
+            $result = [(int) $this->ffi->rd_kafka_error_code($error), (string) $this->ffi->rd_kafka_error_string($error)];
+            $this->ffi->rd_kafka_error_destroy($error);
+
+            return $result;
+        } finally {
+            foreach ($owned as $buffer) {
+                FFI::free($buffer);
+            }
+        }
+    }
+
+    /** A number the library carries with a message and returns in its report. */
+    public function opaque(int $value): CData
+    {
+        $cell = $this->ffi->new('intptr_t', false);
+        $cell->cdata = $value;
+
+        return $cell;
+    }
+
+    /** Reads back the number opaque() stored, from a delivery report. */
+    public function opaqueOf(CData $message): int
+    {
+        /** @var object{_private: CData|null} $m */
+        $m = $message;
+
+        return $m->_private === null ? -1 : (int) $this->ffi->cast('intptr_t*', $m->_private)[0];
+    }
+
+    public static function freeOpaque(CData $cell): void
+    {
+        FFI::free($cell);
+    }
+
     /**
      * Lets the type checker see the struct's fields; CData has none declared.
      *
@@ -179,6 +348,9 @@ final class Librdkafka
         return $message;
     }
 
+    /**
+     * @throws KafkaException when the library or FFI is missing
+     */
     public static function load(?string $path = null): self
     {
         $path ??= (string) config('services.kafka.library', 'librdkafka.so.1');

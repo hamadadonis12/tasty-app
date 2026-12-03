@@ -185,6 +185,24 @@ jobs:
             exit 1
           }
 
+      # A small k6 run of the hot paths against this build, with the demo
+      # data (audit G-76; loadtest/README.md). Proves the load-test scripts
+      # still match the API and that nothing became suddenly very slow.
+      - uses: grafana/setup-k6-action@v1
+      - name: Load-test smoke (k6)
+        env:
+          DB_HOST: 127.0.0.1
+          DB_DATABASE: tastylife_test
+          H3_LIBRARY_PATH: /usr/local/lib/libh3.so
+          DEMO_PASSWORD: ci-demo-password-only
+          PHP_CLI_SERVER_WORKERS: 4
+        run: |
+          php artisan migrate:fresh --force
+          php artisan demo:seed
+          php -S 127.0.0.1:8000 -t public public/index.php > /tmp/api-serve.log 2>&1 &
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:8000/api/v1/health >/dev/null && break; sleep 1; done
+          k6 run -q -e BASE_URL=http://127.0.0.1:8000 -e RUN_ID=ci-${{ github.run_id }} ../../loadtest/smoke.js || { tail -50 /tmp/api-serve.log; exit 1; }
+
   driver:
     name: Driver app — analyze and test
     runs-on: ubuntu-latest

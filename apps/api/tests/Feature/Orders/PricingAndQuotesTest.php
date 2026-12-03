@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Orders;
 
+use App\Application\Cities\CityDirectory;
 use App\Application\Customers\CartValidator;
 use App\Application\Customers\LoyaltyLedger;
 use App\Application\Customers\OrderPlacement;
@@ -230,7 +231,8 @@ final class PricingAndQuotesTest extends TestCase
     #[Test]
     public function inclusive_vat_is_shown_but_not_added_and_a_city_rate_beats_the_country_rate(): void
     {
-        $this->branch->forceFill(['city' => 'Kinshasa'])->save();
+        // In Kinshasa, the platform's default city (audit G-117).
+        $this->branch->forceFill(['city_id' => app(CityDirectory::class)->defaultId()])->save();
         TaxRate::create(['country_code' => 'CD', 'label' => 'TVA', 'rate_basis_points' => 1600]);
         TaxRate::create(['country_code' => 'CD', 'city' => 'kinshasa', 'label' => 'TVA Kin', 'rate_basis_points' => 1000, 'inclusive' => true]);
         config(['orders.delivery_fee_base_centimes' => 0, 'orders.delivery_fee_per_ring_centimes' => 0]);

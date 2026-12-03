@@ -36,6 +36,9 @@ x-api-env: &api-env
   DB_USERNAME: tastylife_app
   DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD (deploy/release.sh creates one)}
   DB_TIMEZONE: UTC
+  # Reports, dashboards and admin lists read a replica when this is set
+  # (audit G-81); see the commented postgres-replica service below.
+  DB_READ_HOST: ${DB_READ_HOST:-}
   # The C extension, built into the image (audit NF-082).
   REDIS_CLIENT: phpredis
   REDIS_HOST: redis
@@ -328,6 +331,10 @@ services:
       HMS_APP_ID: ${HMS_APP_ID:-}
       HMS_CLIENT_ID: ${HMS_CLIENT_ID:-}
       HMS_CLIENT_SECRET: ${HMS_CLIENT_SECRET:-}
+      # Error reports (audit G-23); off while empty.
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_ENVIRONMENT: production
+      APP_VERSION: ${IMAGE_TAG:-unknown}
     volumes:
       - ./secrets:/run/secrets/tastylife:ro
     depends_on:
@@ -344,6 +351,62 @@ services:
         condition: service_completed_successfully
       kafka:
         condition: service_healthy
+
+  # The domain-event topics (audit G-87). Kafka does not create topics on
+  # its own here, so they are created once, with explicit settings.
+  kafka-topics:
+    logging: *logging
+    image: apache/kafka:3.9.1
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        for t in tastylife.orders tastylife.deliveries tastylife.drivers tastylife.payments; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists \
+            --topic "$$t" --partitions 6 --replication-factor 1 --config retention.ms=1209600000 || exit 1
+        done
+    depends_on:
+      kafka:
+        condition: service_healthy
+    restart: "no"
+
+  # Publishes domain events from the outbox to Kafka (audit G-87). One
+  # publishes at a time; a second copy would wait as a standby.
+  outbox-relay:
+    <<: *api
+    command: ["php", "artisan", "outbox:relay"]
+    healthcheck:
+      test: ["CMD", "php", "artisan", "outbox:status", "--max-age=300"]
+      interval: 60s
+      timeout: 20s
+      retries: 3
+      start_period: 60s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      kafka-topics:
+        condition: service_completed_successfully
+
+  # A read replica for reports and dashboards (audit G-81). To attach one:
+  # uncomment this, set DB_READ_HOST=postgres-replica in deploy/.env, and
+  # create the replication user on the primary (docs/ops/runbooks.md,
+  # "Read replica"). Streaming replication; read-only by construction.
+  #
+  # postgres-replica:
+  #   logging: *logging
+  #   image: postgres:17-bookworm
+  #   user: postgres
+  #   environment:
+  #     PGPASSWORD: ${REPLICATION_PASSWORD:?Set REPLICATION_PASSWORD}
+  #   command: |
+  #     bash -c 'if [ ! -s /var/lib/postgresql/data/PG_VERSION ]; then
+  #       pg_basebackup -h postgres -U replicator -D /var/lib/postgresql/data -R -X stream -C -S replica1;
+  #     fi; exec postgres -c hot_standby=on'
+  #   volumes:
+  #     - postgres-replica-data:/var/lib/postgresql/data
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #   restart: unless-stopped
 
   owner:
     logging: *logging
@@ -416,6 +479,7 @@ services:
 
 volumes:
   postgres-data:
+  # postgres-replica-data:
   redis-data:
   api-storage:
   api-logs:

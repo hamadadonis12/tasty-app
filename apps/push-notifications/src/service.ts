@@ -3,7 +3,9 @@ import type { KafkaJS as KafkaTypes } from '@confluentinc/kafka-javascript';
 import { InvalidMessage, parseNotification } from './contract.ts';
 import { deliver } from './deliver.ts';
 import type { Config } from './config.ts';
-import type { Logger } from './log.ts';
+import { withContext, type Logger } from './log.ts';
+import { noReporter, type ErrorReporter } from './sentry.ts';
+import { readTrace, traceHeaders } from './trace.ts';
 import type { PushService } from './contract.ts';
 import type { Sender } from './senders/types.ts';
 
@@ -20,6 +22,8 @@ export interface ServiceOptions {
   senders: Record<PushService, Sender>;
   log: Logger;
   retryDelaysMs?: number[];
+  /** Sentry, when SENTRY_DSN is set. */
+  reporter?: ErrorReporter;
 }
 
 /**
@@ -31,7 +35,7 @@ export interface ServiceOptions {
  * losing it. A message that cannot be read at all goes to the dead-letter
  * topic with the reason, and reading carries on.
  */
-export async function startService({ config, senders, log, retryDelaysMs }: ServiceOptions): Promise<RunningService> {
+export async function startService({ config, senders, log, retryDelaysMs, reporter = noReporter }: ServiceOptions): Promise<RunningService> {
   const kafka = new Kafka({ kafkaJS: { clientId: config.clientId, brokers: config.brokers, logLevel: kafkaPackage.KafkaJS.logLevel.WARN } });
 
   await ensureTopics(kafka, config, log);
@@ -51,32 +55,39 @@ export async function startService({ config, senders, log, retryDelaysMs }: Serv
       const commit = () =>
         consumer.commitOffsets([{ topic, partition, offset: (BigInt(message.offset) + 1n).toString() }]);
 
+      // The API request behind this notification (audit G-73): on every log
+      // line about it, and on every message written for it.
+      const trace = readTrace(message.headers as Record<string, unknown> | undefined);
+      const mlog = withContext(log, { request_id: trace.requestId });
+      const headers = traceHeaders(trace);
+
       let notification;
       try {
         notification = parseNotification(message.value);
       } catch (e) {
         const reason = e instanceof InvalidMessage ? e.message : String(e);
-        log.error('unreadable notification sent to the dead-letter topic', { partition, offset: message.offset, reason });
+        mlog.error('unreadable notification sent to the dead-letter topic', { partition, offset: message.offset, reason });
+        void reporter.capture(new Error(`Unreadable notification: ${reason}`), { request_id: trace.requestId, partition, offset: message.offset });
         await producer.send({
           topic: config.deadLetterTopic,
-          messages: [{ key: message.key ?? null, value: message.value ?? null, headers: { reason, source_offset: `${partition}:${message.offset}` } }],
+          messages: [{ key: message.key ?? null, value: message.value ?? null, headers: { ...headers, reason, source_offset: `${partition}:${message.offset}` } }],
         });
         await commit();
         return;
       }
 
-      const results = await deliver(notification, { senders, log, retryDelaysMs });
+      const results = await deliver(notification, { senders, log: withContext(mlog, { notification_id: notification.id }), retryDelaysMs });
 
       if (results.length > 0) {
         await producer.send({
           topic: config.resultsTopic,
-          messages: results.map((r) => ({ key: String(r.device_id), value: JSON.stringify(r) })),
+          messages: results.map((r) => ({ key: String(r.device_id), value: JSON.stringify(r), headers })),
         });
       }
       await commit();
 
       const count = (s: string) => results.filter((r) => r.status === s).length;
-      log.info('notification handled', {
+      mlog.info('notification handled', {
         notification_id: notification.id,
         app: notification.app,
         delivered: count('delivered'),
@@ -88,6 +99,7 @@ export async function startService({ config, senders, log, retryDelaysMs }: Serv
   }).catch((e: unknown) => {
     crashed = true;
     log.error('consumer stopped', { error: e instanceof Error ? e.message : String(e) });
+    void reporter.capture(e);
   });
 
   log.info('push notification service started', { brokers: config.brokers, topic: config.notificationsTopic, group: config.groupId });

@@ -88,6 +88,14 @@ Schedule::command('drivers:document-expiry')->hourly()->withoutOverlapping(30);
 
 // Unused checkout quotes (audit G-119).
 Schedule::command('orders:prune-quotes')->dailyAt('03:15')->timezone('UTC')->withoutOverlapping(60);
+/*
+ * Money and support (audit G-110, G-123, G-129): weekly settlement
+ * statements on Monday morning, yesterday's reconciliation each night, and
+ * support cases that missed their targets flagged every few minutes.
+ */
+Schedule::command('settlements:generate')->weeklyOn(1, '03:00')->timezone('Africa/Kinshasa')->withoutOverlapping(60);
+Schedule::command('reconciliation:daily')->dailyAt('04:00')->timezone('Africa/Kinshasa')->withoutOverlapping(60);
+Schedule::command('support:flag-breaches')->everyFiveMinutes()->withoutOverlapping(10);
 
 // Heartbeats for the scheduler and worker health checks (audit NF-069).
 Schedule::call(fn () => Cache::put('ops:heartbeat:scheduler', now()->getTimestamp(), now()->addHour()))

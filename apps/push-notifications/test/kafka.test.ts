@@ -28,6 +28,7 @@ test('notifications in, one result per phone out, bad messages set aside', { ski
     healthPort: 0,
     fcmCredentialsPath: '',
     hms: { appId: '', clientId: '', clientSecret: '' },
+    sentry: { dsn: '', release: 'test', environment: 'test' },
   };
 
   const sent: string[] = [];
@@ -51,7 +52,14 @@ test('notifications in, one result per phone out, bad messages set aside', { ski
   await producer.connect();
   await producer.send({
     topic: config.notificationsTopic,
-    messages: [{ key: 'user:1', value: JSON.stringify(notification()) }, { key: 'user:2', value: '{broken' }],
+    messages: [
+      {
+        key: 'user:1',
+        value: JSON.stringify(notification()),
+        headers: { 'x-request-id': 'req-from-api-1', traceparent: '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01' },
+      },
+      { key: 'user:2', value: '{broken', headers: { 'x-request-id': 'req-from-api-2' } },
+    ],
   });
 
   const read = async (topic: string, count: number) => {
@@ -78,7 +86,13 @@ test('notifications in, one result per phone out, bad messages set aside', { ski
   };
 
   try {
-    const results = (await read(config.resultsTopic, 2)).map((m) => JSON.parse(m.value));
+    const raw = await read(config.resultsTopic, 2);
+    // The API's request id comes back on every result (audit G-73).
+    for (const m of raw) {
+      assert.equal(m.headers['x-request-id'], 'req-from-api-1');
+      assert.equal(m.headers.traceparent, '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01');
+    }
+    const results = raw.map((m) => JSON.parse(m.value));
     results.sort((a, b) => a.device_id - b.device_id);
     assert.deepEqual(results.map((r) => [r.device_id, r.status, r.notification_id]), [
       [1, 'delivered', 'n-1'],
@@ -89,6 +103,7 @@ test('notifications in, one result per phone out, bad messages set aside', { ski
     const dead = await read(config.deadLetterTopic, 1);
     assert.equal(dead[0]!.value, '{broken');
     assert.equal(dead[0]!.headers.reason, 'Not JSON.');
+    assert.equal(dead[0]!.headers['x-request-id'], 'req-from-api-2');
     assert.equal(service.healthy(), true);
   } finally {
     await producer.disconnect();

@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Schema;
  *   no zone. A rule prices by a base plus a per-ring amount, or by distance
  *   bands, and can set a minimum order and a small-order fee.
  * - tax_rates: a VAT rate per country, or per city within it.
- * - branches get a city and country so the right tax rate can be found.
+ * - the rate is found from the branch's city record (name and country).
  * - orders keep what they were charged: the small-order fee, the tax amount
  *   and the rate and label used, so a rate changed next month cannot rewrite
  *   an old receipt.
@@ -44,6 +44,10 @@ return new class extends Migration
             $table->bigInteger('minimum_order_centimes')->nullable();
             $table->bigInteger('small_order_threshold_centimes')->nullable();
             $table->bigInteger('small_order_fee_centimes')->nullable();
+            // The money every amount above is in (audit G-40, G-122). An
+            // order in another currency gets them converted at the
+            // administrators' rate, or is refused when there is none.
+            $table->char('currency', 3)->default('CDF');
             $table->boolean('active')->default(true);
             $table->foreignId('updated_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestampsTz();
@@ -83,11 +87,6 @@ return new class extends Migration
         DB::statement('create unique index one_active_tax_rate_per_place on tax_rates (country_code, lower(coalesce(city, \'\'))) where active');
         DB::statement('alter table tax_rates add constraint tax_rates_rate_in_range check (rate_basis_points between 0 and 10000)');
 
-        Schema::table('branches', function (Blueprint $table): void {
-            $table->string('city', 120)->nullable();
-            $table->char('country_code', 2)->default('CD');
-        });
-
         Schema::table('orders', function (Blueprint $table): void {
             $table->bigInteger('small_order_fee_centimes')->default(0);
             $table->bigInteger('tax_centimes')->default(0);
@@ -106,9 +105,6 @@ return new class extends Migration
         DB::statement('alter table orders drop constraint if exists orders_fees_and_tax_not_negative');
         Schema::table('orders', function (Blueprint $table): void {
             $table->dropColumn(['small_order_fee_centimes', 'tax_centimes', 'tax_rate_basis_points', 'tax_inclusive', 'tax_label']);
-        });
-        Schema::table('branches', function (Blueprint $table): void {
-            $table->dropColumn(['city', 'country_code']);
         });
         Schema::dropIfExists('tax_rates');
         Schema::dropIfExists('delivery_fee_rules');

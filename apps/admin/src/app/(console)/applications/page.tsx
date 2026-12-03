@@ -1,10 +1,10 @@
 import Link from "next/link";
 
-import { ActionForm } from "@/components/action-form";
+import { DecisionForm } from "@/components/decision-form";
 import { Card, Empty, Pill } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
 import { ApiError, apiPage, shortDateTime } from "@/lib/api";
-import { decideApplication } from "@/lib/operations-actions";
+import { decideApplication } from "@/lib/decision-actions";
 import type { RestaurantApplication } from "@/lib/types";
 import { getLocale, getT } from "@/lib/i18n/server";
 
@@ -65,12 +65,12 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
 
                 {application.status === "submitted" ? (
                   <div className="flex flex-wrap gap-4">
-                    <ActionForm action={decideApplication} label={t("applications.approve")} confirm className="flex flex-wrap items-end gap-2">
+                    <DecisionForm action={decideApplication} label={t("applications.approve")} confirm className="flex flex-wrap items-end gap-2">
                       <input type="hidden" name="application" value={application.id} />
                       <input type="hidden" name="decision" value="approve" />
                       <input name="note" placeholder={t("applications.note")} className="rounded-xl border border-black/15 bg-white px-3 py-2 text-sm" />
-                    </ActionForm>
-                    <ActionForm action={decideApplication} label={t("applications.reject")} confirm danger className="flex flex-wrap items-end gap-2">
+                    </DecisionForm>
+                    <DecisionForm action={decideApplication} label={t("applications.reject")} confirm danger className="flex flex-wrap items-end gap-2">
                       <input type="hidden" name="application" value={application.id} />
                       <input type="hidden" name="decision" value="reject" />
                       <input
@@ -79,7 +79,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
                         placeholder={t("applications.reason")}
                         className="rounded-xl border border-black/15 bg-white px-3 py-2 text-sm"
                       />
-                    </ActionForm>
+                    </DecisionForm>
                   </div>
                 ) : (
                   <p className="text-black/65">

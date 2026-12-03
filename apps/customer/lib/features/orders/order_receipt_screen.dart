@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../domain/models/order_models.dart';
 import '../../services/receipt_pdf.dart';
 import '../session/customer_services.dart';
+import 'order_rating_card.dart';
 import '../../l10n/tr.dart';
 
 /// One order, as the server recorded it.
@@ -203,6 +204,8 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                         },
                       ),
                     ),
+                    // Rate it once it has arrived (audit G-111).
+                    if (order.status == 'delivered') OrderRatingCard(orderId: order.id),
                     if (order.cancellationReason != null) ...[
                       const SizedBox(height: TastySpacing.gutterCard),
                       Text(

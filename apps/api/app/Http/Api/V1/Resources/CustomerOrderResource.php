@@ -83,6 +83,10 @@ final class CustomerOrderResource
                 'unit_price_centimes' => $item->unit_price_centimes,
                 'line_total_centimes' => $item->line_total_centimes,
                 'notes' => $item->notes,
+                // A combo's dishes, as they were when ordered (audit G-125).
+                'components' => array_map(fn (array $c): array => [
+                    'item_id' => $c['item_id'] ?? null, 'name' => $c['name'] ?? '', 'quantity' => (int) ($c['quantity'] ?? 1),
+                ], is_array($item->getAttribute('components')) ? $item->getAttribute('components') : []),
                 'modifiers' => $item->modifiers->map(fn ($modifier): array => [
                     'name' => $modifier->name,
                     'price_delta_centimes' => $modifier->price_delta_centimes,
@@ -95,6 +99,8 @@ final class CustomerOrderResource
                 // Named so no client can present it as a road-distance fare.
                 'delivery_fee_basis' => 'h3_grid_rings_demo_placeholder',
                 'discount_centimes' => $order->discount_centimes ?? 0,
+                // The discount-code part of the discount (audit G-127).
+                'code_discount_centimes' => (int) ($order->code_discount_centimes ?? 0),
                 'loyalty_points_redeemed' => $order->loyalty_points_redeemed ?? 0,
                 // Fee rules and tax (audit G-115): shown on the receipt.
                 'small_order_fee_centimes' => (int) ($order->getAttribute('small_order_fee_centimes') ?? 0),

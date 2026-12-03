@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Admin;
 
+use App\Application\Cities\CityDirectory;
 use App\Domain\Accounts\Permission;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Promotions\PromotionState;
 use App\Domain\Restaurants\RestaurantStatus;
+use App\Domain\Shared\ErrorCode;
+use App\Domain\Shared\Exceptions\DomainException;
 use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
+use App\Models\City;
 use App\Models\Delivery;
 use App\Models\DeliveryFailure;
 use App\Models\DispatchAttempt;
@@ -23,6 +27,7 @@ use App\Models\Promotion;
 use App\Models\Restaurant;
 use App\Models\RestaurantApplication;
 use App\Models\RiskFlag;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -34,6 +39,20 @@ final class DashboardController extends Controller
     {
         $this->requirePermission($request, Permission::AdminDashboardView);
 
+        /*
+         * One city, or all of them (audit G-117). Money is never summed
+         * across currencies (audit G-122): the headline figures are the
+         * city's own currency, and every currency is listed apart.
+         */
+        $request->validate(['city_id' => ['nullable', 'uuid']]);
+        $city = $request->filled('city_id')
+            ? City::where('public_id', (string) $request->query('city_id'))->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound))
+            : null;
+        $cityId = $city?->getKey();
+        $currency = (string) ($city?->getAttribute('currency') ?? app(CityDirectory::class)->default()->getAttribute('currency'));
+        $orders = fn () => Order::query()->when($cityId !== null, fn ($q) => $q->whereHas('branch', fn ($b) => $b->where('city_id', $cityId)));
+        $drivers = fn () => Driver::query()->when($cityId !== null, fn ($q) => $q->where('city_id', $cityId));
+
         $today = now()->startOfDay();
         $liveStages = ['offerPending', 'assigned', 'toRestaurant', 'atRestaurant', 'pickedUp', 'toCustomer', 'arrived', 'handover'];
 
@@ -43,9 +62,9 @@ final class DashboardController extends Controller
 
         return ApiResponse::data([
             'orders' => [
-                'live' => Order::whereIn('status', ['placed', 'accepted', 'preparing', 'ready', 'dispatched', 'picked_up'])->count(),
-                'delivered_today' => Order::where('status', OrderStatus::Delivered)->where('delivered_at', '>=', $today)->count(),
-                'cancelled_today' => Order::where('status', OrderStatus::Cancelled)->where('cancelled_at', '>=', $today)->count(),
+                'live' => $orders()->whereIn('status', ['placed', 'accepted', 'preparing', 'ready', 'dispatched', 'picked_up'])->count(),
+                'delivered_today' => $orders()->where('status', OrderStatus::Delivered)->where('delivered_at', '>=', $today)->count(),
+                'cancelled_today' => $orders()->where('status', OrderStatus::Cancelled)->where('cancelled_at', '>=', $today)->count(),
             ],
 
             'deliveries' => [
@@ -60,13 +79,13 @@ final class DashboardController extends Controller
             ],
 
             'drivers' => [
-                'online' => Driver::where('availability', 'online')->count(),
-                'offline' => Driver::where('availability', 'offline')->count(),
-                'awaiting_kyc' => Driver::where('kyc_status', 'pending')->count(),
+                'online' => $drivers()->where('availability', 'online')->count(),
+                'offline' => $drivers()->where('availability', 'offline')->count(),
+                'awaiting_kyc' => $drivers()->where('kyc_status', 'pending')->count(),
                 // Online, approved, but with a fix older than the TTL. They
                 // look available and are not dispatchable, which is a support
                 // call waiting to happen.
-                'stale_location' => Driver::where('availability', 'online')
+                'stale_location' => $drivers()->where('availability', 'online')
                     ->whereHas('currentLocation', fn ($q) => $q->where(
                         'recorded_at', '<', now()->subSeconds((int) config('dispatch.location_ttl_seconds'))
                     ))->count(),
@@ -95,9 +114,9 @@ final class DashboardController extends Controller
             ],
 
             'restaurants' => [
-                'active' => Restaurant::where('status', RestaurantStatus::Active)->count(),
-                'pending' => Restaurant::where('status', RestaurantStatus::Pending)->count(),
-                'suspended' => Restaurant::where('status', RestaurantStatus::Suspended)->count(),
+                'active' => Restaurant::where('status', RestaurantStatus::Active)->when($cityId !== null, fn ($q) => $q->where('city_id', $cityId))->count(),
+                'pending' => Restaurant::where('status', RestaurantStatus::Pending)->when($cityId !== null, fn ($q) => $q->where('city_id', $cityId))->count(),
+                'suspended' => Restaurant::where('status', RestaurantStatus::Suspended)->when($cityId !== null, fn ($q) => $q->where('city_id', $cityId))->count(),
             ],
 
             'promotions' => [
@@ -105,18 +124,28 @@ final class DashboardController extends Controller
                 'scheduled' => Promotion::where('state', PromotionState::Scheduled)->count(),
             ],
 
+            'city' => $city?->getAttribute('public_id'),
+            'currency' => $currency,
+
             'earnings' => [
-                'paid_today_centimes' => (int) DriverEarning::where('earned_at', '>=', $today)->sum('amount_centimes'),
-                'entries_today' => DriverEarning::where('earned_at', '>=', $today)->count(),
+                'paid_today_centimes' => (int) $this->earningsToday($today, $cityId)->where('currency', $currency)->sum('amount_centimes'),
+                'paid_today_by_currency' => $this->earningsToday($today, $cityId)
+                    ->selectRaw('currency, sum(amount_centimes) as total')->groupBy('currency')->orderBy('currency')->toBase()->get()
+                    ->mapWithKeys(fn ($row): array => [(string) $row->currency => (int) $row->total])->all(),
+                'entries_today' => $this->earningsToday($today, $cityId)->count(),
             ],
 
             // The last 14 days across every restaurant, Kinshasa calendar,
             // quiet days included.
-            'trend' => $this->trend(),
+            'trend' => $this->trend($cityId, $currency),
 
             // Who sold the most in the last 30 days.
             'top_restaurants' => Order::query()
                 ->where('orders.status', OrderStatus::Delivered)
+                // In the headline currency only: dollars and francs are
+                // not ranked against each other.
+                ->where('orders.currency', $currency)
+                ->when($cityId !== null, fn ($q) => $q->where('branches.city_id', $cityId))
                 ->where('orders.placed_at', '>=', now()->subDays(30))
                 ->join('branches', 'branches.id', '=', 'orders.branch_id')
                 ->join('restaurants', 'restaurants.id', '=', 'branches.restaurant_id')
@@ -130,24 +159,34 @@ final class DashboardController extends Controller
                     'name' => $row->name,
                     'orders' => (int) $row->orders,
                     'revenue_centimes' => (int) $row->revenue,
+                    'currency' => $currency,
                 ])->all(),
         ]);
+    }
+
+    /** @return Builder<DriverEarning> */
+    private function earningsToday(\DateTimeInterface $today, ?int $cityId): Builder
+    {
+        return DriverEarning::query()
+            ->where('earned_at', '>=', $today)
+            ->when($cityId !== null, fn ($q) => $q->whereHas('driver', fn ($d) => $d->where('city_id', $cityId)));
     }
 
     /**
      * @return list<array{date: string, orders: int, delivered: int, revenue_centimes: int}>
      */
-    private function trend(): array
+    private function trend(?int $cityId, string $currency): array
     {
         $tz = 'Africa/Kinshasa';
         $start = now($tz)->subDays(13)->startOfDay();
 
         $rows = Order::query()
             ->where('placed_at', '>=', $start)
+            ->when($cityId !== null, fn ($q) => $q->whereHas('branch', fn ($b) => $b->where('city_id', $cityId)))
             ->selectRaw("to_char(placed_at at time zone '{$tz}', 'YYYY-MM-DD') as day")
             ->selectRaw('count(*) as orders')
             ->selectRaw("count(*) filter (where status = 'delivered') as delivered")
-            ->selectRaw("coalesce(sum(total_centimes) filter (where status = 'delivered'), 0) as revenue")
+            ->selectRaw("coalesce(sum(total_centimes) filter (where status = 'delivered' and currency = ?), 0) as revenue", [$currency])
             ->groupBy('day')
             ->get()
             ->keyBy('day');

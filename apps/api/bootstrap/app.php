@@ -11,11 +11,13 @@ use App\Http\Middleware\EnforcesIdempotency;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\MarkDeprecated;
 use App\Http\Middleware\RecordRequestMetrics;
+use App\Http\Middleware\RememberPhoneLanguage;
 use App\Http\Middleware\RequireFeature;
 use App\Http\Middleware\RequireTwoFactorForAdmins;
 use App\Http\Middleware\ResolvesDriver;
 use App\Http\Middleware\ResolvesOptionalCustomer;
 use App\Http\Middleware\SetLocale;
+use App\Http\Middleware\UseReadReplica;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -56,6 +58,10 @@ return Application::configure(basePath: dirname(__DIR__))
             SetLocale::class,
             EnsureFrontendRequestsAreStateful::class,
         ]);
+
+        // Each phone's push language follows the language its app asks in
+        // (tracker N-10). Acts after the route, once the caller is known.
+        $middleware->api(append: [RememberPhoneLanguage::class]);
 
         /*
          * The balancer's own address is not the client's.
@@ -116,6 +122,8 @@ return Application::configure(basePath: dirname(__DIR__))
             // Honours a bearer token on an endpoint that does not require
             // one, so a guest route can still answer a signed-in customer.
             'optional-customer' => ResolvesOptionalCustomer::class,
+            // Reports, dashboards and admin lists read the replica (G-81).
+            'read-replica' => UseReadReplica::class,
             'permission' => PermissionMiddleware::class,
             'role' => RoleMiddleware::class,
         ]);

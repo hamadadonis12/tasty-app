@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "id": "6f1c2d3e-4b5a-4c6d-8e7f-9a0b1c2d3e4f",
+  "app": "customer",
+  "created_at": "2026-12-03T10:00:00Z",
+  "expires_at": "2026-12-03T11:00:00Z",
+  "data": {
+    "order_id": "0b9c8d7e-6f5a-4b3c-9d2e-1f0a9b8c7d6e",
+    "type": "order.changed"
+  },
+  "deliveries": [
+    {
+      "device_id": 41,
+      "service": "fcm",
+      "platform": "android",
+      "token": "fcm-token-41",
+      "title": "Order accepted",
+      "body": "Burger Lab accepted TL-7Q2X9A."
+    },
+    {
+      "device_id": 42,
+      "service": "hms",
+      "platform": "huawei",
+      "token": "hms-token-42",
+      "title": "Commande acceptée",
+      "body": "Burger Lab a accepté TL-7Q2X9A."
+    }
+  ]
+}

@@ -2,8 +2,8 @@ import Link from "next/link";
 import { codeLabel } from "@/lib/labels";
 
 import { Card, Pill, Table } from "@/components/ui";
-import { ActionForm } from "@/components/action-form";
-import { releaseHold } from "@/lib/operations-actions";
+import { DecisionForm } from "@/components/decision-form";
+import { releaseHold } from "@/lib/decision-actions";
 import { LoadFailure } from "@/components/load-failure";
 import { ApiError, api, money, shortDateTime } from "@/lib/api";
 import type { AdminOrderDetail } from "@/lib/types";
@@ -121,10 +121,10 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
           {order.on_risk_hold && (
             <div className="mt-3">
               <p className="mb-2 text-sm">{t("risk.heldExplain")}</p>
-              <ActionForm action={releaseHold} label={t("risk.release")} confirm className="flex flex-wrap items-end gap-2">
+              <DecisionForm action={releaseHold} label={t("risk.release")} confirm className="flex flex-wrap items-end gap-2">
                 <input type="hidden" name="order" value={order.id} />
                 <input name="note" placeholder={t("risk.note")} className="rounded-xl border border-black/15 bg-white px-3 py-2 text-sm" />
-              </ActionForm>
+              </DecisionForm>
             </div>
           )}
           <Link href="/risk" className="mt-2 block text-sm underline">

@@ -64,3 +64,45 @@ sooner.
 | Signup abuse | `driver-self-signup` off; customer OTP limits are in `config/otp.php` |
 | A payment provider is misbehaving | `mobile-money-payments` off. There is no cash-on-delivery fallback in this build: ordering continues, but nobody can pay by mobile money until it is back on |
 | Stop everything for maintenance | `php artisan down --secret=<token>`; clients get `503 MAINTENANCE` |
+
+## Domain events are waiting (`outbox:status` fails)
+
+The outbox-relay container's health check runs `php artisan outbox:status`,
+which fails when an event has waited more than 5 minutes or one was set
+aside as dead (audit G-87). Nothing is lost meanwhile: events stay in
+`outbox_messages` until Kafka confirms them.
+
+1. `tl logs outbox-relay` - is it running, and what does it say? "Another
+   relay is publishing" means a second copy is on standby, which is fine.
+2. Is Kafka healthy (`tl ps kafka`)? While it is down the relay's circuit
+   breaker pauses publishing for 30 s at a time without using up attempts.
+3. Dead events: `select event_id, type, attempts, last_error from
+   outbox_messages where status = 'dead'`. Typical causes: a topic that does
+   not exist (`tl up kafka-topics`), a message over the broker's size limit.
+   Fix the cause, then `php artisan outbox:retry` (all) or
+   `php artisan outbox:retry <event_id>`.
+
+## A circuit breaker opened
+
+The log says "Circuit breaker opened" with the service (`sms`, `fcm`,
+`realtime`, `kafka`). Calls to it are refused for 30-60 s, then one is let
+through to test it (config/resilience.php, audit G-96). Queued jobs retry by
+themselves; realtime clients poll meanwhile. Look at the provider's status,
+not at the API. "Circuit breaker closed" says it is answering again.
+
+## Read replica
+
+Reports, dashboards and the admin lists read `DB_READ_HOST` when it is set
+(audit G-81); live screens and every write use the main database. To attach a
+replica on the same server:
+
+1. On the primary: `create role replicator with replication login password
+   '<REPLICATION_PASSWORD>';` and allow it in `pg_hba.conf`
+   (`host replication replicator samenet scram-sha-256`), then reload.
+2. Uncomment `postgres-replica` (and its volume) in deploy/compose.yml, set
+   `REPLICATION_PASSWORD` and `DB_READ_HOST=postgres-replica` in deploy/.env.
+3. `tl up -d postgres-replica`, then redeploy the API containers.
+
+If the replica falls behind or stops, unset `DB_READ_HOST` and redeploy:
+everything reads the main database again.
+

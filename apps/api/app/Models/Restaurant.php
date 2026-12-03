@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Application\Cities\CityDirectory;
 use App\Domain\Restaurants\RestaurantStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -21,12 +23,44 @@ class Restaurant extends Model
 
     protected static function booted(): void
     {
-        static::creating(fn (self $r) => $r->public_id ??= (string) Str::uuid());
+        static::creating(function (self $r): void {
+            $r->public_id ??= (string) Str::uuid();
+            // A restaurant belongs to a city and, unless told otherwise,
+            // prices in that city's currency (audit G-117, G-40).
+            if ($r->city_id === null) {
+                $city = app(CityDirectory::class)->default();
+                $r->city_id = $city->getKey();
+                $r->setAttribute('currency', $r->getAttribute('currency') ?? (string) $city->getAttribute('currency'));
+            }
+        });
     }
 
     protected function casts(): array
     {
-        return ['status' => RestaurantStatus::class, 'setup_submitted_at' => 'datetime'];
+        return [
+            'status' => RestaurantStatus::class,
+            'setup_submitted_at' => 'datetime',
+            'rating_count' => 'integer',
+            'rating_total' => 'integer',
+        ];
+    }
+
+    /** @return BelongsTo<City, $this> */
+    public function city(): BelongsTo
+    {
+        return $this->belongsTo(City::class);
+    }
+
+    /** @return BelongsToMany<Cuisine, $this> */
+    public function cuisines(): BelongsToMany
+    {
+        return $this->belongsToMany(Cuisine::class, 'restaurant_cuisines')->orderBy('position');
+    }
+
+    /** @return BelongsToMany<Tag, $this> */
+    public function tags(): BelongsToMany
+    {
+        return $this->belongsToMany(Tag::class, 'restaurant_tags')->orderBy('position');
     }
 
     public function branches(): HasMany

@@ -2,8 +2,8 @@ import Link from "next/link";
 import { codeLabel } from "@/lib/labels";
 
 import { KycDecision } from "@/components/kyc-decision";
-import { ActionForm } from "@/components/action-form";
-import { reviewDocument } from "@/lib/operations-actions";
+import { DecisionForm } from "@/components/decision-form";
+import { reviewDocument } from "@/lib/decision-actions";
 import { Card, Pill, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
 import { ApiError, ago, api, shortDateTime } from "@/lib/api";
@@ -145,7 +145,7 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
                 {/* A renewal sent by a driver who is already working (G-121). */}
                 {doc.status === "pending" && driver.kyc_status === "approved" && (
                   <div className="flex w-full flex-wrap gap-3">
-                    <ActionForm action={reviewDocument} label={t("documents.approve")} confirm className="flex flex-wrap items-end gap-2">
+                    <DecisionForm action={reviewDocument} label={t("documents.approve")} confirm className="flex flex-wrap items-end gap-2">
                       <input type="hidden" name="driver" value={driver.id} />
                       <input type="hidden" name="document" value={doc.id} />
                       <input type="hidden" name="decision" value="approved" />
@@ -158,13 +158,13 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
                           className="mt-1 block rounded-xl border border-black/15 bg-white px-2 py-1 text-sm"
                         />
                       </label>
-                    </ActionForm>
-                    <ActionForm action={reviewDocument} label={t("documents.reject")} confirm danger className="flex flex-wrap items-end gap-2">
+                    </DecisionForm>
+                    <DecisionForm action={reviewDocument} label={t("documents.reject")} confirm danger className="flex flex-wrap items-end gap-2">
                       <input type="hidden" name="driver" value={driver.id} />
                       <input type="hidden" name="document" value={doc.id} />
                       <input type="hidden" name="decision" value="rejected" />
                       <input name="note" required placeholder={t("documents.rejectReason")} className="rounded-xl border border-black/15 bg-white px-2 py-1 text-sm" />
-                    </ActionForm>
+                    </DecisionForm>
                   </div>
                 )}
                 <a

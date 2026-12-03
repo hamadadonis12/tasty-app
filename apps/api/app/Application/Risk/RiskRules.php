@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace App\Application\Risk;
 
 use App\Application\Audit\AuditLogger;
+use App\Application\Money\ExchangeRates;
 use App\Application\Settings\PlatformSettings;
 use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderStatus;
+use App\Domain\Shared\Currency;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Domain\Shared\Money;
 use App\Jobs\DispatchReadyOrder;
 use App\Models\Customer;
 use App\Models\Driver;
@@ -64,7 +67,7 @@ final class RiskRules
         if ($rule['enabled']
             && $customer->created_at !== null
             && $customer->created_at->gt(now()->subDays((int) $rule['account_age_days']))
-            && $order->total_centimes >= (int) $rule['order_total_centimes']) {
+            && $this->francTotal($order) >= (int) $rule['order_total_centimes']) {
             // Every order starts as cash on delivery; one paid online before
             // dispatch is released automatically (see mayDispatch).
             $this->raise('new_account_cash', 'customer', (string) $customer->id, [
@@ -73,6 +76,7 @@ final class RiskRules
             ], [
                 'account_age_days' => (int) $customer->created_at->diffInDays(now()),
                 'order_total_centimes' => $order->total_centimes,
+                'currency' => (string) ($order->getAttribute('currency') ?? 'CDF'),
                 'threshold_centimes' => (int) $rule['order_total_centimes'],
             ]);
             $raised = true;
@@ -334,5 +338,26 @@ final class RiskRules
 
             return $winner;
         }
+    }
+
+    /**
+     * The order's total in francs, the money the thresholds are set in
+     * (audit G-122). A dollar order is converted at the administrators'
+     * rate; with no rate its total is not compared, rather than its cents
+     * being read as centimes.
+     */
+    private function francTotal(Order $order): int
+    {
+        $currency = (string) ($order->getAttribute('currency') ?? 'CDF');
+
+        if ($currency === Currency::CDF->value) {
+            return (int) $order->total_centimes;
+        }
+
+        $rates = app(ExchangeRates::class);
+
+        return $rates->rateFor(Currency::from($currency), Currency::CDF) === null
+            ? 0
+            : $rates->convert(Money::of((int) $order->total_centimes, $currency), Currency::CDF)->minor;
     }
 }

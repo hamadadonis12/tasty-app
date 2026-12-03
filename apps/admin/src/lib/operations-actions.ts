@@ -6,300 +6,296 @@ import { revalidatePath } from "next/cache";
 
 import { ApiError, api } from "./api";
 import { getT } from "./i18n/server";
+import type { MessageKey } from "./i18n/messages";
 
 /**
- * The console's actions for the operating features: delivery fees and tax
- * (audit G-115), risk flags (G-118), restaurant applications (G-120),
- * expiring driver documents (G-121) and failed deliveries (G-131).
+ * Changes for cities, catalogue, money, disputes, growth and support
+ * (audits G-117, G-111, G-122, G-110, G-123, G-127, G-129).
  *
- * Like the rest of the console, each is a server action that returns a
- * sentence rather than throwing, so a refusal is always shown.
+ * Same contract as actions.ts: server actions, so the token stays on the
+ * server; each returns a message rather than throwing, and a write that could
+ * be repeated by a double click carries a duplicate-protection key.
  */
-export type OpsResult = { ok: boolean; message: string };
+export type OperationResult = { ok: boolean; message: string };
 
-function keyFor(path: string, body: unknown = null): string {
+const text = (form: FormData, name: string): string => String(form.get(name) ?? "").trim();
+const optional = (form: FormData, name: string): string | null => text(form, name) || null;
+const whole = (form: FormData, name: string): number | null => {
+  const raw = text(form, name);
+  if (raw === "") return null;
+  const n = Number(raw);
+  return Number.isFinite(n) ? Math.round(n) : null;
+};
+/** "12.50" typed by a person, as minor units (two decimals for both currencies). */
+const minor = (form: FormData, name: string): number | null => {
+  const raw = text(form, name).replace(/\s/g, "").replace(",", ".");
+  if (raw === "" || !/^-?\d+(\.\d{1,2})?$/.test(raw)) return null;
+  return Math.round(Number(raw) * 100);
+};
+const uuid = (value: string): boolean => /^[0-9a-f-]{36}$/i.test(value);
+
+function keyFor(path: string, body: unknown): string {
   const window = Math.floor(Date.now() / 120_000);
   return createHash("sha256").update(`${path}|${JSON.stringify(body)}|${window}`).digest("hex").slice(0, 64);
 }
 
-async function failure(error: unknown): Promise<OpsResult> {
+async function send(
+  path: string,
+  method: string,
+  body: unknown,
+  success: MessageKey,
+  revalidate: string[],
+  idempotent = false,
+): Promise<OperationResult> {
   const t = await getT();
 
-  if (error instanceof ApiError) {
-    const fields = Object.values(error.fieldErrors).flat();
-    const hint = typeof error.details.hint === "string" ? error.details.hint : null;
-    const missing = Array.isArray(error.details.missing) ? (error.details.missing as string[]).join(", ") : null;
-    const parts = [fields.length > 0 ? fields.join(" ") : error.message, hint, missing];
-
-    return { ok: false, message: parts.filter((part) => part !== null && part !== "").join(" ") };
-  }
-
-  return { ok: false, message: t("ops.failed") };
-}
-
-const text = (form: FormData, name: string): string => String(form.get(name) ?? "").trim();
-
-/** Francs typed by a person, as centimes; empty is "not set". */
-function centimes(form: FormData, name: string): number | null {
-  const raw = text(form, name).replace(/[\s ,]/g, "");
-  if (raw === "") return null;
-  const value = Number(raw);
-  return Number.isFinite(value) && value >= 0 ? Math.round(value * 100) : null;
-}
-
-function whole(form: FormData, name: string): number | null {
-  const raw = text(form, name);
-  if (raw === "") return null;
-  const value = Number(raw);
-  return Number.isInteger(value) && value >= 0 ? value : null;
-}
-
-/**
- * Distance bands typed one per line as "rings: francs", e.g. "3: 1500".
- * Returned as the API wants them, or null when the box is empty.
- */
-export async function parseBands(raw: string): Promise<{ up_to_rings: number; fee_centimes: number }[] | null> {
-  const lines = raw
-    .split(/\n|;/)
-    .map((line) => line.trim())
-    .filter((line) => line !== "");
-
-  if (lines.length === 0) return null;
-
-  return lines.map((line) => {
-    const [rings, francs] = line.split(":").map((part) => Number(part.trim().replace(/[\s ,]/g, "")));
-    if (!Number.isInteger(rings) || rings! < 0 || !Number.isFinite(francs) || francs! < 0) {
-      throw new Error(line);
+  try {
+    await api(path, { method, body, ...(idempotent ? { idempotencyKey: keyFor(path, body) } : {}) });
+  } catch (error) {
+    if (error instanceof ApiError) {
+      const fields = Object.values(error.fieldErrors).flat();
+      return { ok: false, message: fields.length > 0 ? fields.join(" ") : error.message };
     }
-    return { up_to_rings: rings!, fee_centimes: Math.round(francs! * 100) };
-  });
-}
 
-/** Create or change a delivery fee rule (G-115). */
-export async function saveFeeRule(_state: OpsResult | null, form: FormData): Promise<OpsResult> {
-  const t = await getT();
-  const id = text(form, "id");
-
-  let bands: { up_to_rings: number; fee_centimes: number }[] | null;
-  try {
-    bands = await parseBands(text(form, "distance_bands"));
-  } catch (error) {
-    return { ok: false, message: t("pricing.badBand", { line: error instanceof Error ? error.message : "" }) };
+    return { ok: false, message: t("ops.failed") };
   }
 
-  const body: Record<string, unknown> = {
+  for (const path of revalidate) revalidatePath(path);
+
+  return { ok: true, message: t(success) };
+}
+
+async function refuse(key: MessageKey): Promise<OperationResult> {
+  return { ok: false, message: (await getT())(key) };
+}
+
+// --- Cities and rates ---------------------------------------------------------
+
+export async function createCity(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  return send("/admin/cities", "POST", {
+    code: text(form, "code"),
     name: text(form, "name"),
-    base_fee_centimes: centimes(form, "base_fee") ?? 0,
-    per_ring_centimes: centimes(form, "per_ring") ?? 0,
-    max_fee_centimes: centimes(form, "max_fee"),
-    distance_bands: bands,
-    minimum_order_centimes: centimes(form, "minimum_order"),
-    small_order_threshold_centimes: centimes(form, "small_order_threshold"),
-    small_order_fee_centimes: centimes(form, "small_order_fee"),
-    active: form.get("active") === "on",
-  };
-
-  if (id === "") {
-    const zone = text(form, "zone_id");
-    if (zone !== "") body.zone_id = zone;
-  }
-
-  if (body.name === "") return { ok: false, message: t("pricing.needName") };
-
-  try {
-    await api(id === "" ? "/admin/pricing/fee-rules" : `/admin/pricing/fee-rules/${id}`, {
-      method: id === "" ? "POST" : "PATCH",
-      body,
-      ...(id === "" ? { idempotencyKey: keyFor("fee-rules", body) } : {}),
-    });
-  } catch (error) {
-    return await failure(error);
-  }
-
-  revalidatePath("/pricing");
-  return { ok: true, message: t("pricing.saved") };
+    country_code: text(form, "country_code").toUpperCase(),
+    timezone: text(form, "timezone"),
+    currency: text(form, "currency"),
+    support_phone: optional(form, "support_phone"),
+    support_email: optional(form, "support_email"),
+  }, "ops.saved", ["/cities"]);
 }
 
-/** Create or change a tax rate (G-115). The rate is typed as a percentage. */
-export async function saveTaxRate(_state: OpsResult | null, form: FormData): Promise<OpsResult> {
-  const t = await getT();
+export async function updateCity(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const id = text(form, "city");
+  if (!uuid(id)) return refuse("ops.failed");
+
+  return send(`/admin/cities/${id}`, "PATCH", {
+    support_phone: optional(form, "support_phone"),
+    support_email: optional(form, "support_email"),
+    support_whatsapp: optional(form, "support_whatsapp"),
+    active: form.get("active") === "on",
+  }, "ops.saved", ["/cities"]);
+}
+
+export async function addDistrict(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const id = text(form, "city");
+  if (!uuid(id)) return refuse("ops.failed");
+
+  return send(`/admin/cities/${id}/districts`, "POST", { name: text(form, "name") }, "ops.saved", ["/cities"]);
+}
+
+export async function recordRate(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  return send("/admin/exchange-rates", "POST", {
+    base_currency: text(form, "base_currency"),
+    quote_currency: text(form, "quote_currency"),
+    rate: text(form, "rate").replace(",", "."),
+    note: optional(form, "note"),
+  }, "ops.rateSaved", ["/cities"], true);
+}
+
+// --- Catalogue and ratings ----------------------------------------------------
+
+export async function addCatalogueEntry(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const list = text(form, "list");
+  if (list !== "cuisines" && list !== "tags") return refuse("ops.failed");
+
+  return send(`/admin/catalogue/${list}`, "POST", { name_en: text(form, "name_en"), name_fr: text(form, "name_fr") }, "ops.saved", ["/catalogue"]);
+}
+
+export async function toggleCatalogueEntry(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const list = text(form, "list");
   const id = text(form, "id");
-  const percent = Number(text(form, "rate_percent").replace(",", "."));
+  if ((list !== "cuisines" && list !== "tags") || !uuid(id)) return refuse("ops.failed");
 
-  if (!Number.isFinite(percent) || percent < 0 || percent > 100) {
-    return { ok: false, message: t("pricing.badRate") };
-  }
-
-  const body: Record<string, unknown> = {
-    label: text(form, "label") || "VAT",
-    rate_basis_points: Math.round(percent * 100),
-    inclusive: form.get("inclusive") === "on",
-    applies_to_fees: form.get("applies_to_fees") === "on",
-    active: form.get("active") === "on",
-  };
-
-  if (id === "") {
-    body.country_code = text(form, "country_code").toUpperCase();
-    body.city = text(form, "city") || null;
-  }
-
-  try {
-    await api(id === "" ? "/admin/pricing/tax-rates" : `/admin/pricing/tax-rates/${id}`, {
-      method: id === "" ? "POST" : "PATCH",
-      body,
-      ...(id === "" ? { idempotencyKey: keyFor("tax-rates", body) } : {}),
-    });
-  } catch (error) {
-    return await failure(error);
-  }
-
-  revalidatePath("/pricing");
-  return { ok: true, message: t("pricing.saved") };
+  return send(`/admin/catalogue/${list}/${id}`, "PATCH", { active: text(form, "active") === "1" }, "ops.saved", ["/catalogue"]);
 }
 
-/** Clear or confirm a risk flag (G-118). */
-export async function resolveRiskFlag(_state: OpsResult | null, form: FormData): Promise<OpsResult> {
-  const t = await getT();
-  const flag = text(form, "flag");
-  const decision = text(form, "decision");
+export async function moderateRating(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const id = text(form, "rating");
+  if (!uuid(id)) return refuse("ops.failed");
+  const status = text(form, "status");
 
-  try {
-    await api(`/admin/risk/flags/${flag}/resolve`, {
-      method: "POST",
-      body: { decision, note: text(form, "note") || null },
-    });
-  } catch (error) {
-    return await failure(error);
-  }
-
-  revalidatePath("/risk");
-  return { ok: true, message: t("risk.decided") };
+  return send(`/admin/ratings/${id}/moderation`, "POST", {
+    status,
+    moderation_code: status === "hidden" ? text(form, "moderation_code") : null,
+  }, "ops.saved", ["/catalogue"]);
 }
 
-/** Let a held order go to drivers (G-118). */
-export async function releaseHold(_state: OpsResult | null, form: FormData): Promise<OpsResult> {
-  const t = await getT();
-  const order = text(form, "order");
-  const body = { note: text(form, "note") || null };
+// --- Money --------------------------------------------------------------------
 
-  try {
-    await api(`/admin/orders/${order}/release-hold`, {
-      method: "POST",
-      body,
-      idempotencyKey: keyFor(`release/${order}`, body),
-    });
-  } catch (error) {
-    return await failure(error);
-  }
+export async function addCommissionRule(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const id = text(form, "restaurant");
+  const percent = Number(text(form, "percent").replace(",", "."));
+  const fixed = minor(form, "fixed") ?? 0;
+  if (!uuid(id) || !Number.isFinite(percent)) return refuse("ops.checkFields");
 
-  revalidatePath("/risk");
-  revalidatePath(`/orders/${order}`);
-  return { ok: true, message: t("risk.released") };
+  return send(`/admin/restaurants/${id}/commission`, "POST", {
+    percent_bps: Math.round(percent * 100),
+    fixed_minor: fixed,
+    currency: text(form, "currency"),
+    effective_from: text(form, "effective_from"),
+    note: optional(form, "note"),
+  }, "ops.saved", ["/finance"], true);
 }
 
-/** The risk thresholds (G-118). */
-export async function saveRiskSettings(_state: OpsResult | null, form: FormData): Promise<OpsResult> {
-  const t = await getT();
-  const number = (name: string) => whole(form, name) ?? undefined;
-  const francs = (name: string) => centimes(form, name) ?? undefined;
-  const on = (name: string) => form.get(name) === "on";
+export async function generateStatements(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  return send("/admin/statements/generate", "POST", {
+    city_id: text(form, "city"),
+    from: text(form, "from"),
+    to: text(form, "to"),
+  }, "ops.generated", ["/finance"], true);
+}
 
+export async function markStatementPaid(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const id = text(form, "statement");
+  if (!uuid(id)) return refuse("ops.failed");
+  if (text(form, "payment_reference") === "") return refuse("ops.referenceNeeded");
+
+  return send(`/admin/statements/${id}/paid`, "POST", {
+    payment_reference: text(form, "payment_reference"),
+    note: optional(form, "note"),
+  }, "ops.markedPaid", ["/finance", `/finance/${id}`], true);
+}
+
+export async function addAdjustment(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const amount = minor(form, "amount");
+  if (amount === null || amount === 0) return refuse("ops.checkFields");
+
+  return send("/admin/adjustments", "POST", {
+    party_type: text(form, "party_type"),
+    party_id: text(form, "party_id"),
+    amount_minor: amount,
+    currency: text(form, "currency"),
+    reason_code: text(form, "reason_code"),
+    note: text(form, "note"),
+  }, "ops.saved", ["/finance"], true);
+}
+
+export async function runReconciliation(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  return send("/admin/reconciliation", "POST", { city_id: text(form, "city"), date: text(form, "date") }, "ops.generated", ["/finance"]);
+}
+
+// --- Disputes -----------------------------------------------------------------
+
+export async function moveDispute(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const id = text(form, "dispute");
+  if (!uuid(id)) return refuse("ops.failed");
+  const status = text(form, "status");
+  const resolution = optional(form, "resolution_code");
+
+  return send(`/admin/disputes/${id}/status`, "POST", {
+    status,
+    resolution_code: status === "resolved" ? resolution : null,
+    resolution_amount_minor: status === "resolved" && resolution !== "no_action" ? minor(form, "amount") : null,
+    note: optional(form, "note"),
+  }, "ops.saved", ["/disputes", `/disputes/${id}`], true);
+}
+
+export async function commentOnDispute(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const id = text(form, "dispute");
+  if (!uuid(id)) return refuse("ops.failed");
+
+  return send(`/admin/disputes/${id}/comments`, "POST", { note: text(form, "note") }, "ops.saved", [`/disputes/${id}`]);
+}
+
+// --- Growth -------------------------------------------------------------------
+
+export async function createDiscountCode(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const kind = text(form, "kind");
+  const percent = Number(text(form, "percent").replace(",", "."));
+
+  return send("/admin/discount-codes", "POST", {
+    code: text(form, "code"),
+    kind,
+    percent_bps: kind === "percent" && Number.isFinite(percent) ? Math.round(percent * 100) : null,
+    amount_minor: kind === "fixed" ? minor(form, "amount") : null,
+    currency: text(form, "currency"),
+    min_subtotal_minor: minor(form, "min_subtotal") ?? 0,
+    max_discount_minor: minor(form, "max_discount"),
+    starts_at: text(form, "starts_at") || new Date().toISOString(),
+    ends_at: optional(form, "ends_at"),
+    max_uses_total: whole(form, "max_uses_total"),
+    max_uses_per_customer: whole(form, "max_uses_per_customer") ?? 1,
+    first_order_only: form.get("first_order_only") === "on",
+  }, "ops.saved", ["/growth"], true);
+}
+
+export async function toggleDiscountCode(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const id = text(form, "code");
+  if (!uuid(id)) return refuse("ops.failed");
+
+  return send(`/admin/discount-codes/${id}`, "PATCH", { active: text(form, "active") === "1" }, "ops.saved", ["/growth"]);
+}
+
+export async function updateTier(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const id = text(form, "tier");
+  if (!uuid(id)) return refuse("ops.failed");
+
+  return send(`/admin/loyalty-tiers/${id}`, "PATCH", {
+    name_en: text(form, "name_en"),
+    name_fr: text(form, "name_fr"),
+    min_points: whole(form, "min_points"),
+    earn_multiplier_percent: whole(form, "earn_multiplier_percent"),
+  }, "ops.saved", ["/growth"]);
+}
+
+// --- Support ------------------------------------------------------------------
+
+export async function actOnCase(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const id = text(form, "case");
+  if (!uuid(id)) return refuse("ops.failed");
+
+  return send(`/admin/support/cases/${id}/actions`, "POST", {
+    action: text(form, "action"),
+    team: optional(form, "team"),
+    assignee_id: optional(form, "assignee_id"),
+    resolution_code: optional(form, "resolution_code"),
+    note: optional(form, "note"),
+  }, "ops.saved", ["/support", `/support/${id}`]);
+}
+
+export async function saveTargets(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const targets = ["urgent", "high", "normal", "low"].map((priority) => ({
+    priority,
+    response_minutes: whole(form, `${priority}_response`),
+    resolution_minutes: whole(form, `${priority}_resolution`),
+  }));
+  if (targets.some((t) => t.response_minutes === null || t.resolution_minutes === null)) return refuse("ops.checkFields");
+
+  return send("/admin/support/targets", "PUT", { targets }, "ops.saved", ["/support"]);
+}
+
+export async function saveArticle(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const id = text(form, "article");
   const body = {
-    hold_before_dispatch: on("hold_before_dispatch"),
-    failed_handover: { enabled: on("failed_handover.enabled"), count: number("failed_handover.count"), window_hours: number("failed_handover.window_hours") },
-    cancellations: { enabled: on("cancellations.enabled"), count: number("cancellations.count"), window_days: number("cancellations.window_days") },
-    new_account_cash: {
-      enabled: on("new_account_cash.enabled"),
-      account_age_days: number("new_account_cash.account_age_days"),
-      order_total_centimes: francs("new_account_cash.order_total"),
-    },
-    shared_device: { enabled: on("shared_device.enabled"), accounts: number("shared_device.accounts") },
+    slug: text(form, "slug"),
+    category: text(form, "category"),
+    title_en: text(form, "title_en"),
+    title_fr: text(form, "title_fr"),
+    body_en: text(form, "body_en"),
+    body_fr: text(form, "body_fr"),
+    published: form.get("published") === "on",
   };
 
-  try {
-    await api("/admin/risk/settings", { method: "PUT", body });
-  } catch (error) {
-    return await failure(error);
-  }
-
-  revalidatePath("/risk");
-  return { ok: true, message: t("risk.settingsSaved") };
-}
-
-/** Close a failed delivery: the food came back or was thrown away (G-131). */
-export async function resolveFailure(_state: OpsResult | null, form: FormData): Promise<OpsResult> {
-  const t = await getT();
-  const failureId = text(form, "failure");
-  const body = { outcome: text(form, "outcome"), note: text(form, "note") || null };
-
-  try {
-    await api(`/admin/delivery-failures/${failureId}/resolve`, {
-      method: "POST",
-      body,
-      idempotencyKey: keyFor(`failure/${failureId}`, body),
-    });
-  } catch (error) {
-    return await failure(error);
-  }
-
-  revalidatePath("/delivery-failures");
-  return { ok: true, message: t("failures.resolved") };
-}
-
-/** Approve or reject a restaurant's application (G-120). */
-export async function decideApplication(_state: OpsResult | null, form: FormData): Promise<OpsResult> {
-  const t = await getT();
-  const application = text(form, "application");
-  const decision = text(form, "decision");
-  const note = text(form, "note");
-
-  if (decision === "reject" && note.length < 3) {
-    return { ok: false, message: t("applications.needReason") };
-  }
-
-  let invited = true;
-
-  try {
-    const body = decision === "approve" ? { note: note || null } : { reason: note };
-    const result = await api<{ invitation_sent?: boolean }>(`/admin/restaurant-applications/${application}/${decision}`, {
-      method: "POST",
-      body,
-      idempotencyKey: keyFor(`application/${application}/${decision}`, body),
-    });
-    invited = result?.invitation_sent !== false;
-  } catch (error) {
-    return await failure(error);
-  }
-
-  revalidatePath("/applications");
-  revalidatePath("/restaurants");
-
-  if (decision === "reject") return { ok: true, message: t("applications.rejected") };
-  return { ok: true, message: invited ? t("applications.approved") : t("applications.approvedNotEmailed") };
-}
-
-/** Approve or reject one driver document, with its expiry date (G-121). */
-export async function reviewDocument(_state: OpsResult | null, form: FormData): Promise<OpsResult> {
-  const t = await getT();
-  const driver = text(form, "driver");
-  const document = text(form, "document");
-  const body = {
-    decision: text(form, "decision"),
-    expires_on: text(form, "expires_on") || null,
-    note: text(form, "note") || null,
-  };
-
-  try {
-    await api(`/admin/drivers/${driver}/documents/${document}/review`, {
-      method: "POST",
-      body,
-      idempotencyKey: keyFor(`document/${document}`, body),
-    });
-  } catch (error) {
-    return await failure(error);
-  }
-
-  revalidatePath(`/drivers/${driver}`);
-  revalidatePath("/drivers/documents");
-  return { ok: true, message: t("documents.reviewed") };
+  return uuid(id)
+    ? send(`/admin/help-articles/${id}`, "PATCH", body, "ops.saved", ["/support"])
+    : send("/admin/help-articles", "POST", body, "ops.saved", ["/support"]);
 }

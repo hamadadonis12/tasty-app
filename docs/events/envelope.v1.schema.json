@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.tastylife.cd/events/envelope.v1.schema.json",
+  "title": "Domain event envelope, version 1",
+  "description": "What every domain event on the tastylife.* topics shares. The event itself is in data; its own schema (named by the schema field) says what data holds.",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "type": "string",
+      "pattern": "^[a-z_]+\\.[a-z_]+\\.v[0-9]+$",
+      "description": "The schema file this message follows, without .schema.json: \"order.placed.v1\"."
+    },
+    "envelope": {
+      "const": 1,
+      "description": "Version of this envelope."
+    },
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique per event. A repeat delivery carries the same id: use it to ignore duplicates."
+    },
+    "type": {
+      "type": "string",
+      "pattern": "^[a-z_]+\\.[a-z_]+$"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the change was committed (UTC)."
+    },
+    "aggregate": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "order",
+            "delivery",
+            "driver",
+            "payment"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "type",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "request_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 64,
+      "description": "The API request that caused it, when there was one."
+    },
+    "data": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "schema",
+    "envelope",
+    "id",
+    "type",
+    "version",
+    "occurred_at",
+    "aggregate",
+    "request_id",
+    "data"
+  ],
+  "additionalProperties": false
+}

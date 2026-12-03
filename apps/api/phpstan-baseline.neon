@@ -55,12 +55,6 @@ parameters:
 			path: app/Application/Customers/CartValidator.php
 
 		-
-			message: '#^Offset ''quantity'' on array\{item_id\: string, quantity\: int, modifier_ids\?\: array\<int, string\>, notes\?\: string\|null\} on left side of \?\? always exists and is not nullable\.$#'
-			identifier: nullCoalesce.offset
-			count: 1
-			path: app/Application/Customers/CartValidator.php
-
-		-
 			message: '#^Strict comparison using \=\=\= between string and App\\Domain\\Menus\\Availability\:\:Hidden will always evaluate to false\.$#'
 			identifier: identical.alwaysFalse
 			count: 1
@@ -171,7 +165,7 @@ parameters:
 		-
 			message: '#^Cannot access property \$value on string\.$#'
 			identifier: property.nonObject
-			count: 6
+			count: 8
 			path: app/Application/Deliveries/DeliveryStateMachine.php
 
 		-
@@ -421,16 +415,16 @@ parameters:
 			path: app/Application/Drivers/DriverDocuments.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$currency\.$#'
-			identifier: property.notFound
+			message: '#^Cannot access property \$value on string\.$#'
+			identifier: property.nonObject
 			count: 1
-			path: app/Application/Earnings/EarningsLedger.php
+			path: app/Application/Events/DomainEvents.php
 
 		-
-			message: '#^Using nullsafe property access "\?\-\>currency" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			message: '#^Using nullsafe property access "\?\-\>value" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
 			identifier: nullsafe.neverNull
 			count: 1
-			path: app/Application/Earnings/EarningsLedger.php
+			path: app/Application/Events/DomainEvents.php
 
 		-
 			message: '#^Call to function in_array\(\) with arguments string, array\{App\\Domain\\Deliveries\\DeliveryStage\:\:Arrived, App\\Domain\\Deliveries\\DeliveryStage\:\:Handover\} and true will always evaluate to false\.$#'
@@ -513,7 +507,7 @@ parameters:
 		-
 			message: '#^Cannot access property \$value on string\.$#'
 			identifier: property.nonObject
-			count: 2
+			count: 3
 			path: app/Application/Orders/OrderStateMachine.php
 
 		-
@@ -1213,26 +1207,8 @@ parameters:
 			path: app/Http/Api/V1/Customer/HandoverCodeController.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$reference\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Api/V1/Customer/LoyaltyController.php
-
-		-
 			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
 			identifier: method.nonObject
-			count: 1
-			path: app/Http/Api/V1/Customer/LoyaltyController.php
-
-		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\LoyaltyEntry\>\:\:map\(\) contains unresolvable type\.$#'
-			identifier: argument.unresolvableType
-			count: 1
-			path: app/Http/Api/V1/Customer/LoyaltyController.php
-
-		-
-			message: '#^Parameter \#1 \$collection of method Illuminate\\Pagination\\AbstractPaginator\<int,App\\Models\\LoyaltyEntry\>\:\:setCollection\(\) contains unresolvable type\.$#'
-			identifier: argument.unresolvableType
 			count: 1
 			path: app/Http/Api/V1/Customer/LoyaltyController.php
 
@@ -2071,10 +2047,64 @@ parameters:
 			path: app/Http/Api/V1/System/HealthController.php
 
 		-
-			message: '#^Expression on left side of \?\? is not nullable\.$#'
-			identifier: nullCoalesce.expr
+			message: '#^Access to an undefined property FFI\\CData\:\:\$cdata\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Infrastructure/Kafka/Librdkafka.php
+
+		-
+			message: '#^Call to an undefined method FFI\:\:rd_kafka_error_code\(\)\.$#'
+			identifier: method.notFound
 			count: 1
-			path: app/Infrastructure/Push/FcmPushSender.php
+			path: app/Infrastructure/Kafka/Librdkafka.php
+
+		-
+			message: '#^Call to an undefined method FFI\:\:rd_kafka_error_destroy\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Infrastructure/Kafka/Librdkafka.php
+
+		-
+			message: '#^Call to an undefined method FFI\:\:rd_kafka_error_string\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Infrastructure/Kafka/Librdkafka.php
+
+		-
+			message: '#^Call to an undefined method FFI\:\:rd_kafka_header_get_all\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Infrastructure/Kafka/Librdkafka.php
+
+		-
+			message: '#^Call to an undefined method FFI\:\:rd_kafka_message_headers\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Infrastructure/Kafka/Librdkafka.php
+
+		-
+			message: '#^Call to an undefined method FFI\:\:rd_kafka_produceva\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Infrastructure/Kafka/Librdkafka.php
+
+		-
+			message: '#^Constant App\\Infrastructure\\Kafka\\Librdkafka\:\:VTYPE_END is unused\.$#'
+			identifier: classConstant.unused
+			count: 1
+			path: app/Infrastructure/Kafka/Librdkafka.php
+
+		-
+			message: '#^PHPDoc tag @var with type object\{_private\: FFI\\CData\|null\} is not subtype of native type FFI\\CData\.$#'
+			identifier: varTag.nativeType
+			count: 1
+			path: app/Infrastructure/Kafka/Librdkafka.php
+
+		-
+			message: '#^Property object\{vtype\: int, u\: object\}\:\:\$vtype is not writable\.$#'
+			identifier: assign.propertyReadOnly
+			count: 1
+			path: app/Infrastructure/Kafka/Librdkafka.php
 
 		-
 			message: '#^Cannot call method isTerminal\(\) on string\.$#'

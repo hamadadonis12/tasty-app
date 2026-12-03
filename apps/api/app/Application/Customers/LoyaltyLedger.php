@@ -4,12 +4,17 @@ declare(strict_types=1);
 
 namespace App\Application\Customers;
 
+use App\Application\Growth\LoyaltyTiers;
+use App\Application\Money\ExchangeRates;
+use App\Domain\Shared\Currency;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Domain\Shared\Money;
 use App\Models\Customer;
 use App\Models\LoyaltyEntry;
 use App\Models\Order;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -51,11 +56,18 @@ final class LoyaltyLedger
         /*
          * Earned on the food, not on the delivery fee, the small-order fee or
          * tax (audit G-174): points reward what was bought from the
-         * restaurant. Less any discount, and less anything taken off the
-         * order after it was placed.
+         * restaurant, less every discount (points and codes alike).
+         *
+         * Then valued in francs (audit G-122): a dollar order is converted
+         * at the administrators' rate first, rather than its cents being
+         * counted as centimes. A tier raises the earning (audit G-127).
          */
         $food = max(0, (int) $order->subtotal_centimes - (int) $order->discount_centimes);
-        $points = intdiv($food, 100 * 100) * self::POINTS_PER_HUNDRED_CDF;
+        $francs = $this->francValue($food, (string) ($order->currency ?? 'CDF'), $order->delivered_at ?? now());
+        $base = intdiv($francs, 100 * 100) * self::POINTS_PER_HUNDRED_CDF;
+        $customer = Customer::find($order->customer_id);
+        $multiplier = $customer === null ? 100 : app(LoyaltyTiers::class)->tierFor($customer)['earn_multiplier_percent'];
+        $points = intdiv($base * $multiplier, 100);
 
         if ($points <= 0) {
             return null;
@@ -77,7 +89,9 @@ final class LoyaltyLedger
                 'reason' => 'earned',
                 'points' => $points,
                 'order_id' => $order->id,
-                'note' => 'Delivered order '.$order->reference,
+                // No sentence stored: the ledger says why from the reason
+                // and the order, in the reader's language (audit NF-054).
+                'note' => null,
                 'occurred_at' => now(),
             ]));
         } catch (QueryException $e) {
@@ -138,7 +152,7 @@ final class LoyaltyLedger
                 'reason' => 'redeemed',
                 'points' => -$points,
                 'order_id' => $order?->id,
-                'note' => $order === null ? null : 'Redeemed against '.$order->reference,
+                'note' => null,
                 'occurred_at' => now(),
             ]);
         });
@@ -163,7 +177,7 @@ final class LoyaltyLedger
             // $spent is negative, so this returns them.
             'points' => abs($spent),
             'order_id' => $order->id,
-            'note' => $note ?? 'Reversed for '.$order->reference,
+            'note' => $note,
             'occurred_at' => now(),
         ]);
     }
@@ -179,6 +193,53 @@ final class LoyaltyLedger
             'note' => $note,
             'occurred_at' => now(),
         ]);
+    }
+
+    /**
+     * What points are worth in an order's currency (audit G-122). A point
+     * is worth a fixed amount of francs; in dollars it is converted at the
+     * administrators' rate.
+     */
+    public function valueIn(int $points, Currency $currency): int
+    {
+        $francs = $this->centimesFor($points);
+
+        return $currency === Currency::CDF
+            ? $francs
+            : app(ExchangeRates::class)->convert(Money::of($francs, Currency::CDF), $currency)->minor;
+    }
+
+    /** The whole points a discount of this size, in this currency, uses. */
+    public function pointsWorth(int $minor, Currency $currency): int
+    {
+        if ($currency === Currency::CDF) {
+            return $this->pointsFor($minor);
+        }
+
+        $points = $this->pointsFor(
+            app(ExchangeRates::class)->convert(Money::of(max(0, $minor), $currency), Currency::CDF)->minor,
+        );
+
+        // Rounding through the rate must never let the points buy more than
+        // the discount they were asked for.
+        while ($points > 0 && $this->valueIn($points, $currency) > $minor) {
+            $points--;
+        }
+
+        return $points;
+    }
+
+    private function francValue(int $minor, string $currency, \DateTimeInterface $at): int
+    {
+        if ($currency === Currency::CDF->value) {
+            return $minor;
+        }
+
+        $rates = app(ExchangeRates::class);
+        $rate = $rates->rateFor(Currency::from($currency), Currency::CDF, CarbonImmutable::instance($at));
+
+        // No rate entered: nothing is earned rather than a made-up amount.
+        return $rate === null ? 0 : $rates->convert(Money::of($minor, $currency), Currency::CDF, CarbonImmutable::instance($at))->minor;
     }
 
     public function centimesFor(int $points): int

@@ -1,10 +1,10 @@
 import Link from "next/link";
 
-import { ActionForm } from "@/components/action-form";
+import { DecisionForm } from "@/components/decision-form";
 import { Card, Empty, Pill } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
 import { ApiError, apiPage, money, shortDateTime } from "@/lib/api";
-import { resolveFailure } from "@/lib/operations-actions";
+import { resolveFailure } from "@/lib/decision-actions";
 import type { DeliveryFailure } from "@/lib/types";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { codeLabel } from "@/lib/labels";
@@ -88,7 +88,7 @@ export default async function DeliveryFailuresPage({ searchParams }: { searchPar
                 {failure.status === "open" ? (
                   <div className="flex flex-wrap gap-4">
                     {(["returned", "discarded"] as const).map((outcome) => (
-                      <ActionForm
+                      <DecisionForm
                         key={outcome}
                         action={resolveFailure}
                         label={t(`failures.resolve.${outcome}`)}
@@ -98,7 +98,7 @@ export default async function DeliveryFailuresPage({ searchParams }: { searchPar
                         <input type="hidden" name="failure" value={failure.id} />
                         <input type="hidden" name="outcome" value={outcome} />
                         <input name="note" placeholder={t("failures.note")} className="rounded-xl border border-black/15 bg-white px-3 py-2 text-sm" />
-                      </ActionForm>
+                      </DecisionForm>
                     ))}
                   </div>
                 ) : (

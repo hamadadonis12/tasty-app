@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Payments;
 
+use App\Application\Events\DomainEvents;
 use App\Application\Realtime\EventBus;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Orders\OrderStatus;
@@ -38,6 +39,7 @@ final class PaymentService
     public function __construct(
         private readonly PaymentGateway $gateway,
         private readonly EventBus $events,
+        private readonly DomainEvents $domainEvents,
     ) {}
 
     public function start(Order $order, Customer $customer, PaymentMethod $method, string $payerPhone): Payment
@@ -322,5 +324,11 @@ final class PaymentService
             'details' => array_filter($details, fn ($v) => $v !== null) ?: null,
             'created_at' => now(),
         ]);
+
+        // Every status a payment takes, for other systems (audit G-87). Only
+        // real moves: a duplicate callback that changes nothing is not one.
+        if ($from !== $to) {
+            $this->domainEvents->paymentStatusChanged($payment, $from?->value, $to->value);
+        }
     }
 }

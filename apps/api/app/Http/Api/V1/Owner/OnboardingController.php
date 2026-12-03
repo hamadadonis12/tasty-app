@@ -13,6 +13,7 @@ use App\Http\Api\V1\Resources\BranchResource;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
+use App\Models\City;
 use App\Models\Restaurant;
 use App\Models\RestaurantUser;
 use Illuminate\Http\JsonResponse;
@@ -76,12 +77,17 @@ final class OnboardingController extends Controller
 
         $model = $this->ownedRestaurant($request, $restaurant);
 
+        // The city the owner typed, when it is one the platform runs in;
+        // otherwise the restaurant's own city (audit G-117).
+        $city = City::query()->where('active', true)
+            ->whereRaw('lower(name) = ?', [mb_strtolower(trim($validated['city']))])
+            ->first();
+
         $branch = Branch::create([
             'restaurant_id' => $model->id,
             'name' => $validated['name'],
             'address' => $validated['address'],
-            'city' => $validated['city'],
-            'country_code' => 'CD',
+            'city_id' => $city?->getKey() ?? $model->getAttribute('city_id'),
             'lat' => (float) $validated['lat'],
             'lng' => (float) $validated['lng'],
             'timezone' => 'Africa/Kinshasa',

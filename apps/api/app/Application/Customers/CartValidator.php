@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Application\Customers;
 
+use App\Application\Menus\ComboPricer;
+use App\Application\Menus\MenuSchedule;
 use App\Application\Pricing\DeliveryPricing;
 use App\Application\Restaurants\BranchSchedule;
 use App\Domain\Menus\Availability;
 use App\Domain\Providers\H3Index;
+use App\Domain\Shared\Currency;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Models\Branch;
@@ -41,9 +44,10 @@ final class CartValidator
     ) {}
 
     /**
-     * @param  array<int, array{item_id: string, quantity: int, modifier_ids?: array<int, string>, notes?: ?string}>  $lines
+     * @param  array<int, array<string, mixed>>  $lines  each {item_id, quantity, modifier_ids?, notes?} or {combo_id, quantity, notes?}
      * @return array{
      *     branch: Branch,
+     *     currency: string,
      *     lines: array<int, array<string, mixed>>,
      *     subtotal_centimes: int,
      *     delivery_fee_centimes: int,
@@ -114,6 +118,11 @@ final class CartValidator
             ]);
         }
 
+        // Combos are priced as bundles, apart from single dishes (audit G-125).
+        $comboLines = array_values(array_filter($lines, fn (array $l): bool => ! empty($l['combo_id'])));
+        $lines = array_values(array_filter($lines, fn (array $l): bool => empty($l['combo_id'])));
+        $currency = $this->currencyFor($branch);
+
         $priced = [];
         $subtotal = 0;
 
@@ -132,7 +141,7 @@ final class CartValidator
          */
         $items = MenuItem::whereIn('public_id', collect($lines)->pluck('item_id')->filter()->unique()->values())
             ->whereHas('category', fn ($q) => $q->where('restaurant_id', $branch->restaurant_id))
-            ->with('modifierGroups.modifiers')
+            ->with(['modifierGroups.modifiers', 'windows', 'category.windows'])
             ->get()
             ->keyBy('public_id');
 
@@ -165,6 +174,17 @@ final class CartValidator
                     'detail' => $setting->availability === Availability::OutOfStockUntilOpen
                         ? __('Sold out until the restaurant next opens.')
                         : __('This item is not available right now.'),
+                ];
+
+                continue;
+            }
+
+            // Served at set times only, such as breakfast (audit G-125).
+            if (! app(MenuSchedule::class)->isServedNow($item, $branch)) {
+                $changes[] = [
+                    'type' => 'unavailable',
+                    'item' => $item->name,
+                    'detail' => __('This item is not served at this time.'),
                 ];
 
                 continue;
@@ -245,6 +265,28 @@ final class CartValidator
             ];
         }
 
+        foreach ($comboLines as $comboLine) {
+            $result = app(ComboPricer::class)->price($branch, $comboLine);
+
+            if ($result['change'] !== null) {
+                $changes[] = $result['change'];
+            }
+
+            if ($result['line'] !== null) {
+                $priced[] = $result['line'];
+                $subtotal += $result['line']['line_total_centimes'];
+
+                // A combo whose price or contents change also breaks a
+                // locked quote (audit G-119).
+                $fingerprint[] = [
+                    'combo',
+                    $result['line']['combo_id'] ?? null,
+                    $result['line']['unit_price_centimes'],
+                    $result['line']['components'] ?? null,
+                ];
+            }
+        }
+
         if ($priced === []) {
             throw DomainException::of(ErrorCode::ValidationFailed, [
                 'lines' => [__('None of the items in your cart are available.')],
@@ -269,11 +311,19 @@ final class CartValidator
 
         $dropoffCell = $pickup ? null : $this->serviceability->cellFor((float) $lat, (float) $lng);
 
-        // Fees and tax from the rules administrators set (audit G-115). A
-        // pickup has no delivery, so no delivery fee and no small-order fee.
+        /*
+         * Fees and tax from the rules administrators set (audit G-115). A
+         * pickup has no delivery, so no delivery fee and no small-order fee.
+         *
+         * Every amount comes back in this order's currency (audit G-122): a
+         * rule set in francs is converted at the administrators' rate, and
+         * with no rate the cart is refused rather than priced in the wrong
+         * money. Tax is then worked out on amounts that are all the same
+         * money.
+         */
         $fees = $pickup
             ? ['delivery_fee_centimes' => 0, 'small_order_fee_centimes' => 0, 'minimum_order_centimes' => null, 'rule_id' => null]
-            : $this->pricing->fees($branch, $this->ringsTo($branch, (string) $dropoffCell), $subtotal);
+            : $this->pricing->fees($branch, $this->ringsTo($branch, (string) $dropoffCell), $subtotal, $currency);
 
         $deliveryFee = $fees['delivery_fee_centimes'];
         $smallOrderFee = $fees['small_order_fee_centimes'];
@@ -285,7 +335,8 @@ final class CartValidator
                 'type' => 'below_minimum',
                 'item' => __('Order total'),
                 'detail' => __('This restaurant delivers orders of :amount or more.', [
-                    'amount' => number_format(intdiv($fees['minimum_order_centimes'], 100), 0, ',', ' ').' FC',
+                    'amount' => number_format(intdiv($fees['minimum_order_centimes'], 100), 0, ',', ' ')
+                        .' '.($currency === Currency::CDF ? 'FC' : $currency->value),
                 ]),
                 'minimum_order_centimes' => $fees['minimum_order_centimes'],
             ];
@@ -308,6 +359,7 @@ final class CartValidator
 
         return [
             'branch' => $branch,
+            'currency' => $currency->value,
             'lines' => $priced,
             'subtotal_centimes' => $subtotal,
             'delivery_fee_centimes' => $deliveryFee,
@@ -446,6 +498,28 @@ final class CartValidator
         }
 
         return [$resolved, $problems];
+    }
+
+    /**
+     * The currency this branch sells in (audit G-40).
+     *
+     * The menu is priced in the restaurant's currency. A branch set to sell
+     * in another one cannot be quoted: its prices would be read as the wrong
+     * money, so the cart is refused rather than relabelled.
+     */
+    private function currencyFor(Branch $branch): Currency
+    {
+        $menu = (string) ($branch->restaurant->getAttribute('currency') ?? 'CDF');
+        $sells = (string) ($branch->getAttribute('currency') ?? $menu);
+
+        if ($menu !== $sells) {
+            throw DomainException::of(ErrorCode::CurrencyMismatch, [
+                'menu_currency' => $menu,
+                'branch_currency' => $sells,
+            ]);
+        }
+
+        return Currency::from($menu);
     }
 
     /**

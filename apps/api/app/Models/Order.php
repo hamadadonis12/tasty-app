@@ -58,6 +58,7 @@ class Order extends Model
             'delivery_failed_at' => 'datetime',
             'risk_hold_at' => 'datetime',
             'risk_released_at' => 'datetime',
+            'code_discount_centimes' => 'integer',
         ];
     }
 
@@ -127,6 +128,18 @@ class Order extends Model
     public function deliveries(): HasMany
     {
         return $this->hasMany(Delivery::class);
+    }
+
+    /** @return HasOne<OrderRating, $this> */
+    public function rating(): HasOne
+    {
+        return $this->hasOne(OrderRating::class);
+    }
+
+    /** @return HasMany<Dispute, $this> */
+    public function disputes(): HasMany
+    {
+        return $this->hasMany(Dispute::class);
     }
 
     public function payments(): HasMany

@@ -2,58 +2,111 @@
 
 import { useActionState } from "react";
 
-import type { OpsResult } from "@/lib/operations-actions";
-import { ConfirmSubmit } from "@/components/confirm-submit";
-import { ErrorPanel } from "./ui";
 import { useT } from "@/components/i18n-provider";
+import type { OperationResult } from "@/lib/operations-actions";
+
+type Action = (state: OperationResult | null, form: FormData) => Promise<OperationResult>;
 
 /**
- * One small form posting to one server action, showing what came back.
+ * A form posted to one server action, with its answer shown beside it.
  *
- * Used by the pricing, risk, applications, documents and failed-delivery
- * screens: each decision is a form with its own fields and one button.
- * `confirm` arms the button first (audit AP-03) for anything that acts on a
- * customer, a driver or a restaurant.
+ * Every change on the operations pages goes through this, so each one shows
+ * "Saving…" while it runs and says plainly whether it worked - never a silent
+ * failure that leaves the page looking as if the change went through.
  */
 export function ActionForm({
   action,
-  label,
+  submitLabel,
   children,
-  confirm = false,
-  danger = false,
-  className = "space-y-2",
+  tone = "primary",
+  className = "flex flex-wrap items-end gap-2 text-sm",
 }: {
-  action: (state: OpsResult | null, form: FormData) => Promise<OpsResult>;
-  label: string;
+  action: Action;
+  submitLabel: string;
   children?: React.ReactNode;
-  confirm?: boolean;
-  danger?: boolean;
+  tone?: "primary" | "danger" | "quiet";
   className?: string;
 }) {
   const t = useT();
   const [state, submit, pending] = useActionState(action, null);
-  const buttonClass = `rounded-xl px-3 py-2 text-sm font-semibold disabled:opacity-60 ${
-    danger ? "bg-red-700 text-white" : "bg-ink text-white"
-  }`;
+  const button = {
+    primary: "bg-ink text-white",
+    danger: "bg-red-700 text-white",
+    quiet: "border border-black/20 bg-white text-black",
+  }[tone];
 
   return (
     <form action={submit} className={className}>
       {children}
-
-      {confirm ? (
-        <ConfirmSubmit label={label} pendingLabel={t("ops.working")} pending={pending} className={buttonClass} />
-      ) : (
-        <button type="submit" disabled={pending} className={buttonClass}>
-          {pending ? t("ops.working") : label}
-        </button>
-      )}
-
-      {state && !state.ok && <ErrorPanel title={t("ops.notDone")} detail={state.message} />}
-      {state?.ok && (
-        <p role="status" className="text-sm font-medium text-emerald-800">
+      <button type="submit" disabled={pending} className={`rounded-lg px-3 py-1.5 text-xs font-semibold disabled:opacity-60 ${button}`}>
+        {pending ? t("common.saving") : submitLabel}
+      </button>
+      {state && (
+        <p role="status" className={state.ok ? "basis-full text-xs text-emerald-800" : "basis-full text-xs text-red-800"}>
           {state.message}
         </p>
       )}
     </form>
+  );
+}
+
+/** A labelled input, the shape every operations form uses. */
+export function Field({
+  label,
+  name,
+  type = "text",
+  defaultValue,
+  required,
+  placeholder,
+  step,
+  className = "",
+}: {
+  label: string;
+  name: string;
+  type?: string;
+  defaultValue?: string | number;
+  required?: boolean;
+  placeholder?: string;
+  step?: string;
+  className?: string;
+}) {
+  return (
+    <label className={`flex flex-col text-xs ${className}`}>
+      <span className="text-black/65">{label}</span>
+      <input
+        name={name}
+        type={type}
+        defaultValue={defaultValue}
+        required={required}
+        placeholder={placeholder}
+        step={step}
+        className="rounded-lg border border-black/20 px-2 py-1 text-sm"
+      />
+    </label>
+  );
+}
+
+export function Choice({
+  label,
+  name,
+  options,
+  defaultValue,
+}: {
+  label: string;
+  name: string;
+  options: { value: string; label: string }[];
+  defaultValue?: string;
+}) {
+  return (
+    <label className="flex flex-col text-xs">
+      <span className="text-black/65">{label}</span>
+      <select name={name} defaultValue={defaultValue} className="rounded-lg border border-black/20 px-2 py-1 text-sm">
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

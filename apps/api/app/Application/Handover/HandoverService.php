@@ -99,7 +99,7 @@ final class HandoverService
                     action: 'handover.locked',
                     subject: $delivery,
                     actor: $driver->user,
-                    reason: 'Maximum failed handover attempts reached',
+                    reason: 'handover_locked_max_attempts',
                 );
             }
 

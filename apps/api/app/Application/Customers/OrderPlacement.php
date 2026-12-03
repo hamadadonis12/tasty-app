@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace App\Application\Customers;
 
+use App\Application\Events\DomainEvents;
+use App\Application\Growth\DiscountCodes;
+use App\Application\Menus\BranchStock;
 use App\Application\Realtime\EventBus;
 use App\Application\Risk\RiskRules;
 use App\Domain\Orders\OrderStatus;
+use App\Domain\Shared\Currency;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Domain\Shared\Money;
 use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\CustomerAddress;
@@ -51,6 +56,8 @@ final class OrderPlacement
         private readonly EventBus $events,
         private readonly QuoteBook $quotes,
         private readonly RiskRules $risk,
+        private readonly DomainEvents $domainEvents,
+        private readonly BranchStock $stock,
     ) {}
 
     /**
@@ -68,6 +75,7 @@ final class OrderPlacement
         ?int $clientTotalCentimes = null,
         string $fulfilment = CartValidator::DELIVERY,
         ?string $quoteId = null,
+        ?string $discountCode = null,
     ): Order {
         $pickup = $fulfilment === CartValidator::PICKUP;
 
@@ -94,6 +102,7 @@ final class OrderPlacement
             return $this->placeOnce(
                 $customer, $branch, $pickup ? null : $address, $lines, $idempotencyKey, $loyaltyPointsToRedeem,
                 $deliveryInstructions, $clientSubtotalCentimes, $clientTotalCentimes, $pickup ? CartValidator::PICKUP : CartValidator::DELIVERY, $quoteId,
+                $discountCode,
             );
         } catch (DomainException $e) {
             /*
@@ -128,13 +137,14 @@ final class OrderPlacement
         ?int $clientTotalCentimes,
         string $fulfilment,
         ?string $quoteId,
+        ?string $discountCode,
     ): Order {
         $pickup = $fulfilment === CartValidator::PICKUP;
 
         return DB::transaction(function () use (
             $customer, $branch, $address, $lines, $idempotencyKey,
             $loyaltyPointsToRedeem, $deliveryInstructions, $clientSubtotalCentimes, $clientTotalCentimes,
-            $fulfilment, $pickup, $quoteId
+            $fulfilment, $pickup, $quoteId, $discountCode
         ): Order {
             /*
              * The customer row is locked for the rest of the transaction.
@@ -241,6 +251,19 @@ final class OrderPlacement
                     ]);
                 }
 
+                // Priced in other money than the menu is now (audit G-40):
+                // the quote cannot be honoured.
+                if (($quote->pricing['currency'] ?? 'CDF') !== $validated['currency']) {
+                    throw DomainException::of(ErrorCode::MenuChanged, [
+                        'hint' => 'menu_changed',
+                        'changes' => [[
+                            'type' => 'price_changed',
+                            'item' => __('Order total'),
+                            'detail' => __('The restaurant changed a price or an option since you were shown this total.'),
+                        ]],
+                    ]);
+                }
+
                 $validated = array_merge($validated, $quote->pricing);
 
                 if ($clientTotalCentimes !== null && $clientTotalCentimes !== $quote->total_centimes) {
@@ -252,6 +275,17 @@ final class OrderPlacement
             }
 
             $discount = 0;
+            $currency = Currency::from($validated['currency']);
+
+            /*
+             * A discount code first, then points against what is left
+             * (audit G-127). The code's limits are checked again here, under
+             * the customer lock, and its use is written with the order.
+             */
+            $codeQuote = $discountCode === null || trim($discountCode) === ''
+                ? null
+                : app(DiscountCodes::class)->quote($discountCode, $customer, $branch, Money::of($validated['subtotal_centimes'], $currency), lock: true);
+            $codeDiscount = $codeQuote['amount_minor'] ?? 0;
 
             if ($loyaltyPointsToRedeem > 0) {
                 // Checked before the order exists so an unaffordable spend
@@ -267,17 +301,18 @@ final class OrderPlacement
                 }
 
                 $discount = min(
-                    $this->loyalty->centimesFor($loyaltyPointsToRedeem),
-                    $validated['subtotal_centimes'],
+                    $this->loyalty->valueIn($loyaltyPointsToRedeem, $currency),
+                    $validated['subtotal_centimes'] - $codeDiscount,
                 );
 
                 // Only the points the discount actually used are spent. When
                 // the discount is capped at the food total, asking for more
                 // points used to take all of them (audit G-142).
-                $loyaltyPointsToRedeem = $this->loyalty->pointsFor($discount);
-                $discount = $this->loyalty->centimesFor($loyaltyPointsToRedeem);
+                $loyaltyPointsToRedeem = $this->loyalty->pointsWorth($discount, $currency);
+                $discount = $this->loyalty->valueIn($loyaltyPointsToRedeem, $currency);
             }
 
+            $discount += $codeDiscount;
             $total = max(0, $validated['total_centimes'] - $discount);
 
             try {
@@ -288,7 +323,7 @@ final class OrderPlacement
                     'branch_id' => $branch->id,
                     // Fixed with the order: a restaurant that later changes
                     // the currency it prices in cannot relabel this one.
-                    'currency' => $branch->restaurant->currency ?? 'CDF',
+                    'currency' => $currency->value,
                     'customer_id' => $customer->id,
                     'customer_address_id' => $address?->id,
                     'idempotency_key' => $idempotencyKey,
@@ -318,6 +353,8 @@ final class OrderPlacement
                     'tax_label' => $validated['tax']['label'],
                     'loyalty_points_redeemed' => $loyaltyPointsToRedeem,
                     'discount_centimes' => $discount,
+                    'code_discount_centimes' => $codeDiscount,
+                    'discount_code_id' => $codeQuote['code_id'] ?? null,
                     'total_centimes' => $total,
                     'allowed_vehicle_types' => $pickup ? [] : ['moto', 'car'],
                     'placed_at' => now(),
@@ -347,6 +384,8 @@ final class OrderPlacement
                     'quantity' => $line['quantity'],
                     'line_total_centimes' => $line['line_total_centimes'],
                     'notes' => $line['notes'],
+                    'menu_combo_id' => $line['_combo_model_id'] ?? null,
+                    'components' => $line['_components'] ?? null,
                 ]);
 
                 foreach ($line['_modifier_models'] as $modifier) {
@@ -359,7 +398,33 @@ final class OrderPlacement
                 }
             }
 
-            $this->decrementStock($branch, $validated['lines']);
+            // The menu module's stock, through the menu module (audit NF-055).
+            /*
+             * Through the menu module (audit NF-055). A null stock_count means
+             * the branch does not count that item, not that it has none; a
+             * combo takes stock from each counted dish in it (audit G-125).
+             */
+            $units = [];
+            foreach ($validated['lines'] as $line) {
+                foreach ($line['_stock'] ?? [] as $part) {
+                    $units[] = [
+                        'menu_item_id' => (int) $part['menu_item_id'],
+                        'item_id' => (string) ($line['combo_id'] ?? $line['item_id'] ?? ''),
+                        'name' => (string) $line['name'],
+                        'quantity' => (int) $part['quantity'],
+                    ];
+                }
+
+                if (($line['_tracks_stock'] ?? false) === true) {
+                    $units[] = [
+                        'menu_item_id' => (int) $line['_model_id'],
+                        'item_id' => (string) $line['item_id'],
+                        'name' => (string) $line['name'],
+                        'quantity' => (int) $line['quantity'],
+                    ];
+                }
+            }
+            $this->stock->take((int) $branch->id, $units);
 
             /*
              * The order's first history row, written in the same transaction.
@@ -374,11 +439,17 @@ final class OrderPlacement
                 'to_status' => OrderStatus::Placed->value,
                 'actor_type' => 'customer',
                 'actor_id' => $customer->id,
+                // The login behind the customer (audit NF-056).
+                'actor_user_id' => $customer->user_id,
                 'occurred_at' => now(),
             ]);
 
             if ($loyaltyPointsToRedeem > 0) {
                 $this->loyalty->redeem($customer, $loyaltyPointsToRedeem, $order);
+            }
+
+            if ($codeQuote !== null && $codeDiscount > 0) {
+                app(DiscountCodes::class)->redeem($codeQuote['code_id'], $customer, $order, $codeDiscount);
             }
 
             /*
@@ -401,84 +472,11 @@ final class OrderPlacement
 
             $this->events->orderChanged($order, null, OrderStatus::Placed->value);
 
+            // For other systems, in the same transaction (audit G-87).
+            $this->domainEvents->orderPlaced($order);
+
             return $order->load(['items.modifiers', 'branch.restaurant', 'address']);
         });
-    }
-
-    /**
-     * Take the ordered quantities out of branch stock.
-     *
-     * One conditional statement per line: the row is only decremented if it
-     * still holds enough, so the check and the write cannot come apart. Two
-     * customers racing for the last portion produce one success and one
-     * refusal, and the refusal rolls back the order with it - never a
-     * half-placed order for stock that was not there.
-     *
-     * @param  array<int, array<string, mixed>>  $lines
-     */
-    private function decrementStock(Branch $branch, array $lines): void
-    {
-        $short = [];
-
-        foreach ($lines as $line) {
-            if ($line['_tracks_stock'] !== true) {
-                // A null stock_count means the branch does not count this
-                // item, not that it has none.
-                continue;
-            }
-
-            $quantity = (int) $line['quantity'];
-
-            $updated = DB::table('branch_menu_items')
-                ->where('branch_id', $branch->id)
-                ->where('menu_item_id', $line['_model_id'])
-                ->where('stock_count', '>=', $quantity)
-                ->update([
-                    'stock_count' => DB::raw('stock_count - '.$quantity),
-                    'updated_at' => now(),
-                ]);
-
-            /*
-             * The one stock change a guest's menu shows: the last one sold.
-             *
-             * A query-builder update fires no model event, so the cached menu
-             * would keep offering it for up to five minutes. Order placement
-             * would still refuse the order, but the customer should not be
-             * shown something that is gone. Only a sell-out invalidates -
-             * bumping on every sale would empty every cached menu on every
-             * order during a rush.
-             */
-            if ($updated > 0) {
-                $soldOut = DB::table('branch_menu_items')
-                    ->where('branch_id', $branch->id)
-                    ->where('menu_item_id', $line['_model_id'])
-                    ->where('stock_count', '<=', 0)
-                    ->exists();
-
-                if ($soldOut) {
-                    DB::afterCommit(fn () => app(CatalogueCache::class)->bump());
-                }
-            }
-
-            if ($updated === 0) {
-                $short[] = [
-                    'item_id' => $line['item_id'],
-                    'name' => $line['name'],
-                    'requested' => $quantity,
-                    'available' => (int) (DB::table('branch_menu_items')
-                        ->where('branch_id', $branch->id)
-                        ->where('menu_item_id', $line['_model_id'])
-                        ->value('stock_count') ?? 0),
-                ];
-            }
-        }
-
-        if ($short !== []) {
-            throw DomainException::of(ErrorCode::ItemUnavailable, [
-                'hint' => 'stock_changed',
-                'items' => $short,
-            ], __('Someone else took the last of something in your order.'));
-        }
     }
 
     /**

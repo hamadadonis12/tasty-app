@@ -309,7 +309,11 @@ final class OpenApiDocumentTest extends TestCase
         $this->assertArrayHasKey('loyalty_points', $schema['properties']);
 
         $line = $schema['properties']['lines']['items'];
-        $this->assertSame(['item_id', 'quantity'], $line['required']);
+        // A line is a dish or a combo (audit G-125), so the dish id is
+        // required only when no combo is named.
+        $this->assertSame(['quantity'], $line['required']);
+        $this->assertArrayHasKey('item_id', $line['properties']);
+        $this->assertArrayHasKey('combo_id', $line['properties']);
         $this->assertArrayHasKey('modifier_ids', $line['properties']);
 
         // Nothing about money is accepted as input beyond the advisory

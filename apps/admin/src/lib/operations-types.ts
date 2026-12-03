@@ -1,0 +1,245 @@
+/**
+ * Shapes for cities, catalogue, money, disputes, growth and support
+ * (audits G-117, G-111, G-122, G-110, G-123, G-127, G-129).
+ *
+ * The API's OpenAPI document describes most of these answers only as "an
+ * object" (they are built by presenter classes), so they are written out here
+ * from the presenters in apps/api/app/Http/Api/V1/Resources.
+ */
+
+export type MoneyMinor = number;
+
+export type City = {
+  id: string;
+  code: string;
+  name: string;
+  country_code: string;
+  timezone: string;
+  currency: string;
+  support: { phone: string | null; email: string | null; whatsapp: string | null };
+  active: boolean;
+  is_default: boolean;
+  districts: { id: string; code: string; name: string; active: boolean }[];
+  zones: { id: string; name: string; active: boolean }[];
+  restaurants: number;
+  drivers: number;
+};
+
+export type ExchangeRates = {
+  currencies: string[];
+  current: { base_currency: string; quote_currency: string; rate: string | null }[];
+  history: {
+    id: string;
+    base_currency: string;
+    quote_currency: string;
+    rate: string;
+    effective_at: string;
+    entered_by: string | null;
+    note: string | null;
+  }[];
+};
+
+export type CatalogueEntry = {
+  id: string;
+  code: string;
+  name_en: string;
+  name_fr: string;
+  active: boolean;
+  position: number;
+  restaurants: number;
+};
+
+export type Rating = {
+  id: string;
+  order_reference: string | null;
+  restaurant: string | null;
+  driver: string | null;
+  restaurant_score: number;
+  driver_score: number | null;
+  comment: string | null;
+  status: "published" | "hidden";
+  moderation_code: string | null;
+  moderated_by: string | null;
+  created_at: string;
+};
+
+export type Statement = {
+  id: string;
+  number: string;
+  party_type: "restaurant" | "driver";
+  party_id: string | null;
+  party_name: string | null;
+  currency: string;
+  period_start: string;
+  period_end: string;
+  line_count: number;
+  gross_minor: MoneyMinor;
+  commission_minor: MoneyMinor;
+  adjustments_minor: MoneyMinor;
+  net_minor: MoneyMinor;
+  status: "issued" | "paid";
+  paid_at: string | null;
+  payment_reference: string | null;
+  created_at: string;
+  lines?: {
+    kind: "order" | "delivery" | "adjustment";
+    reference: string;
+    occurred_at: string;
+    gross_minor: MoneyMinor;
+    commission_minor: MoneyMinor;
+    adjustment_minor: MoneyMinor;
+    net_minor: MoneyMinor;
+  }[];
+};
+
+export type Adjustment = {
+  id: string;
+  party_type: "restaurant" | "driver";
+  party_name: string | null;
+  amount_minor: MoneyMinor;
+  currency: string;
+  reason_code: string;
+  note: string | null;
+  statement_number: string | null;
+  created_by: string | null;
+  created_at: string;
+};
+
+export type ReconciliationReport = {
+  id: string;
+  city: string | null;
+  business_date: string;
+  totals: Record<
+    string,
+    {
+      orders_delivered: number;
+      delivered_total_minor: MoneyMinor;
+      payments_recorded_minor: MoneyMinor;
+      cash_collected_minor: MoneyMinor;
+      settled_gross_minor: MoneyMinor;
+    }
+  >;
+  orders_checked: number;
+  mismatch_count: number;
+  generated_at: string;
+  mismatches?: {
+    code: string;
+    order_id: string | null;
+    order_reference: string | null;
+    restaurant: string | null;
+    currency: string;
+    expected_minor: MoneyMinor | null;
+    actual_minor: MoneyMinor | null;
+  }[];
+};
+
+export type Dispute = {
+  id: string;
+  order_id: string | null;
+  order_reference: string | null;
+  restaurant: string | null;
+  opened_by_party: "customer" | "restaurant";
+  reason_code: string;
+  reason: string | null;
+  description: string | null;
+  status: "open" | "investigating" | "resolved" | "rejected";
+  assigned_to: string | null;
+  resolution_code: string | null;
+  resolution_amount_minor: MoneyMinor | null;
+  currency: string;
+  order_total_minor: MoneyMinor | null;
+  created_at: string;
+  resolved_at: string | null;
+  events?: {
+    action: string;
+    from_status: string | null;
+    to_status: string | null;
+    actor_party: string;
+    actor: string | null;
+    note: string | null;
+    occurred_at: string;
+  }[];
+};
+
+export type DiscountCode = {
+  id: string;
+  code: string;
+  kind: "percent" | "fixed";
+  percent_bps: number;
+  amount_minor: MoneyMinor;
+  currency: string;
+  min_subtotal_minor: MoneyMinor;
+  max_discount_minor: MoneyMinor | null;
+  starts_at: string;
+  ends_at: string | null;
+  max_uses_total: number | null;
+  max_uses_per_customer: number;
+  uses_count: number;
+  first_order_only: boolean;
+  restaurant: string | null;
+  city: string | null;
+  active: boolean;
+};
+
+export type LoyaltyTier = {
+  id: string;
+  code: string;
+  name_en: string;
+  name_fr: string;
+  min_points: number;
+  earn_multiplier_percent: number;
+};
+
+export type ReferralRow = {
+  id: string;
+  referrer: string | null;
+  referee: string | null;
+  status: "pending" | "rewarded" | "void";
+  void_code: string | null;
+  order_reference: string | null;
+  reward_points: number;
+  created_at: string;
+};
+
+export type SupportCase = {
+  id: string;
+  reference: string;
+  source: string;
+  topic_code: string;
+  message: string | null;
+  priority: "urgent" | "high" | "normal" | "low";
+  status: "open" | "acknowledged" | "resolved";
+  team: string | null;
+  team_code: string | null;
+  assignee: string | null;
+  requester: string | null;
+  order_id: string | null;
+  order_reference: string | null;
+  opened_at: string;
+  respond_by: string;
+  resolve_by: string;
+  first_response_at: string | null;
+  resolved_at: string | null;
+  response_breached: boolean;
+  resolution_breached: boolean;
+  resolution_code: string | null;
+  events?: { action: string; actor: string | null; note: string | null; occurred_at: string }[];
+};
+
+export type SupportSetup = {
+  teams: { id: string; code: string; name: string; active: boolean; members: { id: string; name: string }[] }[];
+  targets: { priority: string; response_minutes: number; resolution_minutes: number }[];
+};
+
+export type HelpArticle = {
+  id: string;
+  slug: string;
+  category: string;
+  title_en: string;
+  title_fr: string;
+  body_en: string;
+  body_fr: string;
+  published: boolean;
+  position: number;
+  updated_at: string | null;
+};

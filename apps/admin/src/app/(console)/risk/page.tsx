@@ -1,10 +1,10 @@
 import Link from "next/link";
 
-import { ActionForm } from "@/components/action-form";
+import { DecisionForm } from "@/components/decision-form";
 import { Card, Empty, Pill, Stat, StatRow } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
 import { ApiError, api, apiPage, money, shortDateTime } from "@/lib/api";
-import { releaseHold, resolveRiskFlag, saveRiskSettings } from "@/lib/operations-actions";
+import { releaseHold, resolveRiskFlag, saveRiskSettings } from "@/lib/decision-actions";
 import type { RiskFlag, RiskSettings } from "@/lib/types";
 import { getLocale, getT } from "@/lib/i18n/server";
 
@@ -93,7 +93,7 @@ export default async function RiskPage({ searchParams }: { searchParams: Promise
                 {flag.status === "open" && (
                   <div className="flex flex-wrap gap-4">
                     {(["cleared", "confirmed"] as const).map((decision) => (
-                      <ActionForm
+                      <DecisionForm
                         key={decision}
                         action={resolveRiskFlag}
                         label={t(`risk.decide.${decision}`)}
@@ -104,12 +104,12 @@ export default async function RiskPage({ searchParams }: { searchParams: Promise
                         <input type="hidden" name="flag" value={flag.id} />
                         <input type="hidden" name="decision" value={decision} />
                         <input name="note" placeholder={t("risk.note")} className="rounded-xl border border-black/15 bg-white px-3 py-2 text-sm" />
-                      </ActionForm>
+                      </DecisionForm>
                     ))}
                     {flag.order?.on_risk_hold && (
-                      <ActionForm action={releaseHold} label={t("risk.release")} confirm className="flex flex-wrap items-end gap-2">
+                      <DecisionForm action={releaseHold} label={t("risk.release")} confirm className="flex flex-wrap items-end gap-2">
                         <input type="hidden" name="order" value={flag.order.id} />
-                      </ActionForm>
+                      </DecisionForm>
                     )}
                   </div>
                 )}
@@ -120,7 +120,7 @@ export default async function RiskPage({ searchParams }: { searchParams: Promise
       </Card>
 
       <Card title={t("risk.settings")}>
-        <ActionForm action={saveRiskSettings} label={t("risk.saveSettings")} confirm className="space-y-4">
+        <DecisionForm action={saveRiskSettings} label={t("risk.saveSettings")} confirm className="space-y-4">
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" name="hold_before_dispatch" defaultChecked={settings.hold_before_dispatch} />
             {t("risk.holdLabel")}
@@ -185,7 +185,7 @@ export default async function RiskPage({ searchParams }: { searchParams: Promise
               <input name="shared_device.accounts" defaultValue={settings.shared_device.accounts} className={box} />
             </label>
           </fieldset>
-        </ActionForm>
+        </DecisionForm>
       </Card>
     </>
   );
