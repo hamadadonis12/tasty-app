@@ -22,7 +22,7 @@
     "@happy-dom/global-registrator": "20.0.11",
     "@tailwindcss/postcss": "^4",
     "@tastylife/types": "workspace:*",
-    "@types/node": "^24",
+    "@types/node": "^26",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
