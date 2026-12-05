@@ -2,6 +2,19 @@
 
 Newest first. See [versioning.md](versioning.md) for what needs notice.
 
+## 2026-12-05
+
+Added (no client changes needed):
+
+- `POST /customer/auth/refresh` — swaps the customer's token for a new one
+  that lasts thirty days from now, returning `{token, expires_at}`. The old
+  token keeps working for five minutes, so a reply lost on a bad connection
+  does not sign anyone out. The customer app calls it every few days, so a
+  customer who uses the app is no longer signed out thirty days after
+  signing in.
+
+Nothing changed or removed.
+
 ## 2026-11-10
 
 Added (no client changes needed):
