@@ -8623,7 +8623,8 @@
                                                                                 "paid",
                                                                                 "awaiting_payment",
                                                                                 "cash_on_delivery",
-                                                                                "refund_required"
+                                                                                "refund_required",
+                                                                                "refunded"
                                                                             ]
                                                                         }
                                                                     },
@@ -30184,6 +30185,14 @@
                                         ],
                                         "maxLength": 32
                                     },
+                                    "loyalty_points": {
+                                        "type": [
+                                            "integer",
+                                            "null"
+                                        ],
+                                        "minimum": 0,
+                                        "maximum": 1000000
+                                    },
                                     "lines": {
                                         "type": "array",
                                         "items": {
@@ -30363,6 +30372,54 @@
                                                                         }
                                                                     ]
                                                                 },
+                                                                "loyalty": {
+                                                                    "type": [
+                                                                        "object",
+                                                                        "null"
+                                                                    ],
+                                                                    "properties": {
+                                                                        "balance": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "value_centimes": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "requested_points": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "points_applied": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "discount_centimes": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "valid": {
+                                                                            "type": "boolean"
+                                                                        },
+                                                                        "reason": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "message": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "balance",
+                                                                        "value_centimes",
+                                                                        "requested_points",
+                                                                        "points_applied",
+                                                                        "discount_centimes",
+                                                                        "valid",
+                                                                        "reason",
+                                                                        "message"
+                                                                    ]
+                                                                },
                                                                 "lines": {
                                                                     "type": "array",
                                                                     "items": {}
@@ -30443,6 +30500,10 @@
                                                                 "total_centimes": {
                                                                     "type": "integer"
                                                                 },
+                                                                "payable_total_centimes": {
+                                                                    "type": "integer",
+                                                                    "description": "What the customer pays after a valid code and the points\napplied above. Placing the order with these same choices\ncharges exactly this (tracker RM-22); send it back as\nclient_payable_centimes."
+                                                                },
                                                                 "fulfilment": {
                                                                     "type": "string",
                                                                     "enum": [
@@ -30467,6 +30528,26 @@
                                                                                     "detail": {
                                                                                         "type": "string",
                                                                                         "const": "Cette succursale est ferm\u00e9e en ce moment."
+                                                                                    }
+                                                                                },
+                                                                                "required": [
+                                                                                    "type",
+                                                                                    "item",
+                                                                                    "detail"
+                                                                                ]
+                                                                            },
+                                                                            {
+                                                                                "type": "object",
+                                                                                "properties": {
+                                                                                    "type": {
+                                                                                        "type": "string",
+                                                                                        "const": "currency_not_accepted"
+                                                                                    },
+                                                                                    "item": {
+                                                                                        "type": "string"
+                                                                                    },
+                                                                                    "detail": {
+                                                                                        "type": "string"
                                                                                     }
                                                                                 },
                                                                                 "required": [
@@ -30676,6 +30757,7 @@
                                                                 "branch_id",
                                                                 "currency",
                                                                 "discount",
+                                                                "loyalty",
                                                                 "lines",
                                                                 "subtotal_centimes",
                                                                 "delivery_fee_centimes",
@@ -30684,6 +30766,7 @@
                                                                 "minimum_order_centimes",
                                                                 "tax",
                                                                 "total_centimes",
+                                                                "payable_total_centimes",
                                                                 "fulfilment",
                                                                 "changes",
                                                                 "orderable",
@@ -30835,12 +30918,29 @@
                                         "type": "integer",
                                         "minimum": 0
                                     },
+                                    "client_payable_centimes": {
+                                        "type": [
+                                            "integer",
+                                            "null"
+                                        ],
+                                        "minimum": 0
+                                    },
                                     "discount_code": {
                                         "type": [
                                             "string",
                                             "null"
                                         ],
                                         "maxLength": 32
+                                    },
+                                    "payment_method": {
+                                        "anyOf": [
+                                            {
+                                                "$ref": "#/components/schemas/OrderPaymentMethod"
+                                            },
+                                            {
+                                                "type": "null"
+                                            }
+                                        ]
                                     },
                                     "lines": {
                                         "type": "array",
@@ -32347,7 +32447,18 @@
                                                                         "paid",
                                                                         "awaiting_payment",
                                                                         "cash_on_delivery",
-                                                                        "refund_required"
+                                                                        "refund_required",
+                                                                        "refunded"
+                                                                    ]
+                                                                },
+                                                                "payment_method": {
+                                                                    "type": "string",
+                                                                    "description": "Cash to the driver, or a mobile-money network paid up front (CA-14).",
+                                                                    "enum": [
+                                                                        "cash",
+                                                                        "mpesa",
+                                                                        "orange_money",
+                                                                        "airtel_money"
                                                                     ]
                                                                 },
                                                                 "currency": {
@@ -32515,6 +32626,7 @@
                                                                 "delivered_at",
                                                                 "total_centimes",
                                                                 "payment_state",
+                                                                "payment_method",
                                                                 "currency",
                                                                 "item_count",
                                                                 "customer_name",
@@ -32726,7 +32838,18 @@
                                                                         "paid",
                                                                         "awaiting_payment",
                                                                         "cash_on_delivery",
-                                                                        "refund_required"
+                                                                        "refund_required",
+                                                                        "refunded"
+                                                                    ]
+                                                                },
+                                                                "payment_method": {
+                                                                    "type": "string",
+                                                                    "description": "Cash to the driver, or a mobile-money network paid up front (CA-14).",
+                                                                    "enum": [
+                                                                        "cash",
+                                                                        "mpesa",
+                                                                        "orange_money",
+                                                                        "airtel_money"
                                                                     ]
                                                                 },
                                                                 "currency": {
@@ -32894,6 +33017,7 @@
                                                                 "delivered_at",
                                                                 "total_centimes",
                                                                 "payment_state",
+                                                                "payment_method",
                                                                 "currency",
                                                                 "item_count",
                                                                 "customer_name",
@@ -33105,7 +33229,18 @@
                                                                         "paid",
                                                                         "awaiting_payment",
                                                                         "cash_on_delivery",
-                                                                        "refund_required"
+                                                                        "refund_required",
+                                                                        "refunded"
+                                                                    ]
+                                                                },
+                                                                "payment_method": {
+                                                                    "type": "string",
+                                                                    "description": "Cash to the driver, or a mobile-money network paid up front (CA-14).",
+                                                                    "enum": [
+                                                                        "cash",
+                                                                        "mpesa",
+                                                                        "orange_money",
+                                                                        "airtel_money"
                                                                     ]
                                                                 },
                                                                 "currency": {
@@ -33273,6 +33408,7 @@
                                                                 "delivered_at",
                                                                 "total_centimes",
                                                                 "payment_state",
+                                                                "payment_method",
                                                                 "currency",
                                                                 "item_count",
                                                                 "customer_name",
@@ -33631,7 +33767,30 @@
                                                                         "paid",
                                                                         "awaiting_payment",
                                                                         "cash_on_delivery",
-                                                                        "refund_required"
+                                                                        "refund_required",
+                                                                        "refunded"
+                                                                    ]
+                                                                },
+                                                                "payment_method": {
+                                                                    "type": "string",
+                                                                    "description": "Chosen at checkout (CA-14); a mobile-money order waits for its\npayment until payment_due_at (RM-21).",
+                                                                    "enum": [
+                                                                        "cash",
+                                                                        "mpesa",
+                                                                        "orange_money",
+                                                                        "airtel_money"
+                                                                    ]
+                                                                },
+                                                                "payment_due_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "paid_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
                                                                     ]
                                                                 },
                                                                 "subtotal_centimes": {},
@@ -33826,7 +33985,8 @@
                                                                                             "paid",
                                                                                             "awaiting_payment",
                                                                                             "cash_on_delivery",
-                                                                                            "refund_required"
+                                                                                            "refund_required",
+                                                                                            "refunded"
                                                                                         ]
                                                                                     }
                                                                                 },
@@ -34061,6 +34221,9 @@
                                                                 "customer",
                                                                 "delivery_area",
                                                                 "payment_state",
+                                                                "payment_method",
+                                                                "payment_due_at",
+                                                                "paid_at",
                                                                 "subtotal_centimes",
                                                                 "delivery_fee_centimes",
                                                                 "small_order_fee_centimes",
@@ -34429,6 +34592,115 @@
                 ]
             }
         },
+        "/customer/payment-options": {
+            "get": {
+                "operationId": "customer.payment-options",
+                "summary": "The ways to pay at checkout, and whether payments are simulated\n(tracker CA-14). Open to guests, like cart pricing: the checkout\nscreen is shown before anyone signs in",
+                "tags": [
+                    "Payment"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "methods": {
+                                                                    "type": "array",
+                                                                    "items": {}
+                                                                },
+                                                                "default_method": {
+                                                                    "type": "string",
+                                                                    "const": "cash"
+                                                                },
+                                                                "simulated": {
+                                                                    "type": "boolean",
+                                                                    "description": "True only where the gateway moves no money (local and testing)."
+                                                                },
+                                                                "payment_timeout_minutes": {
+                                                                    "type": "integer"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "methods",
+                                                                "default_method",
+                                                                "simulated",
+                                                                "payment_timeout_minutes"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {}
+                ]
+            }
+        },
         "/customer/orders/{order}/payments": {
             "post": {
                 "operationId": "customer.orders.payments.store",
@@ -34462,7 +34734,15 @@
                                 "type": "object",
                                 "properties": {
                                     "method": {
-                                        "$ref": "#/components/schemas/PaymentMethod"
+                                        "anyOf": [
+                                            {
+                                                "description": "Optional for an order paid by mobile money: the network chosen\nat checkout is used (tracker CA-14).",
+                                                "$ref": "#/components/schemas/PaymentMethod"
+                                            },
+                                            {
+                                                "type": "null"
+                                            }
+                                        ]
                                     },
                                     "phone": {
                                         "type": "string",
@@ -34470,7 +34750,6 @@
                                     }
                                 },
                                 "required": [
-                                    "method",
                                     "phone"
                                 ]
                             }
@@ -34541,6 +34820,13 @@
                                                                         "null"
                                                                     ]
                                                                 },
+                                                                "refunded_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "Given back after the order was cancelled (tracker RM-21)."
+                                                                },
                                                                 "simulated": {
                                                                     "type": "boolean",
                                                                     "description": "Said plainly, so no screen can show a simulated payment as a\nreal charge."
@@ -34556,6 +34842,7 @@
                                                                 "currency",
                                                                 "failure_reason",
                                                                 "succeeded_at",
+                                                                "refunded_at",
                                                                 "simulated"
                                                             ]
                                                         }
@@ -34693,6 +34980,13 @@
                                                                         "null"
                                                                     ]
                                                                 },
+                                                                "refunded_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "Given back after the order was cancelled (tracker RM-21)."
+                                                                },
                                                                 "simulated": {
                                                                     "type": "boolean",
                                                                     "description": "Said plainly, so no screen can show a simulated payment as a\nreal charge."
@@ -34708,6 +35002,7 @@
                                                                 "currency",
                                                                 "failure_reason",
                                                                 "succeeded_at",
+                                                                "refunded_at",
                                                                 "simulated"
                                                             ]
                                                         }
@@ -42137,6 +42432,23 @@
                             "integer",
                             "null"
                         ]
+                    },
+                    "payment_method": {
+                        "$ref": "#/components/schemas/OrderPaymentMethod"
+                    },
+                    "payment_due_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "paid_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
                     }
                 },
                 "required": [
@@ -42183,9 +42495,23 @@
                     "code_discount_centimes",
                     "risk_hold_at",
                     "risk_released_at",
-                    "risk_released_by"
+                    "risk_released_by",
+                    "payment_method",
+                    "payment_due_at",
+                    "paid_at"
                 ],
                 "title": "Order"
+            },
+            "OrderPaymentMethod": {
+                "type": "string",
+                "description": "How the customer chose to pay at checkout (tracker CA-14). Cash is handed to the driver, or at the counter for a pickup, and needs nothing before the kitchen starts. A mobile-money network is paid up front: the order waits for its payment, and the restaurant does not see it until the provider has confirmed the money moved (tracker RM-21).\n",
+                "enum": [
+                    "cash",
+                    "mpesa",
+                    "orange_money",
+                    "airtel_money"
+                ],
+                "title": "OrderPaymentMethod"
             },
             "OrderStatus": {
                 "type": "string",
