@@ -14141,12 +14141,47 @@
                                                                 "since": {
                                                                     "type": "string"
                                                                 },
+                                                                "currency": {
+                                                                    "type": "string",
+                                                                    "description": "The currency of total_centimes: francs when the period has any.\nA period with dollars too has a line for each in totals."
+                                                                },
                                                                 "total_centimes": {
                                                                     "type": "integer"
                                                                 },
                                                                 "delivery_count": {
                                                                     "type": "integer",
                                                                     "minimum": 0
+                                                                },
+                                                                "totals": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "currency": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "earned_centimes": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "adjustments_centimes": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "total_centimes": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "delivery_count": {
+                                                                                "type": "integer",
+                                                                                "minimum": 0
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "currency",
+                                                                            "earned_centimes",
+                                                                            "adjustments_centimes",
+                                                                            "total_centimes",
+                                                                            "delivery_count"
+                                                                        ]
+                                                                    }
                                                                 },
                                                                 "entries": {
                                                                     "type": "array",
@@ -14156,14 +14191,27 @@
                                                                             "id": {
                                                                                 "type": "string"
                                                                             },
+                                                                            "delivery_id": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "reference": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "restaurant": {
+                                                                                "type": "string"
+                                                                            },
                                                                             "amount_centimes": {
                                                                                 "type": "integer"
+                                                                            },
+                                                                            "currency": {
+                                                                                "type": "string"
                                                                             },
                                                                             "breakdown": {
                                                                                 "type": [
                                                                                     "array",
                                                                                     "null"
                                                                                 ],
+                                                                                "description": "The fee the delivery paid, as dispatch priced it. There are\nno tips: customers cannot add one.",
                                                                                 "items": {}
                                                                             },
                                                                             "earned_at": {
@@ -14172,9 +14220,58 @@
                                                                         },
                                                                         "required": [
                                                                             "id",
+                                                                            "delivery_id",
+                                                                            "reference",
+                                                                            "restaurant",
                                                                             "amount_centimes",
+                                                                            "currency",
                                                                             "breakdown",
                                                                             "earned_at"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "adjustments": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "id": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "amount_centimes": {
+                                                                                "type": "integer",
+                                                                                "description": "Positive is owed to the driver, negative is taken back."
+                                                                            },
+                                                                            "currency": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "reason": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "reason_label": {
+                                                                                "type": "string",
+                                                                                "enum": [
+                                                                                    "Prime",
+                                                                                    "P\u00e9nalit\u00e9",
+                                                                                    "Correction",
+                                                                                    "\u00c9quipement",
+                                                                                    "Ajustement"
+                                                                                ]
+                                                                            },
+                                                                            "created_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "id",
+                                                                            "amount_centimes",
+                                                                            "currency",
+                                                                            "reason",
+                                                                            "reason_label",
+                                                                            "created_at"
                                                                         ]
                                                                     }
                                                                 }
@@ -14182,9 +14279,12 @@
                                                             "required": [
                                                                 "period",
                                                                 "since",
+                                                                "currency",
                                                                 "total_centimes",
                                                                 "delivery_count",
-                                                                "entries"
+                                                                "totals",
+                                                                "entries",
+                                                                "adjustments"
                                                             ]
                                                         }
                                                     ]

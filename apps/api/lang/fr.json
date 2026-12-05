@@ -427,5 +427,9 @@
     "Too many incorrect codes": "Trop de codes incorrects",
     "Start time reached": "Heure de début atteinte",
     "End time reached": "Heure de fin atteinte",
-    "Cancelled by the customer": "Annulée par le client"
+    "Cancelled by the customer": "Annulée par le client",
+    "Bonus": "Prime",
+    "Penalty": "Pénalité",
+    "Correction": "Correction",
+    "Equipment": "Équipement"
 }
