@@ -112,7 +112,7 @@ final class PushNotifier
          * signal after the offer has gone is not woken for it, and the push
          * service and the providers drop it at that moment.
          */
-        $expiresAt = $delivery->offers()->where('driver_id', $driver->id)->latest('id')->first()?->expires_at;
+        $expiresAt = $delivery->offers()->where('driver_id', $driver->id)->latest('id')->first()?->getAttribute('expires_at');
 
         $this->queue($driver->user_id, 'driver', [
             self::translatable('New delivery offer'),

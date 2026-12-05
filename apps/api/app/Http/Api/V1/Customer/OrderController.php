@@ -10,10 +10,10 @@ use App\Application\Customers\OrderPlacement;
 use App\Application\Customers\QuoteBook;
 use App\Application\Growth\DiscountCodes;
 use App\Application\Orders\OrderStateMachine;
-use App\Application\Payments\PaymentOptions;
 use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderPaymentMethod;
 use App\Domain\Orders\OrderStatus;
+use App\Domain\Orders\PaymentMethodAvailability;
 use App\Domain\Shared\Currency;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
@@ -187,7 +187,7 @@ final class OrderController extends Controller
 
         // A way to pay nobody can take is refused before anything is
         // written, rather than placing an order that can never be paid.
-        if (! app(PaymentOptions::class)->isAvailable($paymentMethod, $request->user())) {
+        if (! app(PaymentMethodAvailability::class)->isAvailable($paymentMethod, $request->user())) {
             throw DomainException::of(ErrorCode::PaymentMethodUnavailable, ['payment_method' => $paymentMethod->value]);
         }
         $fulfilment = $validated['fulfilment'] ?? CartValidator::DELIVERY;

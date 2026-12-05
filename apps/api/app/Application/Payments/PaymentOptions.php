@@ -6,8 +6,10 @@ namespace App\Application\Payments;
 
 use App\Application\Features\FeatureFlags;
 use App\Domain\Orders\OrderPaymentMethod;
+use App\Domain\Orders\PaymentMethodAvailability;
 use App\Domain\Payments\PaymentGateway;
 use App\Models\User;
+use Illuminate\Contracts\Auth\Authenticatable;
 
 /**
  * The ways to pay a customer may choose at checkout (tracker CA-14).
@@ -18,16 +20,17 @@ use App\Models\User;
  * simulated is said here too, so the app shows "nothing is charged" only
  * when that is true, and never in a build that takes real money.
  */
-final class PaymentOptions
+final class PaymentOptions implements PaymentMethodAvailability
 {
     public function __construct(
         private readonly PaymentGateway $gateway,
         private readonly FeatureFlags $flags,
     ) {}
 
-    public function isAvailable(OrderPaymentMethod $method, ?User $user): bool
+    public function isAvailable(OrderPaymentMethod $method, ?Authenticatable $user): bool
     {
-        return ! $method->isPrepaid() || $this->mobileMoneyAvailable($user);
+        // Only a customer account can have mobile money switched on for it.
+        return ! $method->isPrepaid() || $this->mobileMoneyAvailable($user instanceof User ? $user : null);
     }
 
     public function mobileMoneyAvailable(?User $user): bool
