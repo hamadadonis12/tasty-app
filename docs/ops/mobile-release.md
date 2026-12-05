@@ -75,6 +75,12 @@ Not built by CI yet, for two reasons the owner must resolve:
    signing); the APNs key uploaded in Firebase; the Firebase iOS settings
    (`FIREBASE_IOS_API_KEY`, `FIREBASE_IOS_APP_ID`, `FIREBASE_IOS_BUNDLE_ID`).
 
+Both apps need **iOS 15 or later**: Firebase's Swift packages
+(firebase_messaging 17) refuse a lower target, and the archive stops with
+"requires minimum platform version 15.0". Set `IPHONEOS_DEPLOYMENT_TARGET =
+15.0` in each `Runner.xcodeproj` (and `platform :ios, '15.0'` in the
+Customer app's Podfile) before committing the projects.
+
 The workflow's `ios` job checks both and says which is missing. With both
 in place it moves to a `macos-latest` runner: install the certificate into
 a temporary keychain, the profile into `~/Library/MobileDevice/Provisioning

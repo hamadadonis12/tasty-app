@@ -1,8 +1,10 @@
-# iOS 14 is the floor the Google Maps plugin requires
-# (google_maps_flutter_ios). Declared here rather than left to CocoaPods'
-# default, which picks 13.0 and then fails the build with a message about a
-# plugin rather than about the deployment target.
-platform :ios, '14.0'
+# iOS 15 is the floor: Firebase's Swift packages (firebase_messaging 17,
+# firebase_core 5) require it, above the Google Maps plugin's 14. Declared
+# here rather than left to CocoaPods' default, which picks 13.0 and then fails
+# the build with a message about a plugin rather than about the deployment
+# target. Runner.xcodeproj (not in git) must say the same:
+# IPHONEOS_DEPLOYMENT_TARGET = 15.0.
+platform :ios, '15.0'
 
 # CocoaPods analytics sends network stats synchronously affecting flutter build latency.
 ENV['COCOAPODS_DISABLE_STATS'] = 'true'
