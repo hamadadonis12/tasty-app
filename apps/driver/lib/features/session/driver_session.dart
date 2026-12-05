@@ -242,16 +242,39 @@ class DriverSession extends ChangeNotifier {
       // Never a reason to keep a driver off the road.
     }
 
+    await _checkStoredSignIn();
+  }
+
+  bool _waitingForSignal = false;
+  Timer? _signalRetry;
+  int _signalRetries = 0;
+
+  /// A stored sign-in could not be checked because nothing answered: no
+  /// signal at launch (audits DA-05, RM-49). The driver is still signed in;
+  /// the splash says so and it is tried again, here and whenever the app
+  /// comes back to the foreground.
+  bool get waitingForSignal => _waitingForSignal;
+
+  /// The waits between tries while [waitingForSignal], the last repeated.
+  static const signalRetryDelays = [Duration(seconds: 5), Duration(seconds: 10), Duration(seconds: 20), Duration(seconds: 30)];
+
+  /// Try the stored sign-in again now: the "Try again" button, and the app
+  /// coming back to the foreground.
+  Future<void> retryStoredSignIn() async {
+    if (!_waitingForSignal) return;
+    _signalRetry?.cancel();
+    _signalRetry = null;
+    await _checkStoredSignIn();
+  }
+
+  Future<void> _checkStoredSignIn() async {
     Result<DriverProfile> result;
 
     try {
       result = await _repository.profile();
 
-      /*
-       * No signal at launch is not a signed-out driver (audit DA-05). A
-       * failure that could be the network is tried again before giving up,
-       * and the token is kept either way.
-       */
+      // A failure that could be the network is tried again at once before
+      // waiting longer.
       for (final wait in const [Duration(seconds: 1), Duration(seconds: 3)]) {
         final failure = result.failureOrNull;
         if (failure == null || !failure.code.isRetryable) break;
@@ -261,23 +284,55 @@ class DriverSession extends ChangeNotifier {
     } catch (_) {
       // Secure storage or a platform channel failed: the sign-in screen, not
       // a splash screen for ever (audit NF-105).
+      _stopWaitingForSignal();
       _authState = AuthState.signedOut;
       notifyListeners();
       return;
     }
 
     await result.fold(
-      // An app reopened while already online resumes the heartbeat inside,
-      // or the driver silently goes stale a minute and a half later.
-      _enterSession,
+      (profile) async {
+        _stopWaitingForSignal();
+        // An app reopened while already online resumes the heartbeat inside,
+        // or the driver silently goes stale a minute and a half later.
+        await _enterSession(profile);
+      },
       (failure) async {
-        // No token, or one the server no longer honours. Either way this is a
-        // sign-in screen, not an error.
+        /*
+         * Nothing answered, or the server could not: the sign-in is kept
+         * and checked again later (RM-49). Only the server saying the
+         * sign-in is no good - or there being none on the phone - is a
+         * sign-in screen. It used to be the sign-in screen either way, so a
+         * driver who opened the app in a dead zone appeared signed out.
+         */
+        if (failure.code.isRetryable) {
+          _waitForSignal();
+          return;
+        }
+        _stopWaitingForSignal();
         _authState = AuthState.signedOut;
       },
     );
 
     notifyListeners();
+  }
+
+  void _waitForSignal() {
+    _waitingForSignal = true;
+    _signalRetry?.cancel();
+    _signalRetry = null;
+    if (!pollingEnabled) return;
+
+    final wait = signalRetryDelays[_signalRetries.clamp(0, signalRetryDelays.length - 1)];
+    _signalRetries++;
+    _signalRetry = Timer(wait, () => unawaited(retryStoredSignIn()));
+  }
+
+  void _stopWaitingForSignal() {
+    _waitingForSignal = false;
+    _signalRetries = 0;
+    _signalRetry?.cancel();
+    _signalRetry = null;
   }
 
   /// The application id waiting for its code (audit DA-20).
@@ -1034,13 +1089,35 @@ class DriverSession extends ChangeNotifier {
   // --------------------------------------------------------------- earnings --
 
   bool _earningsFailed = false;
+  String _earningsPeriod = 'today';
+  int _earningsRequests = 0;
 
   /// The last earnings load failed: the screen says so instead of showing
   /// "0 CDF", which read as having earned nothing (audit DA-13).
   bool get earningsFailed => _earningsFailed;
 
-  Future<void> refreshEarnings({String period = 'today'}) async {
-    final result = await _repository.earnings(period: period);
+  /// The period the earnings screen shows: today, week or month.
+  String get earningsPeriod => _earningsPeriod;
+
+  /// Load the earnings for [period], or for the period already shown.
+  ///
+  /// A delivery completing reloads the period the driver is looking at; it
+  /// used to switch the figures back to today under a "This week" button
+  /// (RM-49). Only the latest request counts, so a slow answer for the
+  /// period the driver just left cannot replace the one they chose.
+  Future<void> refreshEarnings({String? period}) async {
+    if (period != null && period != _earningsPeriod) {
+      _earningsPeriod = period;
+      // Not the old period's figures under the new period's name.
+      _earnings = null;
+      _earningsFailed = false;
+      notifyListeners();
+    }
+
+    final request = ++_earningsRequests;
+    final result = await _repository.earnings(period: _earningsPeriod);
+    if (request != _earningsRequests) return;
+
     result.fold((summary) {
       _earnings = summary;
       _earningsFailed = false;
@@ -1052,13 +1129,23 @@ class DriverSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool _historyFailed = false;
+
+  /// The delivery history could not be loaded. Saying "no deliveries yet" to
+  /// a driver with hundreds of them reads as lost pay.
+  bool get historyFailed => _historyFailed && _history.isEmpty;
+
   Future<void> refreshHistory() async {
     final result = await _repository.history();
     result.fold((entries) {
       _history = entries;
       _historyPage = 1;
       _historyHasMore = entries.length >= historyPageSize;
-    }, (f) => _fail(f, silent: true));
+      _historyFailed = false;
+    }, (f) {
+      _historyFailed = true;
+      _fail(f, silent: true);
+    });
     notifyListeners();
   }
 
@@ -1273,15 +1360,20 @@ class DriverSession extends ChangeNotifier {
     _activity = null;
     _offers = const [];
     _earnings = null;
+    _earningsFailed = false;
+    _earningsPeriod = 'today';
+    _earningsRequests++;
     _history = const [];
     _historyPage = 1;
     _historyHasMore = false;
+    _historyFailed = false;
     _location = null;
   }
 
   @override
   void dispose() {
     _sync.stop();
+    _signalRetry?.cancel();
     _pendingRetry?.cancel();
     _locationTimer?.cancel();
     unawaited(_positionStream?.cancel());

@@ -26,8 +26,24 @@ class DriverMetrics {
 ///
 /// Doing it at each call site is how "8 500 CDF" and "8500CDF" end up on
 /// adjacent screens.
-String formatCdf(int centimes) {
-  final whole = centimes ~/ 100;
+String formatCdf(int centimes) => formatMoney(centimes, 'CDF');
+
+/// An amount in the currency the API says it is in (RM-49): francs as whole
+/// francs, dollars with their cents, the way the customer app shows them.
+/// Nothing is converted. [signed] puts a plus on gains, for adjustments.
+String formatMoney(int centimes, String currency, {bool signed = false}) {
+  final sign = centimes < 0 ? '−' : (signed && centimes > 0 ? '+' : '');
+  final amount = centimes.abs();
+  final whole = _grouped(amount ~/ 100);
+
+  if (currency == 'USD') {
+    return '$sign\$$whole.${(amount % 100).toString().padLeft(2, '0')}';
+  }
+
+  return '$sign$whole $currency';
+}
+
+String _grouped(int whole) {
   final text = whole.toString();
   final buffer = StringBuffer();
 
@@ -36,7 +52,7 @@ String formatCdf(int centimes) {
     buffer.write(text[i]);
   }
 
-  return '${buffer.toString()} CDF';
+  return buffer.toString();
 }
 
 /// The one filled button on a screen.

@@ -40,9 +40,16 @@ final class CatalogueCache
      */
     public const LISTING_SECONDS = 60;
 
+    /**
+     * Kept per language: an answer holds cuisine and tag names and labels in
+     * the language of the request that built it, and must not be served to a
+     * reader who asked for another (lang/README.md).
+     */
     public function remember(string $key, int $seconds, Closure $build): mixed
     {
-        return Cache::remember("catalogue:{$this->version()}:{$key}", $seconds, $build);
+        $locale = app()->getLocale();
+
+        return Cache::remember("catalogue:{$this->version()}:{$locale}:{$key}", $seconds, $build);
     }
 
     public function bump(): void

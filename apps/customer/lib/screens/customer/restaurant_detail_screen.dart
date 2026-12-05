@@ -615,7 +615,11 @@ class _MenuListState extends State<_MenuList> {
                   children: [
                   // Meal deals at their bundle price (audit G-125).
                   if (widget.restaurant.combos.isNotEmpty) ...[
-                    CombosSection(combos: widget.restaurant.combos, currency: widget.restaurant.currency),
+                    CombosSection(
+                      combos: widget.restaurant.combos,
+                      currency: widget.restaurant.currency,
+                      restaurant: widget.restaurant,
+                    ),
                     const SizedBox(height: TastySpacing.sectionGap),
                   ],
                   for (var s = 0; s < _order.length; s++) ...[

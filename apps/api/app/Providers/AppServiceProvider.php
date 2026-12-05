@@ -7,7 +7,11 @@ namespace App\Providers;
 use App\Application\Customers\CatalogueCache;
 use App\Application\Customers\OtpService;
 use App\Application\Devices\PushResultHandler;
+use App\Application\Payments\PaymentOptions;
+use App\Application\Settlements\DriverAdjustmentLedger;
 use App\Domain\Customers\PhoneNumber;
+use App\Domain\Deliveries\DriverAdjustments;
+use App\Domain\Orders\PaymentMethodAvailability;
 use App\Domain\Payments\PaymentGateway;
 use App\Domain\Providers\EventPublisher;
 use App\Domain\Providers\H3Index;
@@ -138,6 +142,15 @@ class AppServiceProvider extends ServiceProvider
 
             return new UnconfiguredPaymentGateway;
         });
+
+        /*
+         * Questions one module asks and another answers, where the asker may
+         * not call the answerer (docs/architecture/service-boundaries.md):
+         * placement asks Payments whether a way to pay can be taken, and the
+         * driver earnings screen asks Payments for the driver's adjustments.
+         */
+        $this->app->bind(PaymentMethodAvailability::class, PaymentOptions::class);
+        $this->app->bind(DriverAdjustments::class, DriverAdjustmentLedger::class);
 
         $this->app->singleton(PushSender::class, function (): PushSender {
             $fcm = FcmPushSender::fromConfig();

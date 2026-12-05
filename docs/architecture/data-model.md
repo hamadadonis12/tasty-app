@@ -1372,12 +1372,16 @@ Partitioned by day; one partition per day plus a catch-all.
 | `risk_hold_at` | timestamp(0) with time zone | yes |  |
 | `risk_released_at` | timestamp(0) with time zone | yes |  |
 | `risk_released_by` | bigint | yes |  |
+| `payment_method` | character varying(16) |  | `'cash'::character varying` |
+| `payment_due_at` | timestamp(0) with time zone | yes |  |
+| `paid_at` | timestamp(0) with time zone | yes |  |
 
 - Rule: `CHECK ((adjusted_centimes >= 0))`
 - Rule: `CHECK (((subtotal_centimes >= 0) AND (delivery_fee_centimes >= 0) AND (discount_centimes >= 0) AND (total_centimes >= 0)))`
 - Rule: `CHECK ((currency = ANY (ARRAY['CDF'::bpchar, 'USD'::bpchar])))`
 - Rule: `CHECK (((small_order_fee_centimes >= 0) AND (tax_centimes >= 0)))`
 - Rule: `CHECK (((fulfilment)::text = ANY ((ARRAY['delivery'::character varying, 'pickup'::character varying])::text[])))`
+- Rule: `CHECK (((payment_method)::text = ANY ((ARRAY['cash'::character varying, 'mpesa'::character varying, 'orange_money'::character varying, 'airtel_money'::character varying])::text[])))`
 - Rule: `CHECK (((status)::text = ANY ((ARRAY['placed'::character varying, 'accepted'::character varying, 'preparing'::character varying, 'ready'::character varying, 'dispatched'::character varying, 'picked_up'::character varying, 'delivered'::character varying, 'cancelled'::character varying])::text[])))`
 - Link: `FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE RESTRICT`
 - Link: `FOREIGN KEY (cash_collected_by_driver_id) REFERENCES drivers(id) ON DELETE SET NULL`
@@ -1465,6 +1469,10 @@ Partitioned by day; one partition per day plus a catch-all.
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
 | `refund_required_at` | timestamp(0) with time zone | yes |  |
+| `refund_requested_at` | timestamp(0) with time zone | yes |  |
+| `refunded_at` | timestamp(0) with time zone | yes |  |
+| `refund_reference` | character varying(255) | yes |  |
+| `refund_failure_reason` | character varying(255) | yes |  |
 
 - Rule: `CHECK ((amount_centimes > 0))`
 - Rule: `CHECK ((currency = ANY (ARRAY['CDF'::bpchar, 'USD'::bpchar]))) NOT VALID`
@@ -1475,6 +1483,7 @@ Partitioned by day; one partition per day plus a catch-all.
 - Unique: `UNIQUE (provider, provider_reference)`
 - Unique: `UNIQUE (public_id)`
 - Unique: `(order_id) WHERE ((status)::text = ANY ((ARRAY['pending'::character varying, 'processing'::character varying, 'succeeded'::character varying])::text[]))`
+- Unique: `(provider, refund_reference) WHERE (refund_reference IS NOT NULL)`
 
 ### `pending_registrations`
 

@@ -81,6 +81,10 @@ Schedule::command('orders:cancel-unaccepted')->everyMinute()->withoutOverlapping
 // (audit NF-021).
 Schedule::command('payments:expire-stuck')->everyFiveMinutes()->withoutOverlapping(10);
 
+// Orders paid by mobile money whose payment never came are cancelled, and
+// their stock, points and discount code released (tracker RM-24).
+Schedule::command('orders:expire-unpaid')->everyMinute()->withoutOverlapping(5);
+
 // Driver document reminders and expiry (audit G-121). Hourly, so a document
 // that runs out at midnight in Kinshasa stops the driver within the hour;
 // each reminder is sent once.

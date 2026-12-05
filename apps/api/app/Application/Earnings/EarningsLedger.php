@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Earnings;
 
+use App\Domain\Shared\Currency;
 use App\Models\Delivery;
 use App\Models\DriverEarning;
 use Illuminate\Database\QueryException;
@@ -19,6 +20,8 @@ use Illuminate\Database\QueryException;
  */
 final class EarningsLedger
 {
+    public function __construct(private readonly PayoutRates $payouts) {}
+
     public function recordFor(Delivery $delivery): ?DriverEarning
     {
         if ($delivery->driver_id === null) {
@@ -31,6 +34,11 @@ final class EarningsLedger
             return $existing;
         }
 
+        $currency = Currency::tryFrom((string) ($delivery->getAttribute('payout_currency') ?? '')) ?? Currency::CDF;
+        // The configured base in the payout's own currency, converted at the
+        // moment the payout was (G-175, NF-050).
+        $base = $this->payouts->base($currency, $delivery->created_at);
+
         try {
             return DriverEarning::create([
                 'driver_id' => $delivery->driver_id,
@@ -39,11 +47,11 @@ final class EarningsLedger
                 // The payout's own currency. It used to copy the order's,
                 // labelling a franc amount as dollars on a dollar order
                 // (audit NF-050).
-                'currency' => $delivery->getAttribute('payout_currency') ?? 'CDF',
+                'currency' => $currency->value,
                 'breakdown' => [
                     // The same configured base dispatch priced it with (G-175).
-                    'base_centimes' => min($delivery->payout_centimes, (int) config('dispatch.payout.base_centimes')),
-                    'distance_centimes' => max(0, $delivery->payout_centimes - (int) config('dispatch.payout.base_centimes')),
+                    'base_centimes' => min($delivery->payout_centimes, $base),
+                    'distance_centimes' => max(0, $delivery->payout_centimes - $base),
                     'dropoff_grid_distance' => $delivery->dropoff_grid_distance,
                 ],
                 'earned_at' => now(),
@@ -62,11 +70,31 @@ final class EarningsLedger
         }
     }
 
-    public function totalForDriver(int $driverId, ?\DateTimeInterface $since = null): int
+    /** A driver's earnings in one currency; francs and dollars are never added. */
+    public function totalForDriver(int $driverId, ?\DateTimeInterface $since = null, string $currency = 'CDF'): int
     {
         return (int) DriverEarning::where('driver_id', $driverId)
             ->when($since !== null, fn ($q) => $q->where('earned_at', '>=', $since))
+            ->where('currency', $currency)
             ->sum('amount_centimes');
+    }
+
+    /**
+     * A driver's earnings, one total per currency they were paid in.
+     *
+     * @return array<string, int>
+     */
+    public function totalsByCurrency(int $driverId, ?\DateTimeInterface $since = null): array
+    {
+        return DriverEarning::where('driver_id', $driverId)
+            ->when($since !== null, fn ($q) => $q->where('earned_at', '>=', $since))
+            ->selectRaw('currency, sum(amount_centimes) as total')
+            ->groupBy('currency')
+            ->orderBy('currency')
+            ->toBase()
+            ->get()
+            ->mapWithKeys(fn ($row): array => [(string) $row->currency => (int) $row->total])
+            ->all();
     }
 
     private function isUniqueViolation(QueryException $e): bool

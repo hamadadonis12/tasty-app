@@ -72,7 +72,7 @@ export type OrderSummary = {
   available_stages: string[];
   driver: OrderDriver | null;
   branch?: { id: string; name: string } | null;
-  /** paid, awaiting_payment, cash_on_delivery or refund_required. */
+  /** paid, awaiting_payment, cash_on_delivery, refund_required or refunded. */
   payment_state?: string;
 };
 

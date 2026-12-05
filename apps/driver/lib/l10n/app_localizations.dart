@@ -63,7 +63,8 @@ import 'app_localizations_ln.dart';
 /// be consistent with the languages listed in the AppLocalizations.supportedLocales
 /// property.
 abstract class AppLocalizations {
-  AppLocalizations(String locale) : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+  AppLocalizations(String locale)
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -71,7 +72,8 @@ abstract class AppLocalizations {
     return Localizations.of<AppLocalizations>(context, AppLocalizations)!;
   }
 
-  static const LocalizationsDelegate<AppLocalizations> delegate = _AppLocalizationsDelegate();
+  static const LocalizationsDelegate<AppLocalizations> delegate =
+      _AppLocalizationsDelegate();
 
   /// A list of this localizations delegate along with the default localizations
   /// delegates.
@@ -92,7 +94,11 @@ abstract class AppLocalizations {
       ];
 
   /// A list of this localizations delegate's supported locales.
-  static const List<Locale> supportedLocales = <Locale>[Locale('en'), Locale('fr'), Locale('ln')];
+  static const List<Locale> supportedLocales = <Locale>[
+    Locale('en'),
+    Locale('fr'),
+    Locale('ln'),
+  ];
 
   /// TastyLife Driver
   ///
@@ -1135,7 +1141,7 @@ abstract class AppLocalizations {
   /// I can't hand this order over
   ///
   /// In en, this message translates to:
-  /// **'I can't hand this order over'**
+  /// **'I can\'t hand this order over'**
   String get cannotDeliver;
 
   /// What went wrong?
@@ -1239,9 +1245,106 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A document expires soon. Send the renewed one in time to keep receiving orders.'**
   String get documentsExpiringBanner;
+
+  /// Notifications are off for this app, so new offers cannot ring while it is closed. Turn them on to keep receiving orders.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are off for this app, so new offers cannot ring while it is closed. Turn them on to keep receiving orders.'**
+  String get offerAlertsOff;
+
+  /// Let new offers light up your screen: allow full-screen notifications, so an offer shows even when your phone is locked.
+  ///
+  /// In en, this message translates to:
+  /// **'Let new offers light up your screen: allow full-screen notifications, so an offer shows even when your phone is locked.'**
+  String get offerAlertsNotFullScreen;
+
+  /// Allow full screen
+  ///
+  /// In en, this message translates to:
+  /// **'Allow full screen'**
+  String get offerAlertsAllow;
+
+  /// No connection
+  ///
+  /// In en, this message translates to:
+  /// **'No connection'**
+  String get waitingForSignalTitle;
+
+  /// You are still signed in. Your account opens as soon as the signal returns.
+  ///
+  /// In en, this message translates to:
+  /// **'You are still signed in. Your account opens as soon as the signal returns.'**
+  String get waitingForSignalBody;
+
+  /// Try again
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get tryAgain;
+
+  /// In this period
+  ///
+  /// In en, this message translates to:
+  /// **'In this period'**
+  String get earningsInPeriod;
+
+  /// Nothing earned in this period yet
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing earned in this period yet'**
+  String get earningsNothingInPeriod;
+
+  /// Each delivery you complete appears here with its fee.
+  ///
+  /// In en, this message translates to:
+  /// **'Each delivery you complete appears here with its fee.'**
+  String get earningsNothingInPeriodBody;
+
+  /// From deliveries: {amount}
+  ///
+  /// In en, this message translates to:
+  /// **'From deliveries: {amount}'**
+  String earningsFromDeliveries(String amount);
+
+  /// Adjustments: {amount}
+  ///
+  /// In en, this message translates to:
+  /// **'Adjustments: {amount}'**
+  String earningsFromAdjustments(String amount);
+
+  /// Also earned: {amount}
+  ///
+  /// In en, this message translates to:
+  /// **'Also earned: {amount}'**
+  String earningsAlsoEarned(String amount);
+
+  /// Base fee {amount}
+  ///
+  /// In en, this message translates to:
+  /// **'Base fee {amount}'**
+  String earningsBaseFee(String amount);
+
+  /// Distance {amount}
+  ///
+  /// In en, this message translates to:
+  /// **'Distance {amount}'**
+  String earningsDistanceFee(String amount);
+
+  /// Adjustments
+  ///
+  /// In en, this message translates to:
+  /// **'Adjustments'**
+  String get earningsAdjustmentsTitle;
+
+  /// Your past deliveries could not be loaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Your past deliveries could not be loaded.'**
+  String get historyLoadFailed;
 }
 
-class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
+class _AppLocalizationsDelegate
+    extends LocalizationsDelegate<AppLocalizations> {
   const _AppLocalizationsDelegate();
 
   @override
@@ -1250,7 +1353,8 @@ class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> 
   }
 
   @override
-  bool isSupported(Locale locale) => <String>['en', 'fr', 'ln'].contains(locale.languageCode);
+  bool isSupported(Locale locale) =>
+      <String>['en', 'fr', 'ln'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;

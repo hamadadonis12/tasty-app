@@ -838,5 +838,94 @@
   "documentsExpiringBanner": "A document expires soon. Send the renewed one in time to keep receiving orders.",
   "@documentsExpiringBanner": {
     "description": "A document expires soon. Send the renewed one in time to keep receiving orders."
+  },
+  "offerAlertsOff": "Notifications are off for this app, so new offers cannot ring while it is closed. Turn them on to keep receiving orders.",
+  "@offerAlertsOff": {
+    "description": "Notifications are off for this app, so new offers cannot ring while it is closed. Turn them on to keep receiving orders."
+  },
+  "offerAlertsNotFullScreen": "Let new offers light up your screen: allow full-screen notifications, so an offer shows even when your phone is locked.",
+  "@offerAlertsNotFullScreen": {
+    "description": "Let new offers light up your screen: allow full-screen notifications, so an offer shows even when your phone is locked."
+  },
+  "offerAlertsAllow": "Allow full screen",
+  "@offerAlertsAllow": {
+    "description": "Allow full screen"
+  },
+  "waitingForSignalTitle": "No connection",
+  "@waitingForSignalTitle": {
+    "description": "No connection"
+  },
+  "waitingForSignalBody": "You are still signed in. Your account opens as soon as the signal returns.",
+  "@waitingForSignalBody": {
+    "description": "You are still signed in. Your account opens as soon as the signal returns."
+  },
+  "tryAgain": "Try again",
+  "@tryAgain": {
+    "description": "Try again"
+  },
+  "earningsInPeriod": "In this period",
+  "@earningsInPeriod": {
+    "description": "In this period"
+  },
+  "earningsNothingInPeriod": "Nothing earned in this period yet",
+  "@earningsNothingInPeriod": {
+    "description": "Nothing earned in this period yet"
+  },
+  "earningsNothingInPeriodBody": "Each delivery you complete appears here with its fee.",
+  "@earningsNothingInPeriodBody": {
+    "description": "Each delivery you complete appears here with its fee."
+  },
+  "earningsFromDeliveries": "From deliveries: {amount}",
+  "@earningsFromDeliveries": {
+    "description": "From deliveries: {amount}",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "earningsFromAdjustments": "Adjustments: {amount}",
+  "@earningsFromAdjustments": {
+    "description": "Adjustments: {amount}",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "earningsAlsoEarned": "Also earned: {amount}",
+  "@earningsAlsoEarned": {
+    "description": "Also earned: {amount}",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "earningsBaseFee": "Base fee {amount}",
+  "@earningsBaseFee": {
+    "description": "Base fee {amount}",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "earningsDistanceFee": "Distance {amount}",
+  "@earningsDistanceFee": {
+    "description": "Distance {amount}",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "earningsAdjustmentsTitle": "Adjustments",
+  "@earningsAdjustmentsTitle": {
+    "description": "Adjustments"
+  },
+  "historyLoadFailed": "Your past deliveries could not be loaded.",
+  "@historyLoadFailed": {
+    "description": "Your past deliveries could not be loaded."
   }
 }

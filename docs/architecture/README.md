@@ -137,6 +137,8 @@ word "production".
 
 - [service-boundaries.md](service-boundaries.md) — modules, owned tables,
   allowed calls, today's exceptions and the plan to move to services.
+- [decisions.md](decisions.md) — what we keep for now (one database, one
+  release, no sagas...), why, and what reopens each decision.
 - [locking.md](locking.md) — the one lock order dispatch and orders follow.
 - [../events/README.md](../events/README.md) — domain events and push
   messages on Kafka, with their JSON Schemas.

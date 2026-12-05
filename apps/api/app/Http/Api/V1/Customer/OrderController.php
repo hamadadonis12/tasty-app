@@ -5,12 +5,16 @@ declare(strict_types=1);
 namespace App\Http\Api\V1\Customer;
 
 use App\Application\Customers\CartValidator;
+use App\Application\Customers\LoyaltyLedger;
 use App\Application\Customers\OrderPlacement;
 use App\Application\Customers\QuoteBook;
 use App\Application\Growth\DiscountCodes;
 use App\Application\Orders\OrderStateMachine;
 use App\Domain\Orders\CancellationReason;
+use App\Domain\Orders\OrderPaymentMethod;
 use App\Domain\Orders\OrderStatus;
+use App\Domain\Orders\PaymentMethodAvailability;
+use App\Domain\Shared\Currency;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Domain\Shared\Money;
@@ -66,6 +70,9 @@ final class OrderController extends Controller
             'lng' => ['exclude_if:fulfilment,pickup', 'required_without:address_id', 'numeric', 'between:-180,180'],
             'client_subtotal_centimes' => ['nullable', 'integer', 'min:0'],
             'discount_code' => ['nullable', 'string', 'max:32'],
+            // Points the customer wants to spend, shown with what they take
+            // off before the order is placed (tracker CA-14).
+            'loyalty_points' => ['nullable', 'integer', 'min:0', 'max:1000000'],
         ] + $this->lineRules());
 
         $fulfilment = $validated['fulfilment'] ?? CartValidator::DELIVERY;
@@ -90,11 +97,13 @@ final class OrderController extends Controller
         $customer = $user === null ? null : Customer::query()->where('user_id', $user->id)->first();
         $quote = app(QuoteBook::class)->issue($customer, $branch, $validated['lines'], $result);
         $discount = $this->discountPreview($request, $validated['discount_code'] ?? null, $branch, $result);
+        $loyalty = $this->loyaltyPreview($customer, (int) ($validated['loyalty_points'] ?? 0), $result, $discount);
 
         return ApiResponse::data([
             'branch_id' => $branch->public_id,
             'currency' => $result['currency'],
             'discount' => $discount,
+            'loyalty' => $loyalty,
             'lines' => array_map(fn (array $line): array => [
                 'item_id' => $line['item_id'],
                 'combo_id' => $line['combo_id'] ?? null,
@@ -114,6 +123,13 @@ final class OrderController extends Controller
             'minimum_order_centimes' => $result['minimum_order_centimes'],
             'tax' => $result['tax'],
             'total_centimes' => $result['total_centimes'],
+            // What the customer pays after a valid code and the points
+            // applied above. Placing the order with these same choices
+            // charges exactly this (tracker RM-22); send it back as
+            // client_payable_centimes.
+            'payable_total_centimes' => (int) max(0, (int) $result['total_centimes']
+                - (int) (($discount['valid'] ?? false) ? $discount['amount_minor'] : 0)
+                - (int) ($loyalty['discount_centimes'] ?? 0)),
             'fulfilment' => $result['fulfilment'],
             'changes' => $result['changes'],
             'orderable' => $result['orderable'],
@@ -156,10 +172,24 @@ final class OrderController extends Controller
             // confirmed. Required: an order is never placed at a total nobody
             // was shown (audit G-155).
             'client_total_centimes' => ['required', 'integer', 'min:0'],
+            // What the customer was shown to pay after their code and
+            // points (payable_total_centimes from cart/validate). Optional;
+            // when sent, any other amount is refused (tracker RM-22).
+            'client_payable_centimes' => ['nullable', 'integer', 'min:0'],
             'discount_code' => ['nullable', 'string', 'max:32'],
+            // How the customer pays (tracker CA-14): cash, the default, or a
+            // mobile-money network paid before the restaurant sees the order.
+            'payment_method' => ['nullable', Rule::enum(OrderPaymentMethod::class)],
         ] + $this->lineRules());
 
         $customer = $this->customer($request);
+        $paymentMethod = OrderPaymentMethod::from($validated['payment_method'] ?? OrderPaymentMethod::Cash->value);
+
+        // A way to pay nobody can take is refused before anything is
+        // written, rather than placing an order that can never be paid.
+        if (! app(PaymentMethodAvailability::class)->isAvailable($paymentMethod, $request->user())) {
+            throw DomainException::of(ErrorCode::PaymentMethodUnavailable, ['payment_method' => $paymentMethod->value]);
+        }
         $fulfilment = $validated['fulfilment'] ?? CartValidator::DELIVERY;
         $address = $fulfilment === CartValidator::PICKUP || ! isset($validated['address_id'])
             ? null
@@ -180,6 +210,10 @@ final class OrderController extends Controller
             fulfilment: $fulfilment,
             quoteId: $validated['quote_id'] ?? null,
             discountCode: $validated['discount_code'] ?? null,
+            paymentMethod: $paymentMethod,
+            clientPayableCentimes: isset($validated['client_payable_centimes'])
+                ? (int) $validated['client_payable_centimes']
+                : null,
         );
 
         return ApiResponse::data(CustomerOrderResource::make($order), status: 201);
@@ -333,6 +367,70 @@ final class OrderController extends Controller
             return ['code' => DiscountCodes::normalise($code), 'valid' => false,
                 'reason' => $e->details['reason'] ?? $e->errorCode->value, 'message' => $e->getMessage(), 'amount_minor' => 0];
         }
+    }
+
+    /**
+     * What the points the customer chose would take off (tracker CA-14).
+     *
+     * Worked out with the same rule placement charges by
+     * (LoyaltyLedger::discountFor), after any valid discount code. More
+     * points than the customer holds are reported, not quietly reduced:
+     * placement refuses them, so the app must not show a total built on them.
+     *
+     * @param  array<string, mixed>  $result
+     * @param  array<string, mixed>|null  $discount
+     * @return array{balance: int, value_centimes: int, requested_points: int, points_applied: int, discount_centimes: int, valid: bool, reason: string|null, message: string|null}|null
+     */
+    private function loyaltyPreview(?Customer $customer, int $requested, array $result, ?array $discount): ?array
+    {
+        if ($customer === null) {
+            return $requested > 0
+                ? $this->loyaltyAnswer(0, 0, $requested, 0, 0, 'sign_in_required', __('Sign in to use your points.'))
+                : null;
+        }
+
+        $ledger = app(LoyaltyLedger::class);
+        $balance = $ledger->balanceFor($customer);
+        $value = $ledger->centimesFor($balance);
+
+        if ($requested > $balance) {
+            return $this->loyaltyAnswer($balance, $value, $requested, 0, 0, 'insufficient_points',
+                trans_choice('You have :count point available.|You have :count points available.', $balance));
+        }
+
+        $codeDiscount = (int) (($discount['valid'] ?? false) ? $discount['amount_minor'] : 0);
+
+        try {
+            $applied = $ledger->discountFor($requested, (int) $result['subtotal_centimes'] - $codeDiscount, Currency::from((string) $result['currency']));
+        } catch (DomainException $e) {
+            // No exchange rate for a non-franc order: say so, take nothing off.
+            return $this->loyaltyAnswer($balance, $value, $requested, 0, 0, $e->errorCode->value, $e->getMessage());
+        }
+
+        return $this->loyaltyAnswer($balance, $value, $requested, $applied['points'], $applied['discount_minor'], null, null);
+    }
+
+    /**
+     * One shape for every answer about points, so the app reads the same
+     * fields whatever happened.
+     *
+     * @return array{balance: int, value_centimes: int, requested_points: int, points_applied: int, discount_centimes: int, valid: bool, reason: string|null, message: string|null}
+     */
+    private function loyaltyAnswer(int $balance, int $valueCentimes, int $requested, int $applied, int $discountCentimes, ?string $reason, ?string $message): array
+    {
+        return [
+            // The customer's points, and what they are worth in centimes.
+            'balance' => $balance,
+            'value_centimes' => $valueCentimes,
+            'requested_points' => $requested,
+            'points_applied' => $applied,
+            'discount_centimes' => $discountCentimes,
+            // False with a reason (sign_in_required, insufficient_points or
+            // an error code) and a message in the request's language.
+            'valid' => $reason === null,
+            'reason' => $reason,
+            'message' => $message,
+        ];
     }
 
     /**

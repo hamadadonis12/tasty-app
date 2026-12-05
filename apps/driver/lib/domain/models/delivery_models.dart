@@ -233,17 +233,104 @@ class EndedDelivery {
   );
 }
 
+/// One delivery's earning, as the ledger recorded it.
+///
+/// [baseCentimes] and [distanceCentimes] are the fee as dispatch priced it.
+/// There are no tips: customers cannot add one, so the API sends none.
 class EarningEntry {
-  const EarningEntry({required this.id, required this.amountCentimes, required this.earnedAt});
+  const EarningEntry({
+    required this.id,
+    required this.amountCentimes,
+    required this.earnedAt,
+    this.currency = 'CDF',
+    this.deliveryId,
+    this.reference,
+    this.restaurant,
+    this.baseCentimes,
+    this.distanceCentimes,
+  });
 
   final String id;
   final int amountCentimes;
   final DateTime? earnedAt;
+  final String currency;
+  final String? deliveryId;
+  final String? reference;
+  final String? restaurant;
+  final int? baseCentimes;
+  final int? distanceCentimes;
 
-  factory EarningEntry.fromJson(Map<String, dynamic> json) => EarningEntry(
+  factory EarningEntry.fromJson(Map<String, dynamic> json) {
+    final breakdown = json['breakdown'] is Map<String, dynamic> ? json['breakdown'] as Map<String, dynamic> : const {};
+
+    return EarningEntry(
+      id: json['id'] as String? ?? '',
+      amountCentimes: json['amount_centimes'] as int? ?? 0,
+      earnedAt: DateTime.tryParse(json['earned_at'] as String? ?? ''),
+      currency: json['currency'] as String? ?? 'CDF',
+      deliveryId: json['delivery_id'] as String?,
+      reference: json['reference'] as String?,
+      restaurant: json['restaurant'] as String?,
+      baseCentimes: breakdown['base_centimes'] as int?,
+      distanceCentimes: breakdown['distance_centimes'] as int?,
+    );
+  }
+}
+
+/// A bonus, penalty or correction finance recorded for the driver: positive
+/// is owed to them, negative is taken back. [label] is in the language the
+/// request asked for.
+class EarningAdjustment {
+  const EarningAdjustment({
+    required this.id,
+    required this.amountCentimes,
+    required this.currency,
+    required this.label,
+    this.createdAt,
+  });
+
+  final String id;
+  final int amountCentimes;
+  final String currency;
+  final String label;
+  final DateTime? createdAt;
+
+  factory EarningAdjustment.fromJson(Map<String, dynamic> json) => EarningAdjustment(
     id: json['id'] as String? ?? '',
     amountCentimes: json['amount_centimes'] as int? ?? 0,
-    earnedAt: DateTime.tryParse(json['earned_at'] as String? ?? ''),
+    currency: json['currency'] as String? ?? 'CDF',
+    label: json['reason_label'] as String? ?? '',
+    createdAt: DateTime.tryParse(json['created_at'] as String? ?? ''),
+  );
+}
+
+/// What a period came to in one currency. Francs and dollars are never added
+/// together.
+class EarningsTotal {
+  const EarningsTotal({
+    required this.currency,
+    required this.totalCentimes,
+    this.earnedCentimes,
+    this.adjustmentsCentimes = 0,
+    this.deliveryCount = 0,
+  });
+
+  final String currency;
+  final int totalCentimes;
+
+  /// From deliveries alone. Defaults to [totalCentimes] less adjustments.
+  final int? earnedCentimes;
+  final int adjustmentsCentimes;
+  final int deliveryCount;
+
+  int get fromDeliveries => earnedCentimes ?? totalCentimes - adjustmentsCentimes;
+
+  factory EarningsTotal.fromJson(Map<String, dynamic> json) => EarningsTotal(
+    currency: json['currency'] as String? ?? 'CDF',
+    totalCentimes: json['total_centimes'] as int? ?? 0,
+    earnedCentimes: json['earned_centimes'] as int?,
+    adjustmentsCentimes: json['adjustments_centimes'] as int? ?? 0,
+    deliveryCount: json['delivery_count'] as int? ?? 0,
   );
 }
 
@@ -253,21 +340,54 @@ class EarningsSummary {
     required this.totalCentimes,
     required this.deliveryCount,
     required this.entries,
-  });
+    this.currency = 'CDF',
+    List<EarningsTotal>? totals,
+    this.adjustments = const [],
+  }) : _totals = totals;
 
   final String period;
+
+  /// The headline figure, in [currency].
   final int totalCentimes;
   final int deliveryCount;
   final List<EarningEntry> entries;
+  final String currency;
+  final List<EarningAdjustment> adjustments;
+  final List<EarningsTotal>? _totals;
 
-  factory EarningsSummary.fromJson(Map<String, dynamic> json) => EarningsSummary(
-    period: json['period'] as String? ?? 'today',
-    totalCentimes: json['total_centimes'] as int? ?? 0,
-    deliveryCount: json['delivery_count'] as int? ?? 0,
-    entries: (json['entries'] as List<dynamic>? ?? const [])
-        .map((e) => EarningEntry.fromJson(e as Map<String, dynamic>))
-        .toList(),
-  );
+  /// One line per currency, the headline's first. An API from before RM-49
+  /// sent only the headline, so that is the one line.
+  List<EarningsTotal> get totals =>
+      _totals ??
+      [EarningsTotal(currency: currency, totalCentimes: totalCentimes, deliveryCount: deliveryCount)];
+
+  /// The headline line: what [totalCentimes] is made of.
+  EarningsTotal get headline => totals.firstWhere((t) => t.currency == currency, orElse: () => totals.first);
+
+  /// The other currencies the period has money in.
+  List<EarningsTotal> get otherTotals => totals.where((t) => t.currency != headline.currency).toList();
+
+  bool get isEmpty => entries.isEmpty && adjustments.isEmpty;
+
+  factory EarningsSummary.fromJson(Map<String, dynamic> json) {
+    final totals = json['totals'] as List<dynamic>?;
+
+    return EarningsSummary(
+      period: json['period'] as String? ?? 'today',
+      totalCentimes: json['total_centimes'] as int? ?? 0,
+      deliveryCount: json['delivery_count'] as int? ?? 0,
+      currency: json['currency'] as String? ?? 'CDF',
+      totals: totals == null || totals.isEmpty
+          ? null
+          : totals.map((t) => EarningsTotal.fromJson(t as Map<String, dynamic>)).toList(),
+      entries: (json['entries'] as List<dynamic>? ?? const [])
+          .map((e) => EarningEntry.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      adjustments: (json['adjustments'] as List<dynamic>? ?? const [])
+          .map((e) => EarningAdjustment.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+  }
 }
 
 class DeliveryHistoryEntry {
@@ -280,6 +400,7 @@ class DeliveryHistoryEntry {
     this.reference,
     this.deliveredAt,
     this.payoutCentimes,
+    this.payoutCurrency = 'CDF',
   });
 
   final String id;
@@ -290,6 +411,7 @@ class DeliveryHistoryEntry {
   final String? reference;
   final DateTime? deliveredAt;
   final int? payoutCentimes;
+  final String payoutCurrency;
 
   factory DeliveryHistoryEntry.fromJson(Map<String, dynamic> json) => DeliveryHistoryEntry(
     id: json['id'] as String? ?? '',
@@ -300,6 +422,7 @@ class DeliveryHistoryEntry {
     reference: json['reference'] as String?,
     deliveredAt: DateTime.tryParse(json['delivered_at'] as String? ?? ''),
     payoutCentimes: json['payout_centimes'] as int?,
+    payoutCurrency: json['payout_currency'] as String? ?? 'CDF',
   );
 }
 

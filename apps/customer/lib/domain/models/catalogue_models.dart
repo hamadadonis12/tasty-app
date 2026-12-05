@@ -214,6 +214,14 @@ class BranchMenu {
     }
     return null;
   }
+
+  /// The meal deal with this id, if the branch still sells it (audit G-125).
+  ComboDto? comboById(String id) {
+    for (final combo in combos) {
+      if (combo.id == id) return combo;
+    }
+    return null;
+  }
 }
 
 @immutable

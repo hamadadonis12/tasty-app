@@ -2,8 +2,9 @@ import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 import '../../api/app_version.dart';
 import '../../l10n/tr.dart';
+import 'privacy_policy_screen.dart';
 
-/// `legal` — Terms of Service, Privacy Policy and licenses. Real, scrollable
+/// `legal` — Terms of Service, the privacy policy and licenses. Real, scrollable
 /// content (no "coming soon"), grouped into expandable sections.
 class LegalScreen extends StatelessWidget {
   const LegalScreen({super.key});
@@ -25,6 +26,29 @@ class LegalScreen extends StatelessWidget {
             style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
           ),
           const SizedBox(height: TastySpacing.sectionGap),
+          // The full policy has its own page (RM-42); a summary here would be
+          // a second version to keep in step.
+          Container(
+            margin: const EdgeInsets.only(bottom: TastySpacing.stackMd),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerLowest,
+              borderRadius: TastyRadii.lgRadius,
+              boxShadow: TastyShadows.ambient,
+            ),
+            clipBehavior: Clip.antiAlias,
+            // The tile's ink needs a Material above the card's colour.
+            child: Material(
+              type: MaterialType.transparency,
+              child: ListTile(
+                key: const Key('legal-privacy-policy'),
+                title: Text(tr('Privacy policy'), style: text.titleSmall),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const PrivacyPolicyScreen()),
+                ),
+              ),
+            ),
+          ),
           ..._sections.map((s) => _LegalSection(title: s.$1, body: s.$2)),
           const SizedBox(height: TastySpacing.stackLg),
           Center(
@@ -48,10 +72,6 @@ class LegalScreen extends StatelessWidget {
     (
       tr('Terms of Service'),
       tr('By using TastyLife you agree to order food through our marketplace for personal use. Orders are prepared by independent restaurants and delivered by TastyLife drivers. The price, the delivery fee and the total are shown before you confirm.'),
-    ),
-    (
-      tr('Privacy Policy'),
-      tr('We keep your name, phone number, email, saved addresses, orders and points to run the service. Your location is read when you ask the app to find you, to show the restaurants that can deliver to you and to save an address. The microphone is used only for voice search when you tap it, and the camera or photos only when you choose a profile picture; the picture stays on your phone. We do not sell your personal data. In Account you can download everything we hold about you or delete your account at any time.'),
     ),
     (
       tr('Payments & Refunds'),

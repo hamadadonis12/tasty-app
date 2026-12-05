@@ -8,6 +8,7 @@ use App\Mail\AccountInvitation;
 use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\BranchHour;
+use App\Models\City;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\Restaurant;
@@ -38,14 +39,14 @@ final class OnboardingTest extends TestCase
         $this->admin = User::factory()->admin()->create();
     }
 
-    private function apply(string $email = 'didier@mama.test'): void
+    private function apply(string $email = 'didier@mama.test', string $city = 'Kinshasa'): void
     {
         $this->postJson('/api/v1/restaurant-applications', [
             'restaurant_name' => "Mama's Kitchen",
             'contact_name' => 'Didier Mbala',
             'email' => $email,
             'phone' => '+243 850 000 111',
-            'city' => 'Kinshasa',
+            'city' => $city,
             'address' => '12 Avenue du Commerce, Gombe',
             'cuisine' => 'Congolese',
         ])->assertStatus(202)->assertJsonPath('data.received', true);
@@ -130,6 +131,68 @@ final class OnboardingTest extends TestCase
         $this->actingAs($this->admin)->withHeader('Idempotency-Key', (string) Str::uuid())
             ->postJson("/api/v1/admin/restaurants/{$restaurant->public_id}/status", ['status' => 'active'])
             ->assertOk()->assertJsonPath('data.status', 'active');
+    }
+
+    /** Approves the one waiting application and returns its restaurant. */
+    private function approveWaiting(): Restaurant
+    {
+        $application = RestaurantApplication::query()->where('status', 'submitted')->sole();
+        $this->actingAs($this->admin)->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson("/api/v1/admin/restaurant-applications/{$application->public_id}/approve")->assertOk();
+
+        return Restaurant::query()->whereKey($application->fresh()?->restaurant_id)->sole();
+    }
+
+    #[Test]
+    public function an_approved_restaurant_is_placed_in_the_city_it_applied_from(): void
+    {
+        $lubumbashi = City::create([
+            'code' => 'lubumbashi', 'name' => 'Lubumbashi', 'country_code' => 'CD',
+            'timezone' => 'Africa/Lubumbashi', 'currency' => 'USD',
+        ]);
+
+        // Typed as people type it: the city is still recognised (audit G-117).
+        $this->apply('chef@lubumbashi.test', '  lubumbashi ');
+        $restaurant = $this->approveWaiting();
+
+        $this->assertSame($lubumbashi->id, (int) $restaurant->city_id);
+        $this->assertSame('USD', $restaurant->getAttribute('currency'));
+
+        // Its first branch keeps Lubumbashi's clock, not Kinshasa's.
+        $owner = User::query()->where('email', 'chef@lubumbashi.test')->sole();
+        $this->forgetAuthenticatedUser();
+        $branch = $this->actingAs($owner)->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson("/api/v1/owner/restaurants/{$restaurant->public_id}/branches", [
+                'name' => 'Centre', 'address' => 'Avenue Mama Yemo', 'city' => 'Lubumbashi',
+                'lat' => -11.66, 'lng' => 27.48,
+            ])->assertCreated()->assertJsonPath('data.timezone', 'Africa/Lubumbashi')->json('data.id');
+        $this->assertSame($lubumbashi->id, (int) Branch::query()->where('public_id', $branch)->value('city_id'));
+        $this->assertSame('USD', Branch::query()->where('public_id', $branch)->value('currency'));
+    }
+
+    #[Test]
+    public function a_city_the_platform_does_not_run_in_falls_back_to_the_default_city(): void
+    {
+        $this->apply('chef@matadi.test', 'Matadi');
+        $restaurant = $this->approveWaiting();
+
+        $default = City::query()->where('is_default', true)->sole();
+        $this->assertSame($default->id, (int) $restaurant->city_id);
+        $this->assertSame($default->getAttribute('currency'), $restaurant->getAttribute('currency'));
+    }
+
+    #[Test]
+    public function a_branch_created_without_a_timezone_keeps_its_citys_clock(): void
+    {
+        $goma = City::create([
+            'code' => 'goma', 'name' => 'Goma', 'country_code' => 'CD',
+            'timezone' => 'Africa/Lubumbashi', 'currency' => 'CDF',
+        ]);
+        $restaurant = Restaurant::factory()->create(['city_id' => $goma->id]);
+
+        $branch = Branch::factory()->create(['restaurant_id' => $restaurant->id, 'timezone' => null]);
+
+        $this->assertSame('Africa/Lubumbashi', $branch->fresh()?->timezone);
     }
 
     #[Test]

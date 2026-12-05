@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Settlements;
 
+use App\Application\Cities\CityDirectory;
 use App\Models\SettlementLine;
 use App\Models\SettlementStatement;
 use App\Support\Pdf\SimplePdf;
@@ -63,7 +64,7 @@ final class StatementDocuments
     {
         $currency = (string) $statement->getAttribute('currency');
         $money = fn (int $minor): string => number_format($minor / 100, 2, '.', ' ').' '.$currency;
-        $tz = (string) ($statement->getRelationValue('city')?->getAttribute('timezone') ?? 'Africa/Kinshasa');
+        $tz = (string) ($statement->getRelationValue('city')?->getAttribute('timezone') ?? app(CityDirectory::class)->timezone(null));
 
         $pdf = (new SimplePdf)
             ->line('TastyLife', 18, true)

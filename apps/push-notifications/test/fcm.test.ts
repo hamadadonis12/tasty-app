@@ -70,3 +70,56 @@ test('a refused sign-in is retried, and a 401 forces a fresh sign-in', async () 
   assert.equal((await sender.send(message())).status, 'delivered');
   assert.equal(calls.filter((c) => c.url.includes('oauth2')).length, 2);
 });
+
+test('a delivery offer reaches Android as data the Driver app rings for, and iPhones as a time-sensitive alert (RM-47)', async () => {
+  const now = Date.parse('2026-12-05T10:00:00Z');
+  const { fetch, calls } = fakeFetch([signedIn, () => json(200, { name: 'projects/x/messages/2' })]);
+  const delivery = {
+    device_id: 3,
+    service: 'fcm' as const,
+    platform: 'android',
+    token: 'tok-driver',
+    title: 'New delivery offer',
+    body: 'A delivery from Burger Lab is waiting for you.',
+  };
+
+  const outcome = await new FcmSender(serviceAccount(), fetch, () => now).send({
+    delivery,
+    data: { type: 'offer.created', delivery_id: 'd-1' },
+    expiresAt: '2026-12-05T10:00:45Z',
+  });
+
+  assert.equal(outcome.status, 'delivered');
+  const sent = JSON.parse(String(calls[1]!.init.body)).message;
+
+  // No notification block: Firebase would display it itself, on a quiet
+  // default channel, and the app could neither ring nor open full screen.
+  assert.equal(sent.notification, undefined);
+  assert.equal(sent.android.notification, undefined);
+  assert.equal(sent.android.priority, 'high');
+  assert.equal(sent.android.ttl, '45s');
+  assert.deepEqual(sent.data, {
+    type: 'offer.created',
+    delivery_id: 'd-1',
+    title: 'New delivery offer',
+    body: 'A delivery from Burger Lab is waiting for you.',
+    ttl_seconds: '45',
+  });
+
+  assert.deepEqual(sent.apns.payload.aps.alert, { title: 'New delivery offer', body: 'A delivery from Burger Lab is waiting for you.' });
+  assert.equal(sent.apns.payload.aps.sound, 'default');
+  assert.equal(sent.apns.payload.aps['interruption-level'], 'time-sensitive');
+  assert.equal(sent.apns.headers['apns-priority'], '10');
+  assert.equal(sent.apns.headers['apns-push-type'], 'alert');
+  assert.equal(sent.apns.headers['apns-expiration'], String(now / 1000 + 45));
+});
+
+test('everything else is still a notification Firebase displays', async () => {
+  const { fetch, calls } = fakeFetch([signedIn, () => json(200, {})]);
+  await new FcmSender(serviceAccount(), fetch).send({ ...message(), data: { type: 'order.changed', order_id: 'o-1' } });
+
+  const sent = JSON.parse(String(calls[1]!.init.body)).message;
+  assert.deepEqual(sent.notification, { title: 'On its way', body: 'Your driver left' });
+  assert.equal(sent.android.ttl, undefined);
+  assert.equal(sent.apns.payload.aps['interruption-level'], undefined);
+});

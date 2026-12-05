@@ -100,6 +100,8 @@ final class DomainEvents
             'order_id' => $orderId,
             'stage' => $delivery->getAttribute('stage') instanceof \BackedEnum ? (string) $delivery->getAttribute('stage')->value : (string) $delivery->getAttribute('stage'),
             'payout_centimes' => (int) $delivery->payout_centimes,
+            // The currency the payout is in (audit NF-050).
+            'payout_currency' => (string) ($delivery->getAttribute('payout_currency') ?? 'CDF'),
         ]);
     }
 

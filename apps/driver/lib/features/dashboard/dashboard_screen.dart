@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../domain/models/delivery_models.dart';
 import '../../domain/models/driver_models.dart';
 import '../../services/location_service.dart';
+import '../../services/offer_alert_settings.dart';
 import '../../services/realtime_synchroniser.dart';
 import '../../ui/driver_ui.dart';
 import '../session/driver_session.dart';
@@ -87,6 +88,10 @@ class DriverDashboardScreen extends StatelessWidget {
                 const SizedBox(height: 16),
               ],
 
+              // Offers that could not ring on a locked phone (RM-47). Shown
+              // only when Android says so.
+              if (profile != null && profile.kycStatus.permitsWork) const OfferAlertCheck(),
+
               if (profile != null && !profile.kycStatus.permitsWork)
                 _KycBlocked(profile: profile)
               else
@@ -137,6 +142,77 @@ class _EndedNotice extends StatelessWidget {
           Align(
             alignment: Alignment.centerRight,
             child: TextButton(onPressed: onDismiss, child: Text(l.understood)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Says when this phone would not ring for an offer with the app closed, and
+/// opens the settings page that fixes it (RM-47): notifications turned off,
+/// or, on Android 14 and later, offers not allowed to open full screen.
+///
+/// Checked again whenever the app comes back, so the card goes away as soon
+/// as the driver returns from the settings.
+class OfferAlertCheck extends StatefulWidget {
+  const OfferAlertCheck({super.key, this.settings = const OfferAlertSettings()});
+
+  final OfferAlertSettings settings;
+
+  @override
+  State<OfferAlertCheck> createState() => _OfferAlertCheckState();
+}
+
+class _OfferAlertCheckState extends State<OfferAlertCheck> with WidgetsBindingObserver {
+  OfferAlertStatus _status = OfferAlertStatus.ok;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _check();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _check();
+  }
+
+  Future<void> _check() async {
+    final status = await widget.settings.status();
+    if (mounted) setState(() => _status = status);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_status.needsAttention) return const SizedBox.shrink();
+
+    final l = AppLocalizations.of(context);
+    final notificationsOff = !_status.notifications;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        key: const Key('offer-alerts-check'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DriverBanner(
+            message: notificationsOff ? l.offerAlertsOff : l.offerAlertsNotFullScreen,
+            tone: notificationsOff ? BannerTone.error : BannerTone.warning,
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            key: const Key('offer-alerts-settings'),
+            onPressed: widget.settings.openSettings,
+            icon: const Icon(Icons.notifications_active_outlined),
+            label: Text(notificationsOff ? l.openSettings : l.offerAlertsAllow),
           ),
         ],
       ),

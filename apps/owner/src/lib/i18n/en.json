@@ -274,6 +274,7 @@
   "payment.awaiting_payment": "Waiting for payment",
   "payment.cash_on_delivery": "Cash on delivery",
   "payment.refund_required": "To be refunded",
+  "payment.refunded": "Refunded",
   "branch.allHeading": "All branches",
   "branch.none": "No branches",
   "reports.from": "From",

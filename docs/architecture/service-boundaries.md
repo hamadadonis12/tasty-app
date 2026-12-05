@@ -14,15 +14,17 @@ later leave the monolith.
 reads every `use` statement under `app/Application` and `app/Domain` and
 fails on a call this page does not allow. Today's exceptions are listed there
 and below under the same names; the test also fails when one disappears, so
-the list can only shrink.
+the list can only shrink. The same test, and a schema test, also hold the
+data lines and the controllers to these rules: see
+[Checks on data and endpoints](#checks-on-data-and-endpoints).
 
 ## Modules
 
 | Module | Code (`app/Application/...`) | Owns these tables |
 |---|---|---|
-| **Identity** | `Accounts` | `users`, `personal_access_tokens`, `roles`, `permissions`, `model_has_roles`, `model_has_permissions`, `role_has_permissions`, `account_invitation_tokens` |
+| **Identity** | `Accounts` | `users`, `personal_access_tokens`, `roles`, `permissions`, `model_has_roles`, `model_has_permissions`, `role_has_permissions`, `account_invitation_tokens`, `password_reset_tokens`, `sessions` |
 | **Customers** | `Customers` (except the files below), `Growth` | `customers`, `customer_addresses`, `customer_favourites`, `loyalty_entries`, `otp_codes`, `pending_registrations`, `loyalty_tiers`, `referral_codes`, `referrals`, `discount_codes`, `discount_redemptions` |
-| **Catalogue** | `Restaurants`, `Menus`, `Promotions`, `Ratings`, `Customers/CatalogueCache`, `Customers/ServiceabilityService` | `restaurant_cuisines`, `restaurant_tags`, `menu_availability_windows`, `menu_combos`, `menu_combo_items`, `menu_item_photos`, `order_ratings`, `restaurants`, `restaurant_users`, `restaurant_user_branches`, `branches`, `branch_hours`, `branch_closures`, `branch_menu_items`, `menu_categories`, `menu_items`, `menu_item_modifier_groups`, `menu_item_modifiers`, `delivery_zones`, `delivery_zone_cells`, `promotions`, `promotion_events`, `restaurant_applications` |
+| **Catalogue** | `Restaurants`, `Menus`, `Promotions`, `Ratings`, `Customers/CatalogueCache`, `Customers/ServiceabilityService` | `restaurant_cuisines`, `restaurant_tags`, `menu_availability_windows`, `menu_combos`, `menu_combo_items`, `menu_item_photos`, `order_ratings`, `restaurants`, `restaurant_users`, `restaurant_user_branches`, `branches`, `branch_hours`, `branch_closures`, `branch_menu_items`, `menu_categories`, `menu_items`, `menu_item_modifier_groups`, `menu_item_modifiers`, `delivery_zones`, `delivery_zone_cells`, `promotions`, `promotion_events`, `restaurant_applications`, `cuisines`, `tags` |
 | **Ordering** | `Orders`, `Pricing`, `Customers/OrderPlacement`, `Customers/CartValidator`, `Customers/QuoteBook` | `orders`, `order_items`, `order_item_modifiers`, `order_events`, `order_quotes`, `order_adjustments`, `delivery_fee_rules`, `tax_rates` |
 | **Payments** | `Payments`, `Settlements` | `payments`, `payment_events`, `commission_rules`, `settlement_statements`, `settlement_lines`, `settlement_adjustments`, `reconciliation_reports`, `reconciliation_mismatches` |
 | **Fulfilment** | `Deliveries`, `Dispatch`, `Handover`, `Earnings` | `deliveries`, `delivery_events`, `dispatch_offers`, `dispatch_attempts`, `dispatch_attempt_rejections`, `handover_codes`, `handover_attempts`, `driver_earnings`, `delivery_failures` |
@@ -31,11 +33,15 @@ the list can only shrink.
 | **Support** | `Support`, `Disputes` | `support_teams`, `support_team_members`, `support_sla_targets`, `support_cases`, `support_case_events`, `help_articles`, `disputes`, `dispute_events` |
 | **Risk** | `Risk` | `risk_flags` |
 | **Reporting** | `Reporting` | none: reads, from the replica where there is one |
-| **Platform** | `Audit`, `Events`, `Realtime`, `Features`, `Monitoring`, `Cities`, `Money`, `Settings` | `audit_logs`, `outbox_messages`, `realtime_events`, `feature_overrides`, `idempotency_keys`, `cities`, `districts`, `exchange_rates`, `platform_settings` |
+| **Platform** | `Audit`, `Events`, `Realtime`, `Features`, `Monitoring`, `Cities`, `Money`, `Settings` | `audit_logs`, `outbox_messages`, `realtime_events`, `feature_overrides`, `idempotency_keys`, `cities`, `districts`, `exchange_rates`, `platform_settings`, and the framework's own: `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `migrations` |
 
 Three files sit in the `Customers` namespace but belong to Ordering or
 Catalogue (the test maps them by file). Moving them is a rename with no
 behaviour change, left for when Ordering is extracted.
+
+The architecture tests read this table: every table the migrations create
+must be in it (`CrossModuleForeignKeysTest`), and a new table is given an
+owner by adding it here.
 
 ## Allowed calls
 
@@ -47,7 +53,7 @@ A module may call its own code, the Platform, and:
 | Catalogue | Identity (approving a restaurant application invites its owner, G-120) |
 | Customers | Identity |
 | Ordering | Customers (cart pricing, loyalty at checkout), Catalogue (menu, stock, opening hours), Risk (flags on placement and cancellation, G-118) |
-| Payments | Ordering |
+| Payments | Ordering (a confirmed payment releases a held order, `OrderPayments::paid`, tracker RM-21) |
 | Fulfilment | Drivers, Catalogue, Risk (failed handover codes, G-118) |
 | Drivers | Identity |
 | Notifications | - |
@@ -107,6 +113,36 @@ older rows were filled in by the migration
 `HistoryActorTest`). `actor_id` is still written for one release and read by
 nothing; the next release drops it.
 
+## Checks on data and endpoints
+
+Calls between modules are only half of a boundary. Three more ratchets
+(tracker N-09, G-84, G-182) work like the call check: today's crossings are
+frozen in a list, a new one fails, and one that has gone must be taken off
+the list, so each list only shrinks.
+
+| Check | Where | What fails | Frozen on 2026-12-05 |
+|---|---|---|---|
+| Reading another module's data | `ModuleBoundariesTest`, `DATA_EXCEPTIONS` | Code under `app/Application` or `app/Http` that uses another module's model (`App\Models\...`) or names its table in `DB::table`, `join` or `from`, unless its module may call the owner | 93 reads |
+| Endpoints calling other modules | `ModuleBoundariesTest`, `HTTP_MODULE`, `HTTP_EXCEPTIONS` | A controller, resource or middleware calling Application code of a module that the module it serves may not call. Every file under `app/Http` is mapped to a module; a new file must be added | 13 calls |
+| Foreign keys across modules | `tests/Feature/Architecture/CrossModuleForeignKeysTest.php`, `KNOWN` | A new foreign key from one module's table to another's, read from the live test schema | 87 keys, 42 of them to `users` |
+
+What counts:
+
+- Owners come from the [Modules](#modules) table above. Platform tables
+  (cities, audit log, outbox...) may be read and pointed at by everyone.
+- The acting login, `users`, may be read by every module's code: every
+  request carries one, and every history row names it (NF-056). A service
+  that leaves gets the id from the token and asks Identity for anything else.
+  Foreign keys to `users` still count, because a split database cannot keep
+  them.
+- A module may read the data of the modules it may call (Allowed calls).
+  That is a step back from the rule for a service that has left - "nobody
+  else reads its tables" - and is accepted while there is one database
+  ([decisions](decisions.md)); the module's reads go when it moves out.
+- Not seen: relations reached through one's own model (`$order->delivery`)
+  and table names inside raw SQL strings. The foreign key check covers the
+  schema side of those.
+
 ## Moving to services: the strangler steps
 
 The outbox (`docs/events`, audit G-87) is what makes each step safe: every
@@ -125,7 +161,11 @@ replace it, published in the same transaction as the change.
 3. **Payments.** Consumes `order.placed` (amount due), `order.status_changed`
    (cancelled: stop or refund) and `delivery.stage_changed` (delivered: cash
    collected). Publishes `payment.status_changed`, which Ordering already
-   gets today. Owns `payments`, `payment_events`.
+   gets today; when extracted, Ordering releases a held mobile-money order on
+   it instead of Payments calling `OrderPayments::paid`. Owns `payments`,
+   `payment_events`. Which ways to pay checkout offers is asked of Payments
+   by the HTTP layer (`PaymentOptions`), not by order placement, so Ordering
+   never calls Payments.
 4. **Fulfilment (dispatch).** The busiest write path. Consumes
    `order.status_changed` (to `ready`: dispatch; to `cancelled`: close),
    `driver.kyc_status_changed`; reads driver positions. Publishes

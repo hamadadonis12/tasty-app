@@ -5,6 +5,7 @@ import '../api/api_error.dart';
 import '../api/result.dart';
 import '../domain/models/notification_models.dart';
 import '../domain/models/catalogue_models.dart';
+import '../domain/models/checkout_models.dart';
 import '../domain/models/customer_models.dart';
 import '../domain/models/order_models.dart';
 import '../domain/repositories/customer_repositories.dart';
@@ -204,6 +205,39 @@ class ApiAuthRepository with _Envelope implements AuthRepository {
             .toList(),
       );
     });
+  }
+
+  /// How old a token may get before the app asks for a new one (RM-41).
+  ///
+  /// Tokens end thirty days after they are issued. A week leaves room for a
+  /// phone that is only opened now and then, without a request on every
+  /// launch.
+  static const refreshTokenAfter = Duration(days: 7);
+
+  @override
+  Future<Result<bool>> refreshTokenIfDue({DateTime? now}) async {
+    final token = await _tokens.read();
+    if (token == null || token.isEmpty) return const Success(false);
+
+    // A token kept by an older version has no date and is refreshed now; so
+    // is one dated in the future, which means the phone's clock moved.
+    final written = await _tokens.writtenAt();
+    final at = now ?? DateTime.now();
+    if (written != null && !written.isAfter(at) && at.difference(written) < refreshTokenAfter) {
+      return const Success(false);
+    }
+
+    final result = await _client.post('/customer/auth/refresh');
+
+    return result.fold(
+      (json) async {
+        final fresh = (json['data'] as Map?)?['token'];
+        if (fresh is! String || fresh.isEmpty) return const Success(false);
+        await _tokens.write(fresh);
+        return const Success(true);
+      },
+      (failure) async => Failure<bool>(failure),
+    );
   }
 
   @override
@@ -407,11 +441,16 @@ class ApiDiscoveryRepository with _Envelope implements DiscoveryRepository {
   final ApiClient _client;
 
   @override
-  Future<Result<bool>> updateRequired(String version) async {
+  Future<Result<AppUpdate>> versionCheck(String version) async {
     final result = await _client.get('/app/version', query: {'app': 'customer', 'version': version});
 
     return result.fold(
-      (json) => Success(((json['data'] as Map?)?['update_required'] as bool?) ?? false),
+      (json) {
+        final data = json['data'] as Map?;
+        if (data?['update_required'] == true) return const Success(AppUpdate.required);
+        if (data?['update_available'] == true) return const Success(AppUpdate.available);
+        return const Success(AppUpdate.none);
+      },
       (failure) => Failure(failure),
     );
   }
@@ -492,8 +531,11 @@ class ApiOrderingRepository with _Envelope implements OrderingRepository {
     String? addressId,
     int? clientSubtotalCentimes,
     String fulfilment = 'delivery',
+    int loyaltyPoints = 0,
+    String? discountCode,
   }) async {
     final pickup = fulfilment == 'pickup';
+    final code = discountCode?.trim();
 
     return map(
       await _client.post('/customer/cart/validate', body: {
@@ -504,9 +546,38 @@ class ApiOrderingRepository with _Envelope implements OrderingRepository {
         if (!pickup && addressId == null && lat != null) 'lat': lat,
         if (!pickup && addressId == null && lng != null) 'lng': lng,
         'client_subtotal_centimes': ?clientSubtotalCentimes,
+        if (loyaltyPoints > 0) 'loyalty_points': loyaltyPoints,
+        if (code != null && code.isNotEmpty) 'discount_code': code,
       }),
       CartValidation.fromJson,
     );
+  }
+
+  @override
+  Future<Result<PaymentOptions>> paymentOptions() async {
+    return map(await _client.get('/customer/payment-options'), PaymentOptions.fromJson);
+  }
+
+  @override
+  Future<Result<PaymentAttempt>> startPayment(
+    String orderId, {
+    required String phone,
+    required String idempotencyKey,
+  }) async {
+    return map(
+      await _client.post(
+        '/customer/orders/$orderId/payments',
+        idempotencyKey: idempotencyKey,
+        // The network is the one chosen at checkout; only the number is sent.
+        body: {'phone': phone.trim()},
+      ),
+      PaymentAttempt.fromJson,
+    );
+  }
+
+  @override
+  Future<Result<PaymentAttempt>> payment(String paymentId) async {
+    return map(await _client.get('/customer/payments/$paymentId'), PaymentAttempt.fromJson);
   }
 
   @override
@@ -521,8 +592,12 @@ class ApiOrderingRepository with _Envelope implements OrderingRepository {
     int? clientTotalCentimes,
     String? quoteId,
     String fulfilment = 'delivery',
+    String paymentMethod = 'cash',
+    String? discountCode,
+    int? clientPayableCentimes,
   }) async {
     final pickup = fulfilment == 'pickup';
+    final code = discountCode?.trim();
 
     return map(
       await _client.post(
@@ -540,6 +615,10 @@ class ApiOrderingRepository with _Envelope implements OrderingRepository {
           'client_subtotal_centimes': ?clientSubtotalCentimes,
           // The full bill the customer confirmed (audit G-155).
           'client_total_centimes': ?clientTotalCentimes,
+          // And what they pay after their code and points (tracker RM-22).
+          'client_payable_centimes': ?clientPayableCentimes,
+          'payment_method': paymentMethod,
+          if (code != null && code.isNotEmpty) 'discount_code': code,
         },
       ),
       CustomerOrder.fromJson,

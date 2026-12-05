@@ -28,6 +28,21 @@ enum ApiErrorCode {
   /// quoted (audit G-119).
   menuChanged('MENU_CHANGED'),
 
+  /// The restaurant prices in money other than francs (tracker RM-22).
+  currencyNotAccepted('CURRENCY_NOT_ACCEPTED'),
+
+  /// The discount code was refused; the message says why (audit G-127).
+  discountCodeInvalid('DISCOUNT_CODE_INVALID'),
+
+  // --- Payments ---------------------------------------------------------------
+
+  /// The chosen way to pay is not offered right now (tracker CA-14).
+  paymentMethodUnavailable('PAYMENT_METHOD_UNAVAILABLE'),
+
+  /// A payment cannot be started: nothing to pay, or the time ran out.
+  paymentNotPossible('PAYMENT_NOT_POSSIBLE'),
+  paymentAlreadyMade('PAYMENT_ALREADY_MADE'),
+
   /// The delivery is not at a point where the action makes sense - asking for
   /// a handover code before a driver has collected the order, for instance.
   invalidStageTransition('INVALID_STAGE_TRANSITION'),
@@ -83,7 +98,11 @@ enum ApiErrorCode {
       this == ApiErrorCode.menuChanged ||
       this == ApiErrorCode.modifierSelectionInvalid ||
       this == ApiErrorCode.branchClosed ||
-      this == ApiErrorCode.outsideDeliveryArea;
+      this == ApiErrorCode.outsideDeliveryArea ||
+      // A code or points that no longer hold: the customer removes them or
+      // pays the full price, having seen why (audit G-127, tracker CA-14).
+      this == ApiErrorCode.discountCodeInvalid ||
+      this == ApiErrorCode.insufficientLoyaltyPoints;
 }
 
 /// A failed call, in terms the app can act on.
@@ -139,6 +158,12 @@ class ApiFailure implements Exception {
   String? get hint {
     final value = details['hint'];
     return value is String ? value : null;
+  }
+
+  /// How long the server asked the app to wait, for a RATE_LIMITED refusal.
+  int? get retryAfterSeconds {
+    final value = details['retry_after_seconds'];
+    return value is num ? value.toInt() : null;
   }
 
   /// The structured cart changes behind a refusal, when there are any.

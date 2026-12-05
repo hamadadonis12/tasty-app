@@ -15,6 +15,31 @@ void main() {
     );
   });
 
+  test('the release manifest asks for what the app uses while a driver works (RM-46)', () {
+    final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+
+    for (final permission in [
+      // Offers and delivery news, Android 13 and later.
+      'POST_NOTIFICATIONS',
+      // Dispatch needs the driver's position while online.
+      'ACCESS_FINE_LOCATION',
+      'ACCESS_COARSE_LOCATION',
+      // Positions keep coming while the driver navigates in another app.
+      'FOREGROUND_SERVICE',
+      'FOREGROUND_SERVICE_LOCATION',
+      'WAKE_LOCK',
+    ]) {
+      expect(manifest, contains('<uses-permission android:name="android.permission.$permission"/>'), reason: permission);
+    }
+
+    // The foreground service covers the background: asking for background
+    // location as well would only add a Play review and a scarier prompt.
+    expect(manifest, isNot(contains('ACCESS_BACKGROUND_LOCATION')));
+    // Photos are taken by the camera app, which needs no permission here;
+    // declaring CAMERA without asking for it would make that fail.
+    expect(manifest, isNot(contains('android.permission.CAMERA')));
+  });
+
   test('the app is named for drivers, not "driver"', () {
     final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
 

@@ -7,6 +7,7 @@ namespace Tests\Feature\Api\Driver;
 use App\Application\Deliveries\DeliveryStateMachine;
 use App\Application\Dispatch\DispatchService;
 use App\Application\Dispatch\OfferAcceptance;
+use App\Application\Earnings\EarningsLedger;
 use App\Application\Handover\HandoverService;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Models\AuditLog;
@@ -20,6 +21,7 @@ use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\SettlementAdjustment;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -654,6 +656,75 @@ final class DriverEndpointTest extends TestCase
     }
 
     #[Test]
+    public function earnings_are_totalled_per_currency_with_each_delivery_and_adjustment(): void
+    {
+        // RM-49. Francs and dollars used to be added into one figure labelled
+        // francs, and bonuses or penalties were missing altogether.
+        Carbon::setTestNow(Carbon::parse('2026-12-04 12:00:00', 'UTC'));
+
+        $this->deliveredFor(250000);
+        $this->deliveredFor(300000);
+        $this->deliveredFor(500, 'USD');
+
+        $this->adjustmentFor($this->driver, 100000, 'bonus');
+        $this->adjustmentFor($this->driver, -20000, 'penalty');
+        // Someone else's, and one from before the period: neither counts.
+        $this->adjustmentFor(Driver::factory()->readyInGombe()->create(), 900000, 'bonus');
+        Carbon::setTestNow(Carbon::parse('2026-12-02 12:00:00', 'UTC'));
+        $this->adjustmentFor($this->driver, 700000, 'correction');
+        Carbon::setTestNow(Carbon::parse('2026-12-04 12:00:00', 'UTC'));
+
+        $response = $this->asDriver()->getJson('/api/v1/driver/earnings?period=today', ['Accept-Language' => 'en'])
+            ->assertOk()
+            ->assertJsonPath('data.currency', 'CDF')
+            ->assertJsonPath('data.total_centimes', 630000)
+            ->assertJsonPath('data.delivery_count', 3)
+            ->assertJsonPath('data.totals.0.currency', 'CDF')
+            ->assertJsonPath('data.totals.0.earned_centimes', 550000)
+            ->assertJsonPath('data.totals.0.adjustments_centimes', 80000)
+            ->assertJsonPath('data.totals.0.delivery_count', 2)
+            ->assertJsonPath('data.totals.1.currency', 'USD')
+            ->assertJsonPath('data.totals.1.total_centimes', 500)
+            ->assertJsonCount(2, 'data.totals')
+            ->assertJsonCount(3, 'data.entries')
+            ->assertJsonCount(2, 'data.adjustments');
+
+        $entry = collect($response->json('data.entries'))->firstWhere('amount_centimes', 300000);
+        $this->assertSame('CDF', $entry['currency']);
+        $this->assertNotNull($entry['reference']);
+        $this->assertSame($this->branch->restaurant->name, $entry['restaurant']);
+        $base = (int) config('dispatch.payout.base_centimes');
+        $this->assertSame($base, $entry['breakdown']['base_centimes']);
+        $this->assertSame(300000 - $base, $entry['breakdown']['distance_centimes']);
+
+        $this->assertEqualsCanonicalizing(['Bonus', 'Penalty'], array_column($response->json('data.adjustments'), 'reason_label'));
+
+        // In the language the request asks for.
+        $french = $this->asDriver()->getJson('/api/v1/driver/earnings?period=today', ['Accept-Language' => 'fr'])->json('data.adjustments');
+        $this->assertEqualsCanonicalizing(['Prime', 'Pénalité'], array_column($french, 'reason_label'));
+
+        // The delivery history says which currency each payout is in.
+        $this->assertEqualsCanonicalizing(
+            ['CDF', 'CDF', 'USD'],
+            array_column($this->asDriver()->getJson('/api/v1/driver/deliveries')->json('data'), 'payout_currency'),
+        );
+
+        Carbon::setTestNow();
+    }
+
+    #[Test]
+    public function an_empty_period_is_zero_francs_not_an_error(): void
+    {
+        $this->asDriver()->getJson('/api/v1/driver/earnings?period=week')
+            ->assertOk()
+            ->assertJsonPath('data.currency', 'CDF')
+            ->assertJsonPath('data.total_centimes', 0)
+            ->assertJsonPath('data.totals.0.total_centimes', 0)
+            ->assertJsonPath('data.entries', [])
+            ->assertJsonPath('data.adjustments', []);
+    }
+
+    #[Test]
     public function the_history_is_paginated_with_the_standard_meta(): void
     {
         $this->asDriver()->getJson('/api/v1/driver/deliveries?per_page=5')
@@ -817,6 +888,37 @@ final class DriverEndpointTest extends TestCase
         }
 
         return [$delivery, app(HandoverService::class)->issue($delivery)];
+    }
+
+    /** A delivery this driver completed, with its earning recorded. */
+    private function deliveredFor(int $payout, string $currency = 'CDF'): Delivery
+    {
+        $order = Order::factory()->ready()->create(['branch_id' => $this->branch->id]);
+        $delivery = Delivery::create([
+            'order_id' => $order->id,
+            'driver_id' => $this->driver->id,
+            'stage' => 'delivered',
+            'delivered_at' => now(),
+            'branch_h3' => $this->branch->h3_cell,
+            'customer_h3' => $order->address->h3_cell,
+            'payout_centimes' => $payout,
+            'payout_currency' => $currency,
+        ]);
+        app(EarningsLedger::class)->recordFor($delivery);
+
+        return $delivery;
+    }
+
+    private function adjustmentFor(Driver $driver, int $amount, string $reason): void
+    {
+        SettlementAdjustment::create([
+            'party_type' => 'driver',
+            'driver_id' => $driver->id,
+            'currency' => 'CDF',
+            'amount_minor' => $amount,
+            'reason_code' => $reason,
+            'note' => 'Recorded by finance',
+        ]);
     }
 
     private function assignedDelivery(): Delivery

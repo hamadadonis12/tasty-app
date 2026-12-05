@@ -213,3 +213,12 @@
 		}
 	}
 }
+
+# --- Other sites on the same server -----------------------------------------
+# Sites that are not TastyLife but share this machine's ports 80 and 443 (the
+# team's tracker, another app, a staging stack beside production) go in
+# deploy/caddy/sites/<name>.caddy on the server, one file each. They are
+# server-only and git-ignored, so a release from the repository keeps them
+# instead of dropping a hand-edited block (docs/ops/production-cutover.md).
+# With no such file this line does nothing.
+import /etc/caddy/conf.d/sites/*.caddy

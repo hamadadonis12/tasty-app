@@ -3,6 +3,7 @@ import 'package:customer/api/api_error.dart';
 import 'package:customer/api/app_config.dart';
 import 'package:customer/api/result.dart';
 import 'package:customer/domain/models/catalogue_models.dart';
+import 'package:customer/domain/models/checkout_models.dart';
 import 'package:customer/domain/models/customer_models.dart';
 import 'package:customer/domain/models/order_models.dart';
 import 'package:customer/domain/models/notification_models.dart';
@@ -40,8 +41,9 @@ class FakeBackend {
   /// Favourite restaurants held "on the server" (audit G-103).
   final Set<String> favourites = {};
 
-  /// What the version check answers (audit G-116).
+  /// What the version check answers (audit G-116): required wins.
   bool updateRequired = false;
+  bool updateAvailable = false;
   final Map<String, CustomerOrder> ordersByKey = {};
   final List<CustomerOrder> orders = [];
 
@@ -63,6 +65,41 @@ class FakeBackend {
 
   /// Cart validation's answer. Tests override it to produce changes.
   CartValidation Function(List<CartLineRequest> lines)? cartAnswer;
+
+  // --- Paying at checkout (tracker CA-14, RM-21, RM-22, audit G-127) -------
+
+  /// What GET /customer/payment-options answers.
+  PaymentOptions paymentOptions = const PaymentOptions(
+    methods: [
+      PaymentMethodOption(id: 'cash', label: 'Cash', prepaid: false, available: true),
+      PaymentMethodOption(id: 'mpesa', label: 'M-Pesa', prepaid: true, available: true),
+      PaymentMethodOption(id: 'orange_money', label: 'Orange Money', prepaid: true, available: true),
+      PaymentMethodOption(id: 'airtel_money', label: 'Airtel Money', prepaid: true, available: true),
+    ],
+    defaultMethod: 'cash',
+    simulated: false,
+  );
+
+  /// Discount codes the fake accepts, with what each takes off.
+  Map<String, int> discountCodes = {'WELCOME10': 85000};
+
+  /// What the last cart question and the last placement carried.
+  int lastQuotedLoyaltyPoints = 0;
+  String? lastQuotedDiscountCode;
+  String? lastPaymentMethod;
+  String? lastDiscountCode;
+  int? lastClientPayableCentimes;
+  int lastLoyaltyPoints = 0;
+
+  /// Mobile-money payments, and how the provider answers the next one.
+  final List<PaymentAttempt> payments = [];
+  final Map<String, PaymentAttempt> paymentsByKey = {};
+  String nextPaymentOutcome = 'succeeded';
+  String? lastPaymentPhone;
+  int startPaymentCalls = 0;
+
+  /// The discount the fake's rules give [code], or null when it is refused.
+  int? discountFor(String? code) => code == null ? null : discountCodes[code.trim().toUpperCase()];
 
   int placeOrderCalls = 0;
 
@@ -158,6 +195,12 @@ class FakeBackend {
   final List<CustomerAddress> addresses = [];
 
   String? token;
+
+  /// How many launches in a row find no signal when restoring (RM-41).
+  int restoreNetworkFailures = 0;
+
+  /// Whether the stored token is old enough to be swapped for a new one.
+  bool tokenRefreshDue = false;
 
   static const home = CustomerAddress(
     id: 'address-1',
@@ -275,6 +318,30 @@ class FakeBackend {
   /// same display name - the cases where resolving an order by name would
   /// quietly serve somebody the wrong food.
   late List<MenuItemDto> menuItems = [burger, fries];
+
+  /// The branch's meal deals (audit G-125). None unless a test adds them.
+  List<ComboDto> combos = const [];
+
+  /// Price of one unit of a line: a combo at its bundle price, a dish at its own.
+  int priceOfLine(CartLineRequest line) {
+    if (line.isCombo) {
+      for (final combo in combos) {
+        if (combo.id == line.comboId) return combo.priceCentimes;
+      }
+      return 0;
+    }
+    return priceOf(line.itemId);
+  }
+
+  String nameOfLine(CartLineRequest line) {
+    if (line.isCombo) {
+      for (final combo in combos) {
+        if (combo.id == line.comboId) return combo.name;
+      }
+      return 'Unknown combo';
+    }
+    return nameOf(line.itemId);
+  }
 
   /// Price per item id, so a cart's total reflects what it actually holds.
   int priceOf(String itemId) {
@@ -414,6 +481,13 @@ class FakeAuthRepository implements AuthRepository {
   Future<Result<RestoredSession>> restore() async {
     backend.calls.add('restore');
 
+    if (backend.restoreNetworkFailures > 0) {
+      backend.restoreNetworkFailures--;
+      return const Failure(
+        ApiFailure(code: ApiErrorCode.network, message: 'No connection.'),
+      );
+    }
+
     if (backend.token == null) {
       return const Failure(
         ApiFailure(code: ApiErrorCode.unauthenticated, message: 'Not signed in.'),
@@ -423,6 +497,15 @@ class FakeAuthRepository implements AuthRepository {
     return Success(
       RestoredSession(customer: backend._profile, addresses: List.of(backend.addresses)),
     );
+  }
+
+  @override
+  Future<Result<bool>> refreshTokenIfDue() async {
+    if (!backend.tokenRefreshDue || backend.token == null) return const Success(false);
+    backend.calls.add('refreshToken');
+    backend.tokenRefreshDue = false;
+    backend.token = 'token-refreshed';
+    return const Success(true);
   }
 
   @override
@@ -441,6 +524,13 @@ class FakeAuthRepository implements AuthRepository {
   @override
   Future<Result<void>> deleteAccount({required String code}) async {
     backend.calls.add('deleteAccount:$code');
+
+    final failure = backend.nextFailure;
+    if (failure != null) {
+      backend.nextFailure = null;
+      return Failure(failure);
+    }
+
     backend.token = null;
     return const Success<void>(null);
   }
@@ -598,8 +688,13 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
   final FakeBackend backend;
 
   @override
-  Future<Result<bool>> updateRequired(String version) async =>
-      Success(backend.updateRequired);
+  Future<Result<AppUpdate>> versionCheck(String version) async => Success(
+        backend.updateRequired
+            ? AppUpdate.required
+            : backend.updateAvailable
+                ? AppUpdate.available
+                : AppUpdate.none,
+      );
 
   @override
   Future<Result<Serviceability>> serviceability({
@@ -666,6 +761,7 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
         categories: [
           MenuCategoryDto(id: 'cat-1', name: 'Burgers', items: List.of(backend.menuItems)),
         ],
+        combos: List.of(backend.combos),
       ),
     );
   }
@@ -685,9 +781,13 @@ class FakeOrderingRepository implements OrderingRepository {
     String? addressId,
     int? clientSubtotalCentimes,
     String fulfilment = 'delivery',
+    int loyaltyPoints = 0,
+    String? discountCode,
   }) async {
     backend.calls.add('validateCart');
     backend.lastFulfilment = fulfilment;
+    backend.lastQuotedLoyaltyPoints = loyaltyPoints;
+    backend.lastQuotedDiscountCode = discountCode;
 
     final override = backend.cartAnswer;
     if (override != null) return Success(override(lines));
@@ -700,20 +800,53 @@ class FakeOrderingRepository implements OrderingRepository {
 
     final subtotal = lines.fold<int>(
       0,
-      (sum, line) => sum + backend.priceOf(line.itemId) * line.quantity,
+      (sum, line) => sum + backend.priceOfLine(line) * line.quantity,
+    );
+    final total = subtotal + (fulfilment == 'pickup' ? 0 : 150000);
+
+    // The API's rules, small: a code takes a fixed amount off the food, and
+    // points (100 centimes each) take off what food is left.
+    final code = discountCode?.trim();
+    final codeAmount = backend.discountFor(code);
+    final discount = code == null || code.isEmpty
+        ? null
+        : DiscountPreview(
+            code: code.toUpperCase(),
+            valid: codeAmount != null,
+            amountCentimes: codeAmount ?? 0,
+            reason: codeAmount == null ? 'unknown' : null,
+            message: codeAmount == null ? 'That discount code does not exist.' : null,
+          );
+    final balance = backend.loyaltyPoints;
+    final enough = loyaltyPoints <= balance;
+    final pointsOff = enough
+        ? ((loyaltyPoints * 100).clamp(0, subtotal - (codeAmount ?? 0)) ~/ 100) * 100
+        : 0;
+    final loyalty = LoyaltyPreview(
+      balance: balance,
+      valueCentimes: balance * 100,
+      requestedPoints: loyaltyPoints,
+      pointsApplied: pointsOff ~/ 100,
+      discountCentimes: pointsOff,
+      valid: enough,
+      reason: enough ? null : 'insufficient_points',
+      message: enough ? null : 'You have $balance points available.',
     );
 
     return Success(
       CartValidation(
+        discount: discount,
+        loyalty: loyalty,
+        payableTotalCentimes: total - (codeAmount ?? 0) - pointsOff,
         branchId: branchId,
         lines: lines
             .map(
               (l) => PricedLine(
                 itemId: l.itemId,
-                name: backend.nameOf(l.itemId),
+                name: backend.nameOfLine(l),
                 quantity: l.quantity,
-                unitPriceCentimes: backend.priceOf(l.itemId),
-                lineTotalCentimes: backend.priceOf(l.itemId) * l.quantity,
+                unitPriceCentimes: backend.priceOfLine(l),
+                lineTotalCentimes: backend.priceOfLine(l) * l.quantity,
                 modifiers: const [],
               ),
             )
@@ -721,7 +854,7 @@ class FakeOrderingRepository implements OrderingRepository {
         subtotalCentimes: subtotal,
         // A pickup has no delivery fee (audit G-131).
         deliveryFeeCentimes: fulfilment == 'pickup' ? 0 : 150000,
-        totalCentimes: subtotal + (fulfilment == 'pickup' ? 0 : 150000),
+        totalCentimes: total,
         deliveryFeeBasis: 'h3_grid_rings_demo_placeholder',
         changes: const [],
         orderable: true,
@@ -730,6 +863,74 @@ class FakeOrderingRepository implements OrderingRepository {
         fulfilment: fulfilment,
       ),
     );
+  }
+
+  @override
+  Future<Result<PaymentOptions>> paymentOptions() async {
+    backend.calls.add('paymentOptions');
+    return Success(backend.paymentOptions);
+  }
+
+  @override
+  Future<Result<PaymentAttempt>> startPayment(
+    String orderId, {
+    required String phone,
+    required String idempotencyKey,
+  }) async {
+    backend.calls.add('startPayment');
+    backend.startPaymentCalls++;
+    backend.lastPaymentPhone = phone;
+
+    final existing = backend.paymentsByKey[idempotencyKey];
+    if (existing != null) return Success(existing);
+
+    final failure = backend.nextFailure;
+    if (failure != null) {
+      backend.nextFailure = null;
+      return Failure(failure);
+    }
+
+    final order = backend.orders.firstWhere((o) => o.id == orderId);
+    final payment = PaymentAttempt(
+      id: 'payment-${backend.payments.length + 1}',
+      orderId: orderId,
+      status: 'processing',
+      method: backend.lastPaymentMethod ?? 'mpesa',
+      amountCentimes: order.totalCentimes,
+      payer: '••••${phone.length >= 4 ? phone.substring(phone.length - 4) : phone}',
+      simulated: backend.paymentOptions.simulated,
+    );
+    backend.payments.add(payment);
+    backend.paymentsByKey[idempotencyKey] = payment;
+
+    return Success(payment);
+  }
+
+  @override
+  Future<Result<PaymentAttempt>> payment(String paymentId) async {
+    backend.calls.add('payment');
+
+    final index = backend.payments.indexWhere((p) => p.id == paymentId);
+    if (index < 0) {
+      return const Failure(ApiFailure(code: ApiErrorCode.notFound, message: 'Not found.'));
+    }
+
+    // The provider has answered by the first time the app asks.
+    final old = backend.payments[index];
+    final failed = backend.nextPaymentOutcome == 'failed';
+    final answered = PaymentAttempt(
+      id: old.id,
+      orderId: old.orderId,
+      status: backend.nextPaymentOutcome,
+      method: old.method,
+      amountCentimes: old.amountCentimes,
+      payer: old.payer,
+      failureReason: failed ? 'The payment was declined on the phone.' : null,
+      simulated: old.simulated,
+    );
+    backend.payments[index] = answered;
+
+    return Success(answered);
   }
 
   @override
@@ -744,11 +945,18 @@ class FakeOrderingRepository implements OrderingRepository {
     int? clientTotalCentimes,
     String? quoteId,
     String fulfilment = 'delivery',
+    String paymentMethod = 'cash',
+    String? discountCode,
+    int? clientPayableCentimes,
   }) async {
     backend.calls.add('placeOrder');
     backend.lastClientTotalCentimes = clientTotalCentimes;
     backend.lastQuoteId = quoteId;
     backend.lastFulfilment = fulfilment;
+    backend.lastPaymentMethod = paymentMethod;
+    backend.lastDiscountCode = discountCode;
+    backend.lastClientPayableCentimes = clientPayableCentimes;
+    backend.lastLoyaltyPoints = loyaltyPoints;
     backend.placeOrderCalls++;
 
     // The guarantee the real backend provides through a unique index: the same
@@ -769,8 +977,30 @@ class FakeOrderingRepository implements OrderingRepository {
 
     final subtotal = lines.fold<int>(
       0,
-      (sum, line) => sum + backend.priceOf(line.itemId) * line.quantity,
+      (sum, line) => sum + backend.priceOfLine(line) * line.quantity,
     );
+
+    // A code the rules refuse is refused here too, as the API does.
+    final codeAmount = backend.discountFor(discountCode);
+    if (discountCode != null && codeAmount == null) {
+      return const Failure(ApiFailure(
+        code: ApiErrorCode.discountCodeInvalid,
+        message: 'That discount code does not exist.',
+        details: {'reason': 'unknown'},
+      ));
+    }
+    final pointsOff = ((loyaltyPoints * 100).clamp(0, subtotal - (codeAmount ?? 0)) ~/ 100) * 100;
+    final fee = fulfilment == 'pickup' ? 0 : 150000;
+    final payable = subtotal + fee - (codeAmount ?? 0) - pointsOff;
+
+    // Any other amount to pay is refused (tracker RM-22).
+    if (clientPayableCentimes != null && clientPayableCentimes != payable) {
+      return Failure(ApiFailure(
+        code: ApiErrorCode.priceChanged,
+        message: 'The amount to pay has changed since you last saw it. Check the new total before confirming.',
+        details: {'hint': 'confirm_changes', 'payable_centimes': payable},
+      ));
+    }
 
     final order = CustomerOrder(
       id: 'order-${backend.orders.length + 1}',
@@ -780,23 +1010,23 @@ class FakeOrderingRepository implements OrderingRepository {
       restaurant: 'Burger Lab',
       branch: 'Gombe',
       itemCount: lines.fold(0, (s, l) => s + l.quantity),
-      totalCentimes: subtotal + 150000,
+      totalCentimes: payable,
       placedAt: DateTime.now(),
       totals: OrderTotals(
         subtotalCentimes: subtotal,
-        deliveryFeeCentimes: 150000,
-        discountCentimes: 0,
-        loyaltyPointsRedeemed: loyaltyPoints,
-        totalCentimes: subtotal + 150000,
+        deliveryFeeCentimes: fee,
+        discountCentimes: (codeAmount ?? 0) + pointsOff,
+        loyaltyPointsRedeemed: pointsOff ~/ 100,
+        totalCentimes: payable,
         deliveryFeeBasis: 'h3_grid_rings_demo_placeholder',
       ),
       items: lines
           .map(
             (l) => OrderLine(
-              name: backend.nameOf(l.itemId),
+              name: backend.nameOfLine(l),
               quantity: l.quantity,
-              unitPriceCentimes: backend.priceOf(l.itemId),
-              lineTotalCentimes: backend.priceOf(l.itemId) * l.quantity,
+              unitPriceCentimes: backend.priceOfLine(l),
+              lineTotalCentimes: backend.priceOfLine(l) * l.quantity,
             ),
           )
           .toList(),
@@ -995,6 +1225,7 @@ CustomerSession installFakeBackend(
   LocationProvider? location,
   bool signedIn = false,
   LocalStore? memory,
+  List<Duration>? restoreRetryDelays,
 }) {
   // A half-finished sign-in from another test must not be picked up here.
   SignInProgressStore.instance = SignInProgressStore(store: MemoryLocalStore());
@@ -1013,6 +1244,7 @@ CustomerSession installFakeBackend(
       LocationResult.problem(LocationProblem.servicesDisabled),
     ),
     memory: memory,
+    restoreRetryDelays: restoreRetryDelays ?? const [Duration(seconds: 10)],
   );
 
   CustomerServices.install(

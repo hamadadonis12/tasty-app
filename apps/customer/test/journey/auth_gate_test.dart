@@ -165,6 +165,60 @@ void main() {
       expect(find.text('Too many attempts. Try again in 10 minutes.'), findsOneWidget);
     });
 
+    testWidgets('a rate limit says the server\'s words and how long to wait (RM-41)',
+        (tester) async {
+      await openGate(tester);
+      await tester.tap(find.text('Sign in'));
+      await tester.pumpAndSettle();
+
+      // What the API's throttle answers: its own sentence, and the wait.
+      backend.nextFailure = const ApiFailure(
+        code: ApiErrorCode.rateLimited,
+        message: 'Too many attempts. Please wait and try again.',
+        details: {'retry_after_seconds': 90},
+        status: 429,
+      );
+      await tester.enterText(find.byKey(const Key('auth-phone')), '085 000 0001');
+      await tester.tap(find.byKey(const Key('auth-primary-signInPhone')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Too many attempts. Please wait and try again. You can try again in 2 min.'),
+        findsOneWidget,
+      );
+      // Still on the number, so the customer can try again when it is time.
+      expect(find.byKey(const Key('auth-phone')), findsOneWidget);
+    });
+
+    testWidgets('a refused sign-up shows the server\'s reason for the field',
+        (tester) async {
+      await openGate(tester);
+      await tester.tap(find.text('Create account'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byKey(const Key('auth-phone')), '085 000 0009');
+      await tester.enterText(find.byKey(const Key('auth-first-name')), 'Grace');
+      await tester.enterText(find.byKey(const Key('auth-last-name')), 'Mbuyi');
+      await tester.enterText(find.byKey(const Key('auth-email')), 'grace@example.test');
+      await tester.ensureVisible(find.byKey(const Key('auth-accept-terms')));
+      await tester.tap(find.byKey(const Key('auth-accept-terms')));
+      await tester.pumpAndSettle();
+
+      backend.nextFailure = const ApiFailure(
+        code: ApiErrorCode.validationFailed,
+        message: 'Please check the highlighted fields.',
+        details: {
+          'email': ['This email address is already used by another account.'],
+        },
+        status: 422,
+      );
+      await tester.ensureVisible(find.byKey(const Key('auth-primary-signUpDetails')));
+      await tester.tap(find.byKey(const Key('auth-primary-signUpDetails')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('This email address is already used by another account.'), findsOneWidget);
+    });
+
     testWidgets('a successful sign-in returns true with the cart intact',
         (tester) async {
       final before = cartCount();

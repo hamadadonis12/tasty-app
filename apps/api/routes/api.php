@@ -137,6 +137,10 @@ Route::prefix('customer')->name('customer.')->group(function (): void {
      * returned - it prices public menu rows against a coordinate the caller
      * already knows - and it writes nothing.
      */
+    // The ways to pay, and whether payments are simulated (tracker CA-14).
+    Route::get('payment-options', [CustomerPaymentController::class, 'options'])
+        ->middleware(['throttle:discovery', 'optional-customer'])->name('payment-options');
+
     Route::post('cart/validate', [CustomerOrderController::class, 'validateCart'])
         // Open to guests, and better for a customer who has signed in: with a
         // token it can price against one of their saved addresses. Without
@@ -290,6 +294,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::get('me', [CustomerAuthController::class, 'me'])->name('me');
         Route::patch('me', [CustomerAuthController::class, 'update'])->name('me.update');
         Route::post('logout', [CustomerAuthController::class, 'logout'])->name('logout');
+        // Stay signed in: a new token before the thirty days run out.
+        Route::post('auth/refresh', [CustomerAuthController::class, 'refresh'])
+            ->middleware('throttle:account-actions')->name('auth.refresh');
         Route::post('account/deletion-code', [CustomerAuthController::class, 'deletionCode'])
             ->middleware('throttle:account-actions')->name('account.deletion-code');
         Route::delete('account', [CustomerAuthController::class, 'destroy'])

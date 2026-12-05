@@ -35,4 +35,13 @@ return [
      * a refund.
      */
     'processing_timeout_minutes' => (int) env('PAYMENT_PROCESSING_TIMEOUT_MINUTES', 15),
+
+    /*
+     * How long an order paid by mobile money waits for its payment
+     * (tracker RM-21, RM-24). The restaurant does not see it in that time;
+     * after it, `orders:expire-unpaid` cancels it and gives back its stock,
+     * points and discount code. A payment still being approved on the
+     * customer's phone gets until processing_timeout_minutes first.
+     */
+    'order_payment_timeout_minutes' => (int) env('PAYMENT_ORDER_TIMEOUT_MINUTES', 15),
 ];

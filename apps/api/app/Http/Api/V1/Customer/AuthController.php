@@ -12,6 +12,8 @@ use App\Application\Customers\OtpService;
 use App\Application\Devices\DeviceRegistry;
 use App\Domain\Customers\OtpPurpose;
 use App\Domain\Customers\PhoneNumber;
+use App\Domain\Shared\ErrorCode;
+use App\Domain\Shared\Exceptions\DomainException;
 use App\Http\Api\V1\Resources\CustomerResource;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Api\V1\Support\CurrentCredential;
@@ -23,6 +25,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
+use Laravel\Sanctum\PersonalAccessToken;
 
 final class AuthController extends Controller
 {
@@ -201,6 +204,38 @@ final class AuthController extends Controller
         CurrentCredential::revoke($request);
 
         return ApiResponse::noContent();
+    }
+
+    /**
+     * Stay signed in: swap this phone's token for a new one.
+     *
+     * The app calls this every few days while it is used. The new token lasts
+     * thirty days from now; the old one keeps working for five minutes, so a
+     * reply lost on a bad connection does not sign the customer out. Only a
+     * token can be refreshed - a browser session cookie is refused.
+     */
+    public function refresh(Request $request): JsonResponse
+    {
+        $this->customer($request);
+
+        $user = $request->user();
+        $token = $user?->currentAccessToken();
+
+        if (! $user instanceof User || ! $token instanceof PersonalAccessToken) {
+            throw DomainException::of(ErrorCode::Forbidden, message: __('Only an app sign-in can be refreshed.'));
+        }
+
+        $issued = $this->auth->refreshToken($user, $token);
+
+        return ApiResponse::data([
+            'token' => $issued['token'],
+            /**
+             * When the new token ends (ISO 8601), or null if tokens never do.
+             *
+             * @var string|null
+             */
+            'expires_at' => $issued['expires_at'],
+        ]);
     }
 
     /**

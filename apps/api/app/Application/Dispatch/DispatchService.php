@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Application\Dispatch;
 
+use App\Application\Earnings\PayoutRates;
 use App\Application\Events\DomainEvents;
 use App\Application\Realtime\EventBus;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Providers\H3Index;
 use App\Domain\Providers\RouteEstimator;
+use App\Domain\Shared\Currency;
 use App\Models\Delivery;
 use App\Models\DispatchAttempt;
 use App\Models\DispatchAttemptRejection;
@@ -36,6 +38,7 @@ final class DispatchService
         private readonly DispatchRanker $ranker,
         private readonly RouteEstimator $routes,
         private readonly EventBus $events,
+        private readonly PayoutRates $payouts,
     ) {}
 
     /**
@@ -385,10 +388,21 @@ final class DispatchService
         $pickupToDropoff = $this->h3->gridDistance($branch->h3_cell, $customerCell);
         $dropoff = $this->routes->estimate($branch->h3_cell, $customerCell);
 
+        /*
+         * Paid in the order's currency (audit NF-050): the franc rates
+         * converted at today's exchange rate, or francs when no rate has been
+         * entered. The amount and its currency are kept together.
+         */
+        $payout = $this->payouts->forDistance(
+            $pickupToDropoff,
+            Currency::tryFrom((string) ($order->getAttribute('currency') ?? '')) ?? Currency::CDF,
+            now(),
+        );
+
         try {
             // Its own savepoint, so a lost race does not poison an outer
             // transaction.
-            return DB::transaction(function () use ($order, $branch, $customerCell, $pickupToDropoff, $dropoff): Delivery {
+            return DB::transaction(function () use ($order, $branch, $customerCell, $pickupToDropoff, $dropoff, $payout): Delivery {
                 $delivery = Delivery::create([
                     'order_id' => $order->id,
                     'stage' => DeliveryStage::OfferPending,
@@ -396,10 +410,8 @@ final class DispatchService
                     'customer_h3' => $customerCell,
                     'dropoff_grid_distance' => $pickupToDropoff,
                     'dropoff_eta_at' => now()->addMinutes((int) ceil((float) $dropoff['minutes'])),
-                    'payout_centimes' => $this->payoutFor($pickupToDropoff),
-                    // The payout rates are set in francs, so the payout is in
-                    // francs whatever the order's currency (audit NF-050).
-                    'payout_currency' => 'CDF',
+                    'payout_centimes' => $payout->minor,
+                    'payout_currency' => $payout->currency->value,
                 ]);
 
                 // In the same savepoint: a lost race takes its event with it.
@@ -427,16 +439,5 @@ final class DispatchService
 
             return $winner;
         }
-    }
-
-    /**
-     * Payout scales with the dropoff leg - the distance the driver actually
-     * carries the food - plus a flat base so a short hop is still worth taking.
-     */
-    private function payoutFor(int $gridDistance): int
-    {
-        // One place for the rate, shared with the earnings ledger (G-175).
-        return (int) config('dispatch.payout.base_centimes')
-            + ($gridDistance * (int) config('dispatch.payout.per_ring_centimes'));
     }
 }

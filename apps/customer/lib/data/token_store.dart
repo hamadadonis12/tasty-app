@@ -13,6 +13,11 @@ abstract class TokenStore {
 
   Future<void> clear();
 
+  /// When the stored token was written, or null if that is not known (a
+  /// token kept by an older version of the app). Used to swap the token for
+  /// a new one before its thirty days run out (RM-41).
+  Future<DateTime?> writtenAt();
+
   /// A random name for this install, made once and kept (audit NF-086).
   /// Every phone sent "customer-app", so signing in on one phone signed the
   /// customer out of every other.
@@ -44,11 +49,25 @@ class SecureTokenStore implements TokenStore {
   @override
   Future<String?> read() => _storage.read(key: _key);
 
-  @override
-  Future<void> write(String token) => _storage.write(key: _key, value: token);
+  static const _writtenKey = 'tastylife.customer.token_written_at';
 
   @override
-  Future<void> clear() => _storage.delete(key: _key);
+  Future<void> write(String token) async {
+    await _storage.write(key: _key, value: token);
+    await _storage.write(key: _writtenKey, value: DateTime.now().toUtc().toIso8601String());
+  }
+
+  @override
+  Future<void> clear() async {
+    await _storage.delete(key: _key);
+    await _storage.delete(key: _writtenKey);
+  }
+
+  @override
+  Future<DateTime?> writtenAt() async {
+    final value = await _storage.read(key: _writtenKey);
+    return value == null ? null : DateTime.tryParse(value);
+  }
 
   static const _installKey = 'tastylife.customer.install';
 
@@ -65,18 +84,28 @@ class SecureTokenStore implements TokenStore {
 
 /// For tests and widget previews.
 class InMemoryTokenStore implements TokenStore {
-  InMemoryTokenStore([this._token]);
+  InMemoryTokenStore([this._token, this._writtenAt]);
 
   String? _token;
+  DateTime? _writtenAt;
 
   @override
   Future<String?> read() async => _token;
 
   @override
-  Future<void> write(String token) async => _token = token;
+  Future<void> write(String token) async {
+    _token = token;
+    _writtenAt = DateTime.now();
+  }
 
   @override
-  Future<void> clear() async => _token = null;
+  Future<void> clear() async {
+    _token = null;
+    _writtenAt = null;
+  }
+
+  @override
+  Future<DateTime?> writtenAt() async => _writtenAt;
 
   @override
   Future<String> installId() async => 'test-install';

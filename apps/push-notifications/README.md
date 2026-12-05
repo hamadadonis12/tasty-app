@@ -25,6 +25,13 @@ API worker ──► push.notifications ──► this service ──► Firebas
   refused requests are not retried.
 - **Expiry.** A notification past its `expires_at` (one hour by default, set by
   the API) is not sent.
+- **Delivery offers** (`data.type` `offer.created`, RM-47) must not be missed,
+  and are sent differently. Android phones get data only, at high priority,
+  with `title`, `body` and `ttl_seconds` in the data: the Driver app builds
+  the notification itself (`OfferAlerts.kt`), ringing until answered and full
+  screen where Android allows. iPhones get a time-sensitive alert with sound.
+  Huawei phones get the notification on the app's `delivery_offers` channel.
+  All of them expire with the offer (its `expires_at`, set by the API).
 - **No keys, no sending.** Without Firebase or Huawei keys, that provider's
   notifications are written to the log and reported delivered, so the rest of
   the chain can be tried first.

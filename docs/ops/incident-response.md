@@ -144,6 +144,21 @@ then `queue:retry <id>`. See [runbooks.md](runbooks.md).
 2. Lag detail: the command in `deploy/README.md`, "Push notifications".
 3. Rotate the provider key if refused ([secrets.md](secrets.md)).
 
+### OutboxBehind
+
+Domain events are not reaching Kafka: the outbox relay is stopped, stuck or
+cannot reach the broker. Nothing is lost; events wait in `outbox_messages`.
+Follow [runbooks.md](runbooks.md#domain-events-are-waiting-outboxstatus-fails):
+on Kubernetes the relay's liveness probe restarts it after 3 failed checks
+(`kubectl logs deploy/<release>-outbox-relay`); with compose,
+`deploy/tl logs --tail=100 outbox-relay`.
+
+### OutboxDeadEvents
+
+An event failed too many times and was set aside. Restarting the relay does
+not bring it back. Find the cause (same runbook, step 3), then
+`php artisan outbox:retry`.
+
 ### NoOrders
 
 No order for an hour during opening hours. Ordering may be broken in a way

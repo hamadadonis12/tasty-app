@@ -1,8 +1,11 @@
 package com.tastylife.driver
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Bundle
+import android.view.WindowManager
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.huawei.hms.aaid.HmsInstanceId
@@ -14,8 +17,85 @@ class MainActivity : FlutterActivity() {
     private var huaweiChannel: MethodChannel? = null
     private var pendingPermission: MethodChannel.Result? = null
 
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Before any offer arrives, so Huawei's Push Kit and Firebase find
+        // the channels they are told to use (OfferAlerts.kt).
+        OfferAlerts.createChannels(this)
+        showOverLockScreenFor(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        showOverLockScreenFor(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // The app rings for an offer itself while it is on screen.
+        OfferAlerts.appVisible = true
+        OfferAlerts.cancel(this)
+    }
+
+    override fun onPause() {
+        OfferAlerts.appVisible = false
+        super.onPause()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Over the lock screen for that one offer only: the next time the
+        // phone is locked, it asks for the code as usual.
+        showOverLockScreen(false)
+    }
+
+    /**
+     * Opened from an offer's full-screen notification on a locked phone: the
+     * offer shows over the lock screen and the screen turns on, so the driver
+     * can answer in time.
+     */
+    private fun showOverLockScreenFor(intent: Intent?) {
+        if (intent == null || !intent.getBooleanExtra(OfferAlerts.EXTRA_OFFER, false)) return
+        intent.removeExtra(OfferAlerts.EXTRA_OFFER)
+        showOverLockScreen(true)
+    }
+
+    private fun showOverLockScreen(on: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(on)
+            setTurnScreenOn(on)
+        } else {
+            @Suppress("DEPRECATION")
+            val flags = WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+            if (on) window.addFlags(flags) else window.clearFlags(flags)
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        // Whether offers can ring and open full screen, and the settings page
+        // that fixes it (lib/services/offer_alert_settings.dart).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "tastylife/offer_alerts").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "status" -> result.success(
+                    mapOf(
+                        "notifications" to OfferAlerts.notificationsAllowed(this),
+                        "fullScreen" to OfferAlerts.fullScreenAllowed(this),
+                    ),
+                )
+                "openSettings" -> {
+                    try {
+                        startActivity(OfferAlerts.settingsIntent(this))
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.success(false)
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
 
         // Huawei Push Kit (see HuaweiPush.kt and packages/tastylife_push).
         val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "tastylife/huawei_push")

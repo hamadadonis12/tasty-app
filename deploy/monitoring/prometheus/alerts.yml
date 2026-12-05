@@ -115,6 +115,26 @@ groups:
           summary: "{{ $value }} push notifications are waiting to be sent. Customers and drivers are not told about changes."
           runbook: docs/ops/incident-response.md#pushnotificationsbehind
 
+      # The outbox relay publishes domain events to Kafka (audit G-87). Its
+      # own liveness check restarts a stuck relay; these say so to a person.
+      - alert: OutboxBehind
+        expr: tastylife_outbox_oldest_pending_seconds > 300
+        for: 5m
+        labels:
+          severity: sev2
+        annotations:
+          summary: "Domain events have waited {{ $value | humanizeDuration }} to reach Kafka. Whatever reads them is behind."
+          runbook: docs/ops/incident-response.md#outboxbehind
+
+      - alert: OutboxDeadEvents
+        expr: tastylife_outbox_dead > 0
+        for: 1m
+        labels:
+          severity: sev2
+        annotations:
+          summary: "{{ $value }} domain event(s) were set aside after too many failed attempts and will not be published until someone retries them."
+          runbook: docs/ops/incident-response.md#outboxdeadevents
+
       - alert: NoOrdersDuringOpeningHours
         # Lunch and dinner in Kinshasa (UTC+1): 10:00-21:00 UTC. Silence
         # while there are no restaurants yet.

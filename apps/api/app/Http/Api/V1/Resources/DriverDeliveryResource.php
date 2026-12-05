@@ -46,6 +46,8 @@ final class DriverDeliveryResource
             'failure' => self::failureWindow($delivery),
 
             'payout_centimes' => $delivery->payout_centimes,
+            // What the payout is in: the order's currency (audit NF-050).
+            'payout_currency' => (string) ($delivery->getAttribute('payout_currency') ?? 'CDF'),
             'pickup_eta_at' => $delivery->pickup_eta_at?->toIso8601String(),
             'dropoff_eta_at' => $delivery->dropoff_eta_at?->toIso8601String(),
 

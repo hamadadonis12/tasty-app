@@ -190,5 +190,21 @@
   "documentExpires": "Expire le {date}",
   "documentsRenew": "Renouveler mes documents",
   "documentsExpiredBanner": "Un document obligatoire a expiré. Envoyez le document renouvelé pour vous remettre en ligne.",
-  "documentsExpiringBanner": "Un document expire bientôt. Envoyez le document renouvelé à temps pour continuer à recevoir des commandes."
+  "documentsExpiringBanner": "Un document expire bientôt. Envoyez le document renouvelé à temps pour continuer à recevoir des commandes.",
+  "offerAlertsOff": "Les notifications sont désactivées pour cette application : les nouvelles offres ne peuvent pas sonner quand elle est fermée. Activez-les pour continuer à recevoir des commandes.",
+  "offerAlertsNotFullScreen": "Laissez les nouvelles offres allumer votre écran : autorisez les notifications en plein écran, pour qu’une offre s’affiche même téléphone verrouillé.",
+  "offerAlertsAllow": "Autoriser le plein écran",
+  "waitingForSignalTitle": "Pas de connexion",
+  "waitingForSignalBody": "Vous êtes toujours connecté. Votre compte s’ouvre dès que le réseau revient.",
+  "tryAgain": "Réessayer",
+  "earningsInPeriod": "Sur cette période",
+  "earningsNothingInPeriod": "Rien de gagné sur cette période pour l’instant",
+  "earningsNothingInPeriodBody": "Chaque livraison terminée s’affiche ici avec sa rémunération.",
+  "earningsFromDeliveries": "Livraisons : {amount}",
+  "earningsFromAdjustments": "Ajustements : {amount}",
+  "earningsAlsoEarned": "Également gagné : {amount}",
+  "earningsBaseFee": "Forfait {amount}",
+  "earningsDistanceFee": "Distance {amount}",
+  "earningsAdjustmentsTitle": "Ajustements",
+  "historyLoadFailed": "Vos livraisons passées n’ont pas pu être chargées."
 }

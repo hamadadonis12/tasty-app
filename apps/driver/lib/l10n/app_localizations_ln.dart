@@ -15,13 +15,15 @@ class AppLocalizationsLn extends AppLocalizations {
   String get networkError => 'Une erreur s’est produite. Veuillez réessayer.';
 
   @override
-  String get networkTimeout => 'La connexion a expiré. Vérifiez votre réseau et réessayez.';
+  String get networkTimeout =>
+      'La connexion a expiré. Vérifiez votre réseau et réessayez.';
 
   @override
   String get networkOffline => 'Pas de connexion. Nous continuons d’essayer.';
 
   @override
-  String get signInNoSession => 'La connexion n’a pas ouvert de session. Veuillez réessayer.';
+  String get signInNoSession =>
+      'La connexion n’a pas ouvert de session. Veuillez réessayer.';
 
   @override
   String get customer => 'Client';
@@ -48,10 +50,12 @@ class AppLocalizationsLn extends AppLocalizations {
   String get signIn => 'Kota';
 
   @override
-  String get signInTrouble => 'Un problème ? Contactez les opérations TastyLife.';
+  String get signInTrouble =>
+      'Un problème ? Contactez les opérations TastyLife.';
 
   @override
-  String get signInIntro => 'Connectez-vous avec le numéro de téléphone enregistré chez TastyLife.';
+  String get signInIntro =>
+      'Connectez-vous avec le numéro de téléphone enregistré chez TastyLife.';
 
   @override
   String get phoneNumber => 'Numéro de téléphone';
@@ -97,7 +101,8 @@ class AppLocalizationsLn extends AppLocalizations {
   String get goOnline => 'Kota na ligne';
 
   @override
-  String get locationPermissionNeeded => 'Autorisation de localisation nécessaire';
+  String get locationPermissionNeeded =>
+      'Autorisation de localisation nécessaire';
 
   @override
   String get locationPermissionNeededDetail =>
@@ -114,7 +119,8 @@ class AppLocalizationsLn extends AppLocalizations {
   String get locationOff => 'La localisation est désactivée';
 
   @override
-  String get locationOffDetail => 'Activez la localisation pour recevoir des commandes.';
+  String get locationOffDetail =>
+      'Activez la localisation pour recevoir des commandes.';
 
   @override
   String get locationSearching => 'Recherche de votre position';
@@ -175,7 +181,8 @@ class AppLocalizationsLn extends AppLocalizations {
   String get area => 'Quartier';
 
   @override
-  String get fullAddressLater => 'L’adresse complète apparaît une fois la commande récupérée.';
+  String get fullAddressLater =>
+      'L’adresse complète apparaît une fois la commande récupérée.';
 
   @override
   String get address => 'Adresse';
@@ -197,10 +204,12 @@ class AppLocalizationsLn extends AppLocalizations {
   String get openCustomerInMaps => 'Ouvrir le client dans Google Maps';
 
   @override
-  String get noMapLocation => 'Il n’y a pas encore d’emplacement sur la carte pour cet arrêt.';
+  String get noMapLocation =>
+      'Il n’y a pas encore d’emplacement sur la carte pour cet arrêt.';
 
   @override
-  String get mapsCouldNotOpen => 'Google Maps n’a pas pu s’ouvrir sur ce téléphone.';
+  String get mapsCouldNotOpen =>
+      'Google Maps n’a pas pu s’ouvrir sur ce téléphone.';
 
   @override
   String get delivery => 'Livraison';
@@ -222,7 +231,8 @@ class AppLocalizationsLn extends AppLocalizations {
   String get noDeliveriesYet => 'Aucune livraison pour l’instant';
 
   @override
-  String get completedDeliveriesAppear => 'Les livraisons terminées apparaîtront ici.';
+  String get completedDeliveriesAppear =>
+      'Les livraisons terminées apparaîtront ici.';
 
   @override
   String get today => 'Lelo';
@@ -354,7 +364,8 @@ class AppLocalizationsLn extends AppLocalizations {
   String get updateRequiredTitle => 'Veuillez mettre à jour l’application';
 
   @override
-  String get updateRequiredBody => 'Cette version de TastyLife Driver n’est plus prise en charge. Installez la dernière version depuis la boutique pour continuer à travailler.';
+  String get updateRequiredBody =>
+      'Cette version de TastyLife Driver n’est plus prise en charge. Installez la dernière version depuis la boutique pour continuer à travailler.';
 
   @override
   String get callRestaurant => 'Appeler le restaurant';
@@ -375,7 +386,8 @@ class AppLocalizationsLn extends AppLocalizations {
   String get handoverStuck => 'Le client ne peut pas montrer le code ?';
 
   @override
-  String get handoverStuckLocked => 'Le code est bloqué après trop d’essais. Les opérations peuvent le débloquer.';
+  String get handoverStuckLocked =>
+      'Le code est bloqué après trop d’essais. Les opérations peuvent le débloquer.';
 
   @override
   String couldNotCall(String number) {
@@ -407,7 +419,8 @@ class AppLocalizationsLn extends AppLocalizations {
   String get choosePassword => 'Choisissez un mot de passe';
 
   @override
-  String get passwordRule => 'Au moins 12 caractères, avec des lettres et des chiffres.';
+  String get passwordRule =>
+      'Au moins 12 caractères, avec des lettres et des chiffres.';
 
   @override
   String get vehicleMoto => 'Moto';
@@ -428,7 +441,8 @@ class AppLocalizationsLn extends AppLocalizations {
   String get sendCode => 'Recevoir un code';
 
   @override
-  String get codeSentToPhone => 'Nous avons envoyé un code par SMS. Saisissez-le pour créer votre compte.';
+  String get codeSentToPhone =>
+      'Nous avons envoyé un code par SMS. Saisissez-le pour créer votre compte.';
 
   @override
   String get code => 'Code';
@@ -440,10 +454,12 @@ class AppLocalizationsLn extends AppLocalizations {
   String get myDocuments => 'Mes documents';
 
   @override
-  String get documentsIntro => 'Envoyez une photo nette de chaque document. TastyLife les vérifie avant que vous puissiez vous mettre en ligne.';
+  String get documentsIntro =>
+      'Envoyez une photo nette de chaque document. TastyLife les vérifie avant que vous puissiez vous mettre en ligne.';
 
   @override
-  String get couldNotOpenCamera => 'Impossible d’ouvrir l’appareil photo ou les photos.';
+  String get couldNotOpenCamera =>
+      'Impossible d’ouvrir l’appareil photo ou les photos.';
 
   @override
   String get documentIdCard => 'Carte d’identité';
@@ -491,7 +507,8 @@ class AppLocalizationsLn extends AppLocalizations {
   }
 
   @override
-  String get endedWithFood => 'Vous avez la commande. Gardez-la en sécurité et appelez les opérations pour savoir quoi en faire.';
+  String get endedWithFood =>
+      'Vous avez la commande. Gardez-la en sécurité et appelez les opérations pour savoir quoi en faire.';
 
   @override
   String get understood => 'Compris';
@@ -506,7 +523,8 @@ class AppLocalizationsLn extends AppLocalizations {
   String get pullToRetry => 'Tirez vers le bas pour réessayer.';
 
   @override
-  String get locationNeededToGoOnline => 'Votre position est nécessaire pour vous mettre en ligne. Activez-la, puis réessayez.';
+  String get locationNeededToGoOnline =>
+      'Votre position est nécessaire pour vous mettre en ligne. Activez-la, puis réessayez.';
 
   @override
   String get openSettings => 'Ouvrir les réglages';
@@ -515,10 +533,12 @@ class AppLocalizationsLn extends AppLocalizations {
   String get forgotPassword => 'Mot de passe oublié ?';
 
   @override
-  String get forgotPasswordIntro => 'Saisissez le numéro avec lequel vous vous connectez. Nous vous enverrons un code par SMS.';
+  String get forgotPasswordIntro =>
+      'Saisissez le numéro avec lequel vous vous connectez. Nous vous enverrons un code par SMS.';
 
   @override
-  String get forgotPasswordCodeSent => 'Si ce numéro appartient à un livreur, un code est en route. Saisissez-le et choisissez un nouveau mot de passe.';
+  String get forgotPasswordCodeSent =>
+      'Si ce numéro appartient à un livreur, un code est en route. Saisissez-le et choisissez un nouveau mot de passe.';
 
   @override
   String get smsCode => 'Code reçu par SMS';
@@ -530,10 +550,12 @@ class AppLocalizationsLn extends AppLocalizations {
   String get setNewPassword => 'Enregistrer le mot de passe';
 
   @override
-  String get passwordResetDone => 'Votre mot de passe est enregistré. Connectez-vous avec maintenant.';
+  String get passwordResetDone =>
+      'Votre mot de passe est enregistré. Connectez-vous avec maintenant.';
 
   @override
-  String get twoStepCodeNeeded => 'Saisissez le code de votre application d’authentification.';
+  String get twoStepCodeNeeded =>
+      'Saisissez le code de votre application d’authentification.';
 
   @override
   String get twoStepTitle => 'Connexion en deux étapes';
@@ -559,7 +581,8 @@ class AppLocalizationsLn extends AppLocalizations {
   String get pendingTitle => 'En attente de réseau';
 
   @override
-  String get pendingExplain => 'Enregistré sur ce téléphone. Envoyé automatiquement, dans cet ordre, dès qu’il y a du réseau. La livraison n’est pas mise à jour avant.';
+  String get pendingExplain =>
+      'Enregistré sur ce téléphone. Envoyé automatiquement, dans cet ordre, dès qu’il y a du réseau. La livraison n’est pas mise à jour avant.';
 
   @override
   String get pendingSending => 'Envoi…';
@@ -577,7 +600,8 @@ class AppLocalizationsLn extends AppLocalizations {
   String get pendingStage => 'Étape suivante';
 
   @override
-  String get handoverCodeSaved => 'Pas de réseau. Le code est enregistré et sera envoyé dès qu’il y aura du réseau. La livraison n’est pas encore confirmée.';
+  String get handoverCodeSaved =>
+      'Pas de réseau. Le code est enregistré et sera envoyé dès qu’il y aura du réseau. La livraison n’est pas encore confirmée.';
 
   @override
   String get cannotDeliver => 'Je ne peux pas remettre cette commande';
@@ -586,7 +610,8 @@ class AppLocalizationsLn extends AppLocalizations {
   String get failedTitle => 'Que s\'est-il passé ?';
 
   @override
-  String get failedIntro => 'L\'assistance TastyLife contactera le client. On vous dira quoi faire de la nourriture.';
+  String get failedIntro =>
+      'L\'assistance TastyLife contactera le client. On vous dira quoi faire de la nourriture.';
 
   @override
   String get failedReasonUnreachable => 'Le client est injoignable';
@@ -632,8 +657,74 @@ class AppLocalizationsLn extends AppLocalizations {
   String get documentsRenew => 'Renouveler mes documents';
 
   @override
-  String get documentsExpiredBanner => 'Un document obligatoire a expiré. Envoyez le document renouvelé pour vous remettre en ligne.';
+  String get documentsExpiredBanner =>
+      'Un document obligatoire a expiré. Envoyez le document renouvelé pour vous remettre en ligne.';
 
   @override
-  String get documentsExpiringBanner => 'Un document expire bientôt. Envoyez le document renouvelé à temps pour continuer à recevoir des commandes.';
+  String get documentsExpiringBanner =>
+      'Un document expire bientôt. Envoyez le document renouvelé à temps pour continuer à recevoir des commandes.';
+
+  @override
+  String get offerAlertsOff =>
+      'Les notifications sont désactivées pour cette application : les nouvelles offres ne peuvent pas sonner quand elle est fermée. Activez-les pour continuer à recevoir des commandes.';
+
+  @override
+  String get offerAlertsNotFullScreen =>
+      'Laissez les nouvelles offres allumer votre écran : autorisez les notifications en plein écran, pour qu’une offre s’affiche même téléphone verrouillé.';
+
+  @override
+  String get offerAlertsAllow => 'Autoriser le plein écran';
+
+  @override
+  String get waitingForSignalTitle => 'Pas de connexion';
+
+  @override
+  String get waitingForSignalBody =>
+      'Vous êtes toujours connecté. Votre compte s’ouvre dès que le réseau revient.';
+
+  @override
+  String get tryAgain => 'Réessayer';
+
+  @override
+  String get earningsInPeriod => 'Sur cette période';
+
+  @override
+  String get earningsNothingInPeriod =>
+      'Rien de gagné sur cette période pour l’instant';
+
+  @override
+  String get earningsNothingInPeriodBody =>
+      'Chaque livraison terminée s’affiche ici avec sa rémunération.';
+
+  @override
+  String earningsFromDeliveries(String amount) {
+    return 'Livraisons : $amount';
+  }
+
+  @override
+  String earningsFromAdjustments(String amount) {
+    return 'Ajustements : $amount';
+  }
+
+  @override
+  String earningsAlsoEarned(String amount) {
+    return 'Également gagné : $amount';
+  }
+
+  @override
+  String earningsBaseFee(String amount) {
+    return 'Forfait $amount';
+  }
+
+  @override
+  String earningsDistanceFee(String amount) {
+    return 'Distance $amount';
+  }
+
+  @override
+  String get earningsAdjustmentsTitle => 'Ajustements';
+
+  @override
+  String get historyLoadFailed =>
+      'Vos livraisons passées n’ont pas pu être chargées.';
 }

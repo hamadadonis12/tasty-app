@@ -7,6 +7,7 @@ namespace App\Application\Growth;
 use App\Models\Customer;
 use App\Models\LoyaltyEntry;
 use App\Models\LoyaltyTier;
+use App\Support\Localized;
 
 /**
  * Loyalty tiers over the points ledger (audit G-127).
@@ -66,7 +67,7 @@ final class LoyaltyTiers
         return [
             'code' => (string) $tier->getAttribute('code'),
             // Administrator-written in both languages; chosen at display time.
-            'name' => (string) $tier->getAttribute(app()->getLocale() === 'fr' ? 'name_fr' : 'name_en'),
+            'name' => Localized::pick($tier, 'name'),
             'min_points' => (int) $tier->getAttribute('min_points'),
             'earn_multiplier_percent' => (int) $tier->getAttribute('earn_multiplier_percent'),
         ];

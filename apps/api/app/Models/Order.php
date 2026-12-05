@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Domain\Deliveries\DeliveryStage;
+use App\Domain\Orders\OrderPaymentMethod;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Payments\PaymentStatus;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -59,7 +61,40 @@ class Order extends Model
             'risk_hold_at' => 'datetime',
             'risk_released_at' => 'datetime',
             'code_discount_centimes' => 'integer',
+            'payment_method' => OrderPaymentMethod::class,
+            'payment_due_at' => 'datetime',
+            'paid_at' => 'datetime',
         ];
+    }
+
+    /** How the customer chose to pay at checkout (tracker CA-14). */
+    public function paymentMethod(): OrderPaymentMethod
+    {
+        $method = $this->getAttribute('payment_method');
+
+        return $method instanceof OrderPaymentMethod ? $method : (OrderPaymentMethod::tryFrom((string) $method) ?? OrderPaymentMethod::Cash);
+    }
+
+    /**
+     * Paid by mobile money and not paid yet (tracker RM-21).
+     *
+     * The restaurant does not see such an order and nothing may start it:
+     * it is cancelled if the payment never arrives.
+     */
+    public function isAwaitingPayment(): bool
+    {
+        return $this->getAttribute('payment_due_at') !== null && $this->getAttribute('paid_at') === null;
+    }
+
+    /**
+     * Orders a restaurant may see: everything except an order still waiting
+     * for its mobile-money payment.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeVisibleToRestaurant(Builder $query): void
+    {
+        $query->where(fn (Builder $q) => $q->whereNull('payment_due_at')->orWhereNotNull('paid_at'));
     }
 
     /** The customer collects it; no driver, no delivery fee (audit G-131). */
@@ -149,15 +184,27 @@ class Order extends Model
 
     /**
      * Whether the order has been paid for, for the kitchen and operations
-     * (audit NF-023): 'paid', 'awaiting_payment', 'refund_required', or
-     * 'cash_on_delivery' when no mobile-money payment was ever started.
+     * (audit NF-023): 'paid', 'awaiting_payment', 'refund_required',
+     * 'refunded', or 'cash_on_delivery' when no mobile-money payment was ever
+     * started.
      */
     public function paymentState(): string
     {
         $latest = Payment::query()->where('order_id', $this->id)->orderByDesc('id')->first();
 
+        // Chosen to pay by mobile money and not paid yet (tracker RM-21),
+        // whatever became of any attempt so far.
+        if ($this->isAwaitingPayment() && $latest?->refund_required_at === null) {
+            return 'awaiting_payment';
+        }
+
         if ($latest === null) {
-            return 'cash_on_delivery';
+            return $this->paymentMethod()->isPrepaid() && $this->getAttribute('paid_at') !== null ? 'paid' : 'cash_on_delivery';
+        }
+
+        // Given back through the provider (tracker RM-21).
+        if ($latest->status === PaymentStatus::Refunded) {
+            return 'refunded';
         }
 
         if ($latest->refund_required_at !== null) {

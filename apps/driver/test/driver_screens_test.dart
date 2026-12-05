@@ -148,8 +148,51 @@ void main() {
   testWidgets('earnings', (tester) async {
     final repository = FakeDriverRepository()
       ..profileResult = Success(profileFixture())
-      ..earningsResult = const Success(
-        EarningsSummary(period: 'today', totalCentimes: 720000, deliveryCount: 3, entries: []),
+      ..earningsResult = Success(
+        EarningsSummary.fromJson({
+          'period': 'today',
+          'currency': 'CDF',
+          'total_centimes': 530000,
+          'delivery_count': 2,
+          'totals': [
+            {
+              'currency': 'CDF',
+              'earned_centimes': 480000,
+              'adjustments_centimes': 50000,
+              'total_centimes': 530000,
+              'delivery_count': 2,
+            },
+          ],
+          'entries': [
+            {
+              'id': 'e1',
+              'reference': 'TL-DEMO03',
+              'restaurant': 'Burger Lab',
+              'amount_centimes': 250000,
+              'currency': 'CDF',
+              'breakdown': {'base_centimes': 150000, 'distance_centimes': 100000},
+              'earned_at': '2026-12-04T11:20:00Z',
+            },
+            {
+              'id': 'e2',
+              'reference': 'TL-DEMO04',
+              'restaurant': "Shawar'Mama",
+              'amount_centimes': 230000,
+              'currency': 'CDF',
+              'breakdown': {'base_centimes': 150000, 'distance_centimes': 80000},
+              'earned_at': '2026-12-04T12:05:00Z',
+            },
+          ],
+          'adjustments': [
+            {
+              'id': 'a1',
+              'amount_centimes': 50000,
+              'currency': 'CDF',
+              'reason_label': 'Bonus',
+              'created_at': '2026-12-04T13:00:00Z',
+            },
+          ],
+        }),
       )
       ..historyResult = Success([
         DeliveryHistoryEntry.fromJson({

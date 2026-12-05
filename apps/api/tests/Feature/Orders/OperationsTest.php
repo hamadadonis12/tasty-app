@@ -17,11 +17,13 @@ use App\Models\Branch;
 use App\Models\BranchHour;
 use App\Models\Customer;
 use App\Models\Delivery;
+use App\Models\DeliveryEvent;
 use App\Models\DeliveryFailure;
 use App\Models\Driver;
 use App\Models\DriverEarning;
 use App\Models\Order;
 use App\Models\OrderAdjustment;
+use App\Models\OrderEvent;
 use App\Models\OrderItem;
 use App\Models\Restaurant;
 use App\Models\RestaurantUser;
@@ -331,6 +333,45 @@ final class OperationsTest extends TestCase
         $this->assertSame('unsafe_location', $shown['delivery_failure']['reason']);
         $this->assertSame(__('Your driver could not safely reach your address.'), $shown['delivery_failure']['message']);
         $this->assertSame('open', $shown['delivery_failure']['status']);
+    }
+
+    #[Test]
+    public function a_failed_delivery_is_stored_as_a_code_by_the_drivers_login_and_worded_when_shown(): void
+    {
+        [$driver, $delivery, $order] = $this->arrivedDelivery();
+
+        $this->report($driver, $delivery, ['reason' => 'unsafe_location'])->assertCreated();
+
+        // The history row names the driver's login, like every other writer
+        // (audit NF-056), and keeps a code, not an English sentence (NF-054).
+        $event = DeliveryEvent::query()->where('delivery_id', $delivery->id)->where('to_stage', 'cancelled')->sole();
+        $this->assertSame($driver->user_id, (int) $event->getAttribute('actor_user_id'));
+        $this->assertSame('delivery_failed_unsafe_location', $event->getAttribute('reason'));
+        $this->assertSame('delivery_failed_unsafe_location', $delivery->fresh()?->cancellation_reason);
+
+        // Worded in the language of the request that reads it.
+        $this->as($this->admin)->withHeader('Accept-Language', 'fr')
+            ->getJson("/api/v1/admin/deliveries/{$delivery->public_id}")
+            ->assertOk()
+            ->assertJsonPath('data.cancellation_reason', "Livraison échouée : l'adresse n'était pas sûre d'accès")
+            ->assertJsonPath('data.events.'.(DeliveryEvent::query()->where('delivery_id', $delivery->id)->count() - 1).'.reason', "Livraison échouée : l'adresse n'était pas sûre d'accès");
+        $this->as($this->admin)->withHeader('Accept-Language', 'en')
+            ->getJson("/api/v1/admin/deliveries/{$delivery->public_id}")
+            ->assertOk()
+            ->assertJsonPath('data.cancellation_reason', 'Delivery failed: the address was not safe to reach');
+
+        // Closing it cancels the order with a code for what happened to the food.
+        $failure = DeliveryFailure::query()->sole();
+        $this->as($this->admin)->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson("/api/v1/admin/delivery-failures/{$failure->public_id}/resolve", ['outcome' => 'discarded'])
+            ->assertOk();
+
+        $this->assertSame('delivery_failed_food_discarded', $order->fresh()?->cancellation_reason);
+        $this->assertSame('delivery_failed_food_discarded', OrderEvent::query()->where('order_id', $order->id)->where('to_status', 'cancelled')->sole()->getAttribute('reason'));
+        $this->as($this->admin)->withHeader('Accept-Language', 'fr')
+            ->getJson("/api/v1/admin/orders/{$order->public_id}")
+            ->assertOk()
+            ->assertJsonPath('data.cancellation_reason', 'Livraison échouée ; la nourriture a été jetée');
     }
 
     #[Test]

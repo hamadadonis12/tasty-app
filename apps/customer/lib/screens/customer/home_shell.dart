@@ -11,6 +11,8 @@ import '../../domain/models/order_models.dart';
 import '../../features/session/customer_services.dart';
 import '../../features/tracking/live_tracking_screen.dart';
 import '../../features/orders/order_history_screen.dart';
+import '../../services/order_link.dart';
+import '../../widgets/update_banner.dart';
 import 'smart_search_screen.dart';
 import '../../l10n/tr.dart';
 
@@ -45,18 +47,39 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _activeOrderTimer = Timer.periodic(const Duration(seconds: 60), (_) => _refreshOrders(onlyWhileActive: true));
+    // A notification tapped while the app was starting opens its order now
+    // that there is somewhere to open it (RM-42).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) OrderLink.instance.attach(_openOrder);
+    });
   }
 
   @override
   void dispose() {
+    OrderLink.instance.detach(_openOrder);
     _activeOrderTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
+  /// The tracker for one order, or for the active order when there is no id.
+  void _openOrder(String? orderId) {
+    if (!mounted) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => LiveTrackingScreen(orderId: orderId)),
+    );
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _refreshOrders();
+    if (state == AppLifecycleState.resumed) _onResumed();
+  }
+
+  /// Back in the foreground: a sign-in that had no signal at launch is tried
+  /// again, the token kept fresh (RM-41), then the orders read.
+  Future<void> _onResumed() async {
+    await CustomerServices.instance.session.onAppResumed();
+    await _refreshOrders();
   }
 
   Future<void> _refreshOrders({bool onlyWhileActive = false}) async {
@@ -84,6 +107,15 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          // A newer version is recommended (RM-42); Later puts it away.
+          ListenableBuilder(
+            listenable: CustomerServices.instance.session,
+            builder: (context, _) {
+              final session = CustomerServices.instance.session;
+              if (!session.updateSuggested) return const SizedBox.shrink();
+              return UpdateBanner(session: session);
+            },
+          ),
           // Slim active-order bar floats just above the glass tab bar.
           //
           // Driven by the backend's active order, not by a locally simulated
