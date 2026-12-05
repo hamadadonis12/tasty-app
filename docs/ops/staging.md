@@ -20,6 +20,38 @@ every page and every API answer.
 
 Use separate secrets: a leaked staging setting must not open production.
 
+## The staging server today: on the production VPS
+
+Staging runs on the production server (2.25.17.109), beside production,
+with nothing shared but the machine and production's Caddy:
+
+| | |
+|---|---|
+| Addresses | `api.staging.2-25-17-109.sslip.io`, `restaurant.staging.2-25-17-109.sslip.io`, `admin.staging.2-25-17-109.sslip.io` (sslip.io: no DNS records needed) |
+| Code | `/opt/tastylife-staging` (a copy of the repository; `REVISION` says which commit) |
+| Settings | `/opt/tastylife-staging/deploy/.env.staging`, root only, its own secrets |
+| Stack | project `tastylife-staging`, images tagged `:staging` (production's are `:prod`), own volumes and network |
+| Commands | `deploy/staging.sh` is `docker compose` for staging (`./staging.sh ps`, `./staging.sh logs -f app`); `/opt/tastylife-staging/redeploy.sh` rebuilds the API image, restarts and reseeds |
+
+Production's Caddy owns ports 80 and 443, so staging's Caddy does not publish
+them. `deploy/compose.shared-host.yml` (on the server) publishes it on the
+Docker bridge only, `172.18.0.1:8081`, with `deploy/Caddyfile.shared-host`: the
+repository's Caddyfile with `auto_https off`, `http_port 8081`, `http://` site
+addresses and production's Caddy as a trusted proxy. Production's Caddyfile
+(`/opt/tastylife/deploy/Caddyfile`) passes the three staging addresses to it,
+between `# BEGIN tastylife-staging` and `# END tastylife-staging`, and gets their
+certificates.
+
+To update staging by hand: copy the new code into `/opt/tastylife-staging`
+(keeping `deploy/.env.staging`, `deploy/compose.shared-host.yml`,
+`deploy/Caddyfile.shared-host` and `deploy/staging.sh`), then run
+`/opt/tastylife-staging/redeploy.sh`. The automatic deploy below needs the
+GitHub secrets and a checkout on the server first.
+
+Production's Caddyfile on the server is edited by hand (tracker, coral and
+staging blocks). A production release that replaces it from the repository
+would drop those addresses: carry the blocks over first.
+
 ## Setting it up (once)
 
 1. A VPS (2 GB is enough) and three DNS names, e.g. `api.staging.<domain>`,
