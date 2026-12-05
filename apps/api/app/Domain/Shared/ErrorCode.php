@@ -49,6 +49,8 @@ enum ErrorCode: string
     case MenuChanged = 'MENU_CHANGED';
     case PaymentAlreadyMade = 'PAYMENT_ALREADY_MADE';
     case PaymentNotPossible = 'PAYMENT_NOT_POSSIBLE';
+    // The way to pay chosen at checkout cannot be used now (tracker CA-14).
+    case PaymentMethodUnavailable = 'PAYMENT_METHOD_UNAVAILABLE';
     case RestaurantSuspended = 'RESTAURANT_SUSPENDED';
     case DispatchH3Unavailable = 'DISPATCH_H3_UNAVAILABLE';
     case ProviderNotConfigured = 'PROVIDER_NOT_CONFIGURED';
@@ -57,6 +59,8 @@ enum ErrorCode: string
     // Money, growth and support (audit G-122, G-127, G-111, G-123).
     case CurrencyMismatch = 'CURRENCY_MISMATCH';
     case ExchangeRateMissing = 'EXCHANGE_RATE_MISSING';
+    // Orders are taken in francs only until currency rules exist (RM-22).
+    case CurrencyNotAccepted = 'CURRENCY_NOT_ACCEPTED';
     case DiscountCodeInvalid = 'DISCOUNT_CODE_INVALID';
     case ReferralNotAllowed = 'REFERRAL_NOT_ALLOWED';
     case RatingNotAllowed = 'RATING_NOT_ALLOWED';
@@ -102,7 +106,9 @@ enum ErrorCode: string
             self::MenuChanged,
             self::PaymentAlreadyMade,
             self::PaymentNotPossible,
+            self::PaymentMethodUnavailable,
             self::CurrencyMismatch,
+            self::CurrencyNotAccepted,
             self::ExchangeRateMissing,
             self::RatingNotAllowed,
             self::DisputeNotAllowed,
@@ -156,12 +162,14 @@ enum ErrorCode: string
             self::MenuChanged => __('The restaurant changed its menu since you were shown this price. Check the new total before confirming.'),
             self::PaymentAlreadyMade => __('This order has already been paid.'),
             self::PaymentNotPossible => __('This order can no longer be paid for.'),
+            self::PaymentMethodUnavailable => __('This way to pay is not available right now. Choose another.'),
             self::RestaurantSuspended => __('This restaurant is suspended.'),
             self::DispatchH3Unavailable => __('Dispatch is temporarily unavailable.'),
             self::ProviderNotConfigured => __('This service is not available right now.'),
             self::RateLimited => __('Too many attempts. Please wait and try again.'),
             self::CurrencyMismatch => __('Amounts in different currencies cannot be added together.'),
             self::ExchangeRateMissing => __('No exchange rate has been entered for these currencies.'),
+            self::CurrencyNotAccepted => __('TastyLife takes orders in Congolese francs only for now.'),
             self::DiscountCodeInvalid => __('That discount code cannot be used on this order.'),
             self::ReferralNotAllowed => __('That referral code cannot be used on this account.'),
             self::RatingNotAllowed => __('This order cannot be rated.'),

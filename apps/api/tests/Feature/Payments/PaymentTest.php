@@ -277,7 +277,7 @@ final class PaymentTest extends TestCase
     }
 
     #[Test]
-    public function cancelling_a_paid_order_flags_the_money_to_be_given_back(): void
+    public function cancelling_a_paid_order_flags_the_money_and_gives_it_back(): void
     {
         $this->pay()->assertCreated();
         $this->providerSays(Payment::sole())->assertOk();
@@ -286,9 +286,11 @@ final class PaymentTest extends TestCase
         app(OrderStateMachine::class)
             ->transition($this->order->fresh(), OrderStatus::Cancelled, reason: 'test');
 
-        // Audit NF-022: owed back, and visible as such.
+        // Audit NF-022: owed back, and visible as such. Tracker RM-21: the
+        // refund is then made through the gateway (the simulated one here).
         $this->assertNotNull(Payment::sole()->refund_required_at);
-        $this->assertSame('refund_required', $this->order->fresh()->paymentState());
+        $this->assertNotNull(Payment::sole()->refunded_at);
+        $this->assertSame('refunded', $this->order->fresh()->paymentState());
     }
 
     #[Test]

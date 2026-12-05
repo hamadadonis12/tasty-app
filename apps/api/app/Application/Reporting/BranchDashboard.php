@@ -45,9 +45,12 @@ final class BranchDashboard
             ->where('delivered_at', '>=', $today);
 
         return [
-            'live_orders' => Order::whereIn('branch_id', $branchIds)->whereIn('status', self::LIVE_STATUSES)->count(),
+            // An order still waiting for its mobile-money payment is not the
+            // restaurant's yet (tracker RM-21).
+            'live_orders' => Order::whereIn('branch_id', $branchIds)->visibleToRestaurant()->whereIn('status', self::LIVE_STATUSES)->count(),
             'orders_by_status' => Order::query()
                 ->whereIn('branch_id', $branchIds)
+                ->visibleToRestaurant()
                 ->selectRaw('status, count(*) as total')
                 ->groupBy('status')
                 ->pluck('total', 'status'),
@@ -79,9 +82,12 @@ final class BranchDashboard
     {
         $alerts = [];
 
+        // Counted from when the restaurant could see it: a mobile-money order
+        // from when it was paid (tracker RM-21).
         $stale = Order::whereIn('branch_id', $branchIds)
+            ->visibleToRestaurant()
             ->where('status', OrderStatus::Placed)
-            ->where('placed_at', '<', now()->subMinutes(10))
+            ->whereRaw('coalesce(paid_at, placed_at) < ?', [now()->subMinutes(10)])
             ->count();
 
         if ($stale > 0) {

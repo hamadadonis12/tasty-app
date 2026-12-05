@@ -30,6 +30,15 @@ final class SimulatedPaymentGateway implements PaymentGateway
         return ['reference' => 'SIM-'.Str::uuid(), 'accepted' => true, 'failure_reason' => null];
     }
 
+    /**
+     * Refunds are given back at once, under a reference made from the
+     * idempotency key, so asking twice for the same refund answers the same.
+     */
+    public function refund(Payment $payment, string $idempotencyKey): array
+    {
+        return ['reference' => 'SIM-RF-'.substr(hash('sha256', $idempotencyKey), 0, 24), 'status' => 'succeeded', 'failure_reason' => null];
+    }
+
     public function parseCallback(string $rawBody, array $headers): ?array
     {
         if (! WebhookSignature::verify($rawBody, $headers['x-tastylife-signature'] ?? null, $this->secret, $this->tolerance)) {
@@ -39,7 +48,7 @@ final class SimulatedPaymentGateway implements PaymentGateway
         $body = json_decode($rawBody, true);
 
         if (! is_array($body) || ! isset($body['event_id'], $body['reference'], $body['outcome'])
-            || ! in_array($body['outcome'], ['succeeded', 'failed'], true)) {
+            || ! in_array($body['outcome'], ['succeeded', 'failed', 'refunded'], true)) {
             return null;
         }
 
@@ -79,6 +88,11 @@ final class SimulatedPaymentGateway implements PaymentGateway
     }
 
     public function isSimulated(): bool
+    {
+        return true;
+    }
+
+    public function acceptsPayments(): bool
     {
         return true;
     }

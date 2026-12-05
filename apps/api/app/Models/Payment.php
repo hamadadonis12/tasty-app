@@ -15,6 +15,8 @@ use Illuminate\Support\Str;
 /**
  * @property PaymentStatus $status
  * @property Carbon|null $refund_required_at
+ * @property Carbon|null $refund_requested_at
+ * @property Carbon|null $refunded_at
  */
 final class Payment extends Model
 {
@@ -32,6 +34,8 @@ final class Payment extends Model
             'method' => PaymentMethod::class,
             'succeeded_at' => 'datetime',
             'refund_required_at' => 'datetime',
+            'refund_requested_at' => 'datetime',
+            'refunded_at' => 'datetime',
         ];
     }
 

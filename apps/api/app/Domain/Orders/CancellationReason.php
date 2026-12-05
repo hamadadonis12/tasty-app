@@ -27,6 +27,8 @@ enum CancellationReason: string
     case Operations = 'operations';
     // The driver could not hand it over and operations closed it (G-131).
     case DeliveryFailed = 'delivery_failed';
+    // Paid by mobile money, and the payment never came in time (RM-24).
+    case PaymentNotReceived = 'payment_not_received';
 
     /** @return array<int, string> the codes a restaurant may choose */
     public static function restaurantChoices(): array
@@ -54,6 +56,7 @@ enum CancellationReason: string
             self::NoDriver => __('No driver was available to deliver your order.'),
             self::Operations => __('TastyLife cancelled this order.'),
             self::DeliveryFailed => __('Your driver could not hand this order over, so it was not delivered.'),
+            self::PaymentNotReceived => __('The payment for this order did not arrive in time, so it was not sent to the restaurant.'),
         };
     }
 }

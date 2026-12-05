@@ -39,6 +39,8 @@ final class OwnerOrderResource
             'total_centimes' => $order->total_centimes,
             // Paid, waiting, cash to collect, or owed back (audit NF-023).
             'payment_state' => $order->paymentState(),
+            // Cash to the driver, or a mobile-money network paid up front (CA-14).
+            'payment_method' => $order->paymentMethod()->value,
 
             'currency' => $order->currency ?? 'CDF',
             'item_count' => $order->items->sum('quantity'),

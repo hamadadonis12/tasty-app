@@ -137,6 +137,10 @@ Route::prefix('customer')->name('customer.')->group(function (): void {
      * returned - it prices public menu rows against a coordinate the caller
      * already knows - and it writes nothing.
      */
+    // The ways to pay, and whether payments are simulated (tracker CA-14).
+    Route::get('payment-options', [CustomerPaymentController::class, 'options'])
+        ->middleware(['throttle:discovery', 'optional-customer'])->name('payment-options');
+
     Route::post('cart/validate', [CustomerOrderController::class, 'validateCart'])
         // Open to guests, and better for a customer who has signed in: with a
         // token it can price against one of their saved addresses. Without

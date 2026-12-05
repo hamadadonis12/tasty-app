@@ -200,6 +200,11 @@ final class OrderController extends Controller
             ],
             'delivery_area' => $model->dropoffArea(),
             'payment_state' => $model->paymentState(),
+            // Chosen at checkout (CA-14); a mobile-money order waits for its
+            // payment until payment_due_at (RM-21).
+            'payment_method' => $model->paymentMethod()->value,
+            'payment_due_at' => $model->getAttribute('payment_due_at')?->toIso8601String(),
+            'paid_at' => $model->getAttribute('paid_at')?->toIso8601String(),
             'subtotal_centimes' => $model->getAttribute('subtotal_centimes'),
             'delivery_fee_centimes' => $model->getAttribute('delivery_fee_centimes'),
             'small_order_fee_centimes' => (int) $model->getAttribute('small_order_fee_centimes'),

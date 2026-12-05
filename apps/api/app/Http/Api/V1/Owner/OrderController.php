@@ -65,6 +65,9 @@ final class OrderController extends Controller
 
         $orders = Order::query()
             ->whereIn('branch_id', $branchIds)
+            // Not the restaurant's until its mobile-money payment is
+            // confirmed (tracker RM-21).
+            ->visibleToRestaurant()
             ->when(isset($validated['status']), fn ($q) => $q->where('status', $validated['status']))
             ->when($request->boolean('live'), fn ($q) => $q->whereNotIn('status', [OrderStatus::Delivered->value, OrderStatus::Cancelled->value]))
             ->with(['items', 'customer', 'address', 'deliveries.driver.user', 'deliveries.driver.activeVehicle'])
@@ -190,7 +193,10 @@ final class OrderController extends Controller
 
     private function orderFor(Request $request, string $publicId, string $ability): Order
     {
+        // An order still waiting for its payment is answered like one that
+        // does not exist (tracker RM-21): nothing to see, nothing to start.
         $order = Order::where('public_id', $publicId)
+            ->visibleToRestaurant()
             ->with(['items.modifiers', 'customer', 'address', 'branch', 'deliveries.driver.user', 'deliveries.driver.activeVehicle'])
             ->first();
 

@@ -209,6 +209,30 @@ final class LoyaltyLedger
             : app(ExchangeRates::class)->convert(Money::of($francs, Currency::CDF), $currency)->minor;
     }
 
+    /**
+     * What spending these points takes off an order, and how many it uses.
+     *
+     * The discount never goes past $ceilingMinor (the food left after any
+     * discount code), and only the points that discount needs are spent:
+     * asking for more than the food is worth does not take the rest (audit
+     * G-142). Checkout shows this before the order is placed and placement
+     * charges exactly the same, so the two can never disagree (tracker
+     * CA-14).
+     *
+     * @return array{points: int, discount_minor: int}
+     */
+    public function discountFor(int $requestedPoints, int $ceilingMinor, Currency $currency): array
+    {
+        if ($requestedPoints <= 0 || $ceilingMinor <= 0) {
+            return ['points' => 0, 'discount_minor' => 0];
+        }
+
+        $discount = min($this->valueIn($requestedPoints, $currency), $ceilingMinor);
+        $points = $this->pointsWorth($discount, $currency);
+
+        return ['points' => $points, 'discount_minor' => $this->valueIn($points, $currency)];
+    }
+
     /** The whole points a discount of this size, in this currency, uses. */
     public function pointsWorth(int $minor, Currency $currency): int
     {
