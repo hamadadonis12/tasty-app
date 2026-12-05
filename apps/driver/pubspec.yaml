@@ -61,6 +61,23 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
   mocktail: ^1.0.5
+  # Launcher icons from the brand artwork (RM-46): dart run flutter_launcher_icons
+  flutter_launcher_icons: ^0.14.4
+  # Reads the generated icons in test/store_assets_test.dart.
+  image: ^4.5.0
+
+# The TastyLife mark from the customer app's artwork, on white rather than
+# the customer app's orange, so a driver with both apps can tell them apart.
+# assets/icon/app_icon.png is the foreground laid on white (no transparency,
+# which App Store Connect refuses). Regenerate after changing either file.
+flutter_launcher_icons:
+  android: true
+  ios: true
+  remove_alpha_ios: true
+  image_path: "assets/icon/app_icon.png"
+  min_sdk_android: 21
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "assets/icon/app_icon_foreground.png"
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
