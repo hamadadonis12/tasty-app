@@ -24,7 +24,7 @@ class AppConfig {
   ///   iOS Simulator     --dart-define=API_BASE_URL=http://127.0.0.1:8000/api/v1
   ///   Android Emulator  --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1
   ///   Physical phone    --dart-define=API_BASE_URL=http://`your-lan-ip`:8000/api/v1
-  ///   Staging           --dart-define=API_BASE_URL=https://staging.example/api/v1
+  ///   Staging           --dart-define=API_BASE_URL=https://api.staging.2-25-17-109.sslip.io/api/v1 --dart-define=APP_ENVIRONMENT=staging
   ///
   /// 10.0.2.2 is not a typo: the Android emulator maps it to the host's
   /// loopback, and `localhost` inside the emulator is the emulator itself.

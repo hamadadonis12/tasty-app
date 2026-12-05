@@ -67,6 +67,10 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      # The tables come from the migrate job. Seeding as soon as Postgres was
+      # up failed with 'relation "permissions" does not exist'.
+      migrate:
+        condition: service_completed_successfully
 
   # Smaller than production: staging carries a handful of testers.
   postgres:

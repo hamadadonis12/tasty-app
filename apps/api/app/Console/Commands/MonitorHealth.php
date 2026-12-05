@@ -80,9 +80,10 @@ final class MonitorHealth extends Command
         // A worker stopped handling jobs (audits NF-069, NF-070): checked per
         // queue, since each worker serves only some of them.
         foreach (array_keys($signals['queues']) as $queue) {
+            // A string from Redis, an int from the array store (see ServiceCheck).
             $beat = Cache::get(WorkerHeartbeat::cacheKey($queue));
 
-            if (is_int($beat) && $beat < now()->getTimestamp() - 600) {
+            if (is_numeric($beat) && (int) $beat < now()->getTimestamp() - 600) {
                 $alerts["worker:{$queue}"] = sprintf('No worker has taken a job from the %s queue for over 10 minutes. %s',
                     $queue, self::WHAT_WAITS[$queue] ?? 'Its jobs are not running.');
             }

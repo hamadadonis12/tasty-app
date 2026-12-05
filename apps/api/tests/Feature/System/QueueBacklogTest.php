@@ -129,6 +129,20 @@ final class QueueBacklogTest extends TestCase
     }
 
     #[Test]
+    public function a_stale_heartbeat_read_back_from_redis_as_a_string_still_raises_the_alert(): void
+    {
+        // As Redis returns them: strings, not ints.
+        Cache::put(WorkerHeartbeat::cacheKey('dispatch'), (string) now()->subMinutes(11)->getTimestamp());
+        Cache::put(WorkerHeartbeat::cacheKey('sms'), (string) now()->getTimestamp());
+
+        $channel = \Mockery::mock();
+        $channel->shouldReceive('critical')->once()->withArgs(fn ($message, $context) => $context['alert'] === 'worker:dispatch');
+        Log::shouldReceive('channel')->with('alerts')->once()->andReturn($channel);
+
+        $this->artisan('ops:monitor')->assertSuccessful();
+    }
+
+    #[Test]
     public function a_queue_no_worker_has_served_for_ten_minutes_raises_an_alert(): void
     {
         (new WorkerHeartbeat('dispatch'))->handle();
