@@ -299,15 +299,29 @@ class _Item extends StatelessWidget {
   final bool unread;
   final VoidCallback onTap;
 
+  /// Every icon an event is given (see `_load` above), as constants.
+  ///
+  /// Building `IconData(event.iconCodePoint, ...)` at run time stops a release
+  /// build: icon tree shaking needs every icon known at compile time, and
+  /// `flutter build ios`/`apk` refuses a non-constant IconData outright. The
+  /// event's icon is looked up here instead; one not listed gets the bell.
+  static const List<IconData> _knownIcons = [Icons.receipt_long];
+
+  static IconData _iconFor(NotificationEvent event) {
+    for (final icon in _knownIcons) {
+      if (icon.codePoint == event.iconCodePoint &&
+          icon.fontFamily == event.iconFontFamily) {
+        return icon;
+      }
+    }
+    return Icons.notifications_none;
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    // Not const, and cannot be: the code point and the font family are
-    // whatever the event carried. The analyzer suggests a constant because it
-    // sees only the shape of the call.
-    // ignore: non_const_argument_for_const_parameter
-    final icon = IconData(event.iconCodePoint, fontFamily: event.iconFontFamily);
+    final icon = _iconFor(event);
     final isOrder = event.isOrderEvent;
     return Container(
       decoration: BoxDecoration(

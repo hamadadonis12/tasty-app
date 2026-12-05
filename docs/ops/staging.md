@@ -15,6 +15,8 @@ every page and every API answer.
 | `APP_ENV` | `production` | `staging` - behaves like production (two-step sign-in required, no demo endpoints), but is marked |
 | Data | Real | Demo restaurants, drivers, customers and orders (`demo-seed`), password `DEMO_PASSWORD` |
 | SMS, email, push | Real | Logged, not sent (`SMS_DRIVER=log`, `MAIL_MAILER=log`, no push keys) |
+| Sign-in codes | By SMS only | Also in the API's answer when `OTP_EXPOSE_IN_RESPONSES=true`, so a test build (`CUSTOMER_SHOW_SIMULATED_OTP=true`) can show it; production ignores the setting |
+| Driver at the place | Checked | Checked, unless `DISPATCH_STAGE_LOCATION_CHECK=false` - for Driver test builds with a fixed position (`DRIVER_SIMULATE_LOCATION=true`) |
 | Marking | - | Amber **STAGING** band on every portal page; `X-TastyLife-Environment: STAGING` and `X-Robots-Tag: noindex` on every answer; Sentry environment `staging` |
 | Released | By hand, a tag | Automatically, every push to `main` (`.github/workflows/deploy-staging.yml`) |
 

@@ -328,9 +328,14 @@ final class OtpService
      * OTP_EXPOSE_IN_RESPONSES on a production deployment changes nothing,
      * because a flag is exactly the kind of thing that gets copied between
      * environments by accident.
+     *
+     * Staging may, when its own settings say so: it sends no SMS (SMS_DRIVER
+     * is "log"), so a tester on a TestFlight build would otherwise have no way
+     * to sign in. Its data are demo data, and the app labels the code as
+     * simulated.
      */
     private function exposeCode(): bool
     {
-        return app()->environment(['local', 'testing']) && config('otp.expose_in_responses');
+        return app()->environment(['local', 'testing', 'staging']) && config('otp.expose_in_responses');
     }
 }

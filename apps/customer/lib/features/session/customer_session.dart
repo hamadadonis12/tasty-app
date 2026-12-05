@@ -107,6 +107,7 @@ class CustomerSession extends ChangeNotifier {
     required LocationProvider location,
     this.deviceName = 'customer-app',
     LocalStore? memory,
+    this.chooseLocationOnStart = false,
   })  : _auth = auth,
         _discovery = discovery,
         _loyalty = loyalty,
@@ -120,6 +121,12 @@ class CustomerSession extends ChangeNotifier {
   final OrderingRepository _ordering;
   final LocationProvider _location;
   final String deviceName;
+
+  /// Start from the location provider's point when nothing was chosen yet.
+  ///
+  /// Only a test build that simulates its location turns this on, so the
+  /// restaurants appear without a tester having to pick a place first.
+  final bool chooseLocationOnStart;
 
   /// Where the chosen delivery point is kept between launches (audit CA-20).
   /// Null in tests that do not care, and then nothing is kept.
@@ -257,6 +264,10 @@ class CustomerSession extends ChangeNotifier {
       unawaited(refreshActiveOrder());
       unawaited(refreshDiscovery());
     }
+
+    if (chooseLocationOnStart && _point == null) {
+      unawaited(useCurrentLocation());
+    }
   }
 
   DeliveryPoint? _defaultPointFor(List<CustomerAddress> addresses) {
@@ -377,8 +388,10 @@ class CustomerSession extends ChangeNotifier {
     _point = DeliveryPoint(
       lat: fix.lat,
       lng: fix.lng,
-      label: tr('Current location'),
-      line: tr('Using your phone’s location'),
+      label: fix.isSimulated ? tr('Test location (Gombe, Kinshasa)') : tr('Current location'),
+      line: fix.isSimulated
+          ? tr('Simulated for testing, not your phone’s location')
+          : tr('Using your phone’s location'),
     );
 
     notifyListeners();

@@ -61,9 +61,13 @@ class CustomerServices {
       discovery: ApiDiscoveryRepository(client: client),
       ordering: ApiOrderingRepository(client: client),
       loyalty: ApiLoyaltyRepository(client: client),
-      location: const GeolocatorLocationProvider(),
+      // A test build may stand in Gombe for the phone (AppConfig.simulateLocation).
+      location: config.simulateLocation
+          ? const SimulatedLocationProvider()
+          : const GeolocatorLocationProvider(),
       // The chosen delivery point outlives Android closing the app (CA-20).
       memory: PreferencesLocalStore(),
+      chooseLocationOnStart: config.simulateLocation,
     );
 
     // Signed in (including a session restored at launch): register for push.

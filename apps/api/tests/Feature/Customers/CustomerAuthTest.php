@@ -269,6 +269,27 @@ final class CustomerAuthTest extends TestCase
     }
 
     #[Test]
+    public function staging_returns_the_code_only_when_its_settings_say_so(): void
+    {
+        app()->detectEnvironment(fn () => 'staging');
+
+        try {
+            // Staging sends no SMS, so a test build signs in with the code the
+            // API hands back - when staging's settings turn that on.
+            config(['otp.expose_in_responses' => true]);
+            $shown = $this->otp->issue(PhoneNumber::parse('+243850000001'), OtpPurpose::Login);
+            $this->assertMatchesRegularExpression('/^\d{'.config('otp.length').'}$/', (string) $shown['code']);
+
+            // And not otherwise.
+            config(['otp.expose_in_responses' => false]);
+            $hidden = $this->otp->issue(PhoneNumber::parse('+243850000002'), OtpPurpose::Login);
+            $this->assertNull($hidden['code']);
+        } finally {
+            app()->detectEnvironment(fn () => 'testing');
+        }
+    }
+
+    #[Test]
     public function the_response_says_honestly_that_no_sms_was_sent(): void
     {
         $result = $this->otp->issue(PhoneNumber::parse('+243850000001'), OtpPurpose::Login);

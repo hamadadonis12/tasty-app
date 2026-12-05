@@ -12,6 +12,7 @@ class AppConfig {
     required this.showSimulatedOtp,
     required this.developmentTools,
     this.googleMapsConfigured = false,
+    this.simulateLocation = false,
   });
 
   /// Built from the environment.
@@ -32,6 +33,7 @@ class AppConfig {
       showSimulatedOtp: bool.fromEnvironment('CUSTOMER_SHOW_SIMULATED_OTP'),
       developmentTools: bool.fromEnvironment('CUSTOMER_DEV_TOOLS'),
       googleMapsConfigured: bool.fromEnvironment('GOOGLE_MAPS_CONFIGURED'),
+      simulateLocation: bool.fromEnvironment('CUSTOMER_SIMULATE_LOCATION'),
     );
   }
 
@@ -63,6 +65,18 @@ class AppConfig {
   /// Passed at build time:
   ///   --dart-define=GOOGLE_MAPS_CONFIGURED=true
   final bool googleMapsConfigured;
+
+  /// Whether this build stands in a fixed test point (Gombe, Kinshasa) for
+  /// the phone's location, and starts there.
+  ///
+  /// For test builds only: a tester outside Kinshasa would otherwise see no
+  /// restaurant that delivers to them. A build-time flag, like the Driver
+  /// app's DRIVER_SIMULATE_LOCATION, so no setting can switch it on in a
+  /// store build; and the delivery point says it is a test location.
+  ///
+  /// Passed at build time:
+  ///   --dart-define=CUSTOMER_SIMULATE_LOCATION=true
+  final bool simulateLocation;
 
   /// Why this build must not run, or null (audits CA-12, DA-02): a store
   /// build that talks to its server over plain http, or to this machine,

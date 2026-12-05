@@ -1048,12 +1048,27 @@ class _TrendingRail extends StatelessWidget {
   List<Restaurant> get _restaurants =>
       CustomerServices.instance.catalogue.restaurants;
 
+  /// Rebuilt whenever the catalogue changes.
+  ///
+  /// The rail is const, so the Home screen's own rebuilds never reach it.
+  /// Reading the list once in build() left it showing whatever was there on
+  /// the first frame - nothing, because the restaurants arrive a moment
+  /// later - so "Delivering to you" stayed blank while the list further down
+  /// filled in.
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: CustomerServices.instance.catalogue,
+      builder: (context, _) => _buildRail(context),
+    );
+  }
+
+  Widget _buildRail(BuildContext context) {
     // Grows with the customer's text scaling: the details below the photo
     // need more room at a larger size, and the rail is a fixed height.
     final scale = textScaleOf(context).clamp(1.0, 2.0);
     return SizedBox(
+      key: const Key('home-delivering-rail'),
       height: 276 + (scale - 1.0) * 120,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,

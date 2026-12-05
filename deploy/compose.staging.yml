@@ -72,6 +72,19 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  # Settings only staging's API receives; not in compose.yml, so production
+  # never gets them.
+  #  - Staging sends no SMS. When deploy/.env.staging says so, sign-in answers
+  #    carry the code, so a test build can show it (production would ignore
+  #    the setting anyway).
+  #  - Test builds of the Driver app report a fixed position in Gombe
+  #    (DRIVER_SIMULATE_LOCATION), so "the driver must be at the restaurant"
+  #    can be switched off here. On unless deploy/.env.staging says false.
+  app:
+    environment:
+      OTP_EXPOSE_IN_RESPONSES: ${OTP_EXPOSE_IN_RESPONSES:-false}
+      DISPATCH_STAGE_LOCATION_CHECK: ${DISPATCH_STAGE_LOCATION_CHECK:-true}
+
   # Smaller than production: staging carries a handful of testers.
   postgres:
     command:

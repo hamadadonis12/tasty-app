@@ -53,10 +53,11 @@ return [
     /*
      * Exposing a code through the API.
      *
-     * Local and testing only, and refused outright anywhere else - the guard
-     * is in the service, not only in this value, so setting it true in
-     * production changes nothing. It exists so a demo can be run without an
-     * SMS provider and without a real handset.
+     * Local, testing and staging only, and refused outright anywhere else -
+     * the guard is in the service, not only in this value, so setting it true
+     * in production changes nothing. It exists so a demo, or a test build
+     * against staging, can be run without an SMS provider and without a real
+     * handset.
      */
     'expose_in_responses' => (bool) env('OTP_EXPOSE_IN_RESPONSES', false),
 

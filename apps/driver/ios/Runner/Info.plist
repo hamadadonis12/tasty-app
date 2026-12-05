@@ -61,6 +61,19 @@
 	<string>TastyLife uses your location while you are online to offer you nearby orders and to show restaurants how far away you are.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>TastyLife uses your location while you are online to offer you nearby orders and to show restaurants how far away you are.</string>
+	<!--
+		Camera and photo library (image_picker): the apply-to-drive documents
+		screen offers both, and a failed delivery is photographed with the
+		camera. Without these iOS ends the app the moment either is opened, and
+		App Store Connect refuses the build (ITMS-90683).
+	-->
+	<key>NSCameraUsageDescription</key>
+	<string>TastyLife uses the camera so you can photograph your identity documents when you apply to drive, and to take a photo when a delivery cannot be completed.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>TastyLife uses your photo library so you can choose a photo of your identity documents when you apply to drive.</string>
+	<!-- Only the operating system's own encryption is used: the TestFlight export-compliance answer. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>
