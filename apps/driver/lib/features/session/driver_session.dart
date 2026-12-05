@@ -1089,13 +1089,35 @@ class DriverSession extends ChangeNotifier {
   // --------------------------------------------------------------- earnings --
 
   bool _earningsFailed = false;
+  String _earningsPeriod = 'today';
+  int _earningsRequests = 0;
 
   /// The last earnings load failed: the screen says so instead of showing
   /// "0 CDF", which read as having earned nothing (audit DA-13).
   bool get earningsFailed => _earningsFailed;
 
-  Future<void> refreshEarnings({String period = 'today'}) async {
-    final result = await _repository.earnings(period: period);
+  /// The period the earnings screen shows: today, week or month.
+  String get earningsPeriod => _earningsPeriod;
+
+  /// Load the earnings for [period], or for the period already shown.
+  ///
+  /// A delivery completing reloads the period the driver is looking at; it
+  /// used to switch the figures back to today under a "This week" button
+  /// (RM-49). Only the latest request counts, so a slow answer for the
+  /// period the driver just left cannot replace the one they chose.
+  Future<void> refreshEarnings({String? period}) async {
+    if (period != null && period != _earningsPeriod) {
+      _earningsPeriod = period;
+      // Not the old period's figures under the new period's name.
+      _earnings = null;
+      _earningsFailed = false;
+      notifyListeners();
+    }
+
+    final request = ++_earningsRequests;
+    final result = await _repository.earnings(period: _earningsPeriod);
+    if (request != _earningsRequests) return;
+
     result.fold((summary) {
       _earnings = summary;
       _earningsFailed = false;
@@ -1107,13 +1129,23 @@ class DriverSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool _historyFailed = false;
+
+  /// The delivery history could not be loaded. Saying "no deliveries yet" to
+  /// a driver with hundreds of them reads as lost pay.
+  bool get historyFailed => _historyFailed && _history.isEmpty;
+
   Future<void> refreshHistory() async {
     final result = await _repository.history();
     result.fold((entries) {
       _history = entries;
       _historyPage = 1;
       _historyHasMore = entries.length >= historyPageSize;
-    }, (f) => _fail(f, silent: true));
+      _historyFailed = false;
+    }, (f) {
+      _historyFailed = true;
+      _fail(f, silent: true);
+    });
     notifyListeners();
   }
 
@@ -1328,9 +1360,13 @@ class DriverSession extends ChangeNotifier {
     _activity = null;
     _offers = const [];
     _earnings = null;
+    _earningsFailed = false;
+    _earningsPeriod = 'today';
+    _earningsRequests++;
     _history = const [];
     _historyPage = 1;
     _historyHasMore = false;
+    _historyFailed = false;
     _location = null;
   }
 

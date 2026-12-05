@@ -1274,6 +1274,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Try again'**
   String get tryAgain;
+
+  /// In this period
+  ///
+  /// In en, this message translates to:
+  /// **'In this period'**
+  String get earningsInPeriod;
+
+  /// Nothing earned in this period yet
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing earned in this period yet'**
+  String get earningsNothingInPeriod;
+
+  /// Each delivery you complete appears here with its fee.
+  ///
+  /// In en, this message translates to:
+  /// **'Each delivery you complete appears here with its fee.'**
+  String get earningsNothingInPeriodBody;
+
+  /// From deliveries: {amount}
+  ///
+  /// In en, this message translates to:
+  /// **'From deliveries: {amount}'**
+  String earningsFromDeliveries(String amount);
+
+  /// Adjustments: {amount}
+  ///
+  /// In en, this message translates to:
+  /// **'Adjustments: {amount}'**
+  String earningsFromAdjustments(String amount);
+
+  /// Also earned: {amount}
+  ///
+  /// In en, this message translates to:
+  /// **'Also earned: {amount}'**
+  String earningsAlsoEarned(String amount);
+
+  /// Base fee {amount}
+  ///
+  /// In en, this message translates to:
+  /// **'Base fee {amount}'**
+  String earningsBaseFee(String amount);
+
+  /// Distance {amount}
+  ///
+  /// In en, this message translates to:
+  /// **'Distance {amount}'**
+  String earningsDistanceFee(String amount);
+
+  /// Adjustments
+  ///
+  /// In en, this message translates to:
+  /// **'Adjustments'**
+  String get earningsAdjustmentsTitle;
+
+  /// Your past deliveries could not be loaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Your past deliveries could not be loaded.'**
+  String get historyLoadFailed;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

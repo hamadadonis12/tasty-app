@@ -656,4 +656,44 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get tryAgain => 'Réessayer';
+
+  @override
+  String get earningsInPeriod => 'Sur cette période';
+
+  @override
+  String get earningsNothingInPeriod => 'Rien de gagné sur cette période pour l’instant';
+
+  @override
+  String get earningsNothingInPeriodBody => 'Chaque livraison terminée s’affiche ici avec sa rémunération.';
+
+  @override
+  String earningsFromDeliveries(String amount) {
+    return 'Livraisons : $amount';
+  }
+
+  @override
+  String earningsFromAdjustments(String amount) {
+    return 'Ajustements : $amount';
+  }
+
+  @override
+  String earningsAlsoEarned(String amount) {
+    return 'Également gagné : $amount';
+  }
+
+  @override
+  String earningsBaseFee(String amount) {
+    return 'Forfait $amount';
+  }
+
+  @override
+  String earningsDistanceFee(String amount) {
+    return 'Distance $amount';
+  }
+
+  @override
+  String get earningsAdjustmentsTitle => 'Ajustements';
+
+  @override
+  String get historyLoadFailed => 'Vos livraisons passées n’ont pas pu être chargées.';
 }

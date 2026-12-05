@@ -196,5 +196,15 @@
   "offerAlertsAllow": "Autoriser le plein écran",
   "waitingForSignalTitle": "Pas de connexion",
   "waitingForSignalBody": "Vous êtes toujours connecté. Votre compte s’ouvre dès que le réseau revient.",
-  "tryAgain": "Réessayer"
+  "tryAgain": "Réessayer",
+  "earningsInPeriod": "Sur cette période",
+  "earningsNothingInPeriod": "Rien de gagné sur cette période pour l’instant",
+  "earningsNothingInPeriodBody": "Chaque livraison terminée s’affiche ici avec sa rémunération.",
+  "earningsFromDeliveries": "Livraisons : {amount}",
+  "earningsFromAdjustments": "Ajustements : {amount}",
+  "earningsAlsoEarned": "Également gagné : {amount}",
+  "earningsBaseFee": "Forfait {amount}",
+  "earningsDistanceFee": "Distance {amount}",
+  "earningsAdjustmentsTitle": "Ajustements",
+  "historyLoadFailed": "Vos livraisons passées n’ont pas pu être chargées."
 }
