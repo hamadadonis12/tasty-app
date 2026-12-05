@@ -47,6 +47,31 @@ final class SmsProviderTest extends TestCase
     }
 
     #[Test]
+    public function staging_gets_the_simulated_sender_and_can_issue_a_code(): void
+    {
+        // Staging has demo data and no SMS provider. Refusing there, as
+        // production does, left nobody able to sign in to it by phone.
+        app()->detectEnvironment(fn () => 'staging');
+        app()->forgetInstance(SmsSender::class);
+        app()->forgetInstance(OtpService::class);
+
+        try {
+            $this->assertInstanceOf(LoggingSmsSender::class, app(SmsSender::class));
+
+            $issued = app(OtpService::class)->issue(PhoneNumber::parse('+243850000001'), OtpPurpose::Login);
+
+            // And it still says plainly that no SMS went out.
+            $this->assertFalse($issued['sent']);
+            $this->assertTrue($issued['simulated']);
+            $this->assertSame(1, OtpCode::count());
+        } finally {
+            app()->detectEnvironment(fn () => 'testing');
+            app()->forgetInstance(SmsSender::class);
+            app()->forgetInstance(OtpService::class);
+        }
+    }
+
+    #[Test]
     public function production_refuses_to_send_rather_than_simulating(): void
     {
         app()->detectEnvironment(fn () => 'production');

@@ -193,13 +193,15 @@ class AppServiceProvider extends ServiceProvider
         /*
          * SMS, chosen by environment rather than by configuration.
          *
-         * Local and testing get LoggingSmsSender, which reports
+         * Local, testing and staging get LoggingSmsSender, which reports
          * delivered: false so nothing claims a message was sent that never
          * was. Anywhere else gets UnconfiguredSmsSender, which throws.
+         * Staging holds demo data only and has no SMS provider; without this
+         * nobody could sign in to it with a phone number at all.
          *
-         * The simulated sender is unreachable outside local and testing by
-         * construction - not by a flag, because a flag is exactly what gets
-         * copied between environments by accident. A production deployment
+         * The simulated sender is unreachable in production by construction -
+         * not by a flag, because a flag is exactly what gets copied between
+         * environments by accident. A production deployment
          * with no real provider therefore refuses to issue codes at all,
          * which is loud and recoverable; the alternative is issuing codes
          * nobody receives, which is neither.
@@ -221,7 +223,7 @@ class AppServiceProvider extends ServiceProvider
             // Demo sign-in (config/otp.php) has no way to deliver a code and
             // does not need one; it is the one other place a code may go
             // unsent without that being a fault.
-            if (app()->environment(['local', 'testing']) || OtpService::demoModeAllowed()) {
+            if (app()->environment(['local', 'testing', 'staging']) || OtpService::demoModeAllowed()) {
                 return new LoggingSmsSender;
             }
 
