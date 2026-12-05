@@ -72,6 +72,27 @@ final class CatalogueAndRatingsTest extends TestCase
         app(CatalogueCache::class)->bump();
         $this->getJson('/api/v1/customer/catalogue/filters', ['Accept-Language' => 'fr'])
             ->assertOk()->assertJsonPath('data.cuisines.1.name', 'Grillades');
+
+        // Lingala falls back to French, as every untranslated sentence does.
+        $this->getJson('/api/v1/customer/catalogue/filters', ['Accept-Language' => 'ln'])
+            ->assertOk()->assertJsonPath('data.cuisines.1.name', 'Grillades');
+    }
+
+    #[Test]
+    public function the_cached_restaurant_list_is_kept_per_language(): void
+    {
+        $this->actingAs($this->owner)->putJson("/api/v1/owner/restaurants/{$this->restaurant->public_id}/profile", [
+            'cuisines' => ['grill'], 'tags' => ['late-night'],
+        ])->assertOk();
+        $url = '/api/v1/customer/restaurants?lat='.self::HOME[0].'&lng='.self::HOME[1];
+
+        // The English answer is cached; a French reader must not be served it.
+        $this->getJson($url, ['Accept-Language' => 'en'])->assertOk()
+            ->assertJsonPath('data.restaurants.0.cuisines.0.name', 'Grill');
+        $this->getJson($url, ['Accept-Language' => 'fr'])->assertOk()
+            ->assertJsonPath('data.restaurants.0.cuisines.0.name', 'Grillades');
+        $this->getJson($url, ['Accept-Language' => 'en'])->assertOk()
+            ->assertJsonPath('data.restaurants.0.cuisines.0.name', 'Grill');
     }
 
     #[Test]
