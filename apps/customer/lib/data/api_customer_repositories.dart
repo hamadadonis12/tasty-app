@@ -206,6 +206,39 @@ class ApiAuthRepository with _Envelope implements AuthRepository {
     });
   }
 
+  /// How old a token may get before the app asks for a new one (RM-41).
+  ///
+  /// Tokens end thirty days after they are issued. A week leaves room for a
+  /// phone that is only opened now and then, without a request on every
+  /// launch.
+  static const refreshTokenAfter = Duration(days: 7);
+
+  @override
+  Future<Result<bool>> refreshTokenIfDue({DateTime? now}) async {
+    final token = await _tokens.read();
+    if (token == null || token.isEmpty) return const Success(false);
+
+    // A token kept by an older version has no date and is refreshed now; so
+    // is one dated in the future, which means the phone's clock moved.
+    final written = await _tokens.writtenAt();
+    final at = now ?? DateTime.now();
+    if (written != null && !written.isAfter(at) && at.difference(written) < refreshTokenAfter) {
+      return const Success(false);
+    }
+
+    final result = await _client.post('/customer/auth/refresh');
+
+    return result.fold(
+      (json) async {
+        final fresh = (json['data'] as Map?)?['token'];
+        if (fresh is! String || fresh.isEmpty) return const Success(false);
+        await _tokens.write(fresh);
+        return const Success(true);
+      },
+      (failure) async => Failure<bool>(failure),
+    );
+  }
+
   @override
   Future<Result<void>> logout() async {
     // While the token still works: this phone stops receiving the account's

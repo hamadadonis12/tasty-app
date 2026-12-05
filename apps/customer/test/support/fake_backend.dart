@@ -159,6 +159,12 @@ class FakeBackend {
 
   String? token;
 
+  /// How many launches in a row find no signal when restoring (RM-41).
+  int restoreNetworkFailures = 0;
+
+  /// Whether the stored token is old enough to be swapped for a new one.
+  bool tokenRefreshDue = false;
+
   static const home = CustomerAddress(
     id: 'address-1',
     label: 'Home',
@@ -438,6 +444,13 @@ class FakeAuthRepository implements AuthRepository {
   Future<Result<RestoredSession>> restore() async {
     backend.calls.add('restore');
 
+    if (backend.restoreNetworkFailures > 0) {
+      backend.restoreNetworkFailures--;
+      return const Failure(
+        ApiFailure(code: ApiErrorCode.network, message: 'No connection.'),
+      );
+    }
+
     if (backend.token == null) {
       return const Failure(
         ApiFailure(code: ApiErrorCode.unauthenticated, message: 'Not signed in.'),
@@ -447,6 +460,15 @@ class FakeAuthRepository implements AuthRepository {
     return Success(
       RestoredSession(customer: backend._profile, addresses: List.of(backend.addresses)),
     );
+  }
+
+  @override
+  Future<Result<bool>> refreshTokenIfDue() async {
+    if (!backend.tokenRefreshDue || backend.token == null) return const Success(false);
+    backend.calls.add('refreshToken');
+    backend.tokenRefreshDue = false;
+    backend.token = 'token-refreshed';
+    return const Success(true);
   }
 
   @override
@@ -1020,6 +1042,7 @@ CustomerSession installFakeBackend(
   LocationProvider? location,
   bool signedIn = false,
   LocalStore? memory,
+  List<Duration>? restoreRetryDelays,
 }) {
   // A half-finished sign-in from another test must not be picked up here.
   SignInProgressStore.instance = SignInProgressStore(store: MemoryLocalStore());
@@ -1038,6 +1061,7 @@ CustomerSession installFakeBackend(
       LocationResult.problem(LocationProblem.servicesDisabled),
     ),
     memory: memory,
+    restoreRetryDelays: restoreRetryDelays ?? const [Duration(seconds: 10)],
   );
 
   CustomerServices.install(

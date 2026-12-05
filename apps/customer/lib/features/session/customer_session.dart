@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' show min;
 
 import 'package:flutter/foundation.dart';
 
@@ -108,6 +109,12 @@ class CustomerSession extends ChangeNotifier {
     this.deviceName = 'customer-app',
     LocalStore? memory,
     this.chooseLocationOnStart = false,
+    this.restoreRetryDelays = const [
+      Duration(seconds: 10),
+      Duration(seconds: 30),
+      Duration(minutes: 1),
+      Duration(minutes: 2),
+    ],
   })  : _auth = auth,
         _discovery = discovery,
         _loyalty = loyalty,
@@ -242,8 +249,13 @@ class CustomerSession extends ChangeNotifier {
         _addresses = session.addresses;
         _status = SessionStatus.authenticated;
       },
-      (_) {
+      (failure) {
         _status = SessionStatus.guest;
+
+        // Still no answer after the retries above. The token is kept, and the
+        // session comes back by itself as soon as the server answers, rather
+        // than only at the next launch (RM-41).
+        _restorePending = failure.code.isRetryable;
       },
     );
 
@@ -263,11 +275,134 @@ class CustomerSession extends ChangeNotifier {
       unawaited(refreshLoyalty());
       unawaited(refreshActiveOrder());
       unawaited(refreshDiscovery());
+      unawaited(keepSignedIn());
     }
+
+    if (_restorePending) _scheduleRestoreRetry();
 
     if (chooseLocationOnStart && _point == null) {
       unawaited(useCurrentLocation());
     }
+  }
+
+  // --- Staying signed in (RM-41) ---------------------------------------------
+
+  /// How long to wait between tries at restoring a sign-in the server could
+  /// not be asked about at launch. The last wait repeats.
+  final List<Duration> restoreRetryDelays;
+
+  bool _restorePending = false;
+  bool _restoring = false;
+  int _restoreTries = 0;
+  Timer? _restoreTimer;
+
+  /// A sign-in kept on the phone that the server could not confirm at launch:
+  /// no signal, a timeout, the server down. The customer browses as a guest
+  /// meanwhile, and the session comes back by itself once the server answers.
+  bool get restorePending => _restorePending;
+
+  void _scheduleRestoreRetry() {
+    _restoreTimer?.cancel();
+    if (!_restorePending || restoreRetryDelays.isEmpty) return;
+
+    final wait = restoreRetryDelays[min(_restoreTries, restoreRetryDelays.length - 1)];
+    _restoreTimer = Timer(wait, () => unawaited(retryRestore()));
+  }
+
+  void _cancelRestore() {
+    _restorePending = false;
+    _restoreTries = 0;
+    _restoreTimer?.cancel();
+    _restoreTimer = null;
+  }
+
+  /// Ask the server again about the sign-in kept on the phone.
+  ///
+  /// Called on a timer while it is pending, and when the app comes back to
+  /// the foreground. Does nothing once the customer is signed in, or once the
+  /// server has said the token is no longer good.
+  Future<void> retryRestore() async {
+    if (!_restorePending || _restoring || isAuthenticated) return;
+    _restoring = true;
+    _restoreTimer?.cancel();
+
+    Result<RestoredSession>? restored;
+    try {
+      restored = await _auth.restore();
+    } catch (_) {
+      // Secure storage or a platform channel failed: nothing to retry.
+      restored = null;
+    } finally {
+      _restoring = false;
+    }
+
+    // Signed in or out some other way while this was on its way.
+    if (!_restorePending || isAuthenticated) return;
+
+    final failure = restored?.failureOrNull;
+    if (restored != null && failure != null && failure.code.isRetryable) {
+      _restoreTries++;
+      _scheduleRestoreRetry();
+      return;
+    }
+
+    _cancelRestore();
+
+    final session = restored?.valueOrNull;
+    if (session == null) {
+      // The server refused the token (the repository removed it): a guest,
+      // which is what the customer already sees.
+      notifyListeners();
+      return;
+    }
+
+    _profile = session.customer;
+    _addresses = session.addresses;
+    _status = SessionStatus.authenticated;
+
+    // Somebody who chose where they are while this was pending keeps it.
+    final hadPoint = _point != null;
+    _point ??= _defaultPointFor(_addresses);
+
+    notifyListeners();
+
+    unawaited(refreshLoyalty());
+    unawaited(refreshActiveOrder());
+    if (!hadPoint && _point != null) unawaited(refreshDiscovery());
+    unawaited(keepSignedIn());
+  }
+
+  /// Swap the token for a new one when it is due (RM-41), so a customer who
+  /// keeps using the app is never signed out because thirty days passed.
+  ///
+  /// Never fails the app: a failed swap leaves the old token, still working,
+  /// and is tried again next time.
+  Future<void> keepSignedIn() async {
+    if (!isAuthenticated) return;
+
+    try {
+      await _auth.refreshTokenIfDue();
+    } catch (_) {
+      // Tried again at the next launch or return to the app.
+    }
+  }
+
+  /// The app came back to the foreground: a sign-in that could not be
+  /// confirmed is tried again at once, and a signed-in token is kept fresh.
+  Future<void> onAppResumed() async {
+    if (_restorePending) {
+      _restoreTries = 0;
+      await retryRestore();
+      return;
+    }
+
+    await keepSignedIn();
+  }
+
+  @override
+  void dispose() {
+    _restoreTimer?.cancel();
+    super.dispose();
   }
 
   DeliveryPoint? _defaultPointFor(List<CustomerAddress> addresses) {
@@ -517,6 +652,7 @@ class CustomerSession extends ChangeNotifier {
   Future<Result<CustomerProfile>> _adopt(Result<AuthSession> result) async {
     return result.fold(
       (session) async {
+        _cancelRestore();
         _profile = session.customer;
         _status = SessionStatus.authenticated;
 
@@ -759,6 +895,7 @@ class CustomerSession extends ChangeNotifier {
   }
 
   void _becomeGuest() {
+    _cancelRestore();
     // A signed-out phone keeps no handover codes (audit NF-087).
     HandoverCodeKeeper.clear();
     _profile = null;

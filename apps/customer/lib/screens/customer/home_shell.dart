@@ -56,7 +56,14 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _refreshOrders();
+    if (state == AppLifecycleState.resumed) _onResumed();
+  }
+
+  /// Back in the foreground: a sign-in that had no signal at launch is tried
+  /// again, the token kept fresh (RM-41), then the orders read.
+  Future<void> _onResumed() async {
+    await CustomerServices.instance.session.onAppResumed();
+    await _refreshOrders();
   }
 
   Future<void> _refreshOrders({bool onlyWhileActive = false}) async {

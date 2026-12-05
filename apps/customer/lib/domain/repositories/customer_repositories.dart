@@ -169,6 +169,14 @@ abstract class AuthRepository {
   /// good. This is the only thing that decides whether a launch is a guest.
   Future<Result<RestoredSession>> restore();
 
+  /// Swap the stored token for a new one when it is old enough (RM-41).
+  ///
+  /// A token ends thirty days after it was issued; a customer who keeps using
+  /// the app gets a new one every few days and is never signed out for it.
+  /// True when the token was replaced. A failure leaves the old token in
+  /// place, still working.
+  Future<Result<bool>> refreshTokenIfDue();
+
   Future<Result<void>> logout();
 
   /// Send a code to the account's phone to confirm a deletion (audit
