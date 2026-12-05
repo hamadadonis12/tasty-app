@@ -1,6 +1,7 @@
 import '../../api/result.dart';
 import '../models/notification_models.dart';
 import '../models/catalogue_models.dart';
+import '../models/checkout_models.dart';
 import '../models/customer_models.dart';
 import '../models/order_models.dart';
 
@@ -264,7 +265,15 @@ abstract class OrderingRepository {
     int? clientSubtotalCentimes,
     // 'delivery', or 'pickup' when the customer collects it (audit G-131).
     String fulfilment = 'delivery',
+    // Points to spend and a discount code: the answer says what they take
+    // off, or why not (tracker CA-14, audit G-127).
+    int loyaltyPoints = 0,
+    String? discountCode,
   });
+
+  /// The ways to pay at checkout, and whether payments are simulated
+  /// (tracker CA-14). Open to guests.
+  Future<Result<PaymentOptions>> paymentOptions();
 
   /// Places the order. [idempotencyKey] is the caller's, deliberately: the
   /// same key has to survive a retry, and only the caller knows whether this
@@ -283,7 +292,25 @@ abstract class OrderingRepository {
     String? quoteId,
     // For a pickup the address is not sent (audit G-131).
     String fulfilment = 'delivery',
+    // cash, mpesa, orange_money or airtel_money (tracker CA-14).
+    String paymentMethod = 'cash',
+    // A code the cart answer accepted (audit G-127).
+    String? discountCode,
+    // What the customer was shown to pay after the code and points; the
+    // server refuses any other amount (tracker RM-22).
+    int? clientPayableCentimes,
   });
+
+  /// Ask the customer's phone to pay for a mobile-money order. One payment
+  /// per order: the same [idempotencyKey] returns the same payment.
+  Future<Result<PaymentAttempt>> startPayment(
+    String orderId, {
+    required String phone,
+    required String idempotencyKey,
+  });
+
+  /// A payment as it stands, to watch for the provider's answer.
+  Future<Result<PaymentAttempt>> payment(String paymentId);
 
   Future<Result<Paged<CustomerOrder>>> history({int page = 1, int perPage = 20});
 

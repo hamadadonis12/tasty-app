@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'checkout_models.dart';
+
 /// One line the app wants priced or ordered.
 ///
 /// Carries identifiers and quantities only. Nothing about money travels in
@@ -90,6 +92,9 @@ class CartValidation {
     this.quoteId,
     this.quoteExpiresAt,
     this.fulfilment = 'delivery',
+    this.discount,
+    this.loyalty,
+    this.payableTotalCentimes,
   });
 
   factory CartValidation.fromJson(Map<String, dynamic> json) {
@@ -97,6 +102,15 @@ class CartValidation {
     final quote = json['quote'] is Map ? (json['quote'] as Map).cast<String, dynamic>() : const <String, dynamic>{};
 
     return CartValidation(
+      // A discount code and points, as the API priced them (tracker CA-14,
+      // audit G-127), and what is left to pay after them.
+      discount: json['discount'] is Map
+          ? DiscountPreview.fromJson((json['discount'] as Map).cast<String, dynamic>())
+          : null,
+      loyalty: json['loyalty'] is Map
+          ? LoyaltyPreview.fromJson((json['loyalty'] as Map).cast<String, dynamic>())
+          : null,
+      payableTotalCentimes: json['payable_total_centimes'] as int?,
       // Fees and tax from the rules administrators set (audit G-115).
       smallOrderFeeCentimes: json['small_order_fee_centimes'] as int? ?? 0,
       taxCentimes: tax['tax_centimes'] as int? ?? 0,
@@ -147,6 +161,28 @@ class CartValidation {
 
   /// 'delivery', or 'pickup' when the customer collects it (audit G-131).
   final String fulfilment;
+
+  /// The discount code sent with this cart, accepted or with the reason it
+  /// was not. Null when no code was sent.
+  final DiscountPreview? discount;
+
+  /// The customer's points and what the chosen ones take off. Null for a
+  /// guest who asked for none.
+  final LoyaltyPreview? loyalty;
+
+  /// What the customer pays after a valid code and points. Sent back when
+  /// the order is placed; the server refuses any other amount.
+  final int? payableTotalCentimes;
+
+  /// The amount to pay: [payableTotalCentimes], or the total from an API
+  /// that does not send it.
+  int get payableCentimes => payableTotalCentimes ?? totalCentimes;
+
+  /// The part of the total a valid code takes off.
+  int get codeDiscountCentimes => discount?.valid == true ? discount!.amountCentimes : 0;
+
+  /// The part of the total the points take off.
+  int get pointsDiscountCentimes => loyalty?.valid == true ? loyalty!.discountCentimes : 0;
 
   bool get isPickup => fulfilment == 'pickup';
 

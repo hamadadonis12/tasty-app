@@ -5,6 +5,7 @@ import '../api/api_error.dart';
 import '../api/result.dart';
 import '../domain/models/notification_models.dart';
 import '../domain/models/catalogue_models.dart';
+import '../domain/models/checkout_models.dart';
 import '../domain/models/customer_models.dart';
 import '../domain/models/order_models.dart';
 import '../domain/repositories/customer_repositories.dart';
@@ -492,8 +493,11 @@ class ApiOrderingRepository with _Envelope implements OrderingRepository {
     String? addressId,
     int? clientSubtotalCentimes,
     String fulfilment = 'delivery',
+    int loyaltyPoints = 0,
+    String? discountCode,
   }) async {
     final pickup = fulfilment == 'pickup';
+    final code = discountCode?.trim();
 
     return map(
       await _client.post('/customer/cart/validate', body: {
@@ -504,9 +508,38 @@ class ApiOrderingRepository with _Envelope implements OrderingRepository {
         if (!pickup && addressId == null && lat != null) 'lat': lat,
         if (!pickup && addressId == null && lng != null) 'lng': lng,
         'client_subtotal_centimes': ?clientSubtotalCentimes,
+        if (loyaltyPoints > 0) 'loyalty_points': loyaltyPoints,
+        if (code != null && code.isNotEmpty) 'discount_code': code,
       }),
       CartValidation.fromJson,
     );
+  }
+
+  @override
+  Future<Result<PaymentOptions>> paymentOptions() async {
+    return map(await _client.get('/customer/payment-options'), PaymentOptions.fromJson);
+  }
+
+  @override
+  Future<Result<PaymentAttempt>> startPayment(
+    String orderId, {
+    required String phone,
+    required String idempotencyKey,
+  }) async {
+    return map(
+      await _client.post(
+        '/customer/orders/$orderId/payments',
+        idempotencyKey: idempotencyKey,
+        // The network is the one chosen at checkout; only the number is sent.
+        body: {'phone': phone.trim()},
+      ),
+      PaymentAttempt.fromJson,
+    );
+  }
+
+  @override
+  Future<Result<PaymentAttempt>> payment(String paymentId) async {
+    return map(await _client.get('/customer/payments/$paymentId'), PaymentAttempt.fromJson);
   }
 
   @override
@@ -521,8 +554,12 @@ class ApiOrderingRepository with _Envelope implements OrderingRepository {
     int? clientTotalCentimes,
     String? quoteId,
     String fulfilment = 'delivery',
+    String paymentMethod = 'cash',
+    String? discountCode,
+    int? clientPayableCentimes,
   }) async {
     final pickup = fulfilment == 'pickup';
+    final code = discountCode?.trim();
 
     return map(
       await _client.post(
@@ -540,6 +577,10 @@ class ApiOrderingRepository with _Envelope implements OrderingRepository {
           'client_subtotal_centimes': ?clientSubtotalCentimes,
           // The full bill the customer confirmed (audit G-155).
           'client_total_centimes': ?clientTotalCentimes,
+          // And what they pay after their code and points (tracker RM-22).
+          'client_payable_centimes': ?clientPayableCentimes,
+          'payment_method': paymentMethod,
+          if (code != null && code.isNotEmpty) 'discount_code': code,
         },
       ),
       CustomerOrder.fromJson,
