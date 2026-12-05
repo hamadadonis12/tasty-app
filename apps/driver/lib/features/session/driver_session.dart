@@ -242,16 +242,39 @@ class DriverSession extends ChangeNotifier {
       // Never a reason to keep a driver off the road.
     }
 
+    await _checkStoredSignIn();
+  }
+
+  bool _waitingForSignal = false;
+  Timer? _signalRetry;
+  int _signalRetries = 0;
+
+  /// A stored sign-in could not be checked because nothing answered: no
+  /// signal at launch (audits DA-05, RM-49). The driver is still signed in;
+  /// the splash says so and it is tried again, here and whenever the app
+  /// comes back to the foreground.
+  bool get waitingForSignal => _waitingForSignal;
+
+  /// The waits between tries while [waitingForSignal], the last repeated.
+  static const signalRetryDelays = [Duration(seconds: 5), Duration(seconds: 10), Duration(seconds: 20), Duration(seconds: 30)];
+
+  /// Try the stored sign-in again now: the "Try again" button, and the app
+  /// coming back to the foreground.
+  Future<void> retryStoredSignIn() async {
+    if (!_waitingForSignal) return;
+    _signalRetry?.cancel();
+    _signalRetry = null;
+    await _checkStoredSignIn();
+  }
+
+  Future<void> _checkStoredSignIn() async {
     Result<DriverProfile> result;
 
     try {
       result = await _repository.profile();
 
-      /*
-       * No signal at launch is not a signed-out driver (audit DA-05). A
-       * failure that could be the network is tried again before giving up,
-       * and the token is kept either way.
-       */
+      // A failure that could be the network is tried again at once before
+      // waiting longer.
       for (final wait in const [Duration(seconds: 1), Duration(seconds: 3)]) {
         final failure = result.failureOrNull;
         if (failure == null || !failure.code.isRetryable) break;
@@ -261,23 +284,55 @@ class DriverSession extends ChangeNotifier {
     } catch (_) {
       // Secure storage or a platform channel failed: the sign-in screen, not
       // a splash screen for ever (audit NF-105).
+      _stopWaitingForSignal();
       _authState = AuthState.signedOut;
       notifyListeners();
       return;
     }
 
     await result.fold(
-      // An app reopened while already online resumes the heartbeat inside,
-      // or the driver silently goes stale a minute and a half later.
-      _enterSession,
+      (profile) async {
+        _stopWaitingForSignal();
+        // An app reopened while already online resumes the heartbeat inside,
+        // or the driver silently goes stale a minute and a half later.
+        await _enterSession(profile);
+      },
       (failure) async {
-        // No token, or one the server no longer honours. Either way this is a
-        // sign-in screen, not an error.
+        /*
+         * Nothing answered, or the server could not: the sign-in is kept
+         * and checked again later (RM-49). Only the server saying the
+         * sign-in is no good - or there being none on the phone - is a
+         * sign-in screen. It used to be the sign-in screen either way, so a
+         * driver who opened the app in a dead zone appeared signed out.
+         */
+        if (failure.code.isRetryable) {
+          _waitForSignal();
+          return;
+        }
+        _stopWaitingForSignal();
         _authState = AuthState.signedOut;
       },
     );
 
     notifyListeners();
+  }
+
+  void _waitForSignal() {
+    _waitingForSignal = true;
+    _signalRetry?.cancel();
+    _signalRetry = null;
+    if (!pollingEnabled) return;
+
+    final wait = signalRetryDelays[_signalRetries.clamp(0, signalRetryDelays.length - 1)];
+    _signalRetries++;
+    _signalRetry = Timer(wait, () => unawaited(retryStoredSignIn()));
+  }
+
+  void _stopWaitingForSignal() {
+    _waitingForSignal = false;
+    _signalRetries = 0;
+    _signalRetry?.cancel();
+    _signalRetry = null;
   }
 
   /// The application id waiting for its code (audit DA-20).
@@ -1282,6 +1337,7 @@ class DriverSession extends ChangeNotifier {
   @override
   void dispose() {
     _sync.stop();
+    _signalRetry?.cancel();
     _pendingRetry?.cancel();
     _locationTimer?.cancel();
     unawaited(_positionStream?.cancel());

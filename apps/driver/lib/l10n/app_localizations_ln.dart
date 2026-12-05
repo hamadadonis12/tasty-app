@@ -647,4 +647,13 @@ class AppLocalizationsLn extends AppLocalizations {
 
   @override
   String get offerAlertsAllow => 'Autoriser le plein écran';
+
+  @override
+  String get waitingForSignalTitle => 'Pas de connexion';
+
+  @override
+  String get waitingForSignalBody => 'Vous êtes toujours connecté. Votre compte s’ouvre dès que le réseau revient.';
+
+  @override
+  String get tryAgain => 'Réessayer';
 }

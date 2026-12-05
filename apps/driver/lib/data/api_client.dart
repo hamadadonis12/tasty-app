@@ -19,6 +19,7 @@ class ApiClient {
     required TokenStore tokenStore,
     http.Client? httpClient,
     this.timeout = const Duration(seconds: 15),
+    this.retryDelays = const [Duration(seconds: 1), Duration(seconds: 3)],
     this.onSessionEnded,
   }) : _tokenStore = tokenStore,
        _http = httpClient ?? http.Client();
@@ -27,6 +28,16 @@ class ApiClient {
   final TokenStore _tokenStore;
   final http.Client _http;
   final Duration timeout;
+
+  /// The waits before asking again when no answer came back (RM-49).
+  ///
+  /// Only for a request that is safe to repeat - a read, or a write with an
+  /// idempotency key, which the server answers once however often it is
+  /// sent - and only while the whole exchange still fits in [timeout]. On a
+  /// weak signal a request often fails at once, moving between masts, and
+  /// goes through a second later; one that already waited out the timeout is
+  /// not made to wait again.
+  final List<Duration> retryDelays;
 
   /// Called when the backend says the session is over.
   ///
@@ -90,6 +101,33 @@ class ApiClient {
     Map<String, String>? query,
     String? idempotencyKey,
   }) async {
+    final repeatable = method == 'GET' || idempotencyKey != null;
+    final started = DateTime.now();
+
+    for (var attempt = 0; ; attempt++) {
+      final result = await _sendOnce(method, path, body: body, query: query, idempotencyKey: idempotencyKey);
+      final failure = result.failureOrNull;
+
+      if (failure == null || !repeatable || attempt >= retryDelays.length || !_noAnswer(failure)) return result;
+      if (DateTime.now().difference(started) + retryDelays[attempt] >= timeout) return result;
+
+      await Future<void>.delayed(retryDelays[attempt]);
+    }
+  }
+
+  /// No answer from TastyLife itself: no connection, a timeout, or a proxy
+  /// in between that could not reach it. Never a refusal from the server,
+  /// which would only be refused again.
+  static bool _noAnswer(ApiFailure failure) =>
+      failure.code == ApiErrorCode.network || const {502, 503, 504}.contains(failure.status);
+
+  Future<Result<Map<String, dynamic>>> _sendOnce(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+    Map<String, String>? query,
+    String? idempotencyKey,
+  }) async {
     final uri = Uri.parse(
       '$baseUrl$path',
     ).replace(queryParameters: query == null || query.isEmpty ? null : query);
@@ -139,6 +177,7 @@ class ApiClient {
 
   Result<Map<String, dynamic>> _decode(http.Response response) {
     Map<String, dynamic>? json;
+    var unreadable = false;
 
     if (response.body.isNotEmpty) {
       try {
@@ -148,10 +187,23 @@ class ApiClient {
         // A body we cannot parse is not a body. Treated as no answer rather
         // than crashing on a proxy's HTML error page.
         json = null;
+        unreadable = true;
       }
     }
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
+      /*
+       * A "success" whose body cannot be read is not TastyLife answering: a
+       * café's Wi-Fi sign-in page, or an answer cut off when the signal
+       * dropped (RM-49). It used to come through as an empty success, which
+       * the screens could not read, and at launch that sent the driver to
+       * the sign-in screen. It is no answer, and is tried again.
+       */
+      if (unreadable) {
+        return Failure(
+          ApiFailure(code: ApiErrorCode.network, message: LocaleController.strings().networkOffline),
+        );
+      }
       return Success(json ?? const <String, dynamic>{});
     }
 

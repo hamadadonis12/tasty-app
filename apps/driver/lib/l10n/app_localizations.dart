@@ -1256,6 +1256,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Allow full screen'**
   String get offerAlertsAllow;
+
+  /// No connection
+  ///
+  /// In en, this message translates to:
+  /// **'No connection'**
+  String get waitingForSignalTitle;
+
+  /// You are still signed in. Your account opens as soon as the signal returns.
+  ///
+  /// In en, this message translates to:
+  /// **'You are still signed in. Your account opens as soon as the signal returns.'**
+  String get waitingForSignalBody;
+
+  /// Try again
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get tryAgain;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

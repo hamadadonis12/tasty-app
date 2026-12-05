@@ -638,4 +638,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get offerAlertsAllow => 'Allow full screen';
+
+  @override
+  String get waitingForSignalTitle => 'No connection';
+
+  @override
+  String get waitingForSignalBody => 'You are still signed in. Your account opens as soon as the signal returns.';
+
+  @override
+  String get tryAgain => 'Try again';
 }

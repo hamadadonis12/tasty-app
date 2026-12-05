@@ -850,5 +850,17 @@
   "offerAlertsAllow": "Allow full screen",
   "@offerAlertsAllow": {
     "description": "Allow full screen"
+  },
+  "waitingForSignalTitle": "No connection",
+  "@waitingForSignalTitle": {
+    "description": "No connection"
+  },
+  "waitingForSignalBody": "You are still signed in. Your account opens as soon as the signal returns.",
+  "@waitingForSignalBody": {
+    "description": "You are still signed in. Your account opens as soon as the signal returns."
+  },
+  "tryAgain": "Try again",
+  "@tryAgain": {
+    "description": "Try again"
   }
 }
