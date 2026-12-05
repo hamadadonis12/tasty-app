@@ -45,8 +45,21 @@ final class DriverPasswordController extends Controller
         $code = null;
 
         if ($this->driverFor($phone) !== null) {
-            $issued = $this->otp->issue($phone, OtpPurpose::DriverPasswordReset, ip: $request->ip());
-            $code = $issued['code'];
+            try {
+                $issued = $this->otp->issue($phone, OtpPurpose::DriverPasswordReset, ip: $request->ip());
+                $code = $issued['code'];
+            } catch (DomainException $e) {
+                /*
+                 * A code was sent a moment ago, or the number is locked after
+                 * wrong guesses. Saying "please wait" only for drivers' numbers
+                 * told anyone who asked twice which numbers are drivers'
+                 * (RM-49): the answer is the same as for any other number,
+                 * and no new code goes out.
+                 */
+                if ($e->errorCode !== ErrorCode::RateLimited) {
+                    throw $e;
+                }
+            }
         }
 
         return ApiResponse::data([

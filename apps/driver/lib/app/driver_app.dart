@@ -63,6 +63,11 @@ class _DriverAppState extends State<DriverApp> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed && widget.session.authState == AuthState.signedIn) {
       widget.session.reconnect();
     }
+
+    // Opened without signal and still waiting: the signal may be back.
+    if (state == AppLifecycleState.resumed && widget.session.waitingForSignal) {
+      widget.session.retryStoredSignIn();
+    }
   }
 
   @override

@@ -440,5 +440,9 @@
     "The time to pay for this order has run out.": "Le délai pour payer cette commande est dépassé.",
     "This order is waiting for its payment.": "Cette commande attend son paiement.",
     "The payment for this order did not arrive in time, so it was not sent to the restaurant.": "Le paiement de cette commande n'est pas arrivé à temps : elle n'a donc pas été envoyée au restaurant.",
-    "Sign in to use your points.": "Connectez-vous pour utiliser vos points."
+    "Sign in to use your points.": "Connectez-vous pour utiliser vos points.",
+    "Bonus": "Prime",
+    "Penalty": "Pénalité",
+    "Correction": "Correction",
+    "Equipment": "Équipement"
 }

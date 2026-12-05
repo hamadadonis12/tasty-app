@@ -9764,13 +9764,43 @@ export interface operations {
                         data: string | {
                             period: string | "today";
                             since: string;
+                            /**
+                             * @description The currency of total_centimes: francs when the period has any.
+                             *     A period with dollars too has a line for each in totals.
+                             */
+                            currency: string;
                             total_centimes: number;
                             delivery_count: number;
+                            totals: {
+                                currency: string;
+                                earned_centimes: number;
+                                adjustments_centimes: number;
+                                total_centimes: number;
+                                delivery_count: number;
+                            }[];
                             entries: {
                                 id: string;
+                                delivery_id: string;
+                                reference: string;
+                                restaurant: string;
                                 amount_centimes: number;
+                                currency: string;
+                                /**
+                                 * @description The fee the delivery paid, as dispatch priced it. There are
+                                 *     no tips: customers cannot add one.
+                                 */
                                 breakdown: unknown[] | null;
                                 earned_at: string;
+                            }[];
+                            adjustments: {
+                                id: string;
+                                /** @description Positive is owed to the driver, negative is taken back. */
+                                amount_centimes: number;
+                                currency: string;
+                                reason: string;
+                                /** @enum {string} */
+                                reason_label: "Prime" | "Pénalité" | "Correction" | "Équipement" | "Ajustement";
+                                created_at: string | null;
                             }[];
                         };
                         meta: unknown[];

@@ -148,6 +148,18 @@ class ApiDriverRepository implements DriverRepository {
 
   @override
   Future<Result<DriverProfile>> profile() async {
+    /*
+     * Nothing stored: signed out, and the server need not be asked. This is
+     * also what lets the session tell "no signal" from "no sign-in" at
+     * launch (RM-49): a network failure here always means a stored sign-in
+     * that could not be checked yet, which is kept.
+     */
+    if (await _tokenStore.read() == null) {
+      return Failure(
+        ApiFailure(code: ApiErrorCode.unauthenticated, message: LocaleController.strings().signInAgain),
+      );
+    }
+
     final result = await _client.get('/driver/profile');
 
     // A token the server no longer accepts is removed, not resent on every

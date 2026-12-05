@@ -11,6 +11,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 /**
@@ -43,6 +44,9 @@ final class SendPushNotification implements ShouldQueue
         public readonly array $replace = [],
         public readonly array $data = [],
         public ?string $notificationId = null,
+        // When the news is stale (an offer's deadline); the configured
+        // default after now without it. ISO 8601.
+        public readonly ?string $expiresAt = null,
     ) {
         // Fixed once, so a retry is recognisably the same notification.
         $this->notificationId ??= (string) Str::uuid();
@@ -50,6 +54,14 @@ final class SendPushNotification implements ShouldQueue
 
     public function handle(PushGateway $gateway): void
     {
+        $now = now()->utc();
+
+        // A delivery offer that ran out while this waited in the queue is not
+        // worth waking anyone for (RM-47).
+        if ($this->expiresAt !== null && Carbon::parse($this->expiresAt)->lessThanOrEqualTo($now)) {
+            return;
+        }
+
         $deliveries = DeviceToken::where('user_id', $this->userId)
             ->where('app', $this->app)
             ->whereNotNull('token')
@@ -70,8 +82,6 @@ final class SendPushNotification implements ShouldQueue
             return;
         }
 
-        $now = now()->utc();
-
         $gateway->publish("user:{$this->userId}", [
             'schema' => 1,
             'id' => (string) $this->notificationId,
@@ -79,7 +89,9 @@ final class SendPushNotification implements ShouldQueue
             'created_at' => $now->toIso8601ZuluString(),
             // A notification still undelivered after this is stale (a driver
             // "on the way" an hour later), and the service drops it.
-            'expires_at' => $now->copy()->addMinutes((int) config('services.push.ttl_minutes', 60))->toIso8601ZuluString(),
+            'expires_at' => ($this->expiresAt !== null
+                ? Carbon::parse($this->expiresAt)->utc()
+                : $now->copy()->addMinutes((int) config('services.push.ttl_minutes', 60)))->toIso8601ZuluString(),
             'data' => array_map('strval', $this->data),
             'deliveries' => $deliveries,
         ]);

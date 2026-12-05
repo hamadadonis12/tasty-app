@@ -1,4 +1,4 @@
-import { safeFetch, type Fetch, type PushMessage, type SendOutcome, type Sender } from './types.ts';
+import { isDeliveryOffer, OFFER_CHANNEL, safeFetch, secondsLeft, type Fetch, type PushMessage, type SendOutcome, type Sender } from './types.ts';
 
 /**
  * Huawei Push Kit, for Huawei phones without Google services.
@@ -36,7 +36,17 @@ export class HmsSender implements Sender {
     this.now = now;
   }
 
-  async send({ delivery, data }: PushMessage): Promise<SendOutcome> {
+  async send({ delivery, data, expiresAt }: PushMessage): Promise<SendOutcome> {
+    /*
+     * A delivery offer (RM-47) goes on the Driver app's offers channel, which
+     * rings and vibrates at high importance, and expires with the offer.
+     * Huawei phones display it themselves: Push Kit only wakes an app for
+     * data messages it has approved, so the app cannot build it as it does
+     * on other Android phones.
+     */
+    const offer = isDeliveryOffer(data);
+    const ttl = offer ? secondsLeft(expiresAt, this.now()) : null;
+
     let token: string;
     try {
       token = await this.token();
@@ -57,12 +67,14 @@ export class HmsSender implements Sender {
             notification: { title: delivery.title, body: delivery.body },
             android: {
               urgency: 'HIGH',
+              ...(ttl === null ? {} : { ttl: `${ttl}s` }),
               notification: {
                 title: delivery.title,
                 body: delivery.body,
                 default_sound: true,
                 // Opens the app.
                 click_action: { type: 3 },
+                ...(offer ? { channel_id: OFFER_CHANNEL, use_default_vibrate: true, visibility: 'PUBLIC' } : {}),
               },
             },
             token: [delivery.token],

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Notification channels and the offer notification (OfferAlerts.kt).
+         French in values-fr; Lingala falls back to French (values-ln). -->
+    <string name="offers_channel_name">Delivery offers</string>
+    <string name="offers_channel_description">New delivery offers. Rings until you answer or the offer runs out.</string>
+    <string name="updates_channel_name">Delivery updates</string>
+    <string name="updates_channel_description">Cancelled deliveries, documents to renew and other news.</string>
+    <string name="offer_fallback_title">New delivery offer</string>
+    <string name="offer_fallback_body">Open the app to answer before it expires.</string>
+</resources>
