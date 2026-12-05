@@ -129,6 +129,8 @@ final class ReportController extends Controller
                 ->groupBy('branches.id', 'branches.public_id', 'branches.name', 'branches.currency')
                 ->orderBy('branches.name')
                 ->orderBy('branches.id')
+                // Plain rows: a total per branch, not an order.
+                ->toBase()
                 ->get()
                 ->map(fn ($row): array => [
                     'branch_id' => $row->public_id,

@@ -619,12 +619,6 @@ parameters:
 			path: app/Application/Realtime/EventBus.php
 
 		-
-			message: '#^Using nullsafe property access "\?\-\>timezone" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
-			identifier: nullsafe.neverNull
-			count: 1
-			path: app/Application/Reporting/BranchDashboard.php
-
-		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$closes_at\.$#'
 			identifier: property.notFound
 			count: 1
@@ -1435,32 +1429,8 @@ parameters:
 			path: app/Http/Api/V1/Owner/OrderController.php
 
 		-
-			message: '#^Access to an undefined property App\\Models\\Order\:\:\$name\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Api/V1/Owner/ReportController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\Order\:\:\$orders\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Api/V1/Owner/ReportController.php
-
-		-
-			message: '#^Access to an undefined property App\\Models\\Order\:\:\$revenue\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Api/V1/Owner/ReportController.php
-
-		-
 			message: '#^Access to an undefined property App\\Models\\Order\:\:\$total\.$#'
 			identifier: property.notFound
-			count: 1
-			path: app/Http/Api/V1/Owner/ReportController.php
-
-		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\Order\>\:\:map\(\) contains unresolvable type\.$#'
-			identifier: argument.unresolvableType
 			count: 1
 			path: app/Http/Api/V1/Owner/ReportController.php
 
