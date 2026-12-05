@@ -31,6 +31,8 @@ final class OfferResource
             'seconds_remaining' => $offer->secondsRemaining(),
 
             'payout_centimes' => $delivery->payout_centimes,
+            // What the payout is in: the order's currency (audit NF-050).
+            'payout_currency' => (string) ($delivery->getAttribute('payout_currency') ?? 'CDF'),
 
             'pickup' => [
                 'restaurant' => $branch->restaurant->name,

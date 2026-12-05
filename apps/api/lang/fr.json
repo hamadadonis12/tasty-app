@@ -444,5 +444,12 @@
     "Bonus": "Prime",
     "Penalty": "Pénalité",
     "Correction": "Correction",
-    "Equipment": "Équipement"
+    "Equipment": "Équipement",
+    "Delivery failed: the customer could not be reached": "Livraison échouée : le client n'a pas pu être joint",
+    "Delivery failed: the address was wrong": "Livraison échouée : l'adresse était erronée",
+    "Delivery failed: the customer refused the order": "Livraison échouée : le client a refusé la commande",
+    "Delivery failed: the address was not safe to reach": "Livraison échouée : l'adresse n'était pas sûre d'accès",
+    "Delivery failed": "Livraison échouée",
+    "Delivery failed; the food went back to the restaurant": "Livraison échouée ; la nourriture est retournée au restaurant",
+    "Delivery failed; the food was thrown away": "Livraison échouée ; la nourriture a été jetée"
 }

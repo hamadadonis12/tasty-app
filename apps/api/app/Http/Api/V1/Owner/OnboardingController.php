@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Api\V1\Owner;
 
 use App\Application\Audit\AuditLogger;
+use App\Application\Cities\CityDirectory;
 use App\Application\Restaurants\RestaurantOnboarding;
 use App\Domain\Restaurants\RestaurantStatus;
 use App\Domain\Shared\ErrorCode;
@@ -13,7 +14,6 @@ use App\Http\Api\V1\Resources\BranchResource;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
-use App\Models\City;
 use App\Models\Restaurant;
 use App\Models\RestaurantUser;
 use Illuminate\Http\JsonResponse;
@@ -33,6 +33,7 @@ final class OnboardingController extends Controller
     public function __construct(
         private readonly RestaurantOnboarding $onboarding,
         private readonly AuditLogger $audit,
+        private readonly CityDirectory $cities,
     ) {}
 
     public function setup(Request $request, string $restaurant): JsonResponse
@@ -78,19 +79,18 @@ final class OnboardingController extends Controller
         $model = $this->ownedRestaurant($request, $restaurant);
 
         // The city the owner typed, when it is one the platform runs in;
-        // otherwise the restaurant's own city (audit G-117).
-        $city = City::query()->where('active', true)
-            ->whereRaw('lower(name) = ?', [mb_strtolower(trim($validated['city']))])
-            ->first();
+        // otherwise the restaurant's own city (audit G-117). The branch keeps
+        // that city's clock.
+        $cityId = $this->cities->named($validated['city'])?->getKey() ?? $model->getAttribute('city_id');
 
         $branch = Branch::create([
             'restaurant_id' => $model->id,
             'name' => $validated['name'],
             'address' => $validated['address'],
-            'city_id' => $city?->getKey() ?? $model->getAttribute('city_id'),
+            'city_id' => $cityId,
             'lat' => (float) $validated['lat'],
             'lng' => (float) $validated['lng'],
-            'timezone' => 'Africa/Kinshasa',
+            'timezone' => $this->cities->timezone($cityId === null ? null : (int) $cityId),
             'status' => 'active',
             'preparation_minutes' => (int) ($validated['preparation_minutes'] ?? 20),
             'contact_phone' => $validated['contact_phone'] ?? null,

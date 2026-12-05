@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Admin;
 
+use App\Application\Cities\CityDirectory;
 use App\Domain\Accounts\Permission;
 use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
@@ -71,7 +72,8 @@ final class AuditController extends Controller
 
     private static function dayStart(string $date): Carbon
     {
-        return Carbon::parse(substr($date, 0, 10), 'Africa/Kinshasa')->startOfDay()->utc();
+        // The default city's day (audit G-117).
+        return Carbon::parse(substr($date, 0, 10), app(CityDirectory::class)->timezone(null))->startOfDay()->utc();
     }
 
     /**

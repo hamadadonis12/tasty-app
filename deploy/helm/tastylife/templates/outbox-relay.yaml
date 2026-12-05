@@ -1,0 +1,56 @@
+{{- if and .Values.outboxRelay.enabled .Values.config.KAFKA_BROKERS }}
+# Publishes domain events from the outbox to Kafka (audit G-87), as the
+# outbox-relay service does in deploy/compose.yml. Without it every event
+# waits in outbox_messages and nothing reads the tastylife.* topics.
+#
+# Only one relay publishes at a time (a PostgreSQL advisory lock). During a
+# rolling update the new pod waits as a standby until the old one, told to
+# stop, finishes its round and lets go of the lock.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "tastylife.fullname" . }}-outbox-relay
+  labels:
+    {{- include "tastylife.labels" . | nindent 4 }}
+    app.kubernetes.io/component: outbox-relay
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      {{- include "tastylife.selector" (dict "root" . "component" "outbox-relay") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "tastylife.selector" (dict "root" . "component" "outbox-relay") | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/config.yaml") . | sha256sum }}
+    spec:
+      {{- include "tastylife.pullSecrets" . | nindent 6 }}
+      {{- include "tastylife.podSecurity" 33 | nindent 6 }}
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: outbox-relay
+          image: {{ include "tastylife.image" (dict "root" . "name" "tastylife-api") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["php", "artisan", "outbox:relay"]
+          {{- include "tastylife.apiEnv" . | nindent 10 }}
+          {{- include "tastylife.containerSecurity" . | nindent 10 }}
+          # Restarted when events have waited too long. Dead events are left
+          # out (--ignore-dead): a restart does not bring them back, so they
+          # raise the OutboxDeadEvents alert instead of a restart loop.
+          livenessProbe:
+            exec:
+              command: ["php", "artisan", "outbox:status", "--max-age={{ .Values.outboxRelay.maxAgeSeconds }}", "--ignore-dead"]
+            initialDelaySeconds: 60
+            periodSeconds: 60
+            timeoutSeconds: 20
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.outboxRelay.resources | nindent 12 }}
+{{- end }}

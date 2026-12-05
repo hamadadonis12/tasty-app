@@ -25,13 +25,12 @@ class Restaurant extends Model
     {
         static::creating(function (self $r): void {
             $r->public_id ??= (string) Str::uuid();
-            // A restaurant belongs to a city and, unless told otherwise,
-            // prices in that city's currency (audit G-117, G-40).
-            if ($r->city_id === null) {
-                $city = app(CityDirectory::class)->default();
-                $r->city_id = $city->getKey();
-                $r->setAttribute('currency', $r->getAttribute('currency') ?? (string) $city->getAttribute('currency'));
-            }
+            // A restaurant belongs to a city - the default one unless told
+            // otherwise - and, unless told otherwise, prices in that city's
+            // currency (audit G-117, G-40).
+            $city = app(CityDirectory::class)->find($r->city_id === null ? null : (int) $r->city_id);
+            $r->city_id ??= $city->getKey();
+            $r->setAttribute('currency', $r->getAttribute('currency') ?? (string) $city->getAttribute('currency'));
         });
     }
 

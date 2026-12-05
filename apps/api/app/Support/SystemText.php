@@ -26,6 +26,14 @@ final class SystemText
             'promotion_start_reached' => __('Start time reached'),
             'promotion_end_reached' => __('End time reached'),
             'cancelled_by_customer' => __('Cancelled by the customer'),
+            // A delivery the driver could not hand over (FailedDeliveries).
+            'delivery_failed_customer_unreachable' => __('Delivery failed: the customer could not be reached'),
+            'delivery_failed_wrong_address' => __('Delivery failed: the address was wrong'),
+            'delivery_failed_customer_refused' => __('Delivery failed: the customer refused the order'),
+            'delivery_failed_unsafe_location' => __('Delivery failed: the address was not safe to reach'),
+            'delivery_failed_other' => __('Delivery failed'),
+            'delivery_failed_food_returned' => __('Delivery failed; the food went back to the restaurant'),
+            'delivery_failed_food_discarded' => __('Delivery failed; the food was thrown away'),
         ];
     }
 

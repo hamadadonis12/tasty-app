@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Driver;
 
+use App\Application\Cities\CityDirectory;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Delivery;
@@ -17,6 +18,10 @@ use Illuminate\Validation\Rule;
 
 final class DriverEarningsController extends Controller
 {
+    public function __construct(
+        private readonly CityDirectory $cities,
+    ) {}
+
     public function index(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -25,9 +30,9 @@ final class DriverEarningsController extends Controller
 
         $driver = $this->driver($request);
 
-        // Days, weeks and months start at midnight in Kinshasa, not UTC
-        // (audit DA-13): "today" used to begin at 1 a.m. local time.
-        $local = now((string) config('app.business_timezone', 'Africa/Kinshasa'));
+        // Days, weeks and months start at midnight in the driver's city, not
+        // UTC (audit DA-13, G-117): "today" used to begin at 1 a.m. local time.
+        $local = now($this->cities->timezone((int) $driver->getAttribute('city_id')));
         $since = (match ($validated['period'] ?? 'today') {
             'week' => $local->copy()->startOfWeek(),
             'month' => $local->copy()->startOfMonth(),
@@ -52,16 +57,18 @@ final class DriverEarningsController extends Controller
         // Francs and dollars used to be added into one figure labelled francs.
         // Each currency now has its own line, and the headline total is one
         // of them.
-        $totals = $this->totals($entries, $adjustments);
+        $totals = $this->totals($entries, $adjustments, $this->cities->currency((int) $driver->getAttribute('city_id')));
         $main = $totals[0];
 
         return ApiResponse::data([
             'period' => $validated['period'] ?? 'today',
             'since' => $since->toIso8601String(),
-            // The currency of total_centimes: francs when the period has any.
-            // A period with dollars too has a line for each in totals.
+            // The currency of total_centimes: the driver's city's (audit
+            // NF-050). Any other currency has its own line in totals.
             'currency' => $main['currency'],
             'total_centimes' => $main['total_centimes'],
+            // The same totals as a map, currency => total (audit NF-050).
+            'total_by_currency' => array_column($totals, 'total_centimes', 'currency'),
             'delivery_count' => $entries->count(),
             'totals' => $totals,
             'entries' => $entries->map(fn (DriverEarning $e): array => [
@@ -89,23 +96,24 @@ final class DriverEarningsController extends Controller
     }
 
     /**
-     * One line per currency, francs first, with deliveries and adjustments
-     * kept apart. A period with nothing is one line of zero francs.
+     * One line per currency, the driver's city's currency first, with
+     * deliveries and adjustments kept apart. A period with nothing is one line
+     * of zero in the city's currency.
      *
      * @param  Collection<int, DriverEarning>  $entries
      * @param  Collection<int, SettlementAdjustment>  $adjustments
      * @return list<array{currency: string, earned_centimes: int, adjustments_centimes: int, total_centimes: int, delivery_count: int}>
      */
-    private function totals(Collection $entries, Collection $adjustments): array
+    private function totals(Collection $entries, Collection $adjustments, string $first): array
     {
         $currencies = $entries->map(fn (DriverEarning $e): string => $e->currency ?? 'CDF')
             ->merge($adjustments->map(fn (SettlementAdjustment $a): string => (string) $a->getAttribute('currency')))
             ->unique()
-            ->sortBy(fn (string $c): string => $c === 'CDF' ? '' : $c)
+            ->sortBy(fn (string $c): string => $c === $first ? '' : $c)
             ->values();
 
         if ($currencies->isEmpty()) {
-            $currencies = collect(['CDF']);
+            $currencies = collect([$first]);
         }
 
         return $currencies->map(function (string $currency) use ($entries, $adjustments): array {

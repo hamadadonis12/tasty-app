@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Menus;
 
+use App\Application\Cities\CityDirectory;
 use App\Models\Branch;
 use App\Models\MenuAvailabilityWindow;
 use App\Models\MenuCategory;
@@ -84,7 +85,7 @@ final class MenuSchedule
 
     private function timezone(Branch $branch): string
     {
-        return (string) ($branch->getAttribute('timezone') ?: 'Africa/Kinshasa');
+        return (string) ($branch->getAttribute('timezone') ?: app(CityDirectory::class)->timezone((int) $branch->getAttribute('city_id')));
     }
 
     private function time(mixed $value): string

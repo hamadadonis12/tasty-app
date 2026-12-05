@@ -126,10 +126,14 @@ final class FailedDeliveries
                     'status' => 'open',
                 ]);
 
+                // A code, worded in the reader's language when it is shown
+                // (audit NF-054; Support/SystemText.php).
+                $code = self::reasonCode($reason);
+
                 $delivery->forceFill([
                     'stage' => DeliveryStage::Cancelled,
                     'cancelled_at' => now(),
-                    'cancellation_reason' => 'Delivery failed: '.$reason,
+                    'cancellation_reason' => $code,
                 ])->save();
 
                 DeliveryEvent::create([
@@ -138,7 +142,10 @@ final class FailedDeliveries
                     'to_stage' => DeliveryStage::Cancelled->value,
                     'actor_type' => 'driver',
                     'actor_id' => $driver->id,
-                    'reason' => 'Delivery failed: '.$reason,
+                    // The driver's login, like every other history row
+                    // (audit NF-056).
+                    'actor_user_id' => $driver->user_id,
+                    'reason' => $code,
                     'occurred_at' => now(),
                 ]);
 
@@ -210,7 +217,9 @@ final class FailedDeliveries
                     $order,
                     OrderStatus::Cancelled,
                     $actor,
-                    'Delivery failed ('.$failure->reason.'), food '.$outcome,
+                    // A code: what happened to the food. Why the delivery
+                    // failed stays on the failure itself.
+                    $outcome === 'discarded' ? 'delivery_failed_food_discarded' : 'delivery_failed_food_returned',
                     CancellationReason::DeliveryFailed,
                 );
             }
@@ -246,6 +255,15 @@ final class FailedDeliveries
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
         ]);
+    }
+
+    /**
+     * The code stored as the delivery's cancellation reason, one per reason
+     * a driver can give. Worded by SystemText when it is shown.
+     */
+    public static function reasonCode(string $reason): string
+    {
+        return in_array($reason, DeliveryFailure::REASONS, true) ? 'delivery_failed_'.$reason : 'delivery_failed_other';
     }
 
     /** What the customer reads about their failed delivery. */

@@ -36,6 +36,7 @@ the single server pulls.
 | Realtime (Reverb) | Deployment | HPA on CPU, 2-6 (Redis shares messages) | min 1 | TCP ready, `ops:service-check reverb` live |
 | Workers `worker`, `worker-notifications` | Deployments | HPA on CPU **and queue length** (`tastylife_queue_waiting`) | min 1 / 0 | `ops:service-check worker --queue=...` |
 | Scheduler | Deployment, 1 replica, Recreate | never | - | `ops:service-check scheduler` |
+| Outbox relay (domain events to Kafka) | Deployment, 1 replica; a new pod waits as standby during an update. Only when `config.KAFKA_BROKERS` is set | never | - | `outbox:status --ignore-dead` live (dead events alert instead) |
 | Push results | Deployment | fixed | - | - |
 | Push Notification Service | Deployment | HPA on CPU, 2-6 | min 1 | `/health` |
 | Restaurant portal, admin console | Deployments | HPA on CPU | min 1 / 0 | `/login` |

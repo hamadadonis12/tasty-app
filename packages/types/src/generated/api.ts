@@ -3813,28 +3813,6 @@ export interface components {
             /** Format: date-time */
             cash_collected_at: string | null;
             cash_collected_by_driver_id: number | null;
-            small_order_fee_centimes: number;
-            tax_centimes: number;
-            tax_rate_basis_points: number | null;
-            tax_inclusive: boolean;
-            tax_label: string | null;
-            fulfilment: string;
-            quote_id: string | null;
-            /** Format: date-time */
-            delivery_failed_at: string | null;
-            adjusted_centimes: number;
-            discount_code_id: number | null;
-            code_discount_centimes: number;
-            /** Format: date-time */
-            risk_hold_at: string | null;
-            /** Format: date-time */
-            risk_released_at: string | null;
-            risk_released_by: number | null;
-            payment_method: components["schemas"]["OrderPaymentMethod"];
-            /** Format: date-time */
-            payment_due_at: string | null;
-            /** Format: date-time */
-            paid_at: string | null;
         };
         /**
          * OrderPaymentMethod
@@ -7094,8 +7072,8 @@ export interface operations {
                                 entries_today: number;
                             };
                             /**
-                             * @description The last 14 days across every restaurant, Kinshasa calendar,
-                             *     quiet days included.
+                             * @description The last 14 days across every restaurant, on the city's
+                             *     calendar, quiet days included.
                              */
                             trend: {
                                 date: string;
@@ -7276,6 +7254,7 @@ export interface operations {
                             pickup_eta_at: string | null;
                             dropoff_eta_at: string | null;
                             payout_centimes: number;
+                            payout_currency: string;
                             assigned_at: string | null;
                             delivered_at: string | null;
                             cancellation_reason: string | null;
@@ -7368,6 +7347,7 @@ export interface operations {
                             pickup_eta_at: string | null;
                             dropoff_eta_at: string | null;
                             payout_centimes: number;
+                            payout_currency: string;
                             assigned_at: string | null;
                             delivered_at: string | null;
                             cancellation_reason: string | null;
@@ -7460,6 +7440,7 @@ export interface operations {
                             pickup_eta_at: string | null;
                             dropoff_eta_at: string | null;
                             payout_centimes: number;
+                            payout_currency: string;
                             assigned_at: string | null;
                             delivered_at: string | null;
                             cancellation_reason: string | null;
@@ -8995,6 +8976,8 @@ export interface operations {
                                     ];
                                 };
                                 payout_centimes: number;
+                                /** @description What the payout is in: the order's currency (audit NF-050). */
+                                payout_currency: string;
                                 pickup_eta_at: string | null;
                                 dropoff_eta_at: string | null;
                                 pickup: {
@@ -9165,6 +9148,8 @@ export interface operations {
                                 ];
                             };
                             payout_centimes: number;
+                            /** @description What the payout is in: the order's currency (audit NF-050). */
+                            payout_currency: string;
                             pickup_eta_at: string | null;
                             dropoff_eta_at: string | null;
                             pickup: {
@@ -9326,6 +9311,8 @@ export interface operations {
                                     ];
                                 };
                                 payout_centimes: number;
+                                /** @description What the payout is in: the order's currency (audit NF-050). */
+                                payout_currency: string;
                                 pickup_eta_at: string | null;
                                 dropoff_eta_at: string | null;
                                 pickup: {
@@ -9765,11 +9752,13 @@ export interface operations {
                             period: string | "today";
                             since: string;
                             /**
-                             * @description The currency of total_centimes: francs when the period has any.
-                             *     A period with dollars too has a line for each in totals.
+                             * @description The currency of total_centimes: the driver's city's (audit
+                             *     NF-050). Any other currency has its own line in totals.
                              */
                             currency: string;
                             total_centimes: number;
+                            /** @description The same totals as a map, currency => total (audit NF-050). */
+                            total_by_currency: unknown[];
                             delivery_count: number;
                             totals: {
                                 currency: string;
@@ -10022,6 +10011,8 @@ export interface operations {
                             expires_at: string;
                             seconds_remaining: number;
                             payout_centimes: number;
+                            /** @description What the payout is in: the order's currency (audit NF-050). */
+                            payout_currency: string;
                             pickup: {
                                 restaurant: string;
                                 branch: string;
@@ -10121,6 +10112,8 @@ export interface operations {
                                 ];
                             };
                             payout_centimes: number;
+                            /** @description What the payout is in: the order's currency (audit NF-050). */
+                            payout_currency: string;
                             pickup_eta_at: string | null;
                             dropoff_eta_at: string | null;
                             pickup: {
@@ -17965,7 +17958,7 @@ export interface operations {
                             cancelled_at: string | null;
                             cash_collected_centimes: unknown;
                             cash_collected_at: string | null;
-                            cancellation_reason: unknown;
+                            cancellation_reason: string | null;
                             cancellation_code: unknown;
                             cancellation_message: null | string | "TastyLife a annulé cette commande.";
                             items: {
@@ -19365,22 +19358,24 @@ export interface operations {
                             orders_delivered: number;
                             orders_cancelled: number;
                             revenue_centimes: number;
-                            /** @constant */
-                            currency: "CDF";
+                            currency: string;
                             revenue_by_currency: string;
                             /**
                              * @description Guarded, because an empty period is a real and common case and
-                             *     an average over zero orders is not a number. Francs only.
+                             *     an average over zero orders is not a number. In the headline
+                             *     currency; each currency's own average is listed apart.
                              */
                             average_order_centimes: number;
+                            average_order_by_currency: string;
                             by_branch: {
                                 branch_id: string;
                                 branch: string;
                                 orders: number;
                                 revenue_centimes: number;
+                                currency: string;
                             }[];
                             /**
-                             * @description One row per day of the period, on Kinshasa's calendar, with the
+                             * @description One row per day of the period, on the branch's calendar, with the
                              *     empty days filled in - a chart that skips a quiet Tuesday draws
                              *     a trend that never happened.
                              */
@@ -19390,11 +19385,15 @@ export interface operations {
                                 delivered: number;
                                 revenue_centimes: number;
                             }[];
-                            /** @description Best sellers by quantity, delivered orders only. */
+                            /**
+                             * @description Best sellers by quantity, delivered orders only. Revenue in the
+                             *     headline currency, which each row names.
+                             */
                             top_items: {
                                 name: string;
                                 quantity: number;
                                 revenue_centimes: number;
+                                currency: string;
                             }[];
                             cancellations: {
                                 code: string | null;

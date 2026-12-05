@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Reporting;
 
+use App\Application\Cities\CityDirectory;
 use App\Domain\Orders\OrderStatus;
 use App\Models\Branch;
 use App\Models\Order;
@@ -34,10 +35,11 @@ final class BranchDashboard
          * Midnight UTC is one in the morning in Kinshasa, so an order delivered
          * at half past midnight local time was counted as yesterday's revenue
          * on a report that says "today". For the combined view the first
-         * branch's zone is used: every branch here shares Africa/Kinshasa, and
-         * mixing zones in one "today" has no single right answer anyway.
+         * branch's zone is used: mixing zones in one "today" has no single
+         * right answer. A branch with no zone of its own keeps its city's.
          */
-        $zone = $branches->first()?->timezone ?? config('app.business_timezone', 'Africa/Kinshasa');
+        $first = $branches->first();
+        $zone = (string) ($first?->timezone ?: app(CityDirectory::class)->timezone($first === null ? null : (int) $first->city_id));
         $today = now($zone)->startOfDay()->utc();
 
         $delivered = Order::whereIn('branch_id', $branchIds)

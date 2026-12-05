@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Api\V1\Owner;
 
 use App\Application\Audit\AuditLogger;
+use App\Application\Cities\CityDirectory;
 use App\Application\Customers\CatalogueCache;
 use App\Application\Reporting\BranchDashboard;
 use App\Application\Restaurants\BranchSchedule;
@@ -198,7 +199,7 @@ final class BranchController extends Controller
         ]);
 
         $model = $this->authorizedBranchFor($request, $branch, 'manageHours');
-        $zone = $model->timezone ?: 'Africa/Kinshasa';
+        $zone = $model->timezone ?: app(CityDirectory::class)->timezone((int) $model->city_id);
 
         $startsAt = isset($validated['starts_at']) ? CarbonImmutable::parse($validated['starts_at'], $zone) : CarbonImmutable::now();
         $endsAt = match (true) {

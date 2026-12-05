@@ -66,6 +66,48 @@ tests:
               summary: "Jobs on the sms queue wait 5m 0s. Drivers miss offers or people miss sign-in codes."
               runbook: docs/ops/incident-response.md#queuebacklog
 
+  # Domain events waiting over 5 minutes, for 5 minutes (audit G-87).
+  - interval: 1m
+    input_series:
+      - series: 'tastylife_outbox_oldest_pending_seconds{job="api"}'
+        values: '0+60x15'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: OutboxBehind
+        exp_alerts:
+          - exp_labels:
+              severity: sev2
+              job: api
+            exp_annotations:
+              summary: "Domain events have waited 12m 0s to reach Kafka. Whatever reads them is behind."
+              runbook: docs/ops/incident-response.md#outboxbehind
+
+  # A relay keeping up: events published within seconds raise nothing.
+  - interval: 1m
+    input_series:
+      - series: 'tastylife_outbox_oldest_pending_seconds{job="api"}'
+        values: '0 2 1 3 0 2 1 0 2 1 0 2 1 0 2 1'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: OutboxBehind
+        exp_alerts: []
+
+  # An event set aside as dead needs a person.
+  - interval: 1m
+    input_series:
+      - series: 'tastylife_outbox_dead{job="api"}'
+        values: '0 0 2 2 2 2'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: OutboxDeadEvents
+        exp_alerts:
+          - exp_labels:
+              severity: sev2
+              job: api
+            exp_annotations:
+              summary: "2 domain event(s) were set aside after too many failed attempts and will not be published until someone retries them."
+              runbook: docs/ops/incident-response.md#outboxdeadevents
+
   # A stranded order for 5 minutes pages.
   - interval: 1m
     input_series:

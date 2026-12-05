@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Restaurants;
 
+use App\Application\Cities\CityDirectory;
 use App\Models\Branch;
 use Carbon\CarbonImmutable;
 
@@ -138,7 +139,7 @@ final class BranchSchedule
             return [];
         }
 
-        $timezone = $branch->timezone ?: 'Africa/Kinshasa';
+        $timezone = $branch->timezone ?: app(CityDirectory::class)->timezone((int) $branch->city_id);
         $windows = [];
 
         // Starts a day early so a window that opened last night and runs past

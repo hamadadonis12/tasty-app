@@ -57,6 +57,14 @@
             "payout_centimes": {
               "type": "integer",
               "minimum": 0
+            },
+            "payout_currency": {
+              "description": "The currency payout_centimes is in: the order's, or CDF when no exchange rate was entered. Optional: messages written before it was added do not carry it, and mean CDF.",
+              "type": "string",
+              "enum": [
+                "CDF",
+                "USD"
+              ]
             }
           },
           "required": [

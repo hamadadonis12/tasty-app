@@ -58,6 +58,21 @@ final class MetricsController extends Controller
             $lines[] = "tastylife_redis_memory_max_bytes {$s['redis_memory']['max_bytes']}";
         }
 
+        // The domain-event outbox (audit G-87): events the relay has not
+        // published yet, and events it gave up on.
+        array_push(
+            $lines,
+            '# HELP tastylife_outbox_pending Domain events waiting in the outbox to be published to Kafka.',
+            '# TYPE tastylife_outbox_pending gauge',
+            "tastylife_outbox_pending {$s['outbox']['pending']}",
+            '# HELP tastylife_outbox_oldest_pending_seconds How long the oldest waiting domain event has waited.',
+            '# TYPE tastylife_outbox_oldest_pending_seconds gauge',
+            "tastylife_outbox_oldest_pending_seconds {$s['outbox']['oldest_pending_seconds']}",
+            '# HELP tastylife_outbox_dead Domain events set aside after too many failed attempts; they need a person.',
+            '# TYPE tastylife_outbox_dead gauge',
+            "tastylife_outbox_dead {$s['outbox']['dead']}",
+        );
+
         // Per queue (audit NF-068). A queue that could not be read is left
         // out rather than reported as empty.
         $perQueue = [

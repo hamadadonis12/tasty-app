@@ -159,6 +159,17 @@ scheduler:
     requests: { cpu: 50m, memory: 128Mi }
     limits: { cpu: 500m, memory: 384Mi }
 
+# Publishes domain events to Kafka (audit G-87). Runs only when
+# config.KAFKA_BROKERS is set. One publishes at a time; keep one replica.
+outboxRelay:
+  enabled: true
+  # Liveness: the oldest waiting event may be this old before the relay is
+  # restarted (outbox:status --max-age).
+  maxAgeSeconds: 300
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { cpu: 500m, memory: 256Mi }
+
 pushResults:
   replicas: 1
   resources:
