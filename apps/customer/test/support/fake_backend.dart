@@ -487,6 +487,13 @@ class FakeAuthRepository implements AuthRepository {
   @override
   Future<Result<void>> deleteAccount({required String code}) async {
     backend.calls.add('deleteAccount:$code');
+
+    final failure = backend.nextFailure;
+    if (failure != null) {
+      backend.nextFailure = null;
+      return Failure(failure);
+    }
+
     backend.token = null;
     return const Success<void>(null);
   }

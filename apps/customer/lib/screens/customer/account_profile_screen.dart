@@ -4,6 +4,7 @@ import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../features/account/delete_account_flow.dart';
 import '../../features/auth/auth_gate.dart';
 import '../../features/auth/sign_in_invitation.dart';
 import '../../features/session/customer_services.dart';
@@ -58,77 +59,6 @@ Future<void> _exportData(BuildContext context) async {
       ],
     ),
   );
-}
-
-/// "Delete my account" (audit G-61), behind a clear warning.
-Future<void> _confirmDelete(BuildContext context) async {
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(tr('Delete your account?')),
-      content: Text(tr('This cannot be undone. Your profile, saved addresses and points are removed. Past orders are kept for the restaurant\'s records without your name.')),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
-        FilledButton(
-          key: const Key('confirm-delete-account'),
-          style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
-          onPressed: () => Navigator.pop(ctx, true),
-          child: Text(tr('Delete my account')),
-        ),
-      ],
-    ),
-  );
-  if (ok != true || !context.mounted) return;
-
-  final messenger = ScaffoldMessenger.of(context);
-  final session = CustomerServices.instance.session;
-
-  // A code to the account's phone first (audit NF-018): a sign-in alone
-  // could erase the account from an unlocked or stolen phone.
-  final sent = await session.requestDeletionCode();
-  if (!context.mounted) return;
-  final sendFailure = sent.failureOrNull;
-  if (sendFailure != null) {
-    messenger.showSnackBar(SnackBar(content: Text(sendFailure.message)));
-    return;
-  }
-
-  final controller = TextEditingController(text: sent.valueOrNull ?? '');
-  final code = await showDialog<String>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(tr('Enter the code we sent')),
-      content: TextField(
-        key: const Key('delete-account-code'),
-        controller: controller,
-        keyboardType: TextInputType.number,
-        autofillHints: const [AutofillHints.oneTimeCode],
-        decoration: InputDecoration(labelText: tr('Code')),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
-        FilledButton(
-          key: const Key('confirm-delete-code'),
-          style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
-          onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-          child: Text(tr('Delete my account')),
-        ),
-      ],
-    ),
-  );
-  controller.dispose();
-  if (code == null || code.isEmpty || !context.mounted) return;
-
-  final failure = await session.deleteAccount(code: code);
-  if (!context.mounted) return;
-
-  if (failure != null) {
-    messenger.showSnackBar(SnackBar(content: Text(failure.message)));
-    return;
-  }
-
-  Navigator.of(context).popUntil((route) => route.isFirst);
-  messenger.showSnackBar(SnackBar(content: Text(tr('Your account is deleted.'))));
 }
 
 void _confirmLogout(BuildContext context) async {
@@ -370,7 +300,7 @@ class AccountProfileScreen extends StatelessWidget {
                 icon: Icons.delete_forever_outlined,
                 title: tr('Delete my account'),
                 danger: true,
-                onTap: () => _confirmDelete(context),
+                onTap: () => confirmDeleteAccount(context),
               ),
           ]),
         ],
