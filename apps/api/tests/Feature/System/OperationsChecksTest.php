@@ -43,6 +43,21 @@ final class OperationsChecksTest extends TestCase
     }
 
     #[Test]
+    public function a_heartbeat_read_back_from_redis_as_a_string_still_counts(): void
+    {
+        // Redis returns a stored number as a string. Production and staging
+        // cache in Redis; the tests use the array store, which keeps the int.
+        Cache::put('ops:heartbeat:scheduler', (string) now()->getTimestamp());
+        $this->artisan('ops:service-check scheduler')->assertSuccessful();
+
+        Cache::put(WorkerHeartbeat::cacheKey('dispatch'), (string) now()->getTimestamp());
+        $this->artisan('ops:service-check worker --queue=dispatch')->assertSuccessful();
+
+        $this->travel(6)->minutes();
+        $this->artisan('ops:service-check worker --queue=dispatch')->assertFailed();
+    }
+
+    #[Test]
     public function the_reverb_check_fails_when_nothing_listens(): void
     {
         $this->artisan('ops:service-check reverb --port=1')->assertFailed();

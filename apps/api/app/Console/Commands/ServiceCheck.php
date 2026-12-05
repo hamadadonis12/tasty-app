@@ -56,9 +56,11 @@ final class ServiceCheck extends Command
 
     private function recent(string $key, int $seconds, ?string $queue = null): int
     {
+        // Redis hands a stored number back as a string ("1733390000"); the
+        // array store the tests use keeps the int. Both are a timestamp.
         $last = Cache::get($key);
 
-        if (! is_int($last) || $last < now()->getTimestamp() - $seconds) {
+        if (! is_numeric($last) || (int) $last < now()->getTimestamp() - $seconds) {
             $this->error($queue === null
                 ? "No heartbeat in the last {$seconds} seconds."
                 : "No heartbeat on the {$queue} queue in the last {$seconds} seconds.");
