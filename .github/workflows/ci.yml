@@ -48,14 +48,16 @@ jobs:
           base: ${{ github.event_name == 'push' && github.event.repository.default_branch || '' }}
           filters: |
             ci: ['.github/workflows/ci.yml']
-            api: ['apps/api/**']
+            # docs/events holds the message schemas both sides test against
+            # (audit G-95): a change to one alone runs both contract tests.
+            api: ['apps/api/**', 'docs/events/**']
             driver: ['apps/driver/**', 'packages/tastylife_push/**', 'packages/design-tokens/**']
             customer: ['apps/customer/**', 'packages/tastylife_push/**', 'packages/design-tokens/**']
             android: ['apps/customer/**', 'apps/driver/**', 'packages/tastylife_push/**', 'packages/design-tokens/**']
             driver_backend: ['apps/api/**', 'apps/driver/**', 'scripts/driver-integration.sh']
             design_tokens: ['packages/design-tokens/**']
             portals: ['apps/admin/**', 'apps/owner/**', 'packages/types/**', 'apps/api/api.json', 'pnpm-lock.yaml', 'package.json', 'pnpm-workspace.yaml', '.nvmrc', 'scripts/ci/**']
-            push_service: ['apps/push-notifications/**', 'pnpm-lock.yaml', 'package.json']
+            push_service: ['apps/push-notifications/**', 'docs/events/**', 'pnpm-lock.yaml', 'package.json']
             images: ['apps/api/**', 'apps/push-notifications/**', 'deploy/push.Dockerfile', 'pnpm-lock.yaml']
             portal_images: ['apps/admin/**', 'apps/owner/**', 'packages/**', 'deploy/portal.Dockerfile', 'pnpm-lock.yaml', '.nvmrc', 'scripts/ci/**']
             ops: ['deploy/**', 'scripts/ops/**', 'scripts/*.sh', '.github/**', 'docs/ops/**']
