@@ -13,6 +13,10 @@ name: Deploy staging
 #   STAGING_SSH_KNOWN_HOSTS  the server's line from `ssh-keyscan <host>`
 # and optionally the variable STAGING_API_URL (https://api.staging.../api/v1)
 # for a check after the release. See docs/ops/staging.md.
+#
+# The repository variable STAGING_BUILDS_ON_SERVER=true skips publishing
+# images: the staging server builds the commit itself (its settings have no
+# IMAGE_PREFIX). That is how staging runs beside production on one machine.
 
 on:
   push:
@@ -58,7 +62,7 @@ jobs:
 
   images:
     needs: configured
-    if: needs.configured.outputs.ready == 'true'
+    if: needs.configured.outputs.ready == 'true' && vars.STAGING_BUILDS_ON_SERVER != 'true'
     permissions:
       contents: read
       packages: write
@@ -67,7 +71,8 @@ jobs:
   deploy:
     name: Release on staging
     needs: [configured, images]
-    if: needs.configured.outputs.ready == 'true'
+    # After the images, or without them when the server builds its own.
+    if: ${{ !cancelled() && needs.configured.outputs.ready == 'true' && (needs.images.result == 'success' || (needs.images.result == 'skipped' && vars.STAGING_BUILDS_ON_SERVER == 'true')) }}
     runs-on: ubuntu-latest
     environment:
       name: staging

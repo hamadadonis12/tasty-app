@@ -30,10 +30,11 @@ with nothing shared but the machine and production's Caddy:
 | | |
 |---|---|
 | Addresses | `api.staging.2-25-17-109.sslip.io`, `restaurant.staging.2-25-17-109.sslip.io`, `admin.staging.2-25-17-109.sslip.io` (sslip.io: no DNS records needed) |
-| Code | `/opt/tastylife-staging` (a copy of the repository; `REVISION` says which commit) |
-| Settings | `/opt/tastylife-staging/deploy/.env.staging`, root only, its own secrets |
-| Stack | project `tastylife-staging`, images tagged `:staging` (production's are `:prod`), own volumes and network |
-| Commands | `deploy/staging.sh` is `docker compose` for staging (`./staging.sh ps`, `./staging.sh logs -f app`); `/opt/tastylife-staging/redeploy.sh` rebuilds the API image, restarts and reseeds |
+| Code | `/opt/tastylife-staging`, a git checkout at the released commit (`git log -1`); its `origin` is GitHub over https, fetched with each deploy's short-lived token |
+| Settings | `/opt/tastylife-staging/deploy/.env.staging`, root only, its own secrets; no `IMAGE_PREFIX` (images are built on the server) and `COMPOSE_EXTRA_FILES=compose.shared-host.yml` |
+| Stack | project `tastylife-staging`, images tagged `sha-<12>` (production's are `:prod`, which a staging release never removes), own volumes and network |
+| Commands | `deploy/tl --staging ps`, `deploy/tl --staging logs -f app` (run from `/opt/tastylife-staging`) |
+| Released | automatically on every push to `main` (below), by the `deploy` account, whose key can run only `deploy/ci-release.sh` |
 
 Production's Caddy owns ports 80 and 443, so staging's Caddy does not publish
 them. `deploy/compose.shared-host.yml` (on the server) publishes it on the
@@ -44,11 +45,24 @@ addresses and production's Caddy as a trusted proxy. Production's Caddyfile
 between `# BEGIN tastylife-staging` and `# END tastylife-staging`, and gets their
 certificates.
 
-To update staging by hand: copy the new code into `/opt/tastylife-staging`
-(keeping `deploy/.env.staging`, `deploy/compose.shared-host.yml`,
-`deploy/Caddyfile.shared-host` and `deploy/staging.sh`), then run
-`/opt/tastylife-staging/redeploy.sh`. The automatic deploy below needs the
-GitHub secrets and a checkout on the server first.
+`deploy/compose.shared-host.yml` and `deploy/Caddyfile.shared-host` exist on
+the server only (untracked in the checkout, so a release leaves them alone).
+When the repository's Caddyfile changes, bring the change into
+`Caddyfile.shared-host` by hand.
+
+The automatic deploy builds on the server, so GitHub publishes no images for
+it: the repository variable `STAGING_BUILDS_ON_SERVER` is `true`, beside the
+secrets and variables listed under "Setting it up". A release is the same
+health-gated, self-rolling-back `deploy/release.sh` as production, built one
+image at a time so production keeps its memory.
+
+To release a commit by hand (GitHub Actions not running, say): push it to the
+server's checkout, then start the same script the deploy key runs:
+
+```bash
+git push root@2.25.17.109:/opt/tastylife-staging <commit>:refs/heads/manual
+ssh root@2.25.17.109 '/opt/tastylife-staging/deploy/ci-release.sh <full commit id> < /dev/null'
+```
 
 Production's Caddyfile on the server is edited by hand (tracker, coral and
 staging blocks). A production release that replaces it from the repository
@@ -85,7 +99,8 @@ saying staging is not set up.
 ## What a staging deploy does
 
 1. `images.yml` publishes the commit's images as `sha-<12>` to GitHub's
-   registry.
+   registry - unless `STAGING_BUILDS_ON_SERVER` is `true`, when the server
+   builds them in step 2 instead.
 2. The workflow connects as `deploy@staging`. That key can run exactly one
    thing, `deploy/ci-release.sh <commit>`: it logs in to the registry with
    the job's short-lived token, moves the checkout to the commit, and runs
