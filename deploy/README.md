@@ -37,7 +37,8 @@ Operations documents: [service targets](../docs/ops/slo.md),
 [incidents and on-call](../docs/ops/incident-response.md),
 [personal data](../docs/ops/data-protection.md),
 [CI](../docs/ops/ci.md), [security scans](../docs/ops/security-scanning.md),
-[phone app releases](../docs/ops/mobile-release.md).
+[phone app releases](../docs/ops/mobile-release.md),
+[production cut-over](../docs/ops/production-cutover.md).
 
 ## Update the server with new code
 
@@ -51,8 +52,15 @@ rsync -az --delete \
   --exclude packages/design-tokens --exclude 'apps/api/storage/logs/*' \
   --exclude 'apps/api/storage/framework/*/*' \
   --exclude apps/api/.env --exclude deploy/.env --exclude '*.tsbuildinfo' \
+  --exclude deploy/secrets --exclude deploy/.state \
+  --exclude 'deploy/caddy/sites/*.caddy' --exclude 'deploy/Caddyfile.bak-*' \
   --rsync-path="sudo rsync" \
   ./ tastylife-vps:/opt/tastylife/
+
+# The excludes on the last lines keep the server-only files: --delete removes
+# everything else the Mac does not have. deploy/secrets holds the Firebase key,
+# deploy/.state the release history rollback.sh needs, deploy/caddy/sites the
+# other sites on this server (docs/ops/production-cutover.md).
 
 # Files on the Mac are private to your user; the containers run as another
 # user and must be able to read them. (macOS rsync has no --chmod.)

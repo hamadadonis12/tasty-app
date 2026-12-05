@@ -21,7 +21,7 @@ port="${CADDY_TEST_PORT:-18080}"
 failures=0
 
 cleanup() {
-    docker rm -f "$name" "$stub" >/dev/null 2>&1 || true
+    docker rm -f "$name" "$name-sites" "$stub" >/dev/null 2>&1 || true
     docker network rm "$network" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
@@ -128,6 +128,28 @@ done
 echo "  portal sign-ins: $statuses"
 if [[ "$statuses" == *429* ]]; then echo "  ok   the 6th portal sign-in in a minute is refused"; else echo "  FAIL portal sign-ins were not limited"; failures=$((failures + 1)); fi
 check "ordinary API reads still pass the edge" 200 "${apih[@]}" "$base/api/v1/health"
+
+echo "==> other sites on the same server (deploy/caddy/sites)"
+# A server-only site file is served beside TastyLife's sites, and a release
+# keeps it because it is mounted, not baked into the image.
+sites_dir="$(mktemp -d)"
+printf 'http://extra.test {\n\trespond "extra site" 200\n}\n' > "$sites_dir/extra.caddy"
+docker run --rm "${env_args[@]}" -v "$sites_dir:/etc/caddy/conf.d/sites:ro" "$image" \
+    caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1 \
+    && echo "  ok   configuration with an extra site is valid" \
+    || { echo "  FAIL configuration with an extra site is invalid"; failures=$((failures + 1)); }
+extra="$name-sites"
+extra_port=$((port + 1))
+docker run -d --name "$extra" --network "$network" -p "127.0.0.1:$extra_port:80" "${env_args[@]}" \
+    -v "$sites_dir:/etc/caddy/conf.d/sites:ro" "$image" >/dev/null
+for _ in $(seq 1 30); do
+    curl -s -o /dev/null "http://127.0.0.1:$extra_port/" -H 'Host: extra.test' && break
+    sleep 1
+done
+check "an extra site file is served" 200 -H 'Host: extra.test' "http://127.0.0.1:$extra_port/"
+check "TastyLife's API is still served beside it" 200 -H 'Host: api.test' "http://127.0.0.1:$extra_port/api/v1/health"
+docker rm -f "$extra" >/dev/null 2>&1 || true
+rm -rf "$sites_dir"
 
 if (( failures > 0 )); then
     echo "$failures check(s) failed."

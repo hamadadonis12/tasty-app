@@ -88,4 +88,6 @@ deploy/.release-previous
 # (audits G-62, G-63, G-65). The SOPS-encrypted forms (*.sops) may be kept.
 deploy/.env.staging
 deploy/.state/
+# Other sites on the same server, kept by Caddy across releases (deploy/Caddyfile).
+deploy/caddy/sites/*.caddy
 deploy/ansible/inventory.yml

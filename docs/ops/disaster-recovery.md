@@ -146,7 +146,13 @@ Write each drill here:
 
 | Date | Backup | Took | Result | By |
 |---|---|---|---|---|
-| | | | | |
+| 2026-12-05 | staging, `20261205T132619Z` (604 KB), on the server: `VERIFY_ONLY=1 deploy/restore.sh latest` | 1 s backup, 6 s restore and checks | Passed: 67 migrations, 984 orders, 1968 order items, 18 audit rows, all equal to the live database; audit-log protection present. Not the off-site path: no bucket yet. | Claude, for the team |
+
+Rollback drills (`deploy/rollback.sh`, back one release and forward again):
+
+| Date | Where | Back | Forward | Result | By |
+|---|---|---|---|---|---|
+| 2026-12-05 | staging, `sha-6e7196219735` → `staging` → `sha-6e7196219735` | 164 s | 164 s | Passed: healthy throughout, `/health` showed each version | Claude, for the team |
 
 ## Next steps
 
