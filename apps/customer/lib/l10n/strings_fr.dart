@@ -901,4 +901,8 @@ const frenchStrings = <String, String>{
       'Indisponible à la commande',
   '{item} added to your basket':
       '{item} ajouté à votre panier',
+  'You can try again in {seconds} s.':
+      'Vous pourrez réessayer dans {seconds} s.',
+  'You can try again in {minutes} min.':
+      'Vous pourrez réessayer dans {minutes} min.',
 };

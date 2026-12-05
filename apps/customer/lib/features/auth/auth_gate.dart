@@ -160,9 +160,19 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
   }
 
   void _fail(ApiFailure failure, {String? field}) {
-    setState(
-      () => _error = failure.firstErrorFor(field ?? '') ?? failure.firstFieldError ?? failure.message,
-    );
+    var message = failure.firstErrorFor(field ?? '') ?? failure.firstFieldError ?? failure.message;
+
+    // The server's own words, and how long to wait when it said (RM-41):
+    // "please wait" alone left people tapping again straight away.
+    final wait = failure.code == ApiErrorCode.rateLimited ? failure.retryAfterSeconds : null;
+    if (wait != null && wait > 0) {
+      final when = wait < 60
+          ? tr('You can try again in {seconds} s.', {'seconds': wait})
+          : tr('You can try again in {minutes} min.', {'minutes': (wait / 60).ceil()});
+      message = '$message $when';
+    }
+
+    setState(() => _error = message);
   }
 
   // --- Steps ------------------------------------------------------------------
