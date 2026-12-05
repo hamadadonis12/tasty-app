@@ -64,6 +64,20 @@ return [
     'failed_delivery_wait_minutes' => (int) env('ORDER_FAILED_DELIVERY_WAIT_MINUTES', 10),
     'failed_delivery_food_rule' => env('ORDER_FAILED_DELIVERY_FOOD_RULE', 'return'),
 
+    /*
+     * The money orders are taken in (tracker RM-22).
+     *
+     * Francs only until currency rules exist: the payment providers, the
+     * settlements and the loyalty ledger all count in francs. A restaurant
+     * that prices in another currency can still be browsed and quoted, but
+     * an order in that money is refused with CURRENCY_NOT_ACCEPTED rather
+     * than taken and settled as if it were francs. Comma-separated codes.
+     */
+    'accepted_currencies' => array_values(array_filter(array_map(
+        'trim',
+        explode(',', strtoupper((string) env('ORDER_ACCEPTED_CURRENCIES', 'CDF'))),
+    ))),
+
     // Busy mode: the most extra minutes a kitchen can add, and for how long.
     'busy_max_extra_minutes' => 90,
     'busy_max_hours' => 12,

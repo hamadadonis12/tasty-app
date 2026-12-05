@@ -58,7 +58,9 @@ final class ReportController extends Controller
             ]);
         }
 
-        $base = Order::whereIn('branch_id', $branchIds)->whereBetween('placed_at', [$from, $to]);
+        // A mobile-money order that was never paid never reached the
+        // restaurant, so it is not in its figures either (tracker RM-21).
+        $base = Order::whereIn('branch_id', $branchIds)->visibleToRestaurant()->whereBetween('placed_at', [$from, $to]);
 
         $delivered = (clone $base)->where('status', OrderStatus::Delivered);
         $deliveredCount = (clone $delivered)->count();

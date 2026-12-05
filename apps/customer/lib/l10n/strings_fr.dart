@@ -784,8 +784,6 @@ const frenchStrings = <String, String>{
       'Ouvrez Commandes et touchez la commande en cours. Son statut se met à jour en direct, au fil des étapes du restaurant et du livreur.',
   'Once a driver has collected your order, tracking shows "Show my code". Read the code out to the driver at your door. Asking for a new one stops the old one working.':
       'Quand un livreur a récupéré votre commande, le suivi affiche « Afficher mon code ». Lisez ce code au livreur à votre porte. En demander un nouveau désactive l\'ancien.',
-  'M-Pesa, Orange Money and Airtel Money are offered at checkout. Payment is in demo mode for now: nothing is charged.':
-      'M-Pesa, Orange Money et Airtel Money sont proposés au paiement. Le paiement est en mode démo pour l\'instant : rien n\'est débité.',
   '{count} places': '{count} adresses',
   '{greeting}, {name}': '{greeting}, {name}',
   'Choose delivery location': 'Choisir le lieu de livraison',
@@ -796,6 +794,35 @@ const frenchStrings = <String, String>{
       'Aucun fournisseur SMS n\'est configuré : aucun SMS n\'est envoyé. Le code est réel et vérifié par le serveur ; il ne s\'affiche à l\'écran que dans les versions locales.',
   'Demo payment — nothing is charged.':
       'Paiement de démonstration — rien n\'est débité.',
+  // Paying at checkout: the ways to pay, points and a discount code
+  // (tracker CA-14, RM-21, audit G-127).
+  'Cash': 'Espèces',
+  'Pay in cash when you get your order': 'Payez en espèces à la réception de votre commande',
+  'Pay now from your phone': 'Payez maintenant depuis votre téléphone',
+  'Use my points': 'Utiliser mes points',
+  '{points} points available, worth {amount}': '{points} points disponibles, soit {amount}',
+  '{points} points take {amount} off': '{points} points déduisent {amount}',
+  'Discount code': 'Code de réduction',
+  '{code} applied: {amount} off': '{code} appliqué : {amount} de réduction',
+  'This discount code cannot be used.': 'Ce code de réduction ne peut pas être utilisé.',
+  'Remove': 'Retirer',
+  'Discount ({code})': 'Réduction ({code})',
+  'Points ({points})': 'Points ({points})',
+  'Pay {amount} with {method} to send your order to the restaurant.':
+      'Payez {amount} avec {method} pour envoyer votre commande au restaurant.',
+  'Your order is kept for {minutes} minutes while you pay.':
+      'Votre commande est gardée {minutes} minutes le temps de payer.',
+  'Mobile-money number': 'Numéro mobile money',
+  'Enter the mobile-money number to pay from.': 'Saisissez le numéro mobile money qui paie.',
+  'Approve the payment on your phone.': 'Validez le paiement sur votre téléphone.',
+  'Pay {amount}': 'Payer {amount}',
+  'The payment did not go through. Try again, or cancel the order.':
+      'Le paiement n\'a pas abouti. Réessayez ou annulez la commande.',
+  'No answer about the payment yet. Check your phone, then try again.':
+      'Pas encore de réponse pour le paiement. Vérifiez votre téléphone, puis réessayez.',
+  'Your order was cancelled. Nothing was charged.': 'Votre commande a été annulée. Rien n\'a été débité.',
+  'You can always pay the driver in cash. M-Pesa, Orange Money and Airtel Money are offered at checkout when they are available; a mobile-money order goes to the restaurant once it is paid.':
+      'Vous pouvez toujours payer le livreur en espèces. M-Pesa, Orange Money et Airtel Money sont proposés au paiement quand ils sont disponibles ; une commande payée par mobile money part au restaurant une fois payée.',
   'Payment selection is a demo control. No money changes hands, and no card or mobile-money account is stored.':
       'Le choix du paiement est une commande de démonstration. Aucun argent ne circule, et aucune carte ni compte mobile money n\'est enregistré.',
   'Your code comes from the server and changes each time you ask for a new one. Read it to your driver — their app never receives it.':

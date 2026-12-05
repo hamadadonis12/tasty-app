@@ -75,6 +75,18 @@ final class OrderStateMachine
                 return $order;
             }
 
+            // An order waiting for its mobile-money payment can only be
+            // cancelled: nobody starts cooking food that is not paid for
+            // (tracker RM-21).
+            if ($order->isAwaitingPayment() && $to !== OrderStatus::Cancelled) {
+                throw DomainException::of(ErrorCode::InvalidStageTransition, [
+                    'from' => $from->value,
+                    'to' => $to->value,
+                    'allowed' => [OrderStatus::Cancelled->value],
+                    'hint' => 'awaiting_payment',
+                ], __('This order is waiting for its payment.'));
+            }
+
             // A pickup order goes from ready to collected, never to a driver
             // (audit G-131).
             $allowed = $from->allowedNextFor($order->isPickup());

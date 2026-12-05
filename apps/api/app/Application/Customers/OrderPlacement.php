@@ -7,8 +7,10 @@ namespace App\Application\Customers;
 use App\Application\Events\DomainEvents;
 use App\Application\Growth\DiscountCodes;
 use App\Application\Menus\BranchStock;
+use App\Application\Orders\OrderPayments;
 use App\Application\Realtime\EventBus;
 use App\Application\Risk\RiskRules;
+use App\Domain\Orders\OrderPaymentMethod;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\Currency;
 use App\Domain\Shared\ErrorCode;
@@ -76,6 +78,8 @@ final class OrderPlacement
         string $fulfilment = CartValidator::DELIVERY,
         ?string $quoteId = null,
         ?string $discountCode = null,
+        OrderPaymentMethod $paymentMethod = OrderPaymentMethod::Cash,
+        ?int $clientPayableCentimes = null,
     ): Order {
         $pickup = $fulfilment === CartValidator::PICKUP;
 
@@ -102,7 +106,7 @@ final class OrderPlacement
             return $this->placeOnce(
                 $customer, $branch, $pickup ? null : $address, $lines, $idempotencyKey, $loyaltyPointsToRedeem,
                 $deliveryInstructions, $clientSubtotalCentimes, $clientTotalCentimes, $pickup ? CartValidator::PICKUP : CartValidator::DELIVERY, $quoteId,
-                $discountCode,
+                $discountCode, $paymentMethod, $clientPayableCentimes,
             );
         } catch (DomainException $e) {
             /*
@@ -138,13 +142,15 @@ final class OrderPlacement
         string $fulfilment,
         ?string $quoteId,
         ?string $discountCode,
+        OrderPaymentMethod $paymentMethod,
+        ?int $clientPayableCentimes,
     ): Order {
         $pickup = $fulfilment === CartValidator::PICKUP;
 
         return DB::transaction(function () use (
             $customer, $branch, $address, $lines, $idempotencyKey,
             $loyaltyPointsToRedeem, $deliveryInstructions, $clientSubtotalCentimes, $clientTotalCentimes,
-            $fulfilment, $pickup, $quoteId, $discountCode
+            $fulfilment, $pickup, $quoteId, $discountCode, $paymentMethod, $clientPayableCentimes
         ): Order {
             /*
              * The customer row is locked for the rest of the transaction.
@@ -199,6 +205,19 @@ final class OrderPlacement
                 $quoteId === null ? $clientTotalCentimes : null,
                 $fulfilment,
             );
+
+            /*
+             * Francs only, until currency rules exist (tracker RM-22). The
+             * providers, settlements and the loyalty ledger all count in
+             * francs; an order in other money is refused by name rather than
+             * taken and settled as if it were francs.
+             */
+            if (! in_array($validated['currency'], (array) config('orders.accepted_currencies', ['CDF']), true)) {
+                throw DomainException::of(ErrorCode::CurrencyNotAccepted, [
+                    'currency' => $validated['currency'],
+                    'accepted' => array_values((array) config('orders.accepted_currencies', ['CDF'])),
+                ]);
+            }
 
             $quote = $quoteId === null
                 ? null
@@ -300,20 +319,38 @@ final class OrderPlacement
                     ]);
                 }
 
-                $discount = min(
-                    $this->loyalty->valueIn($loyaltyPointsToRedeem, $currency),
-                    $validated['subtotal_centimes'] - $codeDiscount,
-                );
-
-                // Only the points the discount actually used are spent. When
-                // the discount is capped at the food total, asking for more
-                // points used to take all of them (audit G-142).
-                $loyaltyPointsToRedeem = $this->loyalty->pointsWorth($discount, $currency);
-                $discount = $this->loyalty->valueIn($loyaltyPointsToRedeem, $currency);
+                // Only the points the discount actually used are spent, the
+                // same sum checkout showed (audit G-142, tracker CA-14).
+                $points = $this->loyalty->discountFor($loyaltyPointsToRedeem, $validated['subtotal_centimes'] - $codeDiscount, $currency);
+                $loyaltyPointsToRedeem = $points['points'];
+                $discount = $points['discount_minor'];
             }
 
             $discount += $codeDiscount;
             $total = max(0, $validated['total_centimes'] - $discount);
+
+            /*
+             * What the customer was shown to pay, after their code and
+             * points (tracker RM-22). Optional, so older app versions keep
+             * working; when sent, any other amount is refused before
+             * anything is written, with the amount the server would charge.
+             */
+            if ($clientPayableCentimes !== null && $clientPayableCentimes !== $total) {
+                throw DomainException::of(ErrorCode::PriceChanged, [
+                    'hint' => 'confirm_changes',
+                    'total_centimes' => $validated['total_centimes'],
+                    'discount_centimes' => $discount,
+                    'loyalty_points' => $loyaltyPointsToRedeem,
+                    'payable_centimes' => $total,
+                ], __('The amount to pay has changed since you last saw it. Check the new total before confirming.'));
+            }
+
+            /*
+             * Paid up front by mobile money: held until the provider confirms
+             * the money (tracker RM-21). Nothing to pay - points or a code
+             * covered everything - is paid already.
+             */
+            $held = $paymentMethod->isPrepaid() && $total > 0;
 
             try {
                 // A savepoint, so a duplicate-key failure does not abort the
@@ -358,6 +395,9 @@ final class OrderPlacement
                     'total_centimes' => $total,
                     'allowed_vehicle_types' => $pickup ? [] : ['moto', 'car'],
                     'placed_at' => now(),
+                    'payment_method' => $paymentMethod->value,
+                    'payment_due_at' => $held ? OrderPayments::dueAt() : null,
+                    'paid_at' => $paymentMethod->isPrepaid() && ! $held ? now() : null,
                 ]));
             } catch (QueryException $e) {
                 /*
@@ -470,6 +510,8 @@ final class OrderPlacement
             // and a hold before dispatch when that is switched on.
             $this->risk->orderPlaced($order, $customer);
 
+            // A held order is announced to the customer only; the
+            // restaurant hears of it when it is paid (tracker RM-21).
             $this->events->orderChanged($order, null, OrderStatus::Placed->value);
 
             // For other systems, in the same transaction (audit G-87).

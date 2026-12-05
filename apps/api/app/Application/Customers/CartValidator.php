@@ -123,6 +123,16 @@ final class CartValidator
         $lines = array_values(array_filter($lines, fn (array $l): bool => empty($l['combo_id'])));
         $currency = $this->currencyFor($branch);
 
+        // Priced, so the customer can see it, but not orderable: orders are
+        // taken in francs only until currency rules exist (tracker RM-22).
+        if (! in_array($currency->value, (array) config('orders.accepted_currencies', ['CDF']), true)) {
+            $changes[] = [
+                'type' => 'currency_not_accepted',
+                'item' => (string) $branch->restaurant->getAttribute('name'),
+                'detail' => __('This restaurant prices in :currency. TastyLife takes orders in Congolese francs only for now.', ['currency' => $currency->value]),
+            ];
+        }
+
         $priced = [];
         $subtotal = 0;
 

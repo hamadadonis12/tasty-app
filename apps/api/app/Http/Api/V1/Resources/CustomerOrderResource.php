@@ -46,6 +46,13 @@ final class CustomerOrderResource
             'is_active' => ! $order->status->isTerminal(),
             // Collected at the counter, or delivered (audit G-131).
             'fulfilment' => $order->getAttribute('fulfilment') ?? 'delivery',
+            // How it is paid (tracker CA-14). A mobile-money order waits for
+            // its payment until payment_due_at; the restaurant sees it only
+            // once it is paid (tracker RM-21).
+            'payment_method' => $order->paymentMethod()->value,
+            'awaiting_payment' => $order->isAwaitingPayment(),
+            'payment_due_at' => $order->getAttribute('payment_due_at')?->toIso8601String(),
+            'paid_at' => $order->getAttribute('paid_at')?->toIso8601String(),
         ];
     }
 

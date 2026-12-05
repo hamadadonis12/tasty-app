@@ -198,6 +198,13 @@ final class EventBus
             ['customer', $order->customer_id],
         ];
 
+        // An order still waiting for its mobile-money payment is the
+        // customer's alone (tracker RM-21): its restaurant hears of it once
+        // the payment is confirmed, as a new order.
+        if ($order->isAwaitingPayment()) {
+            $audiences = [['customer', $order->customer_id]];
+        }
+
         if ($order->delivery?->driver_id !== null) {
             $audiences[] = ['driver', $order->delivery->driver_id];
         }

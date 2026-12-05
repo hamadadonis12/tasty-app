@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../api/api_error.dart';
 import '../../domain/models/catalogue_models.dart';
+import '../../domain/models/checkout_models.dart';
 import '../../domain/models/order_models.dart';
 import '../../features/session/customer_session.dart';
 import '../../state/cart_controller.dart';
@@ -112,7 +113,18 @@ class CheckoutController extends ChangeNotifier {
   bool get isBusy => _stage == CheckoutStage.preparing || _stage == CheckoutStage.placing;
 
   /// Only true once the server has said so. The app never decides this.
-  bool get canPlace => _stage == CheckoutStage.ready && _quote?.orderable == true;
+  bool get canPlace =>
+      _stage == CheckoutStage.ready &&
+      _quote?.orderable == true &&
+      selectedPaymentMethod?.available == true;
+
+  /// What the customer pays: the server's total after a valid code and
+  /// points.
+  int? get payableCentimes => _quote?.payableCentimes;
+
+  /// Placed with mobile money and something to pay: the restaurant sees the
+  /// order once it is paid (tracker RM-21), which OrderPayment does.
+  bool get needsPayment => _order != null && paysUpFront && _order!.totalCentimes > 0;
 
   /// Exposed for the test that proves a retry reuses it.
   @visibleForTesting
@@ -122,6 +134,102 @@ class CheckoutController extends ChangeNotifier {
     if (points == _loyaltyPoints) return;
     _loyaltyPoints = points < 0 ? 0 : points;
     notifyListeners();
+  }
+
+  // --- How the customer pays (tracker CA-14) --------------------------------
+
+  PaymentOptions _paymentOptions = PaymentOptions.cashOnly;
+  String _paymentMethod = 'cash';
+
+  /// The ways to pay the API offers. Cash only until it has answered, and
+  /// when it cannot be asked: cash always works.
+  PaymentOptions get paymentOptions => _paymentOptions;
+
+  /// cash, mpesa, orange_money or airtel_money - sent with the order.
+  String get paymentMethod => _paymentMethod;
+
+  PaymentMethodOption? get selectedPaymentMethod => _paymentOptions.byId(_paymentMethod);
+
+  /// Paid by mobile money before the restaurant starts.
+  bool get paysUpFront => selectedPaymentMethod?.prepaid == true;
+
+  /// "Nothing is charged" is said only when the API says its payments are
+  /// simulated, and only beside a way to pay that would charge. A build that
+  /// takes real money never shows it.
+  bool get showsSimulatedPaymentNotice => _paymentOptions.simulated && paysUpFront;
+
+  Future<void> loadPaymentOptions() async {
+    final result = await _session.ordering.paymentOptions();
+    _paymentOptions = result.valueOrNull ?? PaymentOptions.cashOnly;
+
+    if (_paymentOptions.byId(_paymentMethod)?.available != true) {
+      final preferred = _paymentOptions.byId(_paymentOptions.defaultMethod);
+      _paymentMethod = preferred?.available == true ? preferred!.id : 'cash';
+    }
+
+    notifyListeners();
+  }
+
+  void selectPaymentMethod(String id) {
+    if (_stage == CheckoutStage.placing || _order != null) return;
+    final option = _paymentOptions.byId(id);
+    if (option == null || !option.available || id == _paymentMethod) return;
+    _paymentMethod = id;
+    notifyListeners();
+  }
+
+  // --- Points and a discount code (tracker CA-14, audit G-127) --------------
+
+  String? _discountCode;
+
+  /// The code the customer entered, accepted or not. The API's answer is
+  /// [discount].
+  String? get discountCode => _discountCode;
+
+  DiscountPreview? get discount => _quote?.discount;
+
+  LoyaltyPreview? get loyalty => _quote?.loyalty;
+
+  /// The customer's points, as the API last counted them.
+  int get pointsBalance => _quote?.loyalty?.balance ?? _session.loyaltyBalance?.points ?? 0;
+
+  bool get usesPoints => _loyaltyPoints > 0;
+
+  /// Spend points on this order, or stop. All of them are asked for; the
+  /// API uses only what the food needs, and says how many.
+  Future<void> setUsePoints(bool use) {
+    final next = use ? pointsBalance : 0;
+    if (next == _loyaltyPoints) return Future.value();
+    _loyaltyPoints = next;
+    return _reprice();
+  }
+
+  /// Ask the API whether [code] takes anything off this order. Its answer,
+  /// with the reason when the code is refused, is [discount].
+  Future<void> applyDiscountCode(String code) {
+    final next = code.trim();
+    if (next.isEmpty) return removeDiscountCode();
+    if (next == _discountCode && _quote?.discount != null) return Future.value();
+    _discountCode = next;
+    return _reprice();
+  }
+
+  Future<void> removeDiscountCode() {
+    if (_discountCode == null) return Future.value();
+    _discountCode = null;
+    return _reprice();
+  }
+
+  /// Price again after the points or the code changed. A pricing already
+  /// running was asked without the change, so it is waited for and then
+  /// asked again.
+  Future<void> _reprice() async {
+    final running = _preparing;
+    if (running != null) await running;
+    _quote = null;
+    _quotedAt = null;
+    notifyListeners();
+    await prepare();
   }
 
   /// Resolve the cart, then ask the server what it would cost.
@@ -150,6 +258,8 @@ class CheckoutController extends ChangeNotifier {
       point?.addressId,
       point?.lat,
       point?.lng,
+      _loyaltyPoints,
+      _discountCode,
     ].join('|');
   }
 
@@ -255,6 +365,8 @@ class CheckoutController extends ChangeNotifier {
       lat: point.addressId == null ? point.lat : null,
       lng: point.addressId == null ? point.lng : null,
       fulfilment: _fulfilment,
+      loyaltyPoints: _loyaltyPoints,
+      discountCode: _discountCode,
     );
 
     result.fold(
@@ -332,6 +444,7 @@ class CheckoutController extends ChangeNotifier {
     notifyListeners();
 
     final key = _keyFor_(branch!.branchId, lines, point);
+    final quote = _quote;
 
     final result = await _session.ordering.placeOrder(
       branchId: branch.branchId,
@@ -342,14 +455,20 @@ class CheckoutController extends ChangeNotifier {
       quoteId: _quote?.quoteId,
       lines: lines,
       idempotencyKey: key,
-      loyaltyPoints: _loyaltyPoints,
+      // Only what the API accepted when it priced the cart: points it
+      // refused, or a code it turned down, would have the order refused.
+      loyaltyPoints: quote?.loyalty?.valid == true ? _loyaltyPoints : 0,
+      discountCode: quote?.discount?.valid == true ? _discountCode : null,
+      paymentMethod: _paymentMethod,
       // The note the driver is actually given: the address's saved
       // instructions, or an override typed at checkout.
       deliveryInstructions: _normalisedInstructions(point),
       // What the customer was shown. The server refuses to place the order
       // at any other total and asks them to review (audit G-155).
-      clientSubtotalCentimes: _quote?.subtotalCentimes,
-      clientTotalCentimes: _quote?.totalCentimes,
+      clientSubtotalCentimes: quote?.subtotalCentimes,
+      clientTotalCentimes: quote?.totalCentimes,
+      // And what they pay after the code and points (tracker RM-22).
+      clientPayableCentimes: quote?.payableTotalCentimes,
     );
 
     return result.fold(
@@ -546,6 +665,9 @@ class CheckoutController extends ChangeNotifier {
       parts.join('|'),
       _loyaltyPoints.toString(),
       _normalisedInstructions(point) ?? '',
+      // Paying another way, or with another code, is another order.
+      _paymentMethod,
+      _discountCode ?? '',
     ].join('~');
   }
 

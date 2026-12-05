@@ -274,6 +274,7 @@
   "payment.awaiting_payment": "En attente de paiement",
   "payment.cash_on_delivery": "Paiement à la livraison",
   "payment.refund_required": "À rembourser",
+  "payment.refunded": "Remboursé",
   "branch.allHeading": "Toutes les succursales",
   "branch.none": "Aucune succursale",
   "reports.from": "Du",

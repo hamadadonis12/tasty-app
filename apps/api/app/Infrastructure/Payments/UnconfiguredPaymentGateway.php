@@ -23,6 +23,11 @@ final class UnconfiguredPaymentGateway implements PaymentGateway
         throw DomainException::of(ErrorCode::ProviderNotConfigured, ['provider' => 'payments']);
     }
 
+    public function refund(Payment $payment, string $idempotencyKey): array
+    {
+        throw DomainException::of(ErrorCode::ProviderNotConfigured, ['provider' => 'payments']);
+    }
+
     public function parseCallback(string $rawBody, array $headers): ?array
     {
         return null;
@@ -34,6 +39,11 @@ final class UnconfiguredPaymentGateway implements PaymentGateway
     }
 
     public function isSimulated(): bool
+    {
+        return false;
+    }
+
+    public function acceptsPayments(): bool
     {
         return false;
     }

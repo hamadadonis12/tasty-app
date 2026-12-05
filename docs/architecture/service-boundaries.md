@@ -47,7 +47,7 @@ A module may call its own code, the Platform, and:
 | Catalogue | Identity (approving a restaurant application invites its owner, G-120) |
 | Customers | Identity |
 | Ordering | Customers (cart pricing, loyalty at checkout), Catalogue (menu, stock, opening hours), Risk (flags on placement and cancellation, G-118) |
-| Payments | Ordering |
+| Payments | Ordering (a confirmed payment releases a held order, `OrderPayments::paid`, tracker RM-21) |
 | Fulfilment | Drivers, Catalogue, Risk (failed handover codes, G-118) |
 | Drivers | Identity |
 | Notifications | - |
@@ -125,7 +125,11 @@ replace it, published in the same transaction as the change.
 3. **Payments.** Consumes `order.placed` (amount due), `order.status_changed`
    (cancelled: stop or refund) and `delivery.stage_changed` (delivered: cash
    collected). Publishes `payment.status_changed`, which Ordering already
-   gets today. Owns `payments`, `payment_events`.
+   gets today; when extracted, Ordering releases a held mobile-money order on
+   it instead of Payments calling `OrderPayments::paid`. Owns `payments`,
+   `payment_events`. Which ways to pay checkout offers is asked of Payments
+   by the HTTP layer (`PaymentOptions`), not by order placement, so Ordering
+   never calls Payments.
 4. **Fulfilment (dispatch).** The busiest write path. Consumes
    `order.status_changed` (to `ready`: dispatch; to `cancelled`: close),
    `driver.kyc_status_changed`; reads driver positions. Publishes

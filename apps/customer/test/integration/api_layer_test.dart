@@ -389,6 +389,118 @@ void main() {
       }
     });
 
+    test('points, a discount code and the way to pay go with the order (CA-14, G-127)', () async {
+      final repo = ApiOrderingRepository(
+        client: clientWith(respond(201, {
+          'data': {'id': 'o1', 'reference': 'TL-ABC123', 'status': 'placed', 'is_active': true},
+        })),
+      );
+
+      await repo.validateCart(
+        branchId: 'b1',
+        lines: const [CartLineRequest(itemId: 'i1', quantity: 1)],
+        addressId: 'a1',
+        loyaltyPoints: 300,
+        discountCode: ' WELCOME10 ',
+      );
+      await repo.placeOrder(
+        branchId: 'b1',
+        addressId: 'a1',
+        lines: const [CartLineRequest(itemId: 'i1', quantity: 1)],
+        idempotencyKey: 'key-1',
+        loyaltyPoints: 300,
+        paymentMethod: 'mpesa',
+        discountCode: 'WELCOME10',
+        clientTotalCentimes: 1000000,
+        clientPayableCentimes: 885000,
+      );
+
+      final quote = jsonDecode(sent[0].body) as Map<String, dynamic>;
+      expect(quote['loyalty_points'], 300);
+      expect(quote['discount_code'], 'WELCOME10');
+
+      final order = jsonDecode(sent[1].body) as Map<String, dynamic>;
+      expect(order['payment_method'], 'mpesa');
+      expect(order['discount_code'], 'WELCOME10');
+      expect(order['loyalty_points'], 300);
+      expect(order['client_payable_centimes'], 885000);
+    });
+
+    test('the cart answer carries the code, the points and the amount to pay', () async {
+      final repo = ApiOrderingRepository(
+        client: clientWith(respond(200, {
+          'data': {
+            'branch_id': 'b1',
+            'lines': [],
+            'subtotal_centimes': 850000,
+            'delivery_fee_centimes': 150000,
+            'total_centimes': 1000000,
+            'payable_total_centimes': 885000,
+            'orderable': true,
+            'changes': [],
+            'discount': {'code': 'WELCOME10', 'valid': true, 'reason': null, 'message': null, 'amount_minor': 85000},
+            'loyalty': {
+              'balance': 500, 'value_centimes': 50000, 'requested_points': 300, 'points_applied': 300,
+              'discount_centimes': 30000, 'valid': true, 'reason': null, 'message': null,
+            },
+          },
+        })),
+      );
+
+      final quote = (await repo.validateCart(
+        branchId: 'b1',
+        lines: const [CartLineRequest(itemId: 'i1', quantity: 1)],
+        lat: -4.3,
+        lng: 15.3,
+      )).valueOrNull!;
+
+      expect(quote.payableCentimes, 885000);
+      expect(quote.codeDiscountCentimes, 85000);
+      expect(quote.pointsDiscountCentimes, 30000);
+      expect(quote.loyalty!.balance, 500);
+    });
+
+    test('payment options and a payment are read as the API sends them', () async {
+      final repo = ApiOrderingRepository(
+        client: clientWith(MockClient((request) async {
+          sent.add(request);
+          final body = request.url.path.endsWith('payment-options')
+              ? {
+                  'data': {
+                    'methods': [
+                      {'id': 'cash', 'label': 'Espèces', 'prepaid': false, 'available': true},
+                      {'id': 'mpesa', 'label': 'M-Pesa', 'prepaid': true, 'available': false},
+                    ],
+                    'default_method': 'cash',
+                    'simulated': false,
+                    'payment_timeout_minutes': 15,
+                  },
+                }
+              : {
+                  'data': {
+                    'id': 'p1', 'order_id': 'o1', 'status': 'processing', 'method': 'mpesa',
+                    'payer': '••••1234', 'amount_centimes': 1000000, 'simulated': true,
+                  },
+                };
+          return http.Response(jsonEncode(body), 200, headers: {'content-type': 'application/json'});
+        })),
+      );
+
+      final options = (await repo.paymentOptions()).valueOrNull!;
+      expect(options.available.map((m) => m.id), ['cash']);
+      expect(options.simulated, isFalse);
+      expect(options.byId('cash')!.label, 'Espèces');
+
+      final payment = (await repo.startPayment('o1', phone: ' 0890001234 ', idempotencyKey: 'pay-1')).valueOrNull!;
+      expect(payment.status, 'processing');
+      expect(payment.ended, isFalse);
+
+      expect(sent[1].url.path, endsWith('/customer/orders/o1/payments'));
+      expect(sent[1].headers['Idempotency-Key'], 'pay-1');
+      // The network is the order's; only the number is sent.
+      expect(jsonDecode(sent[1].body), {'phone': '0890001234'});
+    });
+
     test('no active order is a normal answer, not a failure', () async {
       final repo = ApiOrderingRepository(
         client: clientWith(respond(200, {'data': null})),

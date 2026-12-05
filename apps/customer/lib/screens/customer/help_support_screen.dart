@@ -514,7 +514,7 @@ List<(String, String)> get _faqs => <(String, String)>[
   (
     tr('Which mobile-money services work?'),
     tr(
-      'M-Pesa, Orange Money and Airtel Money are offered at checkout. Payment is in demo mode for now: nothing is charged.',
+      'You can always pay the driver in cash. M-Pesa, Orange Money and Airtel Money are offered at checkout when they are available; a mobile-money order goes to the restaurant once it is paid.',
     ),
   ),
 ];

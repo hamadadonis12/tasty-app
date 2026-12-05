@@ -3025,6 +3025,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/customer/payment-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The ways to pay at checkout, and whether payments are simulated
+         *     (tracker CA-14). Open to guests, like cart pricing: the checkout
+         *     screen is shown before anyone signs in
+         */
+        get: operations["customer.payment-options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/customer/orders/{order}/payments": {
         parameters: {
             query?: never;
@@ -3809,7 +3830,18 @@ export interface components {
             /** Format: date-time */
             risk_released_at: string | null;
             risk_released_by: number | null;
+            payment_method: components["schemas"]["OrderPaymentMethod"];
+            /** Format: date-time */
+            payment_due_at: string | null;
+            /** Format: date-time */
+            paid_at: string | null;
         };
+        /**
+         * OrderPaymentMethod
+         * @description How the customer chose to pay at checkout (tracker CA-14). Cash is handed to the driver, or at the counter for a pickup, and needs nothing before the kitchen starts. A mobile-money network is paid up front: the order waits for its payment, and the restaurant does not see it until the provider has confirmed the money moved (tracker RM-21).
+         * @enum {string}
+         */
+        OrderPaymentMethod: "cash" | "mpesa" | "orange_money" | "airtel_money";
         /**
          * OrderStatus
          * @description The order lifecycle. Ownership is split deliberately. The kitchen owns accepted, preparing and ready; dispatch and the driver own everything after that. An owner cannot mark an order picked up or delivered, because they are not the one holding it - letting them would let a branch close out an order that never left.
@@ -7616,7 +7648,7 @@ export interface operations {
                                 customer_phone: unknown;
                                 total_centimes: number;
                                 /** @enum {string} */
-                                payment_state: "paid" | "awaiting_payment" | "cash_on_delivery" | "refund_required";
+                                payment_state: "paid" | "awaiting_payment" | "cash_on_delivery" | "refund_required" | "refunded";
                             } | null;
                         };
                         meta: unknown[];
@@ -16554,6 +16586,7 @@ export interface operations {
                     lng?: number;
                     client_subtotal_centimes?: number | null;
                     discount_code?: string | null;
+                    loyalty_points?: number | null;
                     lines: {
                         /** Format: uuid */
                         item_id?: string | null;
@@ -16600,6 +16633,16 @@ export interface operations {
                                 /** @constant */
                                 amount_minor: 0;
                             } | null;
+                            loyalty: {
+                                balance: number;
+                                value_centimes: number;
+                                requested_points: number;
+                                points_applied: number;
+                                discount_centimes: number;
+                                valid: boolean;
+                                reason: string | null;
+                                message: string | null;
+                            } | null;
                             lines: unknown[];
                             /** @constant */
                             subtotal_centimes: 0;
@@ -16626,6 +16669,13 @@ export interface operations {
                                 label: null;
                             };
                             total_centimes: number;
+                            /**
+                             * @description What the customer pays after a valid code and the points
+                             *     applied above. Placing the order with these same choices
+                             *     charges exactly this (tracker RM-22); send it back as
+                             *     client_payable_centimes.
+                             */
+                            payable_total_centimes: number;
                             /** @enum {string} */
                             fulfilment: "pickup" | "delivery";
                             changes: ({
@@ -16634,6 +16684,11 @@ export interface operations {
                                 item: string;
                                 /** @constant */
                                 detail: "Cette succursale est fermée en ce moment.";
+                            } | {
+                                /** @constant */
+                                type: "currency_not_accepted";
+                                item: string;
+                                detail: string;
                             } | {
                                 /** @constant */
                                 type: "removed";
@@ -16805,7 +16860,9 @@ export interface operations {
                     delivery_instructions?: string | null;
                     client_subtotal_centimes?: number | null;
                     client_total_centimes: number;
+                    client_payable_centimes?: number | null;
                     discount_code?: string | null;
+                    payment_method?: components["schemas"]["OrderPaymentMethod"] | null;
                     lines: {
                         /** Format: uuid */
                         item_id?: string | null;
@@ -17310,7 +17367,12 @@ export interface operations {
                              * @description Paid, waiting, cash to collect, or owed back (audit NF-023).
                              * @enum {string}
                              */
-                            payment_state: "paid" | "awaiting_payment" | "cash_on_delivery" | "refund_required";
+                            payment_state: "paid" | "awaiting_payment" | "cash_on_delivery" | "refund_required" | "refunded";
+                            /**
+                             * @description Cash to the driver, or a mobile-money network paid up front (CA-14).
+                             * @enum {string}
+                             */
+                            payment_method: "cash" | "mpesa" | "orange_money" | "airtel_money";
                             currency: string;
                             item_count: string;
                             customer_name: string;
@@ -17439,7 +17501,12 @@ export interface operations {
                              * @description Paid, waiting, cash to collect, or owed back (audit NF-023).
                              * @enum {string}
                              */
-                            payment_state: "paid" | "awaiting_payment" | "cash_on_delivery" | "refund_required";
+                            payment_state: "paid" | "awaiting_payment" | "cash_on_delivery" | "refund_required" | "refunded";
+                            /**
+                             * @description Cash to the driver, or a mobile-money network paid up front (CA-14).
+                             * @enum {string}
+                             */
+                            payment_method: "cash" | "mpesa" | "orange_money" | "airtel_money";
                             currency: string;
                             item_count: string;
                             customer_name: string;
@@ -17573,7 +17640,12 @@ export interface operations {
                              * @description Paid, waiting, cash to collect, or owed back (audit NF-023).
                              * @enum {string}
                              */
-                            payment_state: "paid" | "awaiting_payment" | "cash_on_delivery" | "refund_required";
+                            payment_state: "paid" | "awaiting_payment" | "cash_on_delivery" | "refund_required" | "refunded";
+                            /**
+                             * @description Cash to the driver, or a mobile-money network paid up front (CA-14).
+                             * @enum {string}
+                             */
+                            payment_method: "cash" | "mpesa" | "orange_money" | "airtel_money";
                             currency: string;
                             item_count: string;
                             customer_name: string;
@@ -17784,7 +17856,15 @@ export interface operations {
                             } | null;
                             delivery_area: string;
                             /** @enum {string} */
-                            payment_state: "paid" | "awaiting_payment" | "cash_on_delivery" | "refund_required";
+                            payment_state: "paid" | "awaiting_payment" | "cash_on_delivery" | "refund_required" | "refunded";
+                            /**
+                             * @description Chosen at checkout (CA-14); a mobile-money order waits for its
+                             *     payment until payment_due_at (RM-21).
+                             * @enum {string}
+                             */
+                            payment_method: "cash" | "mpesa" | "orange_money" | "airtel_money";
+                            payment_due_at: string | null;
+                            paid_at: string | null;
                             subtotal_centimes: unknown;
                             delivery_fee_centimes: unknown;
                             small_order_fee_centimes: number;
@@ -17839,7 +17919,7 @@ export interface operations {
                                     customer_phone: unknown;
                                     total_centimes: number;
                                     /** @enum {string} */
-                                    payment_state: "paid" | "awaiting_payment" | "cash_on_delivery" | "refund_required";
+                                    payment_state: "paid" | "awaiting_payment" | "cash_on_delivery" | "refund_required" | "refunded";
                                 } | null;
                             }[];
                             /** @description Risk review (G-118). */
@@ -18071,6 +18151,52 @@ export interface operations {
             };
         };
     };
+    "customer.payment-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            methods: unknown[];
+                            /** @constant */
+                            default_method: "cash";
+                            /** @description True only where the gateway moves no money (local and testing). */
+                            simulated: boolean;
+                            payment_timeout_minutes: number;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
+        };
+    };
     "customer.orders.payments.store": {
         parameters: {
             query?: never;
@@ -18086,7 +18212,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    method: components["schemas"]["PaymentMethod"];
+                    method?: components["schemas"]["PaymentMethod"] | null;
                     phone: string;
                 };
             };
@@ -18110,6 +18236,8 @@ export interface operations {
                             currency: string;
                             failure_reason: string | null;
                             succeeded_at: string | null;
+                            /** @description Given back after the order was cancelled (tracker RM-21). */
+                            refunded_at: string | null;
                             /**
                              * @description Said plainly, so no screen can show a simulated payment as a
                              *     real charge.
@@ -18185,6 +18313,8 @@ export interface operations {
                             currency: string;
                             failure_reason: string | null;
                             succeeded_at: string | null;
+                            /** @description Given back after the order was cancelled (tracker RM-21). */
+                            refunded_at: string | null;
                             /**
                              * @description Said plainly, so no screen can show a simulated payment as a
                              *     real charge.
