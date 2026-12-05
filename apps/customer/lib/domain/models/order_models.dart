@@ -12,15 +12,36 @@ class CartLineRequest {
     required this.quantity,
     this.modifierIds = const [],
     this.notes,
-  });
+  }) : comboId = null;
 
+  /// A meal deal, charged at its bundle price (audit G-125).
+  ///
+  /// Sent as `combo_id` with no `item_id` and no options: the server's
+  /// ComboPricer looks up the dishes in it and checks each one is available.
+  const CartLineRequest.combo({
+    required String this.comboId,
+    required this.quantity,
+    this.notes,
+  })  : itemId = '',
+        modifierIds = const [];
+
+  /// The dish ordered. Empty for a combo line.
   final String itemId;
+
+  /// The combo ordered, or null for a dish.
+  final String? comboId;
+
   final int quantity;
   final List<String> modifierIds;
   final String? notes;
 
+  bool get isCombo => comboId != null;
+
+  /// What this line orders, telling a dish from a combo with the same id.
+  String get identity => isCombo ? 'combo:$comboId' : itemId;
+
   Map<String, dynamic> toJson() => {
-        'item_id': itemId,
+        if (isCombo) 'combo_id': comboId else 'item_id': itemId,
         'quantity': quantity,
         if (modifierIds.isNotEmpty) 'modifier_ids': modifierIds,
         if (notes != null && notes!.trim().isNotEmpty) 'notes': notes!.trim(),

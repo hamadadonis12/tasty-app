@@ -897,4 +897,8 @@ const frenchStrings = <String, String>{
       'Aujourd’hui, vous payez le livreur en espèces à la livraison ; le montant à encaisser lui est indiqué. Le mobile money (M-Pesa, Orange Money, Airtel Money) sera proposé dans l’application dès qu’il sera disponible. Une commande annulée avant de vous parvenir n’est pas payée. Les problèmes de commande sont examinés par notre équipe support.',
   'Drivers and restaurants follow our standards for hygiene, safety and respectful conduct. Report any concern by phone or email from Help & Support and our Kinshasa operations team will follow up.':
       'Les livreurs et les restaurants respectent nos règles d’hygiène, de sécurité et de respect. Signalez tout problème par téléphone ou email depuis Aide et support et notre équipe à Kinshasa assurera le suivi.',
+  'Not available to order':
+      'Indisponible à la commande',
+  '{item} added to your basket':
+      '{item} ajouté à votre panier',
 };
