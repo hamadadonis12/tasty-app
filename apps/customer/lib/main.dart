@@ -11,6 +11,7 @@ import 'api/app_config.dart';
 import 'api/app_version.dart';
 import 'features/session/customer_services.dart';
 import 'features/session/customer_session.dart';
+import 'services/crash_reporting.dart';
 import 'services/live_order_notification.dart';
 import 'services/order_link.dart';
 import 'services/store_link.dart';
@@ -38,6 +39,9 @@ void main() async {
     release: 'customer@$appVersion',
     environment: const String.fromEnvironment('APP_ENVIRONMENT', defaultValue: 'production'),
   );
+  // And to Firebase Crashlytics, from release builds with Firebase settings
+  // only (RM-42).
+  await CrashReporting.start();
   final problem = AppConfig.releaseProblem(AppConfig.fromEnvironment().apiBaseUrl);
   if (problem != null) {
     runApp(MaterialApp(home: Scaffold(body: Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(problem))))));
