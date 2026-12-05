@@ -13,6 +13,7 @@ import 'edit_profile_screen.dart';
 import 'language_settings_screen.dart';
 import 'legal_screen.dart';
 import 'notifications_screen.dart';
+import 'privacy_policy_screen.dart';
 import '../../l10n/tr.dart';
 
 /// `settings` — real settings hub reachable from the account app-bar gear.
@@ -138,6 +139,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onTap: () => _push(const LegalScreen()),
                 ),
                 _NavTile(
+                  key: const Key('settings-privacy-policy'),
+                  icon: Icons.privacy_tip_outlined,
+                  title: tr('Privacy policy'),
+                  onTap: () => _push(const PrivacyPolicyScreen()),
+                ),
+                _NavTile(
                   icon: Icons.info_outline,
                   title: tr('App version'),
                   // The real version (audit CA-34).
@@ -198,13 +205,20 @@ class _Card extends StatelessWidget {
         borderRadius: TastyRadii.xlRadius,
         boxShadow: TastyShadows.ambient,
       ),
-      child: Column(children: children),
+      clipBehavior: Clip.antiAlias,
+      // The switches' ink needs a Material above the card's colour; without
+      // it a signed-in customer's notification toggles failed to build.
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(children: children),
+      ),
     );
   }
 }
 
 class _NavTile extends StatelessWidget {
   const _NavTile({
+    super.key,
     required this.icon,
     required this.title,
     this.value,

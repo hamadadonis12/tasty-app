@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../../api/api_error.dart';
 import '../../domain/repositories/customer_repositories.dart';
+import '../../screens/customer/privacy_policy_screen.dart';
 import '../session/customer_services.dart';
 import '../session/customer_session.dart';
 import 'phone_number.dart';
@@ -487,6 +488,17 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
               controlAffinity: ListTileControlAffinity.leading,
               contentPadding: EdgeInsets.zero,
               title: Text(tr('I accept the terms of use and the privacy policy')),
+            ),
+            // Readable before agreeing, without losing what was typed (RM-42).
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                key: const Key('auth-read-privacy'),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const PrivacyPolicyScreen()),
+                ),
+                child: Text(tr('Read the privacy policy')),
+              ),
             ),
             const SizedBox(height: TastySpacing.stackSm),
             _primary(tr('Send code'), _requestSignUpCode),
