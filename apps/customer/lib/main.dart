@@ -13,6 +13,7 @@ import 'features/session/customer_services.dart';
 import 'features/session/customer_session.dart';
 import 'services/live_order_notification.dart';
 import 'services/order_link.dart';
+import 'services/store_link.dart';
 import 'l10n/tr.dart';
 import 'state/app_state.dart';
 import 'state/basket_store.dart';
@@ -249,7 +250,8 @@ class _CustomerBootstrapState extends State<CustomerBootstrap> {
   }
 }
 
-/// This version is no longer served (audit G-116).
+/// This version is no longer served (audit G-116). Nothing else is reachable;
+/// the button opens the store page when this phone has one (RM-42).
 class _UpdateRequired extends StatelessWidget {
   const _UpdateRequired({super.key});
 
@@ -272,6 +274,14 @@ class _UpdateRequired extends StatelessWidget {
                 tr('This version of TastyLife is no longer supported. Install the latest version from the store to keep ordering.'),
                 textAlign: TextAlign.center,
               ),
+              if (StoreLink.available) ...[
+                const SizedBox(height: 24),
+                FilledButton(
+                  key: const Key('update-open-store'),
+                  onPressed: StoreLink.open,
+                  child: Text(tr('Update')),
+                ),
+              ],
             ],
           ),
         ),

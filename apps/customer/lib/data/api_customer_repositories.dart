@@ -440,11 +440,16 @@ class ApiDiscoveryRepository with _Envelope implements DiscoveryRepository {
   final ApiClient _client;
 
   @override
-  Future<Result<bool>> updateRequired(String version) async {
+  Future<Result<AppUpdate>> versionCheck(String version) async {
     final result = await _client.get('/app/version', query: {'app': 'customer', 'version': version});
 
     return result.fold(
-      (json) => Success(((json['data'] as Map?)?['update_required'] as bool?) ?? false),
+      (json) {
+        final data = json['data'] as Map?;
+        if (data?['update_required'] == true) return const Success(AppUpdate.required);
+        if (data?['update_available'] == true) return const Success(AppUpdate.available);
+        return const Success(AppUpdate.none);
+      },
       (failure) => Failure(failure),
     );
   }

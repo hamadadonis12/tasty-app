@@ -229,14 +229,26 @@ abstract class AuthRepository {
   Future<Result<void>> deleteAddress(String addressId);
 }
 
+/// What the server says about this version of the app (GET /app/version).
+enum AppUpdate {
+  /// Current, or no answer.
+  none,
+
+  /// Below the recommended version: suggest the store, let them carry on.
+  available,
+
+  /// Below the minimum version: nothing but "please update".
+  required,
+}
+
 /// Where we deliver, and what is on the menu there.
 ///
 /// Every answer comes from the backend for a specific coordinate. The app
 /// never decides that a restaurant can reach somebody.
 abstract class DiscoveryRepository {
-  /// Whether this version of the app must be updated first (audit G-116).
-  /// A failure here never blocks the customer.
-  Future<Result<bool>> updateRequired(String version);
+  /// Whether this version of the app must be updated first (audit G-116), or
+  /// may be (RM-42). A failure here never blocks the customer.
+  Future<Result<AppUpdate>> versionCheck(String version);
 
   Future<Result<Serviceability>> serviceability({required double lat, required double lng});
 

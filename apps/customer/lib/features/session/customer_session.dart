@@ -197,17 +197,27 @@ class CustomerSession extends ChangeNotifier {
   /// Always resolves to something browsable. A failed restore is a guest, not
   /// an error screen: somebody opening a food app on a bad connection should
   /// still reach the menu.
-  bool _updateRequired = false;
+  AppUpdate _update = AppUpdate.none;
+  bool _updatePromptDismissed = false;
 
   /// The server no longer serves this version (audit G-116).
-  bool get updateRequired => _updateRequired;
+  bool get updateRequired => _update == AppUpdate.required;
+
+  /// A newer version is recommended and the customer has not said "later"
+  /// on this launch (RM-42).
+  bool get updateSuggested => _update == AppUpdate.available && !_updatePromptDismissed;
+
+  /// "Later": the suggestion comes back on the next launch.
+  void dismissUpdatePrompt() {
+    if (_updatePromptDismissed) return;
+    _updatePromptDismissed = true;
+    notifyListeners();
+  }
 
   Future<void> bootstrap() async {
     // Asked first; no answer (no signal) lets the customer carry on.
     try {
-      if ((await _discovery.updateRequired(appVersion)).valueOrNull == true) {
-        _updateRequired = true;
-      }
+      _update = (await _discovery.versionCheck(appVersion)).valueOrNull ?? AppUpdate.none;
     } catch (_) {
       // Never a reason to keep a customer out.
     }

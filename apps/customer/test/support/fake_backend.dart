@@ -40,8 +40,9 @@ class FakeBackend {
   /// Favourite restaurants held "on the server" (audit G-103).
   final Set<String> favourites = {};
 
-  /// What the version check answers (audit G-116).
+  /// What the version check answers (audit G-116): required wins.
   bool updateRequired = false;
+  bool updateAvailable = false;
   final Map<String, CustomerOrder> ordersByKey = {};
   final List<CustomerOrder> orders = [];
 
@@ -651,8 +652,13 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
   final FakeBackend backend;
 
   @override
-  Future<Result<bool>> updateRequired(String version) async =>
-      Success(backend.updateRequired);
+  Future<Result<AppUpdate>> versionCheck(String version) async => Success(
+        backend.updateRequired
+            ? AppUpdate.required
+            : backend.updateAvailable
+                ? AppUpdate.available
+                : AppUpdate.none,
+      );
 
   @override
   Future<Result<Serviceability>> serviceability({

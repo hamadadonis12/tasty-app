@@ -953,4 +953,10 @@ const frenchStrings = <String, String>{
       'Quand cette politique change, la nouvelle version est affichée dans l’application avec une nouvelle date en haut.',
   'Read the privacy policy':
       'Lire la politique de confidentialité',
+  'A new version of TastyLife is available.':
+      'Une nouvelle version de TastyLife est disponible.',
+  'Later':
+      'Plus tard',
+  'Update':
+      'Mettre à jour',
 };
