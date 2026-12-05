@@ -240,6 +240,10 @@ const frenchStrings = <String, String>{
       'Position actuelle',
   'Using your phone’s location':
       'Selon la position de votre téléphone',
+  'Test location (Gombe, Kinshasa)':
+      'Position de test (Gombe, Kinshasa)',
+  'Simulated for testing, not your phone’s location':
+      'Simulée pour les tests, pas la position de votre téléphone',
   'Address deleted.':
       'Adresse supprimée.',
   'Address saved':
