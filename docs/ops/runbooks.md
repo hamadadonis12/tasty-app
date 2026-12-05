@@ -62,7 +62,7 @@ sooner.
 |---|---|
 | A feature is broken | `PUT /admin/features/{name}` `override: off` |
 | Signup abuse | `driver-self-signup` off; customer OTP limits are in `config/otp.php` |
-| A payment provider is misbehaving | `mobile-money-payments` off. There is no cash-on-delivery fallback in this build: ordering continues, but nobody can pay by mobile money until it is back on |
+| A payment provider is misbehaving | `mobile-money-payments` off. Checkout then offers cash only and refuses new mobile-money orders; orders already waiting for a payment expire as usual (`orders:expire-unpaid`) |
 | Stop everything for maintenance | `php artisan down --secret=<token>`; clients get `503 MAINTENANCE` |
 
 ## Domain events are waiting (`outbox:status` fails)

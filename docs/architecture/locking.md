@@ -33,6 +33,8 @@ first lock) and gets `40P01 deadlock detected`.
 | Handover completion (`HandoverService`) | delivery → order |
 | Kitchen moves an order (accepted, ready...) | order only |
 | Payment started (`PaymentService::start`) | order → payment |
+| Provider callback (`PaymentService::applyCallback`); a success releases a held order (RM-21) | order → payment |
+| Order cancelled with a payment (`PaymentService::orderCancelled`) | (deliveries →) order → payment; the refund is asked of the provider after commit |
 
 Because every path that touches both a delivery and its order takes the
 delivery first, two of them on the same order queue behind each other on the
