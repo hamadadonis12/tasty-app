@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Owner;
 
+use App\Application\Cities\CityDirectory;
 use App\Application\Restaurants\RestaurantAccess;
 use App\Domain\Accounts\Permission;
 use App\Domain\Orders\CancellationReason;
@@ -12,6 +13,7 @@ use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
+use App\Models\Branch;
 use App\Models\Order;
 use App\Models\OrderItem;
 use Illuminate\Database\Eloquent\Builder;
@@ -24,7 +26,10 @@ final class ReportController extends Controller
 {
     use ResolvesOwnerBranch;
 
-    public function __construct(private readonly RestaurantAccess $access) {}
+    public function __construct(
+        private readonly RestaurantAccess $access,
+        private readonly CityDirectory $cities,
+    ) {}
 
     /**
      * Single-branch or combined reporting.
@@ -43,12 +48,19 @@ final class ReportController extends Controller
             throw DomainException::of(ErrorCode::Forbidden);
         }
 
-        $branchIds = $branch === 'all'
-            ? $this->access->branchesFor($this->user($request))->pluck('id')
-            : collect([$this->branchFor($request, $branch)->id]);
+        $branches = $branch === 'all'
+            ? $this->access->branchesFor($this->user($request))->sortBy('id')->values()
+            : collect([$this->branchFor($request, $branch)]);
+        $branchIds = $branches->pluck('id');
 
-        $from = isset($validated['from']) ? now()->parse($validated['from'])->startOfDay() : now()->subDays(30)->startOfDay();
-        $to = isset($validated['to']) ? now()->parse($validated['to'])->endOfDay() : now()->endOfDay();
+        /*
+         * Days on the branch's own clock (audit G-117): a day in Lubumbashi
+         * starts an hour before one in Kinshasa. The combined view uses its
+         * first branch's, as the owner's dashboard does.
+         */
+        $tz = $this->timezoneOf($branches->first());
+        $from = isset($validated['from']) ? Carbon::parse($validated['from'], $tz)->startOfDay() : now($tz)->subDays(30)->startOfDay();
+        $to = isset($validated['to']) ? Carbon::parse($validated['to'], $tz)->endOfDay() : now($tz)->endOfDay();
 
         // A year at most (audit NF-009): a range of decades built a row per
         // day and could take the server down.
@@ -58,7 +70,8 @@ final class ReportController extends Controller
             ]);
         }
 
-        $base = Order::whereIn('branch_id', $branchIds)->whereBetween('placed_at', [$from, $to]);
+        // Compared in UTC: a date bound to a query loses its offset.
+        $base = Order::whereIn('branch_id', $branchIds)->whereBetween('placed_at', [$from->copy()->utc(), $to->copy()->utc()]);
 
         $delivered = (clone $base)->where('status', OrderStatus::Delivered);
         $deliveredCount = (clone $delivered)->count();
@@ -116,11 +129,11 @@ final class ReportController extends Controller
                 ])->all(),
 
             /*
-             * One row per day of the period, on Kinshasa's calendar, with the
+             * One row per day of the period, on the branch's calendar, with the
              * empty days filled in - a chart that skips a quiet Tuesday draws
              * a trend that never happened.
              */
-            'daily' => $this->daily(clone $base, $from, $to),
+            'daily' => $this->daily(clone $base, $from, $to, $tz),
 
             // Best sellers by quantity, delivered orders only.
             'top_items' => OrderItem::query()
@@ -152,16 +165,22 @@ final class ReportController extends Controller
         ]);
     }
 
+    /** The branch's clock, or its city's when the branch has none set. */
+    private function timezoneOf(?Branch $branch): string
+    {
+        $zone = (string) ($branch?->getAttribute('timezone') ?? '');
+
+        return $zone !== '' ? $zone : $this->cities->timezone($branch === null ? null : (int) $branch->getAttribute('city_id'));
+    }
+
     /**
      * @param  Builder<Order>  $query
      * @return list<array{date: string, orders: int, delivered: int, revenue_centimes: int}>
      */
-    private function daily(Builder $query, Carbon $from, Carbon $to): array
+    private function daily(Builder $query, Carbon $from, Carbon $to, string $tz): array
     {
-        $tz = 'Africa/Kinshasa';
-
         $rows = $query
-            ->selectRaw("to_char(placed_at at time zone '{$tz}', 'YYYY-MM-DD') as day")
+            ->selectRaw("to_char(placed_at at time zone ?, 'YYYY-MM-DD') as day", [$tz])
             ->selectRaw('count(*) as orders')
             ->selectRaw("count(*) filter (where status = 'delivered') as delivered")
             ->selectRaw("coalesce(sum(total_centimes) filter (where status = 'delivered' and coalesce(currency, 'CDF') = 'CDF'), 0) as revenue")

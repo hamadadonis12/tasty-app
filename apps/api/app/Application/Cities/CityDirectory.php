@@ -59,6 +59,48 @@ final class CityDirectory
         return (int) $this->default()->getKey();
     }
 
+    /**
+     * The active city a person typed ("Kinshasa", " lubumbashi "), matched
+     * on its name or its code, or null when it is not one TastyLife runs in.
+     */
+    public function named(?string $typed): ?City
+    {
+        $name = mb_strtolower(trim((string) $typed));
+
+        if ($name === '') {
+            return null;
+        }
+
+        return City::query()
+            ->where('active', true)
+            ->where(fn ($q) => $q->whereRaw('lower(name) = ?', [$name])->orWhere('code', Str::slug($name)))
+            ->orderBy('id')
+            ->first();
+    }
+
+    /** The city with this id, or the default city when there is none. */
+    public function find(?int $cityId): City
+    {
+        $city = $cityId === null ? null : City::find($cityId);
+
+        return $city instanceof City ? $city : $this->default();
+    }
+
+    /**
+     * The clock a city keeps: where its days start for reports, dashboards
+     * and earnings. The default city's when the city is not known.
+     */
+    public function timezone(?int $cityId): string
+    {
+        return (string) $this->find($cityId)->getAttribute('timezone');
+    }
+
+    /** The currency a city prices in, or the default city's. */
+    public function currency(?int $cityId): string
+    {
+        return (string) $this->find($cityId)->getAttribute('currency');
+    }
+
     /** The city whose coverage holds this H3 cell, or the default city. */
     public function forCell(string $cell): City
     {

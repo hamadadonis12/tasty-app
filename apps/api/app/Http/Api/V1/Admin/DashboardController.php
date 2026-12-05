@@ -49,11 +49,13 @@ final class DashboardController extends Controller
             ? City::where('public_id', (string) $request->query('city_id'))->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound))
             : null;
         $cityId = $city?->getKey();
-        $currency = (string) ($city?->getAttribute('currency') ?? app(CityDirectory::class)->default()->getAttribute('currency'));
+        $currency = app(CityDirectory::class)->currency($cityId);
+        // The city's clock, the default city's for all of them (audit G-117).
+        $tz = app(CityDirectory::class)->timezone($cityId);
         $orders = fn () => Order::query()->when($cityId !== null, fn ($q) => $q->whereHas('branch', fn ($b) => $b->where('city_id', $cityId)));
         $drivers = fn () => Driver::query()->when($cityId !== null, fn ($q) => $q->where('city_id', $cityId));
 
-        $today = now()->startOfDay();
+        $today = now($tz)->startOfDay()->utc();
         $liveStages = ['offerPending', 'assigned', 'toRestaurant', 'atRestaurant', 'pickedUp', 'toCustomer', 'arrived', 'handover'];
 
         $offersToday = DispatchOffer::where('offered_at', '>=', $today);
@@ -110,7 +112,7 @@ final class DashboardController extends Controller
                 'restaurants_ready_to_open' => Restaurant::query()->where('status', RestaurantStatus::Pending)
                     ->whereNotNull('setup_submitted_at')->count(),
                 'documents_expiring' => DriverDocument::query()->where('status', 'approved')->whereNotNull('expires_on')
-                    ->where('expires_on', '<=', now('Africa/Kinshasa')->addDays(14)->toDateString())->count(),
+                    ->where('expires_on', '<=', now($tz)->addDays(14)->toDateString())->count(),
             ],
 
             'restaurants' => [
@@ -135,9 +137,9 @@ final class DashboardController extends Controller
                 'entries_today' => $this->earningsToday($today, $cityId)->count(),
             ],
 
-            // The last 14 days across every restaurant, Kinshasa calendar,
-            // quiet days included.
-            'trend' => $this->trend($cityId, $currency),
+            // The last 14 days across every restaurant, on the city's
+            // calendar, quiet days included.
+            'trend' => $this->trend($cityId, $currency, $tz),
 
             // Who sold the most in the last 30 days.
             'top_restaurants' => Order::query()
@@ -175,15 +177,14 @@ final class DashboardController extends Controller
     /**
      * @return list<array{date: string, orders: int, delivered: int, revenue_centimes: int}>
      */
-    private function trend(?int $cityId, string $currency): array
+    private function trend(?int $cityId, string $currency, string $tz): array
     {
-        $tz = 'Africa/Kinshasa';
         $start = now($tz)->subDays(13)->startOfDay();
 
         $rows = Order::query()
-            ->where('placed_at', '>=', $start)
+            ->where('placed_at', '>=', $start->copy()->utc())
             ->when($cityId !== null, fn ($q) => $q->whereHas('branch', fn ($b) => $b->where('city_id', $cityId)))
-            ->selectRaw("to_char(placed_at at time zone '{$tz}', 'YYYY-MM-DD') as day")
+            ->selectRaw("to_char(placed_at at time zone ?, 'YYYY-MM-DD') as day", [$tz])
             ->selectRaw('count(*) as orders')
             ->selectRaw("count(*) filter (where status = 'delivered') as delivered")
             ->selectRaw("coalesce(sum(total_centimes) filter (where status = 'delivered' and currency = ?), 0) as revenue", [$currency])

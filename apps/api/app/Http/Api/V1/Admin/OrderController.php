@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Api\V1\Admin;
 
 use App\Application\Audit\AuditLogger;
+use App\Application\Cities\CityDirectory;
 use App\Application\Dispatch\DispatchService;
 use App\Domain\Accounts\Permission;
 use App\Domain\Customers\PhoneNumber;
@@ -93,12 +94,14 @@ final class OrderController extends Controller
             $query->where('status', $filters['status']);
         }
 
-        // Days in Kinshasa time, like every other "today" in TastyLife.
+        // Days on the default city's clock, like the dashboard's "today"
+        // across all cities (audit G-117).
+        $tz = app(CityDirectory::class)->timezone(null);
         if (isset($filters['from'])) {
-            $query->where('created_at', '>=', Carbon::parse($filters['from'], 'Africa/Kinshasa')->startOfDay()->utc());
+            $query->where('created_at', '>=', Carbon::parse($filters['from'], $tz)->startOfDay()->utc());
         }
         if (isset($filters['to'])) {
-            $query->where('created_at', '<', Carbon::parse($filters['to'], 'Africa/Kinshasa')->addDay()->startOfDay()->utc());
+            $query->where('created_at', '<', Carbon::parse($filters['to'], $tz)->addDay()->startOfDay()->utc());
         }
 
         $orders = $query->orderByDesc('id')->paginate(min((int) $request->integer('per_page', 25), 100));

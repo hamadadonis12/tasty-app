@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Driver;
 
+use App\Application\Cities\CityDirectory;
 use App\Application\Earnings\EarningsLedger;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
@@ -16,7 +17,10 @@ use Illuminate\Validation\Rule;
 
 final class DriverEarningsController extends Controller
 {
-    public function __construct(private readonly EarningsLedger $ledger) {}
+    public function __construct(
+        private readonly EarningsLedger $ledger,
+        private readonly CityDirectory $cities,
+    ) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -26,9 +30,9 @@ final class DriverEarningsController extends Controller
 
         $driver = $this->driver($request);
 
-        // Days, weeks and months start at midnight in Kinshasa, not UTC
-        // (audit DA-13): "today" used to begin at 1 a.m. local time.
-        $local = now((string) config('app.business_timezone', 'Africa/Kinshasa'));
+        // Days, weeks and months start at midnight in the driver's city, not
+        // UTC (audit DA-13, G-117): "today" used to begin at 1 a.m. local time.
+        $local = now($this->cities->timezone((int) $driver->getAttribute('city_id')));
         $since = (match ($validated['period'] ?? 'today') {
             'week' => $local->copy()->startOfWeek(),
             'month' => $local->copy()->startOfMonth(),

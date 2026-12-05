@@ -33,6 +33,11 @@ class Branch extends Model
                 if (! $branch->isDirty('currency') && $restaurant !== null) {
                     $branch->currency = (string) ($restaurant->getAttribute('currency') ?? 'CDF');
                 }
+                // And keeps its city's clock unless told otherwise; the
+                // column's own default is Kinshasa's.
+                if ($branch->getAttribute('timezone') === null) {
+                    $branch->setAttribute('timezone', app(CityDirectory::class)->timezone((int) $branch->city_id));
+                }
             }
 
             /*

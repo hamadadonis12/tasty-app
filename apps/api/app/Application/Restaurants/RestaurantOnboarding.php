@@ -6,6 +6,7 @@ namespace App\Application\Restaurants;
 
 use App\Application\Accounts\PasswordSetup;
 use App\Application\Audit\AuditLogger;
+use App\Application\Cities\CityDirectory;
 use App\Domain\Accounts\Role;
 use App\Domain\Restaurants\RestaurantStatus;
 use App\Domain\Shared\ErrorCode;
@@ -34,7 +35,10 @@ use Illuminate\Support\Str;
  */
 final class RestaurantOnboarding
 {
-    public function __construct(private readonly AuditLogger $audit) {}
+    public function __construct(
+        private readonly AuditLogger $audit,
+        private readonly CityDirectory $cities,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $details
@@ -88,13 +92,21 @@ final class RestaurantOnboarding
             ]);
         }
 
-        $owner = DB::transaction(function () use ($application, $actor, $note): User {
+        /*
+         * The city typed in the application, when it is one TastyLife runs
+         * in; otherwise the default city (audit G-117). The restaurant prices
+         * in its city's currency. An administrator can still move it.
+         */
+        $city = $this->cities->named($application->city) ?? $this->cities->default();
+
+        $owner = DB::transaction(function () use ($application, $actor, $note, $city): User {
             $restaurant = Restaurant::create([
                 'name' => $application->restaurant_name,
                 'slug' => $this->slugFor($application->restaurant_name),
                 'cuisine' => $application->cuisine,
                 'status' => RestaurantStatus::Pending,
-                'currency' => 'CDF',
+                'city_id' => $city->getKey(),
+                'currency' => (string) $city->getAttribute('currency'),
             ]);
 
             $owner = User::create([
@@ -121,6 +133,7 @@ final class RestaurantOnboarding
 
             $this->audit->record('restaurant.application.approved', $application, $actor, $note, after: [
                 'restaurant' => $restaurant->name,
+                'city' => (string) $city->getAttribute('code'),
                 'owner_email' => $owner->email,
             ]);
 
