@@ -7224,7 +7224,7 @@
                                                                 },
                                                                 "trend": {
                                                                     "type": "array",
-                                                                    "description": "The last 14 days across every restaurant, Kinshasa calendar,\nquiet days included.",
+                                                                    "description": "The last 14 days across every restaurant, on the city's\ncalendar, quiet days included.",
                                                                     "items": {
                                                                         "type": "object",
                                                                         "properties": {
@@ -7681,6 +7681,9 @@
                                                                 "payout_centimes": {
                                                                     "type": "integer"
                                                                 },
+                                                                "payout_currency": {
+                                                                    "type": "string"
+                                                                },
                                                                 "assigned_at": {
                                                                     "type": [
                                                                         "string",
@@ -7723,6 +7726,7 @@
                                                                 "pickup_eta_at",
                                                                 "dropoff_eta_at",
                                                                 "payout_centimes",
+                                                                "payout_currency",
                                                                 "assigned_at",
                                                                 "delivered_at",
                                                                 "cancellation_reason",
@@ -7944,6 +7948,9 @@
                                                                 "payout_centimes": {
                                                                     "type": "integer"
                                                                 },
+                                                                "payout_currency": {
+                                                                    "type": "string"
+                                                                },
                                                                 "assigned_at": {
                                                                     "type": [
                                                                         "string",
@@ -7986,6 +7993,7 @@
                                                                 "pickup_eta_at",
                                                                 "dropoff_eta_at",
                                                                 "payout_centimes",
+                                                                "payout_currency",
                                                                 "assigned_at",
                                                                 "delivered_at",
                                                                 "cancellation_reason",
@@ -8208,6 +8216,9 @@
                                                                 "payout_centimes": {
                                                                     "type": "integer"
                                                                 },
+                                                                "payout_currency": {
+                                                                    "type": "string"
+                                                                },
                                                                 "assigned_at": {
                                                                     "type": [
                                                                         "string",
@@ -8250,6 +8261,7 @@
                                                                 "pickup_eta_at",
                                                                 "dropoff_eta_at",
                                                                 "payout_centimes",
+                                                                "payout_currency",
                                                                 "assigned_at",
                                                                 "delivered_at",
                                                                 "cancellation_reason",
@@ -12108,6 +12120,10 @@
                                                                         "payout_centimes": {
                                                                             "type": "integer"
                                                                         },
+                                                                        "payout_currency": {
+                                                                            "type": "string",
+                                                                            "description": "What the payout is in: the order's currency (audit NF-050)."
+                                                                        },
                                                                         "pickup_eta_at": {
                                                                             "type": [
                                                                                 "string",
@@ -12325,6 +12341,7 @@
                                                                         "next_stage",
                                                                         "failure",
                                                                         "payout_centimes",
+                                                                        "payout_currency",
                                                                         "pickup_eta_at",
                                                                         "dropoff_eta_at",
                                                                         "pickup",
@@ -12668,6 +12685,10 @@
                                                                 "payout_centimes": {
                                                                     "type": "integer"
                                                                 },
+                                                                "payout_currency": {
+                                                                    "type": "string",
+                                                                    "description": "What the payout is in: the order's currency (audit NF-050)."
+                                                                },
                                                                 "pickup_eta_at": {
                                                                     "type": [
                                                                         "string",
@@ -12885,6 +12906,7 @@
                                                                 "next_stage",
                                                                 "failure",
                                                                 "payout_centimes",
+                                                                "payout_currency",
                                                                 "pickup_eta_at",
                                                                 "dropoff_eta_at",
                                                                 "pickup",
@@ -13136,6 +13158,10 @@
                                                                         "payout_centimes": {
                                                                             "type": "integer"
                                                                         },
+                                                                        "payout_currency": {
+                                                                            "type": "string",
+                                                                            "description": "What the payout is in: the order's currency (audit NF-050)."
+                                                                        },
                                                                         "pickup_eta_at": {
                                                                             "type": [
                                                                                 "string",
@@ -13353,6 +13379,7 @@
                                                                         "next_stage",
                                                                         "failure",
                                                                         "payout_centimes",
+                                                                        "payout_currency",
                                                                         "pickup_eta_at",
                                                                         "dropoff_eta_at",
                                                                         "pickup",
@@ -14144,6 +14171,15 @@
                                                                 "total_centimes": {
                                                                     "type": "integer"
                                                                 },
+                                                                "currency": {
+                                                                    "type": "string"
+                                                                },
+                                                                "total_by_currency": {
+                                                                    "type": "object",
+                                                                    "additionalProperties": {
+                                                                        "type": "string"
+                                                                    }
+                                                                },
                                                                 "delivery_count": {
                                                                     "type": "integer",
                                                                     "minimum": 0
@@ -14159,6 +14195,9 @@
                                                                             "amount_centimes": {
                                                                                 "type": "integer"
                                                                             },
+                                                                            "currency": {
+                                                                                "type": "string"
+                                                                            },
                                                                             "breakdown": {
                                                                                 "type": [
                                                                                     "array",
@@ -14173,6 +14212,7 @@
                                                                         "required": [
                                                                             "id",
                                                                             "amount_centimes",
+                                                                            "currency",
                                                                             "breakdown",
                                                                             "earned_at"
                                                                         ]
@@ -14183,6 +14223,8 @@
                                                                 "period",
                                                                 "since",
                                                                 "total_centimes",
+                                                                "currency",
+                                                                "total_by_currency",
                                                                 "delivery_count",
                                                                 "entries"
                                                             ]
@@ -14627,6 +14669,10 @@
                                                                     "payout_centimes": {
                                                                         "type": "integer"
                                                                     },
+                                                                    "payout_currency": {
+                                                                        "type": "string",
+                                                                        "description": "What the payout is in: the order's currency (audit NF-050)."
+                                                                    },
                                                                     "pickup": {
                                                                         "type": "object",
                                                                         "properties": {
@@ -14704,6 +14750,7 @@
                                                                     "expires_at",
                                                                     "seconds_remaining",
                                                                     "payout_centimes",
+                                                                    "payout_currency",
                                                                     "pickup",
                                                                     "dropoff",
                                                                     "order"
@@ -14920,6 +14967,10 @@
                                                                 },
                                                                 "payout_centimes": {
                                                                     "type": "integer"
+                                                                },
+                                                                "payout_currency": {
+                                                                    "type": "string",
+                                                                    "description": "What the payout is in: the order's currency (audit NF-050)."
                                                                 },
                                                                 "pickup_eta_at": {
                                                                     "type": [
@@ -15138,6 +15189,7 @@
                                                                 "next_stage",
                                                                 "failure",
                                                                 "payout_centimes",
+                                                                "payout_currency",
                                                                 "pickup_eta_at",
                                                                 "dropoff_eta_at",
                                                                 "pickup",
@@ -33911,7 +33963,12 @@
                                                                         "null"
                                                                     ]
                                                                 },
-                                                                "cancellation_reason": {},
+                                                                "cancellation_reason": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
                                                                 "cancellation_code": {},
                                                                 "cancellation_message": {
                                                                     "anyOf": [
@@ -37249,15 +37306,17 @@
                                                                     "type": "integer"
                                                                 },
                                                                 "currency": {
-                                                                    "type": "string",
-                                                                    "const": "CDF"
+                                                                    "type": "string"
                                                                 },
                                                                 "revenue_by_currency": {
                                                                     "type": "string"
                                                                 },
                                                                 "average_order_centimes": {
                                                                     "type": "integer",
-                                                                    "description": "Guarded, because an empty period is a real and common case and\nan average over zero orders is not a number. Francs only."
+                                                                    "description": "Guarded, because an empty period is a real and common case and\nan average over zero orders is not a number. In the headline\ncurrency; each currency's own average is listed apart."
+                                                                },
+                                                                "average_order_by_currency": {
+                                                                    "type": "string"
                                                                 },
                                                                 "by_branch": {
                                                                     "type": "array",
@@ -37275,19 +37334,23 @@
                                                                             },
                                                                             "revenue_centimes": {
                                                                                 "type": "integer"
+                                                                            },
+                                                                            "currency": {
+                                                                                "type": "string"
                                                                             }
                                                                         },
                                                                         "required": [
                                                                             "branch_id",
                                                                             "branch",
                                                                             "orders",
-                                                                            "revenue_centimes"
+                                                                            "revenue_centimes",
+                                                                            "currency"
                                                                         ]
                                                                     }
                                                                 },
                                                                 "daily": {
                                                                     "type": "array",
-                                                                    "description": "One row per day of the period, on Kinshasa's calendar, with the\nempty days filled in - a chart that skips a quiet Tuesday draws\na trend that never happened.",
+                                                                    "description": "One row per day of the period, on the branch's calendar, with the\nempty days filled in - a chart that skips a quiet Tuesday draws\na trend that never happened.",
                                                                     "items": {
                                                                         "type": "object",
                                                                         "properties": {
@@ -37314,7 +37377,7 @@
                                                                 },
                                                                 "top_items": {
                                                                     "type": "array",
-                                                                    "description": "Best sellers by quantity, delivered orders only.",
+                                                                    "description": "Best sellers by quantity, delivered orders only. Revenue in the\nheadline currency, which each row names.",
                                                                     "items": {
                                                                         "type": "object",
                                                                         "properties": {
@@ -37326,12 +37389,16 @@
                                                                             },
                                                                             "revenue_centimes": {
                                                                                 "type": "integer"
+                                                                            },
+                                                                            "currency": {
+                                                                                "type": "string"
                                                                             }
                                                                         },
                                                                         "required": [
                                                                             "name",
                                                                             "quantity",
-                                                                            "revenue_centimes"
+                                                                            "revenue_centimes",
+                                                                            "currency"
                                                                         ]
                                                                     }
                                                                 },
@@ -37383,6 +37450,7 @@
                                                                 "currency",
                                                                 "revenue_by_currency",
                                                                 "average_order_centimes",
+                                                                "average_order_by_currency",
                                                                 "by_branch",
                                                                 "daily",
                                                                 "top_items",

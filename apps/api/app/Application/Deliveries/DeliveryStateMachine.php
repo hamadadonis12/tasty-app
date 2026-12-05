@@ -322,6 +322,9 @@ final class DeliveryStateMachine
                 'dropoff_grid_distance' => $delivery->dropoff_grid_distance,
                 'dropoff_eta_at' => $delivery->dropoff_eta_at,
                 'payout_centimes' => $delivery->payout_centimes,
+                // The same amount in the same currency: a dollar payout must
+                // not become a franc one when the order changes hands.
+                'payout_currency' => $delivery->getAttribute('payout_currency') ?? 'CDF',
             ]);
             $this->domainEvents->deliveryCreated($replacement);
 

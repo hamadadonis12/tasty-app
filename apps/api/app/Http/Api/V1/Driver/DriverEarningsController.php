@@ -44,14 +44,24 @@ final class DriverEarningsController extends Controller
             ->orderByDesc('earned_at')
             ->get();
 
+        /*
+         * A driver is paid in each order's currency (audit NF-050). The
+         * headline total is in their city's currency; anything earned in
+         * another is listed apart and never added to it.
+         */
+        $currency = $this->cities->currency((int) $driver->getAttribute('city_id'));
+
         return ApiResponse::data([
             'period' => $validated['period'] ?? 'today',
             'since' => $since->toIso8601String(),
-            'total_centimes' => $this->ledger->totalForDriver($driver->id, $since),
+            'total_centimes' => $this->ledger->totalForDriver($driver->id, $since, $currency),
+            'currency' => $currency,
+            'total_by_currency' => $this->ledger->totalsByCurrency($driver->id, $since),
             'delivery_count' => $entries->count(),
             'entries' => $entries->map(fn (DriverEarning $e): array => [
                 'id' => $e->public_id,
                 'amount_centimes' => $e->amount_centimes,
+                'currency' => (string) $e->getAttribute('currency'),
                 'breakdown' => $e->breakdown,
                 'earned_at' => $e->earned_at->toIso8601String(),
             ])->all(),
@@ -83,6 +93,7 @@ final class DriverEarningsController extends Controller
             'reference' => $d->order->reference,
             'delivered_at' => $d->delivered_at?->toIso8601String(),
             'payout_centimes' => $d->earning?->amount_centimes,
+            'payout_currency' => $d->earning === null ? null : (string) $d->earning->getAttribute('currency'),
         ]));
 
         return ApiResponse::paginated($deliveries);

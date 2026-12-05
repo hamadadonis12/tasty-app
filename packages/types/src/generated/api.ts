@@ -6982,8 +6982,8 @@ export interface operations {
                                 entries_today: number;
                             };
                             /**
-                             * @description The last 14 days across every restaurant, Kinshasa calendar,
-                             *     quiet days included.
+                             * @description The last 14 days across every restaurant, on the city's
+                             *     calendar, quiet days included.
                              */
                             trend: {
                                 date: string;
@@ -7164,6 +7164,7 @@ export interface operations {
                             pickup_eta_at: string | null;
                             dropoff_eta_at: string | null;
                             payout_centimes: number;
+                            payout_currency: string;
                             assigned_at: string | null;
                             delivered_at: string | null;
                             cancellation_reason: string | null;
@@ -7256,6 +7257,7 @@ export interface operations {
                             pickup_eta_at: string | null;
                             dropoff_eta_at: string | null;
                             payout_centimes: number;
+                            payout_currency: string;
                             assigned_at: string | null;
                             delivered_at: string | null;
                             cancellation_reason: string | null;
@@ -7348,6 +7350,7 @@ export interface operations {
                             pickup_eta_at: string | null;
                             dropoff_eta_at: string | null;
                             payout_centimes: number;
+                            payout_currency: string;
                             assigned_at: string | null;
                             delivered_at: string | null;
                             cancellation_reason: string | null;
@@ -8883,6 +8886,8 @@ export interface operations {
                                     ];
                                 };
                                 payout_centimes: number;
+                                /** @description What the payout is in: the order's currency (audit NF-050). */
+                                payout_currency: string;
                                 pickup_eta_at: string | null;
                                 dropoff_eta_at: string | null;
                                 pickup: {
@@ -9053,6 +9058,8 @@ export interface operations {
                                 ];
                             };
                             payout_centimes: number;
+                            /** @description What the payout is in: the order's currency (audit NF-050). */
+                            payout_currency: string;
                             pickup_eta_at: string | null;
                             dropoff_eta_at: string | null;
                             pickup: {
@@ -9214,6 +9221,8 @@ export interface operations {
                                     ];
                                 };
                                 payout_centimes: number;
+                                /** @description What the payout is in: the order's currency (audit NF-050). */
+                                payout_currency: string;
                                 pickup_eta_at: string | null;
                                 dropoff_eta_at: string | null;
                                 pickup: {
@@ -9653,10 +9662,15 @@ export interface operations {
                             period: string | "today";
                             since: string;
                             total_centimes: number;
+                            currency: string;
+                            total_by_currency: {
+                                [key: string]: string;
+                            };
                             delivery_count: number;
                             entries: {
                                 id: string;
                                 amount_centimes: number;
+                                currency: string;
                                 breakdown: unknown[] | null;
                                 earned_at: string;
                             }[];
@@ -9880,6 +9894,8 @@ export interface operations {
                             expires_at: string;
                             seconds_remaining: number;
                             payout_centimes: number;
+                            /** @description What the payout is in: the order's currency (audit NF-050). */
+                            payout_currency: string;
                             pickup: {
                                 restaurant: string;
                                 branch: string;
@@ -9979,6 +9995,8 @@ export interface operations {
                                 ];
                             };
                             payout_centimes: number;
+                            /** @description What the payout is in: the order's currency (audit NF-050). */
+                            payout_currency: string;
                             pickup_eta_at: string | null;
                             dropoff_eta_at: string | null;
                             pickup: {
@@ -17775,7 +17793,7 @@ export interface operations {
                             cancelled_at: string | null;
                             cash_collected_centimes: unknown;
                             cash_collected_at: string | null;
-                            cancellation_reason: unknown;
+                            cancellation_reason: string | null;
                             cancellation_code: unknown;
                             cancellation_message: null | string | "TastyLife a annulé cette commande.";
                             items: {
@@ -19125,22 +19143,24 @@ export interface operations {
                             orders_delivered: number;
                             orders_cancelled: number;
                             revenue_centimes: number;
-                            /** @constant */
-                            currency: "CDF";
+                            currency: string;
                             revenue_by_currency: string;
                             /**
                              * @description Guarded, because an empty period is a real and common case and
-                             *     an average over zero orders is not a number. Francs only.
+                             *     an average over zero orders is not a number. In the headline
+                             *     currency; each currency's own average is listed apart.
                              */
                             average_order_centimes: number;
+                            average_order_by_currency: string;
                             by_branch: {
                                 branch_id: string;
                                 branch: string;
                                 orders: number;
                                 revenue_centimes: number;
+                                currency: string;
                             }[];
                             /**
-                             * @description One row per day of the period, on Kinshasa's calendar, with the
+                             * @description One row per day of the period, on the branch's calendar, with the
                              *     empty days filled in - a chart that skips a quiet Tuesday draws
                              *     a trend that never happened.
                              */
@@ -19150,11 +19170,15 @@ export interface operations {
                                 delivered: number;
                                 revenue_centimes: number;
                             }[];
-                            /** @description Best sellers by quantity, delivered orders only. */
+                            /**
+                             * @description Best sellers by quantity, delivered orders only. Revenue in the
+                             *     headline currency, which each row names.
+                             */
                             top_items: {
                                 name: string;
                                 quantity: number;
                                 revenue_centimes: number;
+                                currency: string;
                             }[];
                             cancellations: {
                                 code: string | null;

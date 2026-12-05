@@ -233,6 +233,7 @@ final class DeliveryController extends Controller
             'pickup_eta_at' => $delivery->pickup_eta_at?->toIso8601String(),
             'dropoff_eta_at' => $delivery->dropoff_eta_at?->toIso8601String(),
             'payout_centimes' => $delivery->payout_centimes,
+            'payout_currency' => (string) ($delivery->getAttribute('payout_currency') ?? 'CDF'),
             'assigned_at' => $delivery->assigned_at?->toIso8601String(),
             'delivered_at' => $delivery->delivered_at?->toIso8601String(),
             'cancellation_reason' => SystemText::render($delivery->cancellation_reason),

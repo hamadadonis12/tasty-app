@@ -77,18 +77,21 @@ final class ReportController extends Controller
         $deliveredCount = (clone $delivered)->count();
 
         /*
-         * Francs and dollars are never added together (audit NF-127): a
-         * branch taking both showed a meaningless total, labelled FC. The
-         * headline figures are in francs; every currency is listed apart.
+         * Francs and dollars are never added together (audit NF-127, NF-050).
+         * The headline figures are in the currency the branch sells in - the
+         * first branch's for the combined view, as for its clock - and every
+         * currency is listed apart, like the admin dashboard does. They used
+         * to be francs only, so a dollar restaurant's headline read zero.
          */
+        $currency = $this->currencyOf($branches->first());
         $byCurrency = (clone $delivered)
             ->selectRaw("coalesce(currency, 'CDF') as cur, count(*) as orders, coalesce(sum(total_centimes), 0) as revenue")
             ->groupBy('cur')
             ->toBase()
             ->get()
             ->keyBy('cur');
-        $revenue = (int) ($byCurrency->get('CDF')->revenue ?? 0);
-        $francOrders = (int) ($byCurrency->get('CDF')->orders ?? 0);
+        $revenue = (int) ($byCurrency->get($currency)->revenue ?? 0);
+        $headlineOrders = (int) ($byCurrency->get($currency)->orders ?? 0);
 
         return ApiResponse::data([
             'scope' => $branch,
@@ -100,24 +103,30 @@ final class ReportController extends Controller
             'orders_delivered' => $deliveredCount,
             'orders_cancelled' => (clone $base)->where('status', OrderStatus::Cancelled)->count(),
             'revenue_centimes' => $revenue,
-            'currency' => 'CDF',
+            'currency' => $currency,
             'revenue_by_currency' => $byCurrency
                 ->map(fn ($row): int => (int) $row->revenue)
                 ->sortKeys()
                 ->all(),
 
             // Guarded, because an empty period is a real and common case and
-            // an average over zero orders is not a number. Francs only.
-            'average_order_centimes' => $francOrders > 0 ? (int) round($revenue / $francOrders) : 0,
+            // an average over zero orders is not a number. In the headline
+            // currency; each currency's own average is listed apart.
+            'average_order_centimes' => $headlineOrders > 0 ? (int) round($revenue / $headlineOrders) : 0,
+            'average_order_by_currency' => $byCurrency
+                ->map(fn ($row): int => (int) $row->orders > 0 ? (int) round((int) $row->revenue / (int) $row->orders) : 0)
+                ->sortKeys()
+                ->all(),
 
             'by_branch' => (clone $base)
                 ->join('branches', 'orders.branch_id', '=', 'branches.id')
-                // Delivered francs only: cancelled orders and dollars used to be
-                // counted as revenue here.
+                // Delivered orders only, in the branch's own currency, which
+                // each row names: cancelled orders and other currencies used
+                // to be counted as revenue here.
                 // Grouped by the branch itself, not its name: two branches both
                 // called "Gombe" used to be added together (audit G-176).
-                ->selectRaw("branches.id, branches.public_id, branches.name, count(*) as orders, coalesce(sum(orders.total_centimes) filter (where orders.status = 'delivered' and coalesce(orders.currency, 'CDF') = 'CDF'), 0) as revenue")
-                ->groupBy('branches.id', 'branches.public_id', 'branches.name')
+                ->selectRaw("branches.id, branches.public_id, branches.name, branches.currency, count(*) as orders, coalesce(sum(orders.total_centimes) filter (where orders.status = 'delivered' and coalesce(orders.currency, 'CDF') = branches.currency), 0) as revenue")
+                ->groupBy('branches.id', 'branches.public_id', 'branches.name', 'branches.currency')
                 ->orderBy('branches.name')
                 ->orderBy('branches.id')
                 ->get()
@@ -126,6 +135,7 @@ final class ReportController extends Controller
                     'branch' => $row->name,
                     'orders' => (int) $row->orders,
                     'revenue_centimes' => (int) $row->revenue,
+                    'currency' => (string) $row->currency,
                 ])->all(),
 
             /*
@@ -133,15 +143,17 @@ final class ReportController extends Controller
              * empty days filled in - a chart that skips a quiet Tuesday draws
              * a trend that never happened.
              */
-            'daily' => $this->daily(clone $base, $from, $to, $tz),
+            'daily' => $this->daily(clone $base, $from, $to, $tz, $currency),
 
-            // Best sellers by quantity, delivered orders only.
+            // Best sellers by quantity, delivered orders only. Revenue in the
+            // headline currency, which each row names.
             'top_items' => OrderItem::query()
-                ->whereIn('order_id', (clone $delivered)->select('id'))
-                ->selectRaw('name, sum(quantity) as quantity, sum(line_total_centimes) as revenue')
-                ->groupBy('name')
+                ->join('orders', 'orders.id', '=', 'order_items.order_id')
+                ->whereIn('order_items.order_id', (clone $delivered)->select('id'))
+                ->selectRaw("order_items.name, sum(order_items.quantity) as quantity, coalesce(sum(order_items.line_total_centimes) filter (where coalesce(orders.currency, 'CDF') = ?), 0) as revenue", [$currency])
+                ->groupBy('order_items.name')
                 ->orderByDesc('quantity')
-                ->orderBy('name')
+                ->orderBy('order_items.name')
                 ->limit(5)
                 ->toBase()
                 ->get()
@@ -149,6 +161,7 @@ final class ReportController extends Controller
                     'name' => $row->name,
                     'quantity' => (int) $row->quantity,
                     'revenue_centimes' => (int) $row->revenue,
+                    'currency' => $currency,
                 ])->all(),
 
             'cancellations' => (clone $base)->where('status', OrderStatus::Cancelled)
@@ -165,6 +178,14 @@ final class ReportController extends Controller
         ]);
     }
 
+    /** The currency the branch sells in, or its city's. */
+    private function currencyOf(?Branch $branch): string
+    {
+        $currency = (string) ($branch?->getAttribute('currency') ?? '');
+
+        return $currency !== '' ? $currency : $this->cities->currency($branch === null ? null : (int) $branch->getAttribute('city_id'));
+    }
+
     /** The branch's clock, or its city's when the branch has none set. */
     private function timezoneOf(?Branch $branch): string
     {
@@ -177,13 +198,13 @@ final class ReportController extends Controller
      * @param  Builder<Order>  $query
      * @return list<array{date: string, orders: int, delivered: int, revenue_centimes: int}>
      */
-    private function daily(Builder $query, Carbon $from, Carbon $to, string $tz): array
+    private function daily(Builder $query, Carbon $from, Carbon $to, string $tz, string $currency): array
     {
         $rows = $query
             ->selectRaw("to_char(placed_at at time zone ?, 'YYYY-MM-DD') as day", [$tz])
             ->selectRaw('count(*) as orders')
             ->selectRaw("count(*) filter (where status = 'delivered') as delivered")
-            ->selectRaw("coalesce(sum(total_centimes) filter (where status = 'delivered' and coalesce(currency, 'CDF') = 'CDF'), 0) as revenue")
+            ->selectRaw("coalesce(sum(total_centimes) filter (where status = 'delivered' and coalesce(currency, 'CDF') = ?), 0) as revenue", [$currency])
             ->groupBy('day')
             ->get()
             ->keyBy('day');
