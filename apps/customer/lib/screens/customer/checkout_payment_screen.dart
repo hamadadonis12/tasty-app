@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import '../../features/auth/auth_gate.dart';
 import '../../domain/models/order_models.dart';
 import '../../features/checkout/checkout_controller.dart';
+import '../../features/checkout/order_payment.dart';
 import '../../features/session/customer_services.dart';
 import '../../features/tracking/live_tracking_screen.dart';
 import '../../state/cart_controller.dart';
@@ -20,9 +21,11 @@ import '../../l10n/tr.dart';
 /// `checkout_payment` — finalise the order.
 ///
 /// Delivery address card (with map preview + edit + instructions) →
-/// Delivery time (ASAP / Schedule) → Payment method (M-Pesa, Orange Money,
-/// Airtel Money) → itemised summary → sticky
-/// Confirm Order CTA with the total embedded.
+/// Delivery time (ASAP) → Payment method (the ways the API offers: cash and,
+/// when available, M-Pesa, Orange Money, Airtel Money) → points and a
+/// discount code → itemised summary → sticky Confirm Order CTA with the
+/// amount to pay. A mobile-money order is then paid from here before the
+/// restaurant sees it (tracker CA-14, RM-21).
 class CheckoutPaymentScreen extends StatefulWidget {
   const CheckoutPaymentScreen({super.key});
 
@@ -31,13 +34,21 @@ class CheckoutPaymentScreen extends StatefulWidget {
 }
 
 class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
-  int _payment = 0;
-
   /// Placement state. [_placing] is the duplicate-tap guard: placing an order
   /// is asynchronous, and without it a double tap placed two orders.
   bool _placing = false;
   String? _placeError;
   final _instructionsCtrl = TextEditingController();
+  final _discountCtrl = TextEditingController();
+
+  /// The number a mobile-money payment is asked from: the account's own,
+  /// unless the customer types another.
+  late final _phoneCtrl = TextEditingController(
+    text: CustomerServices.instance.session.profile?.phone ?? '',
+  );
+
+  /// Set once a mobile-money order is placed and waits for its payment.
+  OrderPayment? _orderPayment;
 
   /// Money on the server is integer centimes of CDF; shown as whole francs.
   static String _fc(int centimes) => formatFc(centimes ~/ 100);
@@ -65,6 +76,9 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
     // Ask the server for the real price straight away - cart pricing is open
     // to guests - so the totals shown are the totals charged.
     _refreshQuote();
+    // Which ways to pay exist, and whether payments are simulated, are the
+    // API's to say (tracker CA-14).
+    _checkout.loadPaymentOptions();
   }
 
   void _refreshQuote() {
@@ -72,20 +86,21 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
     _checkout.prepare();
   }
 
-  /// The networks the payments API accepts (`PaymentMethod`: mpesa,
-  /// orange_money, airtel_money). No card and no cash: the API takes neither.
-  /// No account number is shown - the customer's number is asked for when a
-  /// payment is actually started, and inventing a masked one here would
-  /// suggest an account that was never linked.
-  static const _methods = <_Method>[
-    _Method('M-Pesa', null, Icons.smartphone, Color(0xFF00A650)),
-    _Method('Orange Money', null, Icons.smartphone, Color(0xFFFF8800)),
-    _Method('Airtel Money', null, Icons.smartphone, Color(0xFFE0282E)),
-  ];
+  /// Each network's colour. No account number is shown - the customer's
+  /// number is asked for when a payment is actually started, and inventing a
+  /// masked one here would suggest an account that was never linked.
+  static const _brandColors = <String, Color>{
+    'mpesa': Color(0xFF00A650),
+    'orange_money': Color(0xFFFF8800),
+    'airtel_money': Color(0xFFE0282E),
+  };
 
   @override
   void dispose() {
     _instructionsCtrl.dispose();
+    _discountCtrl.dispose();
+    _phoneCtrl.dispose();
+    _orderPayment?.dispose();
     _checkout.dispose();
     super.dispose();
   }
@@ -218,6 +233,50 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
       }
     }
 
+    // Mobile money: the order waits for its payment, which is asked for
+    // right here (tracker RM-21). The bottom bar becomes the payment step.
+    final order = _checkout.order;
+    if (_checkout.needsPayment && order != null) {
+      final options = _checkout.paymentOptions;
+      setState(() {
+        _placing = false;
+        _orderPayment = OrderPayment(
+          session: CustomerServices.instance.session,
+          order: order,
+          methodLabel: _checkout.selectedPaymentMethod?.label ?? '',
+          simulated: options.simulated,
+          timeout: Duration(minutes: options.paymentTimeoutMinutes),
+        );
+      });
+      return;
+    }
+
+    await _openTracking();
+  }
+
+  /// Ask the customer's phone to pay, and go to tracking once it has.
+  Future<void> _pay() async {
+    final payment = _orderPayment;
+    if (payment == null) return;
+    HapticFeedback.mediumImpact();
+    final paid = await payment.pay(_phoneCtrl.text);
+    if (!mounted || !paid) return;
+    await _openTracking();
+  }
+
+  /// Cancel an order that was never paid, and leave checkout.
+  Future<void> _cancelUnpaid() async {
+    final cancelled = await _orderPayment?.cancel() ?? false;
+    if (!mounted || !cancelled) return;
+
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    Navigator.of(context).maybePop();
+    messenger?.showSnackBar(
+      SnackBar(content: Text(tr('Your order was cancelled. Nothing was charged.'))),
+    );
+  }
+
+  Future<void> _openTracking() async {
     // Straight to live tracking, replacing checkout: there is no separate
     // "Order Confirmed" page to step through, and Back cannot return to a
     // checkout that has already been placed.
@@ -335,18 +394,51 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
 
           _SectionHeader(icon: Icons.credit_card, label: tr('Payment Method')),
           const SizedBox(height: TastySpacing.stackSm),
-          for (final (i, m) in _methods.indexed)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: _PaymentTile(
-                method: m,
-                selected: _payment == i,
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  setState(() => _payment = i);
-                },
-              ),
+          // The ways the API offers (tracker CA-14): cash always, and each
+          // mobile-money network only when it can be taken.
+          ListenableBuilder(
+            listenable: _checkout,
+            builder: (context, _) {
+              final locked = _checkout.order != null || _placing;
+              return Column(
+                children: [
+                  for (final m in _checkout.paymentOptions.available)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: _PaymentTile(
+                        key: Key('pay-${m.id}'),
+                        label: m.label.isEmpty ? tr('Cash') : m.label,
+                        sub: m.prepaid
+                            ? tr('Pay now from your phone')
+                            : tr('Pay in cash when you get your order'),
+                        icon: m.prepaid ? Icons.smartphone : Icons.payments_outlined,
+                        brandColor: _brandColors[m.id],
+                        selected: _checkout.paymentMethod == m.id,
+                        onTap: locked
+                            ? null
+                            : () {
+                                HapticFeedback.selectionClick();
+                                _checkout.selectPaymentMethod(m.id);
+                              },
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: TastySpacing.sectionGap),
+
+          // Points and a discount code, priced by the API (tracker CA-14,
+          // audit G-127).
+          ListenableBuilder(
+            listenable: _checkout,
+            builder: (context, _) => _SavingsCard(
+              checkout: _checkout,
+              codeController: _discountCtrl,
+              locked: _checkout.order != null || _placing,
+              money: _fc,
             ),
+          ),
           const SizedBox(height: TastySpacing.sectionGap),
 
           // Order summary card
@@ -431,6 +523,18 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                                 : (quote.taxLabel ?? tr('Tax')),
                             value: _fc(quote.taxCentimes),
                           ),
+                        if (quote != null && quote.codeDiscountCentimes > 0)
+                          _SummaryRow(
+                            key: const Key('checkout-code-discount'),
+                            label: tr('Discount ({code})', {'code': quote.discount!.code}),
+                            value: '−${_fc(quote.codeDiscountCentimes)}',
+                          ),
+                        if (quote != null && quote.pointsDiscountCentimes > 0)
+                          _SummaryRow(
+                            key: const Key('checkout-points-discount'),
+                            label: tr('Points ({points})', {'points': quote.loyalty!.pointsApplied}),
+                            value: '−${_fc(quote.pointsDiscountCentimes)}',
+                          ),
                         const Divider(height: 16),
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.end,
@@ -439,7 +543,9 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                               child: Text(tr('Total'), style: text.titleLarge),
                             ),
                             Text(
-                              quote == null ? _pending : _fc(quote.totalCentimes),
+                              // What the customer pays, after a code and
+                              // points: the amount the order is placed at.
+                              quote == null ? _pending : _fc(quote.payableCentimes),
                               key: const Key('checkout-total'),
                               style: text.headlineSmall?.copyWith(
                                 color: scheme.primary,
@@ -463,17 +569,43 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
         top: false,
         child: Padding(
           padding: const EdgeInsets.all(TastySpacing.marginPage),
-          child: Column(
+          child: _orderPayment != null
+              ? ListenableBuilder(
+                  listenable: _orderPayment!,
+                  builder: (context, _) => _PayStep(
+                    payment: _orderPayment!,
+                    phoneController: _phoneCtrl,
+                    amount: _fc(_orderPayment!.order.totalCentimes),
+                    onPay: _pay,
+                    onCancel: _cancelUnpaid,
+                  ),
+                )
+              : ListenableBuilder(
+                  listenable: _checkout,
+                  builder: (context, _) => _confirmBar(context, scheme, text),
+                ),
+        ),
+      ),
+    );
+  }
+
+  Widget _confirmBar(BuildContext context, ColorScheme scheme, TextTheme text) {
+    return Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              DemoMode.banner(
-                context,
-                DemoMode.paymentNotice,
-                icon: Icons.credit_card_off,
-                key: const Key('demo-payment-notice'),
-              ),
-              const SizedBox(height: TastySpacing.stackSm),
+              // Only when the API says payments are simulated, and only for
+              // a way to pay that would charge (tracker CA-14). A build that
+              // takes real money never shows it.
+              if (_checkout.showsSimulatedPaymentNotice) ...[
+                DemoMode.banner(
+                  context,
+                  DemoMode.paymentNotice,
+                  icon: Icons.credit_card_off,
+                  key: const Key('demo-payment-notice'),
+                ),
+                const SizedBox(height: TastySpacing.stackSm),
+              ],
               if (_placeError != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: TastySpacing.stackSm),
@@ -522,7 +654,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                                 _quote == null
                                     ? tr('Confirm Order')
                                     : tr('Confirm Order  ·  {amount}', {
-                                        'amount': _fc(_quote!.totalCentimes),
+                                        'amount': _fc(_quote!.payableCentimes),
                                       }),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -536,6 +668,142 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                       ),
               ),
             ],
+          );
+  }
+}
+
+/// Points and a discount code, with what the API says each takes off.
+class _SavingsCard extends StatelessWidget {
+  const _SavingsCard({
+    required this.checkout,
+    required this.codeController,
+    required this.locked,
+    required this.money,
+  });
+
+  final CheckoutController checkout;
+  final TextEditingController codeController;
+  final bool locked;
+  final String Function(int centimes) money;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final loyalty = checkout.loyalty;
+    final discount = checkout.discount;
+    final balance = checkout.pointsBalance;
+    final busy = locked || checkout.isBusy;
+
+    // The card's colour is a Material, not a decoration, so the switch's
+    // ink shows on it.
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: TastyRadii.xxlRadius,
+        boxShadow: TastyShadows.ambient,
+      ),
+      child: Material(
+        color: scheme.surfaceContainerLowest,
+        borderRadius: TastyRadii.xxlRadius,
+        child: Padding(
+          padding: const EdgeInsets.all(TastySpacing.gutterCard),
+          child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Points: shown to a customer who has some to spend.
+          if (balance > 0) ...[
+            SwitchListTile(
+              key: const Key('checkout-use-points'),
+              contentPadding: EdgeInsets.zero,
+              value: checkout.usesPoints,
+              onChanged: busy ? null : (use) => checkout.setUsePoints(use),
+              title: Text(tr('Use my points'), style: text.titleSmall),
+              subtitle: Text(
+                checkout.usesPoints && loyalty?.valid == true && loyalty!.pointsApplied > 0
+                    ? tr('{points} points take {amount} off', {
+                        'points': loyalty.pointsApplied,
+                        'amount': money(loyalty.discountCentimes),
+                      })
+                    : tr('{points} points available, worth {amount}', {
+                        'points': balance,
+                        'amount': money(loyalty?.valueCentimes ?? balance * 100),
+                      }),
+                key: const Key('checkout-points-text'),
+                style: text.bodySmall,
+              ),
+            ),
+            if (checkout.usesPoints && loyalty != null && !loyalty.valid && (loyalty.message ?? '').isNotEmpty)
+              Text(
+                loyalty.message!,
+                key: const Key('checkout-points-message'),
+                style: text.bodySmall?.copyWith(color: scheme.error),
+              ),
+            const Divider(height: 16),
+          ],
+          // A discount code (audit G-127): the API accepts it or says why
+          // not, in the customer's language.
+          if (discount != null && discount.valid)
+            Row(
+              children: [
+                Icon(Icons.local_offer_outlined, color: scheme.primary, size: 18),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    tr('{code} applied: {amount} off', {
+                      'code': discount.code,
+                      'amount': money(discount.amountCentimes),
+                    }),
+                    key: const Key('checkout-discount-message'),
+                    style: text.bodyMedium,
+                  ),
+                ),
+                TextButton(
+                  key: const Key('checkout-discount-remove'),
+                  onPressed: busy
+                      ? null
+                      : () {
+                          codeController.clear();
+                          checkout.removeDiscountCode();
+                        },
+                  child: Text(tr('Remove')),
+                ),
+              ],
+            )
+          else ...[
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    key: const Key('checkout-discount-field'),
+                    controller: codeController,
+                    enabled: !locked,
+                    textCapitalization: TextCapitalization.characters,
+                    decoration: InputDecoration(
+                      hintText: tr('Discount code'),
+                      isDense: true,
+                    ),
+                    onSubmitted: busy ? null : checkout.applyDiscountCode,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                TextButton(
+                  key: const Key('checkout-discount-apply'),
+                  onPressed: busy ? null : () => checkout.applyDiscountCode(codeController.text),
+                  child: Text(tr('Apply')),
+                ),
+              ],
+            ),
+            if (discount != null && !discount.valid)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  discount.message ?? tr('This discount code cannot be used.'),
+                  key: const Key('checkout-discount-message'),
+                  style: text.bodySmall?.copyWith(color: scheme.error),
+                ),
+              ),
+          ],
+        ],
           ),
         ),
       ),
@@ -543,12 +811,115 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
   }
 }
 
-class _Method {
-  const _Method(this.label, this.sub, this.icon, this.brandColor);
-  final String label;
-  final String? sub;
-  final IconData icon;
-  final Color? brandColor;
+/// Paying a mobile-money order that is waiting for its payment.
+class _PayStep extends StatelessWidget {
+  const _PayStep({
+    required this.payment,
+    required this.phoneController,
+    required this.amount,
+    required this.onPay,
+    required this.onCancel,
+  });
+
+  final OrderPayment payment;
+  final TextEditingController phoneController;
+  final String amount;
+  final VoidCallback onPay;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final failure = payment.failure;
+    final waiting = payment.isPaying;
+    // Said only when the API says nothing is charged (tracker CA-14).
+    final simulated = payment.attempt?.simulated ?? payment.simulated;
+
+    return Column(
+      key: const Key('checkout-pay-step'),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (simulated) ...[
+          DemoMode.banner(
+            context,
+            DemoMode.paymentNotice,
+            icon: Icons.credit_card_off,
+            key: const Key('demo-payment-notice'),
+          ),
+          const SizedBox(height: TastySpacing.stackSm),
+        ],
+        Text(
+          tr('Pay {amount} with {method} to send your order to the restaurant.', {
+            'amount': amount,
+            'method': payment.methodLabel,
+          }),
+          style: text.titleSmall,
+        ),
+        const SizedBox(height: 4),
+        Text(
+          tr('Your order is kept for {minutes} minutes while you pay.', {
+            'minutes': payment.timeout.inMinutes,
+          }),
+          style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: TastySpacing.stackSm),
+        TextField(
+          key: const Key('checkout-pay-phone'),
+          controller: phoneController,
+          enabled: !waiting,
+          keyboardType: TextInputType.phone,
+          decoration: InputDecoration(
+            labelText: tr('Mobile-money number'),
+            isDense: true,
+          ),
+        ),
+        const SizedBox(height: TastySpacing.stackSm),
+        if (waiting)
+          Padding(
+            padding: const EdgeInsets.only(bottom: TastySpacing.stackSm),
+            child: Row(
+              key: const Key('checkout-payment-waiting'),
+              children: [
+                const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(tr('Approve the payment on your phone.'), style: text.bodySmall),
+                ),
+              ],
+            ),
+          )
+        else if (failure != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: TastySpacing.stackSm),
+            child: Text(
+              failure.message,
+              key: const Key('checkout-payment-error'),
+              style: text.bodySmall?.copyWith(color: scheme.error),
+            ),
+          ),
+        FilledButton(
+          key: const Key('checkout-pay'),
+          onPressed: waiting ? null : onPay,
+          style: FilledButton.styleFrom(
+            backgroundColor: scheme.primaryContainer,
+            foregroundColor: scheme.onPrimaryContainer,
+            padding: const EdgeInsets.symmetric(vertical: 16),
+          ),
+          child: Text(
+            failure == null ? tr('Pay {amount}', {'amount': amount}) : tr('Try again'),
+            style: text.titleSmall?.copyWith(color: scheme.onPrimaryContainer),
+          ),
+        ),
+        TextButton(
+          key: const Key('checkout-cancel-unpaid'),
+          onPressed: waiting ? null : onCancel,
+          child: Text(tr('Cancel order')),
+        ),
+      ],
+    );
+  }
 }
 
 class _SectionHeader extends StatelessWidget {
@@ -757,18 +1128,25 @@ class _TimeChoice extends StatelessWidget {
 
 class _PaymentTile extends StatelessWidget {
   const _PaymentTile({
-    required this.method,
+    super.key,
+    required this.label,
+    required this.icon,
     required this.selected,
     required this.onTap,
+    this.sub,
+    this.brandColor,
   });
-  final _Method method;
+  final String label;
+  final String? sub;
+  final IconData icon;
+  final Color? brandColor;
   final bool selected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final brand = method.brandColor ?? scheme.primary;
+    final brand = brandColor ?? scheme.primary;
     return Material(
       color: scheme.surfaceContainerLowest,
       borderRadius: TastyRadii.xlRadius,
@@ -791,16 +1169,16 @@ class _PaymentTile extends StatelessWidget {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(color: brand, shape: BoxShape.circle),
-                child: Icon(method.icon, color: Colors.white, size: 18),
+                child: Icon(icon, color: Colors.white, size: 18),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(method.label, style: text.titleSmall),
-                    if (method.sub != null)
-                      Text(method.sub!, style: text.labelMedium),
+                    Text(label, style: text.titleSmall),
+                    if (sub != null)
+                      Text(sub!, style: text.labelMedium),
                   ],
                 ),
               ),
@@ -868,7 +1246,7 @@ class _LineItem extends StatelessWidget {
 }
 
 class _SummaryRow extends StatelessWidget {
-  const _SummaryRow({required this.label, required this.value});
+  const _SummaryRow({super.key, required this.label, required this.value});
   final String label;
   final String value;
   @override
