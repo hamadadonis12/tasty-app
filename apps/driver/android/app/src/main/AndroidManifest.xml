@@ -15,6 +15,12 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <!-- A new delivery offer must not be missed (RM-47, OfferAlerts.kt): it
+         vibrates, and on a locked phone opens full screen and turns the
+         screen on. From Android 14 full screen also needs the driver's
+         permission, which the dashboard asks for. -->
+    <uses-permission android:name="android.permission.VIBRATE"/>
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
 
     <application
         android:label="TastyLife Driver"
@@ -49,6 +55,28 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- Delivery offers arrive as data and are shown by OfferAlerts.kt;
+             declared like Firebase's own receivers, so it hears them with the
+             app closed too. -->
+        <receiver
+            android:name=".OfferPushReceiver"
+            android:exported="true"
+            android:permission="com.google.android.c2dm.permission.SEND">
+            <intent-filter>
+                <action android:name="com.google.android.c2dm.intent.RECEIVE"/>
+            </intent-filter>
+        </receiver>
+        <!-- Every other notification Firebase displays goes on the "Delivery
+             updates" channel, with an icon Android can draw in the status bar. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="driver_updates" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_notification" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/notification_accent" />
         <!-- New Huawei Push Kit tokens (HuaweiPush.kt). -->
         <service
             android:name=".TastyHmsService"

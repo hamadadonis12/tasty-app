@@ -838,5 +838,17 @@
   "documentsExpiringBanner": "A document expires soon. Send the renewed one in time to keep receiving orders.",
   "@documentsExpiringBanner": {
     "description": "A document expires soon. Send the renewed one in time to keep receiving orders."
+  },
+  "offerAlertsOff": "Notifications are off for this app, so new offers cannot ring while it is closed. Turn them on to keep receiving orders.",
+  "@offerAlertsOff": {
+    "description": "Notifications are off for this app, so new offers cannot ring while it is closed. Turn them on to keep receiving orders."
+  },
+  "offerAlertsNotFullScreen": "Let new offers light up your screen: allow full-screen notifications, so an offer shows even when your phone is locked.",
+  "@offerAlertsNotFullScreen": {
+    "description": "Let new offers light up your screen: allow full-screen notifications, so an offer shows even when your phone is locked."
+  },
+  "offerAlertsAllow": "Allow full screen",
+  "@offerAlertsAllow": {
+    "description": "Allow full screen"
   }
 }

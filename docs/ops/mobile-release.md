@@ -94,6 +94,18 @@ CI does the same from the `ANDROID_KEYSTORE_*` secrets above.
 | Forced update | Yes: at launch the app asks `/app/version`; below `CUSTOMER_APP_MINIMUM_VERSION` it shows only "Please update" | Yes, the same with `DRIVER_APP_MINIMUM_VERSION` |
 | Crash reports | Yes, with a DSN (below) | Yes, with a DSN |
 
+### Delivery offers on a locked phone (RM-47)
+
+The Driver app shows a new offer itself on Android: a "Delivery offers"
+notification channel at high importance, a sound that repeats until the
+driver looks, a long vibration, and full screen over the lock screen. The
+app declares `USE_FULL_SCREEN_INTENT`. Google Play asks about it in the
+Play Console (App content > Full-screen intent): answer that it is used for
+time-critical delivery requests. On Android 14 and later Play does not grant
+it by default to apps that are not calling or alarm apps; the dashboard then
+shows a card that opens the setting for the driver, and until it is allowed
+an offer is an ordinary heads-up notification with the same sound.
+
 The minimum versions are now passed to the API by `deploy/compose.yml`
 (they were in the API's configuration but never reached the containers).
 Raise a minimum only once the new version is live in **both** stores.
@@ -120,6 +132,13 @@ Both apps need **iOS 15 or later**: Firebase's Swift packages
 "requires minimum platform version 15.0". Set `IPHONEOS_DEPLOYMENT_TARGET =
 15.0` in each `Runner.xcodeproj` (and `platform :ios, '15.0'` in the
 Customer app's Podfile) before committing the projects.
+
+For the Driver app, also add in Xcode: Signing & Capabilities > + Push
+Notifications, + Background Modes > Remote notifications, and + **Time
+Sensitive Notifications** (entitlement
+`com.apple.developer.usernotifications.time-sensitive`). Delivery offers are
+sent as time-sensitive alerts so they come through a Focus mode; without the
+capability iOS delivers them as ordinary alerts.
 
 The workflow's `ios` job checks both and says which is missing. With both
 in place it moves to a `macos-latest` runner: install the certificate into

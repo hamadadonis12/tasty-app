@@ -98,8 +98,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get locationPermissionNeeded => 'Location permission needed';
 
   @override
-  String get locationPermissionNeededDetail =>
-      'TastyLife needs your location to offer you nearby orders.';
+  String get locationPermissionNeededDetail => 'TastyLife needs your location to offer you nearby orders.';
 
   @override
   String get locationBlocked => 'Location permission blocked';
@@ -117,22 +116,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get locationSearching => 'Looking for your location';
 
   @override
-  String get locationSearchingDetail =>
-      'We could not get a position. Move somewhere with a clearer view of the sky.';
+  String get locationSearchingDetail => 'We could not get a position. Move somewhere with a clearer view of the sky.';
 
   @override
   String get locationStale => 'Location is out of date';
 
   @override
-  String get locationStaleDetail =>
-      'Your last position is too old to receive orders. Refresh to send a new one.';
+  String get locationStaleDetail => 'Your last position is too old to receive orders. Refresh to send a new one.';
 
   @override
   String get locationFresh => 'Location is up to date';
 
   @override
-  String get simulatedLocation =>
-      'Development build: using a fixed Kinshasa location, not this device.';
+  String get simulatedLocation => 'Development build: using a fixed Kinshasa location, not this device.';
 
   @override
   String get refreshLocation => 'Refresh location';
@@ -234,8 +230,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get customerCode => 'Customer code';
 
   @override
-  String get customerCodeIntro =>
-      'Ask the customer to read out the code from their app, then enter it here.';
+  String get customerCodeIntro => 'Ask the customer to read out the code from their app, then enter it here.';
 
   @override
   String attemptsLeft(int count) {
@@ -259,12 +254,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String zones(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count zones',
-      one: '1 zone',
-    );
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count zones', one: '1 zone');
     return '$_temp0';
   }
 
@@ -350,7 +340,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get updateRequiredTitle => 'Please update the app';
 
   @override
-  String get updateRequiredBody => 'This version of TastyLife Driver is no longer supported. Install the latest version from the store to keep working.';
+  String get updateRequiredBody =>
+      'This version of TastyLife Driver is no longer supported. Install the latest version from the store to keep working.';
 
   @override
   String get callRestaurant => 'Call the restaurant';
@@ -514,7 +505,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get forgotPasswordIntro => 'Enter the phone number you sign in with. We will text you a code.';
 
   @override
-  String get forgotPasswordCodeSent => 'If this number belongs to a driver, a code is on its way. Enter it and choose a new password.';
+  String get forgotPasswordCodeSent =>
+      'If this number belongs to a driver, a code is on its way. Enter it and choose a new password.';
 
   @override
   String get smsCode => 'Code from the SMS';
@@ -555,7 +547,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pendingTitle => 'Waiting for signal';
 
   @override
-  String get pendingExplain => 'Saved on this phone. Sent automatically, in this order, as soon as there is signal. The delivery is not updated until then.';
+  String get pendingExplain =>
+      'Saved on this phone. Sent automatically, in this order, as soon as there is signal. The delivery is not updated until then.';
 
   @override
   String get pendingSending => 'Sending…';
@@ -573,7 +566,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pendingStage => 'Next step';
 
   @override
-  String get handoverCodeSaved => 'No signal. The code is saved and will be sent as soon as there is signal. The delivery is not confirmed yet.';
+  String get handoverCodeSaved =>
+      'No signal. The code is saved and will be sent as soon as there is signal. The delivery is not confirmed yet.';
 
   @override
   String get cannotDeliver => 'I can\'t hand this order over';
@@ -631,5 +625,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get documentsExpiredBanner => 'A required document has expired. Send the renewed one to go online again.';
 
   @override
-  String get documentsExpiringBanner => 'A document expires soon. Send the renewed one in time to keep receiving orders.';
+  String get documentsExpiringBanner =>
+      'A document expires soon. Send the renewed one in time to keep receiving orders.';
+
+  @override
+  String get offerAlertsOff =>
+      'Notifications are off for this app, so new offers cannot ring while it is closed. Turn them on to keep receiving orders.';
+
+  @override
+  String get offerAlertsNotFullScreen =>
+      'Let new offers light up your screen: allow full-screen notifications, so an offer shows even when your phone is locked.';
+
+  @override
+  String get offerAlertsAllow => 'Allow full screen';
 }
