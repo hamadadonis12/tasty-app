@@ -426,6 +426,11 @@ export type AdminOrderDetail = {
   customer: { name: string; phone: string | null } | null;
   delivery_area: string;
   payment_state: string;
+  /** cash, mpesa, orange_money or airtel_money, chosen at checkout (tracker CA-14). */
+  payment_method: string;
+  /** A mobile-money order waits for its payment until then (tracker RM-21). */
+  payment_due_at: string | null;
+  paid_at: string | null;
   currency: string;
   subtotal_centimes: number;
   delivery_fee_centimes: number;
