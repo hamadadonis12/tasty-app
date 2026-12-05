@@ -14,6 +14,7 @@ use App\Models\Delivery;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\User;
+use App\Support\SystemText;
 
 /**
  * An order as the restaurant sees it.
@@ -101,7 +102,8 @@ final class OwnerOrderResource
             'adjustable' => in_array($order->status, OrderAdjustments::ADJUSTABLE, true),
             'item_lines' => self::itemLines($order),
 
-            'cancellation_reason' => $order->cancellation_reason,
+            // A stored code is worded here; a typed note is shown as typed.
+            'cancellation_reason' => SystemText::render($order->cancellation_reason),
             'cancellation_code' => $order->cancellation_code,
             // In the reader's language (audit NF-130).
             'cancellation_message' => $order->cancellation_code === null

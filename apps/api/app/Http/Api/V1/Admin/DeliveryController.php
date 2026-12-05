@@ -235,7 +235,7 @@ final class DeliveryController extends Controller
             'payout_centimes' => $delivery->payout_centimes,
             'assigned_at' => $delivery->assigned_at?->toIso8601String(),
             'delivered_at' => $delivery->delivered_at?->toIso8601String(),
-            'cancellation_reason' => $delivery->cancellation_reason,
+            'cancellation_reason' => SystemText::render($delivery->cancellation_reason),
             'help_requested_at' => $delivery->getAttribute('help_requested_at')?->toIso8601String(),
             'help_reason' => $delivery->getAttribute('help_reason'),
             'updated_at' => $delivery->updated_at->toIso8601String(),
