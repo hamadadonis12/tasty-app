@@ -108,6 +108,16 @@ tl_compose_init() {
         TL_COMPOSE+=(-f "$TL_ROOT/deploy/compose.staging.yml")
     fi
 
+    # Compose files that belong to one server only, named in its settings
+    # and kept beside the others in deploy/: COMPOSE_EXTRA_FILES, separated
+    # by spaces. Staging on the production machine uses this for its own
+    # Caddy port (docs/ops/staging.md).
+    local extra
+    for extra in $(tl_setting COMPOSE_EXTRA_FILES); do
+        [ -f "$TL_ROOT/deploy/$extra" ] || tl_die "COMPOSE_EXTRA_FILES names deploy/$extra, which does not exist."
+        TL_COMPOSE+=(-f "$TL_ROOT/deploy/$extra")
+    done
+
     TL_COMPOSE+=(--env-file "$TL_ENV_FILE")
 
     # Optional parts, e.g. COMPOSE_PROFILES=monitoring in the settings.

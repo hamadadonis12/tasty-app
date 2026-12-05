@@ -9,6 +9,11 @@
 # the token for this release only, moves the server's checkout to that commit,
 # runs the staging release with the images CI published for it, and logs out.
 # Anything else sent by the key is refused.
+#
+# With no IMAGE_PREFIX in deploy/.env.staging the images are built here
+# instead (the workflow then publishes none: the repository variable
+# STAGING_BUILDS_ON_SERVER=true). The token then serves only to fetch the
+# commit, when the checkout's remote is GitHub over https.
 set -euo pipefail
 
 request="${SSH_ORIGINAL_COMMAND:-${1:-}}"
@@ -27,18 +32,33 @@ export TASTYLIFE_ENV=staging
 source "$root/deploy/lib.sh"
 registry="$(tl_setting IMAGE_PREFIX)"
 registry="${registry%%/*}"
-[ -n "$registry" ] || tl_die "IMAGE_PREFIX is not set in deploy/.env.staging; staging deploys pull CI's images."
 
 # The token lives only for this run (GitHub's job token expires with the job).
 token="$(head -c 4096 || true)"
-if [ -n "$token" ]; then
+if [ -n "$token" ] && [ -n "$registry" ]; then
     printf '%s' "$token" | docker login "$registry" -u ci --password-stdin >/dev/null
     trap 'docker logout "$registry" >/dev/null 2>&1 || true; tl_cleanup' EXIT
 fi
 
+if [ -z "$registry" ]; then
+    # Built here, one image at a time: this server may be running
+    # production beside staging (docs/ops/staging.md).
+    export COMPOSE_PARALLEL_LIMIT="${COMPOSE_PARALLEL_LIMIT:-1}"
+fi
+
 # The deploy scripts and compose files of that commit. The checkout's remote
-# is read-only (a deploy key; docs/ops/staging.md).
-git fetch --quiet origin "$sha"
+# is read-only (a deploy key; docs/ops/staging.md), or GitHub over https read
+# with the job's token, passed in the environment rather than on a command
+# line other processes could see.
+if ! git cat-file -e "$sha^{commit}" 2>/dev/null; then
+    if [ -n "$token" ] && [[ "$(git remote get-url origin)" == https://* ]]; then
+        GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraHeader \
+            GIT_CONFIG_VALUE_0="Authorization: Basic $(printf 'x-access-token:%s' "$token" | base64 -w0)" \
+            git fetch --quiet origin "$sha"
+    else
+        git fetch --quiet origin "$sha"
+    fi
+fi
 git -c advice.detachedHead=false checkout --quiet --force "$sha"
 
 "$root/deploy/release.sh" "$tag"
