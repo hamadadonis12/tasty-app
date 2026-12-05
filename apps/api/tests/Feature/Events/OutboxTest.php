@@ -412,6 +412,36 @@ final class OutboxTest extends TestCase
     }
 
     #[Test]
+    public function a_dead_event_fails_the_status_but_not_the_relays_liveness_check(): void
+    {
+        $this->pending('order-a', extra: ['status' => OutboxMessage::DEAD]);
+
+        // A person must look at it...
+        $this->artisan('outbox:status')->assertFailed();
+        // ...but restarting the relay would not help, so its liveness probe
+        // (deploy/helm) judges only what is waiting.
+        $this->artisan('outbox:status', ['--ignore-dead' => true])->assertSuccessful();
+
+        $this->pending('order-b', extra: ['created_at' => now()->subMinutes(30)]);
+        $this->artisan('outbox:status', ['--ignore-dead' => true, '--max-age' => 300])->assertFailed();
+    }
+
+    #[Test]
+    public function the_metrics_endpoint_reports_the_outbox_backlog(): void
+    {
+        config(['monitoring.metrics_token' => 'scrape-secret']);
+        $this->pending('order-a', extra: ['created_at' => now()->subMinutes(2)]);
+        $this->pending('order-b');
+        $this->pending('order-c', extra: ['status' => OutboxMessage::DEAD]);
+
+        $body = (string) $this->withToken('scrape-secret')->get('/api/v1/system/metrics')->assertOk()->getContent();
+
+        $this->assertStringContainsString("tastylife_outbox_pending 2\n", $body);
+        $this->assertStringContainsString("tastylife_outbox_oldest_pending_seconds 120\n", $body);
+        $this->assertStringContainsString("tastylife_outbox_dead 1\n", $body);
+    }
+
+    #[Test]
     public function the_relay_command_publishes_a_round_and_is_a_no_op_without_kafka(): void
     {
         $this->pending('order-a');

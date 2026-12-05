@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Monitoring;
 
+use App\Application\Events\OutboxRelay;
 use App\Domain\Orders\OrderStatus;
 use App\Models\Order;
 use Illuminate\Support\Facades\DB;
@@ -23,7 +24,7 @@ final class HealthSignals
     ) {}
 
     /**
-     * @return array{window_minutes: int, requests: int, server_errors: int, slow: int, error_rate: float, slow_rate: float, stranded_orders: int, failed_jobs: int, queued_jobs: int, queues: array<string, array{waiting: int|null, delayed: int|null, running: int|null, oldest_wait_seconds: int|null}>, redis_memory: array{used_bytes: int, max_bytes: int}|null}
+     * @return array{window_minutes: int, requests: int, server_errors: int, slow: int, error_rate: float, slow_rate: float, stranded_orders: int, failed_jobs: int, queued_jobs: int, queues: array<string, array{waiting: int|null, delayed: int|null, running: int|null, oldest_wait_seconds: int|null}>, redis_memory: array{used_bytes: int, max_bytes: int}|null, outbox: array{pending: int, oldest_pending_seconds: int, dead: int}}
      */
     public function read(): array
     {
@@ -43,6 +44,9 @@ final class HealthSignals
             'queued_jobs' => array_sum(array_map(fn (array $q): int => (int) $q['waiting'], $queues)),
             'queues' => $queues,
             'redis_memory' => $this->redisMemory(),
+            // Domain events waiting for the relay, and those set aside as
+            // dead (audit G-87): the relay's own health, seen from outside.
+            'outbox' => OutboxRelay::backlog(),
         ];
     }
 
