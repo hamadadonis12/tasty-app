@@ -290,6 +290,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::get('me', [CustomerAuthController::class, 'me'])->name('me');
         Route::patch('me', [CustomerAuthController::class, 'update'])->name('me.update');
         Route::post('logout', [CustomerAuthController::class, 'logout'])->name('logout');
+        // Stay signed in: a new token before the thirty days run out.
+        Route::post('auth/refresh', [CustomerAuthController::class, 'refresh'])
+            ->middleware('throttle:account-actions')->name('auth.refresh');
         Route::post('account/deletion-code', [CustomerAuthController::class, 'deletionCode'])
             ->middleware('throttle:account-actions')->name('account.deletion-code');
         Route::delete('account', [CustomerAuthController::class, 'destroy'])

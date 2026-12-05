@@ -1,6 +1,7 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
+import '../../widgets/basket_guard.dart';
 import '../../widgets/dish_details.dart';
 import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
@@ -62,33 +63,7 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
   Future<bool> _bindCartToRestaurant() async {
     final r = widget.restaurant;
     if (r == null) return true;
-
-    final cart = CartController.instance;
-    if (cart.setRestaurant(id: r.id, name: r.name, branchId: r.branchId, assetKey: r.assetKey)) {
-      return true;
-    }
-
-    final replace = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(tr('Start a new basket?')),
-        content: Text(tr('Your basket has items from {restaurant}. One order comes from one restaurant.', {
-          'restaurant': cart.restaurantName ?? tr('another restaurant'),
-        })),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Keep my basket'))),
-          FilledButton(
-            key: const Key('replace-basket'),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(tr('Start new basket')),
-          ),
-        ],
-      ),
-    );
-    if (replace != true) return false;
-
-    cart.clear();
-    return cart.setRestaurant(id: r.id, name: r.name, branchId: r.branchId, assetKey: r.assetKey);
+    return bindBasketTo(context, r);
   }
 
   @override

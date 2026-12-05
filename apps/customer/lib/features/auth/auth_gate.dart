@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../../api/api_error.dart';
 import '../../domain/repositories/customer_repositories.dart';
+import '../../screens/customer/privacy_policy_screen.dart';
 import '../session/customer_services.dart';
 import '../session/customer_session.dart';
 import 'phone_number.dart';
@@ -160,9 +161,19 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
   }
 
   void _fail(ApiFailure failure, {String? field}) {
-    setState(
-      () => _error = failure.firstErrorFor(field ?? '') ?? failure.firstFieldError ?? failure.message,
-    );
+    var message = failure.firstErrorFor(field ?? '') ?? failure.firstFieldError ?? failure.message;
+
+    // The server's own words, and how long to wait when it said (RM-41):
+    // "please wait" alone left people tapping again straight away.
+    final wait = failure.code == ApiErrorCode.rateLimited ? failure.retryAfterSeconds : null;
+    if (wait != null && wait > 0) {
+      final when = wait < 60
+          ? tr('You can try again in {seconds} s.', {'seconds': wait})
+          : tr('You can try again in {minutes} min.', {'minutes': (wait / 60).ceil()});
+      message = '$message $when';
+    }
+
+    setState(() => _error = message);
   }
 
   // --- Steps ------------------------------------------------------------------
@@ -477,6 +488,17 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
               controlAffinity: ListTileControlAffinity.leading,
               contentPadding: EdgeInsets.zero,
               title: Text(tr('I accept the terms of use and the privacy policy')),
+            ),
+            // Readable before agreeing, without losing what was typed (RM-42).
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                key: const Key('auth-read-privacy'),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const PrivacyPolicyScreen()),
+                ),
+                child: Text(tr('Read the privacy policy')),
+              ),
             ),
             const SizedBox(height: TastySpacing.stackSm),
             _primary(tr('Send code'), _requestSignUpCode),

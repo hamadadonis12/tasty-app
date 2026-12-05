@@ -124,8 +124,13 @@ void main() {
   });
 
   test('the real tracking screen is what production navigates to', () {
+    // A tapped notification goes through OrderLink, which Home answers with
+    // the tracker (RM-42); main.dart no longer opens a screen itself.
+    final main = File('lib/main.dart').readAsStringSync();
+    expect(main, contains('OrderLink.instance.open'));
+    expect(main, isNot(contains('LiveOrderTrackingScreen')));
+
     for (final path in [
-      'lib/main.dart',
       'lib/screens/customer/home_shell.dart',
       'lib/screens/customer/checkout_payment_screen.dart',
     ]) {

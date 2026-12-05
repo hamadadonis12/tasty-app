@@ -6,6 +6,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
 
 import '../../api/app_version.dart';
 import '../../domain/models/notification_models.dart';
+import '../../features/account/delete_account_flow.dart';
 import '../../features/session/customer_services.dart';
 import '../../state/app_state.dart';
 import 'appearance_settings_screen.dart';
@@ -13,6 +14,7 @@ import 'edit_profile_screen.dart';
 import 'language_settings_screen.dart';
 import 'legal_screen.dart';
 import 'notifications_screen.dart';
+import 'privacy_policy_screen.dart';
 import '../../l10n/tr.dart';
 
 /// `settings` — real settings hub reachable from the account app-bar gear.
@@ -90,6 +92,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   value: s.name,
                   onTap: () => _push(const EditProfileScreen()),
                 ),
+                // Also in Account; the stores expect it where settings are
+                // (RM-42). Only a signed-in customer has an account to delete.
+                if (CustomerServices.instance.session.isAuthenticated)
+                  _NavTile(
+                    key: const Key('settings-delete-account'),
+                    icon: Icons.delete_outline,
+                    title: tr('Delete my account'),
+                    onTap: () => confirmDeleteAccount(context),
+                  ),
               ]),
               _SectionLabel(tr('PREFERENCES')),
               _Card([
@@ -136,6 +147,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   icon: Icons.gavel,
                   title: tr('Legal & terms'),
                   onTap: () => _push(const LegalScreen()),
+                ),
+                _NavTile(
+                  key: const Key('settings-privacy-policy'),
+                  icon: Icons.privacy_tip_outlined,
+                  title: tr('Privacy policy'),
+                  onTap: () => _push(const PrivacyPolicyScreen()),
                 ),
                 _NavTile(
                   icon: Icons.info_outline,
@@ -198,13 +215,20 @@ class _Card extends StatelessWidget {
         borderRadius: TastyRadii.xlRadius,
         boxShadow: TastyShadows.ambient,
       ),
-      child: Column(children: children),
+      clipBehavior: Clip.antiAlias,
+      // The switches' ink needs a Material above the card's colour; without
+      // it a signed-in customer's notification toggles failed to build.
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(children: children),
+      ),
     );
   }
 }
 
 class _NavTile extends StatelessWidget {
   const _NavTile({
+    super.key,
     required this.icon,
     required this.title,
     this.value,

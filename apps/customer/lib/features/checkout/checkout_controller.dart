@@ -451,6 +451,18 @@ class CheckoutController extends ChangeNotifier {
     final lines = <CartLineRequest>[];
 
     for (final line in _cart.items) {
+      // A meal deal goes as one combo line at its bundle price (audit G-125),
+      // if the branch still sells it; the server checks the dishes in it.
+      final comboId = line.comboId;
+      if (line.isCombo && comboId != null) {
+        if (menu.comboById(comboId) == null) {
+          _unresolved = line.name;
+          return null;
+        }
+        lines.add(CartLineRequest.combo(comboId: comboId, quantity: line.quantity));
+        continue;
+      }
+
       final itemId = line.menuItemId;
 
       if (itemId == null || itemId.isEmpty) {
@@ -522,7 +534,7 @@ class CheckoutController extends ChangeNotifier {
   /// different street is not the order the first key stood for.
   String _fingerprint(String branchId, List<CartLineRequest> lines, DeliveryPoint point) {
     final parts = lines
-        .map((l) => '${l.itemId}x${l.quantity}:${(l.modifierIds.toList()..sort()).join('+')}')
+        .map((l) => '${l.identity}x${l.quantity}:${(l.modifierIds.toList()..sort()).join('+')}')
         .toList()
       ..sort();
 

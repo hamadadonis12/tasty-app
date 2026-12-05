@@ -141,6 +141,12 @@ class ApiFailure implements Exception {
     return value is String ? value : null;
   }
 
+  /// How long the server asked the app to wait, for a RATE_LIMITED refusal.
+  int? get retryAfterSeconds {
+    final value = details['retry_after_seconds'];
+    return value is num ? value.toInt() : null;
+  }
+
   /// The structured cart changes behind a refusal, when there are any.
   List<Map<String, dynamic>> get changes {
     final value = details['changes'];

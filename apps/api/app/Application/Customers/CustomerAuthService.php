@@ -16,6 +16,7 @@ use App\Models\PendingRegistration;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Laravel\Sanctum\PersonalAccessToken;
 
 /**
  * Customer sign-in and registration.
@@ -328,5 +329,48 @@ final class CustomerAuthService
         $user->tokens()->where('name', $deviceName)->delete();
 
         return $user->createToken($deviceName)->plainTextToken;
+    }
+
+    /** How long a replaced token keeps working (see refreshToken). */
+    public const REFRESH_GRACE_MINUTES = 5;
+
+    /**
+     * Swap the token a phone is using for a new one, so a customer who uses
+     * the app stays signed in.
+     *
+     * Tokens end thirty days after they were issued (config/sanctum.php). The
+     * app asks for a new one every few days; the new token starts its own
+     * thirty days and keeps the device name, so the next sign-in on that phone
+     * still replaces it. A phone nobody opens for thirty days is still signed
+     * out.
+     *
+     * The old token is not deleted but given a few minutes to live. A reply
+     * lost on a bad connection would otherwise leave the phone holding a token
+     * that no longer works; this way it still has a working one and simply
+     * asks again next time.
+     *
+     * @return array{token: string, expires_at: string|null}
+     */
+    public function refreshToken(User $user, PersonalAccessToken $current): array
+    {
+        $token = DB::transaction(function () use ($user, $current): string {
+            $new = $user->createToken((string) $current->getAttribute('name'));
+
+            $grace = now()->addMinutes(self::REFRESH_GRACE_MINUTES);
+            $expires = $current->getAttribute('expires_at');
+
+            if ($expires === null || $grace->lt($expires)) {
+                $current->forceFill(['expires_at' => $grace])->save();
+            }
+
+            return $new->plainTextToken;
+        });
+
+        $minutes = (int) config('sanctum.expiration', 0);
+
+        return [
+            'token' => $token,
+            'expires_at' => $minutes > 0 ? now()->addMinutes($minutes)->toIso8601String() : null,
+        ];
     }
 }

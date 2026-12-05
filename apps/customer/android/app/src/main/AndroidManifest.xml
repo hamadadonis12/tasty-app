@@ -29,6 +29,11 @@
         <meta-data
             android:name="com.google.android.geo.API_KEY"
             android:value="${googleMapsApiKey}"/>
+        <!-- Crashlytics sends nothing until a release build with Firebase
+             settings turns it on (lib/services/crash_reporting.dart). -->
+        <meta-data
+            android:name="firebase_crashlytics_collection_enabled"
+            android:value="false"/>
 
         <activity
             android:name=".MainActivity"

@@ -169,6 +169,14 @@ abstract class AuthRepository {
   /// good. This is the only thing that decides whether a launch is a guest.
   Future<Result<RestoredSession>> restore();
 
+  /// Swap the stored token for a new one when it is old enough (RM-41).
+  ///
+  /// A token ends thirty days after it was issued; a customer who keeps using
+  /// the app gets a new one every few days and is never signed out for it.
+  /// True when the token was replaced. A failure leaves the old token in
+  /// place, still working.
+  Future<Result<bool>> refreshTokenIfDue();
+
   Future<Result<void>> logout();
 
   /// Send a code to the account's phone to confirm a deletion (audit
@@ -221,14 +229,26 @@ abstract class AuthRepository {
   Future<Result<void>> deleteAddress(String addressId);
 }
 
+/// What the server says about this version of the app (GET /app/version).
+enum AppUpdate {
+  /// Current, or no answer.
+  none,
+
+  /// Below the recommended version: suggest the store, let them carry on.
+  available,
+
+  /// Below the minimum version: nothing but "please update".
+  required,
+}
+
 /// Where we deliver, and what is on the menu there.
 ///
 /// Every answer comes from the backend for a specific coordinate. The app
 /// never decides that a restaurant can reach somebody.
 abstract class DiscoveryRepository {
-  /// Whether this version of the app must be updated first (audit G-116).
-  /// A failure here never blocks the customer.
-  Future<Result<bool>> updateRequired(String version);
+  /// Whether this version of the app must be updated first (audit G-116), or
+  /// may be (RM-42). A failure here never blocks the customer.
+  Future<Result<AppUpdate>> versionCheck(String version);
 
   Future<Result<Serviceability>> serviceability({required double lat, required double lng});
 

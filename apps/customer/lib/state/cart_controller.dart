@@ -11,6 +11,7 @@ class CartItem {
     this.modifier,
     this.quantity = 1,
     this.menuItemId,
+    this.comboId,
     this.modifierIds = const <String>[],
     this.assetKey,
   });
@@ -25,6 +26,14 @@ class CartItem {
   /// visibly unorderable rather than quietly resolved to whatever item
   /// happens to share its name.
   final String? menuItemId;
+
+  /// The backend's combo id, when this line is a meal deal (audit G-125).
+  ///
+  /// A combo is ordered as one line at its bundle price; the server works out
+  /// the dishes in it. A line is either a dish or a combo, never both.
+  final String? comboId;
+
+  bool get isCombo => comboId != null && comboId!.isNotEmpty;
 
   /// The backend ids of the chosen options, in the order they were chosen.
   ///
@@ -51,13 +60,14 @@ class CartItem {
 
   /// True when this line can be ordered - that is, when it came from a backend
   /// menu and carries the ids the server needs.
-  bool get isOrderable => menuItemId != null && menuItemId!.isNotEmpty;
+  bool get isOrderable => isCombo || (menuItemId != null && menuItemId!.isNotEmpty);
 
   double get lineTotal => price * quantity;
 
   Map<String, dynamic> toJson() => {
         'id': id,
         'menu_item_id': menuItemId,
+        'combo_id': comboId,
         'modifier_ids': modifierIds,
         'name': name,
         'price': price,
@@ -75,6 +85,7 @@ class CartItem {
     return CartItem(
       id: id,
       menuItemId: json['menu_item_id'] as String?,
+      comboId: json['combo_id'] as String?,
       modifierIds: ((json['modifier_ids'] as List?) ?? const []).whereType<String>().toList(),
       name: name,
       price: (json['price'] as num?)?.toDouble() ?? 0,
@@ -88,6 +99,7 @@ class CartItem {
   CartItem copyWith({int? quantity}) => CartItem(
         id: id,
         menuItemId: menuItemId,
+        comboId: comboId,
         modifierIds: modifierIds,
         name: name,
         price: price,
@@ -254,10 +266,13 @@ class CartController extends ChangeNotifier {
      * split one line in two the moment a modifier was renamed.
      */
     final i = _items.indexWhere(
-      (e) => e.menuItemId != null
-          ? e.menuItemId == item.menuItemId &&
-              _sameModifiers(e.modifierIds, item.modifierIds)
-          : e.id == item.id && e.modifier == item.modifier,
+      (e) => item.isCombo || e.isCombo
+          // The same meal deal twice is one line of two.
+          ? e.comboId == item.comboId
+          : e.menuItemId != null
+              ? e.menuItemId == item.menuItemId &&
+                  _sameModifiers(e.modifierIds, item.modifierIds)
+              : e.id == item.id && e.modifier == item.modifier,
     );
     if (i == -1) {
       _items.add(item.quantity > maxQuantity ? item.copyWith(quantity: maxQuantity) : item);

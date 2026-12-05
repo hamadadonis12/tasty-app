@@ -40,8 +40,9 @@ class FakeBackend {
   /// Favourite restaurants held "on the server" (audit G-103).
   final Set<String> favourites = {};
 
-  /// What the version check answers (audit G-116).
+  /// What the version check answers (audit G-116): required wins.
   bool updateRequired = false;
+  bool updateAvailable = false;
   final Map<String, CustomerOrder> ordersByKey = {};
   final List<CustomerOrder> orders = [];
 
@@ -159,6 +160,12 @@ class FakeBackend {
 
   String? token;
 
+  /// How many launches in a row find no signal when restoring (RM-41).
+  int restoreNetworkFailures = 0;
+
+  /// Whether the stored token is old enough to be swapped for a new one.
+  bool tokenRefreshDue = false;
+
   static const home = CustomerAddress(
     id: 'address-1',
     label: 'Home',
@@ -275,6 +282,30 @@ class FakeBackend {
   /// same display name - the cases where resolving an order by name would
   /// quietly serve somebody the wrong food.
   late List<MenuItemDto> menuItems = [burger, fries];
+
+  /// The branch's meal deals (audit G-125). None unless a test adds them.
+  List<ComboDto> combos = const [];
+
+  /// Price of one unit of a line: a combo at its bundle price, a dish at its own.
+  int priceOfLine(CartLineRequest line) {
+    if (line.isCombo) {
+      for (final combo in combos) {
+        if (combo.id == line.comboId) return combo.priceCentimes;
+      }
+      return 0;
+    }
+    return priceOf(line.itemId);
+  }
+
+  String nameOfLine(CartLineRequest line) {
+    if (line.isCombo) {
+      for (final combo in combos) {
+        if (combo.id == line.comboId) return combo.name;
+      }
+      return 'Unknown combo';
+    }
+    return nameOf(line.itemId);
+  }
 
   /// Price per item id, so a cart's total reflects what it actually holds.
   int priceOf(String itemId) {
@@ -414,6 +445,13 @@ class FakeAuthRepository implements AuthRepository {
   Future<Result<RestoredSession>> restore() async {
     backend.calls.add('restore');
 
+    if (backend.restoreNetworkFailures > 0) {
+      backend.restoreNetworkFailures--;
+      return const Failure(
+        ApiFailure(code: ApiErrorCode.network, message: 'No connection.'),
+      );
+    }
+
     if (backend.token == null) {
       return const Failure(
         ApiFailure(code: ApiErrorCode.unauthenticated, message: 'Not signed in.'),
@@ -423,6 +461,15 @@ class FakeAuthRepository implements AuthRepository {
     return Success(
       RestoredSession(customer: backend._profile, addresses: List.of(backend.addresses)),
     );
+  }
+
+  @override
+  Future<Result<bool>> refreshTokenIfDue() async {
+    if (!backend.tokenRefreshDue || backend.token == null) return const Success(false);
+    backend.calls.add('refreshToken');
+    backend.tokenRefreshDue = false;
+    backend.token = 'token-refreshed';
+    return const Success(true);
   }
 
   @override
@@ -441,6 +488,13 @@ class FakeAuthRepository implements AuthRepository {
   @override
   Future<Result<void>> deleteAccount({required String code}) async {
     backend.calls.add('deleteAccount:$code');
+
+    final failure = backend.nextFailure;
+    if (failure != null) {
+      backend.nextFailure = null;
+      return Failure(failure);
+    }
+
     backend.token = null;
     return const Success<void>(null);
   }
@@ -598,8 +652,13 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
   final FakeBackend backend;
 
   @override
-  Future<Result<bool>> updateRequired(String version) async =>
-      Success(backend.updateRequired);
+  Future<Result<AppUpdate>> versionCheck(String version) async => Success(
+        backend.updateRequired
+            ? AppUpdate.required
+            : backend.updateAvailable
+                ? AppUpdate.available
+                : AppUpdate.none,
+      );
 
   @override
   Future<Result<Serviceability>> serviceability({
@@ -666,6 +725,7 @@ class FakeDiscoveryRepository implements DiscoveryRepository {
         categories: [
           MenuCategoryDto(id: 'cat-1', name: 'Burgers', items: List.of(backend.menuItems)),
         ],
+        combos: List.of(backend.combos),
       ),
     );
   }
@@ -700,7 +760,7 @@ class FakeOrderingRepository implements OrderingRepository {
 
     final subtotal = lines.fold<int>(
       0,
-      (sum, line) => sum + backend.priceOf(line.itemId) * line.quantity,
+      (sum, line) => sum + backend.priceOfLine(line) * line.quantity,
     );
 
     return Success(
@@ -710,10 +770,10 @@ class FakeOrderingRepository implements OrderingRepository {
             .map(
               (l) => PricedLine(
                 itemId: l.itemId,
-                name: backend.nameOf(l.itemId),
+                name: backend.nameOfLine(l),
                 quantity: l.quantity,
-                unitPriceCentimes: backend.priceOf(l.itemId),
-                lineTotalCentimes: backend.priceOf(l.itemId) * l.quantity,
+                unitPriceCentimes: backend.priceOfLine(l),
+                lineTotalCentimes: backend.priceOfLine(l) * l.quantity,
                 modifiers: const [],
               ),
             )
@@ -769,7 +829,7 @@ class FakeOrderingRepository implements OrderingRepository {
 
     final subtotal = lines.fold<int>(
       0,
-      (sum, line) => sum + backend.priceOf(line.itemId) * line.quantity,
+      (sum, line) => sum + backend.priceOfLine(line) * line.quantity,
     );
 
     final order = CustomerOrder(
@@ -793,10 +853,10 @@ class FakeOrderingRepository implements OrderingRepository {
       items: lines
           .map(
             (l) => OrderLine(
-              name: backend.nameOf(l.itemId),
+              name: backend.nameOfLine(l),
               quantity: l.quantity,
-              unitPriceCentimes: backend.priceOf(l.itemId),
-              lineTotalCentimes: backend.priceOf(l.itemId) * l.quantity,
+              unitPriceCentimes: backend.priceOfLine(l),
+              lineTotalCentimes: backend.priceOfLine(l) * l.quantity,
             ),
           )
           .toList(),
@@ -995,6 +1055,7 @@ CustomerSession installFakeBackend(
   LocationProvider? location,
   bool signedIn = false,
   LocalStore? memory,
+  List<Duration>? restoreRetryDelays,
 }) {
   // A half-finished sign-in from another test must not be picked up here.
   SignInProgressStore.instance = SignInProgressStore(store: MemoryLocalStore());
@@ -1013,6 +1074,7 @@ CustomerSession installFakeBackend(
       LocationResult.problem(LocationProblem.servicesDisabled),
     ),
     memory: memory,
+    restoreRetryDelays: restoreRetryDelays ?? const [Duration(seconds: 10)],
   );
 
   CustomerServices.install(

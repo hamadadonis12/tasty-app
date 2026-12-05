@@ -4,7 +4,10 @@ import 'package:flutter/material.dart';
 import '../domain/models/catalogue_models.dart';
 import '../l10n/tr.dart';
 import '../models/menu_item.dart';
+import '../models/restaurant.dart';
 import '../state/app_state.dart';
+import '../state/cart_controller.dart';
+import 'basket_guard.dart';
 import 'tasty_food_image.dart';
 
 /// What a customer needs to know about a dish beyond its name and price
@@ -95,13 +98,51 @@ class DishDetails extends StatelessWidget {
 
 /// The restaurant's meal deals, each at its one price (audit G-125).
 ///
-/// Shown so customers see the offer and what is in it. Ordering a combo goes
-/// through the restaurant; the basket in this version holds single dishes.
+/// Each one goes in the basket as a single line at its bundle price; the order
+/// carries the combo's id and the server works out the dishes in it. Adding
+/// one follows the same one-restaurant rule as a dish does.
 class CombosSection extends StatelessWidget {
-  const CombosSection({super.key, required this.combos, this.currency = 'CDF'});
+  const CombosSection({super.key, required this.combos, this.currency = 'CDF', this.restaurant});
 
   final List<ComboDto> combos;
   final String currency;
+
+  /// Where the combos come from. Without one (a storefront that did not come
+  /// from the backend) the deals are shown but cannot be added.
+  final Restaurant? restaurant;
+
+  /// Why nothing can be added right now, or null when it can.
+  String? get _blockedReason {
+    final r = restaurant;
+    if (r == null || r.branchId == null) return tr('Not available to order');
+    if (!r.isOpen || !r.orderable) return tr('Closed now');
+    return null;
+  }
+
+  Future<void> _add(BuildContext context, ComboDto combo) async {
+    final r = restaurant;
+    if (r == null) return;
+
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (!await bindBasketTo(context, r)) return;
+
+    CartController.instance.add(
+      CartItem(
+        id: 'combo:${combo.id}',
+        comboId: combo.id,
+        name: combo.name,
+        // What the customer was shown. The server prices it again at checkout.
+        price: combo.priceCentimes / 100,
+        image: r.heroImage,
+        assetKey: r.assetKey,
+        modifier: combo.items.isEmpty ? null : combo.items.join(' + '),
+      ),
+    );
+
+    messenger?.showSnackBar(
+      SnackBar(content: Text(tr('{item} added to your basket', {'item': combo.name}))),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -109,6 +150,7 @@ class CombosSection extends StatelessWidget {
 
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final blocked = _blockedReason;
 
     return Column(
       key: const Key('combos-section'),
@@ -141,7 +183,22 @@ class CombosSection extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 12),
-                Text(formatMoney(combo.priceCentimes, currency), style: text.titleSmall),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(formatMoney(combo.priceCentimes, currency), style: text.titleSmall),
+                    const SizedBox(height: 4),
+                    if (blocked == null)
+                      FilledButton.tonalIcon(
+                        key: Key('add-combo-${combo.id}'),
+                        onPressed: () => _add(context, combo),
+                        icon: const Icon(Icons.add, size: 18),
+                        label: Text(tr('Add')),
+                      )
+                    else
+                      Text(blocked, style: text.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+                  ],
+                ),
               ],
             ),
           ),

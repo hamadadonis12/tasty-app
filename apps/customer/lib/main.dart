@@ -11,14 +11,16 @@ import 'api/app_config.dart';
 import 'api/app_version.dart';
 import 'features/session/customer_services.dart';
 import 'features/session/customer_session.dart';
+import 'services/crash_reporting.dart';
 import 'services/live_order_notification.dart';
+import 'services/order_link.dart';
+import 'services/store_link.dart';
 import 'l10n/tr.dart';
 import 'state/app_state.dart';
 import 'state/basket_store.dart';
 import 'state/cart_controller.dart';
 import 'widgets/listenable_selector.dart';
 import 'screens/customer/home_shell.dart';
-import 'features/tracking/live_tracking_screen.dart';
 import 'screens/customer/splash_screen_1.dart';
 
 /// Production entry point for the TastyLife customer app.
@@ -37,6 +39,9 @@ void main() async {
     release: 'customer@$appVersion',
     environment: const String.fromEnvironment('APP_ENVIRONMENT', defaultValue: 'production'),
   );
+  // And to Firebase Crashlytics, from release builds with Firebase settings
+  // only (RM-42).
+  await CrashReporting.start();
   final problem = AppConfig.releaseProblem(AppConfig.fromEnvironment().apiBaseUrl);
   if (problem != null) {
     runApp(MaterialApp(home: Scaffold(body: Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(problem))))));
@@ -54,9 +59,8 @@ void main() async {
   await LiveOrderNotification.instance.init(
     onTap: (payload) {
       if (payload != LiveOrderNotification.trackPayload) return;
-      rootNavigatorKey.currentState?.push(
-        MaterialPageRoute(builder: (_) => const LiveTrackingScreen()),
-      );
+      // Kept until Home is on screen when the tap launched the app.
+      OrderLink.instance.open(null);
     },
   );
   _listenForPush();
@@ -68,7 +72,8 @@ void main() async {
 /// Push notifications (Firebase, Huawei Push Kit). With the app closed the
 /// phone shows them itself; while it is open, the message is shown in the
 /// app and the active order refreshed at once rather than at the next poll.
-/// A tapped notification about an order opens the tracker.
+/// A tapped notification about an order opens that order's tracker - once
+/// Home is on screen, when the tap is what launched the app (RM-42).
 void _listenForPush() {
   final devices = CustomerServices.instance.devices;
   if (devices == null) return;
@@ -83,11 +88,8 @@ void _listenForPush() {
 
   devices.opened.listen((notice) {
     unawaited(CustomerServices.instance.session.refreshActiveOrder());
-    if (notice.data.containsKey('order_id')) {
-      rootNavigatorKey.currentState?.push(
-        MaterialPageRoute(builder: (_) => const LiveTrackingScreen()),
-      );
-    }
+    final orderId = notice.data['order_id'];
+    if (orderId != null && orderId.isNotEmpty) OrderLink.instance.open(orderId);
   });
 }
 
@@ -252,7 +254,8 @@ class _CustomerBootstrapState extends State<CustomerBootstrap> {
   }
 }
 
-/// This version is no longer served (audit G-116).
+/// This version is no longer served (audit G-116). Nothing else is reachable;
+/// the button opens the store page when this phone has one (RM-42).
 class _UpdateRequired extends StatelessWidget {
   const _UpdateRequired({super.key});
 
@@ -275,6 +278,14 @@ class _UpdateRequired extends StatelessWidget {
                 tr('This version of TastyLife is no longer supported. Install the latest version from the store to keep ordering.'),
                 textAlign: TextAlign.center,
               ),
+              if (StoreLink.available) ...[
+                const SizedBox(height: 24),
+                FilledButton(
+                  key: const Key('update-open-store'),
+                  onPressed: StoreLink.open,
+                  child: Text(tr('Update')),
+                ),
+              ],
             ],
           ),
         ),
