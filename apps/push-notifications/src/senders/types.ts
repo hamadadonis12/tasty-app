@@ -18,6 +18,26 @@ export type SendOutcome =
 export interface PushMessage {
   delivery: Delivery;
   data: Record<string, string>;
+  /** The notification's expires_at: a provider holding it for a phone that is off drops it then. */
+  expiresAt?: string;
+}
+
+/**
+ * A new delivery offer (RM-47). The driver has seconds to answer and the
+ * phone is usually in a pocket or a holder, so it is sent differently from
+ * everything else: see each sender.
+ */
+export const isDeliveryOffer = (data: Record<string, string>): boolean => data.type === 'offer.created';
+
+/** The Driver app's notification channel for offers (OfferAlerts.kt). */
+export const OFFER_CHANNEL = 'delivery_offers';
+
+/** Whole seconds until expiresAt, at least 1; null without an expiry. */
+export function secondsLeft(expiresAt: string | undefined, now: number): number | null {
+  if (!expiresAt) return null;
+  const at = Date.parse(expiresAt);
+  if (Number.isNaN(at)) return null;
+  return Math.max(1, Math.floor((at - now) / 1000));
 }
 
 export interface Sender {

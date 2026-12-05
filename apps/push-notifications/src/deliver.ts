@@ -51,7 +51,7 @@ export async function deliver(notification: Notification, options: DeliverOption
       for (let i = 0; i <= delays.length; i++) {
         attempts++;
         try {
-          outcome = await sender.send({ delivery: d, data: notification.data });
+          outcome = await sender.send({ delivery: d, data: notification.data, expiresAt: notification.expires_at });
         } catch (e) {
           outcome = { status: 'retry', error: e instanceof Error ? e.message : String(e) };
         }

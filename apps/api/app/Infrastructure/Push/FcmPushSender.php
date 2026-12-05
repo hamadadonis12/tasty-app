@@ -58,14 +58,7 @@ final class FcmPushSender implements PushSender
             ->withToken($this->accessToken())
             ->acceptJson()
             ->post("https://fcm.googleapis.com/v1/projects/{$this->credentials['project_id']}/messages:send", [
-                'message' => [
-                    'token' => $token,
-                    'notification' => ['title' => $title, 'body' => $body],
-                    // FCM data values must be strings.
-                    'data' => array_map('strval', $data),
-                    'android' => ['priority' => 'high'],
-                    'apns' => ['headers' => ['apns-priority' => '10']],
-                ],
+                'message' => $this->message($token, $title, $body, $data),
             ]);
 
         if ($response->successful()) {
@@ -98,6 +91,56 @@ final class FcmPushSender implements PushSender
         }
 
         throw new RuntimeException("FCM refused the notification (HTTP {$response->status()} {$errorCode}).");
+    }
+
+    /**
+     * The FCM message, shaped as the Push Notification Service shapes it
+     * (apps/push-notifications/src/senders/fcm.ts), so a server without that
+     * service behaves the same.
+     *
+     * A delivery offer (RM-47) reaches Android as data only, with its title
+     * and body, so the Driver app can build a notification that rings until
+     * answered and opens full screen; iPhones get a time-sensitive alert.
+     * Both expire with the offer.
+     *
+     * @param  array<string, string>  $data
+     * @return array<string, mixed>
+     */
+    private function message(string $token, string $title, string $body, array $data): array
+    {
+        // FCM data values must be strings.
+        $data = array_map('strval', $data);
+
+        if (($data['type'] ?? null) !== 'offer.created') {
+            return [
+                'token' => $token,
+                'notification' => ['title' => $title, 'body' => $body],
+                'data' => $data,
+                'android' => ['priority' => 'high', 'notification' => ['sound' => 'default']],
+                'apns' => ['headers' => ['apns-priority' => '10'], 'payload' => ['aps' => ['sound' => 'default']]],
+            ];
+        }
+
+        // Sent the moment the offer is made, so the offer's whole lifetime.
+        $ttl = max(1, (int) config('dispatch.offer_ttl_seconds'));
+
+        return [
+            'token' => $token,
+            'data' => $data + ['title' => $title, 'body' => $body, 'ttl_seconds' => (string) $ttl],
+            'android' => ['priority' => 'high', 'ttl' => "{$ttl}s"],
+            'apns' => [
+                'headers' => [
+                    'apns-priority' => '10',
+                    'apns-push-type' => 'alert',
+                    'apns-expiration' => (string) (time() + $ttl),
+                ],
+                'payload' => ['aps' => [
+                    'alert' => ['title' => $title, 'body' => $body],
+                    'sound' => 'default',
+                    'interruption-level' => 'time-sensitive',
+                ]],
+            ],
+        ];
     }
 
     public function isConfigured(): bool

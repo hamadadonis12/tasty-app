@@ -49,3 +49,29 @@ test('an expired sign-in is dropped and renewed on the next send', async () => {
   assert.equal((await sender.send(message())).status, 'delivered');
   assert.equal(calls.filter((c) => c.url.includes('oauth')).length, 2);
 });
+
+test('a delivery offer goes on the Driver app offers channel and expires with the offer (RM-47)', async () => {
+  const now = Date.parse('2026-12-05T10:00:00Z');
+  const { fetch, calls } = fakeFetch([signedIn, () => json(200, { code: '80000000' })]);
+
+  await new HmsSender(creds, fetch, () => now).send({
+    delivery: notification().deliveries[1]!,
+    data: { type: 'offer.created', delivery_id: 'd-1' },
+    expiresAt: '2026-12-05T10:00:45Z',
+  });
+
+  const android = JSON.parse(String(calls[1]!.init.body)).message.android;
+  assert.equal(android.ttl, '45s');
+  assert.equal(android.notification.channel_id, 'delivery_offers');
+  assert.equal(android.notification.default_sound, true);
+  assert.equal(android.notification.use_default_vibrate, true);
+});
+
+test('other notifications keep the default channel', async () => {
+  const { fetch, calls } = fakeFetch([signedIn, () => json(200, { code: '80000000' })]);
+  await new HmsSender(creds, fetch).send(message());
+
+  const android = JSON.parse(String(calls[1]!.init.body)).message.android;
+  assert.equal(android.notification.channel_id, undefined);
+  assert.equal(android.ttl, undefined);
+});

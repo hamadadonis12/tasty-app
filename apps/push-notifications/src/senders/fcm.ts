@@ -1,5 +1,5 @@
 import { createSign } from 'node:crypto';
-import { safeFetch, type Fetch, type PushMessage, type SendOutcome, type Sender } from './types.ts';
+import { isDeliveryOffer, safeFetch, secondsLeft, type Fetch, type PushMessage, type SendOutcome, type Sender } from './types.ts';
 
 /**
  * Firebase Cloud Messaging, HTTP v1. Sends to iPhones (through Apple's
@@ -37,7 +37,7 @@ export class FcmSender implements Sender {
     return !!v && typeof v.project_id === 'string' && typeof v.client_email === 'string' && typeof v.private_key === 'string';
   }
 
-  async send({ delivery, data }: PushMessage): Promise<SendOutcome> {
+  async send(push: PushMessage): Promise<SendOutcome> {
     let token: string;
     try {
       token = await this.token();
@@ -51,15 +51,7 @@ export class FcmSender implements Sender {
       {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: {
-            token: delivery.token,
-            notification: { title: delivery.title, body: delivery.body },
-            data,
-            android: { priority: 'high', notification: { sound: 'default' } },
-            apns: { headers: { 'apns-priority': '10' }, payload: { aps: { sound: 'default' } } },
-          },
-        }),
+        body: JSON.stringify({ message: this.message(push) }),
       },
       10_000,
     );
@@ -93,6 +85,53 @@ export class FcmSender implements Sender {
       return { status: 'retry', error };
     }
     return { status: 'failed', error };
+  }
+
+  /**
+   * The FCM message for one phone.
+   *
+   * A delivery offer (RM-47) is sent so that it cannot be missed:
+   * - Android gets data only, at high priority, with the title and body in
+   *   the data. The Driver app builds the notification itself
+   *   (OfferAlerts.kt) on its offers channel: it rings until answered and
+   *   opens full screen where Android allows, which a notification Firebase
+   *   displays cannot do.
+   * - iPhones get a time-sensitive alert with sound, which comes through a
+   *   Focus mode.
+   * Both expire with the offer: an offer arriving after it has gone is noise.
+   */
+  private message({ delivery, data, expiresAt }: PushMessage): Record<string, unknown> {
+    if (!isDeliveryOffer(data)) {
+      return {
+        token: delivery.token,
+        notification: { title: delivery.title, body: delivery.body },
+        data,
+        android: { priority: 'high', notification: { sound: 'default' } },
+        apns: { headers: { 'apns-priority': '10' }, payload: { aps: { sound: 'default' } } },
+      };
+    }
+
+    const ttl = secondsLeft(expiresAt, this.now());
+
+    return {
+      token: delivery.token,
+      data: { ...data, title: delivery.title, body: delivery.body, ...(ttl === null ? {} : { ttl_seconds: String(ttl) }) },
+      android: { priority: 'high', ...(ttl === null ? {} : { ttl: `${ttl}s` }) },
+      apns: {
+        headers: {
+          'apns-priority': '10',
+          'apns-push-type': 'alert',
+          ...(ttl === null ? {} : { 'apns-expiration': String(Math.floor(this.now() / 1000) + ttl) }),
+        },
+        payload: {
+          aps: {
+            alert: { title: delivery.title, body: delivery.body },
+            sound: 'default',
+            'interruption-level': 'time-sensitive',
+          },
+        },
+      },
+    };
   }
 
   private async token(): Promise<string> {
