@@ -16,6 +16,8 @@ use App\Http\Api\V1\Support\CurrentCredential;
 use App\Http\Controllers\Controller;
 use App\Models\Driver;
 use App\Models\User;
+use App\Support\Security\KnownAddresses;
+use App\Support\Security\ProgressiveDelay;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -61,6 +63,21 @@ final class LoginController extends Controller
             ->when($phone !== null, fn ($q) => $q->orWhere('phone', $phone))
             ->first();
 
+        /*
+         * Wrong passwords for one account from anywhere (review L3). Past a
+         * free allowance each further try waits a little longer, up to a
+         * minute - slow for guessing, never a lock-out. Keyed the same way
+         * whether or not the account exists, so the wait says nothing about
+         * who has one. Addresses this account signed in from before skip it.
+         */
+        $subject = $user !== null ? 'user:'.$user->id : 'login:'.$identifier;
+        $delay = self::failureDelay($subject);
+
+        if (! KnownAddresses::knows($subject, $request->ip()) && ($wait = $delay->retryAfter()) > 0) {
+            return ApiResponse::error(ErrorCode::RateLimited, ['retry_after_seconds' => $wait], __('Too many attempts. Please wait and try again.'))
+                ->header('Retry-After', (string) $wait);
+        }
+
         // One branch for "no such account" and "wrong password", so response
         // timing and content cannot be used to enumerate who has an account.
         // An unknown account still pays for one hash check: skipping it made
@@ -68,6 +85,8 @@ final class LoginController extends Controller
         $matches = Hash::check($credentials['password'], $user === null ? self::dummyHash() : (string) $user->getAuthPassword());
 
         if (! $user || ! $matches) {
+            $delay->record();
+
             if ($user) {
                 // Never the password itself. Lets an operator see guessing.
                 $this->audit->record('auth.login.failed', $user, $user);
@@ -120,6 +139,7 @@ final class LoginController extends Controller
     {
         $user->forceFill(['last_login_at' => now()])->save();
         $this->audit->record('auth.login', $user, $user);
+        KnownAddresses::remember('user:'.$user->id, $request->ip());
 
         $payload = ['user' => $this->profile($user)];
 
@@ -218,6 +238,14 @@ final class LoginController extends Controller
             str_starts_with($deviceName, 'owner-portal') => now()->addHours(12),
             default => null,
         };
+    }
+
+    /** Wrong passwords free per hour per account before the wait starts. */
+    private const FREE_FAILURES_PER_HOUR = 20;
+
+    private static function failureDelay(string $subject): ProgressiveDelay
+    {
+        return new ProgressiveDelay('login-failures:'.$subject, self::FREE_FAILURES_PER_HOUR, 3600, baseSeconds: 2, maxSeconds: 60);
     }
 
     /** A real hash of a random value, made once per process. */

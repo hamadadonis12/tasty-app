@@ -469,10 +469,15 @@ class AppServiceProvider extends ServiceProvider
             // account and now share one counter.
             Limit::perMinute(5)->by('login:'.self::loginKey($request).'|'.$request->ip()),
             Limit::perMinute(20)->by($request->ip()),
-            // Per account across every address, so guessing spread over many
-            // addresses is still slowed down (audit G-144). Generous enough
-            // that a person mistyping is never affected.
-            Limit::perHour(50)->by('login-account:'.self::loginKey($request)),
+            /*
+             * Per account and network (a /24, or a /48 for IPv6). It used to
+             * be per account alone, 50 an hour from anywhere (audit G-144),
+             * and anyone could spend that for the real person and lock them
+             * out (review L3). Guessing spread over many networks is slowed
+             * by LoginController's per-account progressive delay instead,
+             * which only ever makes a person wait, never locks them out.
+             */
+            Limit::perHour(30)->by('login-network:'.self::loginKey($request).'|'.self::network((string) $request->ip())),
         ]);
 
         /*
@@ -494,13 +499,12 @@ class AppServiceProvider extends ServiceProvider
              * Per number *and address*, and per kind of code (audit NF-001).
              * Keyed on the number alone, about ten requests from anyone used
              * up the real person's allowance for the day, across sign-in,
-             * sign-up and driver sign-up at once. A wider per-number ceiling
-             * still caps the bill from a script hopping addresses.
+             * sign-up and driver sign-up at once. The wider per-number ceiling
+             * that caps the bill from a script hopping addresses is in
+             * OtpService: it slows down rather than locks (review L3).
              */
             Limit::perDay((int) config('otp.daily_per_phone'))
                 ->by('phone-day:'.self::phoneKey($request).'|'.$request->ip().'|'.$request->path()),
-            Limit::perDay((int) config('otp.daily_per_phone_all_addresses'))
-                ->by('phone-day-all:'.self::phoneKey($request).'|'.$request->path()),
             Limit::perDay((int) config('otp.daily_per_ip'))->by('ip-day:'.$request->ip()),
         ]);
 
@@ -644,6 +648,18 @@ class AppServiceProvider extends ServiceProvider
         } catch (\Throwable) {
             return 'raw:'.$raw;
         }
+    }
+
+    /** The /24 (IPv4) or /48 (IPv6) an address belongs to. */
+    private static function network(string $ip): string
+    {
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            return implode('.', array_slice(explode('.', $ip), 0, 3)).'.0/24';
+        }
+
+        $packed = @inet_pton($ip);
+
+        return $packed === false ? $ip : bin2hex(substr($packed, 0, 6)).'::/48';
     }
 
     /** The account a sign-in is about, written the way LoginController matches it. */

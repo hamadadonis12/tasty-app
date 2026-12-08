@@ -201,6 +201,37 @@ final class AuthenticationTest extends TestCase
     }
 
     #[Test]
+    public function guessing_from_many_networks_slows_down_but_never_locks_the_owner_out(): void
+    {
+        // Review L3: 50 wrong passwords an hour, from anyone, locked the
+        // account for its owner too.
+        User::factory()->driver()->create(['phone' => '+243891234567']);
+        $try = fn (string $ip, string $password) => $this->withServerVariables(['REMOTE_ADDR' => $ip])
+            ->postJson('/api/v1/auth/login', ['identifier' => '0891234567', 'password' => $password, 'device_name' => 'x']);
+
+        // The owner signed in from home last week.
+        $try('198.51.100.7', 'password')->assertOk();
+
+        foreach (range(1, 20) as $n) {
+            $try("10.0.{$n}.1", 'guess')->assertStatus(401);
+        }
+
+        // Past the free allowance a stranger must wait, briefly.
+        $wait = $try('10.0.99.1', 'guess')->assertStatus(429)->json('error.details.retry_after_seconds');
+        $this->assertGreaterThan(0, $wait);
+        $this->assertLessThanOrEqual(60, $wait);
+
+        // The owner on their usual network is not held up at all...
+        $this->forgetAuthenticatedUser();
+        $try('198.51.100.7', 'password')->assertOk();
+
+        // ...and even on a new network waits at most a minute.
+        $this->travel(61)->seconds();
+        $this->forgetAuthenticatedUser();
+        $try('192.0.2.50', 'password')->assertOk();
+    }
+
+    #[Test]
     public function signing_in_and_out_is_audited(): void
     {
         $user = User::factory()->driver()->create(['phone' => '+243900000005']);
