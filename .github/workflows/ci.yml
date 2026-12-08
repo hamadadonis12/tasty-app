@@ -681,6 +681,9 @@ jobs:
           PGPASSWORD: tastylife_local_dev
         run: deploy/tests/offsite-backup-test.sh
 
+      - name: Staging releases only commits on main
+        run: deploy/tests/ci-release-test.sh
+
   secrets:
     name: Secret scan
     runs-on: ubuntu-latest

@@ -14,7 +14,7 @@ Trivy's) fails a pull request that contains one.
 | Backup private key | **Not on the server**: password manager and safe ([disaster-recovery.md](disaster-recovery.md)) | A person, for a restore |
 | SOPS age key (decrypts `deploy/.env.sops`) | `/root/.config/sops/age/keys.txt`, mode 600 | `deploy/lib.sh`, as root |
 | Android upload key, Apple certificates | GitHub Actions secrets | `mobile-release.yml` ([mobile-release.md](mobile-release.md)) |
-| Staging deploy key | GitHub secret `STAGING_SSH_KEY`; its public half may only run `deploy/ci-release.sh` | `deploy-staging.yml` |
+| Staging deploy key | secret `STAGING_SSH_KEY` of the GitHub `staging` environment (main only); its public half may only run `deploy/ci-release.sh`, which releases only commits on main | `deploy-staging.yml` |
 
 Protection:
 

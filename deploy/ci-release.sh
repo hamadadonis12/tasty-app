@@ -14,8 +14,15 @@
 # instead (the workflow then publishes none: the repository variable
 # STAGING_BUILDS_ON_SERVER=true). The token then serves only to fetch the
 # commit, when the checkout's remote is GitHub over https.
+#
+# Only commits already on main are released (security review H1): the key
+# reaches a server that also runs production, so a pushed branch must not be
+# able to run its own release scripts there. The whole script is read before
+# anything runs (main, called on the last line), because checking out the
+# commit replaces this very file.
 set -euo pipefail
 
+main() {
 request="${SSH_ORIGINAL_COMMAND:-${1:-}}"
 if ! [[ "$request" =~ ^[0-9a-f]{40}$ ]]; then
     echo "Refused: expected a full commit id, got '${request:0:80}'." >&2
@@ -59,6 +66,22 @@ if ! git cat-file -e "$sha^{commit}" 2>/dev/null; then
         git fetch --quiet origin "$sha"
     fi
 fi
+# Only a commit that is on main, as GitHub has it now.
+if [ -n "$token" ] && [[ "$(git remote get-url origin)" == https://* ]]; then
+    GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraHeader \
+        GIT_CONFIG_VALUE_0="Authorization: Basic $(printf 'x-access-token:%s' "$token" | base64 -w0)" \
+        git fetch --quiet origin '+refs/heads/main:refs/remotes/origin/main'
+else
+    git fetch --quiet origin '+refs/heads/main:refs/remotes/origin/main'
+fi
+if ! git merge-base --is-ancestor "$sha" refs/remotes/origin/main; then
+    echo "Refused: $sha is not on main." >&2
+    exit 3
+fi
+
 git -c advice.detachedHead=false checkout --quiet --force "$sha"
 
 "$root/deploy/release.sh" "$tag"
+}
+
+main "$@"
