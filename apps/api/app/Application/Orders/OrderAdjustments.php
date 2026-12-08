@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Application\Orders;
 
 use App\Application\Audit\AuditLogger;
+use App\Application\Customers\LoyaltyLedger;
 use App\Application\Pricing\DeliveryPricing;
 use App\Application\Realtime\EventBus;
 use App\Domain\Orders\OrderStatus;
+use App\Domain\Shared\Currency;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Models\Order;
@@ -94,14 +96,32 @@ final class OrderAdjustments
             $tax = $this->taxFor($order, $subtotal, $fees);
             $inclusive = (bool) $order->getAttribute('tax_inclusive');
             // Points can pay for food, not for more food than is left.
-            $discount = min((int) $order->discount_centimes, $subtotal);
+            $discountBefore = (int) $order->discount_centimes;
+            $discount = min($discountBefore, $subtotal);
             $total = max(0, $subtotal + $fees + ($inclusive ? 0 : $tax) - $discount);
             $saved = max(0, $totalBefore - $total);
+
+            /*
+             * The discount that no longer fits goes back where it came from
+             * (review F6). Points first: a code's share is TastyLife's money,
+             * the points are the customer's. They were simply lost before.
+             */
+            $shrunk = $discountBefore - $discount;
+            $codeShare = (int) $order->getAttribute('code_discount_centimes');
+            $pointsValueBack = min($shrunk, max(0, $discountBefore - $codeShare));
+            $loyalty = app(LoyaltyLedger::class);
+            $pointsBack = $pointsValueBack > 0
+                ? $loyalty->pointsWorth($pointsValueBack, Currency::from((string) ($order->getAttribute('currency') ?? 'CDF')))
+                : 0;
+            $returned = $pointsBack > 0 ? $loyalty->returnPart($order, $pointsBack) : null;
+            $pointsBack = (int) ($returned?->getAttribute('points') ?? 0);
 
             $order->forceFill([
                 'subtotal_centimes' => $subtotal,
                 'tax_centimes' => $tax,
                 'discount_centimes' => $discount,
+                'code_discount_centimes' => max(0, $codeShare - ($shrunk - $pointsValueBack)),
+                'loyalty_points_redeemed' => max(0, (int) $order->getAttribute('loyalty_points_redeemed') - $pointsBack),
                 'total_centimes' => $total,
                 'adjusted_centimes' => (int) $order->getAttribute('adjusted_centimes') + $saved,
             ])->save();
@@ -130,6 +150,7 @@ final class OrderAdjustments
                 'quantity' => $quantity,
                 'reason' => $reason,
                 'refund_status' => $adjustment->refund_status,
+                'loyalty_points_returned' => $pointsBack,
             ]);
 
             $this->events->orderUpdated($order, 'adjusted');
