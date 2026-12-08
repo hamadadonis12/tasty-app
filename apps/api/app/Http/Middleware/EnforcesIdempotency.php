@@ -131,6 +131,8 @@ final class EnforcesIdempotency
      * key's clock, so the others now see a request in progress and wait for
      * its answer. Before, every retry ran the write itself and none stored
      * its answer, so the key stayed stuck and each later retry ran it again.
+     *
+     * @phpstan-impure
      */
     private function claimAbandoned(IdempotencyKey $record): bool
     {
