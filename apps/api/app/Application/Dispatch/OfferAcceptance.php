@@ -20,6 +20,7 @@ use App\Models\Driver;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Accepting and declining an offer.
@@ -143,13 +144,26 @@ final class OfferAcceptance
             // the seconds an offer sits on screen - a driver goes offline, or
             // takes another job - and assigning work to someone who no longer
             // qualifies strands the order.
-            $reason = $this->eligibility->reject($driver, $delivery->order, $delivery->order->branch);
+            //
+            // A second order (grouped deliveries, G-124) is checked against the
+            // delivery it joins, locked so it cannot be collected meanwhile:
+            // still this driver's only one, and the food not yet picked up.
+            $joining = $offer->getAttribute('grouped_with_delivery_id') === null
+                ? null
+                : Delivery::whereKey($offer->getAttribute('grouped_with_delivery_id'))->lockForUpdate()->first();
+
+            if ($offer->getAttribute('grouped_with_delivery_id') !== null
+                && ($joining === null || (int) $joining->getAttribute('driver_id') !== (int) $driver->getKey())) {
+                throw DomainException::of(ErrorCode::OfferNoLongerEligible, ['reason' => DriverEligibility::GROUP]);
+            }
+
+            $reason = $this->eligibility->reject($driver, $delivery->order, $delivery->order->branch, $joining);
 
             if ($reason !== null) {
                 throw DomainException::of(ErrorCode::OfferNoLongerEligible, ['reason' => $reason]);
             }
 
-            $this->assign($delivery, $driver, $offer);
+            $this->assign($delivery, $driver, $offer, $joining);
 
             // Everyone else's offer on this delivery is now dead. Marked
             // rather than deleted, so the dispatch history stays readable.
@@ -225,7 +239,7 @@ final class OfferAcceptance
         return DomainException::of(ErrorCode::OfferNoLongerEligible);
     }
 
-    private function assign(Delivery $delivery, Driver $driver, DispatchOffer $offer): void
+    private function assign(Delivery $delivery, Driver $driver, DispatchOffer $offer, ?Delivery $joining = null): void
     {
         $from = $delivery->stage;
         $branch = $delivery->order->branch;
@@ -234,7 +248,26 @@ final class OfferAcceptance
         $pickupDistance = $this->h3->gridDistance($driverCell, $branch->h3_cell);
         $pickup = $this->routes->estimate($driverCell, $branch->h3_cell, $driver->activeVehicle?->type->value);
 
-        $delivery->forceFill([
+        /*
+         * Carried with another delivery (G-124): the free slot of the two the
+         * database allows - set with the driver in one write, or the slot
+         * index would see two deliveries in slot 1 - and one group id on
+         * both, so the driver app, the console and the history show them
+         * together.
+         */
+        $grouping = [];
+
+        if ($joining !== null) {
+            $group = (string) ($joining->getAttribute('group_id') ?? Str::uuid());
+            $joining->forceFill(['group_id' => $group])->save();
+            $grouping = [
+                'driver_slot' => (int) $joining->getAttribute('driver_slot') === 2 ? 1 : 2,
+                'group_id' => $group,
+                'grouped_with_delivery_id' => $joining->getKey(),
+            ];
+        }
+
+        $delivery->forceFill($grouping + [
             'driver_id' => $driver->id,
             'stage' => DeliveryStage::Assigned,
             'pickup_grid_distance' => $pickupDistance,

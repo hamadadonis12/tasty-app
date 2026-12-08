@@ -7207,6 +7207,17 @@
                         }
                     },
                     {
+                        "name": "grouped",
+                        "in": "query",
+                        "description": "Only deliveries carried together with another (G-124).",
+                        "schema": {
+                            "type": [
+                                "boolean",
+                                "null"
+                            ]
+                        }
+                    },
+                    {
                         "name": "per_page",
                         "in": "query",
                         "schema": {
@@ -7500,6 +7511,42 @@
                                                                 "help_reason": {},
                                                                 "updated_at": {
                                                                     "type": "string"
+                                                                },
+                                                                "group": {
+                                                                    "type": [
+                                                                        "object",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "Carried together with other orders by the same driver (G-124).",
+                                                                    "properties": {
+                                                                        "id": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "deliveries": {
+                                                                            "type": "array",
+                                                                            "items": {
+                                                                                "type": "object",
+                                                                                "properties": {
+                                                                                    "id": {
+                                                                                        "type": "string"
+                                                                                    },
+                                                                                    "order_reference": {},
+                                                                                    "stage": {
+                                                                                        "type": "string"
+                                                                                    }
+                                                                                },
+                                                                                "required": [
+                                                                                    "id",
+                                                                                    "order_reference",
+                                                                                    "stage"
+                                                                                ]
+                                                                            }
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "id",
+                                                                        "deliveries"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
@@ -7521,7 +7568,8 @@
                                                                 "cancellation_reason",
                                                                 "help_requested_at",
                                                                 "help_reason",
-                                                                "updated_at"
+                                                                "updated_at",
+                                                                "group"
                                                             ]
                                                         }
                                                     ]
@@ -7743,6 +7791,42 @@
                                                                 "help_reason": {},
                                                                 "updated_at": {
                                                                     "type": "string"
+                                                                },
+                                                                "group": {
+                                                                    "type": [
+                                                                        "object",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "Carried together with other orders by the same driver (G-124).",
+                                                                    "properties": {
+                                                                        "id": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "deliveries": {
+                                                                            "type": "array",
+                                                                            "items": {
+                                                                                "type": "object",
+                                                                                "properties": {
+                                                                                    "id": {
+                                                                                        "type": "string"
+                                                                                    },
+                                                                                    "order_reference": {},
+                                                                                    "stage": {
+                                                                                        "type": "string"
+                                                                                    }
+                                                                                },
+                                                                                "required": [
+                                                                                    "id",
+                                                                                    "order_reference",
+                                                                                    "stage"
+                                                                                ]
+                                                                            }
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "id",
+                                                                        "deliveries"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
@@ -7764,7 +7848,8 @@
                                                                 "cancellation_reason",
                                                                 "help_requested_at",
                                                                 "help_reason",
-                                                                "updated_at"
+                                                                "updated_at",
+                                                                "group"
                                                             ]
                                                         }
                                                     ]
@@ -7987,6 +8072,42 @@
                                                                 "help_reason": {},
                                                                 "updated_at": {
                                                                     "type": "string"
+                                                                },
+                                                                "group": {
+                                                                    "type": [
+                                                                        "object",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "Carried together with other orders by the same driver (G-124).",
+                                                                    "properties": {
+                                                                        "id": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "deliveries": {
+                                                                            "type": "array",
+                                                                            "items": {
+                                                                                "type": "object",
+                                                                                "properties": {
+                                                                                    "id": {
+                                                                                        "type": "string"
+                                                                                    },
+                                                                                    "order_reference": {},
+                                                                                    "stage": {
+                                                                                        "type": "string"
+                                                                                    }
+                                                                                },
+                                                                                "required": [
+                                                                                    "id",
+                                                                                    "order_reference",
+                                                                                    "stage"
+                                                                                ]
+                                                                            }
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "id",
+                                                                        "deliveries"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
@@ -8008,7 +8129,8 @@
                                                                 "cancellation_reason",
                                                                 "help_requested_at",
                                                                 "help_reason",
-                                                                "updated_at"
+                                                                "updated_at",
+                                                                "group"
                                                             ]
                                                         }
                                                     ]
@@ -11872,12 +11994,64 @@
                                                                         "order",
                                                                         "handover"
                                                                     ]
+                                                                },
+                                                                "also_carrying": {
+                                                                    "type": "array",
+                                                                    "description": "Grouped deliveries (tracker G-124). The delivery above is the\none to act on now: anything still to collect first. The others\nthe driver carries are listed here; each keeps its own code\nand becomes \"delivery\" when its turn comes.",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "id": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "stage": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "stage_label": {
+                                                                                "type": "string",
+                                                                                "enum": [
+                                                                                    "Hors ligne",
+                                                                                    "En attente d\u2019une commande",
+                                                                                    "Nouvelle commande propos\u00e9e",
+                                                                                    "Commande attribu\u00e9e",
+                                                                                    "En route vers le restaurant",
+                                                                                    "Au restaurant",
+                                                                                    "Commande r\u00e9cup\u00e9r\u00e9e",
+                                                                                    "En route vers le client",
+                                                                                    "Chez le client",
+                                                                                    "Remise en cours de confirmation",
+                                                                                    "Livr\u00e9e",
+                                                                                    "Annul\u00e9e",
+                                                                                    "R\u00e9attribu\u00e9e"
+                                                                                ]
+                                                                            },
+                                                                            "order_reference": {},
+                                                                            "restaurant": {},
+                                                                            "dropoff_area": {
+                                                                                "type": "string"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "id",
+                                                                            "stage",
+                                                                            "stage_label",
+                                                                            "order_reference",
+                                                                            "restaurant",
+                                                                            "dropoff_area"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "grouped_offers_possible": {
+                                                                    "type": "string",
+                                                                    "description": "Whether a second order may still be offered: the app then keeps\nlooking for offers during this delivery."
                                                                 }
                                                             },
                                                             "required": [
                                                                 "stage",
                                                                 "stage_label",
-                                                                "delivery"
+                                                                "delivery",
+                                                                "also_carrying",
+                                                                "grouped_offers_possible"
                                                             ]
                                                         }
                                                     ]
@@ -14261,6 +14435,25 @@
                                                                             "reference",
                                                                             "item_count"
                                                                         ]
+                                                                    },
+                                                                    "grouped_with": {
+                                                                        "type": [
+                                                                            "object",
+                                                                            "null"
+                                                                        ],
+                                                                        "description": "A second order for a driver already on their way (grouped\ndeliveries, tracker G-124): which of their orders it joins and\nhow much longer that customer waits. Null for an ordinary offer.",
+                                                                        "properties": {
+                                                                            "delivery_id": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "order_reference": {},
+                                                                            "extra_minutes": {}
+                                                                        },
+                                                                        "required": [
+                                                                            "delivery_id",
+                                                                            "order_reference",
+                                                                            "extra_minutes"
+                                                                        ]
                                                                     }
                                                                 },
                                                                 "required": [
@@ -14273,7 +14466,8 @@
                                                                     "busy_bonus_centimes",
                                                                     "pickup",
                                                                     "dropoff",
-                                                                    "order"
+                                                                    "order",
+                                                                    "grouped_with"
                                                                 ]
                                                             }
                                                         }
@@ -17480,13 +17674,43 @@
                                                                     "rollout_percent": {
                                                                         "type": "integer"
                                                                     },
-                                                                    "override": {}
+                                                                    "override": {},
+                                                                    "cities": {
+                                                                        "type": "array",
+                                                                        "items": {
+                                                                            "type": "object",
+                                                                            "properties": {
+                                                                                "id": {
+                                                                                    "type": "string"
+                                                                                },
+                                                                                "name": {
+                                                                                    "type": "string"
+                                                                                },
+                                                                                "override": {
+                                                                                    "type": [
+                                                                                        "string",
+                                                                                        "null"
+                                                                                    ]
+                                                                                },
+                                                                                "active": {
+                                                                                    "type": "boolean"
+                                                                                }
+                                                                            },
+                                                                            "required": [
+                                                                                "id",
+                                                                                "name",
+                                                                                "override",
+                                                                                "active"
+                                                                            ]
+                                                                        }
+                                                                    }
                                                                 },
                                                                 "required": [
                                                                     "name",
                                                                     "description",
                                                                     "rollout_percent",
-                                                                    "override"
+                                                                    "override",
+                                                                    "cities"
                                                                 ]
                                                             }
                                                         }
@@ -17609,13 +17833,219 @@
                                                                 "rollout_percent": {
                                                                     "type": "integer"
                                                                 },
-                                                                "override": {}
+                                                                "override": {},
+                                                                "cities": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "id": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "name": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "override": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "active": {
+                                                                                "type": "boolean"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "id",
+                                                                            "name",
+                                                                            "override",
+                                                                            "active"
+                                                                        ]
+                                                                    }
+                                                                }
                                                             },
                                                             "required": [
                                                                 "name",
                                                                 "description",
                                                                 "rollout_percent",
-                                                                "override"
+                                                                "override",
+                                                                "cities"
+                                                            ]
+                                                        },
+                                                        {
+                                                            "type": "null"
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    }
+                }
+            }
+        },
+        "/admin/features/{feature}/cities/{city}": {
+            "put": {
+                "operationId": "admin.features.cities.update",
+                "summary": "Switch a feature on or off in one city (tracker G-124), or clear the\ncity's switch so it follows the setting for everyone",
+                "tags": [
+                    "Feature"
+                ],
+                "parameters": [
+                    {
+                        "name": "feature",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "city",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "override": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "enum": [
+                                            "on",
+                                            "off",
+                                            null
+                                        ]
+                                    },
+                                    "reason": {
+                                        "type": "string",
+                                        "maxLength": 500
+                                    }
+                                },
+                                "required": [
+                                    "override",
+                                    "reason"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "name": {
+                                                                    "type": "string"
+                                                                },
+                                                                "description": {
+                                                                    "type": "string"
+                                                                },
+                                                                "rollout_percent": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "override": {},
+                                                                "cities": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "id": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "name": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "override": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "active": {
+                                                                                "type": "boolean"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "id",
+                                                                            "name",
+                                                                            "override",
+                                                                            "active"
+                                                                        ]
+                                                                    }
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "name",
+                                                                "description",
+                                                                "rollout_percent",
+                                                                "override",
+                                                                "cities"
                                                             ]
                                                         },
                                                         {

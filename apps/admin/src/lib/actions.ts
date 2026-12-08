@@ -503,12 +503,14 @@ export async function setFeatureOverride(
   const feature = String(formData.get("feature") ?? "");
   const choice = String(formData.get("override") ?? "");
   const reason = String(formData.get("reason") ?? "").trim();
+  // One city's switch (tracker G-124), or the switch for everyone.
+  const city = String(formData.get("city") ?? "");
 
   if (reason.length < 3) return { ok: false, message: t("features.reasonNeeded") };
 
   try {
     const body = { override: choice === "on" || choice === "off" ? choice : null, reason };
-    await api(`/admin/features/${feature}`, { method: "PUT", body });
+    await api(city === "" ? `/admin/features/${feature}` : `/admin/features/${feature}/cities/${city}`, { method: "PUT", body });
   } catch (error) {
     return await failure(error, t("features.failed"));
   }

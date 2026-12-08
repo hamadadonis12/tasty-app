@@ -58,6 +58,18 @@ class OfferScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 18),
 
+                  // A second order for this trip (grouped deliveries, G-124).
+                  if (offer.isGrouped) ...[
+                    DriverBanner(
+                      key: const Key('offer-grouped'),
+                      message: offer.groupExtraMinutes == null
+                          ? l.groupedOfferPlain(offer.groupedWithReference ?? '')
+                          : l.groupedOffer(offer.groupedWithReference ?? '', offer.groupExtraMinutes!),
+                      tone: BannerTone.info,
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(18),

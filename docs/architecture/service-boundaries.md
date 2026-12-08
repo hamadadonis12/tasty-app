@@ -33,7 +33,7 @@ data lines and the controllers to these rules: see
 | **Support** | `Support`, `Disputes` | `support_teams`, `support_team_members`, `support_sla_targets`, `support_cases`, `support_case_events`, `help_articles`, `disputes`, `dispute_events` |
 | **Risk** | `Risk` | `risk_flags` |
 | **Reporting** | `Reporting` | none: reads, from the replica where there is one |
-| **Platform** | `Audit`, `Events`, `Realtime`, `Features`, `Monitoring`, `Cities`, `Money`, `Settings` | `audit_logs`, `outbox_messages`, `realtime_events`, `feature_overrides`, `idempotency_keys`, `cities`, `districts`, `exchange_rates`, `platform_settings`, and the framework's own: `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `migrations` |
+| **Platform** | `Audit`, `Events`, `Realtime`, `Features`, `Monitoring`, `Cities`, `Money`, `Settings` | `audit_logs`, `outbox_messages`, `realtime_events`, `feature_overrides`, `feature_city_overrides`, `idempotency_keys`, `cities`, `districts`, `exchange_rates`, `platform_settings`, and the framework's own: `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `migrations` |
 
 Three files sit in the `Customers` namespace but belong to Ordering or
 Catalogue (the test maps them by file). Moving them is a rename with no

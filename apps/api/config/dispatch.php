@@ -192,4 +192,19 @@ return [
         'base_centimes' => (int) env('DISPATCH_PAYOUT_BASE_CENTIMES', 150000),
         'per_ring_centimes' => (int) env('DISPATCH_PAYOUT_PER_RING_CENTIMES', 40000),
     ],
+    /*
+     * Grouped deliveries (tracker G-124, #59), switched on per city in the
+     * console (feature "grouped-deliveries"). A driver who has not yet
+     * collected an order may be offered a second one from the same branch,
+     * or one at most `max_branch_rings` away, going the same way, when the
+     * first customer waits at most `max_extra_minutes` longer for it.
+     */
+    'grouping' => [
+        'max_extra_minutes' => (int) env('DISPATCH_GROUP_MAX_EXTRA_MINUTES', 8),
+        'max_branch_rings' => (int) env('DISPATCH_GROUP_MAX_BRANCH_RINGS', 1),
+        // The two drop-offs, seen from the second branch, at most this far apart in direction.
+        'max_bearing_degrees' => (int) env('DISPATCH_GROUP_MAX_BEARING_DEGREES', 45),
+        // Time at the second restaurant and the first door, on top of travel.
+        'handling_minutes' => (int) env('DISPATCH_GROUP_HANDLING_MINUTES', 2),
+    ],
 ];

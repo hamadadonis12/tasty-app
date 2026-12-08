@@ -963,5 +963,16 @@
   "pricing.busy.cap": "Au plus (FC, facultatif)",
   "pricing.busy.driverShare": "Part du livreur (%)",
   "pricing.busy.driverShareHelp": "Ajoutée au paiement du livreur qui porte la commande.",
-  "ops.busyFee": "Frais de livraison aux heures de pointe ({share} au livreur)"
+  "ops.busyFee": "Frais de livraison aux heures de pointe ({share} au livreur)",
+  "delivery.grouped": "Livrées ensemble",
+  "delivery.groupedWith": "avec {references}",
+  "delivery.carriedWith": "Portée par le même livreur avec",
+  "dispatch.groupedWith": "Deuxième commande avec {reference}, environ {minutes} min de plus pour ce client",
+  "features.byCity": "Par ville",
+  "features.isOn": "Activé",
+  "features.isOff": "Désactivé",
+  "features.citySwitch": "Réglé pour cette ville",
+  "features.followEveryone": "Comme pour tout le monde",
+  "features.onInCity": "Activé dans cette ville",
+  "features.offInCity": "Désactivé dans cette ville"
 }

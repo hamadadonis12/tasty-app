@@ -52,6 +52,8 @@ export type DeliveryRow = {
   delivered_at: string | null;
   cancellation_reason: string | null;
   updated_at: string | null;
+  /** Carried together with other orders by the same driver (G-124). */
+  group?: { id: string; deliveries: { id: string; order_reference: string | null; stage: string }[] } | null;
 };
 
 export type DeliveryEvent = {
@@ -219,6 +221,9 @@ export type DispatchOffer = {
   offered_at: string | null;
   expires_at: string | null;
   responded_at: string | null;
+  /** Offered as a second order to a driver already on their way (G-124). */
+  grouped_with_reference?: string | null;
+  group_extra_minutes?: number | null;
 };
 
 export type AuditEntry = {
@@ -498,7 +503,14 @@ export type AdminOrderDetail = {
   deliveries: { id: string; stage: string; stage_label: string; driver: string | null }[];
 };
 
-export type FeatureFlag = Corrected<ResponseItem<"admin.features.index">, { override: "on" | "off" | null }>;
+/** A feature switch, with its per-city switches (tracker G-124). */
+export type FeatureFlag = Corrected<
+  ResponseItem<"admin.features.index">,
+  {
+    override: "on" | "off" | null;
+    cities?: { id: string; name: string; override: "on" | "off" | null; active: boolean }[];
+  }
+>;
 
 export type PromotionPreview = ResponseData<"admin.promotions.preview">;
 export type PromotionPreviewRow = PromotionPreview["results"][number];

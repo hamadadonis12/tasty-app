@@ -104,6 +104,10 @@ final class DispatchService
             ]);
         }
 
+        // A driver already heading to this branch may take it too (G-124),
+        // alongside the free drivers asked below: the first to accept wins.
+        $this->offerGrouped($delivery);
+
         if ($candidates->isEmpty()) {
             return $delivery->fresh();
         }
@@ -165,6 +169,26 @@ final class DispatchService
         return null;
     }
 
+    /**
+     * Offer this delivery to the driver it fits best as a second order
+     * (grouped deliveries, tracker G-124), when the city has them switched on.
+     */
+    public function offerGrouped(Delivery $delivery): ?DispatchOffer
+    {
+        $best = app(DeliveryGrouping::class)->bestHost($delivery);
+
+        if ($best === null) {
+            return null;
+        }
+
+        return $this->offerToDriver($delivery, [
+            'driver' => $best['driver'],
+            'score' => null,
+            'grouped_with' => $best['host'],
+            'extra_minutes' => $best['extra_minutes'],
+        ], 0);
+    }
+
     private function offerToDriver(Delivery $delivery, array $entry, int $index): ?DispatchOffer
     {
         $driver = $entry['driver'];
@@ -207,6 +231,9 @@ final class DispatchService
                      */
                     'expires_at' => now()->addSeconds((int) config('dispatch.offer_ttl_seconds')),
                     'offered_at' => now(),
+                    // A second order for a driver already on their way (G-124).
+                    'grouped_with_delivery_id' => isset($entry['grouped_with']) ? $entry['grouped_with']->getKey() : null,
+                    'group_extra_minutes' => $entry['extra_minutes'] ?? null,
                 ]);
             });
         } catch (UniqueConstraintViolationException) {
@@ -297,9 +324,10 @@ final class DispatchService
         $branch = $order->branch;
 
         $candidates = $this->candidatesFor($order, $branch);
+        $grouped = $this->offerGrouped($delivery);
 
         if ($candidates->isEmpty()) {
-            return null;
+            return $grouped;
         }
 
         /*
@@ -307,7 +335,7 @@ final class DispatchService
          * used to ask exactly one, whatever dispatch.broadcast_count said, so
          * a declined order crawled through drivers one at a time.
          */
-        return $this->offerToTop($delivery, $this->ranker->rank($candidates, $order, $branch))[0] ?? null;
+        return $this->offerToTop($delivery, $this->ranker->rank($candidates, $order, $branch))[0] ?? $grouped;
     }
 
     /** @return Collection<int, Driver> */

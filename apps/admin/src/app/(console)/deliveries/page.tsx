@@ -28,7 +28,7 @@ const STAGES = [
 export default async function DeliveriesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ stage?: string; stuck?: string; needs_help?: string; page?: string }>;
+  searchParams: Promise<{ stage?: string; stuck?: string; needs_help?: string; grouped?: string; page?: string }>;
 }) {
   const t = await getT();
   const locale = await getLocale();
@@ -42,6 +42,8 @@ export default async function DeliveriesPage({
   if (filters.stuck === "1") query.set("stuck", "1");
   // Drivers who asked for help at the door (audit NF-102).
   if (filters.needs_help === "1") query.set("needs_help", "1");
+  // Carried together with another order (grouped deliveries, G-124).
+  if (filters.grouped === "1") query.set("grouped", "1");
 
   let deliveries: DeliveryRow[];
   let total: number | null;
@@ -155,6 +157,12 @@ export default async function DeliveriesPage({
           >
             {t("src_deliveries_page.not_moving")}
           </Link>
+          <Link
+            href="/deliveries?grouped=1"
+            className={`rounded-full px-3 py-1 ${filters.grouped === "1" ? "bg-ink text-white" : "bg-black/5"}`}
+          >
+            {t("delivery.grouped")}
+          </Link>
           {(["offerPending", "assigned", "toCustomer", "delivered", "cancelled"] as const).map((stage) => (
             <Link
               key={stage}
@@ -192,6 +200,13 @@ export default async function DeliveriesPage({
                   <Link href={`/deliveries/${delivery.id}`} className="underline">
                     {delivery.order_reference ?? delivery.id.slice(0, 8)}
                   </Link>
+                  {delivery.group && delivery.group.deliveries.length > 0 ? (
+                    <span className="block text-xs font-normal text-black/65">
+                      {t("delivery.groupedWith", {
+                        references: delivery.group.deliveries.map((other) => other.order_reference ?? other.id.slice(0, 8)).join(", "),
+                      })}
+                    </span>
+                  ) : null}
                 </td>
                 <td className="py-2 pr-3">
                   <Pill tone={stageTone(delivery.stage)}>{delivery.stage_label}</Pill>
@@ -219,6 +234,7 @@ export default async function DeliveriesPage({
             stage: query.get("stage") ?? undefined,
             stuck: query.get("stuck") ?? undefined,
             needs_help: query.get("needs_help") ?? undefined,
+            grouped: query.get("grouped") ?? undefined,
           }}
           page={pageNumber}
           perPage={perPage}

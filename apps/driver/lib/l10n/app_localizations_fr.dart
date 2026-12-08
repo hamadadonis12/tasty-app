@@ -727,4 +727,17 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get historyLoadFailed =>
       'Vos livraisons passées n’ont pas pu être chargées.';
+
+  @override
+  String get alsoOnThisTrip => 'Aussi dans cette course';
+
+  @override
+  String groupedOffer(String reference, int minutes) {
+    return 'Une deuxième commande sur votre route : elle s’ajoute à $reference. Ce client attend environ $minutes min de plus.';
+  }
+
+  @override
+  String groupedOfferPlain(String reference) {
+    return 'Une deuxième commande sur votre route : elle s’ajoute à $reference.';
+  }
 }

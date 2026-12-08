@@ -766,8 +766,10 @@ class DriverSession extends ChangeNotifier {
 
       return result.fold(
         (updated) async {
+          final several = _carryingSeveral;
           _applyDelivery(current.id, updated);
           _banner = null;
+          if (several) await _refreshAuthoritativeState();
           return true;
         },
         (failure) async {
@@ -898,8 +900,10 @@ class DriverSession extends ChangeNotifier {
 
       return result.fold(
         (completed) async {
+          final several = _carryingSeveral;
           _applyDelivery(current.id, completed);
           _banner = null;
+          if (several) await _refreshAuthoritativeState();
 
           // Earnings are re-read from the ledger rather than added up here, so
           // the figure shown is the one the backend recorded.
@@ -939,8 +943,20 @@ class DriverSession extends ChangeNotifier {
     if (current != null && current.id != deliveryId) return;
 
     _activityWrites++;
-    _activity = DriverActivity(stage: updated.stage, stageLabel: updated.stageLabel, delivery: updated);
+    // The other orders on the trip stay listed until the server is asked
+    // again (grouped deliveries, G-124).
+    _activity = DriverActivity(
+      stage: updated.stage,
+      stageLabel: updated.stageLabel,
+      delivery: updated,
+      alsoCarrying: _activity?.alsoCarrying ?? const [],
+    );
   }
+
+  /// Carrying more than one order (G-124): after a step on one, ask the
+  /// server which to show next - a driver who collected the first order is
+  /// sent to collect the second before leaving the restaurant.
+  bool get _carryingSeveral => (_activity?.alsoCarrying.isNotEmpty ?? false);
 
   Future<void> _enqueue(PendingAction action) async {
     _pending = [..._pending, action];
@@ -1216,8 +1232,9 @@ class DriverSession extends ChangeNotifier {
       }
     }, (f) => _fail(f, silent: true));
 
-    // Offers only matter when there is nothing in progress.
-    if (delivery == null) {
+    // Offers only matter when there is nothing in progress - or when the
+    // server says a second order may still be offered (G-124).
+    if (delivery == null || (_activity?.groupedOffersPossible ?? false)) {
       await refreshOffers();
     } else {
       _offers = const [];

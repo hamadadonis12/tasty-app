@@ -23,9 +23,13 @@ class DeliveryScreen extends StatelessWidget {
     super.key,
     required this.delivery,
     this.navigation = const NavigationHandoff(),
+    this.alsoCarrying = const [],
   });
 
   final ActiveDelivery delivery;
+
+  /// The other orders on this trip (grouped deliveries, tracker G-124).
+  final List<CarriedDelivery> alsoCarrying;
 
   /// Injectable so a test can check which coordinates are handed over without
   /// a platform channel to open them with.
@@ -86,6 +90,30 @@ class DeliveryScreen extends StatelessWidget {
 
                     _StageHeader(delivery: delivery),
                     const SizedBox(height: 18),
+
+                    // Carrying more than one order (G-124): the others, each
+                    // with its own code, shown when their turn comes.
+                    if (alsoCarrying.isNotEmpty) ...[
+                      KeyedSubtree(
+                        key: const Key('also-carrying'),
+                        child: _Card(
+                        title: l.alsoOnThisTrip,
+                        children: [
+                          for (final other in alsoCarrying)
+                            DriverDetailRow(
+                              icon: Icons.layers_outlined,
+                              label: other.orderReference ?? l.delivery,
+                              value: [
+                                other.stageLabel,
+                                if ((other.restaurant ?? '').isNotEmpty) other.restaurant!,
+                                if ((other.dropoffArea ?? '').isNotEmpty) other.dropoffArea!,
+                              ].join(' · '),
+                            ),
+                        ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                    ],
 
                     _Card(
                       title: l.pickUp,

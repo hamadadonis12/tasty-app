@@ -612,6 +612,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::get('features', [AdminFeatureController::class, 'index'])->name('features.index');
         Route::put('features/{feature}', [AdminFeatureController::class, 'update'])
             ->where('feature', '[a-z0-9-]+')->name('features.update');
+        // One city's switch (tracker G-124).
+        Route::put('features/{feature}/cities/{city}', [AdminFeatureController::class, 'updateCity'])
+            ->where('feature', '[a-z0-9-]+')->whereUuid('city')->name('features.cities.update');
 
         /*
          * Demo affordances, registered only in local and testing.

@@ -206,5 +206,8 @@
   "earningsBaseFee": "Forfait {amount}",
   "earningsDistanceFee": "Distance {amount}",
   "earningsAdjustmentsTitle": "Ajustements",
-  "historyLoadFailed": "Vos livraisons passées n’ont pas pu être chargées."
+  "historyLoadFailed": "Vos livraisons passées n’ont pas pu être chargées.",
+  "alsoOnThisTrip": "Aussi dans cette course",
+  "groupedOffer": "Une deuxième commande sur votre route : elle s’ajoute à {reference}. Ce client attend environ {minutes} min de plus.",
+  "groupedOfferPlain": "Une deuxième commande sur votre route : elle s’ajoute à {reference}."
 }

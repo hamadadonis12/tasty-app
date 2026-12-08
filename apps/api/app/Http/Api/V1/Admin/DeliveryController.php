@@ -42,6 +42,8 @@ final class DeliveryController extends Controller
             'stage' => ['nullable', Rule::in(array_map(fn ($s) => $s->value, DeliveryStage::cases()))],
             'stuck' => ['nullable', 'boolean'],
             'needs_help' => ['nullable', 'boolean'],
+            // Only deliveries carried together with another (G-124).
+            'grouped' => ['nullable', 'boolean'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
@@ -58,6 +60,7 @@ final class DeliveryController extends Controller
             ->when($request->boolean('needs_help'), fn ($q) => $q
                 ->whereNotNull('help_requested_at')
                 ->whereNotIn('stage', ['delivered', 'cancelled', 'reassigned']))
+            ->when($request->boolean('grouped'), fn ($q) => $q->whereNotNull('group_id'))
             ->with(['order.branch.restaurant', 'driver.user', 'driver.activeVehicle'])
             ->orderByDesc('id')
             ->paginate(min((int) ($validated['per_page'] ?? 25), 100));
@@ -185,7 +188,7 @@ final class DeliveryController extends Controller
         $request->validate(['per_page' => ['nullable', 'integer', 'min:1', 'max:100']]);
 
         $offers = DispatchOffer::query()
-            ->with(['driver.user', 'delivery.order'])
+            ->with(['driver.user', 'delivery.order', 'groupedWith.order'])
             ->orderByDesc('id')
             ->paginate(min((int) $request->integer('per_page', 25), 100));
 
@@ -199,6 +202,9 @@ final class DeliveryController extends Controller
             'offered_at' => $o->offered_at->toIso8601String(),
             'expires_at' => $o->expires_at->toIso8601String(),
             'responded_at' => $o->responded_at?->toIso8601String(),
+            // Offered as a second order to a driver already on their way (G-124).
+            'grouped_with_reference' => $o->getAttribute('grouped_with_delivery_id') === null ? null : $o->groupedWith?->order?->getAttribute('reference'),
+            'group_extra_minutes' => $o->getAttribute('group_extra_minutes'),
         ]));
 
         return ApiResponse::paginated($offers);
@@ -240,6 +246,33 @@ final class DeliveryController extends Controller
             'help_requested_at' => $delivery->getAttribute('help_requested_at')?->toIso8601String(),
             'help_reason' => $delivery->getAttribute('help_reason'),
             'updated_at' => $delivery->updated_at->toIso8601String(),
+            // Carried together with other orders by the same driver (G-124).
+            'group' => $this->group($delivery),
+        ];
+    }
+
+    /**
+     * The other deliveries in this one's group, if it has one (G-124).
+     *
+     * @return array{id: string, deliveries: list<array{id: string, order_reference: ?string, stage: string}>}|null
+     */
+    private function group(Delivery $delivery): ?array
+    {
+        $group = $delivery->getAttribute('group_id');
+
+        if ($group === null) {
+            return null;
+        }
+
+        return [
+            'id' => (string) $group,
+            'deliveries' => Delivery::query()->where('group_id', $group)->whereKeyNot($delivery->getKey())
+                ->with('order:id,reference')->orderBy('id')->get()
+                ->map(fn (Delivery $other): array => [
+                    'id' => (string) $other->getAttribute('public_id'),
+                    'order_reference' => $other->order?->getAttribute('reference'),
+                    'stage' => $other->stage->value,
+                ])->values()->all(),
         ];
     }
 }

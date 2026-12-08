@@ -29,6 +29,8 @@ class Delivery extends Model
         return [
             'stage' => DeliveryStage::class,
             'payout_centimes' => 'integer',
+            'busy_bonus_centimes' => 'integer',
+            'driver_slot' => 'integer',
             'pickup_grid_distance' => 'integer',
             'dropoff_grid_distance' => 'integer',
             'pickup_eta_at' => 'datetime',
@@ -85,6 +87,22 @@ class Delivery extends Model
     {
         return $this->stage->isActive();
     }
+
+    /** The delivery this one was added to, when carried as a group (G-124). */
+    public function groupedWith(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'grouped_with_delivery_id');
+    }
+
+    /** The stages before the food is collected, when another order may still join (G-124). */
+    public const BEFORE_PICKUP = ['assigned', 'toRestaurant', 'atRestaurant'];
+
+    /**
+     * Which of a driver's deliveries to act on first: anything still to be
+     * collected, then in the order they were taken (tracker G-124). A driver
+     * carrying two orders collects both before leaving the restaurant.
+     */
+    public const FOCUS_ORDER = "case when stage in ('assigned', 'toRestaurant', 'atRestaurant') then 0 else 1 end, assigned_at, id";
 
     /** How long a live delivery may sit unmoved before it is "stuck". */
     public const STUCK_AFTER_MINUTES = 15;

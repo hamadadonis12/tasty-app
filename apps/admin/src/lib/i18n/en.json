@@ -963,5 +963,16 @@
   "pricing.busy.cap": "At most (FC, optional)",
   "pricing.busy.driverShare": "Driver's share (%)",
   "pricing.busy.driverShareHelp": "Added to the payout of the driver who carries the order.",
-  "ops.busyFee": "Busy-time delivery fee ({share} to the driver)"
+  "ops.busyFee": "Busy-time delivery fee ({share} to the driver)",
+  "delivery.grouped": "Carried together",
+  "delivery.groupedWith": "with {references}",
+  "delivery.carriedWith": "Carried by the same driver with",
+  "dispatch.groupedWith": "Second order with {reference}, about {minutes} min more for that customer",
+  "features.byCity": "By city",
+  "features.isOn": "On",
+  "features.isOff": "Off",
+  "features.citySwitch": "Set for this city",
+  "features.followEveryone": "Same as for everyone",
+  "features.onInCity": "On in this city",
+  "features.offInCity": "Off in this city"
 }

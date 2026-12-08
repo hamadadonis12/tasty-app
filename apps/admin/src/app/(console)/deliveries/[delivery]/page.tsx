@@ -63,6 +63,22 @@ export default async function DeliveryPage({
             )}
           </dl>
 
+          {/* Carried with other orders by the same driver (G-124). */}
+          {delivery.group && delivery.group.deliveries.length > 0 && (
+            <div className="mt-4 text-sm">
+              <p className="font-medium">{t("delivery.carriedWith")}</p>
+              <ul className="mt-1 space-y-1">
+                {delivery.group.deliveries.map((other) => (
+                  <li key={other.id}>
+                    <Link href={`/deliveries/${other.id}`} className="underline">
+                      {other.order_reference ?? other.id.slice(0, 8)}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           <p className="mt-4 text-xs text-black/65">
             {t("src_deliveries_delivery_page.the_customer_apos_s_address_and_the_hand")}
           </p>

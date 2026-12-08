@@ -183,7 +183,14 @@ class ActiveDelivery {
 /// a server-supplied state to render and never has to decide for itself
 /// whether "no delivery" means offline or idle.
 class DriverActivity {
-  const DriverActivity({required this.stage, required this.stageLabel, this.delivery, this.ended});
+  const DriverActivity({
+    required this.stage,
+    required this.stageLabel,
+    this.delivery,
+    this.ended,
+    this.alsoCarrying = const [],
+    this.groupedOffersPossible = false,
+  });
 
   final DeliveryStage stage;
   final String stageLabel;
@@ -191,6 +198,14 @@ class DriverActivity {
 
   /// A delivery taken away in the last few minutes, and why (audit DA-08).
   final EndedDelivery? ended;
+
+  /// The other orders carried on this trip (grouped deliveries, G-124).
+  /// [delivery] is always the one to act on now.
+  final List<CarriedDelivery> alsoCarrying;
+
+  /// The server may still offer a second order during [delivery], so the
+  /// app keeps asking for offers.
+  final bool groupedOffersPossible;
 
   factory DriverActivity.fromJson(Map<String, dynamic> json) => DriverActivity(
     stage: DeliveryStage.fromWire(json['stage'] as String?),
@@ -201,6 +216,38 @@ class DriverActivity {
     ended: json['ended'] is Map<String, dynamic>
         ? EndedDelivery.fromJson(json['ended'] as Map<String, dynamic>)
         : null,
+    alsoCarrying: (json['also_carrying'] as List<dynamic>? ?? const [])
+        .whereType<Map>()
+        .map((e) => CarriedDelivery.fromJson(e.cast<String, dynamic>()))
+        .toList(),
+    groupedOffersPossible: json['grouped_offers_possible'] as bool? ?? false,
+  );
+}
+
+/// Another order on the same trip (grouped deliveries, tracker G-124). It
+/// keeps its own hand-over code; it becomes the delivery on screen when its
+/// turn comes.
+class CarriedDelivery {
+  const CarriedDelivery({
+    required this.id,
+    required this.stageLabel,
+    this.orderReference,
+    this.restaurant,
+    this.dropoffArea,
+  });
+
+  final String id;
+  final String stageLabel;
+  final String? orderReference;
+  final String? restaurant;
+  final String? dropoffArea;
+
+  factory CarriedDelivery.fromJson(Map<String, dynamic> json) => CarriedDelivery(
+    id: json['id'] as String? ?? '',
+    stageLabel: json['stage_label'] as String? ?? '',
+    orderReference: json['order_reference'] as String?,
+    restaurant: json['restaurant'] as String?,
+    dropoffArea: json['dropoff_area'] as String?,
   );
 }
 

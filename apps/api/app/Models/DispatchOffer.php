@@ -32,6 +32,7 @@ class DispatchOffer extends Model
             'responded_at' => 'datetime',
             'rank' => 'integer',
             'score' => 'float',
+            'group_extra_minutes' => 'integer',
         ];
     }
 
@@ -43,6 +44,12 @@ class DispatchOffer extends Model
     public function driver(): BelongsTo
     {
         return $this->belongsTo(Driver::class);
+    }
+
+    /** The driver's delivery this order would be added to (grouped deliveries, G-124). */
+    public function groupedWith(): BelongsTo
+    {
+        return $this->belongsTo(Delivery::class, 'grouped_with_delivery_id');
     }
 
     public function isExpired(): bool

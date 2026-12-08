@@ -1678,6 +1678,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/features/{feature}/cities/{city}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch a feature on or off in one city (tracker G-124), or clear the
+         *     city's switch so it follows the setting for everyone
+         */
+        put: operations["admin.features.cities.update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/owner/restaurants/{restaurant}/statements": {
         parameters: {
             query?: never;
@@ -7103,6 +7123,8 @@ export interface operations {
                 stage?: "offline" | "idle" | "offerPending" | "assigned" | "toRestaurant" | "atRestaurant" | "pickedUp" | "toCustomer" | "arrived" | "handover" | "delivered" | "cancelled" | "reassigned" | null;
                 stuck?: boolean | null;
                 needs_help?: boolean | null;
+                /** @description Only deliveries carried together with another (G-124). */
+                grouped?: boolean | null;
                 per_page?: number | null;
             };
             header?: never;
@@ -7241,6 +7263,15 @@ export interface operations {
                             help_requested_at: string | null;
                             help_reason: unknown;
                             updated_at: string;
+                            /** @description Carried together with other orders by the same driver (G-124). */
+                            group: {
+                                id: string;
+                                deliveries: {
+                                    id: string;
+                                    order_reference: unknown;
+                                    stage: string;
+                                }[];
+                            } | null;
                         };
                         meta: unknown[];
                     } | {
@@ -7332,6 +7363,15 @@ export interface operations {
                             help_requested_at: string | null;
                             help_reason: unknown;
                             updated_at: string;
+                            /** @description Carried together with other orders by the same driver (G-124). */
+                            group: {
+                                id: string;
+                                deliveries: {
+                                    id: string;
+                                    order_reference: unknown;
+                                    stage: string;
+                                }[];
+                            } | null;
                         };
                         meta: unknown[];
                     } | {
@@ -7423,6 +7463,15 @@ export interface operations {
                             help_requested_at: string | null;
                             help_reason: unknown;
                             updated_at: string;
+                            /** @description Carried together with other orders by the same driver (G-124). */
+                            group: {
+                                id: string;
+                                deliveries: {
+                                    id: string;
+                                    order_reference: unknown;
+                                    stage: string;
+                                }[];
+                            } | null;
                         };
                         meta: unknown[];
                     } | {
@@ -8982,6 +9031,26 @@ export interface operations {
                                     locked: boolean;
                                 };
                             };
+                            /**
+                             * @description Grouped deliveries (tracker G-124). The delivery above is the
+                             *     one to act on now: anything still to collect first. The others
+                             *     the driver carries are listed here; each keeps its own code
+                             *     and becomes "delivery" when its turn comes.
+                             */
+                            also_carrying: {
+                                id: string;
+                                stage: string;
+                                /** @enum {string} */
+                                stage_label: "Hors ligne" | "En attente d’une commande" | "Nouvelle commande proposée" | "Commande attribuée" | "En route vers le restaurant" | "Au restaurant" | "Commande récupérée" | "En route vers le client" | "Chez le client" | "Remise en cours de confirmation" | "Livrée" | "Annulée" | "Réattribuée";
+                                order_reference: unknown;
+                                restaurant: unknown;
+                                dropoff_area: string;
+                            }[];
+                            /**
+                             * @description Whether a second order may still be offered: the app then keeps
+                             *     looking for offers during this delivery.
+                             */
+                            grouped_offers_possible: string;
                         };
                         meta: unknown[];
                     } | {
@@ -9955,6 +10024,16 @@ export interface operations {
                                 reference: string;
                                 item_count: unknown;
                             };
+                            /**
+                             * @description A second order for a driver already on their way (grouped
+                             *     deliveries, tracker G-124): which of their orders it joins and
+                             *     how much longer that customer waits. Null for an ordinary offer.
+                             */
+                            grouped_with: {
+                                delivery_id: string;
+                                order_reference: unknown;
+                                extra_minutes: unknown;
+                            } | null;
                         }[];
                         meta: unknown[];
                     } | {
@@ -11432,6 +11511,12 @@ export interface operations {
                             description: string;
                             rollout_percent: number;
                             override: unknown;
+                            cities: {
+                                id: string;
+                                name: string;
+                                override: string | null;
+                                active: boolean;
+                            }[];
                         }[];
                         meta: unknown[];
                     } | {
@@ -11488,6 +11573,83 @@ export interface operations {
                             description: string;
                             rollout_percent: number;
                             override: unknown;
+                            cities: {
+                                id: string;
+                                name: string;
+                                override: string | null;
+                                active: boolean;
+                            }[];
+                        } | null;
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.features.cities.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feature: string;
+                city: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string|null} */
+                    override: "on" | "off" | null;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            name: string;
+                            description: string;
+                            rollout_percent: number;
+                            override: unknown;
+                            cities: {
+                                id: string;
+                                name: string;
+                                override: string | null;
+                                active: boolean;
+                            }[];
                         } | null;
                         meta: unknown[];
                     } | {

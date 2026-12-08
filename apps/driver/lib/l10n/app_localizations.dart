@@ -1341,6 +1341,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your past deliveries could not be loaded.'**
   String get historyLoadFailed;
+
+  /// Also on this trip
+  ///
+  /// In en, this message translates to:
+  /// **'Also on this trip'**
+  String get alsoOnThisTrip;
+
+  /// A second order on your way: it joins {reference}. That customer waits about {minutes} min more.
+  ///
+  /// In en, this message translates to:
+  /// **'A second order on your way: it joins {reference}. That customer waits about {minutes} min more.'**
+  String groupedOffer(String reference, int minutes);
+
+  /// A second order on your way: it joins {reference}.
+  ///
+  /// In en, this message translates to:
+  /// **'A second order on your way: it joins {reference}.'**
+  String groupedOfferPlain(String reference);
 }
 
 class _AppLocalizationsDelegate

@@ -129,7 +129,12 @@ class Driver extends Model
         return $this->currentDelivery()->first();
     }
 
-    /** @return HasOne<Delivery, $this> */
+    /**
+     * The delivery to act on now. With two grouped deliveries (G-124), the
+     * one still to be collected, then the one taken first.
+     *
+     * @return HasOne<Delivery, $this>
+     */
     public function currentDelivery(): HasOne
     {
         return $this->hasOne(Delivery::class)
@@ -137,7 +142,25 @@ class Driver extends Model
                 DeliveryStage::Delivered->value,
                 DeliveryStage::Cancelled->value,
                 DeliveryStage::Reassigned->value,
-            ]);
+            ])
+            ->orderByRaw(Delivery::FOCUS_ORDER);
+    }
+
+    /**
+     * Every delivery the driver holds: one, or two carried together (G-124),
+     * in the order to act on them.
+     *
+     * @return HasMany<Delivery, $this>
+     */
+    public function liveDeliveries(): HasMany
+    {
+        return $this->hasMany(Delivery::class)
+            ->whereNotIn('stage', [
+                DeliveryStage::Delivered->value,
+                DeliveryStage::Cancelled->value,
+                DeliveryStage::Reassigned->value,
+            ])
+            ->orderByRaw(Delivery::FOCUS_ORDER);
     }
 
     public function hasActiveDelivery(): bool
