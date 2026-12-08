@@ -48,12 +48,21 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const currencies = [...new Set(cities.map((c) => c.currency)).add("CDF").add("USD")].map((c) => ({ value: c, label: c }));
 
   // What is still owed, per currency: francs and dollars are never added.
+  // What TastyLife pays out and what parties owe it (a restaurant's cash
+  // pickups, review F1) are kept apart rather than netted.
   const owed = new Map<string, number>();
-  for (const s of statements.filter((s) => s.status === "issued")) owed.set(s.currency, (owed.get(s.currency) ?? 0) + s.net_minor);
+  const owedToUs = new Map<string, number>();
+  for (const s of statements.filter((s) => s.status === "issued")) {
+    if (s.net_minor >= 0) owed.set(s.currency, (owed.get(s.currency) ?? 0) + s.net_minor);
+    else owedToUs.set(s.currency, (owedToUs.get(s.currency) ?? 0) - s.net_minor);
+  }
 
   return (
     <>
       <h1 className="text-xl font-semibold">{t("ops.finance")}</h1>
+      <p className="text-sm">
+        <Link className="underline" href="/finance/payments">{t("ops.paymentsOwedBack")}</Link>
+      </p>
 
       <Card
         title={t("ops.statements")}
@@ -70,6 +79,14 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
             {t("ops.stillOwed")}{" "}
             {[...owed.entries()].map(([currency, net]) => (
               <span key={currency} className="mr-3 font-semibold tabular-nums">{money(net, currency)}</span>
+            ))}
+          </p>
+        )}
+        {owedToUs.size > 0 && (
+          <p className="mb-3 text-sm">
+            {t("ops.owedByParties")}{" "}
+            {[...owedToUs.entries()].map(([currency, amount]) => (
+              <span key={currency} className="mr-3 font-semibold tabular-nums">{money(amount, currency)}</span>
             ))}
           </p>
         )}
@@ -92,7 +109,9 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                 <td className="py-2 pr-3"><Link className="underline" href={`/finance/${s.id}`}>{s.number}</Link></td>
                 <td className="py-2 pr-3">{s.party_name} <span className="text-xs text-black/55">{t(s.party_type === "restaurant" ? "ops.restaurant" : "ops.driver")}</span></td>
                 <td className="py-2 pr-3">{shortDate(s.period_start, locale)} — {shortDate(s.period_end, locale)}</td>
-                <td className="py-2 pr-3 tabular-nums">{money(s.net_minor, s.currency)}</td>
+                <td className="py-2 pr-3 tabular-nums">
+                  {s.net_minor < 0 ? `${t("ops.owedToTastyLife")} ${money(-s.net_minor, s.currency)}` : money(s.net_minor, s.currency)}
+                </td>
                 <td className="py-2 pr-3">{s.status === "paid" ? <Pill tone="good">{t("ops.paid")}</Pill> : <Pill tone="warn">{t("ops.unpaid")}</Pill>}</td>
               </tr>
             ))}

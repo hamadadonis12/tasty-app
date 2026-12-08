@@ -76,20 +76,58 @@ export type Statement = {
   gross_minor: MoneyMinor;
   commission_minor: MoneyMinor;
   adjustments_minor: MoneyMinor;
+  /** Cash the party already took from customers, set against the net (review F1, F4). */
+  cash_held_minor?: MoneyMinor;
+  /** Negative: the party owes TastyLife the difference. */
   net_minor: MoneyMinor;
+  balance?: "payable_to_party" | "owed_by_party" | "nothing_due";
   status: "issued" | "paid";
   paid_at: string | null;
   payment_reference: string | null;
   created_at: string;
   lines?: {
-    kind: "order" | "delivery" | "adjustment";
+    kind: "order" | "delivery" | "adjustment" | "cash";
     reference: string;
     occurred_at: string;
     gross_minor: MoneyMinor;
     commission_minor: MoneyMinor;
     adjustment_minor: MoneyMinor;
+    cash_held_minor?: MoneyMinor;
     net_minor: MoneyMinor;
   }[];
+};
+
+/** The cash a driver holds for TastyLife, and its history (review F4). */
+export type DriverCash = {
+  driver_id: string;
+  held: { currency: string; held_minor: MoneyMinor }[];
+  entries: {
+    id: string;
+    kind: "collected" | "handed_in" | "deducted";
+    amount_minor: MoneyMinor;
+    currency: string;
+    order_reference: string | null;
+    statement_number: string | null;
+    note: string | null;
+    recorded_by: string | null;
+    occurred_at: string | null;
+  }[];
+};
+
+/** A payment whose money has to go back (review F11). */
+export type PaymentOwedBack = {
+  id: string;
+  order_id: string | null;
+  order_reference: string | null;
+  provider: string;
+  status: string;
+  amount_minor: MoneyMinor;
+  currency: string;
+  late_succeeded_at: string | null;
+  refund_required_at: string | null;
+  refund_requested_at: string | null;
+  refund_failure_reason: string | null;
+  refunded_at: string | null;
 };
 
 export type Adjustment = {

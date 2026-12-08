@@ -8,6 +8,8 @@ import { Card, Pill, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
 import { ApiError, ago, api, shortDateTime } from "@/lib/api";
 import type { Driver } from "@/lib/types";
+import type { DriverCash } from "@/lib/operations-types";
+import { DriverCashCard } from "@/components/driver-cash";
 import { getLocale, getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +33,15 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
   }
 
   const documents = driver.documents;
+
+  // The cash the driver holds (review F4). Only administrators who manage
+  // finance may see it; for anyone else the card is left out.
+  let cash: DriverCash | null = null;
+  try {
+    cash = await api<DriverCash>(`/admin/drivers/${id}/cash`);
+  } catch {
+    cash = null;
+  }
 
   return (
     <>
@@ -87,6 +98,8 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
           )}
         </Card>
       </div>
+
+      {cash && <DriverCashCard cash={cash} t={t} locale={locale} />}
 
       <Card title={t("drivers.phones")}>
         {(driver.devices ?? []).length === 0 ? (

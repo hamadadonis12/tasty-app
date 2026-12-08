@@ -472,5 +472,8 @@
   "money.reasonCode.customer_claim_unfair": "Réclamation du client injustifiée",
   "money.reasonCode.missing_items": "Articles manquants",
   "money.reasonCode.other": "Autre chose",
-  "env.notLive": "serveur de test. Les commandes, les personnes et l’argent ici ne sont pas réels."
+  "env.notLive": "serveur de test. Les commandes, les personnes et l’argent ici ne sont pas réels.",
+  "money.owed": "{amount} dus à TastyLife",
+  "money.awaitingYourPayment": "En attente de votre paiement",
+  "money.breakdownWithCash": "Ventes {gross} − commission {commission} + ajustements {adjustments} − espèces encaissées au comptoir {cash} ="
 }

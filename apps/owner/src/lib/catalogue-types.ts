@@ -69,7 +69,11 @@ export type Statement = {
   gross_minor: number;
   commission_minor: number;
   adjustments_minor: number;
+  /** Cash the restaurant already took at the counter (cash pickups, review F1). */
+  cash_held_minor?: number;
+  /** Negative: the restaurant owes TastyLife the difference. */
   net_minor: number;
+  balance?: "payable_to_party" | "owed_by_party" | "nothing_due";
   status: "issued" | "paid";
   paid_at: string | null;
   payment_reference: string | null;

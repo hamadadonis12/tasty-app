@@ -71,19 +71,32 @@ export default async function MoneyPage() {
                     {shortDate(s.period_start, locale)} — {shortDate(s.period_end, locale)} · {t("money.orders", { count: s.line_count })}
                   </span>
                   <span className="block tabular-nums">
-                    {t("money.breakdown", {
-                      gross: money(s.gross_minor, s.currency),
-                      commission: money(s.commission_minor, s.currency),
-                      adjustments: money(s.adjustments_minor, s.currency),
-                    })}{" "}
-                    <strong>{t("money.net", { amount: money(s.net_minor, s.currency) })}</strong>
+                    {(s.cash_held_minor ?? 0) > 0
+                      ? t("money.breakdownWithCash", {
+                          gross: money(s.gross_minor, s.currency),
+                          commission: money(s.commission_minor, s.currency),
+                          adjustments: money(s.adjustments_minor, s.currency),
+                          cash: money(s.cash_held_minor ?? 0, s.currency),
+                        })
+                      : t("money.breakdown", {
+                          gross: money(s.gross_minor, s.currency),
+                          commission: money(s.commission_minor, s.currency),
+                          adjustments: money(s.adjustments_minor, s.currency),
+                        })}{" "}
+                    {/* Cash pickups: the restaurant already has the money and
+                        owes TastyLife its commission (review F1). */}
+                    <strong>
+                      {s.net_minor < 0
+                        ? t("money.owed", { amount: money(-s.net_minor, s.currency) })
+                        : t("money.net", { amount: money(s.net_minor, s.currency) })}
+                    </strong>
                   </span>
                 </span>
                 <span className="flex items-center gap-3">
                   {s.status === "paid" ? (
                     <Pill tone="good">{t("money.paidOn", { date: shortDate(s.paid_at, locale), reference: s.payment_reference ?? "—" })}</Pill>
                   ) : (
-                    <Pill tone="warn">{t("money.awaitingPayment")}</Pill>
+                    <Pill tone="warn">{t(s.net_minor < 0 ? "money.awaitingYourPayment" : "money.awaitingPayment")}</Pill>
                   )}
                   <a className="underline" href={`/statements/${s.id}/pdf`}>PDF</a>
                   <a className="underline" href={`/statements/${s.id}/csv`}>CSV</a>

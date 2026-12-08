@@ -16,6 +16,7 @@ let DisputePage: typeof import("../src/app/(console)/disputes/[dispute]/page.tsx
 let SupportPage: typeof import("../src/app/(console)/support/page.tsx").default;
 let CitiesPage: typeof import("../src/app/(console)/cities/page.tsx").default;
 let actions: typeof import("../src/lib/operations-actions.ts");
+let PaymentsPage: typeof import("../src/app/(console)/finance/payments/page.tsx").default;
 
 before(async () => {
   FinancePage = (await import("../src/app/(console)/finance/page.tsx")).default;
@@ -24,6 +25,7 @@ before(async () => {
   SupportPage = (await import("../src/app/(console)/support/page.tsx")).default;
   CitiesPage = (await import("../src/app/(console)/cities/page.tsx")).default;
   actions = await import("../src/lib/operations-actions.ts");
+  PaymentsPage = (await import("../src/app/(console)/finance/payments/page.tsx")).default;
 });
 
 let view: Rendered | null = null;
@@ -122,6 +124,64 @@ describe("finance (G-110, G-122)", () => {
 
     await actions.addAdjustment(null, form({ party_type: "driver", party_id: "d-1", amount: "-12,50", currency: "USD", reason_code: "penalty", note: "Late" }));
     assert.equal((apiCalls[1].body as { amount_minor: number }).amount_minor, -1250);
+  });
+
+  it("review F1: a statement the restaurant owes on says so, with the cash it already held", async () => {
+    apiAnswers(() => ({ body: { data: { ...statement({ cash_held_minor: 1000000, net_minor: -100000, balance: "owed_by_party", gross_minor: 1000000, commission_minor: 100000, adjustments_minor: 0 }), lines: [
+      { kind: "order", reference: "TL-PICKUP", occurred_at: "2026-11-26T12:00:00+00:00", gross_minor: 1000000, commission_minor: 100000, adjustment_minor: 0, cash_held_minor: 1000000, net_minor: -100000 },
+    ] } } }));
+
+    view = await render(await StatementPage({ params: Promise.resolve({ statement: statement().id }) }));
+
+    // The headline says the restaurant owes the commission, not a payout.
+    assert.match(view.text(), /Owed to TastyLife\s*1 000 FC/);
+    assert.match(view.text(), /Cash already held\s*-10 000 FC/);
+    assert.match(view.text(), /holds more cash than it is owed/);
+  });
+
+  it("review F1: the list keeps what TastyLife pays and what it is owed apart", async () => {
+    apiAnswers((call) => {
+      if (call.path.startsWith("/admin/statements")) {
+        return { body: { data: [statement(), statement({ id: "s-2", number: "SR-2", net_minor: -100000 })], meta: {} } };
+      }
+      if (call.path === "/admin/cities") return { body: { data: [] } };
+      return { body: { data: [], meta: {} } };
+    });
+
+    view = await render(await FinancePage({ searchParams: Promise.resolve({}) }));
+
+    assert.match(view.text(), /Still owed:\s*23 500 FC/);
+    assert.match(view.text(), /Owed to TastyLife:\s*1 000 FC/);
+  });
+
+  it("review F4: a driver's cash hand-in is sent in minor units, once per click", async () => {
+    const driver = "44444444-4444-4444-4444-444444444444";
+    const bad = await actions.recordCashHandIn(null, form({ driver, amount: "abc", currency: "CDF" }));
+    assert.equal(bad.ok, false);
+    assert.equal(apiCalls.length, 0);
+
+    apiAnswers(() => ({ status: 201, body: { data: { driver_id: driver, held: [], entries: [] } } }));
+    const done = await actions.recordCashHandIn(null, form({ driver, amount: "1 500", currency: "CDF", note: "Office" }));
+
+    assert.equal(done.ok, true);
+    assert.equal(apiCalls[0].path, `/admin/drivers/${driver}/cash/hand-ins`);
+    assert.deepEqual(apiCalls[0].body, { amount_minor: 150000, currency: "CDF", note: "Office" });
+    assert.ok(apiCalls[0].headers["Idempotency-Key"] ?? apiCalls[0].headers["idempotency-key"]);
+  });
+
+  it("review F11: lists payments to give back, by filter", async () => {
+    apiAnswers(() => ({ body: { data: [{
+      id: "p-1", order_id: "o-1", order_reference: "TL-LATE01", provider: "simulated", status: "refunded", amount_minor: 1250000, currency: "CDF",
+      late_succeeded_at: "2026-12-02T10:00:00+00:00", refund_required_at: "2026-12-02T10:00:00+00:00", refund_requested_at: "2026-12-02T10:00:01+00:00",
+      refund_failure_reason: null, refunded_at: "2026-12-02T10:00:02+00:00",
+    }], meta: {} } }));
+
+    view = await render(await PaymentsPage({ searchParams: Promise.resolve({ filter: "late_success" }) }));
+
+    assert.equal(apiCalls[0].path, "/admin/payments?filter=late_success");
+    assert.match(view.text(), /TL-LATE01/);
+    assert.match(view.text(), /12 500 FC/);
+    assert.match(view.text(), /Refunded/);
   });
 
   it("says what the API refused", async () => {
