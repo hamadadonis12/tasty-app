@@ -1341,6 +1341,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your past deliveries could not be loaded.'**
   String get historyLoadFailed;
+
+  /// Photo of the hand-over (optional)
+  ///
+  /// In en, this message translates to:
+  /// **'Photo of the hand-over (optional)'**
+  String get proofPhotoOptional;
+
+  /// Take a photo of the hand-over
+  ///
+  /// In en, this message translates to:
+  /// **'Take a photo of the hand-over'**
+  String get proofPhotoRequired;
+
+  /// Photo taken. Tap to take another.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo taken. Tap to take another.'**
+  String get proofPhotoTaken;
+
+  /// Take the photo first: a photo is needed with every delivery here.
+  ///
+  /// In en, this message translates to:
+  /// **'Take the photo first: a photo is needed with every delivery here.'**
+  String get proofPhotoNeededFirst;
+
+  /// Only TastyLife support sees it, and the customer if you leave the order at the door. Your location is removed from it.
+  ///
+  /// In en, this message translates to:
+  /// **'Only TastyLife support sees it, and the customer if you leave the order at the door. Your location is removed from it.'**
+  String get proofPhotoPrivate;
+
+  /// Leave at the door
+  ///
+  /// In en, this message translates to:
+  /// **'Leave at the door'**
+  String get leaveAtDoor;
+
+  /// The customer asked for it to be left at the door. Take a photo of it there; no code is needed.
+  ///
+  /// In en, this message translates to:
+  /// **'The customer asked for it to be left at the door. Take a photo of it there; no code is needed.'**
+  String get leaveAtDoorHint;
+
+  /// Left at the door. The customer can see your photo.
+  ///
+  /// In en, this message translates to:
+  /// **'Left at the door. The customer can see your photo.'**
+  String get leftAtDoorDone;
+
+  /// Tip from the customer (yours)
+  ///
+  /// In en, this message translates to:
+  /// **'Tip from the customer (yours)'**
+  String get tipFromCustomer;
+
+  /// Includes the tip of {amount}
+  ///
+  /// In en, this message translates to:
+  /// **'Includes the tip of {amount}'**
+  String tipInCashToCollect(String amount);
+
+  /// Tips
+  ///
+  /// In en, this message translates to:
+  /// **'Tips'**
+  String get earningsTips;
+
+  /// + {amount} tip
+  ///
+  /// In en, this message translates to:
+  /// **'+ {amount} tip'**
+  String earningsTipEntry(String amount);
 }
 
 class _AppLocalizationsDelegate

@@ -927,5 +927,63 @@
   "historyLoadFailed": "Your past deliveries could not be loaded.",
   "@historyLoadFailed": {
     "description": "Your past deliveries could not be loaded."
+  },
+  "proofPhotoOptional": "Photo of the hand-over (optional)",
+  "@proofPhotoOptional": {
+    "description": "Photo of the hand-over (optional)"
+  },
+  "proofPhotoRequired": "Take a photo of the hand-over",
+  "@proofPhotoRequired": {
+    "description": "Take a photo of the hand-over"
+  },
+  "proofPhotoTaken": "Photo taken. Tap to take another.",
+  "@proofPhotoTaken": {
+    "description": "Photo taken. Tap to take another."
+  },
+  "proofPhotoNeededFirst": "Take the photo first: a photo is needed with every delivery here.",
+  "@proofPhotoNeededFirst": {
+    "description": "Take the photo first: a photo is needed with every delivery here."
+  },
+  "proofPhotoPrivate": "Only TastyLife support sees it, and the customer if you leave the order at the door. Your location is removed from it.",
+  "@proofPhotoPrivate": {
+    "description": "Only TastyLife support sees it, and the customer if you leave the order at the door. Your location is removed from it."
+  },
+  "leaveAtDoor": "Leave at the door",
+  "@leaveAtDoor": {
+    "description": "Leave at the door"
+  },
+  "leaveAtDoorHint": "The customer asked for it to be left at the door. Take a photo of it there; no code is needed.",
+  "@leaveAtDoorHint": {
+    "description": "The customer asked for it to be left at the door. Take a photo of it there; no code is needed."
+  },
+  "leftAtDoorDone": "Left at the door. The customer can see your photo.",
+  "@leftAtDoorDone": {
+    "description": "Left at the door. The customer can see your photo."
+  },
+  "tipFromCustomer": "Tip from the customer (yours)",
+  "@tipFromCustomer": {
+    "description": "Tip from the customer (yours)"
+  },
+  "tipInCashToCollect": "Includes the tip of {amount}",
+  "@tipInCashToCollect": {
+    "description": "Includes the tip of {amount}",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "earningsTips": "Tips",
+  "@earningsTips": {
+    "description": "Tips"
+  },
+  "earningsTipEntry": "+ {amount} tip",
+  "@earningsTipEntry": {
+    "description": "+ {amount} tip",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
   }
 }

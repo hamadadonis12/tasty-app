@@ -20,6 +20,9 @@ enum ApiErrorCode {
   locationStale('LOCATION_STALE'),
   handoverCodeInvalid('HANDOVER_CODE_INVALID'),
   handoverLocked('HANDOVER_LOCKED'),
+
+  /// A photo of the hand-over is needed before it can be finished (#41).
+  proofPhotoRequired('PROOF_PHOTO_REQUIRED'),
   rateLimited('RATE_LIMITED'),
   dispatchUnavailable('DISPATCH_H3_UNAVAILABLE'),
   providerNotConfigured('PROVIDER_NOT_CONFIGURED'),

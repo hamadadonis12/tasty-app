@@ -211,6 +211,15 @@ class _Totals extends StatelessWidget {
           earnings.deliveryCount == 1 ? l.oneDelivery : l.manyDeliveries(earnings.deliveryCount),
           style: muted,
         ),
+        // Customers' tips (tracker #54), all the driver's, in the total.
+        if (headline.tipsCentimes > 0) ...[
+          const SizedBox(height: 8),
+          Text(
+            '${l.earningsTips}: ${formatMoney(headline.tipsCentimes, headline.currency)}',
+            key: const Key('earnings-tips'),
+            style: muted,
+          ),
+        ],
         if (headline.adjustmentsCentimes != 0) ...[
           const SizedBox(height: 8),
           Text(l.earningsFromDeliveries(formatMoney(headline.fromDeliveries, headline.currency)), style: muted),
@@ -252,6 +261,9 @@ class _EarningTile extends StatelessWidget {
       if (entry.baseCentimes != null) l.earningsBaseFee(formatMoney(entry.baseCentimes!, entry.currency)),
       if (entry.distanceCentimes != null && entry.distanceCentimes! > 0)
         l.earningsDistanceFee(formatMoney(entry.distanceCentimes!, entry.currency)),
+      // The customer's tip for this trip (tracker #54), in its own currency.
+      if (entry.tipCentimes > 0)
+        l.earningsTipEntry(formatMoney(entry.tipCentimes, entry.tipCurrency ?? entry.currency)),
     ].join(' · ');
     final title = entry.restaurant ?? l.delivery;
     final details = [entry.reference, _time(entry.earnedAt)].whereType<String>().where((s) => s.isNotEmpty).join(' · ');

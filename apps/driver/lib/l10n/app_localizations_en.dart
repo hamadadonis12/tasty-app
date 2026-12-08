@@ -718,4 +718,44 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get historyLoadFailed => 'Your past deliveries could not be loaded.';
+
+  @override
+  String get proofPhotoOptional => 'Photo of the hand-over (optional)';
+
+  @override
+  String get proofPhotoRequired => 'Take a photo of the hand-over';
+
+  @override
+  String get proofPhotoTaken => 'Photo taken. Tap to take another.';
+
+  @override
+  String get proofPhotoNeededFirst => 'Take the photo first: a photo is needed with every delivery here.';
+
+  @override
+  String get proofPhotoPrivate => 'Only TastyLife support sees it, and the customer if you leave the order at the door. Your location is removed from it.';
+
+  @override
+  String get leaveAtDoor => 'Leave at the door';
+
+  @override
+  String get leaveAtDoorHint => 'The customer asked for it to be left at the door. Take a photo of it there; no code is needed.';
+
+  @override
+  String get leftAtDoorDone => 'Left at the door. The customer can see your photo.';
+
+  @override
+  String get tipFromCustomer => 'Tip from the customer (yours)';
+
+  @override
+  String tipInCashToCollect(String amount) {
+    return 'Includes the tip of $amount';
+  }
+
+  @override
+  String get earningsTips => 'Tips';
+
+  @override
+  String earningsTipEntry(String amount) {
+    return '+ $amount tip';
+  }
 }

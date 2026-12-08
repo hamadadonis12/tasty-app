@@ -1,7 +1,9 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 
+import '../../domain/models/delivery_models.dart';
 import '../../ui/driver_ui.dart';
 import '../session/driver_session.dart';
 import 'failed_delivery_sheet.dart';
@@ -31,9 +33,13 @@ Future<void> showHandoverSheet(BuildContext context, DriverSession session) {
 }
 
 class HandoverSheet extends StatefulWidget {
-  const HandoverSheet({super.key, required this.session});
+  const HandoverSheet({super.key, required this.session, this.picker});
 
   final DriverSession session;
+
+  /// Takes the proof-of-delivery photo; the camera when not given. Tests
+  /// give their own.
+  final Future<XFile?> Function()? picker;
 
   @override
   State<HandoverSheet> createState() => _HandoverSheetState();
@@ -44,6 +50,7 @@ class _HandoverSheetState extends State<HandoverSheet> {
   final _focus = FocusNode();
   bool _submitting = false;
   bool _askedForHelp = false;
+  bool _photographing = false;
 
   @override
   void initState() {
@@ -113,12 +120,68 @@ class _HandoverSheetState extends State<HandoverSheet> {
     _focus.requestFocus();
   }
 
+  /// Photograph the hand-over and send it (feature #41). True once the
+  /// server has it.
+  Future<bool> _takeProofPhoto() async {
+    if (_photographing) return false;
+    final cameraError = AppLocalizations.of(context).couldNotOpenCamera;
+    final picker = widget.picker;
+    setState(() => _photographing = true);
+
+    XFile? file;
+    try {
+      file = picker != null
+          ? await picker()
+          : await ImagePicker().pickImage(source: ImageSource.camera, maxWidth: 1600, imageQuality: 80);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _photographing = false);
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(cameraError)));
+      }
+      return false;
+    }
+
+    if (file == null) {
+      if (mounted) setState(() => _photographing = false);
+      return false;
+    }
+
+    final bytes = await file.readAsBytes();
+    final sent = await widget.session.uploadProofPhoto(bytes, file.name);
+    if (mounted) setState(() => _photographing = false);
+    return sent;
+  }
+
+  /// Leave it at the door, as the customer asked: a photo, then done.
+  Future<void> _leaveAtDoor() async {
+    final taken = widget.session.delivery?.proof.photoTaken ?? false;
+    if (!taken && !await _takeProofPhoto()) return;
+    if (!mounted) return;
+
+    setState(() => _submitting = true);
+    final done = await widget.session.leaveAtDoor();
+    if (!mounted) return;
+    setState(() => _submitting = false);
+
+    if (done) {
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      final l = AppLocalizations.of(context);
+      Navigator.of(context).pop();
+      messenger?.showSnackBar(
+        SnackBar(key: const Key('left-at-door-done'), content: Text(l.leftAtDoorDone)),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final delivery = widget.session.delivery;
     final attemptsRemaining = widget.session.handoverAttemptsRemaining;
     final locked = delivery?.handover.locked ?? false;
+    final proof = delivery?.proof ?? ProofState.none;
+    // The server refuses the code until there is a photo where one is required.
+    final needsPhoto = proof.photoRequired && !proof.photoTaken;
 
     return Padding(
       // Lifts the sheet above the keyboard, so the field and the button are
@@ -166,6 +229,40 @@ class _HandoverSheetState extends State<HandoverSheet> {
                 const SizedBox(height: 16),
               ],
 
+              /*
+               * Proof of delivery (feature #41): a photo of the hand-over,
+               * optional unless the server says this city needs one.
+               */
+              OutlinedButton.icon(
+                key: const Key('handover-proof-photo'),
+                onPressed: _photographing || _submitting ? null : _takeProofPhoto,
+                icon: Icon(proof.photoTaken ? Icons.check_circle_outline : Icons.photo_camera_outlined),
+                label: Text(
+                  proof.photoTaken
+                      ? l.proofPhotoTaken
+                      : proof.photoRequired
+                      ? l.proofPhotoRequired
+                      : l.proofPhotoOptional,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                l.proofPhotoPrivate,
+                style: const TextStyle(fontSize: 12, color: TastyColors.brandMute),
+              ),
+              if (proof.canLeaveAtDoor) ...[
+                const SizedBox(height: 12),
+                Text(l.leaveAtDoorHint, style: const TextStyle(fontSize: 13, height: 1.35)),
+                const SizedBox(height: 6),
+                FilledButton.tonalIcon(
+                  key: const Key('handover-leave-at-door'),
+                  onPressed: _submitting || _photographing ? null : _leaveAtDoor,
+                  icon: const Icon(Icons.door_front_door_outlined),
+                  label: Text(l.leaveAtDoor),
+                ),
+              ],
+              const SizedBox(height: 16),
+
               TextField(
                 key: const Key('handover-code-field'),
                 controller: _controller,
@@ -207,12 +304,21 @@ class _HandoverSheetState extends State<HandoverSheet> {
                 ),
               ],
 
+              if (needsPhoto) ...[
+                const SizedBox(height: 8),
+                Text(
+                  l.proofPhotoNeededFirst,
+                  key: const Key('handover-photo-needed'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 13, color: TastyColors.error, fontWeight: FontWeight.w600),
+                ),
+              ],
               const SizedBox(height: 20),
               DriverPrimaryAction(
                 key: const Key('handover-submit'),
                 label: l.confirmDelivery,
                 busy: _submitting || widget.session.isBusy,
-                onPressed: locked ? null : _submit,
+                onPressed: locked || needsPhoto ? null : _submit,
               ),
               const SizedBox(height: 4),
               DriverSecondaryAction(

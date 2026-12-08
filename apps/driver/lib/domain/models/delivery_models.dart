@@ -82,7 +82,16 @@ class ActiveDelivery {
     this.cashToCollectCentimes = 0,
     this.canReportFailure = false,
     this.unreachableAfter,
+    this.tipCentimes = 0,
+    this.proof = ProofState.none,
   });
+
+  /// The customer's tip, all of it the driver's (tracker #54). Part of
+  /// [cashToCollectCentimes] when it is collected at the door.
+  final int tipCentimes;
+
+  /// The photo of the hand-over (feature #41), as the server sees it.
+  final ProofState proof;
 
   /// Whether the server accepts a failed-delivery report now - once the food
   /// is collected (audit G-131). Off unless the server says so.
@@ -173,8 +182,46 @@ class ActiveDelivery {
       cashToCollectCentimes: (order['cash_to_collect_centimes'] as num?)?.toInt() ?? 0,
       canReportFailure: failure['can_report'] as bool? ?? false,
       unreachableAfter: DateTime.tryParse(failure['unreachable_after'] as String? ?? ''),
+      tipCentimes: (order['tip_centimes'] as num?)?.toInt() ?? 0,
+      proof: json['proof'] is Map<String, dynamic>
+          ? ProofState.fromJson(json['proof'] as Map<String, dynamic>)
+          : ProofState.none,
     );
   }
+}
+
+/// A photo of the hand-over (feature #41), as the server reports it.
+///
+/// The server decides whether one is needed - by city, or everywhere - and
+/// whether the customer asked for the order to be left at the door, which
+/// the driver may then do with a photo instead of the code.
+class ProofState {
+  const ProofState({
+    required this.photoRequired,
+    required this.photoTaken,
+    required this.leaveAtDoor,
+    required this.canLeaveAtDoor,
+  });
+
+  static const none = ProofState(photoRequired: false, photoTaken: false, leaveAtDoor: false, canLeaveAtDoor: false);
+
+  /// A photo is needed before the customer's code is accepted.
+  final bool photoRequired;
+  final bool photoTaken;
+
+  /// The customer asked for it to be left at the door.
+  final bool leaveAtDoor;
+
+  /// The server would accept it being left at the door now (nothing to
+  /// collect in cash).
+  final bool canLeaveAtDoor;
+
+  factory ProofState.fromJson(Map<String, dynamic> json) => ProofState(
+    photoRequired: json['photo_required'] as bool? ?? false,
+    photoTaken: json['photo_taken'] as bool? ?? false,
+    leaveAtDoor: json['leave_at_door'] as bool? ?? false,
+    canLeaveAtDoor: json['can_leave_at_door'] as bool? ?? false,
+  );
 }
 
 /// What the driver is doing right now, straight from the server.
@@ -236,7 +283,8 @@ class EndedDelivery {
 /// One delivery's earning, as the ledger recorded it.
 ///
 /// [baseCentimes] and [distanceCentimes] are the fee as dispatch priced it.
-/// There are no tips: customers cannot add one, so the API sends none.
+/// The customer's tip (tracker #54) is apart, in [tipCentimes], all of it the
+/// driver's; [tipInCash] when it was collected at the door.
 class EarningEntry {
   const EarningEntry({
     required this.id,
@@ -248,7 +296,16 @@ class EarningEntry {
     this.restaurant,
     this.baseCentimes,
     this.distanceCentimes,
+    this.tipCentimes = 0,
+    this.tipCurrency,
+    this.tipInCash = false,
   });
+
+  final int tipCentimes;
+
+  /// The tip's currency, the order's; null when there is no tip.
+  final String? tipCurrency;
+  final bool tipInCash;
 
   final String id;
   final int amountCentimes;
@@ -273,6 +330,9 @@ class EarningEntry {
       restaurant: json['restaurant'] as String?,
       baseCentimes: breakdown['base_centimes'] as int?,
       distanceCentimes: breakdown['distance_centimes'] as int?,
+      tipCentimes: json['tip_centimes'] as int? ?? 0,
+      tipCurrency: json['tip_currency'] as String?,
+      tipInCash: json['tip_in_cash'] as bool? ?? false,
     );
   }
 }
@@ -313,17 +373,21 @@ class EarningsTotal {
     this.earnedCentimes,
     this.adjustmentsCentimes = 0,
     this.deliveryCount = 0,
+    this.tipsCentimes = 0,
   });
 
   final String currency;
   final int totalCentimes;
+
+  /// Customers' tips in the period (tracker #54), part of [totalCentimes].
+  final int tipsCentimes;
 
   /// From deliveries alone. Defaults to [totalCentimes] less adjustments.
   final int? earnedCentimes;
   final int adjustmentsCentimes;
   final int deliveryCount;
 
-  int get fromDeliveries => earnedCentimes ?? totalCentimes - adjustmentsCentimes;
+  int get fromDeliveries => earnedCentimes ?? totalCentimes - adjustmentsCentimes - tipsCentimes;
 
   factory EarningsTotal.fromJson(Map<String, dynamic> json) => EarningsTotal(
     currency: json['currency'] as String? ?? 'CDF',
@@ -331,6 +395,7 @@ class EarningsTotal {
     earnedCentimes: json['earned_centimes'] as int?,
     adjustmentsCentimes: json['adjustments_centimes'] as int? ?? 0,
     deliveryCount: json['delivery_count'] as int? ?? 0,
+    tipsCentimes: json['tips_centimes'] as int? ?? 0,
   );
 }
 

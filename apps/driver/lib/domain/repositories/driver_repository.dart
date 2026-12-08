@@ -70,6 +70,15 @@ abstract class DriverRepository {
   /// again still counts as a try.
   Future<Result<ActiveDelivery>> verifyHandover(String deliveryId, {required String code, String? idempotencyKey});
 
+  /// A photo of the hand-over (feature #41). The server strips its location
+  /// data and keeps it private; a new photo replaces the last.
+  Future<Result<ActiveDelivery>> uploadProofPhoto(String deliveryId, List<int> bytes, String filename);
+
+  /// Leave the order at the door, as the customer asked (feature #41). Only
+  /// after a photo, and only when there is nothing to collect: the server
+  /// refuses otherwise.
+  Future<Result<ActiveDelivery>> leaveAtDoor(String deliveryId, {required String idempotencyKey});
+
   /// Apply to drive (audit DA-20): sends a code to the phone and returns the
   /// application id the code is tied to.
   Future<Result<String>> beginSignup(DriverApplication application);
