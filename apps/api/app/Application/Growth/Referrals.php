@@ -143,6 +143,14 @@ final class Referrals
             return;
         }
 
+        /*
+         * The referrer's row is locked before counting (review F10): two of
+         * their referees delivered at the same moment both read the count
+         * below the cap and both rewarded. Now the second waits and counts
+         * the first.
+         */
+        DB::table('customers')->where('id', $referral->getAttribute('referrer_customer_id'))->lockForUpdate()->value('id');
+
         $rewardedThisMonth = Referral::where('referrer_customer_id', $referral->getAttribute('referrer_customer_id'))
             ->where('status', 'rewarded')
             ->where('rewarded_at', '>=', now()->subDays(30))
@@ -179,19 +187,25 @@ final class Referrals
         ])->save();
     }
 
+    /**
+     * The food bought, after discounts, in francs (review F10). The total
+     * also counted the delivery and small-order fees and tax, so fees alone
+     * could make a tiny first order qualify.
+     */
     private function francValue(Order $order): int
     {
         $currency = (string) ($order->currency ?? 'CDF');
+        $food = max(0, (int) $order->subtotal_centimes - (int) $order->discount_centimes);
 
         if ($currency === Currency::CDF->value) {
-            return (int) $order->total_centimes;
+            return $food;
         }
 
         $rates = app(ExchangeRates::class);
 
         return $rates->rateFor(Currency::from($currency), Currency::CDF) === null
             ? 0
-            : $rates->convert(Money::of((int) $order->total_centimes, $currency), Currency::CDF)->minor;
+            : $rates->convert(Money::of($food, $currency), Currency::CDF)->minor;
     }
 
     private function refuse(string $reason): never

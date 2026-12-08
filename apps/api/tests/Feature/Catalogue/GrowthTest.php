@@ -24,6 +24,8 @@ use App\Models\Restaurant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Database\Events\QueryExecuted;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\Catalogue\Concerns\BuildsAShop;
 use Tests\TestCase;
@@ -155,6 +157,56 @@ final class GrowthTest extends TestCase
         $this->assertSame(['rewarded', 'void', 'void'], Referral::orderBy('id')->pluck('status')->all());
         $this->assertSame(['order_below_minimum', 'referrer_monthly_limit'], Referral::where('status', 'void')->orderBy('id')->pluck('void_code')->all());
         $this->assertSame(200, app(LoyaltyLedger::class)->balanceFor($this->customer));
+    }
+
+    #[Test]
+    public function review_f10_fees_and_tax_do_not_make_a_small_order_qualify(): void
+    {
+        $referrals = app(Referrals::class);
+        $friend = $this->newCustomer('+243850000009');
+        $referrals->apply($friend, $referrals->codeFor($this->customer));
+
+        // 8,000 FC of food (below the 10,000 FC minimum) and 3,000 FC of fees.
+        $referrals->orderDelivered($this->deliveredOrder(['subtotal_centimes' => 800000, 'delivery_fee_centimes' => 300000, 'total_centimes' => 1100000], customer: $friend));
+
+        $this->assertSame('order_below_minimum', Referral::sole()->getAttribute('void_code'));
+    }
+
+    #[Test]
+    public function review_f10_the_food_after_discounts_counts_toward_the_minimum(): void
+    {
+        $referrals = app(Referrals::class);
+        $friend = $this->newCustomer('+243850000010');
+        $referrals->apply($friend, $referrals->codeFor($this->customer));
+
+        // 12,000 FC of food, 3,000 FC of it paid with a discount: 9,000 FC.
+        $referrals->orderDelivered($this->deliveredOrder(['subtotal_centimes' => 1200000, 'discount_centimes' => 300000, 'total_centimes' => 1100000], customer: $friend));
+
+        $this->assertSame('order_below_minimum', Referral::sole()->getAttribute('void_code'));
+    }
+
+    #[Test]
+    public function review_f10_the_monthly_cap_is_counted_under_the_referrers_lock(): void
+    {
+        $referrals = app(Referrals::class);
+        $friend = $this->newCustomer('+243850000011');
+        $referrals->apply($friend, $referrals->codeFor($this->customer));
+        $order = $this->deliveredOrder(customer: $friend);
+
+        $seen = [];
+        DB::listen(function (QueryExecuted $q) use (&$seen): void {
+            $sql = strtolower($q->sql);
+            if (preg_match('/^select .* from "customers" .*for update/s', $sql) && in_array($this->customer->id, $q->bindings, true)) {
+                $seen[] = 'referrer_locked';
+            } elseif (str_contains($sql, 'count(*)') && str_contains($sql, '"referrals"')) {
+                $seen[] = 'cap_counted';
+            }
+        });
+
+        DB::transaction(fn () => $referrals->orderDelivered($order));
+
+        $this->assertSame(['referrer_locked', 'cap_counted'], $seen);
+        $this->assertSame('rewarded', Referral::sole()->getAttribute('status'));
     }
 
     // --- Tiers ----------------------------------------------------------------
