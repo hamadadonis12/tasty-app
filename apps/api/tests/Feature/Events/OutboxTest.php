@@ -273,6 +273,72 @@ final class OutboxTest extends TestCase
         ]);
     }
 
+    /** A second database session, standing in for a standby relay. */
+    private function standby(): \Illuminate\Database\Connection
+    {
+        config(['database.connections.outbox_standby' => config('database.connections.'.config('database.default'))]);
+
+        return DB::connection('outbox_standby');
+    }
+
+    private function releaseStandby(): void
+    {
+        $this->standby()->select('select pg_advisory_unlock_all()');
+        DB::purge('outbox_standby');
+    }
+
+    #[Test]
+    public function review_f7_a_relay_that_lost_its_lock_takes_it_back_or_stands_down(): void
+    {
+        try {
+            $this->assertTrue(OutboxRelay::claimLeadership());
+            $this->assertTrue(OutboxRelay::keepLeadership());
+
+            // The session lost the lock (a reconnect) and nobody else has it:
+            // taken back.
+            OutboxRelay::releaseLeadership();
+            $this->assertTrue(OutboxRelay::keepLeadership());
+
+            // Lost again, and the standby took it meanwhile: stand down.
+            OutboxRelay::releaseLeadership();
+            $this->assertTrue((bool) $this->standby()->selectOne('select pg_try_advisory_lock(?) as ok', [OutboxRelay::LOCK_KEY])->ok);
+            $this->assertFalse(OutboxRelay::keepLeadership());
+        } finally {
+            $this->releaseStandby();
+            OutboxRelay::releaseLeadership();
+        }
+    }
+
+    #[Test]
+    public function review_f7_the_relay_stops_publishing_once_another_relay_holds_the_lock(): void
+    {
+        $this->pending('order-a');
+        $this->pending('order-a');
+
+        // During the first round the connection is lost and the standby
+        // takes over.
+        $this->kafka->failWhen = function (): ?string {
+            if (count($this->kafka->published) === 0) {
+                OutboxRelay::releaseLeadership();
+                $this->standby()->select('select pg_try_advisory_lock(?)', [OutboxRelay::LOCK_KEY]);
+            }
+
+            return null;
+        };
+
+        try {
+            $this->artisan('outbox:relay', ['--max-time' => 20])
+                ->expectsOutputToContain('Another relay took over publishing')
+                ->assertSuccessful();
+        } finally {
+            $this->releaseStandby();
+            OutboxRelay::releaseLeadership();
+        }
+
+        // The second event is left for the relay that holds the lock.
+        $this->assertCount(1, $this->kafka->published);
+    }
+
     #[Test]
     public function the_relay_publishes_waiting_events_and_marks_them(): void
     {
