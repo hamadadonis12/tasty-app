@@ -302,6 +302,42 @@ final class PaymentTest extends TestCase
     }
 
     #[Test]
+    public function pr50_review_1_a_repeated_success_with_a_new_event_id_is_a_duplicate_not_a_refund(): void
+    {
+        $this->pay()->assertCreated();
+        $this->providerSays(Payment::sole())->assertOk();
+
+        // The provider sends the same news again, under a new event id.
+        $this->providerSays(Payment::sole())->assertOk();
+
+        $payment = Payment::sole();
+        $this->assertSame(PaymentStatus::Succeeded, $payment->status);
+        $this->assertNull($payment->refund_required_at);
+        $this->assertNull($payment->late_succeeded_at);
+        $this->assertSame('paid', $this->order->fresh()->paymentState());
+
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin)->getJson('/api/v1/admin/payments?filter=refund_due')->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    #[Test]
+    public function pr50_review_1_a_repeated_late_success_is_refunded_once(): void
+    {
+        $this->pay()->assertCreated();
+        app(OrderStateMachine::class)->transition($this->order->fresh(), OrderStatus::Cancelled, reason: 'test');
+        $this->providerSays(Payment::sole())->assertOk();
+        $lateAt = Payment::sole()->late_succeeded_at;
+
+        $this->providerSays(Payment::sole())->assertOk();
+
+        $payment = Payment::sole();
+        $this->assertSame(PaymentStatus::Refunded, $payment->status);
+        $this->assertEquals($lateAt, $payment->late_succeeded_at);
+        // One move to refunded; the repeat is only recorded as ignored.
+        $this->assertSame(1, $payment->events()->where('to_status', 'refunded')->where('from_status', '!=', 'refunded')->count());
+    }
+
+    #[Test]
     public function review_f11_a_success_after_the_order_was_cancelled_is_refunded_automatically(): void
     {
         $this->pay()->assertCreated();

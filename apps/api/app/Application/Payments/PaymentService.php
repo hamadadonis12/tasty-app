@@ -321,27 +321,33 @@ final class PaymentService
                     'reason' => $callback['reason'],
                 ], $callback['event_id']);
 
-                if ($to === PaymentStatus::Succeeded) {
+                /*
+                 * Money moved for a payment we gave up on (cancelled with its
+                 * order, expired by payments:expire-stuck, or failed): it is
+                 * owed back, listed for operations (admin payments, filter
+                 * late_success), and refunded through the provider once this
+                 * commits (review F11).
+                 *
+                 * A success for a payment that already succeeded (or was
+                 * refunded after succeeding), or a repeat of a late success
+                 * already handled, is the provider sending the news again
+                 * with a new event id: recorded above and nothing more. It
+                 * used to flag a correctly paid order "refund required"
+                 * (PR #50 review, finding 1).
+                 */
+                $lateSuccess = $to === PaymentStatus::Succeeded
+                    && in_array($payment->status, [PaymentStatus::Cancelled, PaymentStatus::Failed], true)
+                    && $payment->late_succeeded_at === null;
+
+                if ($lateSuccess) {
                     Log::critical('A provider reported success for a payment that had already ended. Refunding it.', [
                         'payment' => $payment->public_id,
                         'status' => $payment->status->value,
                         'provider' => $provider,
                     ]);
 
-                    /*
-                     * Money moved for a payment we gave up on (the order
-                     * expired or was cancelled meanwhile). It is owed back:
-                     * flagged, listed for operations (admin payments,
-                     * filter late_success), and refunded through the
-                     * provider once this commits (review F11). A refunded
-                     * payment's success is not applied twice.
-                     */
-                    if (in_array($payment->status, [PaymentStatus::Cancelled, PaymentStatus::Failed], true)) {
-                        $payment->forceFill(['refund_required_at' => $payment->refund_required_at ?? now(), 'late_succeeded_at' => now()])->save();
-                        RefundPayment::dispatch((int) $payment->id);
-                    } else {
-                        $payment->forceFill(['refund_required_at' => $payment->refund_required_at ?? now()])->save();
-                    }
+                    $payment->forceFill(['refund_required_at' => $payment->refund_required_at ?? now(), 'late_succeeded_at' => now()])->save();
+                    RefundPayment::dispatch((int) $payment->id);
                 }
 
                 return $payment;
