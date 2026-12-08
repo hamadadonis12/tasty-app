@@ -253,15 +253,26 @@ final class PaymentService
                 ], $callback['event_id']);
 
                 if ($to === PaymentStatus::Succeeded) {
-                    Log::critical('A provider reported success for a payment that had already ended. Reconcile by hand.', [
+                    Log::critical('A provider reported success for a payment that had already ended. Refunding it.', [
                         'payment' => $payment->public_id,
                         'status' => $payment->status->value,
                         'provider' => $provider,
                     ]);
 
-                    // Money moved for a payment we gave up on: it is owed
-                    // back, and flagged where operations will see it.
-                    $payment->forceFill(['refund_required_at' => now()])->save();
+                    /*
+                     * Money moved for a payment we gave up on (the order
+                     * expired or was cancelled meanwhile). It is owed back:
+                     * flagged, listed for operations (admin payments,
+                     * filter late_success), and refunded through the
+                     * provider once this commits (review F11). A refunded
+                     * payment's success is not applied twice.
+                     */
+                    if (in_array($payment->status, [PaymentStatus::Cancelled, PaymentStatus::Failed], true)) {
+                        $payment->forceFill(['refund_required_at' => $payment->refund_required_at ?? now(), 'late_succeeded_at' => now()])->save();
+                        RefundPayment::dispatch((int) $payment->id);
+                    } else {
+                        $payment->forceFill(['refund_required_at' => $payment->refund_required_at ?? now()])->save();
+                    }
                 }
 
                 return $payment;
@@ -295,7 +306,7 @@ final class PaymentService
     {
         $mismatch = $this->mismatch($payment, $callback);
 
-        if ($mismatch !== null || $payment->status !== PaymentStatus::Succeeded) {
+        if ($mismatch !== null || ! $payment->isRefundable()) {
             $this->record($payment, $payment->status, $payment->status, 'provider', [
                 'ignored_outcome' => 'refunded',
             ] + ($mismatch ?? ['reason' => 'not_refundable']), $callback['event_id']);
@@ -376,7 +387,8 @@ final class PaymentService
     }
 
     /**
-     * Give a succeeded payment's money back, once (tracker RM-21).
+     * Give a succeeded payment's money back, once (tracker RM-21), or one
+     * whose success came after it was given up on (review F11).
      *
      * The refund is claimed under the payment's lock before the provider is
      * called, so two runs never both ask; the provider is called outside any
@@ -389,14 +401,14 @@ final class PaymentService
         $claimed = DB::transaction(function () use ($payment): ?Payment {
             $payment = Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
 
-            if ($payment->status !== PaymentStatus::Succeeded
+            if (! $payment->isRefundable()
                 || $payment->refund_required_at === null
                 || $payment->refund_requested_at !== null) {
                 return null;
             }
 
             $payment->forceFill(['refund_requested_at' => now(), 'refund_failure_reason' => null])->save();
-            $this->record($payment, PaymentStatus::Succeeded, PaymentStatus::Succeeded, 'system', ['refund' => 'requested']);
+            $this->record($payment, $payment->status, $payment->status, 'system', ['refund' => 'requested']);
 
             return $payment;
         });
@@ -423,7 +435,7 @@ final class PaymentService
         }
 
         if ($result['status'] === 'succeeded') {
-            return $this->move($claimed, PaymentStatus::Refunded, 'gateway', ['reason' => 'order_cancelled'], [
+            return $this->move($claimed, PaymentStatus::Refunded, 'gateway', ['reason' => $claimed->late_succeeded_at !== null ? 'late_success' : 'order_cancelled'], [
                 'refund_reference' => $result['reference'],
                 'refunded_at' => now(),
             ]);
@@ -442,7 +454,7 @@ final class PaymentService
                 'refund_reference' => $result['reference'],
                 'refund_failure_reason' => $refused ? ($result['failure_reason'] ?? 'refused') : null,
             ])->save();
-            $this->record($claimed, PaymentStatus::Succeeded, PaymentStatus::Succeeded, 'gateway', [
+            $this->record($claimed, $claimed->status, $claimed->status, 'gateway', [
                 'refund' => $refused ? 'refused' : 'pending',
                 'reason' => $result['failure_reason'],
             ]);
@@ -456,7 +468,7 @@ final class PaymentService
     {
         DB::transaction(function () use ($payment, $reason): void {
             $payment->forceFill(['refund_requested_at' => null, 'refund_failure_reason' => $reason])->save();
-            $this->record($payment, PaymentStatus::Succeeded, PaymentStatus::Succeeded, 'gateway', ['refund' => 'not_made', 'reason' => $reason]);
+            $this->record($payment, $payment->status, $payment->status, 'gateway', ['refund' => 'not_made', 'reason' => $reason]);
         });
     }
 

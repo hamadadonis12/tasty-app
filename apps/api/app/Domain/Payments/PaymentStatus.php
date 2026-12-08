@@ -12,7 +12,8 @@ namespace App\Domain\Payments;
  * succeeded   the provider confirmed the money moved
  * failed      the provider or the customer refused it
  * cancelled   abandoned before it settled
- * refunded    money returned after success
+ * refunded    money returned after success (or after a success that came
+ *             too late, review F11)
  *
  * Only a signed provider callback can move a payment to succeeded. Nothing
  * the app sends can.
@@ -33,7 +34,10 @@ enum PaymentStatus: string
             self::Pending => [self::Processing, self::Failed, self::Cancelled],
             self::Processing => [self::Succeeded, self::Failed, self::Cancelled],
             self::Succeeded => [self::Refunded],
-            self::Failed, self::Cancelled, self::Refunded => [],
+            // Only for money that arrived after the payment was given up on
+            // (Payment::isRefundable, review F11): the refund ends it.
+            self::Failed, self::Cancelled => [self::Refunded],
+            self::Refunded => [],
         };
     }
 
