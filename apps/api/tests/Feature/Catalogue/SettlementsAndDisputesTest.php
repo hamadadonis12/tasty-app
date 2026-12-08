@@ -161,6 +161,24 @@ final class SettlementsAndDisputesTest extends TestCase
     }
 
     #[Test]
+    public function a_restaurant_name_cannot_become_a_spreadsheet_formula(): void
+    {
+        // Review L10: the name comes from the public application form.
+        $this->restaurant->forceFill(['name' => '=HYPERLINK("http://evil.test","Open")'])->save();
+        $this->lastWeekOrder();
+        $this->generate();
+        $statement = SettlementStatement::where('party_type', 'restaurant')->firstOrFail();
+
+        $csv = (string) $this->actingAs($this->admin)->get("/api/v1/admin/statements/{$statement->public_id}/download?format=csv")
+            ->assertOk()->getContent();
+
+        $rows = array_map(str_getcsv(...), explode("\n", trim($csv)));
+        $this->assertSame("'=HYPERLINK(\"http://evil.test\",\"Open\")", $rows[1][1]);
+        // Amounts stay numbers.
+        $this->assertStringContainsString(',1000000,CDF', $csv);
+    }
+
+    #[Test]
     public function the_scheduled_command_settles_last_week(): void
     {
         $this->lastWeekOrder();
