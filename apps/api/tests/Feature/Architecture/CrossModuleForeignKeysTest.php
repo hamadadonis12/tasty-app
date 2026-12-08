@@ -106,15 +106,18 @@ final class CrossModuleForeignKeysTest extends TestCase
         // Payments -> Customers
         'payments.customer_id -> customers',
         // Payments -> Drivers
+        'driver_cash_entries.driver_id -> drivers',
         'settlement_adjustments.driver_id -> drivers',
         'settlement_statements.driver_id -> drivers',
         // Payments -> Fulfilment
         'settlement_lines.delivery_id -> deliveries',
         // Payments -> Identity
         'commission_rules.created_by -> users',
+        'driver_cash_entries.actor_id -> users',
         'settlement_adjustments.created_by -> users',
         'settlement_statements.paid_by -> users',
         // Payments -> Ordering
+        'driver_cash_entries.order_id -> orders',
         'payments.order_id -> orders',
         'reconciliation_mismatches.order_id -> orders',
         'settlement_adjustments.order_id -> orders',

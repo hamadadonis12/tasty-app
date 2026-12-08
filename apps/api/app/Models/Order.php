@@ -244,6 +244,24 @@ class Order extends Model
     }
 
     /**
+     * Cash the restaurant took itself, at the counter (review F1): set
+     * against what its statement pays. A pickup closed before this was
+     * recorded counts if it was a cash order nobody paid online.
+     */
+    public function cashHeldByRestaurant(): int
+    {
+        if ($this->getAttribute('cash_collected_by') === 'restaurant') {
+            return (int) $this->getAttribute('cash_collected_centimes');
+        }
+
+        if ($this->getAttribute('cash_collected_at') === null && $this->isPickup() && $this->status === OrderStatus::Delivered) {
+            return $this->cashToCollect();
+        }
+
+        return 0;
+    }
+
+    /**
      * Where this order goes: the copy taken when it was placed.
      *
      * Dispatch and the driver used to read the customer's live saved address,

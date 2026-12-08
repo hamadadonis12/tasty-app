@@ -32,7 +32,7 @@ use Illuminate\Support\Facades\DB;
 final class Reconciliation
 {
     public const CODES = [
-        'not_paid',               // delivered with no payment and no cash recorded
+        'not_paid',               // delivered with no payment and no cash recorded (door or counter)
         'payment_amount_differs', // the mobile-money amount is not the order total
         'payment_currency_differs',
         'cash_amount_differs',    // the cash collected is not the order total
@@ -76,7 +76,10 @@ final class Reconciliation
             $currency = (string) ($order->currency ?? 'CDF');
             $paid = $payments->get($order->id, collect());
             $paidAmount = (int) $paid->sum('amount_centimes');
-            $cash = $order->cash_collected_centimes;
+            // Cash at the door, or at the counter for a pickup (review F1).
+            // A pickup closed before the counter was recorded still counts.
+            $cash = $order->cash_collected_centimes
+                ?? ($order->status === OrderStatus::Delivered ? ($order->cashHeldByRestaurant() ?: null) : null);
 
             if ($order->status === OrderStatus::Cancelled) {
                 if ($paid->isNotEmpty() && $paid->whereNull('refund_required_at')->isNotEmpty()) {

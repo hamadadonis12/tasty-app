@@ -9,8 +9,10 @@ use App\Application\Customers\OtpService;
 use App\Application\Devices\PushResultHandler;
 use App\Application\Payments\PaymentOptions;
 use App\Application\Settlements\DriverAdjustmentLedger;
+use App\Application\Settlements\DriverCashLedger;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Deliveries\DriverAdjustments;
+use App\Domain\Deliveries\DriverCash;
 use App\Domain\Orders\PaymentMethodAvailability;
 use App\Domain\Payments\PaymentGateway;
 use App\Domain\Providers\EventPublisher;
@@ -151,6 +153,9 @@ class AppServiceProvider extends ServiceProvider
          */
         $this->app->bind(PaymentMethodAvailability::class, PaymentOptions::class);
         $this->app->bind(DriverAdjustments::class, DriverAdjustmentLedger::class);
+        // The cash a driver holds: Fulfilment records and shows it, Payments
+        // keeps the ledger (review F4).
+        $this->app->bind(DriverCash::class, DriverCashLedger::class);
 
         $this->app->singleton(PushSender::class, function (): PushSender {
             $fcm = FcmPushSender::fromConfig();

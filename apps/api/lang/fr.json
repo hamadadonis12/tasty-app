@@ -453,5 +453,9 @@
     "Delivery failed; the food went back to the restaurant": "Livraison échouée ; la nourriture est retournée au restaurant",
     "Delivery failed; the food was thrown away": "Livraison échouée ; la nourriture a été jetée",
     "This order is paid in cash on delivery.": "Cette commande se paie en espèces à la livraison.",
-    "This order changed in the meantime. Refresh and try again.": "Cette commande a changé entre-temps. Actualisez et réessayez."
+    "This order changed in the meantime. Refresh and try again.": "Cette commande a changé entre-temps. Actualisez et réessayez.",
+    "Cash already held": "Espèces déjà encaissées",
+    "Owed to TastyLife": "Dû à TastyLife",
+    "Enter the amount handed in.": "Saisissez le montant remis.",
+    "The driver holds only :amount in this currency.": "Le livreur ne détient que :amount dans cette devise."
 }

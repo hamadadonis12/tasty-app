@@ -127,6 +127,24 @@ final class OrderStateMachine
 
             $order->status = $to;
             $this->stampTimestamp($order, $to, $reason, $code);
+
+            /*
+             * A cash pickup was paid at the counter: the restaurant holds the
+             * money (review F1). Recorded so its statement charges the
+             * commission instead of paying out money it already has, and so
+             * reconciliation sees the order as paid.
+             */
+            if ($to === OrderStatus::Delivered && $order->isPickup() && $order->getAttribute('cash_collected_at') === null) {
+                $cash = $order->cashToCollect();
+                if ($cash > 0) {
+                    $order->forceFill([
+                        'cash_collected_centimes' => $cash,
+                        'cash_collected_at' => now(),
+                        'cash_collected_by' => 'restaurant',
+                    ]);
+                }
+            }
+
             $order->save();
 
             OrderEvent::create([

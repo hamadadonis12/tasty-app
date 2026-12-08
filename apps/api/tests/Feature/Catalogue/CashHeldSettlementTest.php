@@ -1,0 +1,247 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Catalogue;
+
+use App\Application\Earnings\EarningsLedger;
+use App\Application\Orders\OrderStateMachine;
+use App\Application\Settlements\Commission;
+use App\Application\Settlements\DriverCashLedger;
+use App\Application\Settlements\Reconciliation;
+use App\Application\Settlements\SettlementGenerator;
+use App\Domain\Deliveries\DriverCash;
+use App\Domain\Orders\OrderStatus;
+use App\Models\AuditLog;
+use App\Models\City;
+use App\Models\Delivery;
+use App\Models\Driver;
+use App\Models\DriverCashEntry;
+use App\Models\Order;
+use App\Models\ReconciliationMismatch;
+use App\Models\SettlementStatement;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\Feature\Catalogue\Concerns\BuildsAShop;
+use Tests\TestCase;
+
+/**
+ * Cash a restaurant or a driver already holds is set against what they are
+ * paid (review F1: cash pickups; review F4: the drivers' cash ledger).
+ */
+final class CashHeldSettlementTest extends TestCase
+{
+    use BuildsAShop;
+    use RefreshDatabase;
+
+    private User $admin;
+
+    private City $kinshasa;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seedRoles();
+        // Wednesday 3 December; last week is Mon 24 Nov - Mon 1 Dec, Kinshasa time.
+        Carbon::setTestNow(Carbon::parse('2026-12-03 10:00:00', 'UTC'));
+        $this->buildShop();
+        $this->admin = User::factory()->admin()->create();
+        $this->kinshasa = City::where('is_default', true)->firstOrFail();
+        // 10% commission, nothing fixed.
+        app(Commission::class)->addRule($this->restaurant, 1000, 0, 'CDF', CarbonImmutable::parse('2026-11-01'), $this->admin);
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    private function generate(): array
+    {
+        [$start, $end] = SettlementGenerator::lastWeek($this->kinshasa);
+
+        return app(SettlementGenerator::class)->generate($this->kinshasa, $start, $end);
+    }
+
+    /** A cash pickup collected at the counter on Thursday 26 November. */
+    private function cashPickupCollected(): Order
+    {
+        Carbon::setTestNow(Carbon::parse('2026-11-26 12:00:00', 'UTC'));
+        $order = Order::factory()->ready()->create([
+            'branch_id' => $this->branch->id,
+            'customer_id' => $this->customer->id,
+            'fulfilment' => 'pickup',
+            'currency' => 'CDF',
+            'subtotal_centimes' => 1000000,
+            'delivery_fee_centimes' => 0,
+            'total_centimes' => 1000000,
+        ]);
+        app(OrderStateMachine::class)->kitchenTransition($order, OrderStatus::Delivered, $this->owner);
+        Carbon::setTestNow(Carbon::parse('2026-12-03 10:00:00', 'UTC'));
+
+        return $order->fresh();
+    }
+
+    // --- F1: cash pickups ----------------------------------------------------
+
+    #[Test]
+    public function review_f1_closing_a_cash_pickup_records_the_cash_at_the_counter(): void
+    {
+        $order = $this->cashPickupCollected();
+
+        $this->assertSame(1000000, $order->cash_collected_centimes);
+        $this->assertSame('restaurant', $order->getAttribute('cash_collected_by'));
+        $this->assertNull($order->cash_collected_by_driver_id);
+    }
+
+    #[Test]
+    public function review_f1_a_cash_pickup_statement_charges_the_commission_instead_of_paying_out(): void
+    {
+        $this->cashPickupCollected();
+
+        $this->generate();
+
+        $statement = SettlementStatement::where('party_type', 'restaurant')->sole();
+        $this->assertSame(1000000, $statement->gross_minor);
+        $this->assertSame(100000, $statement->commission_minor);
+        $this->assertSame(1000000, $statement->getAttribute('cash_held_minor'));
+        // The restaurant owes TastyLife its commission; nothing is paid out.
+        $this->assertSame(-100000, $statement->net_minor);
+
+        $this->actingAs($this->admin)->getJson("/api/v1/admin/statements/{$statement->public_id}")
+            ->assertOk()
+            ->assertJsonPath('data.balance', 'owed_by_party')
+            ->assertJsonPath('data.cash_held_minor', 1000000)
+            ->assertJsonPath('data.lines.0.cash_held_minor', 1000000)
+            ->assertJsonPath('data.lines.0.net_minor', -100000);
+    }
+
+    #[Test]
+    public function review_f1_a_pickup_closed_before_the_counter_was_recorded_is_still_held(): void
+    {
+        // Delivered before this fix: no cash recorded on the order.
+        Carbon::setTestNow(Carbon::parse('2026-11-26 12:00:00', 'UTC'));
+        $this->deliveredOrder(['fulfilment' => 'pickup', 'subtotal_centimes' => 500000, 'delivery_fee_centimes' => 0, 'total_centimes' => 500000]);
+        Carbon::setTestNow(Carbon::parse('2026-12-03 10:00:00', 'UTC'));
+
+        $this->generate();
+
+        $this->assertSame(-50000, SettlementStatement::where('party_type', 'restaurant')->sole()->net_minor);
+    }
+
+    #[Test]
+    public function review_f1_reconciliation_counts_a_cash_pickup_as_paid_at_the_counter(): void
+    {
+        $this->cashPickupCollected();
+
+        $report = app(Reconciliation::class)->run($this->kinshasa, CarbonImmutable::parse('2026-11-26', 'Africa/Kinshasa'));
+
+        $this->assertSame(1, $report->orders_checked);
+        $this->assertSame(0, ReconciliationMismatch::where('code', 'not_paid')->count());
+    }
+
+    #[Test]
+    public function review_f1_a_delivered_order_still_pays_the_restaurant_its_net(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-11-26 12:00:00', 'UTC'));
+        $this->deliveredOrder();
+        Carbon::setTestNow(Carbon::parse('2026-12-03 10:00:00', 'UTC'));
+
+        $this->generate();
+
+        $statement = SettlementStatement::where('party_type', 'restaurant')->sole();
+        $this->assertSame(0, $statement->getAttribute('cash_held_minor'));
+        $this->assertSame(1000000 - 100000, $statement->net_minor);
+    }
+
+    // --- F4: the drivers' cash ----------------------------------------------
+
+    /** A delivery last week that earned the driver 2,000 FC. */
+    private function lastWeekDelivery(Driver $driver): Order
+    {
+        Carbon::setTestNow(Carbon::parse('2026-11-26 12:00:00', 'UTC'));
+        $order = $this->deliveredOrder(driver: $driver);
+        app(EarningsLedger::class)->recordFor(Delivery::where('order_id', $order->id)->firstOrFail());
+        Carbon::setTestNow(Carbon::parse('2026-12-03 10:00:00', 'UTC'));
+
+        return $order;
+    }
+
+    #[Test]
+    public function review_f4_the_cash_a_driver_holds_is_taken_off_their_statement(): void
+    {
+        $driver = Driver::factory()->approved()->create(['city_id' => $this->kinshasa->id]);
+        $order = $this->lastWeekDelivery($driver);
+        app(DriverCash::class)->collected($driver->id, $order->id, 150000, 'CDF');
+
+        $this->generate();
+
+        $statement = SettlementStatement::where('party_type', 'driver')->where('driver_id', $driver->id)->sole();
+        $this->assertSame(200000, $statement->gross_minor);
+        $this->assertSame(150000, $statement->getAttribute('cash_held_minor'));
+        $this->assertSame(50000, $statement->net_minor);
+        $this->assertSame([], app(DriverCash::class)->heldBy($driver->id));
+
+        // Running again takes nothing twice.
+        $this->generate();
+        $this->assertSame(1, DriverCashEntry::where('kind', 'deducted')->count());
+    }
+
+    #[Test]
+    public function review_f4_cash_beyond_the_payout_stays_held_until_handed_in(): void
+    {
+        $driver = Driver::factory()->approved()->create(['city_id' => $this->kinshasa->id]);
+        $order = $this->lastWeekDelivery($driver);
+        app(DriverCash::class)->collected($driver->id, $order->id, 500000, 'CDF');
+
+        $this->generate();
+
+        $statement = SettlementStatement::where('party_type', 'driver')->where('driver_id', $driver->id)->sole();
+        $this->assertSame(0, $statement->net_minor);
+        $this->assertSame(['CDF' => 300000], app(DriverCash::class)->heldBy($driver->id));
+    }
+
+    #[Test]
+    public function review_f4_an_administrator_records_a_hand_in_on_the_record_and_never_more_than_held(): void
+    {
+        $driver = Driver::factory()->approved()->create(['city_id' => $this->kinshasa->id]);
+        $order = $this->deliveredOrder(driver: $driver);
+        app(DriverCash::class)->collected($driver->id, $order->id, 300000, 'CDF');
+        // The same collection again (a retried handover) counts once.
+        app(DriverCash::class)->collected($driver->id, $order->id, 300000, 'CDF');
+
+        $this->actingAs($this->admin)->getJson("/api/v1/admin/drivers/{$driver->public_id}/cash")
+            ->assertOk()->assertJsonPath('data.held.0.held_minor', 300000);
+
+        $this->actingAs($this->admin)->postJson("/api/v1/admin/drivers/{$driver->public_id}/cash/hand-ins",
+            ['amount_minor' => 400000, 'currency' => 'CDF'], ['Idempotency-Key' => 'h-1'])
+            ->assertStatus(422);
+
+        $this->actingAs($this->admin)->postJson("/api/v1/admin/drivers/{$driver->public_id}/cash/hand-ins",
+            ['amount_minor' => 100000, 'currency' => 'CDF', 'note' => 'Counted at the office'], ['Idempotency-Key' => 'h-2'])
+            ->assertCreated()
+            ->assertJsonPath('data.held.0.held_minor', 200000)
+            ->assertJsonPath('data.entries.0.kind', 'handed_in')
+            ->assertJsonPath('data.entries.0.amount_minor', -100000);
+
+        $this->assertSame(1, AuditLog::where('action', 'driver_cash.handed_in')->count());
+        $this->assertSame(['CDF' => 200000], app(DriverCashLedger::class)->heldBy($driver->id));
+    }
+
+    #[Test]
+    public function review_f4_the_driver_app_is_told_the_cash_they_hold(): void
+    {
+        $driver = Driver::factory()->approved()->create(['city_id' => $this->kinshasa->id]);
+        $order = $this->deliveredOrder(driver: $driver);
+        app(DriverCash::class)->collected($driver->id, $order->id, 120000, 'CDF');
+
+        $this->actingAs($driver->user)->getJson('/api/v1/driver/earnings')
+            ->assertOk()
+            ->assertJsonPath('data.cash_held_centimes', 120000)
+            ->assertJsonPath('data.cash_held.0.currency', 'CDF');
+    }
+}

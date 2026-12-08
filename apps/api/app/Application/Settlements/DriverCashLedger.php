@@ -1,0 +1,186 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\Settlements;
+
+use App\Application\Audit\AuditLogger;
+use App\Domain\Deliveries\DriverCash;
+use App\Domain\Shared\ErrorCode;
+use App\Domain\Shared\Exceptions\DomainException;
+use App\Models\DriverCashEntry;
+use App\Models\User;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * The cash drivers hold for TastyLife (review F4).
+ *
+ * Handover recorded the cash a driver took at the door, but nothing ever
+ * counted it again: the driver's statement paid their earnings in full and
+ * the cash stayed with them unless someone matched it by hand. Now:
+ *
+ *  - cash taken at the door is a `collected` entry (+);
+ *  - cash given to an administrator is a `handed_in` entry (-), audited;
+ *  - when a statement is made, what the driver still holds is taken off the
+ *    payout, up to the payout, as a `deducted` entry (-).
+ *
+ * The balance is the sum of the entries, never a stored number. Changes to
+ * one driver's cash are serialised by a transaction-scoped advisory lock, so
+ * a hand-in and a statement run at the same moment cannot both spend the
+ * same balance.
+ */
+final class DriverCashLedger implements DriverCash
+{
+    /** pg advisory lock namespace: "DCAS". */
+    private const LOCK_NAMESPACE = 0x44434153;
+
+    public function __construct(private readonly AuditLogger $audit) {}
+
+    public function collected(int $driverId, int $orderId, int $amountMinor, string $currency): void
+    {
+        if ($amountMinor <= 0) {
+            return;
+        }
+
+        try {
+            // A savepoint of its own: a repeat is refused by the unique
+            // index without spoiling the handover's transaction.
+            DB::transaction(fn () => DriverCashEntry::create([
+                'driver_id' => $driverId,
+                'kind' => 'collected',
+                'amount_minor' => $amountMinor,
+                'currency' => $currency,
+                'order_id' => $orderId,
+                'occurred_at' => now(),
+                'created_at' => now(),
+            ]));
+        } catch (QueryException $e) {
+            if (($e->errorInfo[0] ?? null) !== '23505') {
+                throw $e;
+            }
+        }
+    }
+
+    public function heldBy(int $driverId): array
+    {
+        return DriverCashEntry::query()
+            ->where('driver_id', $driverId)
+            ->groupBy('currency')
+            ->orderBy('currency')
+            ->selectRaw('currency, sum(amount_minor) as held')
+            ->pluck('held', 'currency')
+            ->map(fn ($held): int => (int) $held)
+            ->filter(fn (int $held): bool => $held !== 0)
+            ->all();
+    }
+
+    /** What the driver holds in one currency. */
+    public function heldIn(int $driverId, string $currency): int
+    {
+        return (int) DriverCashEntry::query()->where('driver_id', $driverId)->where('currency', $currency)->sum('amount_minor');
+    }
+
+    /**
+     * An administrator received cash from a driver. Never more than the
+     * driver holds: a larger amount is a typing mistake or a different
+     * matter (an adjustment), not a hand-in.
+     */
+    public function handIn(int $driverId, int $amountMinor, string $currency, User $actor, ?string $note): DriverCashEntry
+    {
+        if ($amountMinor <= 0) {
+            throw DomainException::of(ErrorCode::ValidationFailed, ['amount_minor' => [__('Enter the amount handed in.')]]);
+        }
+
+        return DB::transaction(function () use ($driverId, $amountMinor, $currency, $actor, $note): DriverCashEntry {
+            $this->lock($driverId);
+            $held = $this->heldIn($driverId, $currency);
+
+            if ($amountMinor > $held) {
+                throw DomainException::of(ErrorCode::ValidationFailed, [
+                    'amount_minor' => [__('The driver holds only :amount in this currency.', ['amount' => number_format(intdiv(max(0, $held), 100), 0, ',', ' ')])],
+                    'held_minor' => $held,
+                ]);
+            }
+
+            $entry = DriverCashEntry::create([
+                'driver_id' => $driverId,
+                'kind' => 'handed_in',
+                'amount_minor' => -$amountMinor,
+                'currency' => $currency,
+                'actor_id' => $actor->getKey(),
+                'note' => $note,
+                'occurred_at' => now(),
+                'created_at' => now(),
+            ]);
+
+            $this->audit->record('driver_cash.handed_in', $entry, $actor, $note, ['held_minor' => $held], [
+                'held_minor' => $held - $amountMinor,
+                'amount_minor' => $amountMinor,
+                'currency' => $currency,
+                'driver_id' => $driverId,
+            ]);
+
+            return $entry;
+        });
+    }
+
+    /**
+     * Take what the driver holds off a statement's payout, up to the payout.
+     * Called inside the statement's transaction; returns the amount taken.
+     */
+    public function deductFrom(int $driverId, string $currency, int $payableMinor, int $statementId): int
+    {
+        $this->lock($driverId);
+
+        $deduct = min(max(0, $this->heldIn($driverId, $currency)), max(0, $payableMinor));
+
+        if ($deduct > 0) {
+            DriverCashEntry::create([
+                'driver_id' => $driverId,
+                'kind' => 'deducted',
+                'amount_minor' => -$deduct,
+                'currency' => $currency,
+                'settlement_statement_id' => $statementId,
+                'occurred_at' => now(),
+                'created_at' => now(),
+            ]);
+        }
+
+        return $deduct;
+    }
+
+    /**
+     * The driver's entries, newest first.
+     *
+     * @return list<array{id: string, kind: string, amount_minor: int, currency: string, order_reference: ?string, statement_number: ?string, note: ?string, recorded_by: ?string, occurred_at: ?string}>
+     */
+    public function entriesFor(int $driverId, int $limit = 50): array
+    {
+        return DriverCashEntry::query()
+            ->where('driver_id', $driverId)
+            ->with(['order:id,reference', 'statement:id,number', 'actor:id,name'])
+            ->orderByDesc('occurred_at')
+            ->orderByDesc('id')
+            ->limit($limit)
+            ->get()
+            ->map(fn (DriverCashEntry $e): array => [
+                'id' => (string) $e->getAttribute('public_id'),
+                'kind' => (string) $e->getAttribute('kind'),
+                'amount_minor' => (int) $e->getAttribute('amount_minor'),
+                'currency' => (string) $e->getAttribute('currency'),
+                'order_reference' => $e->getRelationValue('order')?->getAttribute('reference'),
+                'statement_number' => $e->getRelationValue('statement')?->getAttribute('number'),
+                'note' => $e->getAttribute('note'),
+                'recorded_by' => $e->getRelationValue('actor')?->getAttribute('name'),
+                'occurred_at' => $e->getAttribute('occurred_at')?->toIso8601String(),
+            ])
+            ->values()
+            ->all();
+    }
+
+    private function lock(int $driverId): void
+    {
+        DB::select('select pg_advisory_xact_lock(?, ?)', [self::LOCK_NAMESPACE, $driverId]);
+    }
+}

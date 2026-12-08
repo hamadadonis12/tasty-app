@@ -10,6 +10,7 @@ use App\Application\Dispatch\OfferAcceptance;
 use App\Application\Handover\HandoverService;
 use App\Application\Payments\PaymentService;
 use App\Domain\Deliveries\DeliveryStage;
+use App\Domain\Deliveries\DriverCash;
 use App\Domain\Payments\PaymentMethod;
 use App\Domain\Payments\PaymentStatus;
 use App\Domain\Shared\ErrorCode;
@@ -136,6 +137,19 @@ final class HandoverVerificationTest extends TestCase
         $data = DriverDeliveryResource::make($this->delivery->fresh());
 
         $this->assertSame((int) $this->delivery->order->total_centimes, $data['order']['cash_to_collect_centimes']);
+    }
+
+    #[Test]
+    public function review_f4_cash_taken_at_the_door_is_added_to_what_the_driver_holds(): void
+    {
+        $this->handover->verify($this->delivery, $this->driver, $this->code);
+        // A retried completion does not count it twice.
+        $this->handover->verify($this->delivery, $this->driver, $this->code);
+
+        $this->assertSame(
+            [(string) ($this->delivery->order->currency ?? 'CDF') => (int) $this->delivery->order->total_centimes],
+            app(DriverCash::class)->heldBy($this->driver->id),
+        );
     }
 
     /** A mobile-money attempt on this cash order, as older app versions could start. */
