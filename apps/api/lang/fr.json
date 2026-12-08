@@ -564,5 +564,6 @@
     "The order for later could not be sent to the restaurant in time": "La commande programmée n'a pas pu être envoyée au restaurant à temps",
     "That photograph is too large. Use one under 16 megapixels.": "Cette photo est trop grande. Utilisez-en une de moins de 16 mégapixels.",
     "That photograph is too large. Use one under 40 megapixels.": "Cette photo est trop grande. Utilisez-en une de moins de 40 mégapixels.",
-    "Type at least 3 characters of a name, an email or a phone number.": "Tapez au moins 3 caractères d'un nom, d'un e-mail ou d'un numéro de téléphone."
+    "Type at least 3 characters of a name, an email or a phone number.": "Tapez au moins 3 caractères d'un nom, d'un e-mail ou d'un numéro de téléphone.",
+    "This partner may not read orders, so it cannot receive order events. Give it the orders:read scope first.": "Ce partenaire ne peut pas lire les commandes, il ne peut donc pas recevoir les événements de commande. Donnez-lui d'abord la portée orders:read."
 }

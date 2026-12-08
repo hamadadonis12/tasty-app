@@ -81,5 +81,31 @@ void main() {
       expect(session.pendingOffer?.isGrouped, isTrue);
       expect(session.delivery?.id, delivery.id);
     });
+
+    test('a step towards the restaurant keeps the app open to a second order (review of PR #48)', () async {
+      final delivery = deliveryFixture(stage: 'assigned');
+      final repository = FakeDriverRepository()
+        ..profileResult = Success(profileFixture())
+        ..activityResult = Success(DriverActivity(
+          stage: delivery.stage,
+          stageLabel: delivery.stageLabel,
+          delivery: delivery,
+          groupedOffersPossible: true,
+        ));
+      final session = buildSession(repository);
+      await session.restore();
+      await session.handleRealtimeEvents({'delivery.updated'});
+      expect(session.activity?.groupedOffersPossible, isTrue);
+
+      repository.advanceResult = Success(deliveryFixture(stage: 'toRestaurant'));
+      await session.advance(DeliveryStage.toRestaurant);
+      expect(session.delivery?.stage, DeliveryStage.toRestaurant);
+      expect(session.activity?.groupedOffersPossible, isTrue);
+
+      // Once the food is collected, no second order can join.
+      repository.advanceResult = Success(deliveryFixture(stage: 'pickedUp'));
+      await session.advance(DeliveryStage.pickedUp);
+      expect(session.activity?.groupedOffersPossible, isFalse);
+    });
   });
 }
