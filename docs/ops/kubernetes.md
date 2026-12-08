@@ -80,8 +80,15 @@ helm upgrade --install prod deploy/helm/tastylife -n tastylife \
   --set image.tag=v1.4.0 \
   --set hosts.api=api.<domain> --set hosts.restaurant=restaurant.<domain> --set hosts.admin=admin.<domain> \
   --set config.DB_HOST=<managed postgres> --set config.REDIS_HOST=<managed redis> \
-  --set config.KAFKA_BROKERS=<brokers>
+  --set config.KAFKA_BROKERS=<brokers> \
+  --set ingress.adminAllowedSourceRanges=<office/VPN ranges>
 ```
+
+`ingress.adminAllowedSourceRanges` is required (the chart refuses to render
+without it; `0.0.0.0/0` opens the admin console on purpose). The chart also
+installs NetworkPolicies (`networkPolicy.*`): set the namespace labels of your
+ingress controller and Prometheus, or turn them off with
+`networkPolicy.enabled=false` on a cluster that does not enforce them.
 
 What the single server does in Caddy and the ingress does not do by itself:
 block `/api/v1/admin/*` and `/api/v1/system/metrics` from the internet, the

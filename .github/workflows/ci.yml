@@ -662,8 +662,8 @@ jobs:
 
       - name: Helm chart (lint, render, kubeconform)
         run: |
-          helm lint deploy/helm/tastylife --set image.tag=ci
-          helm template prod deploy/helm/tastylife --set image.tag=ci \
+          helm lint deploy/helm/tastylife --set image.tag=ci --set ingress.adminAllowedSourceRanges=10.0.0.0/8
+          helm template prod deploy/helm/tastylife --set image.tag=ci --set ingress.adminAllowedSourceRanges=10.0.0.0/8 \
             --set workers.worker.autoscaling.queueMetric.enabled=true \
             --set secrets.firebase.existingSecret=firebase > /tmp/chart.yaml
           kubeconform -strict -summary -kubernetes-version 1.30.0 /tmp/chart.yaml
