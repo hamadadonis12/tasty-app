@@ -82,6 +82,9 @@ enum Permission: string
     case AdminGrowthManage = 'admin.growth.manage';
     case AdminSupportManage = 'admin.support.manage';
 
+    // Partner apps, API keys and webhooks (tracker G-126).
+    case AdminPartnerManage = 'admin.partner.manage';
+
     public function describe(): string
     {
         return match ($this) {
@@ -123,6 +126,7 @@ enum Permission: string
             self::AdminDisputeManage => __('Investigate and resolve disputes'),
             self::AdminGrowthManage => __('Manage discount codes, referrals and loyalty tiers'),
             self::AdminSupportManage => __('Manage support cases, teams and help articles'),
+            self::AdminPartnerManage => __('Manage partner apps, API keys and webhooks'),
         };
     }
 }

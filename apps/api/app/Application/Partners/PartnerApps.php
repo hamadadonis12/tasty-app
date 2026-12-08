@@ -1,0 +1,273 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\Partners;
+
+use App\Application\Audit\AuditLogger;
+use App\Domain\Shared\ErrorCode;
+use App\Domain\Shared\Exceptions\DomainException;
+use App\Models\PartnerApiKey;
+use App\Models\PartnerApp;
+use App\Models\PartnerWebhookDelivery;
+use App\Models\PartnerWebhookEndpoint;
+use App\Models\Restaurant;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * Partner apps, their keys and their webhook endpoints, as administrators
+ * manage them (tracker G-126). Every change is written to the audit trail;
+ * keys and signing secrets never are.
+ */
+final class PartnerApps
+{
+    public function __construct(
+        private readonly AuditLogger $audit,
+        private readonly WebhookUrlGuard $urls,
+    ) {}
+
+    /**
+     * @param  array{name: string, description?: ?string, scopes: list<string>, platform_wide?: bool, restaurant_ids?: list<string>, active?: bool}  $data
+     */
+    public function create(array $data, User $by): PartnerApp
+    {
+        return DB::transaction(function () use ($data, $by): PartnerApp {
+            $app = PartnerApp::create([
+                'name' => $data['name'],
+                'description' => $data['description'] ?? null,
+                'scopes' => array_values(array_unique($data['scopes'])),
+                'platform_wide' => (bool) ($data['platform_wide'] ?? false),
+                'active' => (bool) ($data['active'] ?? true),
+                'created_by' => $by->id,
+            ]);
+
+            $this->setRestaurants($app, $data['restaurant_ids'] ?? []);
+            $this->audit->record('partner.app.created', $app, $by, after: $this->describe($app));
+
+            return $app;
+        });
+    }
+
+    /** @param  array<string, mixed>  $data */
+    public function update(PartnerApp $app, array $data, User $by): PartnerApp
+    {
+        return DB::transaction(function () use ($app, $data, $by): PartnerApp {
+            $before = $this->describe($app);
+            $changes = array_intersect_key($data, array_flip(['name', 'description', 'platform_wide', 'active']));
+
+            if (array_key_exists('scopes', $data)) {
+                $changes['scopes'] = array_values(array_unique((array) $data['scopes']));
+            }
+
+            $app->forceFill($changes)->save();
+
+            if (array_key_exists('restaurant_ids', $data)) {
+                $this->setRestaurants($app, (array) $data['restaurant_ids']);
+            }
+
+            $this->audit->record('partner.app.updated', $app, $by, before: $before, after: $this->describe($app));
+
+            return $app;
+        });
+    }
+
+    /**
+     * A new key. The answer's `key` is the only time it is ever shown.
+     *
+     * @return array{model: PartnerApiKey, key: string}
+     */
+    public function issueKey(PartnerApp $app, string $name, User $by, ?\DateTimeInterface $expiresAt = null): array
+    {
+        $prefix = Str::lower(Str::random(12));
+        $secret = Str::random(40);
+        $plain = "tlp_{$prefix}_{$secret}";
+
+        $key = PartnerApiKey::create([
+            'partner_app_id' => $app->id,
+            'name' => $name,
+            'prefix' => $prefix,
+            'key_hash' => hash('sha256', $plain),
+            'last_four' => substr($secret, -4),
+            'expires_at' => $expiresAt,
+            'created_by' => $by->id,
+        ]);
+
+        $this->audit->record('partner.key.issued', $app, $by, after: ['key' => $key->public_id, 'name' => $name, 'prefix' => $prefix]);
+
+        return ['model' => $key, 'key' => $plain];
+    }
+
+    /**
+     * Replace a key: a new one now, the old one stops working - at once, or
+     * after `$graceHours` so the partner can switch without an outage.
+     *
+     * @return array{model: PartnerApiKey, key: string}
+     */
+    public function rotateKey(PartnerApiKey $old, User $by, int $graceHours = 0): array
+    {
+        return DB::transaction(function () use ($old, $by, $graceHours): array {
+            $app = PartnerApp::query()->findOrFail($old->partner_app_id);
+            $new = $this->issueKey($app, $old->name, $by, $old->expires_at);
+
+            $old->forceFill($graceHours > 0
+                ? ['expires_at' => now()->addHours($graceHours)]
+                : ['revoked_at' => now()])->save();
+
+            $this->audit->record('partner.key.rotated', $app, $by, after: ['old' => $old->public_id, 'new' => $new['model']->public_id, 'grace_hours' => $graceHours]);
+
+            return $new;
+        });
+    }
+
+    public function revokeKey(PartnerApiKey $key, User $by): void
+    {
+        if ($key->revoked_at !== null) {
+            return;
+        }
+
+        $key->forceFill(['revoked_at' => now()])->save();
+        $this->audit->record('partner.key.revoked', PartnerApp::query()->find($key->partner_app_id), $by, after: ['key' => $key->public_id]);
+    }
+
+    /**
+     * A new webhook endpoint. The answer's `secret` is the only time the
+     * signing secret is shown.
+     *
+     * @param  list<string>  $eventTypes
+     * @return array{model: PartnerWebhookEndpoint, secret: string}
+     */
+    public function addEndpoint(PartnerApp $app, string $url, array $eventTypes, User $by): array
+    {
+        $this->urls->assertAcceptable($url);
+        $secret = 'whsec_'.Str::random(40);
+
+        $endpoint = PartnerWebhookEndpoint::create([
+            'partner_app_id' => $app->id,
+            'url' => $url,
+            'event_types' => array_values(array_unique($eventTypes)),
+            'secret' => $secret,
+            'active' => true,
+        ]);
+
+        $this->audit->record('partner.endpoint.created', $app, $by, after: ['endpoint' => $endpoint->public_id, 'url' => $url, 'event_types' => $endpoint->event_types]);
+
+        return ['model' => $endpoint, 'secret' => $secret];
+    }
+
+    /**
+     * Change an endpoint. Switching it back on clears the failures that
+     * switched it off.
+     *
+     * @param  array{url?: string, event_types?: list<string>, active?: bool}  $data
+     */
+    public function updateEndpoint(PartnerWebhookEndpoint $endpoint, array $data, User $by): PartnerWebhookEndpoint
+    {
+        $before = ['url' => $endpoint->url, 'event_types' => $endpoint->event_types, 'active' => $endpoint->active];
+
+        if (isset($data['url'])) {
+            $this->urls->assertAcceptable($data['url']);
+            $endpoint->url = $data['url'];
+        }
+
+        if (isset($data['event_types'])) {
+            $endpoint->event_types = array_values(array_unique($data['event_types']));
+        }
+
+        if (array_key_exists('active', $data)) {
+            $endpoint->active = (bool) $data['active'];
+
+            if ($endpoint->active) {
+                $endpoint->forceFill(['disabled_at' => null, 'disabled_reason' => null, 'consecutive_failures' => 0]);
+            }
+        }
+
+        $endpoint->save();
+
+        $this->audit->record('partner.endpoint.updated', PartnerApp::query()->find($endpoint->partner_app_id), $by, before: $before,
+            after: ['url' => $endpoint->url, 'event_types' => $endpoint->event_types, 'active' => $endpoint->active]);
+
+        return $endpoint;
+    }
+
+    /** @return array{model: PartnerWebhookEndpoint, secret: string} */
+    public function rotateSecret(PartnerWebhookEndpoint $endpoint, User $by): array
+    {
+        $secret = 'whsec_'.Str::random(40);
+        $endpoint->forceFill(['secret' => $secret])->save();
+        $this->audit->record('partner.endpoint.secret_rotated', PartnerApp::query()->find($endpoint->partner_app_id), $by, after: ['endpoint' => $endpoint->public_id]);
+
+        return ['model' => $endpoint, 'secret' => $secret];
+    }
+
+    public function removeEndpoint(PartnerWebhookEndpoint $endpoint, User $by): void
+    {
+        $this->audit->record('partner.endpoint.removed', PartnerApp::query()->find($endpoint->partner_app_id), $by, before: ['endpoint' => $endpoint->public_id, 'url' => $endpoint->url]);
+        $endpoint->delete();
+    }
+
+    /** Send one logged event again, now. */
+    public function redeliver(PartnerWebhookDelivery $delivery, User $by): PartnerWebhookDelivery
+    {
+        $delivery->forceFill([
+            'status' => PartnerWebhookDelivery::PENDING,
+            'attempts' => 0,
+            'next_attempt_at' => now(),
+        ])->save();
+
+        $this->audit->record('partner.delivery.redelivered', null, $by, after: ['delivery' => $delivery->public_id]);
+
+        return $delivery;
+    }
+
+    /** @return list<array{id: string, name: string}> */
+    public function restaurantsOf(PartnerApp $app): array
+    {
+        $ids = DB::table('partner_app_restaurants')->where('partner_app_id', $app->id)->pluck('restaurant_id');
+
+        return Restaurant::query()->whereIn('id', $ids)->orderBy('name')->get(['id', 'public_id', 'name'])
+            ->map(fn (Restaurant $r): array => ['id' => (string) $r->getAttribute('public_id'), 'name' => (string) $r->getAttribute('name')])
+            ->values()->all();
+    }
+
+    /** @return list<int> restaurant ids the app may see; empty with platform_wide */
+    public static function restaurantIdsOf(PartnerApp $app): array
+    {
+        return DB::table('partner_app_restaurants')->where('partner_app_id', $app->id)->pluck('restaurant_id')->map(fn ($id): int => (int) $id)->all();
+    }
+
+    /** @param  list<string>  $publicIds */
+    private function setRestaurants(PartnerApp $app, array $publicIds): void
+    {
+        $ids = Restaurant::query()->whereIn('public_id', $publicIds)->pluck('id')->map(fn ($id): int => (int) $id)->all();
+
+        if (count($ids) !== count(array_unique($publicIds))) {
+            throw DomainException::of(ErrorCode::ValidationFailed, ['restaurant_ids' => [__('One of these restaurants does not exist.')]]);
+        }
+
+        if ($ids === [] && ! $app->platform_wide) {
+            throw DomainException::of(ErrorCode::ValidationFailed, ['restaurant_ids' => [__('Choose the restaurants this partner may see, or make it platform-wide.')]]);
+        }
+
+        DB::table('partner_app_restaurants')->where('partner_app_id', $app->id)->delete();
+        DB::table('partner_app_restaurants')->insert(array_map(fn (int $id): array => [
+            'partner_app_id' => $app->id,
+            'restaurant_id' => $id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ], $ids));
+    }
+
+    /** @return array<string, mixed> */
+    private function describe(PartnerApp $app): array
+    {
+        return [
+            'name' => $app->name,
+            'scopes' => $app->scopes,
+            'platform_wide' => $app->platform_wide,
+            'active' => $app->active,
+            'restaurants' => self::restaurantIdsOf($app),
+        ];
+    }
+}

@@ -25,6 +25,8 @@ const NAV = [
   { href: "/promotions", label: "src_layout.promotions", needs: "admin.promotion.manage" },
   { href: "/dispatch", label: "nav.dispatch", needs: "admin.dispatch.view" },
   { href: "/features", label: "nav.features", needs: "admin.feature.manage" },
+  // Partner API keys and webhooks (tracker G-126).
+  { href: "/partners", label: "nav.partners", needs: "admin.partner.manage" },
   { href: "/accounts", label: "nav.accounts", needs: "admin.owner.manage" },
   { href: "/cities", label: "ops.cities", needs: "admin.city.manage" },
   { href: "/catalogue", label: "ops.catalogue", needs: "admin.catalogue.manage" },

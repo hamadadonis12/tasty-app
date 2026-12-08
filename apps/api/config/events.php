@@ -11,7 +11,8 @@ declare(strict_types=1);
  * as the change, and `php artisan outbox:relay` publishes it to Kafka, one
  * topic per domain. The message formats are in docs/events.
  *
- * Without KAFKA_BROKERS nothing is written (there is nowhere to send it);
+ * Without KAFKA_BROKERS (or PARTNER_WEBHOOKS_ENABLED, tracker G-126) nothing
+ * is written (there is nowhere to send it);
  * the realtime feed and push notifications work exactly as before either way.
  */
 
@@ -19,7 +20,8 @@ $brokers = array_values(array_filter(array_map('trim', explode(',', (string) env
 
 return [
     'outbox' => [
-        'enabled' => (bool) env('OUTBOX_ENABLED', $brokers !== []),
+        // Kafka, or partner webhooks (config/partners.php), read the outbox.
+        'enabled' => (bool) env('OUTBOX_ENABLED', $brokers !== [] || (bool) env('PARTNER_WEBHOOKS_ENABLED', false)),
 
         // tastylife.orders, tastylife.deliveries, ... Another prefix keeps a
         // staging cluster's topics apart from production's.

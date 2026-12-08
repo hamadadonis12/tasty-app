@@ -77,6 +77,8 @@ final class ModuleBoundariesTest extends TestCase
         'Money' => 'Platform',
         // Settings an administrator changes at runtime (G-118 thresholds).
         'Settings' => 'Platform',
+        // Partner apps, keys, the read-only partner API and webhooks (G-126).
+        'Partners' => 'Partners',
     ];
 
     /** Files whose namespace is not (yet) their module's. */
@@ -106,6 +108,7 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Admin/FinanceController.php' => 'Payments',
         'Api/V1/Admin/GrowthController.php' => 'Customers',
         'Api/V1/Admin/OrderController.php' => 'Ordering',
+        'Api/V1/Admin/PartnerController.php' => 'Partners',
         'Api/V1/Admin/PricingController.php' => 'Ordering',
         'Api/V1/Admin/PromotionController.php' => 'Catalogue',
         'Api/V1/Admin/RestaurantApplicationController.php' => 'Catalogue',
@@ -147,6 +150,8 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Owner/ResolvesOwnerBranch.php' => 'Catalogue',
         'Api/V1/Owner/RestaurantController.php' => 'Catalogue',
         'Api/V1/Owner/StaffController.php' => 'Catalogue',
+        'Api/V1/Partner/PartnerMenuController.php' => 'Partners',
+        'Api/V1/Partner/PartnerOrderController.php' => 'Partners',
         'Api/V1/Payments/PaymentWebhookController.php' => 'Payments',
         'Api/V1/Public/RestaurantApplicationController.php' => 'Catalogue',
         'Api/V1/Realtime/EventController.php' => 'Platform',
@@ -169,6 +174,7 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/System/MetricsController.php' => 'Platform',
         'Controllers/Controller.php' => 'Platform',
         'Middleware/AssignRequestId.php' => 'Platform',
+        'Middleware/AuthenticatePartner.php' => 'Partners',
         'Middleware/EnforcesIdempotency.php' => 'Platform',
         'Middleware/EnsureAccountIsActive.php' => 'Identity',
         'Middleware/MarkDeprecated.php' => 'Platform',
@@ -204,6 +210,8 @@ final class ModuleBoundariesTest extends TestCase
         // Asked by placement, handover and cancellation; calls no module.
         'Risk' => [],
         'Reporting' => ['Identity', 'Customers', 'Catalogue', 'Ordering', 'Payments', 'Fulfilment', 'Drivers', 'Notifications', 'Support', 'Risk'],
+        // Reads orders and menus for its partners, read-only (G-126).
+        'Partners' => ['Identity', 'Catalogue', 'Ordering'],
         'Platform' => [],
     ];
 

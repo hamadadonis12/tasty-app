@@ -451,5 +451,18 @@
     "Delivery failed: the address was not safe to reach": "Livraison échouée : l'adresse n'était pas sûre d'accès",
     "Delivery failed": "Livraison échouée",
     "Delivery failed; the food went back to the restaurant": "Livraison échouée ; la nourriture est retournée au restaurant",
-    "Delivery failed; the food was thrown away": "Livraison échouée ; la nourriture a été jetée"
+    "Delivery failed; the food was thrown away": "Livraison échouée ; la nourriture a été jetée",
+    "Manage partner apps, API keys and webhooks": "Gérer les applications partenaires, les clés d'API et les webhooks",
+    "Busy-time delivery fee": "Frais de livraison aux heures de pointe",
+    "Small order fee": "Frais de petite commande",
+    "That city does not exist.": "Cette ville n'existe pas.",
+    "A percentage surcharge can be at most 1000%.": "Un supplément en pourcentage peut être d'au plus 1000 %.",
+    "Choose busy days and hours, a demand level, or both.": "Choisissez des jours et des heures de pointe, un niveau de demande, ou les deux.",
+    "One of these restaurants does not exist.": "Un de ces restaurants n'existe pas.",
+    "Choose the restaurants this partner may see, or make it platform-wide.": "Choisissez les restaurants que ce partenaire peut voir, ou ouvrez-lui toute la plateforme.",
+    "Switched off after :count failed tries in a row. Last answer: :error": "Désactivé après :count essais échoués d'affilée. Dernière réponse : :error",
+    "A webhook address must start with https://.": "L'adresse d'un webhook doit commencer par https://.",
+    "A webhook address may not contain a user name or password.": "L'adresse d'un webhook ne peut pas contenir de nom d'utilisateur ni de mot de passe.",
+    "A webhook address must be on the public internet.": "L'adresse d'un webhook doit être sur l'internet public.",
+    "The webhook address could not be found. Check the host name.": "L'adresse du webhook est introuvable. Vérifiez le nom d'hôte."
 }

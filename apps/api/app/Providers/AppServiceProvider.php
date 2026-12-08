@@ -15,6 +15,7 @@ use App\Domain\Orders\PaymentMethodAvailability;
 use App\Domain\Payments\PaymentGateway;
 use App\Domain\Providers\EventPublisher;
 use App\Domain\Providers\H3Index;
+use App\Domain\Providers\HostResolver;
 use App\Domain\Providers\PhoneMasker;
 use App\Domain\Providers\PushGateway;
 use App\Domain\Providers\PushSender;
@@ -27,6 +28,7 @@ use App\Infrastructure\Dispatch\UnavailableH3Index;
 use App\Infrastructure\Kafka\KafkaEventPublisher;
 use App\Infrastructure\Kafka\KafkaProducer;
 use App\Infrastructure\Kafka\UnconfiguredEventPublisher;
+use App\Infrastructure\Partners\DnsHostResolver;
 use App\Infrastructure\Payments\SimulatedPaymentGateway;
 use App\Infrastructure\Payments\UnconfiguredPaymentGateway;
 use App\Infrastructure\Providers\NullPhoneMasker;
@@ -95,6 +97,9 @@ class AppServiceProvider extends ServiceProvider
             $app['files'],
             [base_path('vendor/laravel/framework/src/Illuminate/Translation/lang'), $app['path.lang']],
         ));
+
+        // Partner webhooks resolve a host once and connect to the checked address (G-126).
+        $this->app->singleton(HostResolver::class, DnsHostResolver::class);
 
         $this->app->singleton(H3Index::class, function (): H3Index {
             $h3 = new FfiH3Index(
@@ -579,10 +584,23 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('handover-issue', fn (Request $request) => Limit::perMinute(5)
             ->by($request->user()?->id ?: $request->ip()));
 
+        // The partner API, per key (tracker G-126). The key's public prefix
+        // is enough to count by; an unknown key is refused before it counts.
+        RateLimiter::for('partner', fn (Request $request) => Limit::perMinute(max(1, (int) config('partners.api.per_minute', 120)))
+            ->by('partner:'.self::partnerPrefix($request)));
+
         // Every API request, per account or per IP for guests. Configurable so
         // a staging target can be load-tested from one machine.
         RateLimiter::for('api', fn (Request $request) => Limit::perMinute((int) config('services.rate_limits.api_per_minute'))
             ->by(self::who($request)));
+    }
+
+    /** The public prefix of a partner key, from either header the partner API accepts. */
+    private static function partnerPrefix(Request $request): string
+    {
+        $token = (string) ($request->bearerToken() ?? $request->header('X-Api-Key', ''));
+
+        return preg_match('/^tlp_([a-z0-9]{8,16})_/', $token, $m) === 1 ? $m[1] : 'ip:'.$request->ip();
     }
 
     private static function kafkaConfigured(): bool

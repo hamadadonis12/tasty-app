@@ -287,3 +287,69 @@ describe("expiring driver documents (G-121)", () => {
     assert.deepEqual(last()?.body, { decision: "approved", expires_on: "2031-12-01", note: null });
   });
 });
+
+describe("busy-time delivery fee (G-124)", () => {
+  it("shows the rules and each city's demand now", async () => {
+    apiAnswers(() => ({
+      body: {
+        data: {
+          fee_rules: [], tax_rates: [], zones: [],
+          fallback: { base_fee_centimes: 150000, per_ring_centimes: 50000, max_fee_centimes: 900000 },
+          busy_fee_rules: [{
+            id: "b-1", name: "Weekday lunch", city: { id: "c-1", name: "Kinshasa" }, days: [0, 1, 2, 3, 4],
+            starts_at: "11:30", ends_at: "14:00", demand_ratio_basis_points: null, demand_min_waiting: 3,
+            surcharge_type: "percent", surcharge_value: 2500, max_surcharge_centimes: 100000, currency: "CDF",
+            driver_share_basis_points: 5000, active: true, updated_at: null,
+          }],
+          cities: [{ id: "c-1", name: "Kinshasa", timezone: "Africa/Kinshasa", currency: "CDF", demand: { waiting: 6, online: 4, measured_at: "2026-12-08T10:00:00Z" } }],
+        },
+      },
+    }));
+
+    view = await render(await PricingPage({}));
+
+    assert.match(view.text(), /Weekday lunch/);
+    assert.match(view.text(), /6 orders waiting for a driver, 4 drivers online/);
+    assert.equal((view.get('input[name="surcharge_percent"]') as HTMLInputElement).value, "25");
+  });
+
+  it("sends a rule as the API counts it: weekdays, basis points, centimes", async () => {
+    apiAnswers(() => ({ body: { data: {} } }));
+    const data = form({
+      id: "", name: "Lunch", city_id: "c-1", starts_at: "11:30", ends_at: "14:00", demand_ratio: "1,5",
+      demand_min_waiting: "4", surcharge_type: "percent", surcharge_percent: "25", max_surcharge: "1 000",
+      currency: "CDF", driver_share_percent: "50", active: "on",
+    });
+    data.append("days", "0");
+    data.append("days", "4");
+
+    const result = await ops.saveBusyRule(null, data);
+
+    assert.equal(result.ok, true);
+    assert.equal(last()?.path, "/admin/pricing/busy-fee-rules");
+    assert.deepEqual(last()?.body, {
+      name: "Lunch", city_id: "c-1", days: [0, 4], starts_at: "11:30", ends_at: "14:00",
+      demand_ratio_basis_points: 15000, demand_min_waiting: 4, surcharge_type: "percent", surcharge_value: 2500,
+      max_surcharge_centimes: 100000, currency: "CDF", driver_share_basis_points: 5000, active: true,
+    });
+  });
+
+  it("previews what a rule would charge without saving it", async () => {
+    apiAnswers(() => ({
+      body: { data: { applies: true, reason: "demand", currency: "CDF", busy_fee_centimes: 30000, driver_share_centimes: 15000, customer_pays_centimes: 230000 } },
+    }));
+
+    const result = await ops.previewBusyRule(null, form({
+      name: "", surcharge_type: "fixed", surcharge_amount: "300", demand_ratio: "2", preview_fee: "2000",
+      preview_waiting: "10", preview_online: "4",
+    }));
+
+    assert.equal(last()?.path, "/admin/pricing/busy-fee-rules/preview");
+    const body = last()?.body as Record<string, unknown>;
+    assert.equal(body.delivery_fee_centimes, 200000);
+    assert.equal(body.waiting_orders, 10);
+    assert.equal(body.surcharge_value, 30000);
+    assert.match(result.message, /too few drivers/);
+    assert.equal(revalidated.length, 0);
+  });
+});

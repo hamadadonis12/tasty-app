@@ -428,6 +428,15 @@ services:
       kafka-topics:
         condition: service_completed_successfully
 
+  # Sends partner webhooks from the outbox (tracker G-126). Does nothing
+  # unless PARTNER_WEBHOOKS_ENABLED=true; several copies are safe.
+  partner-webhooks:
+    <<: *api
+    command: ["php", "artisan", "partners:webhooks"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
   # A read replica for reports and dashboards (audit G-81). To attach one:
   # uncomment this, set DB_READ_HOST=postgres-replica in deploy/.env, and
   # create the replication user on the primary (docs/ops/runbooks.md,

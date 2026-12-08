@@ -33,6 +33,7 @@ data lines and the controllers to these rules: see
 | **Support** | `Support`, `Disputes` | `support_teams`, `support_team_members`, `support_sla_targets`, `support_cases`, `support_case_events`, `help_articles`, `disputes`, `dispute_events` |
 | **Risk** | `Risk` | `risk_flags` |
 | **Reporting** | `Reporting` | none: reads, from the replica where there is one |
+| **Partners** | `Partners` | `partner_apps`, `partner_app_restaurants`, `partner_api_keys`, `partner_webhook_endpoints`, `partner_webhook_deliveries` |
 | **Platform** | `Audit`, `Events`, `Realtime`, `Features`, `Monitoring`, `Cities`, `Money`, `Settings` | `audit_logs`, `outbox_messages`, `realtime_events`, `feature_overrides`, `feature_city_overrides`, `idempotency_keys`, `cities`, `districts`, `exchange_rates`, `platform_settings`, and the framework's own: `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `migrations` |
 
 Three files sit in the `Customers` namespace but belong to Ordering or
@@ -60,6 +61,7 @@ A module may call its own code, the Platform, and:
 | Support | - |
 | Risk | - |
 | Reporting | everything, read-only |
+| Partners | Identity, Catalogue, Ordering - read-only: the partner API's orders and menus (G-126). Its webhooks read the outbox (Platform), never another module's code |
 
 Any module may use any module's **Domain value types** (`OrderStatus`,
 `DeliveryStage`, `PhoneNumber`...): they are the shared language, and the

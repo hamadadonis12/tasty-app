@@ -527,3 +527,62 @@ export type FieldChecks = [
   Assert<SameFields<AdminUser, ResponseData<"auth.me">["user"]>>,
 ];
 
+
+/** Partner apps, keys and webhooks (tracker G-126). */
+export type PartnerKey = {
+  id: string;
+  name: string;
+  prefix: string;
+  last_four: string;
+  active: boolean;
+  last_used_at: string | null;
+  expires_at: string | null;
+  revoked_at: string | null;
+  created_at: string | null;
+};
+
+export type PartnerWebhook = {
+  id: string;
+  url: string;
+  event_types: string[];
+  active: boolean;
+  consecutive_failures: number;
+  disabled_at: string | null;
+  disabled_reason: string | null;
+  last_success_at: string | null;
+  last_failure_at: string | null;
+};
+
+export type PartnerApp = {
+  id: string;
+  name: string;
+  description: string | null;
+  scopes: string[];
+  platform_wide: boolean;
+  active: boolean;
+  restaurants: { id: string; name: string }[];
+  keys: PartnerKey[];
+  webhooks: PartnerWebhook[];
+  created_at: string | null;
+};
+
+export type Partners = {
+  apps: PartnerApp[];
+  scopes: string[];
+  event_types: string[];
+  webhooks_enabled: boolean;
+};
+
+export type PartnerWebhookDelivery = {
+  id: string;
+  event_id: string;
+  event_type: string;
+  status: "pending" | "succeeded" | "failed" | "dead";
+  attempts: number;
+  next_attempt_at: string | null;
+  last_status_code: number | null;
+  last_error: string | null;
+  last_duration_ms: number | null;
+  delivered_at: string | null;
+  created_at: string | null;
+};
