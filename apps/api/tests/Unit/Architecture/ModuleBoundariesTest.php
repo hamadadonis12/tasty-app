@@ -171,6 +171,7 @@ final class ModuleBoundariesTest extends TestCase
         'Middleware/AssignRequestId.php' => 'Platform',
         'Middleware/EnforcesIdempotency.php' => 'Platform',
         'Middleware/EnsureAccountIsActive.php' => 'Identity',
+        'Middleware/HideInternalRoutesOnPublicHost.php' => 'Platform',
         'Middleware/MarkDeprecated.php' => 'Platform',
         'Middleware/RecordRequestMetrics.php' => 'Platform',
         'Middleware/RememberPhoneLanguage.php' => 'Notifications',

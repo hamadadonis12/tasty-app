@@ -61,6 +61,13 @@ return [
     'url' => env('APP_URL', 'http://localhost'),
 
     /*
+     * The API's public host name (api.example.com). Where set, the admin API
+     * and the metrics answer 404 to requests naming it, for clusters with no
+     * Caddy in front (HideInternalRoutesOnPublicHost). Empty: off.
+     */
+    'public_api_host' => env('PUBLIC_API_HOST', ''),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------

@@ -59,6 +59,9 @@ config:
   SMS_DRIVER: africastalking
   MAIL_MAILER: smtp
   TWO_FACTOR_REQUIRED_FOR_ADMINS: "true"
+  # PUBLIC_API_HOST defaults to hosts.api (templates/config.yaml): on that
+  # host /api/v1/admin/* and /api/v1/system/metrics answer 404, since no Caddy
+  # blocks them here. Set it to "" to turn that off.
 
 # Secrets are referenced, never written into these values: create the
 # Secret with kubectl, SOPS, External Secrets or Sealed Secrets (audit G-64).
