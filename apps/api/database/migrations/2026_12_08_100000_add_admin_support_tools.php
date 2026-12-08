@@ -44,8 +44,7 @@ return new class extends Migration
 
         DB::statement('alter table loyalty_entries drop constraint if exists loyalty_entries_reason_known');
         DB::statement("alter table loyalty_entries add constraint loyalty_entries_reason_known check (reason in ('earned', 'redeemed', 'reversed', 'adjustment', 'bonus', 'referral', 'goodwill')) not valid");
-        // The thirty-day goodwill cap is read per customer.
-        DB::statement("create index loyalty_entries_goodwill_by_customer on loyalty_entries (customer_id, occurred_at) where reason = 'goodwill'");
+        // Its index (the thirty-day cap) is built concurrently in the next migration.
 
         Schema::create('broadcasts', function (Blueprint $table): void {
             $table->id();
@@ -86,9 +85,11 @@ return new class extends Migration
         DB::statement("alter table broadcasts add constraint broadcasts_kind_known check (kind in ('offers', 'service'))");
         DB::statement("alter table broadcasts add constraint broadcasts_status_known check (status in ('queued', 'sending', 'sent', 'failed'))");
 
+        // Adding a nullable column is instant. Its unique index (one entry per
+        // person per message) is built concurrently in the next migration, so
+        // inbox writes are not held up during the deploy (review L4).
         Schema::table('user_notifications', function (Blueprint $table): void {
             $table->foreignId('broadcast_id')->nullable()->constrained('broadcasts')->cascadeOnDelete();
-            $table->unique(['broadcast_id', 'user_id']);
         });
     }
 
@@ -97,12 +98,9 @@ return new class extends Migration
         RefuseToDropData::unlessEmpty('broadcasts');
 
         Schema::table('user_notifications', function (Blueprint $table): void {
-            $table->dropUnique(['broadcast_id', 'user_id']);
             $table->dropConstrainedForeignId('broadcast_id');
         });
         Schema::dropIfExists('broadcasts');
-
-        DB::statement('drop index if exists loyalty_entries_goodwill_by_customer');
         // Left with "goodwill" allowed: rows that use it may exist.
         // Permissions are left in place: removing one would strip it from
         // every account that holds it.

@@ -8,6 +8,7 @@ use App\Application\Notifications\Broadcasts;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Providers\PushGateway;
 use App\Infrastructure\Push\KafkaPushGateway;
+use App\Jobs\SendBroadcastBatch;
 use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\Broadcast;
@@ -18,6 +19,7 @@ use App\Models\Driver;
 use App\Models\Order;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\Test;
@@ -77,6 +79,13 @@ final class BroadcastTest extends TestCase
         }
 
         return $customer;
+    }
+
+    private function send(array $message)
+    {
+        return $this->actingAs($this->admin)
+            ->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson('/api/v1/admin/broadcasts', $message);
     }
 
     private function message(array $overrides = []): array
@@ -144,7 +153,7 @@ final class BroadcastTest extends TestCase
         $noPhone = $this->customer(phoneLanguage: null);
         $this->customer(offers: false);
 
-        $id = $this->actingAs($this->admin)->postJson('/api/v1/admin/broadcasts', $this->message())
+        $id = $this->send($this->message())
             ->assertStatus(202)
             ->assertJsonPath('data.expected_recipients', 4)
             ->json('data.id');
@@ -221,13 +230,13 @@ final class BroadcastTest extends TestCase
         $this->customer();
         Driver::factory()->approved()->create();
 
-        $this->actingAs($this->admin)->postJson('/api/v1/admin/broadcasts', $this->message())->assertStatus(202);
-        $this->actingAs($this->admin)->postJson('/api/v1/admin/broadcasts', $this->message())->assertStatus(429);
+        $this->send($this->message())->assertStatus(202);
+        $this->send($this->message())->assertStatus(429);
         // Drivers are counted apart.
-        $this->actingAs($this->admin)->postJson('/api/v1/admin/broadcasts', $this->message(['audience' => 'drivers']))->assertStatus(202);
+        $this->send($this->message(['audience' => 'drivers']))->assertStatus(202);
 
         $this->travel(25)->hours();
-        $this->actingAs($this->admin)->postJson('/api/v1/admin/broadcasts', $this->message())->assertStatus(202);
+        $this->send($this->message())->assertStatus(202);
     }
 
     #[Test]
@@ -235,9 +244,9 @@ final class BroadcastTest extends TestCase
     {
         $this->customer(offers: false);
 
-        $this->actingAs($this->admin)->postJson('/api/v1/admin/broadcasts', $this->message())->assertStatus(422);
-        $this->actingAs($this->admin)->postJson('/api/v1/admin/broadcasts', $this->message(['kind' => 'service', 'title_fr' => '']))->assertStatus(422);
-        $this->actingAs($this->admin)->postJson('/api/v1/admin/broadcasts', $this->message(['kind' => 'service', 'body_en' => str_repeat('x', 241)]))->assertStatus(422);
+        $this->send($this->message())->assertStatus(422);
+        $this->send($this->message(['kind' => 'service', 'title_fr' => '']))->assertStatus(422);
+        $this->send($this->message(['kind' => 'service', 'body_en' => str_repeat('x', 241)]))->assertStatus(422);
         $this->assertSame(0, Broadcast::count());
     }
 
@@ -248,9 +257,101 @@ final class BroadcastTest extends TestCase
         $viewer = User::factory()->create();
         $viewer->givePermissionTo('admin.order.view');
 
-        $this->actingAs($viewer)->postJson('/api/v1/admin/broadcasts', $this->message())->assertForbidden();
+        $this->actingAs($viewer)->withHeader('Idempotency-Key', 'k-viewer')->postJson('/api/v1/admin/broadcasts', $this->message())->assertForbidden();
         $this->actingAs($viewer)->getJson('/api/v1/admin/broadcasts')->assertForbidden();
         $this->actingAs($viewer)->getJson('/api/v1/admin/broadcasts/preview?audience=customers')->assertForbidden();
         $this->assertSame(0, Broadcast::count());
+    }
+
+    #[Test]
+    public function sending_needs_a_retry_key_so_a_resent_request_cannot_send_twice(): void
+    {
+        // Review M2.
+        $this->customer();
+
+        $this->actingAs($this->admin)->postJson('/api/v1/admin/broadcasts', $this->message())->assertStatus(422);
+
+        $twice = fn () => $this->actingAs($this->admin)->withHeader('Idempotency-Key', 'same-send')
+            ->postJson('/api/v1/admin/broadcasts', $this->message());
+        $twice()->assertStatus(202);
+        $twice()->assertStatus(202);
+
+        $this->assertSame(1, Broadcast::count());
+    }
+
+    #[Test]
+    public function waiting_for_another_batch_never_uses_up_the_message(): void
+    {
+        // Review M1: a lock left by a killed worker only delays the batch.
+        $this->customer();
+        $broadcast = Broadcast::create($this->message() + ['status' => 'sending', 'expected_recipients' => 1]);
+        Cache::lock(SendBroadcastBatch::lockName($broadcast->id), 60)->get();
+
+        $job = (new SendBroadcastBatch($broadcast->id))->withFakeQueueInteractions();
+        $job->handle(app(Broadcasts::class), $this->gateway);
+
+        $job->assertReleased(10);
+        $job->assertNotFailed();
+        $this->assertFalse(property_exists($job, 'tries'), 'Retried until a deadline, not a number of tries.');
+        $this->assertGreaterThan(now()->addHour(), $job->retryUntil());
+        $this->assertLessThan((int) config('queue.connections.redis.retry_after'), $job->timeout);
+        $this->assertSame('sending', $broadcast->fresh()->status);
+        $this->assertSame(0, DB::table('user_notifications')->count());
+    }
+
+    #[Test]
+    public function a_batch_cut_short_carries_on_from_the_last_person_reached(): void
+    {
+        config(['broadcasts.batch_size' => 1]);
+        $first = $this->customer();
+        $second = $this->customer();
+        $third = $this->customer();
+        $broadcast = Broadcast::create($this->message() + ['status' => 'queued', 'expected_recipients' => 3]);
+
+        // The first batch ran, then the worker died before the next was queued.
+        app(Broadcasts::class)->sendBatch($broadcast, $this->gateway);
+        $this->assertSame($first->user_id, $broadcast->fresh()->cursor_user_id);
+
+        (new SendBroadcastBatch($broadcast->id))->handle(app(Broadcasts::class), $this->gateway);
+
+        $fresh = $broadcast->fresh();
+        $this->assertSame('sent', $fresh->status);
+        $this->assertSame(3, $fresh->recipients);
+        $this->assertSame(1, DB::table('user_notifications')->where('user_id', $first->user_id)->count());
+        $this->assertSame(
+            ["user:{$first->user_id}", "user:{$second->user_id}", "user:{$third->user_id}"],
+            array_column($this->gateway->published, 'key'),
+            'Each person once.',
+        );
+    }
+
+    #[Test]
+    public function a_failed_message_can_be_resumed_and_reaches_only_those_it_missed(): void
+    {
+        $first = $this->customer();
+        $second = $this->customer();
+        $broadcast = Broadcast::create($this->message() + [
+            'status' => 'failed', 'expected_recipients' => 2, 'recipients' => 1, 'cursor_user_id' => $first->user_id, 'finished_at' => now(),
+        ]);
+        DB::table('user_notifications')->insert([
+            'public_id' => (string) Str::uuid(), 'user_id' => $first->user_id, 'broadcast_id' => $broadcast->id, 'type' => 'broadcast',
+            'title_key' => 't', 'body_key' => 'b', 'created_at' => now(),
+        ]);
+
+        $this->actingAs($this->admin)->postJson("/api/v1/admin/broadcasts/{$broadcast->public_id}/resume")->assertStatus(422);
+        $this->actingAs($this->admin)->withHeader('Idempotency-Key', 'resume-1')
+            ->postJson("/api/v1/admin/broadcasts/{$broadcast->public_id}/resume")
+            ->assertStatus(202);
+
+        $fresh = $broadcast->fresh();
+        $this->assertSame('sent', $fresh->status);
+        $this->assertSame(2, $fresh->recipients);
+        $this->assertSame(["user:{$second->user_id}"], array_column($this->gateway->published, 'key'));
+        $this->assertSame(1, AuditLog::where('action', 'broadcast.resumed')->count());
+
+        // Nothing left to resume.
+        $this->actingAs($this->admin)->withHeader('Idempotency-Key', 'resume-2')
+            ->postJson("/api/v1/admin/broadcasts/{$broadcast->public_id}/resume")
+            ->assertStatus(409);
     }
 }

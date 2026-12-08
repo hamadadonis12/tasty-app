@@ -161,8 +161,11 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         // Messages to many customers or drivers (G-127, #51).
         Route::get('broadcasts', [AdminBroadcastController::class, 'index'])->name('broadcasts.index');
         Route::get('broadcasts/preview', [AdminBroadcastController::class, 'preview'])->name('broadcasts.preview');
+        // A retried send without a key would send everyone the message twice (review M2).
         Route::post('broadcasts', [AdminBroadcastController::class, 'store'])
-            ->middleware(['throttle:broadcasts', 'idempotency'])->name('broadcasts.store');
+            ->middleware(['throttle:broadcasts', 'idempotency:required'])->name('broadcasts.store');
+        Route::post('broadcasts/{broadcast}/resume', [AdminBroadcastController::class, 'resume'])
+            ->whereUuid('broadcast')->middleware(['throttle:broadcasts', 'idempotency:required'])->name('broadcasts.resume');
 
         Route::get('help-articles', [AdminSupportController::class, 'articles'])->name('help-articles.index');
         Route::post('help-articles', [AdminSupportController::class, 'storeArticle'])->name('help-articles.store');

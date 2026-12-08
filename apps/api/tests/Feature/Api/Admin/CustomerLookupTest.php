@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Api\Admin;
 
 use App\Application\Cities\CityDirectory;
+use App\Application\Customers\CustomerDirectory;
 use App\Domain\Orders\OrderStatus;
 use App\Models\AuditLog;
 use App\Models\Customer;
@@ -78,10 +79,11 @@ final class CustomerLookupTest extends TestCase
             ->assertJsonPath('error.details.q.0', 'Type at least 3 characters of a name, an email or a phone number.');
         $this->actingAs($this->admin)->getJson('/api/v1/admin/customers?q=di')->assertUnprocessable();
 
-        // The country code matches every number: part of a number counts
-        // only from six digits.
+        // A number is looked up whole and exactly (review M3): the country
+        // code, or part of a number, finds nobody.
         $this->actingAs($this->admin)->getJson('/api/v1/admin/customers?q=243')->assertOk()->assertJsonCount(0, 'data');
-        $this->actingAs($this->admin)->getJson('/api/v1/admin/customers?q=891234')->assertOk()->assertJsonCount(1, 'data');
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/customers?q=891234')->assertOk()->assertJsonCount(0, 'data');
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/customers?q='.urlencode('089 123 4567'))->assertOk()->assertJsonCount(1, 'data');
     }
 
     #[Test]
@@ -233,5 +235,61 @@ final class CustomerLookupTest extends TestCase
         $customer = Customer::factory()->create(['user_id' => null]);
 
         $this->give($customer, 10)->assertStatus(422);
+    }
+
+    #[Test]
+    public function a_phone_number_is_looked_up_exactly_through_an_index_and_names_through_trigrams(): void
+    {
+        // Review M3.
+        $didier = $this->customer(['name' => 'Didier Mbuyi', 'phone' => '+243891234567']);
+        $this->customer(['name' => 'Other', 'phone' => '+243899891234']);
+
+        // Part of a number is not a search for "contains": it is a number, looked up exactly.
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/customers?q=891234')->assertOk()->assertJsonCount(0, 'data');
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/customers?q='.urlencode('+243 89 123 4567'))
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $didier->public_id)
+            // No second scan for a total.
+            ->assertJsonPath('meta.total', null);
+
+        DB::statement('set local enable_seqscan = off');
+        $plan = fn (string $q): string => collect(DB::select('explain '.app(CustomerDirectory::class)->query(['q' => $q])->toRawSql()))
+            ->map(fn ($row): string => (string) ((array) $row)['QUERY PLAN'])->implode("\n");
+
+        $this->assertStringContainsString('customers_phone_index', $plan('0891234567'));
+        $this->assertTrue(CustomerDirectory::containsSearch(), 'pg_trgm is enabled by the migration.');
+        $this->assertMatchesRegularExpression('/customers_(name|email)_trgm_index/', $plan('mbuyi'));
+    }
+
+    #[Test]
+    public function without_trigrams_names_match_from_the_start(): void
+    {
+        $this->customer(['name' => 'Didier Mbuyi']);
+        $cache = new \ReflectionProperty(CustomerDirectory::class, 'contains');
+        $saved = $cache->getValue();
+        $cache->setValue(null, [(string) config('database.default') => false]);
+
+        try {
+            $this->assertSame(1, app(CustomerDirectory::class)->query(['q' => 'didi'])->count());
+            $this->assertSame(0, app(CustomerDirectory::class)->query(['q' => 'mbuyi'])->count());
+        } finally {
+            $cache->setValue(null, $saved);
+        }
+    }
+
+    #[Test]
+    public function disputes_and_support_cases_are_shown_only_to_those_who_may_open_them(): void
+    {
+        // Review L1.
+        $customer = $this->customer();
+        $viewer = User::factory()->create();
+        $viewer->givePermissionTo('admin.order.view');
+
+        $this->actingAs($viewer)->getJson("/api/v1/admin/customers/{$customer->public_id}")
+            ->assertOk()->assertJsonPath('data.disputes', null)->assertJsonPath('data.support_cases', null);
+
+        $viewer->givePermissionTo('admin.dispute.manage');
+        $this->forgetAuthenticatedUser();
+        $this->actingAs($viewer->fresh())->getJson("/api/v1/admin/customers/{$customer->public_id}")
+            ->assertOk()->assertJsonPath('data.disputes', [])->assertJsonPath('data.support_cases', null);
     }
 }

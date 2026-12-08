@@ -7,6 +7,7 @@ namespace App\Jobs;
 use App\Application\Notifications\Broadcasts;
 use App\Domain\Providers\PushGateway;
 use App\Models\Broadcast;
+use DateTimeInterface;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -20,19 +21,42 @@ use Throwable;
  * Batches run one after another, never side by side for the same message,
  * with a pause between them (config broadcasts.pause_seconds): a message to
  * every customer reaches them over minutes instead of hitting the database
- * and the push service all at once. A failed batch is retried from where it
- * stopped; one that keeps failing marks the message failed in the history.
+ * and the push service all at once.
+ *
+ * Resumable (review M1). A batch always starts after the last person
+ * reached (cursor_user_id), and waiting for another batch of the same
+ * message never uses up the job's chances: it is retried until a deadline
+ * rather than a number of tries, and only real errors count
+ * ($maxExceptions). A worker killed mid-batch leaves its lock behind for at
+ * most $timeout seconds (shorter than the queue's retry_after), after which
+ * the retried job carries on where the batch stopped. A message that still
+ * fails is marked failed in the history and can be resumed from there.
  */
 final class SendBroadcastBatch implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable;
 
-    public int $tries = 5;
+    /** Seconds one batch may run; the lock lasts as long. */
+    public int $timeout = 60;
+
+    /** Real errors (the push gateway down) before the message is marked failed. */
+    public int $maxExceptions = 5;
 
     /** @var array<int, int> */
     public array $backoff = [10, 30, 60, 120];
 
     public function __construct(public readonly int $broadcastId) {}
+
+    /** Retried until then, however often it waits for a lock. */
+    public function retryUntil(): DateTimeInterface
+    {
+        return now()->addHours(6);
+    }
+
+    public static function lockName(int $broadcastId): string
+    {
+        return 'broadcast:'.$broadcastId;
+    }
 
     public function handle(Broadcasts $broadcasts, PushGateway $gateway): void
     {
@@ -44,7 +68,7 @@ final class SendBroadcastBatch implements ShouldQueue
 
         // Never two batches of one message at once. The lock is let go before
         // the next batch is queued, so a synchronous queue runs it too.
-        $lock = Cache::lock('broadcast:'.$this->broadcastId, 300);
+        $lock = Cache::lock(self::lockName($this->broadcastId), $this->timeout);
         if (! $lock->get()) {
             $this->release(10);
 
@@ -52,7 +76,9 @@ final class SendBroadcastBatch implements ShouldQueue
         }
 
         try {
-            $more = $broadcasts->sendBatch($broadcast, $gateway);
+            // Read again under the lock: another run may have moved the
+            // cursor since, and a batch must never be sent twice.
+            $more = $broadcasts->sendBatch($broadcast->refresh(), $gateway);
         } finally {
             $lock->release();
         }

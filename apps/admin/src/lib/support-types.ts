@@ -46,6 +46,7 @@ export type CustomerProfile = CustomerRow & {
     goodwill_max_per_grant: number;
     goodwill_max_per_30_days: number;
   };
+  /** Null for an administrator who may not open disputes. */
   disputes: {
     id: string;
     order_reference: string | null;
@@ -53,7 +54,8 @@ export type CustomerProfile = CustomerRow & {
     reason_code: string;
     status: string;
     opened_at: string | null;
-  }[];
+  }[] | null;
+  /** Null for an administrator who may not open support cases. */
   support_cases: {
     id: string;
     reference: string;
@@ -62,7 +64,7 @@ export type CustomerProfile = CustomerRow & {
     status: string;
     order_reference: string | null;
     opened_at: string | null;
-  }[];
+  }[] | null;
 };
 
 export type LedgerEntry = {

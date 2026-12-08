@@ -134,3 +134,22 @@ export async function sendBroadcast(_state: SupportResult | null, form: FormData
 
   return { ok: true, message: t("messages.queued", { count: expected }) };
 }
+
+/** Carry on with a message that stopped, from the last person it reached. */
+export async function resumeBroadcast(_state: SupportResult | null, form: FormData): Promise<SupportResult> {
+  const t = await getT();
+  const id = text(form, "broadcast");
+
+  if (!uuid(id)) return { ok: false, message: t("messages.failed") };
+
+  const path = `/admin/broadcasts/${id}/resume`;
+  try {
+    await api(path, { method: "POST", body: {}, idempotencyKey: keyFor(path, {}, text(form, "form_id") || String(Date.now())) });
+  } catch (error) {
+    return failure(error, t("messages.failed"));
+  }
+
+  revalidatePath("/messages");
+
+  return { ok: true, message: t("messages.resumed") };
+}

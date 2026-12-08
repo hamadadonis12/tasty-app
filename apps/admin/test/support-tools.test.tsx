@@ -113,6 +113,18 @@ describe("a customer's page (G-129)", () => {
     assert.match(view.text(), /You do not have the right to suspend or reinstate accounts/);
   });
 
+  it("leaves out disputes and support requests the API did not send (review L1)", async () => {
+    apiAnswers((call) =>
+      call.path.startsWith(`/admin/customers/${CUSTOMER}`) && !call.path.includes("/loyalty")
+        ? { body: { data: profile({ disputes: null, support_cases: null }) } }
+        : customerApi(["admin.order.view"])(call),
+    );
+    view = await render(await CustomerPage({ params: Promise.resolve({ customer: CUSTOMER }), searchParams: Promise.resolve({}) }));
+
+    assert.doesNotMatch(view.text(), /Disputes and support requests/);
+    assert.match(view.text(), /Didier Mbuyi/);
+  });
+
   it("says why when the customer cannot be loaded", async () => {
     apiAnswers((call) => (call.path.startsWith("/auth/me") ? me([]) : apiError(404, "NOT_FOUND", "Nothing with that id.")));
     view = await render(await CustomerPage({ params: Promise.resolve({ customer: CUSTOMER }), searchParams: Promise.resolve({}) }));
@@ -205,19 +217,32 @@ describe("messages to many people (G-127, #51)", () => {
     assert.ok(key(apiCalls[1]));
   });
 
+  it("carries on a message that stopped, with a retry key (review M1)", async () => {
+    apiAnswers(() => ({ status: 202, body: { data: { id: CUSTOMER, status: "sending", recipients: 10 } } }));
+
+    const result = await support.resumeBroadcast(null, form({ broadcast: CUSTOMER, form_id: "f-9" }));
+
+    assert.equal(result.ok, true);
+    assert.equal(apiCalls[0].path, `/admin/broadcasts/${CUSTOMER}/resume`);
+    assert.ok(key(apiCalls[0]));
+    assert.ok(revalidated.includes("/messages"));
+  });
+
   it("lists what was sent and how far it went", async () => {
     apiAnswers((call) =>
       call.path.startsWith("/customer/cities")
         ? { body: { data: [{ id: "c-1", name: "Kinshasa" }] } }
         : page([{
             id: "b-1", audience: "customers", kind: "offers", city: null, title_en: "Free delivery", body_en: "Today only.", title_fr: "Livraison offerte",
-            body_fr: "Aujourd’hui seulement.", status: "sent", expected_recipients: 120, recipients: 118, phones: 90, sent_by: "Grace", created_at: null, finished_at: null,
+            body_fr: "Aujourd’hui seulement.", status: "failed", expected_recipients: 120, recipients: 118, phones: 90, sent_by: "Grace", created_at: null, finished_at: null,
           }]),
     );
     view = await render(await MessagesPage({ searchParams: Promise.resolve({}) }));
 
     assert.match(view.text(), /Free delivery/);
     assert.match(view.text(), /118 of 120 people · 90 phones/);
+    // A message that stopped can be carried on.
+    assert.ok(view.byText("Carry on sending", "button"));
     assert.ok(view.get('select[name="city_id"] option[value="c-1"]'));
   });
 });

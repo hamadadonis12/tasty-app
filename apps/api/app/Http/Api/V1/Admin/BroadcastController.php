@@ -108,6 +108,26 @@ final class BroadcastController extends Controller
         ], status: 202);
     }
 
+    /**
+     * Carry on with a message that stopped (failed, or still "sending" after
+     * a crash), from the last person it reached (review M1).
+     */
+    public function resume(Request $request, string $broadcast): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminBroadcastSend);
+
+        $model = Broadcast::query()->where('public_id', $broadcast)
+            ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+
+        $model = $this->broadcasts->resume($model, $request->user());
+
+        return ApiResponse::data([
+            'id' => $model->getAttribute('public_id'),
+            'status' => $model->getAttribute('status'),
+            'recipients' => (int) $model->getAttribute('recipients'),
+        ], status: 202);
+    }
+
     /** @return array<string, array<int, string>> */
     private static function audienceRules(): array
     {

@@ -525,6 +525,7 @@
     "Delivery": "Livraison",
     "Deleted": "Supprimé",
     "Suspended": "Suspendu",
+    "This message has already gone to everyone.": "Ce message est déjà parvenu à tout le monde.",
     "Your order for later could not be sent to the restaurant at the time you chose.": "Votre commande programmée n'a pas pu être envoyée au restaurant à l'heure choisie.",
     "That time is not available. Choose another time.": "Cet horaire n'est pas disponible. Choisissez une autre heure.",
     "A tip cannot be added to this order.": "Un pourboire ne peut pas être ajouté à cette commande.",

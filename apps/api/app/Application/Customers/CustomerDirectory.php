@@ -9,6 +9,7 @@ use App\Domain\Customers\PhoneNumber;
 use App\Models\Customer;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Finding a customer, for support (tracker G-129).
@@ -34,6 +35,40 @@ final class CustomerDirectory
         ];
     }
 
+    /** Whether the database has pg_trgm, asked once per connection and process. */
+    private static array $contains = [];
+
+    /**
+     * The phone number in a search: E.164, null for digits that are not a
+     * valid number, false when the search is not a phone number at all
+     * (it has letters, or fewer than six digits).
+     */
+    public static function phoneIn(string $term): string|false|null
+    {
+        if (preg_match('/^\+?[\d\s().-]+$/', $term) !== 1 || strlen((string) preg_replace('/\D/', '', $term)) < 6) {
+            return false;
+        }
+
+        try {
+            return PhoneNumber::parse($term)->e164;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    public static function containsSearch(?string $connection = null): bool
+    {
+        $name = $connection ?? (string) config('database.default');
+
+        return self::$contains[$name] ??= DB::connection($connection)
+            ->selectOne("select 1 as present from pg_extension where extname = 'pg_trgm'") !== null;
+    }
+
+    private static function escape(string $text): string
+    {
+        return str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $text);
+    }
+
     /**
      * Unordered; the caller orders and pages.
      *
@@ -46,25 +81,24 @@ final class CustomerDirectory
 
         $term = trim((string) ($filters['q'] ?? ''));
         if ($term !== '') {
-            // Typed text is searched for literally: "%" is not "everyone".
-            $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term).'%';
-            $phone = null;
-            if (preg_match('/\d{6,}/', (string) preg_replace('/\D/', '', $term)) === 1) {
-                try {
-                    $phone = PhoneNumber::parse($term)->e164;
-                } catch (\Throwable) {
-                    // Not a phone number; the other matches still apply.
-                }
+            $phone = self::phoneIn($term);
+
+            if ($phone !== false) {
+                // A phone number: one exact, indexed lookup (review M3). A
+                // number that is not a valid one finds nobody.
+                $query->where('phone', $phone ?? '');
+            } elseif (self::containsSearch($connection)) {
+                // Any part of the name or email, served by the trigram
+                // indexes. Typed text is searched for literally: "%" is not
+                // "everyone".
+                $like = '%'.self::escape($term).'%';
+                $query->where(fn ($q) => $q->where('name', 'ilike', $like)->orWhere('email', 'ilike', $like));
+            } else {
+                // Without pg_trgm: the start of the name or email, served by
+                // the lower() prefix indexes.
+                $prefix = self::escape(mb_strtolower($term)).'%';
+                $query->where(fn ($q) => $q->whereRaw('lower(name) like ?', [$prefix])->orWhereRaw('lower(email) like ?', [$prefix]));
             }
-
-            // Part of a number only from six digits: "243" is everyone.
-            $digits = (string) preg_replace('/\D/', '', $term);
-
-            $query->where(fn ($q) => $q
-                ->where('name', 'ilike', $like)
-                ->orWhere('email', 'ilike', $like)
-                ->when(strlen($digits) >= 6, fn ($q) => $q->orWhere('phone', 'ilike', $like))
-                ->when($phone !== null, fn ($q) => $q->orWhere('phone', $phone)));
         }
 
         if (($filters['status'] ?? null) === 'suspended') {

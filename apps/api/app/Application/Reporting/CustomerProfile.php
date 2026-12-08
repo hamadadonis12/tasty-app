@@ -50,7 +50,11 @@ final class CustomerProfile
     }
 
     /** @return array<string, mixed> */
-    public function show(Customer $customer): array
+    /**
+     * @param  bool  $disputes  whether the reader may see disputes
+     * @param  bool  $cases  whether the reader may see support cases
+     */
+    public function show(Customer $customer, bool $disputes = true, bool $cases = true): array
     {
         $user = $customer->getRelationValue('user');
         $id = (int) $customer->getKey();
@@ -99,8 +103,9 @@ final class CustomerProfile
                 'goodwill_max_per_grant' => (int) config('growth.goodwill.max_points_per_grant', 50000),
                 'goodwill_max_per_30_days' => (int) config('growth.goodwill.max_points_per_30_days', 100000),
             ],
-            'disputes' => $this->disputes($id),
-            'support_cases' => $this->supportCases($customer),
+            // Only for readers allowed on those pages (review L1); null otherwise.
+            'disputes' => $disputes ? $this->disputes($id) : null,
+            'support_cases' => $cases ? $this->supportCases($customer) : null,
         ];
     }
 
