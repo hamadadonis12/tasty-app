@@ -472,5 +472,18 @@
   "money.reasonCode.customer_claim_unfair": "Réclamation du client injustifiée",
   "money.reasonCode.missing_items": "Articles manquants",
   "money.reasonCode.other": "Autre chose",
-  "env.notLive": "serveur de test. Les commandes, les personnes et l’argent ici ne sont pas réels."
+  "env.notLive": "serveur de test. Les commandes, les personnes et l’argent ici ne sont pas réels.",
+  "ticket.label": "Ticket cuisine",
+  "ticket.title": "Tickets cuisine",
+  "ticket.print": "Imprimer le ticket",
+  "ticket.pickup": "Retrait au comptoir",
+  "ticket.delivery": "Livraison",
+  "ticket.placed": "Commandé le {time}",
+  "ticket.accepted": "Acceptée à {time}",
+  "ticket.customer": "Pour {name}",
+  "ticket.note": "Note : {note}",
+  "ticket.itemCount": "{count} article|{count} articles",
+  "ticket.printed": "Imprimé le {time}",
+  "ticket.autoPrint": "Imprimer un ticket cuisine pour chaque nouvelle commande acceptée",
+  "ticket.autoPrintHint": "Seulement sur cet ordinateur, et tant que la page Commandes est ouverte. Les commandes acceptées avant l’activation ne sont pas imprimées. Le navigateur demande avant chaque impression sauf s’il est réglé pour imprimer directement."
 }

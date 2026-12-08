@@ -16,7 +16,7 @@ export async function EnvironmentBanner() {
   const t = await getT();
 
   return (
-    <div role="status" className="bg-amber-400 px-4 py-1.5 text-center text-sm font-semibold text-black">
+    <div role="status" className="bg-amber-400 px-4 py-1.5 print:hidden text-center text-sm font-semibold text-black">
       {environment.toUpperCase()} · {t("env.notLive")}
     </div>
   );

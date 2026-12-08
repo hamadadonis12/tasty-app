@@ -67,7 +67,7 @@ export default async function PortalLayout({ children }: { children: React.React
 
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-10 border-b border-black/10 bg-paper/95 backdrop-blur">
+      <header className="sticky top-0 z-10 border-b border-black/10 bg-paper/95 backdrop-blur print:hidden">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3">
           <Link href="/" className="text-lg font-semibold">
             TastyLife <span className="font-normal text-black/65">{t("login.portal")}</span>
@@ -98,7 +98,7 @@ export default async function PortalLayout({ children }: { children: React.React
         <LiveOrderAlerts />
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-4 px-4 py-5">{children}</main>
+      <main className="mx-auto max-w-6xl space-y-4 px-4 py-5 print:max-w-none print:p-0">{children}</main>
     </div>
   );
 }

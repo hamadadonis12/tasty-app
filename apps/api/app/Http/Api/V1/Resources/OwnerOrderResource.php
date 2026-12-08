@@ -35,6 +35,10 @@ final class OwnerOrderResource
             'status' => $order->status->value,
             'status_label' => $order->status->label(),
             'placed_at' => $order->placed_at?->toIso8601String(),
+            // When the kitchen took it: the printed ticket shows it, and
+            // automatic printing prints only orders accepted after it was
+            // switched on.
+            'accepted_at' => $order->accepted_at?->toIso8601String(),
             'ready_at' => $order->ready_at?->toIso8601String(),
             'delivered_at' => $order->delivered_at?->toIso8601String(),
             'total_centimes' => $order->total_centimes,
@@ -93,11 +97,9 @@ final class OwnerOrderResource
                 ])->values()->all(),
             ])->values()->all(),
 
-            // For the printed kitchen ticket: which kitchen, and when
-            // the order was accepted.
+            // For the printed kitchen ticket: which kitchen.
             'restaurant_name' => (string) ($order->getAttribute('restaurant_name') ?? $order->branch?->restaurant?->name ?? ''),
             'branch_name' => (string) ($order->getAttribute('branch_name') ?? $order->branch?->name ?? ''),
-            'accepted_at' => $order->accepted_at?->toIso8601String(),
 
             'subtotal_centimes' => $order->subtotal_centimes,
             'delivery_fee_centimes' => $order->delivery_fee_centimes,
