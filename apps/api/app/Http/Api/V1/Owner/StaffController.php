@@ -209,10 +209,6 @@ final class StaffController extends Controller
             if ($user !== null && ! $stillMember) {
                 $user->removeRole(Role::RestaurantStaff->value);
                 $user->tokens()->delete();
-
-                if (config('session.driver') === 'database') {
-                    DB::table((string) config('session.table', 'sessions'))->where('user_id', $user->id)->delete();
-                }
             }
         });
 

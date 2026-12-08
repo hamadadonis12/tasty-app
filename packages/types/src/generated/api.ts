@@ -2132,10 +2132,11 @@ export interface paths {
         put?: never;
         /**
          * Sign in by email or phone
-         * @description Portal clients get a session cookie; the Driver app asks for a token by
-         *     sending a device_name. Rate limiting is applied by the route, keyed on
-         *     the identifier and IP together so one attacker cannot lock out a real
-         *     driver by hammering their number.
+         * @description Every client gets a bearer token named by its device_name: the driver
+         *     app per phone, the portals per browser sign-in. There is no cookie
+         *     session any more (review M2): no first-party client used it, and a
+         *     session lived on in Redis after "sign out everywhere" deleted the
+         *     account's tokens. Rate limiting is applied by the route.
          */
         post: operations["auth.login"];
         delete?: never;
@@ -3813,6 +3814,28 @@ export interface components {
             /** Format: date-time */
             cash_collected_at: string | null;
             cash_collected_by_driver_id: number | null;
+            small_order_fee_centimes: number;
+            tax_centimes: number;
+            tax_rate_basis_points: number | null;
+            tax_inclusive: boolean;
+            tax_label: string | null;
+            fulfilment: string;
+            quote_id: string | null;
+            /** Format: date-time */
+            delivery_failed_at: string | null;
+            adjusted_centimes: number;
+            discount_code_id: number | null;
+            code_discount_centimes: number;
+            /** Format: date-time */
+            risk_hold_at: string | null;
+            /** Format: date-time */
+            risk_released_at: string | null;
+            risk_released_by: number | null;
+            payment_method: components["schemas"]["OrderPaymentMethod"];
+            /** Format: date-time */
+            payment_due_at: string | null;
+            /** Format: date-time */
+            paid_at: string | null;
         };
         /**
          * OrderPaymentMethod
@@ -9769,9 +9792,9 @@ export interface operations {
                             }[];
                             entries: {
                                 id: string;
-                                delivery_id: string;
-                                reference: string;
-                                restaurant: string;
+                                delivery_id: unknown;
+                                reference: string | null;
+                                restaurant: string | null;
                                 amount_centimes: number;
                                 currency: string;
                                 /**
@@ -13516,7 +13539,7 @@ export interface operations {
                 "application/json": {
                     identifier: string;
                     password: string;
-                    device_name?: string | null;
+                    device_name: string;
                     device?: {
                         install_id?: string;
                         /** @enum {string} */
@@ -13570,13 +13593,13 @@ export interface operations {
                             [key: string]: string;
                         };
                         meta: unknown[];
-                    } | string | {
+                    } | {
                         data: string | {
                             two_factor_required: boolean;
                             challenge: string;
                         };
                         meta: unknown[];
-                    };
+                    } | string;
                 };
             };
             422: components["responses"]["ValidationException"];
@@ -13659,7 +13682,7 @@ export interface operations {
                             [key: string]: string;
                         };
                         meta: unknown[];
-                    } | string;
+                    };
                 };
             };
             422: components["responses"]["ValidationException"];

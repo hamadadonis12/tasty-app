@@ -29,7 +29,6 @@ use Illuminate\Http\Request;
 use Illuminate\Session\TokenMismatchException;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
-use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 use Sentry\Laravel\Integration;
 use Spatie\Permission\Exceptions\UnauthorizedException;
 use Spatie\Permission\Middleware\PermissionMiddleware;
@@ -56,7 +55,10 @@ return Application::configure(basePath: dirname(__DIR__))
             RecordRequestMetrics::class,
             AssignRequestId::class,
             SetLocale::class,
-            EnsureFrontendRequestsAreStateful::class,
+            // No EnsureFrontendRequestsAreStateful (review M2): the API never
+            // starts a cookie session, so every credential is a token that
+            // "sign out everywhere" can delete. The portals and apps all sign
+            // in with device_name and send a bearer token.
         ]);
 
         // Each phone's push language follows the language its app asks in

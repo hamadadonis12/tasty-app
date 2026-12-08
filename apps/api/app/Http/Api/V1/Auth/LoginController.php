@@ -29,17 +29,18 @@ final class LoginController extends Controller
     /**
      * Sign in by email or phone.
      *
-     * Portal clients get a session cookie; the Driver app asks for a token by
-     * sending a device_name. Rate limiting is applied by the route, keyed on
-     * the identifier and IP together so one attacker cannot lock out a real
-     * driver by hammering their number.
+     * Every client gets a bearer token named by its device_name: the driver
+     * app per phone, the portals per browser sign-in. There is no cookie
+     * session any more (review M2): no first-party client used it, and a
+     * session lived on in Redis after "sign out everywhere" deleted the
+     * account's tokens. Rate limiting is applied by the route.
      */
     public function store(Request $request): JsonResponse
     {
         $credentials = $request->validate([
             'identifier' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string'],
-            'device_name' => ['nullable', 'string', 'max:255'],
+            'device_name' => ['required', 'string', 'max:255'],
             // The driver app's phone: install id, system, push token (optional).
             ...DeviceRegistry::rules(),
         ]);
@@ -90,11 +91,11 @@ final class LoginController extends Controller
 
             return ApiResponse::data([
                 'two_factor_required' => true,
-                'challenge' => $this->twoFactor->challenge($user, (string) ($credentials['device_name'] ?? '')),
+                'challenge' => $this->twoFactor->challenge($user, (string) $credentials['device_name']),
             ]);
         }
 
-        return $this->issue($request, $user, $credentials['device_name'] ?? null);
+        return $this->issue($request, $user, (string) $credentials['device_name']);
     }
 
     /**
@@ -110,46 +111,34 @@ final class LoginController extends Controller
 
         ['user' => $user, 'device' => $device] = $this->twoFactor->answer($validated['challenge'], $validated['code']);
 
-        return $this->issue($request, $user, $device === '' ? null : $device);
+        // A challenge started before device_name was required carries none.
+        return $this->issue($request, $user, $device === '' ? 'portal' : $device);
     }
 
-    private function issue(Request $request, User $user, ?string $deviceName): JsonResponse
+    private function issue(Request $request, User $user, string $deviceName): JsonResponse
     {
         $user->forceFill(['last_login_at' => now()])->save();
         $this->audit->record('auth.login', $user, $user);
 
         $payload = ['user' => $this->profile($user)];
 
-        if (! empty($deviceName)) {
-            // Driver app: one live token per device. Re-issuing replaces the
-            // previous one so a lost handset cannot keep a working credential.
-            $user->tokens()->where('name', $deviceName)->delete();
-            $payload['token'] = $user->createToken($deviceName, ['*'], self::expiryFor($deviceName))->plainTextToken;
+        // Driver app: one live token per device. Re-issuing replaces the
+        // previous one so a lost handset cannot keep a working credential.
+        $user->tokens()->where('name', $deviceName)->delete();
+        $payload['token'] = $user->createToken($deviceName, ['*'], self::expiryFor($deviceName))->plainTextToken;
 
-            /*
-             * The portals name each browser sign-in separately, so a second
-             * browser no longer signs the first one out (audits OP-03,
-             * AP-04). The newest few stay live; older ones are retired so
-             * sign-ins cannot pile up working credentials.
-             */
-            $keep = $user->tokens()->orderByDesc('id')->limit(self::LIVE_TOKENS_PER_ACCOUNT)->pluck('id');
-            $user->tokens()->whereNotIn('id', $keep)->delete();
+        /*
+         * The portals name each browser sign-in separately, so a second
+         * browser no longer signs the first one out (audits OP-03,
+         * AP-04). The newest few stay live; older ones are retired so
+         * sign-ins cannot pile up working credentials.
+         */
+        $keep = $user->tokens()->orderByDesc('id')->limit(self::LIVE_TOKENS_PER_ACCOUNT)->pluck('id');
+        $user->tokens()->whereNotIn('id', $keep)->delete();
 
-            // Only the driver app sends its phone; staff sign-ins have none.
-            if ($request->has('device') && Driver::where('user_id', $user->id)->exists()) {
-                app(DeviceRegistry::class)->recordFromRequest($request, $user, 'driver');
-            }
-        } elseif ($request->hasSession()) {
-            auth('web')->login($user, remember: false);
-            // Rotate the id so a session fixed before sign-in cannot be reused.
-            $request->session()->regenerate();
-        } else {
-            // A non-browser client asked for a session it cannot hold. Say so
-            // rather than returning a success the caller cannot act on.
-            return ApiResponse::error(
-                ErrorCode::ValidationFailed,
-                ['device_name' => [__('Send device_name to sign in without a browser session.')]],
-            );
+        // Only the driver app sends its phone; staff sign-ins have none.
+        if ($request->has('device') && Driver::where('user_id', $user->id)->exists()) {
+            app(DeviceRegistry::class)->recordFromRequest($request, $user, 'driver');
         }
 
         return ApiResponse::data($payload);
@@ -171,12 +160,6 @@ final class LoginController extends Controller
             Driver::where('user_id', $user->id)
                 ->where('availability', 'online')
                 ->update(['availability' => 'offline', 'idle_since' => null]);
-        }
-
-        if ($request->hasSession()) {
-            auth('web')->logout();
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
         }
 
         $this->audit->record('auth.logout', $user, $user);
