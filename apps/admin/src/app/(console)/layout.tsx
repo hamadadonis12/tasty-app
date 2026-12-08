@@ -14,6 +14,10 @@ const NAV = [
   { href: "/", label: "src_layout.overview", needs: "admin.dashboard.view" },
   { href: "/deliveries", label: "src_layout.deliveries", needs: "admin.delivery.view" },
   { href: "/orders", label: "orders.title", needs: "admin.order.view" },
+  // Support tools (tracker G-129, G-82, G-127/#51).
+  { href: "/customers", label: "nav.customers", needs: "admin.order.view" },
+  { href: "/analytics", label: "nav.analytics", needs: "admin.report.view" },
+  { href: "/messages", label: "nav.messages", needs: "admin.broadcast.send" },
   { href: "/drivers", label: "src_layout.drivers", needs: "admin.driver.view" },
   { href: "/restaurants", label: "src_layout.restaurants", needs: "admin.restaurant.manage" },
   // Operations features (audits G-115, G-118, G-120, G-121, G-131).

@@ -1,0 +1,55 @@
+import { getLocale, getT } from "@/lib/i18n/server";
+import { EXPORT_MAX_DAYS, lastThirtyDays, needsPeriod, type ExportKind } from "@/lib/exports";
+
+/**
+ * "Download as a spreadsheet" under a list (tracker G-129).
+ *
+ * Downloads every row matching the list's current filters, not only the page
+ * on screen. Orders and deliveries ask for a period (at most 92 days).
+ * French spreadsheets get semicolons and decimal commas, which is what
+ * French Excel opens directly. Shown only to administrators who may
+ * download lists; the API checks again.
+ */
+export async function ExportForm({
+  kind,
+  filters,
+  permissions,
+}: {
+  kind: ExportKind;
+  filters: Record<string, string | undefined>;
+  permissions: string[] | null;
+}) {
+  if (permissions !== null && !permissions.includes("admin.data.export")) return null;
+
+  const t = await getT();
+  const locale = await getLocale();
+  const period = needsPeriod(kind);
+  const fallback = lastThirtyDays();
+
+  return (
+    <form method="get" action={`/exports/${kind}`} className="flex flex-wrap items-end gap-2 border-t border-black/10 pt-3 text-sm">
+      {Object.entries(filters).map(([name, value]) =>
+        value && !(period && (name === "from" || name === "to")) ? <input key={name} type="hidden" name={name} value={value} /> : null,
+      )}
+      <input type="hidden" name="separator" value={locale === "fr" ? "semicolon" : "comma"} />
+      {period && (
+        <>
+          <label className="block">
+            <span className="text-black/60">{t("exports.from")}</span>
+            <input type="date" name="from" required defaultValue={filters.from ?? fallback.from} className="mt-1 block rounded-lg border border-black/15 px-3 py-1.5" />
+          </label>
+          <label className="block">
+            <span className="text-black/60">{t("exports.to")}</span>
+            <input type="date" name="to" required defaultValue={filters.to ?? fallback.to} className="mt-1 block rounded-lg border border-black/15 px-3 py-1.5" />
+          </label>
+        </>
+      )}
+      <button type="submit" className="rounded-lg border border-black/20 bg-white px-3 py-1.5 font-medium">
+        {t("exports.download")}
+      </button>
+      <p className="basis-full text-xs text-black/65">
+        {period ? t("exports.hintPeriod", { days: EXPORT_MAX_DAYS }) : t("exports.hint")}
+      </p>
+    </form>
+  );
+}

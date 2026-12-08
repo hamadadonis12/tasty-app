@@ -1,0 +1,117 @@
+/**
+ * What the API answers for customer lookup, business figures and messages
+ * to many people (tracker G-129, G-82, G-74, G-127/#51).
+ */
+
+export type CustomerStatus = "active" | "suspended" | "deleted";
+
+/** The colour of a customer's account status. */
+export function statusTone(status: CustomerStatus): "good" | "bad" | "neutral" {
+  return status === "active" ? "good" : status === "suspended" ? "bad" : "neutral";
+}
+
+export type CustomerRow = {
+  id: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  status: CustomerStatus;
+  joined_at: string | null;
+};
+
+export type CustomerProfile = CustomerRow & {
+  first_name: string | null;
+  last_name: string | null;
+  phone_verified: boolean;
+  account: {
+    id: string;
+    suspended: boolean;
+    suspended_reason: string | null;
+    suspended_at: string | null;
+    last_login_at: string | null;
+  } | null;
+  saved_addresses: number;
+  notifications: { order_updates: boolean; offers: boolean };
+  orders: {
+    total: number;
+    delivered: number;
+    cancelled: number;
+    last_placed_at: string | null;
+    spent: { currency: string; orders: number; total_centimes: number }[];
+  };
+  loyalty: {
+    balance: number;
+    tier: string;
+    goodwill_last_30_days: number;
+    goodwill_max_per_grant: number;
+    goodwill_max_per_30_days: number;
+  };
+  disputes: {
+    id: string;
+    order_reference: string | null;
+    opened_by: string;
+    reason_code: string;
+    status: string;
+    opened_at: string | null;
+  }[];
+  support_cases: {
+    id: string;
+    reference: string;
+    topic_code: string;
+    priority: string;
+    status: string;
+    order_reference: string | null;
+    opened_at: string | null;
+  }[];
+};
+
+export type LedgerEntry = {
+  id: string;
+  reason: string;
+  points: number;
+  note: string | null;
+  order_id: string | null;
+  order_reference: string | null;
+  by: string | null;
+  occurred_at: string | null;
+};
+
+export type Analytics = {
+  period: { from: string; to: string; days: number; timezone: string; city: { id: string; name: string } | null };
+  totals: {
+    orders: number;
+    delivered: number;
+    cancelled: number;
+    other: number;
+    delivered_percent: number | null;
+    cancelled_percent: number | null;
+  };
+  per_day: { date: string; orders: number; delivered: number; cancelled: number }[];
+  average_order_value: { currency: string; orders: number; total_centimes: number; average_centimes: number }[];
+  customers: { ordered: number; new: number; returning: number; new_percent: number | null };
+  top_restaurants: { id: string; name: string; delivered: number; sales: { currency: string; total_centimes: number }[] }[];
+  delivery_time: { orders: number; average_minutes: number | null; quick_minutes: number; quick_percent: number | null };
+  cancellation_reasons: { code: string; label: string; orders: number; percent: number }[];
+};
+
+export type BroadcastRow = {
+  id: string;
+  audience: "customers" | "drivers";
+  kind: "offers" | "service";
+  city: string | null;
+  title_en: string;
+  body_en: string;
+  title_fr: string;
+  body_fr: string;
+  status: "queued" | "sending" | "sent" | "failed";
+  expected_recipients: number;
+  recipients: number;
+  phones: number;
+  sent_by: string | null;
+  created_at: string | null;
+  finished_at: string | null;
+};
+
+export type BroadcastPreview = { people: number; with_app: number; kind: "offers" | "service" };
+
+export type CityOption = { id: string; name: string };

@@ -2,6 +2,8 @@ import Link from "next/link";
 
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
+import { ExportForm } from "@/components/export-form";
+import { currentUser } from "@/lib/session";
 import { Pager, pageParam } from "@/components/pager";
 import { ApiError, apiPage, money, shortDateTime } from "@/lib/api";
 import type { AdminOrderRow } from "@/lib/types";
@@ -94,6 +96,9 @@ export default async function OrdersPage({
             {t("orders.find")}
           </button>
         </form>
+        <div className="mt-3">
+          <ExportForm kind="orders" filters={kept} permissions={(await currentUser())?.permissions ?? null} />
+        </div>
       </Card>
 
       <Card>

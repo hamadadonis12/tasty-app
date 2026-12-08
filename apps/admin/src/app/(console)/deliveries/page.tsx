@@ -3,6 +3,8 @@ import Link from "next/link";
 import { DispatchButton } from "@/components/dispatch-button";
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
+import { ExportForm } from "@/components/export-form";
+import { currentUser } from "@/lib/session";
 import { Pager, pageParam } from "@/components/pager";
 import { ApiError, apiPage, money, shortDateTime } from "@/lib/api";
 import { stageTone } from "@/lib/rules";
@@ -164,6 +166,17 @@ export default async function DeliveriesPage({
               {t(`chip.${stage}`)}
             </Link>
           ))}
+        </div>
+        <div className="mt-3">
+          <ExportForm
+            kind="deliveries"
+            filters={{
+              stage: filters.stage && STAGES.includes(filters.stage) ? filters.stage : undefined,
+              stuck: filters.stuck === "1" ? "1" : undefined,
+              needs_help: filters.needs_help === "1" ? "1" : undefined,
+            }}
+            permissions={(await currentUser())?.permissions ?? null}
+          />
         </div>
       </Card>
 
