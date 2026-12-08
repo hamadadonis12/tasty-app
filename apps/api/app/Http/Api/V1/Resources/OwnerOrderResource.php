@@ -96,6 +96,8 @@ final class OwnerOrderResource
             'subtotal_centimes' => $order->subtotal_centimes,
             'delivery_fee_centimes' => $order->delivery_fee_centimes,
             'small_order_fee_centimes' => (int) ($order->getAttribute('small_order_fee_centimes') ?? 0),
+            // The busy-time delivery fee the customer paid (tracker G-124).
+            'busy_fee_centimes' => (int) ($order->getAttribute('busy_fee_centimes') ?? 0),
             'tax' => OrderMoney::tax($order),
 
             // Items taken off after the order was placed (G-131).

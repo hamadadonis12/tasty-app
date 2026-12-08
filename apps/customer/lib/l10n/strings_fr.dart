@@ -71,6 +71,7 @@ const frenchStrings = <String, String>{
   'Check your connection and try again.':
       'Vérifiez votre connexion et réessayez.',
   'Try again': 'Réessayer',
+  'Busy-time delivery fee': 'Frais de livraison aux heures de pointe',
   // Pickup, fees and tax, items taken off (audits G-115, G-131).
   'Pick up': 'À emporter',
   'You collect it at {restaurant}. No delivery fee.':

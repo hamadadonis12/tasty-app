@@ -305,3 +305,100 @@ export async function reviewDocument(_state: OpsResult | null, form: FormData): 
   revalidatePath("/drivers/documents");
   return { ok: true, message: t("documents.reviewed") };
 }
+
+/**
+ * A busy-time rule as the form holds it (tracker G-124). Amounts are typed in
+ * francs (or dollars), percentages as percentages, the demand level as
+ * "waiting orders per driver".
+ */
+export async function busyRuleBody(form: FormData): Promise<Record<string, unknown>> {
+  const type = text(form, "surcharge_type") === "percent" ? "percent" : "fixed";
+  const days = form.getAll("days").map((d) => Number(d)).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6);
+  const ratio = Number(text(form, "demand_ratio").replace(",", "."));
+  const percent = (name: string) => {
+    const value = Number(text(form, name).replace(",", "."));
+    return Number.isFinite(value) && value >= 0 ? Math.round(value * 100) : 0;
+  };
+
+  const body: Record<string, unknown> = {
+    name: text(form, "name"),
+    city_id: text(form, "city_id") === "" ? null : text(form, "city_id"),
+    days: days.length === 0 ? null : days,
+    starts_at: days.length === 0 ? null : text(form, "starts_at") || null,
+    ends_at: days.length === 0 ? null : text(form, "ends_at") || null,
+    demand_ratio_basis_points: text(form, "demand_ratio") !== "" && Number.isFinite(ratio) && ratio > 0 ? Math.round(ratio * 10000) : null,
+    demand_min_waiting: whole(form, "demand_min_waiting") ?? 3,
+    surcharge_type: type,
+    surcharge_value: type === "percent" ? percent("surcharge_percent") : (centimes(form, "surcharge_amount") ?? 0),
+    max_surcharge_centimes: centimes(form, "max_surcharge"),
+    currency: text(form, "currency") === "USD" ? "USD" : "CDF",
+    driver_share_basis_points: Math.min(10000, percent("driver_share_percent")),
+    active: form.get("active") === "on",
+  };
+
+  return body;
+}
+
+/** Create or change a busy-time delivery fee rule (tracker G-124). */
+export async function saveBusyRule(_state: OpsResult | null, form: FormData): Promise<OpsResult> {
+  const t = await getT();
+  const id = text(form, "id");
+  const body = await busyRuleBody(form);
+
+  if (body.name === "") return { ok: false, message: t("pricing.needName") };
+
+  try {
+    await api(id === "" ? "/admin/pricing/busy-fee-rules" : `/admin/pricing/busy-fee-rules/${id}`, {
+      method: id === "" ? "POST" : "PATCH",
+      body,
+      ...(id === "" ? { idempotencyKey: keyFor("busy-fee-rules", body) } : {}),
+    });
+  } catch (error) {
+    return await failure(error);
+  }
+
+  revalidatePath("/pricing");
+  return { ok: true, message: t("pricing.saved") };
+}
+
+/** What a busy-time rule would charge, without saving it (tracker G-124). */
+export async function previewBusyRule(_state: OpsResult | null, form: FormData): Promise<OpsResult> {
+  const t = await getT();
+  const body = await busyRuleBody(form);
+  body.name = body.name === "" ? "Preview" : body.name;
+  body.delivery_fee_centimes = centimes(form, "preview_fee") ?? 0;
+  const at = text(form, "preview_at");
+  if (at !== "") body.at = at;
+  const waiting = whole(form, "preview_waiting");
+  const online = whole(form, "preview_online");
+  if (waiting !== null && online !== null) {
+    body.waiting_orders = waiting;
+    body.online_drivers = online;
+  }
+
+  try {
+    const result = await api<{
+      applies: boolean;
+      reason: string | null;
+      currency: string;
+      busy_fee_centimes: number;
+      driver_share_centimes: number;
+      customer_pays_centimes: number;
+    }>("/admin/pricing/busy-fee-rules/preview", { method: "POST", body });
+
+    if (!result.applies) return { ok: true, message: t("pricing.busy.previewNone") };
+
+    const fc = (c: number) => `${(c / 100).toLocaleString("fr-FR")} ${result.currency === "USD" ? "USD" : "FC"}`;
+    return {
+      ok: true,
+      message: t("pricing.busy.previewApplies", {
+        reason: result.reason === "demand" ? t("pricing.busy.reasonDemand") : t("pricing.busy.reasonSchedule"),
+        fee: fc(result.busy_fee_centimes),
+        share: fc(result.driver_share_centimes),
+        total: fc(result.customer_pays_centimes),
+      }),
+    };
+  } catch (error) {
+    return await failure(error);
+  }
+}

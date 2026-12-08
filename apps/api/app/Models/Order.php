@@ -53,6 +53,8 @@ class Order extends Model
             'cash_collected_at' => 'datetime',
             'cash_collected_centimes' => 'integer',
             'small_order_fee_centimes' => 'integer',
+            'busy_fee_centimes' => 'integer',
+            'busy_fee_driver_share_centimes' => 'integer',
             'tax_centimes' => 'integer',
             'tax_rate_basis_points' => 'integer',
             'tax_inclusive' => 'boolean',

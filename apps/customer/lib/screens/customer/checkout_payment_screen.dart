@@ -510,6 +510,13 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                                 ? _pending
                                 : _fc(quote.deliveryFeeCentimes),
                           ),
+                        // Busy-time delivery fee (tracker G-124): shown before ordering.
+                        if (quote != null && quote.busyFeeCentimes > 0)
+                          _SummaryRow(
+                            key: const Key('checkout-busy-fee'),
+                            label: tr('Busy-time delivery fee'),
+                            value: _fc(quote.busyFeeCentimes),
+                          ),
                         // Fee rules and tax (audit G-115).
                         if (quote != null && quote.smallOrderFeeCentimes > 0)
                           _SummaryRow(

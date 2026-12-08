@@ -283,7 +283,13 @@ final class OrderPlacement
                     ]);
                 }
 
-                $validated = array_merge($validated, $quote->pricing);
+                // A quote issued before the busy-time fee existed held none,
+                // so none is charged with it (tracker G-124).
+                $validated = array_merge($validated, [
+                    'busy_fee_centimes' => 0,
+                    'busy_fee_driver_share_centimes' => 0,
+                    'busy_fee_rule_id' => null,
+                ], $quote->pricing);
 
                 if ($clientTotalCentimes !== null && $clientTotalCentimes !== $quote->total_centimes) {
                     throw DomainException::of(ErrorCode::PriceChanged, [
@@ -382,6 +388,10 @@ final class OrderPlacement
                     'subtotal_centimes' => $validated['subtotal_centimes'],
                     'delivery_fee_centimes' => $validated['delivery_fee_centimes'],
                     'small_order_fee_centimes' => $validated['small_order_fee_centimes'],
+                    // The busy-time fee and the driver's part of it (G-124).
+                    'busy_fee_centimes' => (int) $validated['busy_fee_centimes'],
+                    'busy_fee_driver_share_centimes' => (int) $validated['busy_fee_driver_share_centimes'],
+                    'busy_fee_rule_id' => $validated['busy_fee_rule_id'],
                     // Kept with the order, so a rate changed next month
                     // cannot rewrite this receipt (audit G-115).
                     'tax_centimes' => (int) $validated['tax']['tax_centimes'],

@@ -509,6 +509,10 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::patch('pricing/fee-rules/{rule}', [AdminPricingController::class, 'updateRule'])->whereUuid('rule')->name('pricing.fee-rules.update');
         Route::post('pricing/tax-rates', [AdminPricingController::class, 'storeRate'])->middleware('idempotency')->name('pricing.tax-rates.store');
         Route::patch('pricing/tax-rates/{rate}', [AdminPricingController::class, 'updateRate'])->whereUuid('rate')->name('pricing.tax-rates.update');
+        // Busy-time delivery fee (tracker G-124, #59).
+        Route::post('pricing/busy-fee-rules', [AdminPricingController::class, 'storeBusyRule'])->middleware('idempotency')->name('pricing.busy-fee-rules.store');
+        Route::post('pricing/busy-fee-rules/preview', [AdminPricingController::class, 'previewBusyRule'])->name('pricing.busy-fee-rules.preview');
+        Route::patch('pricing/busy-fee-rules/{rule}', [AdminPricingController::class, 'updateBusyRule'])->whereUuid('rule')->name('pricing.busy-fee-rules.update');
 
         // Fraud and risk (audit G-118).
         Route::get('risk/flags', [AdminRiskController::class, 'flags'])->name('risk.flags.index');

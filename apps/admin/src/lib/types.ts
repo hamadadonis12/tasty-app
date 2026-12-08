@@ -369,9 +369,39 @@ export type TaxRate = {
   updated_at: string | null;
 };
 
+/** Busy-time delivery fee rules (tracker G-124, #59). */
+export type BusyFeeRule = {
+  id: string;
+  name: string;
+  city: { id: string; name: string } | null;
+  /** 0 = Monday ... 6 = Sunday. */
+  days: number[] | null;
+  starts_at: string | null;
+  ends_at: string | null;
+  demand_ratio_basis_points: number | null;
+  demand_min_waiting: number;
+  surcharge_type: "fixed" | "percent";
+  surcharge_value: number;
+  max_surcharge_centimes: number | null;
+  currency: string;
+  driver_share_basis_points: number;
+  active: boolean;
+  updated_at: string | null;
+};
+
+export type PricingCity = {
+  id: string;
+  name: string;
+  timezone: string;
+  currency: string;
+  demand: { waiting: number; online: number; measured_at: string } | null;
+};
+
 export type Pricing = {
   fee_rules: FeeRule[];
   tax_rates: TaxRate[];
+  busy_fee_rules: BusyFeeRule[];
+  cities: PricingCity[];
   zones: { id: string; name: string; active: boolean }[];
   fallback: { base_fee_centimes: number; per_ring_centimes: number; max_fee_centimes: number };
 };
@@ -435,6 +465,10 @@ export type AdminOrderDetail = {
   subtotal_centimes: number;
   delivery_fee_centimes: number;
   small_order_fee_centimes: number;
+  /** Busy-time delivery fee and the driver's part of it (tracker G-124). */
+  busy_fee_centimes?: number;
+  busy_fee_driver_share_centimes?: number;
+  busy_fee_rule_id?: string | null;
   tax: OrderTax;
   fulfilment: "delivery" | "pickup";
   adjustments: OrderAdjustment[];

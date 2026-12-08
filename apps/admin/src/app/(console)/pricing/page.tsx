@@ -2,8 +2,8 @@ import { DecisionForm } from "@/components/decision-form";
 import { Card, Empty, Pill } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
 import { ApiError, api, money } from "@/lib/api";
-import { saveFeeRule, saveTaxRate } from "@/lib/decision-actions";
-import type { FeeRule, Pricing, TaxRate } from "@/lib/types";
+import { previewBusyRule, saveBusyRule, saveFeeRule, saveTaxRate } from "@/lib/decision-actions";
+import type { BusyFeeRule, FeeRule, Pricing, TaxRate } from "@/lib/types";
 import { getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
@@ -86,6 +86,72 @@ export default async function PricingPage() {
 
       <Card title={t("pricing.newRate")}>
         <RateForm rate={null} t={t} />
+      </Card>
+
+      {/* Busy-time delivery fee (tracker G-124, #59). */}
+      <Card title={t("pricing.busy.title")}>
+        <p className="mb-3 text-sm text-black/65">{t("pricing.busy.intro")}</p>
+        <ul className="mb-4 space-y-1 text-sm">
+          {(pricing.cities ?? []).map((city) => (
+            <li key={city.id}>
+              <span className="font-medium">{city.name}</span>
+              {" · "}
+              {city.demand
+                ? t("pricing.busy.demandNow", { waiting: city.demand.waiting, online: city.demand.online })
+                : t("pricing.busy.noDemand")}
+            </li>
+          ))}
+        </ul>
+        {(pricing.busy_fee_rules ?? []).length === 0 ? (
+          <Empty title={t("pricing.busy.none")} />
+        ) : (
+          <div className="space-y-6">
+            {(pricing.busy_fee_rules ?? []).map((rule) => (
+              <section key={rule.id} className="space-y-2 border-b border-black/10 pb-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium">{rule.name}</span>
+                  <Pill tone="info">{rule.city ? rule.city.name : t("pricing.busy.allCities")}</Pill>
+                  <Pill tone={rule.active ? "good" : "neutral"}>{rule.active ? t("pricing.active") : t("pricing.inactive")}</Pill>
+                </div>
+                <DecisionForm action={saveBusyRule} label={t("pricing.save")} confirm className="grid gap-3 sm:grid-cols-2">
+                  <input type="hidden" name="id" value={rule.id} />
+                  <BusyRuleFields rule={rule} cities={pricing.cities ?? []} t={t} />
+                </DecisionForm>
+              </section>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      <Card title={t("pricing.busy.newRule")}>
+        <DecisionForm action={saveBusyRule} label={t("pricing.create")} className="grid gap-3 sm:grid-cols-2">
+          <input type="hidden" name="id" value="" />
+          <BusyRuleFields rule={null} cities={pricing.cities ?? []} t={t} />
+        </DecisionForm>
+      </Card>
+
+      <Card title={t("pricing.busy.preview")}>
+        <p className="mb-3 text-sm text-black/65">{t("pricing.busy.previewIntro")}</p>
+        <DecisionForm action={previewBusyRule} label={t("pricing.busy.previewButton")} className="grid gap-3 sm:grid-cols-2">
+          <BusyRuleFields rule={null} cities={pricing.cities ?? []} t={t} />
+          <label className="text-sm">
+            {t("pricing.busy.previewFee")}
+            <input name="preview_fee" inputMode="decimal" required defaultValue="2000" className={box} />
+          </label>
+          <label className="text-sm">
+            {t("pricing.busy.previewAt")}
+            <input name="preview_at" type="datetime-local" className={box} />
+            <span className="text-xs text-black/60">{t("pricing.busy.previewAtHelp")}</span>
+          </label>
+          <label className="text-sm">
+            {t("pricing.busy.previewWaiting")}
+            <input name="preview_waiting" inputMode="numeric" className={box} />
+          </label>
+          <label className="text-sm">
+            {t("pricing.busy.previewOnline")}
+            <input name="preview_online" inputMode="numeric" className={box} />
+          </label>
+        </DecisionForm>
       </Card>
     </>
   );
@@ -200,5 +266,124 @@ function RateForm({ rate, t }: { rate: TaxRate | null; t: T }) {
         {t("pricing.activeLabel")}
       </label>
     </DecisionForm>
+  );
+}
+
+const WEEKDAYS = [
+  [0, "pricing.busy.day0"],
+  [1, "pricing.busy.day1"],
+  [2, "pricing.busy.day2"],
+  [3, "pricing.busy.day3"],
+  [4, "pricing.busy.day4"],
+  [5, "pricing.busy.day5"],
+  [6, "pricing.busy.day6"],
+] as const;
+
+/** The fields of a busy-time rule, shared by the edit, create and preview forms. */
+function BusyRuleFields({ rule, cities, t }: { rule: BusyFeeRule | null; cities: Pricing["cities"]; t: T }) {
+  const type = rule?.surcharge_type ?? "percent";
+
+  return (
+    <>
+      <label className="text-sm">
+        {t("pricing.name")}
+        <input name="name" defaultValue={rule?.name ?? ""} className={box} />
+      </label>
+      <label className="text-sm">
+        {t("pricing.busy.city")}
+        <select name="city_id" defaultValue={rule?.city?.id ?? ""} className={box}>
+          <option value="">{t("pricing.busy.allCities")}</option>
+          {cities.map((city) => (
+            <option key={city.id} value={city.id}>
+              {city.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <fieldset className="text-sm sm:col-span-2">
+        <legend>{t("pricing.busy.days")}</legend>
+        <div className="mt-1 flex flex-wrap gap-3">
+          {WEEKDAYS.map(([day, key]) => (
+            <label key={day} className="flex items-center gap-1">
+              <input type="checkbox" name="days" value={day} defaultChecked={rule?.days?.includes(day) ?? false} />
+              {t(key)}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <label className="text-sm">
+        {t("pricing.busy.from")}
+        <input name="starts_at" type="time" defaultValue={rule?.starts_at ?? "11:30"} className={box} />
+      </label>
+      <label className="text-sm">
+        {t("pricing.busy.until")}
+        <input name="ends_at" type="time" defaultValue={rule?.ends_at ?? "14:00"} className={box} />
+        <span className="text-xs text-black/60">{t("pricing.busy.untilHelp")}</span>
+      </label>
+      <label className="text-sm">
+        {t("pricing.busy.demandRatio")}
+        <input
+          name="demand_ratio"
+          inputMode="decimal"
+          defaultValue={rule?.demand_ratio_basis_points ? String(rule.demand_ratio_basis_points / 10000) : ""}
+          className={box}
+        />
+        <span className="text-xs text-black/60">{t("pricing.busy.demandRatioHelp")}</span>
+      </label>
+      <label className="text-sm">
+        {t("pricing.busy.demandMin")}
+        <input name="demand_min_waiting" inputMode="numeric" defaultValue={String(rule?.demand_min_waiting ?? 3)} className={box} />
+      </label>
+      <label className="text-sm">
+        {t("pricing.busy.type")}
+        <select name="surcharge_type" defaultValue={type} className={box}>
+          <option value="percent">{t("pricing.busy.typePercent")}</option>
+          <option value="fixed">{t("pricing.busy.typeFixed")}</option>
+        </select>
+      </label>
+      <label className="text-sm">
+        {t("pricing.busy.percent")}
+        <input
+          name="surcharge_percent"
+          inputMode="decimal"
+          defaultValue={rule && rule.surcharge_type === "percent" ? String(rule.surcharge_value / 100) : "25"}
+          className={box}
+        />
+      </label>
+      <label className="text-sm">
+        {t("pricing.busy.amount")}
+        <input
+          name="surcharge_amount"
+          inputMode="decimal"
+          defaultValue={rule && rule.surcharge_type === "fixed" ? francs(rule.surcharge_value) : ""}
+          className={box}
+        />
+      </label>
+      <label className="text-sm">
+        {t("pricing.busy.cap")}
+        <input name="max_surcharge" inputMode="decimal" defaultValue={francs(rule?.max_surcharge_centimes)} className={box} />
+      </label>
+      <label className="text-sm">
+        {t("pricing.currency")}
+        <select name="currency" defaultValue={rule?.currency ?? "CDF"} className={box}>
+          <option value="CDF">CDF</option>
+          <option value="USD">USD</option>
+        </select>
+      </label>
+      <label className="text-sm">
+        {t("pricing.busy.driverShare")}
+        <input
+          name="driver_share_percent"
+          inputMode="decimal"
+          defaultValue={String((rule?.driver_share_basis_points ?? 5000) / 100)}
+          className={box}
+        />
+        <span className="text-xs text-black/60">{t("pricing.busy.driverShareHelp")}</span>
+      </label>
+      <label className="flex items-center gap-2 text-sm sm:col-span-2">
+        <input type="checkbox" name="active" defaultChecked={rule?.active ?? true} />
+        {t("pricing.activeLabel")}
+      </label>
+    </>
   );
 }

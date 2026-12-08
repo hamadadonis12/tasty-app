@@ -97,6 +97,12 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
               <dd className="tabular-nums">{money(order.delivery_fee_centimes, order.currency)}</dd>
             </div>
           )}
+          {(order.busy_fee_centimes ?? 0) > 0 && (
+            <div className="flex justify-between">
+              <dt>{t("order.busyFee")}</dt>
+              <dd className="tabular-nums">{money(order.busy_fee_centimes ?? 0, order.currency)}</dd>
+            </div>
+          )}
           {(order.small_order_fee_centimes ?? 0) > 0 && (
             <div className="flex justify-between">
               <dt>{t("order.smallOrderFee")}</dt>

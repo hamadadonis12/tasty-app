@@ -85,6 +85,12 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
           <dl className="mt-3 space-y-1 border-t border-black/10 pt-3 text-sm">
             <Row label={t("orders.subtotal")} value={money(order.subtotal_centimes, cur)} />
             <Row label={t("orders.deliveryFee")} value={money(order.delivery_fee_centimes, cur)} />
+            {(order.busy_fee_centimes ?? 0) > 0 && (
+              <Row
+                label={t("ops.busyFee", { share: money(order.busy_fee_driver_share_centimes ?? 0, cur) })}
+                value={money(order.busy_fee_centimes ?? 0, cur)}
+              />
+            )}
             {order.small_order_fee_centimes > 0 && (
               <Row label={t("ops.smallOrderFee")} value={money(order.small_order_fee_centimes, cur)} />
             )}

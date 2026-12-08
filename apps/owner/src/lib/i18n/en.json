@@ -472,5 +472,6 @@
   "money.reasonCode.customer_claim_unfair": "Customer claim is unfair",
   "money.reasonCode.missing_items": "Items missing",
   "money.reasonCode.other": "Something else",
-  "env.notLive": "test server. Orders, people and money here are not real."
+  "env.notLive": "test server. Orders, people and money here are not real.",
+  "order.busyFee": "Busy-time delivery fee"
 }

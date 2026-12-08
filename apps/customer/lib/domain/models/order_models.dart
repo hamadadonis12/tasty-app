@@ -107,6 +107,7 @@ class CartValidation {
     required this.orderable,
     required this.deliveryFeeBasis,
     this.smallOrderFeeCentimes = 0,
+    this.busyFeeCentimes = 0,
     this.taxCentimes = 0,
     this.taxLabel,
     this.taxInclusive = false,
@@ -134,6 +135,8 @@ class CartValidation {
       payableTotalCentimes: json['payable_total_centimes'] as int?,
       // Fees and tax from the rules administrators set (audit G-115).
       smallOrderFeeCentimes: json['small_order_fee_centimes'] as int? ?? 0,
+      // The busy-time delivery fee (tracker G-124); 0 outside busy times.
+      busyFeeCentimes: json['busy_fee_centimes'] as int? ?? 0,
       taxCentimes: tax['tax_centimes'] as int? ?? 0,
       taxLabel: tax['label'] as String?,
       taxInclusive: tax['inclusive'] as bool? ?? false,
@@ -169,6 +172,10 @@ class CartValidation {
 
   /// A fee for a small order, when the zone's rule sets one.
   final int smallOrderFeeCentimes;
+
+  /// Extra on the delivery fee at busy times (tracker G-124). Already in
+  /// [totalCentimes]; shown as its own line so the customer sees it.
+  final int busyFeeCentimes;
 
   /// VAT: added to the total, or already in the prices when [taxInclusive].
   final int taxCentimes;
@@ -395,6 +402,7 @@ class OrderTotals {
     required this.totalCentimes,
     required this.deliveryFeeBasis,
     this.smallOrderFeeCentimes = 0,
+    this.busyFeeCentimes = 0,
     this.taxCentimes = 0,
     this.taxLabel,
     this.taxInclusive = false,
@@ -412,6 +420,7 @@ class OrderTotals {
       totalCentimes: json['total_centimes'] as int? ?? 0,
       deliveryFeeBasis: json['delivery_fee_basis'] as String? ?? '',
       smallOrderFeeCentimes: json['small_order_fee_centimes'] as int? ?? 0,
+      busyFeeCentimes: json['busy_fee_centimes'] as int? ?? 0,
       taxCentimes: tax['tax_centimes'] as int? ?? 0,
       taxLabel: tax['label'] as String?,
       taxInclusive: tax['inclusive'] as bool? ?? false,
@@ -421,6 +430,9 @@ class OrderTotals {
 
   /// Fee rules and tax kept with the order (audit G-115).
   final int smallOrderFeeCentimes;
+
+  /// The busy-time delivery fee paid (tracker G-124).
+  final int busyFeeCentimes;
   final int taxCentimes;
   final String? taxLabel;
   final bool taxInclusive;

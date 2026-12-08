@@ -6,11 +6,14 @@ namespace App\Application\Dispatch;
 
 use App\Application\Earnings\PayoutRates;
 use App\Application\Events\DomainEvents;
+use App\Application\Money\ExchangeRates;
 use App\Application\Realtime\EventBus;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Providers\H3Index;
 use App\Domain\Providers\RouteEstimator;
 use App\Domain\Shared\Currency;
+use App\Domain\Shared\Exceptions\DomainException;
+use App\Domain\Shared\Money;
 use App\Models\Delivery;
 use App\Models\DispatchAttempt;
 use App\Models\DispatchAttemptRejection;
@@ -399,10 +402,12 @@ final class DispatchService
             now(),
         );
 
+        $busyBonus = $this->busyBonus($order, $payout->currency);
+
         try {
             // Its own savepoint, so a lost race does not poison an outer
             // transaction.
-            return DB::transaction(function () use ($order, $branch, $customerCell, $pickupToDropoff, $dropoff, $payout): Delivery {
+            return DB::transaction(function () use ($order, $branch, $customerCell, $pickupToDropoff, $dropoff, $payout, $busyBonus): Delivery {
                 $delivery = Delivery::create([
                     'order_id' => $order->id,
                     'stage' => DeliveryStage::OfferPending,
@@ -410,8 +415,9 @@ final class DispatchService
                     'customer_h3' => $customerCell,
                     'dropoff_grid_distance' => $pickupToDropoff,
                     'dropoff_eta_at' => now()->addMinutes((int) ceil((float) $dropoff['minutes'])),
-                    'payout_centimes' => $payout->minor,
+                    'payout_centimes' => $payout->minor + $busyBonus,
                     'payout_currency' => $payout->currency->value,
+                    'busy_bonus_centimes' => $busyBonus,
                 ]);
 
                 // In the same savepoint: a lost race takes its event with it.
@@ -438,6 +444,36 @@ final class DispatchService
             }
 
             return $winner;
+        }
+    }
+
+    /**
+     * The driver's part of the busy-time fee the customer paid (tracker
+     * G-124), in the payout's currency.
+     *
+     * The order keeps the share in its own currency. A payout that stayed in
+     * francs for want of an exchange rate gets the share converted; with no
+     * rate either way the bonus is left out rather than paid in the wrong
+     * money, and the order still shows what was owed.
+     */
+    private function busyBonus(Order $order, Currency $payoutCurrency): int
+    {
+        $share = (int) ($order->getAttribute('busy_fee_driver_share_centimes') ?? 0);
+
+        if ($share <= 0) {
+            return 0;
+        }
+
+        $orderCurrency = Currency::tryFrom((string) ($order->getAttribute('currency') ?? '')) ?? Currency::CDF;
+
+        if ($orderCurrency === $payoutCurrency) {
+            return $share;
+        }
+
+        try {
+            return app(ExchangeRates::class)->convert(Money::of($share, $orderCurrency), $payoutCurrency)->minor;
+        } catch (DomainException) {
+            return 0;
         }
     }
 }

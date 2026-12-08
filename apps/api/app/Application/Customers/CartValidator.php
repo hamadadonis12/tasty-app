@@ -6,6 +6,7 @@ namespace App\Application\Customers;
 
 use App\Application\Menus\ComboPricer;
 use App\Application\Menus\MenuSchedule;
+use App\Application\Pricing\BusyTimePricing;
 use App\Application\Pricing\DeliveryPricing;
 use App\Application\Restaurants\BranchSchedule;
 use App\Domain\Menus\Availability;
@@ -41,6 +42,7 @@ final class CartValidator
     public function __construct(
         private readonly ServiceabilityService $serviceability,
         private readonly DeliveryPricing $pricing,
+        private readonly BusyTimePricing $busy,
     ) {}
 
     /**
@@ -52,6 +54,10 @@ final class CartValidator
      *     subtotal_centimes: int,
      *     delivery_fee_centimes: int,
      *     small_order_fee_centimes: int,
+     *     busy_fee_centimes: int,
+     *     busy_fee_driver_share_centimes: int,
+     *     busy_fee_rule_id: ?string,
+     *     busy_fee_reason: ?string,
      *     minimum_order_centimes: ?int,
      *     tax: array{tax_centimes: int, rate_basis_points: ?int, inclusive: bool, label: ?string},
      *     tax_centimes: int,
@@ -337,8 +343,20 @@ final class CartValidator
 
         $deliveryFee = $fees['delivery_fee_centimes'];
         $smallOrderFee = $fees['small_order_fee_centimes'];
-        $tax = $this->pricing->tax($branch, $subtotal, $deliveryFee + $smallOrderFee);
-        $total = $subtotal + $deliveryFee + $smallOrderFee + ($tax['inclusive'] ? 0 : $tax['tax_centimes']);
+
+        /*
+         * The busy-time delivery fee (tracker G-124, #59): its own line, on
+         * top of the delivery fee, at peak hours or when drivers are short.
+         * Priced here, so the cart, the locked quote and the order all carry
+         * the amount the customer was shown.
+         */
+        $busy = $pickup
+            ? ['busy_fee_centimes' => 0, 'driver_share_centimes' => 0, 'rule_id' => null, 'reason' => null]
+            : $this->busy->surcharge($branch, $deliveryFee, $currency);
+        $busyFee = $busy['busy_fee_centimes'];
+
+        $tax = $this->pricing->tax($branch, $subtotal, $deliveryFee + $smallOrderFee + $busyFee);
+        $total = $subtotal + $deliveryFee + $smallOrderFee + $busyFee + ($tax['inclusive'] ? 0 : $tax['tax_centimes']);
 
         if ($fees['minimum_order_centimes'] !== null && $subtotal < $fees['minimum_order_centimes']) {
             $changes[] = [
@@ -374,6 +392,10 @@ final class CartValidator
             'subtotal_centimes' => $subtotal,
             'delivery_fee_centimes' => $deliveryFee,
             'small_order_fee_centimes' => $smallOrderFee,
+            'busy_fee_centimes' => $busyFee,
+            'busy_fee_driver_share_centimes' => $busy['driver_share_centimes'],
+            'busy_fee_rule_id' => $busy['rule_id'],
+            'busy_fee_reason' => $busy['reason'],
             'minimum_order_centimes' => $fees['minimum_order_centimes'],
             'tax' => $tax,
             'tax_centimes' => $tax['tax_centimes'],

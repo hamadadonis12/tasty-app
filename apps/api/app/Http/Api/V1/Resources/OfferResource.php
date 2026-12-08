@@ -33,6 +33,8 @@ final class OfferResource
             'payout_centimes' => $delivery->payout_centimes,
             // What the payout is in: the order's currency (audit NF-050).
             'payout_currency' => (string) ($delivery->getAttribute('payout_currency') ?? 'CDF'),
+            // The busy-time part of the payout, already included above (tracker G-124).
+            'busy_bonus_centimes' => (int) ($delivery->getAttribute('busy_bonus_centimes') ?? 0),
 
             'pickup' => [
                 'restaurant' => $branch->restaurant->name,

@@ -113,6 +113,32 @@ void main() {
     expect(quote.quoteExpiresAt, DateTime.parse('2026-12-03T09:10:00+00:00'));
   });
 
+  test('the busy-time delivery fee is read from the cart and the order (G-124)', () {
+    final quote = CartValidation.fromJson({
+      'branch_id': 'b-1',
+      'lines': const [],
+      'subtotal_centimes': 850000,
+      'delivery_fee_centimes': 150000,
+      'busy_fee_centimes': 37500,
+      'total_centimes': 1037500,
+      'changes': const [],
+      'orderable': true,
+      'delivery_fee_basis': 'h3_grid_rings_demo_placeholder',
+    });
+    expect(quote.busyFeeCentimes, 37500);
+
+    final quiet = CartValidation.fromJson({'branch_id': 'b-1', 'orderable': true});
+    expect(quiet.busyFeeCentimes, 0);
+
+    final totals = OrderTotals.fromJson({
+      'subtotal_centimes': 850000,
+      'delivery_fee_centimes': 150000,
+      'busy_fee_centimes': 37500,
+      'total_centimes': 1037500,
+    });
+    expect(totals.busyFeeCentimes, 37500);
+  });
+
   test('an order shows tax, items taken off and a failed delivery', () {
     final order = CustomerOrder.fromJson({
       'id': 'o-1',
