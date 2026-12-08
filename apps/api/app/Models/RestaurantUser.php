@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Application\Realtime\RealtimeAudiences;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -20,6 +21,15 @@ class RestaurantUser extends Model
     use HasFactory;
 
     protected $guarded = [];
+
+    protected static function booted(): void
+    {
+        // Who may join which realtime channel follows membership at once
+        // (review L11).
+        $forget = fn (self $membership) => RealtimeAudiences::forget((int) $membership->getAttribute('user_id'));
+        self::saved($forget);
+        self::deleted($forget);
+    }
 
     public function restaurant(): BelongsTo
     {

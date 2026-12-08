@@ -93,7 +93,12 @@ return [
                 'activity_timeout' => env('REVERB_APP_ACTIVITY_TIMEOUT', 30),
                 'max_connections' => env('REVERB_APP_MAX_CONNECTIONS'),
                 'max_message_size' => env('REVERB_APP_MAX_MESSAGE_SIZE', 10_000),
-                'accept_client_events_from' => env('REVERB_APP_ACCEPT_CLIENT_EVENTS_FROM', 'members'),
+                /*
+                 * No client events (review L11). With "members" any subscriber
+                 * could send "client-*" messages to everyone else on a
+                 * private channel. No app sends or listens for them.
+                 */
+                'accept_client_events_from' => env('REVERB_APP_ACCEPT_CLIENT_EVENTS_FROM', 'none'),
                 'rate_limiting' => [
                     // On by default (audit NF-076): one client flooding the
                     // socket server slowed every live screen.
