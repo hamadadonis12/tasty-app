@@ -9,6 +9,7 @@ use App\Application\Accounts\TwoFactorPolicy;
 use App\Application\Audit\AuditLogger;
 use App\Application\Devices\DeviceRegistry;
 use App\Domain\Accounts\LoginIdentifier;
+use App\Domain\Accounts\Role;
 use App\Domain\Shared\ErrorCode;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Api\V1\Support\CurrentCredential;
@@ -125,7 +126,7 @@ final class LoginController extends Controller
         // Driver app: one live token per device. Re-issuing replaces the
         // previous one so a lost handset cannot keep a working credential.
         $user->tokens()->where('name', $deviceName)->delete();
-        $payload['token'] = $user->createToken($deviceName, ['*'], self::expiryFor($deviceName))->plainTextToken;
+        $payload['token'] = $user->createToken($deviceName, ['*'], self::expiryFor($user, $deviceName))->plainTextToken;
 
         /*
          * The portals name each browser sign-in separately, so a second
@@ -203,11 +204,17 @@ final class LoginController extends Controller
      * They used to live 30 days while the browser forgot them after 4 or 12
      * hours, so a copied cookie kept working for weeks. Apps keep the
      * long-lived default.
+     *
+     * Decided by the account's role first, not only by the name the client
+     * sends (review L1): an administrator who sent device_name "x" got a
+     * 30-day token. Administrators always get 4 hours, restaurant owners and
+     * staff 12, whatever the device is called.
      */
-    private static function expiryFor(string $deviceName): ?\DateTimeInterface
+    private static function expiryFor(User $user, string $deviceName): ?\DateTimeInterface
     {
         return match (true) {
-            str_starts_with($deviceName, 'admin-console') => now()->addHours(4),
+            $user->isAdmin(), str_starts_with($deviceName, 'admin-console') => now()->addHours(4),
+            $user->hasAnyRole([Role::RestaurantOwner->value, Role::RestaurantStaff->value]),
             str_starts_with($deviceName, 'owner-portal') => now()->addHours(12),
             default => null,
         };

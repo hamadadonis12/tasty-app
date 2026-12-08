@@ -337,6 +337,26 @@ final class AuthenticationTest extends TestCase
     }
 
     #[Test]
+    public function the_role_not_the_device_name_decides_how_long_a_token_lives(): void
+    {
+        // Review L1: any device name but the portals' used to get 30 days.
+        $admin = User::factory()->admin()->create(['email' => 'ops@tastylife.test']);
+        $owner = User::factory()->owner()->create(['email' => 'boss@burgerlab.test']);
+        $driver = User::factory()->driver()->create(['phone' => '+243891234500']);
+
+        foreach (['ops@tastylife.test', 'boss@burgerlab.test', '+243891234500'] as $identifier) {
+            $this->postJson('/api/v1/auth/login', [
+                'identifier' => $identifier, 'password' => 'password', 'device_name' => 'x',
+            ])->assertOk();
+        }
+
+        $this->assertEqualsWithDelta(now()->addHours(4)->getTimestamp(), $admin->tokens()->sole()->expires_at->getTimestamp(), 5);
+        $this->assertEqualsWithDelta(now()->addHours(12)->getTimestamp(), $owner->tokens()->sole()->expires_at->getTimestamp(), 5);
+        // The driver app keeps the long-lived default.
+        $this->assertNull($driver->tokens()->sole()->expires_at);
+    }
+
+    #[Test]
     public function a_driver_can_sign_in_with_the_number_as_people_write_it(): void
     {
         User::factory()->driver()->create(['phone' => '+243891234567']);
