@@ -55,7 +55,7 @@ return new class extends Migration
             // offers (only customers who asked for offers) | service (everyone in the audience)
             $table->string('kind', 16);
             // A Platform table, so a key is allowed; null means every city.
-            $table->foreignId('city_id')->nullable()->constrained('cities')->restrictOnDelete();
+            $table->foreignId('city_id')->nullable()->index()->constrained('cities')->restrictOnDelete();
             $table->string('title_en', 80);
             $table->string('body_en', 240);
             $table->string('title_fr', 80);

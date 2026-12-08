@@ -15,6 +15,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\User;
 use App\Support\SystemText;
+use Illuminate\Database\Eloquent\Model;
 
 /**
  * An order as the restaurant sees it.
@@ -38,7 +39,9 @@ final class OwnerOrderResource
             // When the kitchen took it: the printed ticket shows it, and
             // automatic printing prints only orders accepted after it was
             // switched on.
-            'accepted_at' => $order->accepted_at?->toIso8601String(),
+            'accepted_at' => $order->getAttribute('accepted_at') instanceof \DateTimeInterface
+                ? $order->getAttribute('accepted_at')->format(\DateTimeInterface::ATOM)
+                : null,
             'ready_at' => $order->ready_at?->toIso8601String(),
             'delivered_at' => $order->delivered_at?->toIso8601String(),
             'total_centimes' => $order->total_centimes,
@@ -98,8 +101,8 @@ final class OwnerOrderResource
             ])->values()->all(),
 
             // For the printed kitchen ticket: which kitchen.
-            'restaurant_name' => (string) ($order->getAttribute('restaurant_name') ?? $order->branch?->restaurant?->name ?? ''),
-            'branch_name' => (string) ($order->getAttribute('branch_name') ?? $order->branch?->name ?? ''),
+            'restaurant_name' => (string) ($order->getAttribute('restaurant_name') ?? self::branchName($order, restaurant: true)),
+            'branch_name' => (string) ($order->getAttribute('branch_name') ?? self::branchName($order, restaurant: false)),
 
             'subtotal_centimes' => $order->subtotal_centimes,
             'delivery_fee_centimes' => $order->delivery_fee_centimes,
@@ -147,6 +150,19 @@ final class OwnerOrderResource
         }
 
         return $lines;
+    }
+
+    /** The kitchen's names from the branch, for orders older than their snapshot. */
+    private static function branchName(Order $order, bool $restaurant): string
+    {
+        $branch = $order->getRelationValue('branch');
+        if (! $branch instanceof Model) {
+            return '';
+        }
+
+        $owner = $restaurant ? $branch->getRelationValue('restaurant') : $branch;
+
+        return $owner instanceof Model ? (string) $owner->getAttribute('name') : '';
     }
 
     private static function driver(?Delivery $delivery): ?array
