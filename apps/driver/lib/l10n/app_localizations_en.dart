@@ -726,7 +726,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get earningsCashYouHoldBody =>
-      'Hand it in at the office, or it is taken off your next payment.';
+      'Hand it in at the office. What you have not handed in is taken off your next payments, up to what you earn.';
 
   @override
   String get proofPhotoOptional => 'Photo of the hand-over (optional)';

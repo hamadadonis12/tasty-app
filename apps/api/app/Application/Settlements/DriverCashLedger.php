@@ -5,13 +5,17 @@ declare(strict_types=1);
 namespace App\Application\Settlements;
 
 use App\Application\Audit\AuditLogger;
+use App\Application\Money\ExchangeRates;
 use App\Domain\Deliveries\DriverCash;
+use App\Domain\Shared\Currency;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Domain\Shared\Money;
 use App\Models\DriverCashEntry;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * The cash drivers hold for TastyLife (review F4).
@@ -35,7 +39,10 @@ final class DriverCashLedger implements DriverCash
     /** pg advisory lock namespace: "DCAS". */
     private const LOCK_NAMESPACE = 0x44434153;
 
-    public function __construct(private readonly AuditLogger $audit) {}
+    public function __construct(
+        private readonly AuditLogger $audit,
+        private readonly ExchangeRates $rates,
+    ) {}
 
     public function collected(int $driverId, int $orderId, int $amountMinor, string $currency): void
     {
@@ -127,27 +134,88 @@ final class DriverCashLedger implements DriverCash
 
     /**
      * Take what the driver holds off a statement's payout, up to the payout.
-     * Called inside the statement's transaction; returns the amount taken.
+     * Called inside the statement's transaction.
+     *
+     * Cash in the statement's own currency goes first. Cash held in another
+     * currency (orders are taken in francs; a city may pay its drivers in
+     * dollars) is converted at the administrators' rate in force now
+     * (ExchangeRates) and set against what is left of the payout; the
+     * ledger entry stays in the currency the cash is in, and the rate is
+     * noted on it (PR #50 review 3). With no rate entered for the pair, that
+     * cash is not deducted and stays on the driver's balance, with a warning
+     * for operations.
+     *
+     * @return list<array{currency: string, held_minor: int, statement_minor: int, rate: ?string}>
      */
-    public function deductFrom(int $driverId, string $currency, int $payableMinor, int $statementId): int
+    public function deductFrom(int $driverId, string $currency, int $payableMinor, int $statementId): array
     {
         $this->lock($driverId);
 
-        $deduct = min(max(0, $this->heldIn($driverId, $currency)), max(0, $payableMinor));
+        $left = max(0, $payableMinor);
+        $taken = [];
+        $held = $this->heldBy($driverId);
+        // The statement's currency first, then the others in a fixed order.
+        uksort($held, fn (string $a, string $b): int => [$a !== $currency, $a] <=> [$b !== $currency, $b]);
 
-        if ($deduct > 0) {
+        foreach ($held as $heldCurrency => $amount) {
+            if ($left <= 0 || $amount <= 0) {
+                break;
+            }
+
+            if ($heldCurrency === $currency) {
+                $deductHeld = min($amount, $left);
+                $deductStatement = $deductHeld;
+                $rate = null;
+            } else {
+                $from = Currency::from($heldCurrency);
+                $to = Currency::from($currency);
+                $rateValue = $this->rates->rateFor($from, $to);
+
+                if ($rateValue === null) {
+                    Log::warning('Driver cash in another currency was not set against the statement: no exchange rate entered.', [
+                        'driver_id' => $driverId, 'held_currency' => $heldCurrency, 'statement_currency' => $currency,
+                    ]);
+
+                    continue;
+                }
+
+                $value = $this->rates->convert(Money::of($amount, $from), $to)->minor;
+
+                if ($value <= $left) {
+                    $deductHeld = $amount;
+                    $deductStatement = $value;
+                } else {
+                    $deductStatement = $left;
+                    $deductHeld = min($amount, $this->rates->convert(Money::of($left, $to), $from)->minor);
+                }
+                // Written the way administrators enter it: 1 USD = 2850 CDF.
+                $shown = (string) ($this->rates->rateFor($to, $from) ?? $rateValue);
+                if (str_contains($shown, '.')) {
+                    $shown = rtrim(rtrim($shown, '0'), '.');
+                }
+                $rate = '1 '.$currency.' = '.$shown.' '.$heldCurrency;
+            }
+
+            if ($deductHeld <= 0 || $deductStatement <= 0) {
+                continue;
+            }
+
             DriverCashEntry::create([
                 'driver_id' => $driverId,
                 'kind' => 'deducted',
-                'amount_minor' => -$deduct,
-                'currency' => $currency,
+                'amount_minor' => -$deductHeld,
+                'currency' => $heldCurrency,
                 'settlement_statement_id' => $statementId,
+                'note' => $rate === null ? null : "Converted at {$rate}",
                 'occurred_at' => now(),
                 'created_at' => now(),
             ]);
+
+            $left -= $deductStatement;
+            $taken[] = ['currency' => $heldCurrency, 'held_minor' => $deductHeld, 'statement_minor' => $deductStatement, 'rate' => $rate];
         }
 
-        return $deduct;
+        return $taken;
     }
 
     /**

@@ -937,9 +937,9 @@
             }
         }
     },
-    "earningsCashYouHoldBody": "Hand it in at the office, or it is taken off your next payment.",
+    "earningsCashYouHoldBody": "Hand it in at the office. What you have not handed in is taken off your next payments, up to what you earn.",
     "@earningsCashYouHoldBody": {
-        "description": "Hand it in at the office, or it is taken off your next payment."
+        "description": "Hand it in at the office. What you have not handed in is taken off your next payments, up to what you earn."
     },
     "proofPhotoOptional": "Photo of the hand-over (optional)",
     "@proofPhotoOptional": {

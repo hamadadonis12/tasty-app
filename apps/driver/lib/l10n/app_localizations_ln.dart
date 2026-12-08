@@ -735,7 +735,7 @@ class AppLocalizationsLn extends AppLocalizations {
 
   @override
   String get earningsCashYouHoldBody =>
-      'Remettez-les au bureau, sinon elles seront déduites de votre prochain paiement.';
+      'Remettez-les au bureau. Ce que vous n’avez pas remis est déduit de vos prochains paiements, dans la limite de vos gains.';
 
   @override
   String get proofPhotoOptional => 'Photo de la remise (facultative)';

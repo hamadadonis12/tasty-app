@@ -206,18 +206,19 @@ final class SettlementGenerator
                  * off what they are paid, up to the payout (review F4). What
                  * is left over stays on their cash balance until handed in.
                  */
-                $deducted = $this->cash->deductFrom((int) $driverId, $currency, $totals['gross'] + $adjustments, (int) $statement->getKey());
-                if ($deducted > 0) {
+                $deductions = $this->cash->deductFrom((int) $driverId, $currency, $totals['gross'] + $adjustments, (int) $statement->getKey());
+                foreach ($deductions as $deduction) {
                     SettlementLine::create([
                         'settlement_statement_id' => $statement->getKey(),
                         'kind' => 'cash',
-                        'reference' => 'cash_held',
+                        // Says which cash, and at what rate when converted.
+                        'reference' => $deduction['rate'] === null ? 'cash_held' : mb_substr("cash_held {$deduction['rate']}", 0, 40),
                         'occurred_at' => now(),
-                        'cash_held_minor' => $deducted,
-                        'net_minor' => -$deducted,
+                        'cash_held_minor' => $deduction['statement_minor'],
+                        'net_minor' => -$deduction['statement_minor'],
                         'created_at' => now(),
                     ]);
-                    $totals['cash_held'] = $deducted;
+                    $totals['cash_held'] += $deduction['statement_minor'];
                     $totals['lines']++;
                 }
 

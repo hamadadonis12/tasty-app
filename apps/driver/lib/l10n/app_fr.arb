@@ -208,7 +208,7 @@
   "earningsAdjustmentsTitle": "Ajustements",
   "historyLoadFailed": "Vos livraisons passées n’ont pas pu être chargées.",
   "earningsCashYouHold": "Espèces que vous détenez pour TastyLife : {amount}",
-  "earningsCashYouHoldBody": "Remettez-les au bureau, sinon elles seront déduites de votre prochain paiement.",
+  "earningsCashYouHoldBody": "Remettez-les au bureau. Ce que vous n’avez pas remis est déduit de vos prochains paiements, dans la limite de vos gains.",
   "proofPhotoOptional": "Photo de la remise (facultative)",
   "proofPhotoRequired": "Prendre une photo de la remise",
   "proofPhotoTaken": "Photo prise. Touchez pour en prendre une autre.",

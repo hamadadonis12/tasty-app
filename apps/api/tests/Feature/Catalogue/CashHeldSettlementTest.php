@@ -12,6 +12,9 @@ use App\Application\Settlements\Reconciliation;
 use App\Application\Settlements\SettlementGenerator;
 use App\Domain\Deliveries\DriverCash;
 use App\Domain\Orders\OrderStatus;
+use App\Application\Money\ExchangeRates;
+use App\Domain\Shared\Currency;
+use App\Models\DriverEarning;
 use App\Models\AuditLog;
 use App\Models\City;
 use App\Models\Delivery;
@@ -203,6 +206,69 @@ final class CashHeldSettlementTest extends TestCase
         $statement = SettlementStatement::where('party_type', 'driver')->where('driver_id', $driver->id)->sole();
         $this->assertSame(0, $statement->net_minor);
         $this->assertSame(['CDF' => 300000], app(DriverCash::class)->heldBy($driver->id));
+    }
+
+    /** A delivery last week paid in dollars: $10. */
+    private function lastWeekDollarDelivery(Driver $driver): Order
+    {
+        $order = $this->lastWeekDelivery($driver);
+        DriverEarning::where('delivery_id', Delivery::where('order_id', $order->id)->value('id'))->update(['currency' => 'USD', 'amount_centimes' => 1000]);
+
+        return $order;
+    }
+
+    #[Test]
+    public function pr50_review_3_franc_cash_is_set_against_a_dollar_payout_at_the_admin_rate(): void
+    {
+        app(ExchangeRates::class)->record(Currency::USD, Currency::CDF, '2850', CarbonImmutable::parse('2026-11-01'), $this->admin);
+        $driver = Driver::factory()->approved()->create(['city_id' => $this->kinshasa->id]);
+        $order = $this->lastWeekDollarDelivery($driver);
+        // 14,250 FC = $5.00 at 2,850 FC to the dollar.
+        app(DriverCash::class)->collected($driver->id, $order->id, 1425000, 'CDF');
+
+        $this->generate();
+
+        $statement = SettlementStatement::where('party_type', 'driver')->where('driver_id', $driver->id)->sole();
+        $this->assertSame('USD', $statement->currency);
+        $this->assertSame(500, $statement->getAttribute('cash_held_minor'));
+        $this->assertSame(500, $statement->net_minor);
+        $this->assertSame([], app(DriverCash::class)->heldBy($driver->id));
+
+        $entry = DriverCashEntry::where('kind', 'deducted')->sole();
+        $this->assertSame('CDF', $entry->getAttribute('currency'));
+        $this->assertSame(-1425000, $entry->getAttribute('amount_minor'));
+        $this->assertStringContainsString('2850', (string) $entry->getAttribute('note'));
+    }
+
+    #[Test]
+    public function pr50_review_3_only_the_part_the_payout_covers_is_converted_and_taken(): void
+    {
+        app(ExchangeRates::class)->record(Currency::USD, Currency::CDF, '2850', CarbonImmutable::parse('2026-11-01'), $this->admin);
+        $driver = Driver::factory()->approved()->create(['city_id' => $this->kinshasa->id]);
+        $order = $this->lastWeekDollarDelivery($driver);
+        // 57,000 FC = $20.00, against a $10.00 payout.
+        app(DriverCash::class)->collected($driver->id, $order->id, 5700000, 'CDF');
+
+        $this->generate();
+
+        $statement = SettlementStatement::where('party_type', 'driver')->where('driver_id', $driver->id)->sole();
+        $this->assertSame(0, $statement->net_minor);
+        // $10.00 = 28,500 FC taken; 28,500 FC still held.
+        $this->assertSame(['CDF' => 2850000], app(DriverCash::class)->heldBy($driver->id));
+    }
+
+    #[Test]
+    public function pr50_review_3_without_a_rate_the_cash_stays_held_and_the_payout_is_untouched(): void
+    {
+        $driver = Driver::factory()->approved()->create(['city_id' => $this->kinshasa->id]);
+        $order = $this->lastWeekDollarDelivery($driver);
+        app(DriverCash::class)->collected($driver->id, $order->id, 1425000, 'CDF');
+
+        $this->generate();
+
+        $statement = SettlementStatement::where('party_type', 'driver')->where('driver_id', $driver->id)->sole();
+        $this->assertSame(1000, $statement->net_minor);
+        $this->assertSame(['CDF' => 1425000], app(DriverCash::class)->heldBy($driver->id));
     }
 
     #[Test]

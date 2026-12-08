@@ -69,10 +69,12 @@ return new class extends Migration
         DB::statement("alter table driver_cash_entries add constraint driver_cash_entries_kind_known check (kind in ('collected', 'handed_in', 'deducted'))");
         DB::statement("alter table driver_cash_entries add constraint driver_cash_entries_sign check ((kind = 'collected' and amount_minor > 0) or (kind <> 'collected' and amount_minor < 0))");
         DB::statement("alter table driver_cash_entries add constraint driver_cash_entries_currency_known check (currency in ('CDF', 'USD'))");
-        // One collection per order, one deduction per statement: a retried
+        // One collection per order, one deduction per statement and currency: a retried
         // handover or statement run never counts cash twice.
         DB::statement("create unique index driver_cash_collected_once on driver_cash_entries (order_id) where kind = 'collected'");
-        DB::statement("create unique index driver_cash_deducted_once on driver_cash_entries (settlement_statement_id) where kind = 'deducted'");
+        // Per currency: one statement may take cash held in francs and in
+        // dollars (PR #50 review 3).
+        DB::statement("create unique index driver_cash_deducted_once on driver_cash_entries (settlement_statement_id, currency) where kind = 'deducted'");
     }
 
     public function down(): void

@@ -274,7 +274,7 @@ void main() {
 
       expect(find.byKey(const Key('earnings-cash-held')), findsOneWidget);
       expect(find.text('Cash you hold for TastyLife: 15 000 CDF'), findsOneWidget);
-      expect(find.text('Hand it in at the office, or it is taken off your next payment.'), findsOneWidget);
+      expect(find.text('Hand it in at the office. What you have not handed in is taken off your next payments, up to what you earn.'), findsOneWidget);
       // The earnings total is unchanged by it.
       expect(find.text('6 300 CDF'), findsOneWidget);
     });
