@@ -6,12 +6,14 @@ namespace Tests\Feature\Catalogue;
 
 use App\Application\Customers\CatalogueCache;
 use App\Domain\Orders\OrderStatus;
+use App\Models\Branch;
 use App\Models\Cuisine;
 use App\Models\Customer;
 use App\Models\District;
 use App\Models\Driver;
 use App\Models\Order;
 use App\Models\OrderRating;
+use App\Models\RestaurantUser;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -199,5 +201,36 @@ final class CatalogueAndRatingsTest extends TestCase
             ->assertOk()->assertJsonCount(0, 'data');
         $this->actingAs($this->admin)->getJson('/api/v1/admin/ratings?status=hidden')
             ->assertOk()->assertJsonPath('data.0.moderation_code', 'personal_information');
+    }
+
+    #[Test]
+    public function staff_kept_to_one_branch_see_only_its_branch_and_its_reviews(): void
+    {
+        // Review L4: the profile listed every branch and every review.
+        $limete = Branch::factory()->create(['restaurant_id' => $this->restaurant->id, 'name' => 'Limete']);
+        $user = $this->customerUser();
+
+        $here = $this->deliveredOrder();
+        $this->actingAs($user)->postJson("/api/v1/customer/orders/{$here->public_id}/rating", ['restaurant_score' => 5, 'comment' => 'Gombe was great'])->assertCreated();
+        $there = $this->deliveredOrder(['branch_id' => $limete->id]);
+        $this->actingAs($user)->postJson("/api/v1/customer/orders/{$there->public_id}/rating", ['restaurant_score' => 1, 'comment' => 'Limete was cold'])->assertCreated();
+
+        $staff = User::factory()->staff()->create();
+        RestaurantUser::create(['restaurant_id' => $this->restaurant->id, 'user_id' => $staff->id, 'role' => 'staff'])
+            ->branches()->attach($this->branch->id);
+
+        $profile = $this->actingAs($staff)->getJson("/api/v1/owner/restaurants/{$this->restaurant->public_id}/profile")->assertOk();
+        $this->assertSame(['Gombe'], collect($profile->json('data.branches'))->pluck('name')->all());
+        $this->assertSame(1, $profile->json('data.rating.count'));
+
+        $ratings = $this->actingAs($staff)->getJson("/api/v1/owner/restaurants/{$this->restaurant->public_id}/ratings")->assertOk();
+        $this->assertSame(['Gombe was great'], collect($ratings->json('data'))->pluck('comment')->all());
+        $this->assertSame(1, $ratings->json('meta.summary.count'));
+        $this->assertStringNotContainsString($limete->public_id, (string) $profile->getContent());
+        $this->assertStringNotContainsString('Limete was cold', (string) $ratings->getContent());
+
+        // The owner still sees the whole restaurant.
+        $this->actingAs($this->owner)->getJson("/api/v1/owner/restaurants/{$this->restaurant->public_id}/ratings")
+            ->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('meta.summary.count', 2);
     }
 }
