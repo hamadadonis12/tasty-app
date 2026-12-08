@@ -76,9 +76,10 @@ keyPassword=...
 
 `storeFile` is an absolute path, or a path relative to `android/app/`.
 `android/app/build.gradle.kts` signs release builds with it when the file
-exists. Without it a release build is signed with the debug key, and Gradle
-says so ("android/key.properties is missing"); such a build is refused by
-the stores. `key.properties`, `*.jks` and `*.keystore` are git-ignored, and
+exists. Without it a release build stops ("android/key.properties is
+missing"), rather than quietly signing with the public debug key; for a
+local test build only, add `-PallowDebugSigning` (such a build is refused by
+the stores). `key.properties`, `*.jks` and `*.keystore` are git-ignored, and
 `apps/driver/test/store_assets_test.dart` fails if that ever changes.
 
 Check which key signed an APK:
