@@ -7,4 +7,5 @@
     <string name="updates_channel_description">Livraisons annulées, documents à renouveler et autres nouvelles.</string>
     <string name="offer_fallback_title">Nouvelle offre de livraison</string>
     <string name="offer_fallback_body">Ouvrez l’application pour répondre avant qu’elle expire.</string>
+    <string name="offer_unlock_to_answer">Déverrouiller pour répondre</string>
 </resources>

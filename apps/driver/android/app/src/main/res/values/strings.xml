@@ -8,4 +8,5 @@
     <string name="updates_channel_description">Cancelled deliveries, documents to renew and other news.</string>
     <string name="offer_fallback_title">New delivery offer</string>
     <string name="offer_fallback_body">Open the app to answer before it expires.</string>
+    <string name="offer_unlock_to_answer">Unlock to answer</string>
 </resources>
