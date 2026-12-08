@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Partners;
 
+use App\Application\Dispatch\DispatchService;
 use App\Application\Events\DomainEvents;
 use App\Application\Partners\PartnerApps;
 use App\Application\Partners\WebhookFanout;
 use App\Application\Partners\WebhookSender;
 use App\Application\Partners\WebhookUrlGuard;
 use App\Domain\Providers\HostResolver;
+use App\Domain\Shared\Exceptions\DomainException;
 use App\Models\Branch;
 use App\Models\Order;
 use App\Models\OutboxMessage;
@@ -136,6 +138,143 @@ final class PartnerWebhooksTest extends TestCase
     }
 
     #[Test]
+    public function the_partner_gets_no_customer_id_no_driver_pay_and_no_request_id(): void
+    {
+        // Review of PR #48, matching docs/api/partner.md.
+        $this->endpoint(['order.placed', 'delivery.created']);
+        $this->placed($this->myOrder);
+        app(DispatchService::class)->dispatch($this->myOrder->fresh());
+        $this->assertNotNull(OutboxMessage::query()->where('type', 'order.placed')->sole()->payload['data']['customer_id']);
+
+        app(WebhookFanout::class)->run();
+
+        $placed = PartnerWebhookDelivery::query()->where('event_type', 'order.placed')->sole()->payload;
+        $created = PartnerWebhookDelivery::query()->where('event_type', 'delivery.created')->sole()->payload;
+        $this->assertArrayNotHasKey('request_id', $placed);
+        $this->assertArrayNotHasKey('customer_id', $placed['data']);
+        $this->assertSame($this->myOrder->public_id, $placed['data']['order_id']);
+        $this->assertArrayNotHasKey('payout_centimes', $created['data']);
+        $this->assertArrayNotHasKey('payout_currency', $created['data']);
+    }
+
+    #[Test]
+    public function order_events_need_the_orders_scope(): void
+    {
+        // Review of PR #48: a menu-only partner receives no order events.
+        $app = app(PartnerApps::class)->create([
+            'name' => 'Menu board', 'scopes' => ['menu:read'], 'restaurant_ids' => [$this->mine->public_id],
+        ], $this->admin);
+
+        try {
+            app(PartnerApps::class)->addEndpoint($app, 'https://hooks.partner.example/x', ['order.placed'], $this->admin);
+            $this->fail('A menu-only partner subscribed to order events.');
+        } catch (DomainException) {
+            $this->assertSame(0, PartnerWebhookEndpoint::query()->count());
+        }
+
+        // An app whose scope was taken away after it subscribed gets nothing either.
+        [$withOrders] = $this->endpoint(['order.placed']);
+        app(PartnerApps::class)->update($withOrders, ['scopes' => ['menu:read']], $this->admin);
+        $this->placed($this->myOrder);
+        app(WebhookFanout::class)->run();
+
+        $this->assertSame(0, PartnerWebhookDelivery::query()->count());
+    }
+
+    #[Test]
+    public function a_switched_off_partner_app_gets_nothing_more_queued_or_retried(): void
+    {
+        // Review of PR #48.
+        [$app] = $this->endpoint();
+        Http::fake(['*' => Http::response('', 204)]);
+        $this->placed($this->myOrder);
+        app(WebhookFanout::class)->run();
+
+        app(PartnerApps::class)->update($app, ['active' => false], $this->admin);
+        app(WebhookSender::class)->sendDue();
+
+        Http::assertNothingSent();
+        $this->assertSame(PartnerWebhookDelivery::PENDING, PartnerWebhookDelivery::query()->sole()->status);
+    }
+
+    #[Test]
+    public function two_workers_never_send_the_same_delivery(): void
+    {
+        // Review of PR #48: a batch used to be leased for 30 s while it was
+        // sent one by one; a second worker then sent the rest again.
+        $this->endpoint();
+        foreach (range(1, 3) as $n) {
+            $this->placed(Order::factory()->create(['branch_id' => $this->myOrder->branch_id]));
+        }
+        app(WebhookFanout::class)->run();
+
+        $sends = [];
+        $nested = false;
+        Http::fake(function (HttpRequest $request) use (&$sends, &$nested) {
+            $sends[] = $request->header('TastyLife-Delivery-Id')[0];
+
+            // The first request is slow; meanwhile the other worker runs.
+            if (! $nested) {
+                $nested = true;
+                $this->travel(31)->seconds();
+                app(WebhookSender::class)->sendDue();
+            }
+
+            return Http::response('', 204);
+        });
+
+        app(WebhookSender::class)->sendDue();
+
+        $this->assertCount(3, $sends);
+        $this->assertSame(3, count(array_unique($sends)));
+        $this->assertSame(3, PartnerWebhookDelivery::query()->where('status', PartnerWebhookDelivery::SUCCEEDED)->where('attempts', 1)->count());
+    }
+
+    #[Test]
+    public function a_failing_partner_does_not_hold_up_the_others(): void
+    {
+        // Review of PR #48: after a failure an endpoint waits for the next round.
+        [, $slow] = $this->endpoint();
+        $this->dns['fine.partner.example'] = ['93.184.216.35'];
+        $other = app(PartnerApps::class)->create(['name' => 'Other', 'scopes' => ['orders:read'], 'restaurant_ids' => [$this->mine->public_id]], $this->admin);
+        app(PartnerApps::class)->addEndpoint($other, 'https://fine.partner.example/x', ['order.placed'], $this->admin);
+        foreach (range(1, 4) as $n) {
+            $this->placed(Order::factory()->create(['branch_id' => $this->myOrder->branch_id]));
+        }
+        app(WebhookFanout::class)->run();
+
+        Http::fake([
+            'hooks.partner.example/*' => Http::response('', 500),
+            'fine.partner.example/*' => Http::response('', 204),
+        ]);
+
+        $round = app(WebhookSender::class)->sendDue();
+
+        $this->assertSame(['sent' => 4, 'failed' => 1], $round);
+        $this->assertSame(1, $slow->fresh()->consecutive_failures);
+    }
+
+    #[Test]
+    public function webhooks_never_go_through_a_proxy(): void
+    {
+        // Review of PR #48: a proxy would resolve the name itself and undo the pinned address.
+        $this->endpoint();
+        $this->placed($this->myOrder);
+        app(WebhookFanout::class)->run();
+        $options = null;
+        Http::fake(function (HttpRequest $request, array $given) use (&$options) {
+            $options = $given;
+
+            return Http::response('', 204);
+        });
+
+        app(WebhookSender::class)->sendDue();
+
+        $this->assertSame('', $options['proxy'] ?? null);
+        $this->assertArrayHasKey(CURLOPT_RESOLVE, $options['curl'] ?? []);
+    }
+
+    #[Test]
     public function an_endpoint_gets_only_the_event_types_it_chose(): void
     {
         $this->endpoint(['order.status_changed']);
@@ -222,6 +361,14 @@ final class PartnerWebhooksTest extends TestCase
             'IPv6 link local' => ['fe80::1'],
             'IPv4 inside IPv6' => ['::ffff:127.0.0.1'],
             'multicast' => ['224.0.0.1'],
+            // Review of PR #48: IPv6 forms that carry an IPv4 address, and site-local.
+            'IPv4-compatible' => ['::7f00:1'],
+            'IPv4-translated' => ['::ffff:0:7f00:1'],
+            'NAT64 local use' => ['64:ff9b:1::7f00:1'],
+            'NAT64 well known' => ['64:ff9b::a00:1'],
+            'site local' => ['fec0::1'],
+            '6to4' => ['2002:7f00:1::1'],
+            'Teredo' => ['2001:0:7f00:1::1'],
         ];
     }
 

@@ -74,9 +74,21 @@ describe("partners (G-126)", () => {
     const result = await actions.issuePartnerKey(null, form({ app: "a-1", name: "Production" }));
 
     assert.equal(last()?.path, "/admin/partners/a-1/keys");
+    // A double click makes one key (review of PR #48).
+    assert.ok(last()?.headers["Idempotency-Key"] || last()?.headers["idempotency-key"]);
     assert.equal(result.ok, true);
     assert.match(result.message, /tlp_abc123def456_secretsecretsecretsecret/);
     assert.match(result.message, /will not be shown again/);
+  });
+
+  it("says a repeated click's key was shown the first time, rather than showing nothing", async () => {
+    apiAnswers(() => ({ status: 201, body: { data: { id: "k-2" } } }));
+
+    const result = await actions.issuePartnerKey(null, form({ app: "a-1", name: "Production" }));
+
+    assert.equal(result.ok, true);
+    assert.match(result.message, /first click/);
+    assert.doesNotMatch(result.message, /undefined/);
   });
 
   it("creates an app with its scopes and restaurants, and asks for a scope first", async () => {

@@ -1222,5 +1222,6 @@
   "partners.delivery.pending": "En attente",
   "partners.delivery.succeeded": "Livré",
   "partners.delivery.failed": "Échec, nouvel essai prévu",
-  "partners.delivery.dead": "Abandonné"
+  "partners.delivery.dead": "Abandonné",
+  "partners.alreadyShown": "Déjà fait : il a été affiché en réponse au premier clic. Si personne ne l’a copié, remplacez-le."
 }

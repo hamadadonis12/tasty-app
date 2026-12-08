@@ -59,7 +59,8 @@ final class WebhookFanout
                 foreach ($endpoints as $endpoint) {
                     $app = $endpoint->app;
 
-                    if (! $app instanceof PartnerApp || ! in_array($type, (array) $endpoint->event_types, true)) {
+                    if (! $app instanceof PartnerApp || ! in_array($type, (array) $endpoint->event_types, true)
+                        || ! PartnerScopes::allowsEvent((array) $app->scopes, $type)) {
                         continue;
                     }
 
@@ -78,7 +79,7 @@ final class WebhookFanout
                         'partner_webhook_endpoint_id' => $endpoint->id,
                         'event_id' => (string) $row->getAttribute('event_id'),
                         'event_type' => $type,
-                        'payload' => json_encode($row->payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                        'payload' => json_encode(PartnerScopes::partnerView($row->payload), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
                         'status' => PartnerWebhookDelivery::PENDING,
                         'attempts' => 0,
                         'next_attempt_at' => now(),

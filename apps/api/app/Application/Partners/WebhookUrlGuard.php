@@ -34,8 +34,13 @@ final class WebhookUrlGuard
         '172.16.0.0/12', '192.0.0.0/24', '192.0.2.0/24', '192.88.99.0/24', '192.168.0.0/16',
         '198.18.0.0/15', '198.51.100.0/24', '203.0.113.0/24', '224.0.0.0/4', '240.0.0.0/4',
         '255.255.255.255/32',
-        '::/128', '::1/128', '::ffff:0:0/96', '64:ff9b::/96', '100::/64', '2001::/32', '2001:db8::/32',
-        '2002::/16', 'fc00::/7', 'fe80::/10', 'ff00::/8',
+        // IPv6: unspecified and loopback; IPv4-compatible (::a.b.c.d),
+        // IPv4-mapped and IPv4-translated; NAT64 well-known and local-use
+        // (RFC 8215); discard; Teredo and 6to4, which carry an IPv4 address;
+        // documentation; unique-local, site-local, link-local; multicast.
+        '::/96', '::1/128', '::ffff:0:0/96', '::ffff:0:0:0/96', '64:ff9b::/96', '64:ff9b:1::/48',
+        '100::/64', '2001::/32', '2001:db8::/32', '2002::/16',
+        'fc00::/7', 'fec0::/10', 'fe80::/10', 'ff00::/8',
     ];
 
     public function __construct(private readonly HostResolver $resolver) {}

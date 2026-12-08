@@ -1222,5 +1222,6 @@
   "partners.delivery.pending": "Waiting",
   "partners.delivery.succeeded": "Delivered",
   "partners.delivery.failed": "Failed, will retry",
-  "partners.delivery.dead": "Gave up"
+  "partners.delivery.dead": "Gave up",
+  "partners.alreadyShown": "Already done: it was shown in the answer to the first click. If nobody copied it, replace it."
 }

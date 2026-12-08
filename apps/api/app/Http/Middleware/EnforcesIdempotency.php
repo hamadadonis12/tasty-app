@@ -10,6 +10,7 @@ use App\Models\IdempotencyKey;
 use Closure;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -111,9 +112,23 @@ final class EnforcesIdempotency
         // pin a transient error - a stale location, a lost race - to the key
         // forever, so a legitimate retry could never succeed.
         if ($response->getStatusCode() < 400) {
+            $body = json_decode($response->getContent(), true);
+
+            /*
+             * Secrets shown once (a partner API key, a webhook signing
+             * secret, tracker G-126) are never kept for a replay: the
+             * controller names them, and a replayed answer comes without
+             * them rather than storing them in clear.
+             */
+            foreach ((array) $request->attributes->get('idempotency_redact', []) as $path) {
+                if (is_array($body)) {
+                    Arr::forget($body, (string) $path);
+                }
+            }
+
             $record->forceFill([
                 'response_status' => $response->getStatusCode(),
-                'response_body' => json_decode($response->getContent(), true),
+                'response_body' => $body,
                 'completed_at' => now(),
             ])->save();
         } else {
