@@ -29,3 +29,17 @@ auditConfig:
     - GHSA-rgjp-p5j7-w36x
     - GHSA-wpwg-r92p-fjjh
     - GHSA-xm6h-2993-3ch9
+    - GHSA-p96f-8xj2-g85p
+    - GHSA-9239-v992-p74f
+    - GHSA-5qxq-cgm8-6j7r
+    - GHSA-343g-5v7x-x325
+    # minimatch 10 inside eslint-plugin-import (lint only, never shipped or run
+    # on user input); its fix is minimatch 11, a major the plugin does not take.
+    - GHSA-g3hv-75wg-m249
+    - GHSA-c859-jr93-m5j4
+# Security advisories in packages we pull in indirectly (zod through the
+# React hooks lint plugin, minimatch 11 through eslint). Patch releases in
+# the same major, so nothing that uses them changes.
+overrides:
+  "zod@>=4.0.0 <4.6.6": "4.6.7"
+  "minimatch@>=11.0.0 <11.0.10": "11.0.10"
