@@ -97,26 +97,8 @@ parameters:
 			path: app/Application/Customers/OrderPlacement.php
 
 		-
-			message: '#^Cannot call method copy\(\) on string\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: app/Application/Customers/OtpService.php
-
-		-
 			message: '#^Cannot call method isPast\(\) on string\.$#'
 			identifier: method.nonObject
-			count: 1
-			path: app/Application/Customers/OtpService.php
-
-		-
-			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
-			identifier: method.nonObject
-			count: 2
-			path: app/Application/Customers/OtpService.php
-
-		-
-			message: '#^Method App\\Application\\Customers\\OtpService\:\:issue\(\) should return array\{sent\: bool, simulated\: bool, expires_at\: string, resend_after\: string, code\: string\|null\} but returns array\{sent\: null, queued\: true, simulated\: false, provider\: string, expires_at\: mixed, resend_after\: string, code\: string\|null\}\.$#'
-			identifier: return.type
 			count: 1
 			path: app/Application/Customers/OtpService.php
 

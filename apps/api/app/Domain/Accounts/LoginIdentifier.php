@@ -31,7 +31,9 @@ final class LoginIdentifier
             return $trimmed;
         }
 
-        return PhoneNumber::tryParse($trimmed)?->e164 ?? $trimmed;
+        $phone = PhoneNumber::tryParse($trimmed);
+
+        return $phone !== null ? $phone->e164 : $trimmed;
     }
 
     /** The phone number the identifier names, or null for an email or junk. */

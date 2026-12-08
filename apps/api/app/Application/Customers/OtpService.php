@@ -14,6 +14,7 @@ use App\Jobs\SendOtpSms;
 use App\Models\OtpCode;
 use App\Support\Security\KnownAddresses;
 use App\Support\Security\ProgressiveDelay;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -41,7 +42,7 @@ final class OtpService
     /**
      * Issue a code and send it.
      *
-     * @return array{sent: bool, simulated: bool, expires_at: string, resend_after: string, code: ?string}
+     * @return array{sent: ?bool, queued: bool, simulated: bool, provider: string, expires_at: string, resend_after: string, code: ?string}
      */
     public function issue(
         PhoneNumber $phone,
@@ -145,9 +146,7 @@ final class OtpService
                 'queued' => $this->sms->isConfigured(),
                 'simulated' => false,
                 'provider' => $this->sms->name(),
-                'expires_at' => $record->expires_at->toIso8601String(),
-                'resend_after' => $record->created_at
-                    ->addSeconds((int) config('otp.resend_cooldown_seconds'))->toIso8601String(),
+                ...$this->timing($record),
                 'code' => null,
             ];
         }
@@ -184,9 +183,7 @@ final class OtpService
                 'queued' => true,
                 'simulated' => false,
                 'provider' => $this->sms->name(),
-                'expires_at' => $record->expires_at->toIso8601String(),
-                'resend_after' => $record->created_at
-                    ->addSeconds((int) config('otp.resend_cooldown_seconds'))->toIso8601String(),
+                ...$this->timing($record),
                 'code' => $this->exposeCode() ? $code : null,
             ];
         }
@@ -208,9 +205,7 @@ final class OtpService
             'queued' => false,
             'simulated' => $result['simulated'],
             'provider' => $result['provider'],
-            'expires_at' => $record->expires_at->toIso8601String(),
-            'resend_after' => $record->created_at
-                ->addSeconds((int) config('otp.resend_cooldown_seconds'))->toIso8601String(),
+            ...$this->timing($record),
             // Only where explicitly allowed, and never in production - see
             // exposeCode().
             'code' => $this->exposeCode() ? $code : null,
@@ -316,6 +311,16 @@ final class OtpService
         }
 
         throw DomainException::of($outcome['code'], $outcome['details'], __('That code is not correct.'));
+    }
+
+    /** @return array{expires_at: string, resend_after: string} */
+    private function timing(OtpCode $record): array
+    {
+        return [
+            'expires_at' => Carbon::parse($record->getAttribute('expires_at'))->toIso8601String(),
+            'resend_after' => Carbon::parse($record->getAttribute('created_at'))
+                ->addSeconds((int) config('otp.resend_cooldown_seconds'))->toIso8601String(),
+        ];
     }
 
     /**

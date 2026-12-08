@@ -327,7 +327,10 @@ final class CustomerAuthService
         $user->tokens()->where('name', $deviceName)->delete();
 
         $plain = $user->createToken($deviceName)->plainTextToken;
-        self::keepNewestTokens($user);
+
+        if ($user instanceof User) {
+            self::keepNewestTokens($user);
+        }
 
         return $plain;
     }
