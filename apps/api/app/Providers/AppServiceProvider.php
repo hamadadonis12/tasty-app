@@ -541,6 +541,18 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(20)->by('ip:'.$request->ip()),
         ]);
 
+        /*
+         * Checking the account's password from inside a session (turning
+         * two-factor on or off). Without its own limit, a stolen token could
+         * test about 170,000 passwords a day against its own account under
+         * the general limit (review L2). Five a minute and twenty an hour
+         * are plenty for someone mistyping.
+         */
+        RateLimiter::for('password-check', fn (Request $request) => [
+            Limit::perMinute(5)->by('password-check:'.($request->user()?->id ?: $request->ip())),
+            Limit::perHour(20)->by('password-check-hour:'.($request->user()?->id ?: $request->ip())),
+        ]);
+
         // Uploads and irreversible account actions, per signed-in person.
         RateLimiter::for('account-actions', fn (Request $request) => Limit::perMinute(10)
             ->by('user:'.($request->user()?->id ?: $request->ip())));

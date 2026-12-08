@@ -183,11 +183,13 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
     Route::post('auth/logout', [LoginController::class, 'destroy'])->name('auth.logout');
     Route::get('auth/me', [LoginController::class, 'me'])->name('auth.me');
 
-    Route::post('auth/two-factor', [TwoFactorController::class, 'store'])->name('auth.two-factor.store');
+    // Each checks the account's password, so each has a tight limit (review L2).
+    Route::post('auth/two-factor', [TwoFactorController::class, 'store'])
+        ->middleware('throttle:password-check')->name('auth.two-factor.store');
     Route::post('auth/two-factor/confirm', [TwoFactorController::class, 'confirm'])
         ->middleware('throttle:account-actions')->name('auth.two-factor.confirm');
     Route::delete('auth/two-factor', [TwoFactorController::class, 'destroy'])
-        ->middleware('throttle:account-actions')->name('auth.two-factor.destroy');
+        ->middleware(['throttle:account-actions', 'throttle:password-check'])->name('auth.two-factor.destroy');
 
     /*
      * The realtime polling fallback.
