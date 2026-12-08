@@ -37,11 +37,17 @@ test('the access token is reused until it nears expiry', async () => {
   assert.equal(calls.filter((c) => c.url.includes('oauth2')).length, 1);
 });
 
-test('a dead or foreign token is reported unregistered', async () => {
+test('review F9: a token of another Firebase project is a configuration failure, not a dead token', async () => {
+  const { fetch } = fakeFetch([signedIn, () => json(403, { error: { details: [{ '@type': 'type.googleapis.com/google.firebase.fcm.v1.FcmError', errorCode: 'SENDER_ID_MISMATCH' }] } })]);
+  const outcome = await new FcmSender(serviceAccount(), fetch).send(message());
+  assert.equal(outcome.status, 'failed');
+  assert.match('error' in outcome ? outcome.error : '', /sender_id_mismatch/);
+});
+
+test('a dead token is reported unregistered', async () => {
   for (const answer of [
     () => json(404, { error: { status: 'NOT_FOUND' } }),
     () => json(400, { error: { details: [{ '@type': 'type.googleapis.com/google.firebase.fcm.v1.FcmError', errorCode: 'UNREGISTERED' }] } }),
-    () => json(403, { error: { details: [{ '@type': 'type.googleapis.com/google.firebase.fcm.v1.FcmError', errorCode: 'SENDER_ID_MISMATCH' }] } }),
     () => json(400, { error: { status: 'INVALID_ARGUMENT', message: 'The registration token is not a valid FCM registration token' } }),
   ]) {
     const { fetch } = fakeFetch([signedIn, answer]);

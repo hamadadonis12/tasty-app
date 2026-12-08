@@ -69,8 +69,16 @@ export class FcmSender implements Sender {
     const fcmCode = json.error?.details?.find((d) => d['@type']?.endsWith('FcmError'))?.errorCode ?? '';
     const error = `HTTP ${res.status} ${fcmCode || json.error?.status || ''} ${json.error?.message ?? ''}`.trim();
 
-    // The token is gone, or belongs to another Firebase project.
-    if (res.status === 404 || fcmCode === 'UNREGISTERED' || fcmCode === 'SENDER_ID_MISMATCH') {
+    // The token does not belong to the Firebase project this service signs
+    // in to. With a correct setup that does not happen; it is what every
+    // send says when FCM_CREDENTIALS points at the wrong project. Reporting
+    // it as "unregistered" made the API forget every phone's token (review
+    // F9), so it is a failure to fix in the configuration, not a dead token.
+    if (fcmCode === 'SENDER_ID_MISMATCH') {
+      return { status: 'failed', error: `sender_id_mismatch: check FCM_CREDENTIALS (${error})` };
+    }
+    // The token is gone.
+    if (res.status === 404 || fcmCode === 'UNREGISTERED') {
       return { status: 'unregistered', error };
     }
     // A token that is not a token at all will never work either.
