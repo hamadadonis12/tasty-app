@@ -8532,6 +8532,11 @@ export interface operations {
                             id: string;
                             name: string;
                             phone: string | null;
+                            /**
+                             * @description The email given when applying. Never verified: contact details,
+                             *     not a sign-in (review L6).
+                             */
+                            contact_email: string | null;
                             managed_by: string;
                             /** @enum {string} */
                             kyc_status: "pending" | "approved" | "rejected" | "suspended";
@@ -8601,6 +8606,11 @@ export interface operations {
                             id: string;
                             name: string;
                             phone: string | null;
+                            /**
+                             * @description The email given when applying. Never verified: contact details,
+                             *     not a sign-in (review L6).
+                             */
+                            contact_email: string | null;
                             managed_by: string;
                             /** @enum {string} */
                             kyc_status: "pending" | "approved" | "rejected" | "suspended";
@@ -8821,6 +8831,11 @@ export interface operations {
                             id: string;
                             name: string;
                             phone: string | null;
+                            /**
+                             * @description The email given when applying. Never verified: contact details,
+                             *     not a sign-in (review L6).
+                             */
+                            contact_email: string | null;
                             managed_by: string;
                             /** @enum {string} */
                             kyc_status: "pending" | "approved" | "rejected" | "suspended";
@@ -8890,6 +8905,11 @@ export interface operations {
                             id: string;
                             name: string;
                             phone: string | null;
+                            /**
+                             * @description The email given when applying. Never verified: contact details,
+                             *     not a sign-in (review L6).
+                             */
+                            contact_email: string | null;
                             managed_by: string;
                             /** @enum {string} */
                             kyc_status: "pending" | "approved" | "rejected" | "suspended";

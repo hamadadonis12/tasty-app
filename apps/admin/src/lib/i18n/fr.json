@@ -922,5 +922,6 @@
   "security.graceReminder": "Activez la connexion en deux étapes avant le {date}. Ensuite, la console ne s’ouvrira que pour l’activer.",
   "security.turnOnNow": "L’activer maintenant",
   "ops.internalNote": "Interne",
-  "ops.noteVisibleToRestaurant": "Le restaurant peut lire cette note"
+  "ops.noteVisibleToRestaurant": "Le restaurant peut lire cette note",
+  "drivers.contact_email_unverified": "non vérifié"
 }

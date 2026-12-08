@@ -10755,6 +10755,13 @@
                                                                         "null"
                                                                     ]
                                                                 },
+                                                                "contact_email": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "The email given when applying. Never verified: contact details,\nnot a sign-in (review L6)."
+                                                                },
                                                                 "managed_by": {
                                                                     "type": "string"
                                                                 },
@@ -11026,6 +11033,7 @@
                                                                 "id",
                                                                 "name",
                                                                 "phone",
+                                                                "contact_email",
                                                                 "managed_by",
                                                                 "kyc_status",
                                                                 "kyc_reason",
@@ -11056,6 +11064,13 @@
                                                                         "string",
                                                                         "null"
                                                                     ]
+                                                                },
+                                                                "contact_email": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "The email given when applying. Never verified: contact details,\nnot a sign-in (review L6)."
                                                                 },
                                                                 "managed_by": {
                                                                     "type": "string"
@@ -11185,6 +11200,7 @@
                                                                 "id",
                                                                 "name",
                                                                 "phone",
+                                                                "contact_email",
                                                                 "managed_by",
                                                                 "kyc_status",
                                                                 "kyc_reason",
@@ -11566,6 +11582,13 @@
                                                                         "null"
                                                                     ]
                                                                 },
+                                                                "contact_email": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "The email given when applying. Never verified: contact details,\nnot a sign-in (review L6)."
+                                                                },
                                                                 "managed_by": {
                                                                     "type": "string"
                                                                 },
@@ -11837,6 +11860,7 @@
                                                                 "id",
                                                                 "name",
                                                                 "phone",
+                                                                "contact_email",
                                                                 "managed_by",
                                                                 "kyc_status",
                                                                 "kyc_reason",
@@ -11867,6 +11891,13 @@
                                                                         "string",
                                                                         "null"
                                                                     ]
+                                                                },
+                                                                "contact_email": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "The email given when applying. Never verified: contact details,\nnot a sign-in (review L6)."
                                                                 },
                                                                 "managed_by": {
                                                                     "type": "string"
@@ -11996,6 +12027,7 @@
                                                                 "id",
                                                                 "name",
                                                                 "phone",
+                                                                "contact_email",
                                                                 "managed_by",
                                                                 "kyc_status",
                                                                 "kyc_reason",

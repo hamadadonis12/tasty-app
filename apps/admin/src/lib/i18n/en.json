@@ -922,5 +922,6 @@
   "security.graceReminder": "Turn on two-factor sign-in before {date}. After that, the console opens only to set it up.",
   "security.turnOnNow": "Turn it on now",
   "ops.internalNote": "Internal",
-  "ops.noteVisibleToRestaurant": "The restaurant may read this note"
+  "ops.noteVisibleToRestaurant": "The restaurant may read this note",
+  "drivers.contact_email_unverified": "unverified"
 }

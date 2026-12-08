@@ -9,9 +9,11 @@ use App\Domain\Drivers\KycStatus;
 use App\Models\AuditLog;
 use App\Models\Driver;
 use App\Models\DriverDocument;
+use App\Models\Restaurant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -172,6 +174,29 @@ final class DriverSignupTest extends TestCase
             'phone' => '+243850000042', 'code' => $started->json('data.code'), 'device_name' => 'driver-app',
             'application_id' => $started->json('data.application_id'),
         ])->assertStatus(422)->assertJsonPath('error.details.hint', 'use_login');
+    }
+
+    #[Test]
+    public function an_unverified_driver_email_does_not_block_inviting_its_real_holder(): void
+    {
+        // Review L6: the email typed when applying became the sign-in
+        // address, so anyone could claim an owner's address first.
+        Mail::fake();
+        $begun = $this->apply(['email' => 'CFO@Some-Restaurant.test'])->assertStatus(202);
+        $this->postJson('/api/v1/driver/signup/verify', [
+            'phone' => '+243850000042', 'code' => $begun->json('data.code'), 'device_name' => 'driver-app',
+            'application_id' => $begun->json('data.application_id'),
+        ])->assertCreated();
+
+        $driver = Driver::sole();
+        $this->assertSame('cfo@some-restaurant.test', $driver->contact_email);
+        $this->assertStringEndsWith('@drivers.tastylife.invalid', $driver->user->email);
+
+        $this->actingAs(User::factory()->admin()->create())->postJson('/api/v1/admin/owners', [
+            'name' => 'The real CFO',
+            'email' => 'cfo@some-restaurant.test',
+            'restaurant_id' => Restaurant::factory()->create()->public_id,
+        ])->assertCreated();
     }
 
     #[Test]

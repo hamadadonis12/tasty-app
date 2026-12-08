@@ -41,6 +41,12 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
           </Link>
           <h1 className="text-xl font-semibold">{driver.name}</h1>
           <p className="text-sm text-black/60">{driver.phone ?? t("src_drivers_driver_page.no_phone_on_file")}</p>
+          {driver.contact_email && (
+            // Given when applying and never verified (review L6): contact details, not a sign-in.
+            <p className="text-sm text-black/60">
+              {driver.contact_email} ({t("drivers.contact_email_unverified")})
+            </p>
+          )}
         </div>
         <Pill tone={driver.kyc_status === "approved" ? "good" : "warn"}>{codeLabel(t, "kyc", driver.kyc_status)}</Pill>
       </div>

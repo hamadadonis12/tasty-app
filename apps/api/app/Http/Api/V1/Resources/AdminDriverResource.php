@@ -27,6 +27,13 @@ final class AdminDriverResource
             'id' => $driver->public_id,
             'name' => $driver->user->name,
             'phone' => $driver->user->phone,
+            /**
+             * The email given when applying. Never verified: contact details,
+             * not a sign-in (review L6).
+             *
+             * @var string|null
+             */
+            'contact_email' => $driver->getAttribute('contact_email'),
             'managed_by' => $driver->managed_by,
             'kyc_status' => $driver->kyc_status->value,
             'kyc_reason' => $driver->kyc_reason,
