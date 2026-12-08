@@ -31,6 +31,8 @@ use App\Models\OutboxMessage;
 use App\Models\RealtimeEvent;
 use App\Models\Restaurant;
 use App\Models\User;
+use Illuminate\Database\Connection;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -281,7 +283,7 @@ final class OutboxTest extends TestCase
     private function lockAndWriteSequence(\Closure $work): array
     {
         $seen = [];
-        DB::listen(function (\Illuminate\Database\Events\QueryExecuted $q) use (&$seen): void {
+        DB::listen(function (QueryExecuted $q) use (&$seen): void {
             $sql = strtolower($q->sql);
             if (preg_match('/^select .* from "(deliveries|orders|payments)".* for update/s', $sql, $m)
                 || preg_match('/^insert into "(outbox_messages)"/', $sql, $m)) {
@@ -335,7 +337,7 @@ final class OutboxTest extends TestCase
     }
 
     /** A second database session, standing in for a standby relay. */
-    private function standby(): \Illuminate\Database\Connection
+    private function standby(): Connection
     {
         config(['database.connections.outbox_standby' => config('database.connections.'.config('database.default'))]);
 
