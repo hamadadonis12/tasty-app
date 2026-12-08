@@ -5,9 +5,11 @@ import { LanguageSwitcher } from "@/components/language-switcher";
 import { IdleSignOut } from "@/components/idle-sign-out";
 import { LiveRefresh } from "@/components/live-refresh";
 import { SignOutButton } from "@/components/sign-out-button";
+import { sessionToken } from "@/lib/api";
 import { shortDate } from "@/lib/format";
 import { currentUser, requireSession } from "@/lib/session";
 import { getLocale, getT } from "@/lib/i18n/server";
+import { signoutUrl } from "@/lib/signout-proof";
 
 /** Each page and the permission it needs (audit AP-06). */
 const NAV = [
@@ -51,7 +53,7 @@ export default async function ConsoleLayout({ children }: { children: React.Reac
   // Any account type could sign in and see the console's shell (audit
   // NF-142). The API refuses every admin call anyway; this ends the session.
   if (user !== null && user.role !== "tastylife_admin") {
-    redirect("/signout?reason=denied");
+    redirect(signoutUrl("denied", await sessionToken()));
   }
 
   // Closed until two-factor is on, when the server requires it. The API

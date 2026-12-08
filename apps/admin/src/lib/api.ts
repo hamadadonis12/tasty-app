@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { ApiError, type ApiErrorCode } from "./errors";
 import { getLocale } from "./i18n/server";
+import { signoutUrl } from "./signout-proof";
 
 /**
  * The one place this portal talks to TastyLife.
@@ -116,7 +117,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     return (payload.data ?? null) as T;
   }
 
-  endedSession(response.status, options.token);
+  endedSession(response.status, options.token, token);
 
   const error = (payload.error ?? {}) as Record<string, unknown>;
 
@@ -154,7 +155,7 @@ export async function apiPage<T>(
   const payload = ((await response.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
 
   if (!response.ok) {
-    endedSession(response.status, options.token);
+    endedSession(response.status, options.token, token);
     const error = (payload.error ?? {}) as Record<string, unknown>;
     throw new ApiError(
       (error.code as ApiErrorCode) ?? "UNKNOWN",
@@ -181,8 +182,8 @@ export async function apiPage<T>(
  * (audit AP-05). Only for calls made with the session's own token - a sign-in
  * attempt that fails is answered on the form.
  */
-function endedSession(status: number, explicitToken: string | undefined): void {
+function endedSession(status: number, explicitToken: string | undefined, sessionToken: string | undefined): void {
   if (status === 401 && explicitToken === undefined) {
-    redirect("/signout?reason=expired");
+    redirect(signoutUrl("expired", sessionToken));
   }
 }
