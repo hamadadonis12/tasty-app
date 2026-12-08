@@ -212,6 +212,7 @@ final class OutboxTest extends TestCase
             'customer_id' => Customer::factory()->create(['user_id' => $user->id])->id,
             'branch_id' => Branch::factory()->create()->id,
             'status' => OrderStatus::Placed,
+            'payment_method' => 'orange_money',
         ]);
         app(PaymentService::class)->start($order, $order->customer, PaymentMethod::OrangeMoney, '0890001234');
 

@@ -133,12 +133,16 @@ final class HandoverService
 
             /*
              * An unpaid order was paid in cash at the door (audit G-109):
-             * recorded against the driver who collected it, once.
+             * recorded against the driver who collected it, once. Decided
+             * from the way to pay and a succeeded payment, never a pending
+             * one, so a cash order is never closed with nothing recorded
+             * (review F2).
              */
             $order = Order::query()->whereKey($completed->order_id)->lockForUpdate()->first();
-            if ($order !== null && $order->getAttribute('cash_collected_at') === null && $order->paymentState() === 'cash_on_delivery') {
+            $cash = $order?->cashToCollect() ?? 0;
+            if ($order !== null && $order->getAttribute('cash_collected_at') === null && $cash > 0) {
                 $order->forceFill([
-                    'cash_collected_centimes' => $order->total_centimes,
+                    'cash_collected_centimes' => $cash,
                     'cash_collected_at' => now(),
                     'cash_collected_by_driver_id' => $driver->id,
                 ])->save();

@@ -219,6 +219,31 @@ class Order extends Model
     }
 
     /**
+     * The cash the driver (or the counter, for a pickup) must take for this
+     * order, in its currency (audit G-109, review F2).
+     *
+     * Decided from the way to pay chosen at checkout and a payment that
+     * actually succeeded, never from one still pending: a cash order whose
+     * online attempt is waiting, or failed, still has its whole total to
+     * collect. Older orders that were paid online before the way to pay was
+     * recorded have a succeeded payment and nothing to collect.
+     */
+    public function cashToCollect(): int
+    {
+        if ($this->paymentMethod()->isPrepaid()) {
+            return 0;
+        }
+
+        $paidOnline = Payment::query()
+            ->where('order_id', $this->id)
+            ->where('status', PaymentStatus::Succeeded)
+            ->whereNull('refund_required_at')
+            ->exists();
+
+        return $paidOnline ? 0 : (int) $this->getAttribute('total_centimes');
+    }
+
+    /**
      * Where this order goes: the copy taken when it was placed.
      *
      * Dispatch and the driver used to read the customer's live saved address,

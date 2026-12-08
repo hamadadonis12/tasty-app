@@ -54,20 +54,25 @@ final class PaymentService
      *
      * $method may be left out: an order paid by mobile money is charged on
      * the network chosen at checkout (tracker CA-14), and a different one is
-     * refused rather than quietly used.
+     * refused rather than quietly used. A cash order is refused (review F2).
      */
     public function start(Order $order, Customer $customer, ?PaymentMethod $method, string $payerPhone): Payment
     {
         $payer = PhoneNumber::parse($payerPhone);
         $chosen = $order->paymentMethod()->mobileMoney();
 
-        if ($method === null && $chosen === null) {
-            throw DomainException::of(ErrorCode::ValidationFailed, [
-                'method' => [__('Choose a mobile-money network.')],
-            ]);
+        /*
+         * Only an order placed to be paid by mobile money is paid here
+         * (review F2). A cash order used to accept any network at any time,
+         * even at the door: while that payment was pending the driver was
+         * told there was nothing to collect, and the handover recorded no
+         * cash, so a declined PIN left a delivered order nobody paid for.
+         */
+        if ($chosen === null) {
+            throw DomainException::of(ErrorCode::PaymentNotPossible, ['hint' => 'cash_order'], __('This order is paid in cash on delivery.'));
         }
 
-        if ($method !== null && $chosen !== null && $method !== $chosen) {
+        if ($method !== null && $method !== $chosen) {
             throw DomainException::of(ErrorCode::ValidationFailed, [
                 'method' => [__('This order is paid with :method, as chosen at checkout.', ['method' => $order->paymentMethod()->label()])],
             ]);
@@ -77,6 +82,11 @@ final class PaymentService
 
         [$payment, $created] = DB::transaction(function () use ($order, $customer, $method, $payer): array {
             $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            // Checked again on the locked row, should the way to pay ever change.
+            if (! $order->paymentMethod()->isPrepaid()) {
+                throw DomainException::of(ErrorCode::PaymentNotPossible, ['hint' => 'cash_order'], __('This order is paid in cash on delivery.'));
+            }
 
             // Nothing to pay for once the order is over (audit NF-023).
             if (in_array($order->status, [OrderStatus::Cancelled, OrderStatus::Delivered], true)) {

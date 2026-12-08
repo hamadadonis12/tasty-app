@@ -8,7 +8,11 @@ use App\Application\Deliveries\DeliveryStateMachine;
 use App\Application\Dispatch\DispatchService;
 use App\Application\Dispatch\OfferAcceptance;
 use App\Application\Handover\HandoverService;
+use App\Application\Payments\PaymentService;
 use App\Domain\Deliveries\DeliveryStage;
+use App\Domain\Payments\PaymentMethod;
+use App\Domain\Payments\PaymentStatus;
+use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Http\Api\V1\Resources\DriverDeliveryResource;
 use App\Models\AuditLog;
@@ -19,6 +23,7 @@ use App\Models\DriverEarning;
 use App\Models\HandoverAttempt;
 use App\Models\HandoverCode;
 use App\Models\Order;
+use App\Models\Payment;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
@@ -131,6 +136,67 @@ final class HandoverVerificationTest extends TestCase
         $data = DriverDeliveryResource::make($this->delivery->fresh());
 
         $this->assertSame((int) $this->delivery->order->total_centimes, $data['order']['cash_to_collect_centimes']);
+    }
+
+    /** A mobile-money attempt on this cash order, as older app versions could start. */
+    private function onlineAttempt(PaymentStatus $status): void
+    {
+        $order = $this->delivery->order;
+        Payment::create([
+            'order_id' => $order->id, 'customer_id' => $order->customer_id, 'provider' => 'simulated',
+            'method' => 'mpesa', 'payer_last4' => '1234', 'amount_centimes' => $order->total_centimes,
+            'currency' => 'CDF', 'status' => $status,
+        ]);
+    }
+
+    #[Test]
+    public function review_f2_a_pending_online_attempt_still_leaves_the_cash_to_collect(): void
+    {
+        $this->onlineAttempt(PaymentStatus::Processing);
+
+        $data = DriverDeliveryResource::make($this->delivery->fresh());
+
+        $this->assertSame((int) $this->delivery->order->total_centimes, $data['order']['cash_to_collect_centimes']);
+    }
+
+    #[Test]
+    public function review_f2_handover_records_the_cash_when_the_online_payment_did_not_succeed(): void
+    {
+        $this->onlineAttempt(PaymentStatus::Processing);
+
+        $this->handover->verify($this->delivery, $this->driver, $this->code);
+
+        $order = $this->delivery->order->fresh();
+        $this->assertSame((int) $order->total_centimes, $order->cash_collected_centimes);
+        $this->assertSame($this->driver->id, $order->cash_collected_by_driver_id);
+    }
+
+    #[Test]
+    public function review_f2_a_cash_order_cannot_be_switched_to_an_online_payment(): void
+    {
+        $order = $this->delivery->order;
+
+        try {
+            app(PaymentService::class)->start($order, $order->customer, PaymentMethod::Mpesa, '0890001234');
+            $this->fail('A cash order must not start an online payment.');
+        } catch (DomainException $e) {
+            $this->assertSame(ErrorCode::PaymentNotPossible, $e->errorCode);
+            $this->assertSame('cash_order', $e->details['hint']);
+        }
+
+        $this->assertSame(0, Payment::count());
+    }
+
+    #[Test]
+    public function review_f2_a_succeeded_online_payment_leaves_nothing_to_collect(): void
+    {
+        // An older order paid online before the way to pay was recorded.
+        $this->onlineAttempt(PaymentStatus::Succeeded);
+
+        $this->assertSame(0, DriverDeliveryResource::make($this->delivery->fresh())['order']['cash_to_collect_centimes']);
+
+        $this->handover->verify($this->delivery, $this->driver, $this->code);
+        $this->assertNull($this->delivery->order->fresh()->cash_collected_centimes);
     }
 
     #[Test]

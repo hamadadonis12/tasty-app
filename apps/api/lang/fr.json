@@ -451,5 +451,7 @@
     "Delivery failed: the address was not safe to reach": "Livraison échouée : l'adresse n'était pas sûre d'accès",
     "Delivery failed": "Livraison échouée",
     "Delivery failed; the food went back to the restaurant": "Livraison échouée ; la nourriture est retournée au restaurant",
-    "Delivery failed; the food was thrown away": "Livraison échouée ; la nourriture a été jetée"
+    "Delivery failed; the food was thrown away": "Livraison échouée ; la nourriture a été jetée",
+    "This order is paid in cash on delivery.": "Cette commande se paie en espèces à la livraison.",
+    "This order changed in the meantime. Refresh and try again.": "Cette commande a changé entre-temps. Actualisez et réessayez."
 }

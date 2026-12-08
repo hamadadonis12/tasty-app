@@ -93,11 +93,10 @@ final class DriverDeliveryResource
                 /*
                  * What to collect at the door (audit G-109). Zero when the
                  * customer already paid by mobile money; the driver used to
-                 * be told nothing either way.
+                 * be told nothing either way. From the way to pay and a
+                 * payment that succeeded, never a pending one (review F2).
                  */
-                'cash_to_collect_centimes' => self::placedOrder($order)->paymentState() === 'cash_on_delivery'
-                    ? (int) $order->getAttribute('total_centimes')
-                    : 0,
+                'cash_to_collect_centimes' => self::placedOrder($order)->cashToCollect(),
                 'currency' => $order->getAttribute('currency') ?? 'CDF',
                 'items' => $order->items->map(fn ($item): array => [
                     'name' => $item->name,

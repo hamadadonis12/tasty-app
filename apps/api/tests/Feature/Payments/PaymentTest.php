@@ -49,6 +49,8 @@ final class PaymentTest extends TestCase
             'branch_id' => Branch::factory()->create()->id,
             'status' => OrderStatus::Placed,
             'total_centimes' => 1_250_000,
+            // Paid by mobile money: a cash order is never paid here (review F2).
+            'payment_method' => 'orange_money',
         ]);
     }
 
