@@ -45,6 +45,7 @@ use App\Http\Api\V1\Owner\ReportController as OwnerReportController;
 use App\Http\Api\V1\Owner\RestaurantController as OwnerRestaurantController;
 use App\Http\Api\V1\Owner\StaffController as OwnerStaffController;
 use App\Http\Api\V1\Payments\PaymentWebhookController;
+use App\Http\Api\V1\Public\DeliveryProofPhotoController;
 use App\Http\Api\V1\Public\RestaurantApplicationController;
 use App\Http\Api\V1\Realtime\EventController;
 use App\Http\Api\V1\System\AppVersionController;
@@ -98,6 +99,15 @@ Route::post('auth/password/forgot', [PasswordController::class, 'forgot'])
 Route::post('auth/password/reset', [PasswordController::class, 'reset'])
     ->middleware('throttle:password')->name('auth.password.reset');
 
+/*
+ * A proof-of-delivery photo (feature #41), by a short-lived signed link only.
+ * The link is the permission: it is handed out by an authenticated endpoint
+ * (the admin console, or the customer's own order left at the door) and
+ * stops working after config('handover.proof_photo.link_minutes').
+ */
+Route::get('files/delivery-proofs/{delivery}', DeliveryProofPhotoController::class)
+    ->whereUuid('delivery')->middleware(['signed', 'throttle:discovery'])->name('files.delivery-proof');
+
 // A restaurant asking to join (audit G-120). Creates only an application.
 Route::post('restaurant-applications', [RestaurantApplicationController::class, 'store'])
     ->middleware('throttle:password')->name('restaurant-applications.store');
@@ -147,6 +157,10 @@ Route::prefix('customer')->name('customer.')->group(function (): void {
         // `optional-customer` the guard is never resolved on a public route,
         // so a perfectly good token looked like no token at all.
         ->middleware(['throttle:cart', 'optional-customer'])->name('cart.validate');
+
+    // Times to order for later at a branch (G-124). Open to guests, like the cart.
+    Route::get('branches/{branch}/slots', [CustomerOrderController::class, 'slots'])
+        ->whereUuid('branch')->middleware(['throttle:cart', 'optional-customer'])->name('branches.slots');
 });
 
 /*
@@ -266,6 +280,12 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         // sent again after a lost answer alerts operations once (DA-17).
         Route::post('delivery/{delivery}/help', [DriverDeliveryController::class, 'help'])
             ->whereUuid('delivery')->middleware(['throttle:account-actions', 'idempotency'])->name('delivery.help');
+        // Proof of delivery (feature #41): a photo of the hand-over, and
+        // leaving the order at the door when the customer asked for that.
+        Route::post('delivery/{delivery}/proof-photo', [DriverDeliveryController::class, 'proofPhoto'])
+            ->whereUuid('delivery')->middleware('throttle:account-actions')->name('delivery.proof-photo');
+        Route::post('delivery/{delivery}/left-at-door', [DriverDeliveryController::class, 'leftAtDoor'])
+            ->whereUuid('delivery')->middleware(['throttle:handover', 'idempotency'])->name('delivery.left-at-door');
         // The handover failed: report it with a photo (audit G-131).
         Route::post('delivery/{delivery}/failed', [DriverDeliveryController::class, 'failed'])
             ->whereUuid('delivery')->middleware('throttle:account-actions')->name('delivery.failed');
@@ -366,6 +386,10 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::post('orders/{order}/payments', [CustomerPaymentController::class, 'store'])
             ->whereUuid('order')->middleware(['feature:mobile-money-payments', 'idempotency:required'])
             ->name('orders.payments.store');
+        // A tip for the driver after delivery, paid by mobile money (#54).
+        Route::post('orders/{order}/tip', [CustomerPaymentController::class, 'tip'])
+            ->whereUuid('order')->middleware(['feature:mobile-money-payments', 'idempotency:required'])
+            ->name('orders.tip.store');
         Route::get('payments/{payment}', [CustomerPaymentController::class, 'show'])
             ->whereUuid('payment')->name('payments.show');
 

@@ -15,6 +15,7 @@ use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Http\Api\V1\Concerns\RequiresPermission;
+use App\Http\Api\V1\Resources\DeliveryProofPresenter;
 use App\Http\Api\V1\Resources\OrderMoney;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
@@ -190,6 +191,8 @@ final class OrderController extends Controller
                 'stage' => $stage->value,
                 'stage_label' => $stage->label(),
                 'driver' => $driver instanceof Model ? $driver->getRelationValue('user')?->getAttribute('name') : null,
+                // The hand-over photo, by a short-lived link (feature #41).
+                'proof' => DeliveryProofPresenter::make($d),
             ];
         }
 
@@ -227,6 +230,13 @@ final class OrderController extends Controller
                 ->values()->all(),
             'delivered_at' => self::iso($model->getAttribute('delivered_at')),
             'cancelled_at' => self::iso($model->getAttribute('cancelled_at')),
+            // The driver's tip (tracker #54): not part of the total, all the
+            // driver's; collected in cash with a checkout tip on a cash order.
+            'tip_centimes' => (int) $model->getAttribute('tip_centimes'),
+            'tip_source' => $model->getAttribute('tip_source'),
+            'tip_added_at' => self::iso($model->getAttribute('tip_added_at')),
+            'leave_at_door' => (bool) $model->getAttribute('leave_at_door'),
+            'released_at' => self::iso($model->getAttribute('released_at')),
             'cash_collected_centimes' => $model->getAttribute('cash_collected_centimes'),
             'cash_collected_at' => self::iso($model->getAttribute('cash_collected_at')),
             'cancellation_reason' => SystemText::render($model->getAttribute('cancellation_reason')),
@@ -261,6 +271,8 @@ final class OrderController extends Controller
             'total_centimes' => $order->getAttribute('total_centimes'),
             'currency' => $order->getAttribute('currency') ?? 'CDF',
             'placed_at' => self::iso($order->getAttribute('created_at')),
+            // Ordered for later (G-124): the time the customer chose.
+            'scheduled_for' => self::iso($order->getAttribute('scheduled_for')),
         ];
     }
 

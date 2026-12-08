@@ -880,6 +880,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/files/delivery-proofs/{delivery}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["files.delivery-proof"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/devices": {
         parameters: {
             query?: never;
@@ -1229,6 +1245,46 @@ export interface paths {
          *     left holding the food with no way to reach anyone
          */
         post: operations["driver.delivery.help"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/driver/delivery/{delivery}/proof-photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Photograph the hand-over (feature #41). Multipart, one photo. Kept
+         *     private, without its location data; a new photo replaces the last
+         */
+        post: operations["driver.delivery.proof-photo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/driver/delivery/{delivery}/left-at-door": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Leave the order at the door, as the customer asked (feature #41).
+         *     Needs the photo above first; completes the delivery without a code
+         */
+        post: operations["driver.delivery.left-at-door"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2741,6 +2797,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/customer/branches/{branch}/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The times a customer may order for later at this branch (G-124)
+         * @description Built from the branch's opening hours and closures, its preparation
+         *     time (busy mode included) and, for a delivery, the travel estimate to
+         *     the address. Advisory like the cart: placement checks the slot again.
+         *     Open to guests, like the cart.
+         */
+        get: operations["customer.branches.slots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/customer/orders": {
         parameters: {
             query?: never;
@@ -3056,6 +3135,28 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["customer.orders.payments.store"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customer/orders/{order}/tip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tip the driver after delivery (tracker #54)
+         * @description The driver has left, so the tip is paid by mobile money, on the
+         *     network the customer picks. It is the driver's once the provider
+         *     confirms it. Within a day of delivery, once per order.
+         */
+        post: operations["customer.orders.tip.store"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3813,6 +3914,38 @@ export interface components {
             /** Format: date-time */
             cash_collected_at: string | null;
             cash_collected_by_driver_id: number | null;
+            small_order_fee_centimes: number;
+            tax_centimes: number;
+            tax_rate_basis_points: number | null;
+            tax_inclusive: boolean;
+            tax_label: string | null;
+            fulfilment: string;
+            quote_id: string | null;
+            /** Format: date-time */
+            delivery_failed_at: string | null;
+            adjusted_centimes: number;
+            discount_code_id: number | null;
+            code_discount_centimes: number;
+            /** Format: date-time */
+            risk_hold_at: string | null;
+            /** Format: date-time */
+            risk_released_at: string | null;
+            risk_released_by: number | null;
+            payment_method: components["schemas"]["OrderPaymentMethod"];
+            /** Format: date-time */
+            payment_due_at: string | null;
+            /** Format: date-time */
+            paid_at: string | null;
+            /** Format: date-time */
+            scheduled_for: string | null;
+            /** Format: date-time */
+            released_at: string | null;
+            scheduled_travel_minutes: number | null;
+            tip_centimes: number;
+            tip_source: string | null;
+            /** Format: date-time */
+            tip_added_at: string | null;
+            leave_at_door: boolean;
         };
         /**
          * OrderPaymentMethod
@@ -3825,7 +3958,7 @@ export interface components {
          * @description The order lifecycle. Ownership is split deliberately. The kitchen owns accepted, preparing and ready; dispatch and the driver own everything after that. An owner cannot mark an order picked up or delivered, because they are not the one holding it - letting them would let a branch close out an order that never left.
          * @enum {string}
          */
-        OrderStatus: "placed" | "accepted" | "preparing" | "ready" | "dispatched" | "picked_up" | "delivered" | "cancelled";
+        OrderStatus: "scheduled" | "placed" | "accepted" | "preparing" | "ready" | "dispatched" | "picked_up" | "delivered" | "cancelled";
         /**
          * PaymentMethod
          * @description The mobile-money networks customers in Kinshasa pay with.
@@ -3897,8 +4030,7 @@ export interface operations {
                             name: string;
                             email: string;
                             phone: string | null;
-                            /** @enum {string|null} */
-                            role: "tastylife_admin" | "restaurant_owner" | "restaurant_staff" | "driver" | "customer" | null;
+                            role: string | null;
                             suspended: boolean;
                             suspended_reason: string | null;
                             two_factor_enabled: boolean;
@@ -3958,8 +4090,7 @@ export interface operations {
                             name: string;
                             email: string;
                             phone: string | null;
-                            /** @enum {string|null} */
-                            role: "tastylife_admin" | "restaurant_owner" | "restaurant_staff" | "driver" | "customer" | null;
+                            role: string | null;
                             suspended: boolean;
                             suspended_reason: string | null;
                             two_factor_enabled: boolean;
@@ -3996,17 +4127,12 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -4038,8 +4164,7 @@ export interface operations {
                             name: string;
                             email: string;
                             phone: string | null;
-                            /** @enum {string|null} */
-                            role: "tastylife_admin" | "restaurant_owner" | "restaurant_staff" | "driver" | "customer" | null;
+                            role: string | null;
                             suspended: boolean;
                             suspended_reason: string | null;
                             two_factor_enabled: boolean;
@@ -4076,17 +4201,12 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -4136,17 +4256,12 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -4196,17 +4311,12 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -4258,17 +4368,12 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -4314,17 +4419,12 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -4666,17 +4766,12 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -4757,17 +4852,12 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -4833,17 +4923,12 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -4883,7 +4968,7 @@ export interface operations {
                          */
                         lat?: number;
                         lng?: number;
-                    } | null;
+                    };
                     /** @description Which terms and privacy policy were accepted (audit G-116). */
                     terms_version?: string | null;
                 };
@@ -4907,17 +4992,12 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -5007,17 +5087,12 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -5254,17 +5329,12 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -5284,11 +5354,11 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: string | {
-                            sent: boolean | null;
+                            sent: string;
                             expires_at: string;
                             resend_after: string;
                             /** @description Shown only where codes are simulated (local and demo builds). */
-                            code: string | null;
+                            code: string;
                         };
                         meta: unknown[];
                     } | {
@@ -5313,17 +5383,12 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -5361,17 +5426,12 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -5409,8 +5469,8 @@ export interface operations {
                             };
                             addresses: {
                                 label: unknown;
-                                address: unknown;
-                                instructions: unknown;
+                                address: string;
+                                instructions: string;
                                 lat: number;
                                 lng: number;
                             }[];
@@ -5419,8 +5479,8 @@ export interface operations {
                                 status: string | null;
                                 restaurant: string | null;
                                 placed_at: string | null;
-                                total_centimes: unknown;
-                                currency: unknown;
+                                total_centimes: string;
+                                currency: string | "CDF";
                                 items: string;
                             }[];
                             loyalty: {
@@ -5452,17 +5512,12 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -5484,12 +5539,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: string | ({
-                            scope: string;
-                            /**
-                             * @description Aggregate scope is reporting only; the portal hides edit
-                             *     controls and the write endpoints refuse it regardless.
-                             */
-                            read_only: boolean;
+                            scope: string | unknown;
+                            read_only: boolean | unknown;
                             revenue_today_centimes: null;
                             revenue_today_by_currency: null;
                         } & {
@@ -5565,7 +5616,7 @@ export interface operations {
                                 ends_at: string | null;
                                 reason: string;
                                 /** @description In force right now (the portal offers "Reopen" for these). */
-                                active: boolean;
+                                active: string;
                             }[];
                         };
                         meta: unknown[];
@@ -5651,7 +5702,7 @@ export interface operations {
                                 ends_at: string | null;
                                 reason: string;
                                 /** @description In force right now (the portal offers "Reopen" for these). */
-                                active: boolean;
+                                active: string;
                             }[];
                         };
                         meta: unknown[];
@@ -6081,17 +6132,12 @@ export interface operations {
                     };
                 };
             };
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -6129,17 +6175,12 @@ export interface operations {
                     };
                 };
             };
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -6178,17 +6219,12 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -6546,6 +6582,7 @@ export interface operations {
                     support_email?: string | null;
                     support_whatsapp?: string | null;
                     active?: boolean;
+                    proof_photo_required?: boolean | null;
                 };
             };
         };
@@ -6619,6 +6656,7 @@ export interface operations {
                     support_email?: string | null;
                     support_whatsapp?: string | null;
                     active?: boolean;
+                    proof_photo_required?: boolean | null;
                 };
             };
         };
@@ -7069,6 +7107,7 @@ export interface operations {
                                 paid_today_by_currency: {
                                     [key: string]: string;
                                 };
+                                /** @description Deliveries paid; tips (tracker #54) are in the sums above. */
                                 entries_today: number;
                             };
                             /**
@@ -7237,8 +7276,7 @@ export interface operations {
                     "application/json": {
                         data: string | {
                             id: string;
-                            /** @enum {string} */
-                            stage: "offline" | "idle" | "offerPending" | "assigned" | "toRestaurant" | "atRestaurant" | "pickedUp" | "toCustomer" | "arrived" | "handover" | "delivered" | "cancelled" | "reassigned";
+                            stage: string;
                             /** @enum {string} */
                             stage_label: "Hors ligne" | "En attente d’une commande" | "Nouvelle commande proposée" | "Commande attribuée" | "En route vers le restaurant" | "Au restaurant" | "Commande récupérée" | "En route vers le client" | "Chez le client" | "Remise en cours de confirmation" | "Livrée" | "Annulée" | "Réattribuée";
                             order_reference: string;
@@ -7246,8 +7284,7 @@ export interface operations {
                             branch: string;
                             driver: {
                                 name: string;
-                                /** @enum {string|null} */
-                                vehicle: "moto" | "bicycle" | "car" | null;
+                                vehicle: string;
                             } | null;
                             branch_h3: string;
                             customer_h3: string;
@@ -7330,8 +7367,7 @@ export interface operations {
                     "application/json": {
                         data: string | {
                             id: string;
-                            /** @enum {string} */
-                            stage: "offline" | "idle" | "offerPending" | "assigned" | "toRestaurant" | "atRestaurant" | "pickedUp" | "toCustomer" | "arrived" | "handover" | "delivered" | "cancelled" | "reassigned";
+                            stage: string;
                             /** @enum {string} */
                             stage_label: "Hors ligne" | "En attente d’une commande" | "Nouvelle commande proposée" | "Commande attribuée" | "En route vers le restaurant" | "Au restaurant" | "Commande récupérée" | "En route vers le client" | "Chez le client" | "Remise en cours de confirmation" | "Livrée" | "Annulée" | "Réattribuée";
                             order_reference: string;
@@ -7339,8 +7375,7 @@ export interface operations {
                             branch: string;
                             driver: {
                                 name: string;
-                                /** @enum {string|null} */
-                                vehicle: "moto" | "bicycle" | "car" | null;
+                                vehicle: string;
                             } | null;
                             branch_h3: string;
                             customer_h3: string;
@@ -7423,8 +7458,7 @@ export interface operations {
                     "application/json": {
                         data: string | {
                             id: string;
-                            /** @enum {string} */
-                            stage: "offline" | "idle" | "offerPending" | "assigned" | "toRestaurant" | "atRestaurant" | "pickedUp" | "toCustomer" | "arrived" | "handover" | "delivered" | "cancelled" | "reassigned";
+                            stage: string;
                             /** @enum {string} */
                             stage_label: "Hors ligne" | "En attente d’une commande" | "Nouvelle commande proposée" | "Commande attribuée" | "En route vers le restaurant" | "Au restaurant" | "Commande récupérée" | "En route vers le client" | "Chez le client" | "Remise en cours de confirmation" | "Livrée" | "Annulée" | "Réattribuée";
                             order_reference: string;
@@ -7432,8 +7466,7 @@ export interface operations {
                             branch: string;
                             driver: {
                                 name: string;
-                                /** @enum {string|null} */
-                                vehicle: "moto" | "bicycle" | "car" | null;
+                                vehicle: string;
                             } | null;
                             branch_h3: string;
                             customer_h3: string;
@@ -7622,8 +7655,7 @@ export interface operations {
                             order: {
                                 id: string;
                                 reference: string;
-                                /** @enum {string} */
-                                status: "placed" | "accepted" | "preparing" | "ready" | "dispatched" | "picked_up" | "delivered" | "cancelled";
+                                status: string;
                                 restaurant: string | null;
                                 customer_name: unknown;
                                 customer_phone: unknown;
@@ -7710,6 +7742,44 @@ export interface operations {
             };
             /** @description NOT_FOUND - nothing with that id, or not yours. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "files.delivery-proof": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                delivery: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    "Content-Disposition"?: "inline; filename=\"delivery.jpg\"";
+                    "Cache-Control"?: "private, no-store";
+                    "X-Content-Type-Options"?: "nosniff";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7834,17 +7904,12 @@ export interface operations {
                     };
                 };
             };
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -7873,17 +7938,12 @@ export interface operations {
                     };
                 };
             };
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -7930,17 +7990,12 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -7978,17 +8033,12 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -8497,16 +8547,14 @@ export interface operations {
                             name: string;
                             phone: string | null;
                             managed_by: string;
-                            /** @enum {string} */
-                            kyc_status: "pending" | "approved" | "rejected" | "suspended";
+                            kyc_status: string;
                             kyc_reason: string | null;
                             kyc_decided_at: string | null;
                             availability: string;
                             is_online: boolean;
                             suspended: boolean;
                             vehicle: {
-                                /** @enum {string} */
-                                type: "moto" | "bicycle" | "car";
+                                type: string;
                                 plate: string | null;
                             } | null;
                             /**
@@ -8524,14 +8572,12 @@ export interface operations {
                             } | null;
                             active_delivery: {
                                 id: string;
-                                /** @enum {string} */
-                                stage: "offline" | "idle" | "offerPending" | "assigned" | "toRestaurant" | "atRestaurant" | "pickedUp" | "toCustomer" | "arrived" | "handover" | "delivered" | "cancelled" | "reassigned";
+                                stage: string;
                                 order_reference: string;
                             } | null;
                             vehicles: {
                                 id: string;
-                                /** @enum {string} */
-                                type: "moto" | "bicycle" | "car";
+                                type: string;
                                 plate: string | null;
                                 active: boolean;
                             }[];
@@ -8566,16 +8612,14 @@ export interface operations {
                             name: string;
                             phone: string | null;
                             managed_by: string;
-                            /** @enum {string} */
-                            kyc_status: "pending" | "approved" | "rejected" | "suspended";
+                            kyc_status: string;
                             kyc_reason: string | null;
                             kyc_decided_at: string | null;
                             availability: string;
                             is_online: boolean;
                             suspended: boolean;
                             vehicle: {
-                                /** @enum {string} */
-                                type: "moto" | "bicycle" | "car";
+                                type: string;
                                 plate: string | null;
                             } | null;
                             /**
@@ -8593,8 +8637,7 @@ export interface operations {
                             } | null;
                             active_delivery: {
                                 id: string;
-                                /** @enum {string} */
-                                stage: "offline" | "idle" | "offerPending" | "assigned" | "toRestaurant" | "atRestaurant" | "pickedUp" | "toCustomer" | "arrived" | "handover" | "delivered" | "cancelled" | "reassigned";
+                                stage: string;
                                 order_reference: string;
                             } | null;
                         };
@@ -8786,16 +8829,14 @@ export interface operations {
                             name: string;
                             phone: string | null;
                             managed_by: string;
-                            /** @enum {string} */
-                            kyc_status: "pending" | "approved" | "rejected" | "suspended";
+                            kyc_status: string;
                             kyc_reason: string | null;
                             kyc_decided_at: string | null;
                             availability: string;
                             is_online: boolean;
                             suspended: boolean;
                             vehicle: {
-                                /** @enum {string} */
-                                type: "moto" | "bicycle" | "car";
+                                type: string;
                                 plate: string | null;
                             } | null;
                             /**
@@ -8813,14 +8854,12 @@ export interface operations {
                             } | null;
                             active_delivery: {
                                 id: string;
-                                /** @enum {string} */
-                                stage: "offline" | "idle" | "offerPending" | "assigned" | "toRestaurant" | "atRestaurant" | "pickedUp" | "toCustomer" | "arrived" | "handover" | "delivered" | "cancelled" | "reassigned";
+                                stage: string;
                                 order_reference: string;
                             } | null;
                             vehicles: {
                                 id: string;
-                                /** @enum {string} */
-                                type: "moto" | "bicycle" | "car";
+                                type: string;
                                 plate: string | null;
                                 active: boolean;
                             }[];
@@ -8855,16 +8894,14 @@ export interface operations {
                             name: string;
                             phone: string | null;
                             managed_by: string;
-                            /** @enum {string} */
-                            kyc_status: "pending" | "approved" | "rejected" | "suspended";
+                            kyc_status: string;
                             kyc_reason: string | null;
                             kyc_decided_at: string | null;
                             availability: string;
                             is_online: boolean;
                             suspended: boolean;
                             vehicle: {
-                                /** @enum {string} */
-                                type: "moto" | "bicycle" | "car";
+                                type: string;
                                 plate: string | null;
                             } | null;
                             /**
@@ -8882,8 +8919,7 @@ export interface operations {
                             } | null;
                             active_delivery: {
                                 id: string;
-                                /** @enum {string} */
-                                stage: "offline" | "idle" | "offerPending" | "assigned" | "toRestaurant" | "atRestaurant" | "pickedUp" | "toCustomer" | "arrived" | "handover" | "delivered" | "cancelled" | "reassigned";
+                                stage: string;
                                 order_reference: string;
                             } | null;
                         };
@@ -8943,14 +8979,12 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: string | {
-                            /** @enum {string} */
-                            stage: "offline" | "idle" | "offerPending" | "assigned" | "toRestaurant" | "atRestaurant" | "pickedUp" | "toCustomer" | "arrived" | "handover" | "delivered" | "cancelled" | "reassigned";
+                            stage: string;
                             /** @enum {string} */
                             stage_label: "Hors ligne" | "En attente d’une commande" | "Nouvelle commande proposée" | "Commande attribuée" | "En route vers le restaurant" | "Au restaurant" | "Commande récupérée" | "En route vers le client" | "Chez le client" | "Remise en cours de confirmation" | "Livrée" | "Annulée" | "Réattribuée";
                             delivery: {
                                 id: string;
-                                /** @enum {string} */
-                                stage: "offline" | "idle" | "offerPending" | "assigned" | "toRestaurant" | "atRestaurant" | "pickedUp" | "toCustomer" | "arrived" | "handover" | "delivered" | "cancelled" | "reassigned";
+                                stage: string;
                                 /** @enum {string} */
                                 stage_label: "Hors ligne" | "En attente d’une commande" | "Nouvelle commande proposée" | "Commande attribuée" | "En route vers le restaurant" | "Au restaurant" | "Commande récupérée" | "En route vers le client" | "Chez le client" | "Remise en cours de confirmation" | "Livrée" | "Annulée" | "Réattribuée";
                                 /**
@@ -8959,7 +8993,7 @@ export interface operations {
                                  * @enum {string|null}
                                  */
                                 primary_action: "Partir vers le restaurant" | "Je suis arrivé au restaurant" | "J’ai récupéré la commande" | "Partir vers le client" | "Je suis arrivé chez le client" | "Saisir le code du client" | null;
-                                next_stage: string | null | ("assigned" | "toRestaurant" | "atRestaurant" | "pickedUp" | "toCustomer" | "arrived" | "handover");
+                                next_stage: string | null;
                                 /**
                                  * @description The failed-delivery report (audit G-131): open once the food is
                                  *     collected; "customer not reachable" only from this time on.
@@ -8995,11 +9029,11 @@ export interface operations {
                                  */
                                 dropoff: {
                                     name: string;
-                                    address: string;
-                                    instructions: string;
-                                    landmark: string;
-                                    lat: string;
-                                    lng: string;
+                                    address: string | null;
+                                    instructions: string | null;
+                                    landmark: string | null;
+                                    lat: number | null;
+                                    lng: number | null;
                                     /**
                                      * @description A proxy number, never the customer's own. With no masking provider configured this is null and `call`
                                      *     says why, so the app shows calling as unavailable instead of
@@ -9026,6 +9060,13 @@ export interface operations {
                                      *     be told nothing either way.
                                      */
                                     cash_to_collect_centimes: number;
+                                    /**
+                                     * @description The customer's tip, all of it the driver's (tracker #54).
+                                     *     Shown once the driver has the job, never on an offer, so
+                                     *     a tip cannot decide which orders get carried. Part of the
+                                     *     cash above when it is collected at the door.
+                                     */
+                                    tip_centimes: number;
                                     currency: unknown;
                                     items: {
                                         name: string;
@@ -9042,6 +9083,20 @@ export interface operations {
                                     attempts_remaining: number;
                                     locked: boolean;
                                 };
+                                /**
+                                 * @description Proof of delivery (feature #41): whether a photo is needed
+                                 *     before the code, whether one was taken, and whether the
+                                 *     customer asked for the order to be left at the door - which
+                                 *     the driver may then do with a photo instead of the code, when
+                                 *     there is nothing left to collect.
+                                 */
+                                proof: {
+                                    photo_required: string;
+                                    photo_taken: boolean;
+                                    taken_at: string | null;
+                                    leave_at_door: boolean;
+                                    can_leave_at_door: string;
+                                };
                             };
                         };
                         meta: unknown[];
@@ -9052,10 +9107,9 @@ export interface operations {
                         meta: unknown[];
                     } | {
                         data: string | {
+                            stage: string;
                             /** @enum {string} */
-                            stage: "idle" | "offline";
-                            /** @enum {string} */
-                            stage_label: "En attente d’une commande" | "Hors ligne";
+                            stage_label: "Hors ligne" | "En attente d’une commande" | "Nouvelle commande proposée" | "Commande attribuée" | "En route vers le restaurant" | "Au restaurant" | "Commande récupérée" | "En route vers le client" | "Chez le client" | "Remise en cours de confirmation" | "Livrée" | "Annulée" | "Réattribuée";
                             delivery: null;
                             ended: {
                                 id: string;
@@ -9121,8 +9175,7 @@ export interface operations {
                     "application/json": {
                         data: string | {
                             id: string;
-                            /** @enum {string} */
-                            stage: "offline" | "idle" | "offerPending" | "assigned" | "toRestaurant" | "atRestaurant" | "pickedUp" | "toCustomer" | "arrived" | "handover" | "delivered" | "cancelled" | "reassigned";
+                            stage: string;
                             /** @enum {string} */
                             stage_label: "Hors ligne" | "En attente d’une commande" | "Nouvelle commande proposée" | "Commande attribuée" | "En route vers le restaurant" | "Au restaurant" | "Commande récupérée" | "En route vers le client" | "Chez le client" | "Remise en cours de confirmation" | "Livrée" | "Annulée" | "Réattribuée";
                             /**
@@ -9131,7 +9184,7 @@ export interface operations {
                              * @enum {string|null}
                              */
                             primary_action: "Partir vers le restaurant" | "Je suis arrivé au restaurant" | "J’ai récupéré la commande" | "Partir vers le client" | "Je suis arrivé chez le client" | "Saisir le code du client" | null;
-                            next_stage: string | null | ("assigned" | "toRestaurant" | "atRestaurant" | "pickedUp" | "toCustomer" | "arrived" | "handover");
+                            next_stage: string | null;
                             /**
                              * @description The failed-delivery report (audit G-131): open once the food is
                              *     collected; "customer not reachable" only from this time on.
@@ -9167,11 +9220,11 @@ export interface operations {
                              */
                             dropoff: {
                                 name: string;
-                                address: string;
-                                instructions: string;
-                                landmark: string;
-                                lat: string;
-                                lng: string;
+                                address: string | null;
+                                instructions: string | null;
+                                landmark: string | null;
+                                lat: number | null;
+                                lng: number | null;
                                 /**
                                  * @description A proxy number, never the customer's own. With no masking provider configured this is null and `call`
                                  *     says why, so the app shows calling as unavailable instead of
@@ -9198,6 +9251,13 @@ export interface operations {
                                  *     be told nothing either way.
                                  */
                                 cash_to_collect_centimes: number;
+                                /**
+                                 * @description The customer's tip, all of it the driver's (tracker #54).
+                                 *     Shown once the driver has the job, never on an offer, so
+                                 *     a tip cannot decide which orders get carried. Part of the
+                                 *     cash above when it is collected at the door.
+                                 */
+                                tip_centimes: number;
                                 currency: unknown;
                                 items: {
                                     name: string;
@@ -9213,6 +9273,20 @@ export interface operations {
                                 required: boolean;
                                 attempts_remaining: number;
                                 locked: boolean;
+                            };
+                            /**
+                             * @description Proof of delivery (feature #41): whether a photo is needed
+                             *     before the code, whether one was taken, and whether the
+                             *     customer asked for the order to be left at the door - which
+                             *     the driver may then do with a photo instead of the code, when
+                             *     there is nothing left to collect.
+                             */
+                            proof: {
+                                photo_required: string;
+                                photo_taken: boolean;
+                                taken_at: string | null;
+                                leave_at_door: boolean;
+                                can_leave_at_door: string;
                             };
                         };
                         meta: unknown[];
@@ -9284,8 +9358,7 @@ export interface operations {
                         data: string | {
                             delivery: {
                                 id: string;
-                                /** @enum {string} */
-                                stage: "offline" | "idle" | "offerPending" | "assigned" | "toRestaurant" | "atRestaurant" | "pickedUp" | "toCustomer" | "arrived" | "handover" | "delivered" | "cancelled" | "reassigned";
+                                stage: string;
                                 /** @enum {string} */
                                 stage_label: "Hors ligne" | "En attente d’une commande" | "Nouvelle commande proposée" | "Commande attribuée" | "En route vers le restaurant" | "Au restaurant" | "Commande récupérée" | "En route vers le client" | "Chez le client" | "Remise en cours de confirmation" | "Livrée" | "Annulée" | "Réattribuée";
                                 /**
@@ -9294,7 +9367,7 @@ export interface operations {
                                  * @enum {string|null}
                                  */
                                 primary_action: "Partir vers le restaurant" | "Je suis arrivé au restaurant" | "J’ai récupéré la commande" | "Partir vers le client" | "Je suis arrivé chez le client" | "Saisir le code du client" | null;
-                                next_stage: string | null | ("assigned" | "toRestaurant" | "atRestaurant" | "pickedUp" | "toCustomer" | "arrived" | "handover");
+                                next_stage: string | null;
                                 /**
                                  * @description The failed-delivery report (audit G-131): open once the food is
                                  *     collected; "customer not reachable" only from this time on.
@@ -9330,11 +9403,11 @@ export interface operations {
                                  */
                                 dropoff: {
                                     name: string;
-                                    address: string;
-                                    instructions: string;
-                                    landmark: string;
-                                    lat: string;
-                                    lng: string;
+                                    address: string | null;
+                                    instructions: string | null;
+                                    landmark: string | null;
+                                    lat: number | null;
+                                    lng: number | null;
                                     /**
                                      * @description A proxy number, never the customer's own. With no masking provider configured this is null and `call`
                                      *     says why, so the app shows calling as unavailable instead of
@@ -9361,6 +9434,13 @@ export interface operations {
                                      *     be told nothing either way.
                                      */
                                     cash_to_collect_centimes: number;
+                                    /**
+                                     * @description The customer's tip, all of it the driver's (tracker #54).
+                                     *     Shown once the driver has the job, never on an offer, so
+                                     *     a tip cannot decide which orders get carried. Part of the
+                                     *     cash above when it is collected at the door.
+                                     */
+                                    tip_centimes: number;
                                     currency: unknown;
                                     items: {
                                         name: string;
@@ -9377,9 +9457,26 @@ export interface operations {
                                     attempts_remaining: number;
                                     locked: boolean;
                                 };
+                                /**
+                                 * @description Proof of delivery (feature #41): whether a photo is needed
+                                 *     before the code, whether one was taken, and whether the
+                                 *     customer asked for the order to be left at the door - which
+                                 *     the driver may then do with a photo instead of the code, when
+                                 *     there is nothing left to collect.
+                                 */
+                                proof: {
+                                    photo_required: string;
+                                    photo_taken: boolean;
+                                    taken_at: string | null;
+                                    leave_at_door: boolean;
+                                    can_leave_at_door: string;
+                                };
                             };
                             earning: {
                                 amount_centimes: number;
+                                currency: string;
+                                tip_centimes: number;
+                                tip_currency: unknown;
                                 earned_at: string;
                             } | null;
                         };
@@ -9421,17 +9518,12 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -9505,17 +9597,386 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "driver.delivery.proof-photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                delivery: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description Maximum file size: 8192 kilobytes.
+                     */
+                    photo: string;
+                };
+            };
+        };
+        responses: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        /** @description Error overview. */
-                        message: string;
+                        data: string | {
+                            id: string;
+                            stage: string;
+                            /** @enum {string} */
+                            stage_label: "Hors ligne" | "En attente d’une commande" | "Nouvelle commande proposée" | "Commande attribuée" | "En route vers le restaurant" | "Au restaurant" | "Commande récupérée" | "En route vers le client" | "Chez le client" | "Remise en cours de confirmation" | "Livrée" | "Annulée" | "Réattribuée";
+                            /**
+                             * @description One action per stage. The app renders this and nothing else as a
+                             *     filled button, so a rider in traffic is never asked to choose.
+                             * @enum {string|null}
+                             */
+                            primary_action: "Partir vers le restaurant" | "Je suis arrivé au restaurant" | "J’ai récupéré la commande" | "Partir vers le client" | "Je suis arrivé chez le client" | "Saisir le code du client" | null;
+                            next_stage: string | null;
+                            /**
+                             * @description The failed-delivery report (audit G-131): open once the food is
+                             *     collected; "customer not reachable" only from this time on.
+                             */
+                            failure: {
+                                can_report: boolean;
+                                unreachable_after: null;
+                                reasons: [
+                                    "customer_unreachable",
+                                    "wrong_address",
+                                    "customer_refused",
+                                    "unsafe_location",
+                                    "other"
+                                ];
+                            };
+                            payout_centimes: number;
+                            /** @description What the payout is in: the order's currency (audit NF-050). */
+                            payout_currency: string;
+                            pickup_eta_at: string | null;
+                            dropoff_eta_at: string | null;
+                            pickup: {
+                                restaurant: string;
+                                branch: string;
+                                address: string;
+                                lat: number;
+                                lng: number;
+                                phone: string | null;
+                            };
+                            /**
+                             * @description Released only once the driver is actually carrying the order. Before pickup they need to reach the restaurant, not the
+                             *     customer, and a driver whose delivery is later reassigned should
+                             *     not be left holding someone's address and phone number.
+                             */
+                            dropoff: {
+                                name: string;
+                                address: string | null;
+                                instructions: string | null;
+                                landmark: string | null;
+                                lat: number | null;
+                                lng: number | null;
+                                /**
+                                 * @description A proxy number, never the customer's own. With no masking provider configured this is null and `call`
+                                 *     says why, so the app shows calling as unavailable instead of
+                                 *     handing a driver a stranger's personal number.
+                                 */
+                                phone: string | null;
+                                call: {
+                                    available: boolean;
+                                    method: string;
+                                } | {
+                                    available: boolean;
+                                    /** @constant */
+                                    reason: "masking_not_configured";
+                                };
+                            } | {
+                                area: string;
+                                grid_distance: number | null;
+                            };
+                            order: {
+                                reference: string;
+                                /**
+                                 * @description What to collect at the door (audit G-109). Zero when the
+                                 *     customer already paid by mobile money; the driver used to
+                                 *     be told nothing either way.
+                                 */
+                                cash_to_collect_centimes: number;
+                                /**
+                                 * @description The customer's tip, all of it the driver's (tracker #54).
+                                 *     Shown once the driver has the job, never on an offer, so
+                                 *     a tip cannot decide which orders get carried. Part of the
+                                 *     cash above when it is collected at the door.
+                                 */
+                                tip_centimes: number;
+                                currency: unknown;
+                                items: {
+                                    name: string;
+                                    quantity: number;
+                                    notes: string | null;
+                                }[];
+                            };
+                            handover: {
+                                /**
+                                 * @description Whether a code is expected, how many tries are left, and
+                                 *     whether it has locked. Never the code, and never its hash.
+                                 */
+                                required: boolean;
+                                attempts_remaining: number;
+                                locked: boolean;
+                            };
+                            /**
+                             * @description Proof of delivery (feature #41): whether a photo is needed
+                             *     before the code, whether one was taken, and whether the
+                             *     customer asked for the order to be left at the door - which
+                             *     the driver may then do with a photo instead of the code, when
+                             *     there is nothing left to collect.
+                             */
+                            proof: {
+                                photo_required: string;
+                                photo_taken: boolean;
+                                taken_at: string | null;
+                                leave_at_door: boolean;
+                                can_leave_at_door: string;
+                            };
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
                     };
                 };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "driver.delivery.left-at-door": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                delivery: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            delivery: {
+                                id: string;
+                                stage: string;
+                                /** @enum {string} */
+                                stage_label: "Hors ligne" | "En attente d’une commande" | "Nouvelle commande proposée" | "Commande attribuée" | "En route vers le restaurant" | "Au restaurant" | "Commande récupérée" | "En route vers le client" | "Chez le client" | "Remise en cours de confirmation" | "Livrée" | "Annulée" | "Réattribuée";
+                                /**
+                                 * @description One action per stage. The app renders this and nothing else as a
+                                 *     filled button, so a rider in traffic is never asked to choose.
+                                 * @enum {string|null}
+                                 */
+                                primary_action: "Partir vers le restaurant" | "Je suis arrivé au restaurant" | "J’ai récupéré la commande" | "Partir vers le client" | "Je suis arrivé chez le client" | "Saisir le code du client" | null;
+                                next_stage: string | null;
+                                /**
+                                 * @description The failed-delivery report (audit G-131): open once the food is
+                                 *     collected; "customer not reachable" only from this time on.
+                                 */
+                                failure: {
+                                    can_report: boolean;
+                                    unreachable_after: null;
+                                    reasons: [
+                                        "customer_unreachable",
+                                        "wrong_address",
+                                        "customer_refused",
+                                        "unsafe_location",
+                                        "other"
+                                    ];
+                                };
+                                payout_centimes: number;
+                                /** @description What the payout is in: the order's currency (audit NF-050). */
+                                payout_currency: string;
+                                pickup_eta_at: string | null;
+                                dropoff_eta_at: string | null;
+                                pickup: {
+                                    restaurant: string;
+                                    branch: string;
+                                    address: string;
+                                    lat: number;
+                                    lng: number;
+                                    phone: string | null;
+                                };
+                                /**
+                                 * @description Released only once the driver is actually carrying the order. Before pickup they need to reach the restaurant, not the
+                                 *     customer, and a driver whose delivery is later reassigned should
+                                 *     not be left holding someone's address and phone number.
+                                 */
+                                dropoff: {
+                                    name: string;
+                                    address: string | null;
+                                    instructions: string | null;
+                                    landmark: string | null;
+                                    lat: number | null;
+                                    lng: number | null;
+                                    /**
+                                     * @description A proxy number, never the customer's own. With no masking provider configured this is null and `call`
+                                     *     says why, so the app shows calling as unavailable instead of
+                                     *     handing a driver a stranger's personal number.
+                                     */
+                                    phone: string | null;
+                                    call: {
+                                        available: boolean;
+                                        method: string;
+                                    } | {
+                                        available: boolean;
+                                        /** @constant */
+                                        reason: "masking_not_configured";
+                                    };
+                                } | {
+                                    area: string;
+                                    grid_distance: number | null;
+                                };
+                                order: {
+                                    reference: string;
+                                    /**
+                                     * @description What to collect at the door (audit G-109). Zero when the
+                                     *     customer already paid by mobile money; the driver used to
+                                     *     be told nothing either way.
+                                     */
+                                    cash_to_collect_centimes: number;
+                                    /**
+                                     * @description The customer's tip, all of it the driver's (tracker #54).
+                                     *     Shown once the driver has the job, never on an offer, so
+                                     *     a tip cannot decide which orders get carried. Part of the
+                                     *     cash above when it is collected at the door.
+                                     */
+                                    tip_centimes: number;
+                                    currency: unknown;
+                                    items: {
+                                        name: string;
+                                        quantity: number;
+                                        notes: string | null;
+                                    }[];
+                                };
+                                handover: {
+                                    /**
+                                     * @description Whether a code is expected, how many tries are left, and
+                                     *     whether it has locked. Never the code, and never its hash.
+                                     */
+                                    required: boolean;
+                                    attempts_remaining: number;
+                                    locked: boolean;
+                                };
+                                /**
+                                 * @description Proof of delivery (feature #41): whether a photo is needed
+                                 *     before the code, whether one was taken, and whether the
+                                 *     customer asked for the order to be left at the door - which
+                                 *     the driver may then do with a photo instead of the code, when
+                                 *     there is nothing left to collect.
+                                 */
+                                proof: {
+                                    photo_required: string;
+                                    photo_taken: boolean;
+                                    taken_at: string | null;
+                                    leave_at_door: boolean;
+                                    can_leave_at_door: string;
+                                };
+                            };
+                            earning: {
+                                amount_centimes: number;
+                                currency: string;
+                                tip_centimes: number;
+                                tip_currency: unknown;
+                                earned_at: string;
+                            } | null;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -9589,17 +10050,12 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -9717,17 +10173,12 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -9763,20 +10214,29 @@ export interface operations {
                             totals: {
                                 currency: string;
                                 earned_centimes: number;
+                                /** @description Customers' tips (tracker #54), counted in the total. */
+                                tips_centimes: number;
                                 adjustments_centimes: number;
                                 total_centimes: number;
                                 delivery_count: number;
                             }[];
                             entries: {
+                                /**
+                                 * @description The customer's tip for this trip, all the driver's (#54),
+                                 *     in its own currency; and whether it was taken in cash.
+                                 */
+                                tip_centimes: number;
+                                tip_currency: string | null;
+                                tip_in_cash: boolean;
                                 id: string;
-                                delivery_id: string;
-                                reference: string;
-                                restaurant: string;
+                                delivery_id: unknown;
+                                reference: string | null;
+                                restaurant: string | null;
                                 amount_centimes: number;
                                 currency: string;
                                 /**
-                                 * @description The fee the delivery paid, as dispatch priced it. There are
-                                 *     no tips: customers cannot add one.
+                                 * @description The fee the delivery paid, as dispatch priced it. The tip
+                                 *     is apart, above.
                                  */
                                 breakdown: unknown[] | null;
                                 earned_at: string;
@@ -9879,7 +10339,7 @@ export interface operations {
                             driver_id: string;
                             name: string;
                             availability: string;
-                            vehicle_type: components["schemas"]["VehicleType"] | null;
+                            vehicle_type: components["schemas"]["VehicleType"];
                             location: {
                                 lat: number;
                                 lng: number;
@@ -9938,7 +10398,7 @@ export interface operations {
                             driver_id: string;
                             name: string;
                             availability: string;
-                            vehicle_type: components["schemas"]["VehicleType"] | null;
+                            vehicle_type: components["schemas"]["VehicleType"];
                             location: {
                                 lat: number;
                                 lng: number;
@@ -10085,8 +10545,7 @@ export interface operations {
                     "application/json": {
                         data: string | {
                             id: string;
-                            /** @enum {string} */
-                            stage: "offline" | "idle" | "offerPending" | "assigned" | "toRestaurant" | "atRestaurant" | "pickedUp" | "toCustomer" | "arrived" | "handover" | "delivered" | "cancelled" | "reassigned";
+                            stage: string;
                             /** @enum {string} */
                             stage_label: "Hors ligne" | "En attente d’une commande" | "Nouvelle commande proposée" | "Commande attribuée" | "En route vers le restaurant" | "Au restaurant" | "Commande récupérée" | "En route vers le client" | "Chez le client" | "Remise en cours de confirmation" | "Livrée" | "Annulée" | "Réattribuée";
                             /**
@@ -10095,7 +10554,7 @@ export interface operations {
                              * @enum {string|null}
                              */
                             primary_action: "Partir vers le restaurant" | "Je suis arrivé au restaurant" | "J’ai récupéré la commande" | "Partir vers le client" | "Je suis arrivé chez le client" | "Saisir le code du client" | null;
-                            next_stage: string | null | ("assigned" | "toRestaurant" | "atRestaurant" | "pickedUp" | "toCustomer" | "arrived" | "handover");
+                            next_stage: string | null;
                             /**
                              * @description The failed-delivery report (audit G-131): open once the food is
                              *     collected; "customer not reachable" only from this time on.
@@ -10131,11 +10590,11 @@ export interface operations {
                              */
                             dropoff: {
                                 name: string;
-                                address: string;
-                                instructions: string;
-                                landmark: string;
-                                lat: string;
-                                lng: string;
+                                address: string | null;
+                                instructions: string | null;
+                                landmark: string | null;
+                                lat: number | null;
+                                lng: number | null;
                                 /**
                                  * @description A proxy number, never the customer's own. With no masking provider configured this is null and `call`
                                  *     says why, so the app shows calling as unavailable instead of
@@ -10162,6 +10621,13 @@ export interface operations {
                                  *     be told nothing either way.
                                  */
                                 cash_to_collect_centimes: number;
+                                /**
+                                 * @description The customer's tip, all of it the driver's (tracker #54).
+                                 *     Shown once the driver has the job, never on an offer, so
+                                 *     a tip cannot decide which orders get carried. Part of the
+                                 *     cash above when it is collected at the door.
+                                 */
+                                tip_centimes: number;
                                 currency: unknown;
                                 items: {
                                     name: string;
@@ -10177,6 +10643,20 @@ export interface operations {
                                 required: boolean;
                                 attempts_remaining: number;
                                 locked: boolean;
+                            };
+                            /**
+                             * @description Proof of delivery (feature #41): whether a photo is needed
+                             *     before the code, whether one was taken, and whether the
+                             *     customer asked for the order to be left at the door - which
+                             *     the driver may then do with a photo instead of the code, when
+                             *     there is nothing left to collect.
+                             */
+                            proof: {
+                                photo_required: string;
+                                photo_taken: boolean;
+                                taken_at: string | null;
+                                leave_at_door: boolean;
+                                can_leave_at_door: string;
                             };
                         };
                         meta: unknown[];
@@ -10306,7 +10786,7 @@ export interface operations {
                             /** @constant */
                             message: "Si ce numéro appartient à un livreur, un code est en route.";
                             /** @description Shown only where codes are simulated (local and demo builds). */
-                            code: string | null;
+                            code: string;
                         };
                         meta: unknown[];
                     } | {
@@ -10318,17 +10798,12 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -10370,17 +10845,12 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -10404,8 +10874,7 @@ export interface operations {
                             name: string;
                             phone: string | null;
                             kyc: {
-                                /** @enum {string} */
-                                status: "pending" | "approved" | "rejected" | "suspended";
+                                status: string;
                                 permits_work: boolean;
                                 /**
                                  * @description The driver-facing sentence, never the internal reason an
@@ -10417,8 +10886,7 @@ export interface operations {
                             availability: string;
                             is_online: boolean;
                             vehicle: {
-                                /** @enum {string} */
-                                type: "moto" | "bicycle" | "car";
+                                type: string;
                                 /** @enum {string} */
                                 label: "Moto" | "Vélo" | "Voiture";
                                 plate: string | null;
@@ -10486,8 +10954,7 @@ export interface operations {
                             name: string;
                             phone: string | null;
                             kyc: {
-                                /** @enum {string} */
-                                status: "pending" | "approved" | "rejected" | "suspended";
+                                status: string;
                                 permits_work: boolean;
                                 /**
                                  * @description The driver-facing sentence, never the internal reason an
@@ -10499,8 +10966,7 @@ export interface operations {
                             availability: string;
                             is_online: boolean;
                             vehicle: {
-                                /** @enum {string} */
-                                type: "moto" | "bicycle" | "car";
+                                type: string;
                                 /** @enum {string} */
                                 label: "Moto" | "Vélo" | "Voiture";
                                 plate: string | null;
@@ -10608,17 +11074,12 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -10664,17 +11125,12 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -10720,8 +11176,7 @@ export interface operations {
                                 name: string;
                                 phone: string | null;
                                 kyc: {
-                                    /** @enum {string} */
-                                    status: "pending" | "approved" | "rejected" | "suspended";
+                                    status: string;
                                     permits_work: boolean;
                                     /**
                                      * @description The driver-facing sentence, never the internal reason an
@@ -10733,8 +11188,7 @@ export interface operations {
                                 availability: string;
                                 is_online: boolean;
                                 vehicle: {
-                                    /** @enum {string} */
-                                    type: "moto" | "bicycle" | "car";
+                                    type: string;
                                     /** @enum {string} */
                                     label: "Moto" | "Vélo" | "Voiture";
                                     plate: string | null;
@@ -10763,17 +11217,12 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -10795,7 +11244,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: string | {
-                            rateable: boolean;
+                            rateable: string;
                             rating: {
                                 id: unknown;
                                 restaurant_score: number;
@@ -10899,17 +11348,12 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -10984,17 +11428,12 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -11114,17 +11553,12 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -11203,8 +11637,7 @@ export interface operations {
                                 code: "bronze";
                                 /** @constant */
                                 name: "Bronze";
-                                /** @constant */
-                                min_points: 0;
+                                min_points: number;
                                 /** @constant */
                                 earn_multiplier_percent: 100;
                             } | {
@@ -11295,17 +11728,12 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -11490,17 +11918,12 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -11543,17 +11966,12 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -12436,10 +12854,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: string | {
-                            /** @constant */
-                            restaurants: 0;
-                            /** @constant */
-                            drivers: 0;
+                            restaurants: number;
+                            drivers: number;
                         };
                         meta: unknown[];
                     } | {
@@ -13322,9 +13738,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: string | {
-                            available: boolean;
-                            /** @enum {string|null} */
-                            delivery_stage: "offline" | "idle" | "offerPending" | "assigned" | "toRestaurant" | "atRestaurant" | "pickedUp" | "toCustomer" | "arrived" | "handover" | "delivered" | "cancelled" | "reassigned" | null;
+                            available: string;
+                            delivery_stage: string;
                             /**
                              * @description Deliberately absent: the code, its hash, and whether one has
                              *     been issued before.
@@ -13389,8 +13804,7 @@ export interface operations {
                             code: string;
                             expires_at: string | null;
                             attempts_remaining: number | null;
-                            /** @enum {string} */
-                            delivery_stage: "offline" | "idle" | "offerPending" | "assigned" | "toRestaurant" | "atRestaurant" | "pickedUp" | "toCustomer" | "arrived" | "handover" | "delivered" | "cancelled" | "reassigned";
+                            delivery_stage: string;
                         };
                         meta: unknown[];
                     } | {
@@ -13422,17 +13836,12 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -13544,8 +13953,7 @@ export interface operations {
                                 name: string;
                                 email: string;
                                 phone: string | null;
-                                /** @enum {string|null} */
-                                role: "tastylife_admin" | "restaurant_owner" | "restaurant_staff" | "driver" | "customer" | null;
+                                role: string | null;
                                 /** @enum {string|null} */
                                 role_label: "Administrateur TastyLife" | "Propriétaire du restaurant" | "Personnel du restaurant" | "Livreur" | "Client" | null;
                                 permissions: unknown[];
@@ -13555,7 +13963,7 @@ export interface operations {
                                  *     turns two-factor on, so the console can send them to set it up.
                                  *     False during a grace period (audit G-69).
                                  */
-                                two_factor_required: boolean;
+                                two_factor_required: string;
                                 /**
                                  * @description While a grace period lasts: when it ends, for the console's
                                  *     reminder. Null otherwise.
@@ -13580,17 +13988,12 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -13633,8 +14036,7 @@ export interface operations {
                                 name: string;
                                 email: string;
                                 phone: string | null;
-                                /** @enum {string|null} */
-                                role: "tastylife_admin" | "restaurant_owner" | "restaurant_staff" | "driver" | "customer" | null;
+                                role: string | null;
                                 /** @enum {string|null} */
                                 role_label: "Administrateur TastyLife" | "Propriétaire du restaurant" | "Personnel du restaurant" | "Livreur" | "Client" | null;
                                 permissions: unknown[];
@@ -13644,7 +14046,7 @@ export interface operations {
                                  *     turns two-factor on, so the console can send them to set it up.
                                  *     False during a grace period (audit G-69).
                                  */
-                                two_factor_required: boolean;
+                                two_factor_required: string;
                                 /**
                                  * @description While a grace period lasts: when it ends, for the console's
                                  *     reminder. Null otherwise.
@@ -13663,17 +14065,12 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -13730,8 +14127,7 @@ export interface operations {
                                 name: string;
                                 email: string;
                                 phone: string | null;
-                                /** @enum {string|null} */
-                                role: "tastylife_admin" | "restaurant_owner" | "restaurant_staff" | "driver" | "customer" | null;
+                                role: string | null;
                                 /** @enum {string|null} */
                                 role_label: "Administrateur TastyLife" | "Propriétaire du restaurant" | "Personnel du restaurant" | "Livreur" | "Client" | null;
                                 permissions: unknown[];
@@ -13741,7 +14137,7 @@ export interface operations {
                                  *     turns two-factor on, so the console can send them to set it up.
                                  *     False during a grace period (audit G-69).
                                  */
-                                two_factor_required: boolean;
+                                two_factor_required: string;
                                 /**
                                  * @description While a grace period lasts: when it ends, for the console's
                                  *     reminder. Null otherwise.
@@ -13938,8 +14334,7 @@ export interface operations {
                                     price_centimes: number;
                                     image_url: null;
                                     position: number;
-                                    /** @enum {string} */
-                                    availability: "available" | "out_of_stock_until_open" | "hidden";
+                                    availability: string;
                                     /** @enum {string} */
                                     availability_label: "Disponible" | "Épuisé jusqu’à la prochaine ouverture" | "Masqué";
                                     out_of_stock_until: string | null;
@@ -14178,8 +14573,7 @@ export interface operations {
                             price_centimes: number;
                             image_url: null;
                             position: number;
-                            /** @enum {string} */
-                            availability: "available" | "out_of_stock_until_open" | "hidden";
+                            availability: string;
                             /** @enum {string} */
                             availability_label: "Disponible" | "Épuisé jusqu’à la prochaine ouverture" | "Masqué";
                             out_of_stock_until: string | null;
@@ -14333,8 +14727,7 @@ export interface operations {
                             price_centimes: number;
                             image_url: null;
                             position: number;
-                            /** @enum {string} */
-                            availability: "available" | "out_of_stock_until_open" | "hidden";
+                            availability: string;
                             /** @enum {string} */
                             availability_label: "Disponible" | "Épuisé jusqu’à la prochaine ouverture" | "Masqué";
                             out_of_stock_until: string | null;
@@ -14444,8 +14837,7 @@ export interface operations {
                             price_centimes: number;
                             image_url: null;
                             position: number;
-                            /** @enum {string} */
-                            availability: "available" | "out_of_stock_until_open" | "hidden";
+                            availability: string;
                             /** @enum {string} */
                             availability_label: "Disponible" | "Épuisé jusqu’à la prochaine ouverture" | "Masqué";
                             out_of_stock_until: string | null;
@@ -14616,8 +15008,7 @@ export interface operations {
                             price_centimes: number;
                             image_url: null;
                             position: number;
-                            /** @enum {string} */
-                            availability: "available" | "out_of_stock_until_open" | "hidden";
+                            availability: string;
                             /** @enum {string} */
                             availability_label: "Disponible" | "Épuisé jusqu’à la prochaine ouverture" | "Masqué";
                             out_of_stock_until: string | null;
@@ -14717,8 +15108,7 @@ export interface operations {
                             price_centimes: number;
                             image_url: null;
                             position: number;
-                            /** @enum {string} */
-                            availability: "available" | "out_of_stock_until_open" | "hidden";
+                            availability: string;
                             /** @enum {string} */
                             availability_label: "Disponible" | "Épuisé jusqu’à la prochaine ouverture" | "Masqué";
                             out_of_stock_until: string | null;
@@ -14817,8 +15207,7 @@ export interface operations {
                             price_centimes: number;
                             image_url: null;
                             position: number;
-                            /** @enum {string} */
-                            availability: "available" | "out_of_stock_until_open" | "hidden";
+                            availability: string;
                             /** @enum {string} */
                             availability_label: "Disponible" | "Épuisé jusqu’à la prochaine ouverture" | "Masqué";
                             out_of_stock_until: string | null;
@@ -14917,8 +15306,7 @@ export interface operations {
                             price_centimes: number;
                             image_url: null;
                             position: number;
-                            /** @enum {string} */
-                            availability: "available" | "out_of_stock_until_open" | "hidden";
+                            availability: string;
                             /** @enum {string} */
                             availability_label: "Disponible" | "Épuisé jusqu’à la prochaine ouverture" | "Masqué";
                             out_of_stock_until: string | null;
@@ -15024,8 +15412,7 @@ export interface operations {
                             price_centimes: number;
                             image_url: null;
                             position: number;
-                            /** @enum {string} */
-                            availability: "available" | "out_of_stock_until_open" | "hidden";
+                            availability: string;
                             /** @enum {string} */
                             availability_label: "Disponible" | "Épuisé jusqu’à la prochaine ouverture" | "Masqué";
                             out_of_stock_until: string | null;
@@ -15125,8 +15512,7 @@ export interface operations {
                             price_centimes: number;
                             image_url: null;
                             position: number;
-                            /** @enum {string} */
-                            availability: "available" | "out_of_stock_until_open" | "hidden";
+                            availability: string;
                             /** @enum {string} */
                             availability_label: "Disponible" | "Épuisé jusqu’à la prochaine ouverture" | "Masqué";
                             out_of_stock_until: string | null;
@@ -15232,8 +15618,7 @@ export interface operations {
                             price_centimes: number;
                             image_url: null;
                             position: number;
-                            /** @enum {string} */
-                            availability: "available" | "out_of_stock_until_open" | "hidden";
+                            availability: string;
                             /** @enum {string} */
                             availability_label: "Disponible" | "Épuisé jusqu’à la prochaine ouverture" | "Masqué";
                             out_of_stock_until: string | null;
@@ -16049,17 +16434,12 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -16102,7 +16482,7 @@ export interface operations {
                                 {
                                     /** @constant */
                                     key: "hours";
-                                    done: boolean;
+                                    done: string;
                                 },
                                 {
                                     /** @constant */
@@ -16377,7 +16757,7 @@ export interface operations {
                                 {
                                     /** @constant */
                                     key: "hours";
-                                    done: boolean;
+                                    done: string;
                                 },
                                 {
                                     /** @constant */
@@ -16548,7 +16928,7 @@ export interface operations {
                                 {
                                     /** @constant */
                                     key: "hours";
-                                    done: boolean;
+                                    done: string;
                                 },
                                 {
                                     /** @constant */
@@ -16610,6 +16990,9 @@ export interface operations {
                     client_subtotal_centimes?: number | null;
                     discount_code?: string | null;
                     loyalty_points?: number | null;
+                    /** Format: date-time */
+                    scheduled_for?: string | null;
+                    tip_centimes?: number | null;
                     lines: {
                         /** Format: uuid */
                         item_id?: string | null;
@@ -16631,15 +17014,13 @@ export interface operations {
                     "application/json": {
                         data: string | {
                             branch_id: string;
-                            /** @enum {string} */
-                            currency: "CDF" | "USD";
+                            currency: string;
                             discount: {
                                 code: string;
                                 valid: boolean;
                                 reason: string;
                                 message: string;
-                                /** @constant */
-                                amount_minor: 0;
+                                amount_minor: number;
                             } | {
                                 code: string;
                                 valid: boolean;
@@ -16653,23 +17034,71 @@ export interface operations {
                                 reason: "sign_in_required";
                                 /** @constant */
                                 message: "Connectez-vous pour utiliser un code de réduction.";
-                                /** @constant */
-                                amount_minor: 0;
+                                amount_minor: number;
                             } | null;
                             loyalty: {
+                                /** @description The customer's points, and what they are worth in centimes. */
+                                balance: string;
+                                value_centimes: string;
+                                requested_points: number;
+                                points_applied: string;
+                                discount_centimes: string;
+                                /**
+                                 * @description False with a reason (sign_in_required, insufficient_points or
+                                 *     an error code) and a message in the request's language.
+                                 */
+                                valid: boolean;
+                                reason: null;
+                                message: null;
+                            } | {
+                                /** @description The customer's points, and what they are worth in centimes. */
+                                balance: string;
+                                value_centimes: string;
+                                requested_points: number;
+                                points_applied: number;
+                                discount_centimes: number;
+                                /**
+                                 * @description False with a reason (sign_in_required, insufficient_points or
+                                 *     an error code) and a message in the request's language.
+                                 */
+                                valid: boolean;
+                                reason: string;
+                                message: string;
+                            } | {
+                                /** @description The customer's points, and what they are worth in centimes. */
+                                balance: string;
+                                value_centimes: string;
+                                requested_points: number;
+                                points_applied: number;
+                                discount_centimes: number;
+                                /**
+                                 * @description False with a reason (sign_in_required, insufficient_points or
+                                 *     an error code) and a message in the request's language.
+                                 */
+                                valid: boolean;
+                                /** @constant */
+                                reason: "insufficient_points";
+                                message: string;
+                            } | {
+                                /** @description The customer's points, and what they are worth in centimes. */
                                 balance: number;
                                 value_centimes: number;
                                 requested_points: number;
                                 points_applied: number;
                                 discount_centimes: number;
+                                /**
+                                 * @description False with a reason (sign_in_required, insufficient_points or
+                                 *     an error code) and a message in the request's language.
+                                 */
                                 valid: boolean;
-                                reason: string | null;
-                                message: string | null;
+                                /** @constant */
+                                reason: "sign_in_required";
+                                /** @constant */
+                                message: "Connectez-vous pour utiliser vos points.";
                             } | null;
                             lines: unknown[];
-                            /** @constant */
-                            subtotal_centimes: 0;
-                            delivery_fee_centimes: number;
+                            subtotal_centimes: number;
+                            delivery_fee_centimes: string;
                             /**
                              * @description Named so nothing downstream can present this as a road-distance
                              *     fare. It is hexagon rings, and it is a demo placeholder.
@@ -16677,16 +17106,15 @@ export interface operations {
                              */
                             delivery_fee_basis: "h3_grid_rings_demo_placeholder";
                             /** @description Fee rules and tax (audit G-115). Zero when none are configured. */
-                            small_order_fee_centimes: number;
-                            minimum_order_centimes: number | null;
+                            small_order_fee_centimes: string;
+                            minimum_order_centimes: string;
                             tax: {
                                 tax_centimes: number;
                                 rate_basis_points: number;
                                 inclusive: boolean;
                                 label: string;
                             } | {
-                                /** @constant */
-                                tax_centimes: 0;
+                                tax_centimes: number;
                                 rate_basis_points: null;
                                 inclusive: boolean;
                                 label: null;
@@ -16697,16 +17125,31 @@ export interface operations {
                              *     applied above. Placing the order with these same choices
                              *     charges exactly this (tracker RM-22); send it back as
                              *     client_payable_centimes.
+                             *     A tip chosen at checkout is added on top (tracker #54): it is
+                             *     paid with the order and is all the driver's.
                              */
                             payable_total_centimes: number;
+                            tip_centimes: number;
+                            /** @description What the tip choice offers in this order's currency. */
+                            tips: unknown[];
+                            /**
+                             * @description The slot asked for, when one was (G-124): null when it is
+                             *     fine, otherwise why not, so checkout can ask for another.
+                             */
+                            schedule: {
+                                scheduled_for: string;
+                                bookable: string;
+                                reason: string;
+                                message: string;
+                            } | null;
                             /** @enum {string} */
                             fulfilment: "pickup" | "delivery";
                             changes: ({
                                 /** @constant */
                                 type: "branch_closed";
                                 item: string;
-                                /** @constant */
-                                detail: "Cette succursale est fermée en ce moment.";
+                                /** @enum {string} */
+                                detail: "Cette succursale est fermée en ce moment." | "This branch is closed at the time you chose.";
                             } | {
                                 /** @constant */
                                 type: "currency_not_accepted";
@@ -16749,7 +17192,7 @@ export interface operations {
                                 /** @constant */
                                 item: "Total de la commande";
                                 detail: string;
-                                minimum_order_centimes: number | null;
+                                minimum_order_centimes: string;
                             } | {
                                 /** @constant */
                                 type: "price_changed";
@@ -16777,17 +17220,72 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "customer.branches.slots": {
+        parameters: {
+            query?: {
+                fulfilment?: "delivery" | "pickup" | null;
+                address_id?: string | null;
+                lat?: number;
+                lng?: number;
+            };
+            header?: never;
+            path: {
+                branch: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        /** @description Error overview. */
-                        message: string;
+                        data: string | {
+                            branch_id: string;
+                            enabled: string;
+                            /** @enum {string} */
+                            fulfilment: "pickup" | "delivery";
+                            timezone: string;
+                            slot_minutes: number;
+                            max_days_ahead: number;
+                            /** @description Preparation (busy mode included) plus travel: the least notice. */
+                            lead_minutes: number;
+                            days: unknown[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
                     };
                 };
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -16886,6 +17384,10 @@ export interface operations {
                     client_payable_centimes?: number | null;
                     discount_code?: string | null;
                     payment_method?: components["schemas"]["OrderPaymentMethod"] | null;
+                    /** Format: date-time */
+                    scheduled_for?: string | null;
+                    tip_centimes?: number | null;
+                    leave_at_door?: boolean | null;
                     lines: {
                         /** Format: uuid */
                         item_id?: string | null;
@@ -17047,159 +17549,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        data: string | {
-                            order: {
-                                id: string;
-                                reference: string;
-                                /** @enum {string} */
-                                status: "placed" | "accepted" | "preparing" | "ready" | "dispatched" | "picked_up" | "delivered" | "cancelled";
-                                is_active: boolean;
-                                placed_at: string | null;
-                                delivered_at: string | null;
-                                fulfilment: unknown;
-                            };
-                            delivery_failure: {
-                                reason: string;
-                                /** @enum {string} */
-                                message: "Votre livreur a attendu à votre adresse mais n'a pas pu vous joindre." | "Votre livreur n'a pas trouvé votre adresse." | "La commande a été refusée à la porte." | "Votre livreur n'a pas pu atteindre votre adresse en sécurité." | "Votre livreur n'a pas pu vous remettre votre commande.";
-                                reported_at: string;
-                                /** @description open while operations decide; then the order is cancelled. */
-                                status: string;
-                            } | null;
-                            pickup: {
-                                restaurant: string;
-                                branch: string;
-                                /** @description Where to collect a pickup order (G-131). */
-                                address: unknown;
-                                /** @description A restaurant's own address is public information. */
-                                lat: number | null;
-                                lng: number | null;
-                            };
-                            dropoff: {
-                                lat: unknown;
-                                lng: unknown;
-                                address: unknown;
-                            };
-                            /**
-                             * @description Told by the server, so three clients do not each invent a rate.
-                             * @constant
-                             */
-                            poll_after_seconds: 5;
-                            delivery: {
-                                /** @enum {string} */
-                                stage: "offline" | "idle" | "offerPending" | "assigned" | "toRestaurant" | "atRestaurant" | "pickedUp" | "toCustomer" | "arrived" | "handover" | "delivered" | "cancelled" | "reassigned";
-                                /** @enum {string} */
-                                stage_label: "Recherche d’un livreur" | "Un livreur est en route vers le restaurant" | "Votre livreur est au restaurant" | "Votre commande est en route" | "Votre livreur est arrivé" | "Livrée" | "Annulée";
-                                pickup_eta_at: string | null;
-                                dropoff_eta_at: string | null;
-                            };
-                            driver: {
-                                /**
-                                 * @description A first name, because that is what you need to greet someone at
-                                 *     a gate. Not a surname, a photo, a plate history or a phone
-                                 *     number.
-                                 */
-                                first_name: string | null;
-                                vehicle_type: components["schemas"]["VehicleType"] | null;
-                                /**
-                                 * @description A proxy number when one is configured, and null when it is not.
-                                 *     Never the driver's own number as a fallback.
-                                 */
-                                contact: string;
-                                location: {
-                                    lat: number;
-                                    lng: number;
-                                    recorded_at: string;
-                                } | null;
-                            };
-                        } | {
-                            order: {
-                                id: string;
-                                reference: string;
-                                /** @enum {string} */
-                                status: "placed" | "accepted" | "preparing" | "ready" | "dispatched" | "picked_up" | "delivered" | "cancelled";
-                                is_active: boolean;
-                                placed_at: string | null;
-                                delivered_at: string | null;
-                                fulfilment: unknown;
-                            };
-                            delivery_failure: {
-                                reason: string;
-                                /** @enum {string} */
-                                message: "Votre livreur a attendu à votre adresse mais n'a pas pu vous joindre." | "Votre livreur n'a pas trouvé votre adresse." | "La commande a été refusée à la porte." | "Votre livreur n'a pas pu atteindre votre adresse en sécurité." | "Votre livreur n'a pas pu vous remettre votre commande.";
-                                reported_at: string;
-                                /** @description open while operations decide; then the order is cancelled. */
-                                status: string;
-                            } | null;
-                            pickup: {
-                                restaurant: string;
-                                branch: string;
-                                /** @description Where to collect a pickup order (G-131). */
-                                address: unknown;
-                                /** @description A restaurant's own address is public information. */
-                                lat: number | null;
-                                lng: number | null;
-                            };
-                            dropoff: {
-                                lat: unknown;
-                                lng: unknown;
-                                address: unknown;
-                            };
-                            /**
-                             * @description Told by the server, so three clients do not each invent a rate.
-                             * @constant
-                             */
-                            poll_after_seconds: 5;
-                            delivery: {
-                                /** @enum {string} */
-                                stage: "offline" | "idle" | "offerPending" | "assigned" | "toRestaurant" | "atRestaurant" | "pickedUp" | "toCustomer" | "arrived" | "handover" | "delivered" | "cancelled" | "reassigned";
-                                /** @enum {string} */
-                                stage_label: "Recherche d’un livreur" | "Un livreur est en route vers le restaurant" | "Votre livreur est au restaurant" | "Votre commande est en route" | "Votre livreur est arrivé" | "Livrée" | "Annulée";
-                                pickup_eta_at: string | null;
-                                dropoff_eta_at: string | null;
-                            };
-                            driver: null;
-                        } | {
-                            order: {
-                                id: string;
-                                reference: string;
-                                /** @enum {string} */
-                                status: "placed" | "accepted" | "preparing" | "ready" | "dispatched" | "picked_up" | "delivered" | "cancelled";
-                                is_active: boolean;
-                                placed_at: string | null;
-                                delivered_at: string | null;
-                                fulfilment: unknown;
-                            };
-                            delivery_failure: {
-                                reason: string;
-                                /** @enum {string} */
-                                message: "Votre livreur a attendu à votre adresse mais n'a pas pu vous joindre." | "Votre livreur n'a pas trouvé votre adresse." | "La commande a été refusée à la porte." | "Votre livreur n'a pas pu atteindre votre adresse en sécurité." | "Votre livreur n'a pas pu vous remettre votre commande.";
-                                reported_at: string;
-                                /** @description open while operations decide; then the order is cancelled. */
-                                status: string;
-                            } | null;
-                            pickup: {
-                                restaurant: string;
-                                branch: string;
-                                /** @description Where to collect a pickup order (G-131). */
-                                address: unknown;
-                                /** @description A restaurant's own address is public information. */
-                                lat: number | null;
-                                lng: number | null;
-                            };
-                            dropoff: {
-                                lat: unknown;
-                                lng: unknown;
-                                address: unknown;
-                            };
-                            /**
-                             * @description Told by the server, so three clients do not each invent a rate.
-                             * @constant
-                             */
-                            poll_after_seconds: 5;
-                            delivery: null;
-                            driver: null;
-                        };
+                        data: string | unknown[];
                         meta: unknown[];
                     } | {
                         data: {
@@ -17302,7 +17652,7 @@ export interface operations {
     "owner.branches.orders": {
         parameters: {
             query?: {
-                status?: "placed" | "accepted" | "preparing" | "ready" | "dispatched" | "picked_up" | "delivered" | "cancelled" | null;
+                status?: "scheduled" | "placed" | "accepted" | "preparing" | "ready" | "dispatched" | "picked_up" | "delivered" | "cancelled" | null;
                 per_page?: number | null;
                 sort?: "placed_at" | "-placed_at" | "total_centimes" | "-total_centimes" | null;
                 /**
@@ -17311,6 +17661,8 @@ export interface operations {
                  *     orders.
                  */
                 live?: boolean | null;
+                /** @description Orders for later not yet released (G-124), soonest first. */
+                scheduled?: boolean | null;
                 page?: number | null;
             };
             header?: never;
@@ -17378,10 +17730,9 @@ export interface operations {
                         data: string | unknown[] | {
                             id: string;
                             reference: string;
+                            status: string;
                             /** @enum {string} */
-                            status: "placed" | "accepted" | "preparing" | "ready" | "dispatched" | "picked_up" | "delivered" | "cancelled";
-                            /** @enum {string} */
-                            status_label: "Nouvelle" | "Acceptée" | "En préparation" | "Prête" | "Livreur attribué" | "En route" | "Livrée" | "Annulée";
+                            status_label: "Programmée" | "Nouvelle" | "Acceptée" | "En préparation" | "Prête" | "Livreur attribué" | "En route" | "Livrée" | "Annulée";
                             placed_at: string | null;
                             ready_at: string | null;
                             delivered_at: string | null;
@@ -17391,11 +17742,8 @@ export interface operations {
                              * @enum {string}
                              */
                             payment_state: "paid" | "awaiting_payment" | "cash_on_delivery" | "refund_required" | "refunded";
-                            /**
-                             * @description Cash to the driver, or a mobile-money network paid up front (CA-14).
-                             * @enum {string}
-                             */
-                            payment_method: "cash" | "mpesa" | "orange_money" | "airtel_money";
+                            /** @description Cash to the driver, or a mobile-money network paid up front (CA-14). */
+                            payment_method: string;
                             currency: string;
                             item_count: string;
                             customer_name: string;
@@ -17408,6 +17756,20 @@ export interface operations {
                             available_stages: unknown[];
                             /** @description Collected by the customer, or delivered by a driver (G-131). */
                             fulfilment: unknown;
+                            /**
+                             * @description Ordered for later (G-124): the time the customer wants it, and
+                             *     about when the kitchen gets it. Nothing to start before then;
+                             *     it arrives as a new order at release.
+                             */
+                            scheduled_for: string | null;
+                            releases_at: string | null;
+                            released_at: string | null;
+                            /**
+                             * @description The customer's tip for the driver (tracker #54). Shown so the
+                             *     restaurant is not surprised by it, and never counted as theirs:
+                             *     total_centimes above, the reports and the statements leave it out.
+                             */
+                            driver_tip_centimes: number;
                             /** @description Busy mode, adjustments and failed deliveries, at a glance. */
                             adjusted_centimes: number;
                             delivery_failed: boolean;
@@ -17417,14 +17779,12 @@ export interface operations {
                                  *     counter, not enough to identify them elsewhere.
                                  */
                                 display_name: string;
-                                /** @enum {string|null} */
-                                vehicle_type: "moto" | "bicycle" | "car" | null;
-                                /** @enum {string|null} */
-                                vehicle_label: "Moto" | "Vélo" | "Voiture" | null;
+                                vehicle_type: string;
+                                /** @enum {string} */
+                                vehicle_label: "Moto" | "Vélo" | "Voiture";
                                 vehicle_plate: string | null;
                                 pickup_eta_at: string | null;
-                                /** @enum {string} */
-                                stage: "offline" | "idle" | "offerPending" | "assigned" | "toRestaurant" | "atRestaurant" | "pickedUp" | "toCustomer" | "arrived" | "handover" | "delivered" | "cancelled" | "reassigned";
+                                stage: string;
                                 /** @enum {string} */
                                 stage_label: "Hors ligne" | "En attente d’une commande" | "Nouvelle commande proposée" | "Commande attribuée" | "En route vers le restaurant" | "Au restaurant" | "Commande récupérée" | "En route vers le client" | "Chez le client" | "Remise en cours de confirmation" | "Livrée" | "Annulée" | "Réattribuée";
                                 /**
@@ -17512,10 +17872,9 @@ export interface operations {
                         data: string | unknown[] | {
                             id: string;
                             reference: string;
+                            status: string;
                             /** @enum {string} */
-                            status: "placed" | "accepted" | "preparing" | "ready" | "dispatched" | "picked_up" | "delivered" | "cancelled";
-                            /** @enum {string} */
-                            status_label: "Nouvelle" | "Acceptée" | "En préparation" | "Prête" | "Livreur attribué" | "En route" | "Livrée" | "Annulée";
+                            status_label: "Programmée" | "Nouvelle" | "Acceptée" | "En préparation" | "Prête" | "Livreur attribué" | "En route" | "Livrée" | "Annulée";
                             placed_at: string | null;
                             ready_at: string | null;
                             delivered_at: string | null;
@@ -17525,11 +17884,8 @@ export interface operations {
                              * @enum {string}
                              */
                             payment_state: "paid" | "awaiting_payment" | "cash_on_delivery" | "refund_required" | "refunded";
-                            /**
-                             * @description Cash to the driver, or a mobile-money network paid up front (CA-14).
-                             * @enum {string}
-                             */
-                            payment_method: "cash" | "mpesa" | "orange_money" | "airtel_money";
+                            /** @description Cash to the driver, or a mobile-money network paid up front (CA-14). */
+                            payment_method: string;
                             currency: string;
                             item_count: string;
                             customer_name: string;
@@ -17542,6 +17898,20 @@ export interface operations {
                             available_stages: unknown[];
                             /** @description Collected by the customer, or delivered by a driver (G-131). */
                             fulfilment: unknown;
+                            /**
+                             * @description Ordered for later (G-124): the time the customer wants it, and
+                             *     about when the kitchen gets it. Nothing to start before then;
+                             *     it arrives as a new order at release.
+                             */
+                            scheduled_for: string | null;
+                            releases_at: string | null;
+                            released_at: string | null;
+                            /**
+                             * @description The customer's tip for the driver (tracker #54). Shown so the
+                             *     restaurant is not surprised by it, and never counted as theirs:
+                             *     total_centimes above, the reports and the statements leave it out.
+                             */
+                            driver_tip_centimes: number;
                             /** @description Busy mode, adjustments and failed deliveries, at a glance. */
                             adjusted_centimes: number;
                             delivery_failed: boolean;
@@ -17551,14 +17921,12 @@ export interface operations {
                                  *     counter, not enough to identify them elsewhere.
                                  */
                                 display_name: string;
-                                /** @enum {string|null} */
-                                vehicle_type: "moto" | "bicycle" | "car" | null;
-                                /** @enum {string|null} */
-                                vehicle_label: "Moto" | "Vélo" | "Voiture" | null;
+                                vehicle_type: string;
+                                /** @enum {string} */
+                                vehicle_label: "Moto" | "Vélo" | "Voiture";
                                 vehicle_plate: string | null;
                                 pickup_eta_at: string | null;
-                                /** @enum {string} */
-                                stage: "offline" | "idle" | "offerPending" | "assigned" | "toRestaurant" | "atRestaurant" | "pickedUp" | "toCustomer" | "arrived" | "handover" | "delivered" | "cancelled" | "reassigned";
+                                stage: string;
                                 /** @enum {string} */
                                 stage_label: "Hors ligne" | "En attente d’une commande" | "Nouvelle commande proposée" | "Commande attribuée" | "En route vers le restaurant" | "Au restaurant" | "Commande récupérée" | "En route vers le client" | "Chez le client" | "Remise en cours de confirmation" | "Livrée" | "Annulée" | "Réattribuée";
                                 /**
@@ -17651,10 +18019,9 @@ export interface operations {
                         data: string | unknown[] | {
                             id: string;
                             reference: string;
+                            status: string;
                             /** @enum {string} */
-                            status: "placed" | "accepted" | "preparing" | "ready" | "dispatched" | "picked_up" | "delivered" | "cancelled";
-                            /** @enum {string} */
-                            status_label: "Nouvelle" | "Acceptée" | "En préparation" | "Prête" | "Livreur attribué" | "En route" | "Livrée" | "Annulée";
+                            status_label: "Programmée" | "Nouvelle" | "Acceptée" | "En préparation" | "Prête" | "Livreur attribué" | "En route" | "Livrée" | "Annulée";
                             placed_at: string | null;
                             ready_at: string | null;
                             delivered_at: string | null;
@@ -17664,11 +18031,8 @@ export interface operations {
                              * @enum {string}
                              */
                             payment_state: "paid" | "awaiting_payment" | "cash_on_delivery" | "refund_required" | "refunded";
-                            /**
-                             * @description Cash to the driver, or a mobile-money network paid up front (CA-14).
-                             * @enum {string}
-                             */
-                            payment_method: "cash" | "mpesa" | "orange_money" | "airtel_money";
+                            /** @description Cash to the driver, or a mobile-money network paid up front (CA-14). */
+                            payment_method: string;
                             currency: string;
                             item_count: string;
                             customer_name: string;
@@ -17681,6 +18045,20 @@ export interface operations {
                             available_stages: unknown[];
                             /** @description Collected by the customer, or delivered by a driver (G-131). */
                             fulfilment: unknown;
+                            /**
+                             * @description Ordered for later (G-124): the time the customer wants it, and
+                             *     about when the kitchen gets it. Nothing to start before then;
+                             *     it arrives as a new order at release.
+                             */
+                            scheduled_for: string | null;
+                            releases_at: string | null;
+                            released_at: string | null;
+                            /**
+                             * @description The customer's tip for the driver (tracker #54). Shown so the
+                             *     restaurant is not surprised by it, and never counted as theirs:
+                             *     total_centimes above, the reports and the statements leave it out.
+                             */
+                            driver_tip_centimes: number;
                             /** @description Busy mode, adjustments and failed deliveries, at a glance. */
                             adjusted_centimes: number;
                             delivery_failed: boolean;
@@ -17690,14 +18068,12 @@ export interface operations {
                                  *     counter, not enough to identify them elsewhere.
                                  */
                                 display_name: string;
-                                /** @enum {string|null} */
-                                vehicle_type: "moto" | "bicycle" | "car" | null;
-                                /** @enum {string|null} */
-                                vehicle_label: "Moto" | "Vélo" | "Voiture" | null;
+                                vehicle_type: string;
+                                /** @enum {string} */
+                                vehicle_label: "Moto" | "Vélo" | "Voiture";
                                 vehicle_plate: string | null;
                                 pickup_eta_at: string | null;
-                                /** @enum {string} */
-                                stage: "offline" | "idle" | "offerPending" | "assigned" | "toRestaurant" | "atRestaurant" | "pickedUp" | "toCustomer" | "arrived" | "handover" | "delivered" | "cancelled" | "reassigned";
+                                stage: string;
                                 /** @enum {string} */
                                 stage_label: "Hors ligne" | "En attente d’une commande" | "Nouvelle commande proposée" | "Commande attribuée" | "En route vers le restaurant" | "Au restaurant" | "Commande récupérée" | "En route vers le client" | "Chez le client" | "Remise en cours de confirmation" | "Livrée" | "Annulée" | "Réattribuée";
                                 /**
@@ -17801,7 +18177,7 @@ export interface operations {
         parameters: {
             query?: {
                 q?: string | null;
-                status?: "placed" | "accepted" | "preparing" | "ready" | "dispatched" | "picked_up" | "delivered" | "cancelled" | null;
+                status?: "scheduled" | "placed" | "accepted" | "preparing" | "ready" | "dispatched" | "picked_up" | "delivered" | "cancelled" | null;
                 from?: string | null;
                 to?: string | null;
                 per_page?: number | null;
@@ -17862,10 +18238,9 @@ export interface operations {
                         data: string | {
                             id: unknown;
                             reference: unknown;
+                            status: string;
                             /** @enum {string} */
-                            status: "placed" | "accepted" | "preparing" | "ready" | "dispatched" | "picked_up" | "delivered" | "cancelled";
-                            /** @enum {string} */
-                            status_label: "Nouvelle" | "Acceptée" | "En préparation" | "Prête" | "Livreur attribué" | "En route" | "Livrée" | "Annulée";
+                            status_label: "Programmée" | "Nouvelle" | "Acceptée" | "En préparation" | "Prête" | "Livreur attribué" | "En route" | "Livrée" | "Annulée";
                             restaurant: string | null;
                             branch: string | null;
                             customer_name: string | null;
@@ -17873,6 +18248,8 @@ export interface operations {
                             total_centimes: unknown;
                             currency: unknown;
                             placed_at: string | null;
+                            /** @description Ordered for later (G-124): the time the customer chose. */
+                            scheduled_for: string | null;
                             customer: {
                                 name: string;
                                 phone: string;
@@ -17883,9 +18260,8 @@ export interface operations {
                             /**
                              * @description Chosen at checkout (CA-14); a mobile-money order waits for its
                              *     payment until payment_due_at (RM-21).
-                             * @enum {string}
                              */
-                            payment_method: "cash" | "mpesa" | "orange_money" | "airtel_money";
+                            payment_method: string;
                             payment_due_at: string | null;
                             paid_at: string | null;
                             subtotal_centimes: unknown;
@@ -17935,8 +18311,7 @@ export interface operations {
                                 order: {
                                     id: string;
                                     reference: string;
-                                    /** @enum {string} */
-                                    status: "placed" | "accepted" | "preparing" | "ready" | "dispatched" | "picked_up" | "delivered" | "cancelled";
+                                    status: string;
                                     restaurant: string | null;
                                     customer_name: unknown;
                                     customer_phone: unknown;
@@ -17956,11 +18331,20 @@ export interface operations {
                             }[];
                             delivered_at: string | null;
                             cancelled_at: string | null;
+                            /**
+                             * @description The driver's tip (tracker #54): not part of the total, all the
+                             *     driver's; collected in cash with a checkout tip on a cash order.
+                             */
+                            tip_centimes: number;
+                            tip_source: unknown;
+                            tip_added_at: string | null;
+                            leave_at_door: boolean;
+                            released_at: string | null;
                             cash_collected_centimes: unknown;
                             cash_collected_at: string | null;
                             cancellation_reason: string | null;
                             cancellation_code: unknown;
-                            cancellation_message: null | string | "TastyLife a annulé cette commande.";
+                            cancellation_message: null | string | ("Le restaurant n’a plus un des articles de votre commande." | "Le restaurant a dû fermer." | "Le restaurant est trop occupé pour préparer votre commande." | "Annulée à votre demande." | "Le restaurant n’a pas pu préparer votre commande." | "Vous avez annulé cette commande." | "Le restaurant n’a pas accepté votre commande à temps." | "Aucun livreur n’était disponible pour livrer votre commande." | "TastyLife a annulé cette commande." | "Votre livreur n'a pas pu vous remettre cette commande ; elle n'a donc pas été livrée." | "Le paiement de cette commande n'est pas arrivé à temps : elle n'a donc pas été envoyée au restaurant." | "Your order for later could not be sent to the restaurant at the time you chose.");
                             items: {
                                 name: string;
                                 quantity: string;
@@ -17985,6 +18369,15 @@ export interface operations {
                                 stage: string;
                                 stage_label: string;
                                 driver: string | null;
+                                /** @description The hand-over photo, by a short-lived link (feature #41). */
+                                proof: {
+                                    taken_at: string | null;
+                                    left_at_door: boolean;
+                                    photo_url: string | null;
+                                    photo_expires_at: null;
+                                    /** @description Deleted after the retention period (docs/ops/data-retention.md). */
+                                    removed_at: string | null;
+                                } | null;
                             }[];
                         };
                         meta: unknown[];
@@ -18107,17 +18500,12 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -18160,17 +18548,12 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -18191,10 +18574,9 @@ export interface operations {
                     "application/json": {
                         data: string | {
                             methods: unknown[];
-                            /** @constant */
-                            default_method: "cash";
+                            default_method: string;
                             /** @description True only where the gateway moves no money (local and testing). */
-                            simulated: boolean;
+                            simulated: string;
                             payment_timeout_minutes: number;
                         };
                         meta: unknown[];
@@ -18206,17 +18588,12 @@ export interface operations {
                     };
                 };
             };
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -18250,10 +18627,10 @@ export interface operations {
                         data: string | {
                             id: string;
                             order_id: string;
-                            /** @enum {string} */
-                            status: "pending" | "processing" | "succeeded" | "failed" | "cancelled" | "refunded";
-                            /** @enum {string} */
-                            method: "mpesa" | "orange_money" | "airtel_money";
+                            status: string;
+                            /** @description "order", or "tip" for a tip paid after delivery (tracker #54). */
+                            purpose: string;
+                            method: string;
                             payer: string;
                             amount_centimes: number;
                             currency: string;
@@ -18265,7 +18642,95 @@ export interface operations {
                              * @description Said plainly, so no screen can show a simulated payment as a
                              *     real charge.
                              */
-                            simulated: boolean;
+                            simulated: string;
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "customer.orders.tip.store": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required. A repeat with the same key and the same request replays the original response; the same key with a different request is rejected as IDEMPOTENCY_KEY_REUSED. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                order: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    amount_centimes: number;
+                    method: components["schemas"]["PaymentMethod"];
+                    phone: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            id: string;
+                            order_id: string;
+                            status: string;
+                            /** @description "order", or "tip" for a tip paid after delivery (tracker #54). */
+                            purpose: string;
+                            method: string;
+                            payer: string;
+                            amount_centimes: number;
+                            currency: string;
+                            failure_reason: string | null;
+                            succeeded_at: string | null;
+                            /** @description Given back after the order was cancelled (tracker RM-21). */
+                            refunded_at: string | null;
+                            /**
+                             * @description Said plainly, so no screen can show a simulated payment as a
+                             *     real charge.
+                             */
+                            simulated: string;
                         };
                         meta: unknown[];
                     } | {
@@ -18327,10 +18792,10 @@ export interface operations {
                         data: string | {
                             id: string;
                             order_id: string;
-                            /** @enum {string} */
-                            status: "pending" | "processing" | "succeeded" | "failed" | "cancelled" | "refunded";
-                            /** @enum {string} */
-                            method: "mpesa" | "orange_money" | "airtel_money";
+                            status: string;
+                            /** @description "order", or "tip" for a tip paid after delivery (tracker #54). */
+                            purpose: string;
+                            method: string;
                             payer: string;
                             amount_centimes: number;
                             currency: string;
@@ -18342,7 +18807,7 @@ export interface operations {
                              * @description Said plainly, so no screen can show a simulated payment as a
                              *     real charge.
                              */
-                            simulated: boolean;
+                            simulated: string;
                         };
                         meta: unknown[];
                     } | {
@@ -18395,8 +18860,7 @@ export interface operations {
                     "application/json": {
                         data: string | {
                             received: boolean;
-                            /** @enum {string} */
-                            status: "pending" | "processing" | "succeeded" | "failed" | "cancelled" | "refunded";
+                            status: string;
                         };
                         meta: unknown[];
                     } | {
@@ -18414,17 +18878,12 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -18523,31 +18982,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": {
-                    name: string;
-                    /** Format: uuid */
-                    zone_id?: string | null;
-                    base_fee_centimes: number;
-                    per_ring_centimes: number;
-                    max_fee_centimes?: number | null;
-                    distance_bands?: {
-                        up_to_rings: number;
-                        fee_centimes: number;
-                    }[] | null;
-                    minimum_order_centimes?: number | null;
-                    small_order_threshold_centimes?: number | null;
-                    small_order_fee_centimes?: number | null;
-                    /**
-                     * @description The money the amounts above are in (audit G-40). Orders in
-                     *     another currency get them converted at the administrators' rate.
-                     */
-                    currency?: string | null;
-                    active?: boolean;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             201: {
                 headers: {
@@ -18618,31 +19053,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    name?: string;
-                    /** Format: uuid */
-                    zone_id?: string | null;
-                    base_fee_centimes?: number;
-                    per_ring_centimes?: number;
-                    max_fee_centimes?: number | null;
-                    distance_bands?: {
-                        up_to_rings: number;
-                        fee_centimes: number;
-                    }[] | null;
-                    minimum_order_centimes?: number | null;
-                    small_order_threshold_centimes?: number | null;
-                    small_order_fee_centimes?: number | null;
-                    /**
-                     * @description The money the amounts above are in (audit G-40). Orders in
-                     *     another currency get them converted at the administrators' rate.
-                     */
-                    currency?: string | null;
-                    active?: boolean;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {
@@ -18657,13 +19068,16 @@ export interface operations {
                                 id: string;
                                 name: string;
                             } | null;
-                            base_fee_centimes: string;
-                            per_ring_centimes: string;
-                            max_fee_centimes: string;
-                            distance_bands: string;
-                            minimum_order_centimes: string;
-                            small_order_threshold_centimes: string;
-                            small_order_fee_centimes: string;
+                            base_fee_centimes: number;
+                            per_ring_centimes: number;
+                            max_fee_centimes: number | null;
+                            distance_bands: {
+                                up_to_rings: number;
+                                fee_centimes: number;
+                            }[] | null;
+                            minimum_order_centimes: number | null;
+                            small_order_threshold_centimes: number | null;
+                            small_order_fee_centimes: number | null;
                             currency: string;
                             active: boolean;
                             updated_at: string | null;
@@ -18711,19 +19125,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": {
-                    country_code: string;
-                    city?: string | null;
-                    label: string;
-                    rate_basis_points: number;
-                    inclusive?: boolean;
-                    applies_to_fees?: boolean;
-                    active?: boolean;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             201: {
                 headers: {
@@ -18734,12 +19136,12 @@ export interface operations {
                         data: string | {
                             id: string;
                             country_code: string;
-                            city: string;
+                            city: string | null;
                             label: string;
-                            rate_basis_points: string;
-                            inclusive: string;
-                            applies_to_fees: string;
-                            active: string;
+                            rate_basis_points: number;
+                            inclusive: boolean;
+                            applies_to_fees: boolean;
+                            active: boolean;
                             updated_at: string | null;
                         };
                         meta: unknown[];
@@ -18784,19 +19186,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    country_code?: string;
-                    city?: string | null;
-                    label?: string;
-                    rate_basis_points?: number;
-                    inclusive?: boolean;
-                    applies_to_fees?: boolean;
-                    active?: boolean;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {
@@ -18807,12 +19197,12 @@ export interface operations {
                         data: string | {
                             id: string;
                             country_code: string;
-                            city: string;
+                            city: string | null;
                             label: string;
-                            rate_basis_points: string;
-                            inclusive: string;
-                            applies_to_fees: string;
-                            active: string;
+                            rate_basis_points: number;
+                            inclusive: boolean;
+                            applies_to_fees: boolean;
+                            active: boolean;
                             updated_at: string | null;
                         };
                         meta: unknown[];
@@ -19036,16 +19426,13 @@ export interface operations {
                             id: string;
                             type: string;
                             restaurant: string;
-                            /** @enum {string} */
-                            restaurant_status: "pending" | "active" | "suspended" | "closed";
+                            restaurant_status: string;
                             branch: string | null;
-                            /** @enum {string} */
-                            placement: "explore_featured" | "explore_banner" | "explore_collection";
+                            placement: string;
                             /** @enum {string} */
                             placement_label: "Explorer — rangée à la une" | "Explorer — bannière du haut" | "Explorer — collection";
                             priority: number;
-                            /** @enum {string} */
-                            state: "scheduled" | "active" | "paused" | "stopped" | "expired";
+                            state: string;
                             /** @enum {string} */
                             state_label: "Programmée" | "Active" | "En pause" | "Arrêtée" | "Expirée";
                             starts_at: string;
@@ -19186,16 +19573,13 @@ export interface operations {
                             id: string;
                             type: string;
                             restaurant: string;
-                            /** @enum {string} */
-                            restaurant_status: "pending" | "active" | "suspended" | "closed";
+                            restaurant_status: string;
                             branch: string | null;
-                            /** @enum {string} */
-                            placement: "explore_featured" | "explore_banner" | "explore_collection";
+                            placement: string;
                             /** @enum {string} */
                             placement_label: "Explorer — rangée à la une" | "Explorer — bannière du haut" | "Explorer — collection";
                             priority: number;
-                            /** @enum {string} */
-                            state: "scheduled" | "active" | "paused" | "stopped" | "expired";
+                            state: string;
                             /** @enum {string} */
                             state_label: "Programmée" | "Active" | "En pause" | "Arrêtée" | "Expirée";
                             starts_at: string;
@@ -19270,16 +19654,13 @@ export interface operations {
                             id: string;
                             type: string;
                             restaurant: string;
-                            /** @enum {string} */
-                            restaurant_status: "pending" | "active" | "suspended" | "closed";
+                            restaurant_status: string;
                             branch: string | null;
-                            /** @enum {string} */
-                            placement: "explore_featured" | "explore_banner" | "explore_collection";
+                            placement: string;
                             /** @enum {string} */
                             placement_label: "Explorer — rangée à la une" | "Explorer — bannière du haut" | "Explorer — collection";
                             priority: number;
-                            /** @enum {string} */
-                            state: "scheduled" | "active" | "paused" | "stopped" | "expired";
+                            state: string;
                             /** @enum {string} */
                             state_label: "Programmée" | "Active" | "En pause" | "Arrêtée" | "Expirée";
                             starts_at: string;
@@ -19454,8 +19835,7 @@ export interface operations {
                             name: string;
                             slug: string;
                             description: string | null;
-                            /** @enum {string} */
-                            status: "pending" | "active" | "suspended" | "closed";
+                            status: string;
                             is_orderable: boolean;
                             branches: {
                                 id: string;
@@ -19463,7 +19843,7 @@ export interface operations {
                                 address: string;
                                 status: string;
                                 timezone: string;
-                                preparation_minutes: string;
+                                preparation_minutes: number;
                                 /** @description Busy mode (audit G-131): extra minutes on top, until a time. */
                                 busy: {
                                     extra_minutes: number;
@@ -19632,8 +20012,7 @@ export interface operations {
                             id: string;
                             name: string;
                             slug: string;
-                            /** @enum {string} */
-                            status: "pending" | "active" | "suspended" | "closed";
+                            status: string;
                             status_reason: string | null;
                             is_orderable: boolean;
                             branch_count: number;
@@ -19709,8 +20088,7 @@ export interface operations {
                             id: string;
                             name: string;
                             slug: string;
-                            /** @enum {string} */
-                            status: "pending" | "active" | "suspended" | "closed";
+                            status: string;
                             status_reason: string | null;
                             is_orderable: boolean;
                             branch_count: number;
@@ -19872,17 +20250,12 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -20058,7 +20431,7 @@ export interface operations {
                                         {
                                             /** @constant */
                                             key: "hours";
-                                            done: boolean;
+                                            done: string;
                                         },
                                         {
                                             /** @constant */
@@ -20197,8 +20570,7 @@ export interface operations {
                             order: {
                                 id: string;
                                 reference: string;
-                                /** @enum {string} */
-                                status: "placed" | "accepted" | "preparing" | "ready" | "dispatched" | "picked_up" | "delivered" | "cancelled";
+                                status: string;
                                 total_centimes: number;
                                 on_risk_hold: boolean;
                             } | null;
@@ -21328,8 +21700,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: string | {
-                            /** @constant */
-                            secret: "";
+                            secret: string;
                             otpauth_uri: string;
                         };
                         meta: unknown[];
@@ -21392,17 +21763,12 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -21455,17 +21821,12 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
+            /** @description RATE_LIMITED - too many requests; wait for the Retry-After header. */
             429: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        /** @description Error overview. */
-                        message: string;
-                    };
-                };
+                content?: never;
             };
         };
     };

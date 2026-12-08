@@ -13,6 +13,7 @@ use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Http\Api\V1\Concerns\RequiresPermission;
+use App\Http\Api\V1\Resources\DeliveryProofPresenter;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Delivery;
@@ -118,7 +119,23 @@ final class DeliveryController extends Controller
                 'locked' => (bool) $model->handoverCode?->isLocked(),
                 'attempts_remaining' => $model->handoverCode?->attemptsRemaining(),
             ],
+
+            // The driver's photo of the hand-over (feature #41), by a link
+            // that works for a few minutes. Looking is on the record.
+            'proof' => $this->proof($request, $model),
         ]);
+    }
+
+    /** @return array<string, mixed>|null */
+    private function proof(Request $request, Delivery $model): ?array
+    {
+        $proof = DeliveryProofPresenter::make($model);
+
+        if ($proof !== null && $proof['photo_url'] !== null) {
+            app(AuditLogger::class)->record('delivery.proof_photo_viewed', $model, $request->user());
+        }
+
+        return $proof;
     }
 
     public function cancel(Request $request, string $delivery): JsonResponse

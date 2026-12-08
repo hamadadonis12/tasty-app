@@ -202,6 +202,7 @@ final class Disputes
 
         if ($resolution === 'refund_customer') {
             $paid = Payment::where('order_id', $order->id)
+                ->where('purpose', Payment::FOR_ORDER)
                 ->where('status', PaymentStatus::Succeeded)
                 ->whereNull('refund_required_at')
                 ->orderByDesc('id')

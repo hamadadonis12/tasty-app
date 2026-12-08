@@ -66,6 +66,8 @@ final class DomainEvents
             'delivery_fee_centimes' => (int) $order->delivery_fee_centimes,
             'discount_centimes' => (int) $order->discount_centimes,
             'total_centimes' => (int) $order->total_centimes,
+            // The driver's tip, apart from the total (tracker #54).
+            'tip_centimes' => (int) ($order->getAttribute('tip_centimes') ?? 0),
             'items' => OrderItem::query()->where('order_id', $order->id)->orderBy('id')->get()
                 ->map(fn (OrderItem $item): array => [
                     'menu_item_id' => $item->menu_item_id === null ? null : (string) DB::table('menu_items')->where('id', $item->menu_item_id)->value('public_id'),
@@ -75,6 +77,8 @@ final class DomainEvents
                     'line_total_centimes' => (int) $item->line_total_centimes,
                 ])->values()->all(),
             'placed_at' => ($order->placed_at ?? now())->toIso8601ZuluString(),
+            // An order for later (G-124): the slot chosen.
+            'scheduled_for' => $order->getAttribute('scheduled_for')?->toIso8601ZuluString(),
         ]);
     }
 
@@ -156,6 +160,8 @@ final class DomainEvents
             'method' => $payment->getAttribute('method') instanceof \BackedEnum ? (string) $payment->getAttribute('method')->value : (string) $payment->getAttribute('method'),
             'amount_centimes' => (int) $payment->getAttribute('amount_centimes'),
             'currency' => (string) $payment->getAttribute('currency'),
+            // What it pays for: the order, or a tip added after delivery (#54).
+            'purpose' => (string) ($payment->getAttribute('purpose') ?? 'order'),
         ]);
     }
 

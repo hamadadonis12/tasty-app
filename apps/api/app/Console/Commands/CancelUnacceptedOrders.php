@@ -31,10 +31,11 @@ final class CancelUnacceptedOrders extends Command
 
         // Counted from when the restaurant could see the order: a mobile-money
         // order from its payment, and not at all while it waits for one -
-        // orders:expire-unpaid deals with those (tracker RM-21).
+        // orders:expire-unpaid deals with those (tracker RM-21). An order for
+        // later from when it was released to the kitchen (G-124).
         Order::where('status', OrderStatus::Placed->value)
             ->visibleToRestaurant()
-            ->whereRaw('coalesce(paid_at, placed_at) < ?', [now()->subMinutes($minutes)])
+            ->whereRaw('coalesce(released_at, paid_at, placed_at) < ?', [now()->subMinutes($minutes)])
             ->orderBy('id')
             ->each(function (Order $order) use ($orders, &$cancelled): void {
                 try {

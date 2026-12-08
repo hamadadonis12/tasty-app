@@ -23,6 +23,11 @@ return [
     // Handover code attempts. They carry the driver's IP address.
     'handover_attempts_days' => (int) env('RETENTION_HANDOVER_ATTEMPTS_DAYS', 90),
 
+    // Proof-of-delivery photos (missing feature #41), counted from the end
+    // of the delivery. A photo on an order with an open dispute is kept until
+    // the dispute is closed. deliveries:prune-proof-photos, daily.
+    'delivery_proof_photos_days' => (int) env('RETENTION_DELIVERY_PROOF_PHOTOS_DAYS', 90),
+
     // Failed queue jobs, kept for investigation (queue:prune-failed).
     'failed_jobs_hours' => (int) env('RETENTION_FAILED_JOBS_HOURS', 168),
 

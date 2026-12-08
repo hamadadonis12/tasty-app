@@ -14,6 +14,13 @@ namespace App\Domain\Orders;
  */
 enum OrderStatus: string
 {
+    /*
+     * Ordered for later (tracker G-124): priced and paid, but not yet the
+     * restaurant's. The scheduler releases it as a placed order at the slot
+     * minus preparation and travel time; until then the customer may cancel
+     * it freely.
+     */
+    case Scheduled = 'scheduled';
     case Placed = 'placed';
     case Accepted = 'accepted';
     case Preparing = 'preparing';
@@ -27,6 +34,7 @@ enum OrderStatus: string
     public function allowedNext(): array
     {
         return match ($this) {
+            self::Scheduled => [self::Placed, self::Cancelled],
             self::Placed => [self::Accepted, self::Cancelled],
             self::Accepted => [self::Preparing, self::Cancelled],
             self::Preparing => [self::Ready, self::Cancelled],
@@ -84,6 +92,7 @@ enum OrderStatus: string
     public function label(): string
     {
         return match ($this) {
+            self::Scheduled => __('Scheduled'),
             self::Placed => __('New'),
             self::Accepted => __('Accepted'),
             self::Preparing => __('Preparing'),

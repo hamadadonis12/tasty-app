@@ -66,6 +66,10 @@ enum ErrorCode: string
     case RatingNotAllowed = 'RATING_NOT_ALLOWED';
     case DisputeNotAllowed = 'DISPUTE_NOT_ALLOWED';
     case StatementAlreadyPaid = 'STATEMENT_ALREADY_PAID';
+    // Orders for later (G-124), tips (#54), proof of delivery (#41).
+    case SlotUnavailable = 'SLOT_UNAVAILABLE';
+    case TipNotAllowed = 'TIP_NOT_ALLOWED';
+    case ProofPhotoRequired = 'PROOF_PHOTO_REQUIRED';
 
     // --- Transport-level refusals that used to surface as 500 ---------------
     case CsrfTokenMismatch = 'CSRF_TOKEN_MISMATCH';
@@ -112,7 +116,10 @@ enum ErrorCode: string
             self::ExchangeRateMissing,
             self::RatingNotAllowed,
             self::DisputeNotAllowed,
-            self::StatementAlreadyPaid => 409,
+            self::StatementAlreadyPaid,
+            self::SlotUnavailable,
+            self::TipNotAllowed,
+            self::ProofPhotoRequired => 409,
             self::HandoverLocked => 423,
             self::RateLimited => 429,
             self::CsrfTokenMismatch => 419,
@@ -175,6 +182,9 @@ enum ErrorCode: string
             self::RatingNotAllowed => __('This order cannot be rated.'),
             self::DisputeNotAllowed => __('A dispute cannot be opened on this order.'),
             self::StatementAlreadyPaid => __('This statement has already been marked as paid.'),
+            self::SlotUnavailable => __('That time is not available. Choose another time.'),
+            self::TipNotAllowed => __('A tip cannot be added to this order.'),
+            self::ProofPhotoRequired => __('Take a photo of the delivery before finishing it.'),
             self::CsrfTokenMismatch => __('This page has expired. Reload it and try again.'),
             self::PayloadTooLarge => __('That file is too large.'),
             self::Maintenance => __('TastyLife is being updated. Please try again in a few minutes.'),

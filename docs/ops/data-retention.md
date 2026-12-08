@@ -18,6 +18,7 @@ code, not by policy alone — the "Enforced by" column says where.
 | Account invitations | 3 days | `auth.passwords.invites.expire` | The person invited did not ask for the email |
 | IP addresses and email, phone and name details in audit entries | 90 days (`AUDIT_PERSONAL_DATA_DAYS`, never under 30) | Daily `audit:anonymise`; the database allows only that change | Long enough to investigate abuse. The entry itself stays; the archive never receives these fields (the IP becomes a keyed fingerprint) |
 | Handover code attempts (with the driver's IP address) | 90 days after the delivery ends | `HandoverAttempt::prunable()` | Disputes about a delivery are raised within weeks |
+| Proof-of-delivery photos (feature #41: the hand-over, or the order at a customer's door) | 90 days after the delivery ends (`RETENTION_DELIVERY_PROOF_PHOTOS_DAYS`), longer only while a dispute about the order is open | Daily `deliveries:prune-proof-photos` deletes the file and empties `deliveries.proof_photo_path`; the time it was taken and removed stay | Answers "was it delivered?" while that can still be asked. Stored re-encoded (no EXIF, so no GPS position), encrypted on the private documents disk, and shown only through signed links that expire after 5 minutes (`HANDOVER_PROOF_PHOTO_LINK_MINUTES`) |
 
 ## Business records
 

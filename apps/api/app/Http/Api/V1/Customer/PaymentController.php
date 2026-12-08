@@ -6,6 +6,8 @@ namespace App\Http\Api\V1\Customer;
 
 use App\Application\Payments\PaymentOptions;
 use App\Application\Payments\PaymentService;
+use App\Domain\Orders\OrderPaymentMethod;
+use App\Domain\Orders\PaymentMethodAvailability;
 use App\Domain\Payments\PaymentGateway;
 use App\Domain\Payments\PaymentMethod;
 use App\Domain\Shared\ErrorCode;
@@ -63,6 +65,41 @@ final class PaymentController extends Controller
         return ApiResponse::data(self::present($payment), status: 201);
     }
 
+    /**
+     * Tip the driver after delivery (tracker #54).
+     *
+     * The driver has left, so the tip is paid by mobile money, on the
+     * network the customer picks. It is the driver's once the provider
+     * confirms it. Within a day of delivery, once per order.
+     */
+    public function tip(Request $request, string $order, PaymentService $payments): JsonResponse
+    {
+        $validated = $request->validate([
+            'amount_centimes' => ['required', 'integer', 'min:1', 'max:100000000'],
+            'method' => ['required', Rule::enum(PaymentMethod::class)],
+            'phone' => ['required', 'string', 'max:24'],
+        ]);
+
+        // A network nobody can take is refused before anything is written.
+        if (! app(PaymentMethodAvailability::class)->isAvailable(OrderPaymentMethod::from($validated['method']), $request->user())) {
+            throw DomainException::of(ErrorCode::PaymentMethodUnavailable, ['payment_method' => $validated['method']]);
+        }
+
+        $customer = $this->customer($request);
+        $model = Order::where('public_id', $order)->where('customer_id', $customer->id)
+            ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+
+        $payment = $payments->startTip(
+            $model,
+            $customer,
+            PaymentMethod::from($validated['method']),
+            $validated['phone'],
+            (int) $validated['amount_centimes'],
+        );
+
+        return ApiResponse::data(self::present($payment), status: 201);
+    }
+
     public function show(Request $request, string $payment): JsonResponse
     {
         $model = Payment::where('public_id', $payment)
@@ -79,6 +116,8 @@ final class PaymentController extends Controller
             'id' => $payment->public_id,
             'order_id' => $payment->order->public_id,
             'status' => $payment->status->value,
+            // "order", or "tip" for a tip paid after delivery (tracker #54).
+            'purpose' => (string) ($payment->getAttribute('purpose') ?? Payment::FOR_ORDER),
             'method' => $payment->method->value,
             'payer' => '••••'.$payment->payer_last4,
             'amount_centimes' => $payment->amount_centimes,

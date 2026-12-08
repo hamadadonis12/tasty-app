@@ -50,6 +50,8 @@ final class OrderController extends Controller
             // OP-07): filtering one page of 25 in the portal lost older live
             // orders.
             'live' => ['nullable', 'boolean'],
+            // Orders for later not yet released (G-124), soonest first.
+            'scheduled' => ['nullable', 'boolean'],
             'page' => ['nullable', 'integer', 'min:1'],
         ]);
 
@@ -69,8 +71,11 @@ final class OrderController extends Controller
             // confirmed (tracker RM-21).
             ->visibleToRestaurant()
             ->when(isset($validated['status']), fn ($q) => $q->where('status', $validated['status']))
-            ->when($request->boolean('live'), fn ($q) => $q->whereNotIn('status', [OrderStatus::Delivered->value, OrderStatus::Cancelled->value]))
-            ->with(['items', 'customer', 'address', 'deliveries.driver.user', 'deliveries.driver.activeVehicle'])
+            // Live is what the kitchen works on now: an order for later is
+            // listed apart until it is released (G-124).
+            ->when($request->boolean('live'), fn ($q) => $q->whereNotIn('status', [OrderStatus::Delivered->value, OrderStatus::Cancelled->value, OrderStatus::Scheduled->value]))
+            ->when($request->boolean('scheduled'), fn ($q) => $q->where('status', OrderStatus::Scheduled->value)->orderBy('scheduled_for'))
+            ->with(['items', 'customer', 'address', 'branch', 'deliveries.driver.user', 'deliveries.driver.activeVehicle'])
             ->orderBy($column, str_starts_with($sort, '-') ? 'desc' : 'asc')
             ->paginate(min((int) ($validated['per_page'] ?? 25), 100));
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Api\V1\Driver;
 
 use App\Application\Audit\AuditLogger;
+use App\Application\Deliveries\DeliveryProofs;
 use App\Application\Deliveries\DeliveryStateMachine;
 use App\Application\Deliveries\FailedDeliveries;
 use App\Application\Handover\HandoverService;
@@ -142,11 +143,69 @@ final class DriverDeliveryController extends Controller
 
         return ApiResponse::data([
             'delivery' => DriverDeliveryResource::make($this->loaded($completed)),
-            'earning' => $completed->earning === null ? null : [
-                'amount_centimes' => $completed->earning->amount_centimes,
-                'earned_at' => $completed->earning->earned_at->toIso8601String(),
-            ],
+            'earning' => self::earningOf($completed),
         ]);
+    }
+
+    /**
+     * Photograph the hand-over (feature #41). Multipart, one photo. Kept
+     * private, without its location data; a new photo replaces the last.
+     */
+    public function proofPhoto(Request $request, string $delivery): JsonResponse
+    {
+        $validated = $request->validate([
+            'photo' => ['required', 'file', 'mimetypes:image/jpeg,image/png,image/webp', 'max:'.max(256, (int) config('handover.proof_photo.max_kilobytes', 8192))],
+        ]);
+
+        $updated = app(DeliveryProofs::class)->store(
+            $this->findOwn($request, $delivery),
+            $this->driver($request),
+            $validated['photo'],
+        );
+
+        return ApiResponse::data(DriverDeliveryResource::make($this->loaded($updated)), status: 201);
+    }
+
+    /**
+     * Leave the order at the door, as the customer asked (feature #41).
+     * Needs the photo above first; completes the delivery without a code.
+     */
+    public function leftAtDoor(Request $request, string $delivery): JsonResponse
+    {
+        $completed = $this->handover->leaveAtDoor(
+            $this->findOwn($request, $delivery),
+            $this->driver($request),
+        );
+
+        return ApiResponse::data([
+            'delivery' => DriverDeliveryResource::make($this->loaded($completed)),
+            'earning' => self::earningOf($completed),
+        ]);
+    }
+
+    /**
+     * What the finished delivery paid: the trip and the customer's tip
+     * (tracker #54), in their own currencies.
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function earningOf(Delivery $delivery): ?array
+    {
+        $earning = $delivery->earning()->first();
+
+        if ($earning === null) {
+            return null;
+        }
+
+        $tip = $delivery->tipEarning()->first();
+
+        return [
+            'amount_centimes' => $earning->amount_centimes,
+            'currency' => (string) ($earning->getAttribute('currency') ?? 'CDF'),
+            'tip_centimes' => (int) ($tip?->getAttribute('amount_centimes') ?? 0),
+            'tip_currency' => $tip?->getAttribute('currency'),
+            'earned_at' => $earning->earned_at->toIso8601String(),
+        ];
     }
 
     /**

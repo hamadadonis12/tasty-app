@@ -20,4 +20,21 @@ return [
     'max_attempts' => (int) env('HANDOVER_MAX_ATTEMPTS', 5),
 
     'ttl_minutes' => (int) env('HANDOVER_CODE_TTL_MINUTES', 120),
+
+    /*
+     * Proof of delivery photo (missing feature #41).
+     *
+     * Optional by default: the driver may take one at the hand-over. Set
+     * HANDOVER_PROOF_PHOTO_REQUIRED=true to require one everywhere, or turn it
+     * on or off for one city in the admin console (cities.proof_photo_required
+     * wins over this). An order left at the door always needs one.
+     */
+    'proof_photo' => [
+        'required' => (bool) env('HANDOVER_PROOF_PHOTO_REQUIRED', false),
+        // Largest upload accepted, in kilobytes.
+        'max_kilobytes' => (int) env('HANDOVER_PROOF_PHOTO_MAX_KB', 8192),
+        // How long a link to the photo works. Short: a link copied out of
+        // a screen stops working within minutes.
+        'link_minutes' => (int) env('HANDOVER_PROOF_PHOTO_LINK_MINUTES', 5),
+    ],
 ];

@@ -71,6 +71,11 @@
               "type": "integer",
               "minimum": 0
             },
+            "tip_centimes": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "The driver's tip chosen at checkout, not part of total_centimes (tracker #54). Absent in events written before tips existed."
+            },
             "items": {
               "type": "array",
               "minItems": 1,
@@ -114,6 +119,14 @@
             "placed_at": {
               "type": "string",
               "format": "date-time"
+            },
+            "scheduled_for": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time",
+              "description": "Set for an order for later (G-124): the slot the customer chose. The order is placed with status scheduled and released to its restaurant before this time."
             }
           },
           "required": [

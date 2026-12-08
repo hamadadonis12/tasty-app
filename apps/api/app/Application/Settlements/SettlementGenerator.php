@@ -139,7 +139,9 @@ final class SettlementGenerator
             ->join('drivers', 'drivers.id', '=', 'driver_earnings.driver_id')
             ->where('drivers.city_id', $city->getKey())
             ->where('driver_earnings.earned_at', '<', $end)
-            ->whereNotExists(fn ($q) => $q->from('settlement_lines')->whereColumn('settlement_lines.delivery_id', 'driver_earnings.delivery_id')->where('settlement_lines.kind', 'delivery'))
+            // A line per earning: the trip ("delivery") and a tip ("tip",
+            // tracker #54), each settled once.
+            ->whereNotExists(fn ($q) => $q->from('settlement_lines')->whereColumn('settlement_lines.delivery_id', 'driver_earnings.delivery_id')->whereColumn('settlement_lines.kind', 'driver_earnings.kind'))
             ->select('driver_earnings.*')
             ->with('delivery.order:id,reference')
             ->orderBy('driver_earnings.earned_at')
@@ -150,6 +152,10 @@ final class SettlementGenerator
             ->where('created_at', '<', $end)
             ->whereHas('driver', fn ($q) => $q->where('city_id', $city->getKey()))
             ->get();
+
+        // A tip the driver collected in cash at the door is already in their
+        // hand: TastyLife never received it and never pays it again.
+        $earnings = $earnings->reject(fn (DriverEarning $e): bool => $e->getAttribute('kind') === DriverEarning::TIP && $e->collectedInCash());
 
         $groups = [];
         foreach ($earnings as $earning) {
@@ -172,7 +178,7 @@ final class SettlementGenerator
                     SettlementLine::create([
                         'settlement_statement_id' => $statement->getKey(),
                         'delivery_id' => $earning->getAttribute('delivery_id'),
-                        'kind' => 'delivery',
+                        'kind' => $earning->getAttribute('kind') === DriverEarning::TIP ? 'tip' : 'delivery',
                         'reference' => (string) ($delivery?->getRelationValue('order')?->getAttribute('reference') ?? '—'),
                         'occurred_at' => $earning->getAttribute('earned_at'),
                         'gross_minor' => $amount,

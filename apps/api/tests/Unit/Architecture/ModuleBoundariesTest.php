@@ -148,6 +148,8 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Owner/RestaurantController.php' => 'Catalogue',
         'Api/V1/Owner/StaffController.php' => 'Catalogue',
         'Api/V1/Payments/PaymentWebhookController.php' => 'Payments',
+        // A proof-of-delivery photo behind a signed link (feature #41).
+        'Api/V1/Public/DeliveryProofPhotoController.php' => 'Fulfilment',
         'Api/V1/Public/RestaurantApplicationController.php' => 'Catalogue',
         'Api/V1/Realtime/EventController.php' => 'Platform',
         'Api/V1/Resources/AdminDriverResource.php' => 'Drivers',
@@ -155,6 +157,7 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Resources/CataloguePresenter.php' => 'Catalogue',
         'Api/V1/Resources/CustomerOrderResource.php' => 'Ordering',
         'Api/V1/Resources/CustomerResource.php' => 'Customers',
+        'Api/V1/Resources/DeliveryProofPresenter.php' => 'Fulfilment',
         'Api/V1/Resources/DriverDeliveryResource.php' => 'Fulfilment',
         'Api/V1/Resources/DriverResource.php' => 'Drivers',
         'Api/V1/Resources/FinancePresenter.php' => 'Payments',

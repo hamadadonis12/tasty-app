@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Resources;
 
+use App\Application\Deliveries\DeliveryProofs;
+use App\Application\Handover\HandoverService;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Providers\PhoneMasker;
 use App\Models\Delivery;
@@ -96,8 +98,15 @@ final class DriverDeliveryResource
                  * be told nothing either way.
                  */
                 'cash_to_collect_centimes' => self::placedOrder($order)->paymentState() === 'cash_on_delivery'
-                    ? (int) $order->getAttribute('total_centimes')
+                    ? HandoverService::cashDue(self::placedOrder($order))
                     : 0,
+                /*
+                 * The customer's tip, all of it the driver's (tracker #54).
+                 * Shown once the driver has the job, never on an offer, so
+                 * a tip cannot decide which orders get carried. Part of the
+                 * cash above when it is collected at the door.
+                 */
+                'tip_centimes' => (int) ($order->getAttribute('tip_centimes') ?? 0),
                 'currency' => $order->getAttribute('currency') ?? 'CDF',
                 'items' => $order->items->map(fn ($item): array => [
                     'name' => $item->name,
@@ -113,6 +122,23 @@ final class DriverDeliveryResource
                 'attempts_remaining' => $delivery->handoverCode?->attemptsRemaining()
                     ?? (int) config('handover.max_attempts'),
                 'locked' => (bool) $delivery->handoverCode?->isLocked(),
+            ],
+
+            /*
+             * Proof of delivery (feature #41): whether a photo is needed
+             * before the code, whether one was taken, and whether the
+             * customer asked for the order to be left at the door - which
+             * the driver may then do with a photo instead of the code, when
+             * there is nothing left to collect.
+             */
+            'proof' => [
+                'photo_required' => app(DeliveryProofs::class)->isRequired($delivery),
+                'photo_taken' => $delivery->getAttribute('proof_photo_path') !== null,
+                'taken_at' => $delivery->getAttribute('proof_photo_taken_at')?->toIso8601String(),
+                'leave_at_door' => (bool) $order->getAttribute('leave_at_door'),
+                'can_leave_at_door' => (bool) $order->getAttribute('leave_at_door')
+                    && ! self::placedOrder($order)->isAwaitingPayment()
+                    && (self::placedOrder($order)->paymentState() !== 'cash_on_delivery' || HandoverService::cashDue(self::placedOrder($order)) === 0),
             ],
         ];
     }

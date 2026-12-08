@@ -38,6 +38,9 @@ class Delivery extends Model
             'picked_up_at' => 'datetime',
             'delivered_at' => 'datetime',
             'cancelled_at' => 'datetime',
+            'proof_photo_taken_at' => 'datetime',
+            'proof_photo_removed_at' => 'datetime',
+            'left_at_door' => 'boolean',
         ];
     }
 
@@ -76,9 +79,16 @@ class Delivery extends Model
         return $this->hasMany(HandoverAttempt::class);
     }
 
+    /** What the trip paid. */
     public function earning(): HasOne
     {
-        return $this->hasOne(DriverEarning::class);
+        return $this->hasOne(DriverEarning::class)->where('kind', DriverEarning::DELIVERY);
+    }
+
+    /** The customer's tip, once it is the driver's (tracker #54). */
+    public function tipEarning(): HasOne
+    {
+        return $this->hasOne(DriverEarning::class)->where('kind', DriverEarning::TIP);
     }
 
     public function isActive(): bool

@@ -77,6 +77,10 @@ Schedule::command('queue:prune-failed', ['--hours' => (int) config('retention.fa
  */
 Schedule::command('orders:cancel-unaccepted')->everyMinute()->withoutOverlapping(5);
 
+// Orders for later go to their restaurant at slot minus preparation and
+// travel time (tracker G-124).
+Schedule::command('orders:release-scheduled')->everyMinute()->withoutOverlapping(5);
+
 // A payment the provider never answers for stops blocking the customer
 // (audit NF-021).
 Schedule::command('payments:expire-stuck')->everyFiveMinutes()->withoutOverlapping(10);
@@ -89,6 +93,9 @@ Schedule::command('orders:expire-unpaid')->everyMinute()->withoutOverlapping(5);
 // that runs out at midnight in Kinshasa stops the driver within the hour;
 // each reminder is sent once.
 Schedule::command('drivers:document-expiry')->hourly()->withoutOverlapping(30);
+
+// Proof-of-delivery photos past their retention period (feature #41).
+Schedule::command('deliveries:prune-proof-photos')->dailyAt('03:30')->timezone('UTC')->withoutOverlapping(60);
 
 // Unused checkout quotes (audit G-119).
 Schedule::command('orders:prune-quotes')->dailyAt('03:15')->timezone('UTC')->withoutOverlapping(60);

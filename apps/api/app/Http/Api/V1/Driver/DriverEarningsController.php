@@ -40,11 +40,21 @@ final class DriverEarningsController extends Controller
             default => $local->copy()->startOfDay(),
         })->utc();
 
-        $entries = DriverEarning::where('driver_id', $driver->id)
+        // Trips and tips earned in the period (tracker #54). A tip can be
+        // added up to a day after the trip, so it is counted when it came.
+        $rows = DriverEarning::where('driver_id', $driver->id)
             ->where('earned_at', '>=', $since)
             ->with('delivery.order.branch.restaurant')
             ->orderByDesc('earned_at')
             ->get();
+        $entries = $rows->filter(fn (DriverEarning $e): bool => $e->getAttribute('kind') !== DriverEarning::TIP)->values();
+        $tips = $rows->filter(fn (DriverEarning $e): bool => $e->getAttribute('kind') === DriverEarning::TIP)->values();
+        // Each trip shows its tip, whenever the tip came.
+        $tipByDelivery = DriverEarning::where('driver_id', $driver->id)
+            ->where('kind', DriverEarning::TIP)
+            ->whereIn('delivery_id', $entries->pluck('delivery_id'))
+            ->get()
+            ->keyBy('delivery_id');
 
         // Bonuses, penalties and corrections an administrator recorded for
         // this driver in the period. They are paid with the next statement,
@@ -54,7 +64,7 @@ final class DriverEarningsController extends Controller
         // Francs and dollars used to be added into one figure labelled francs.
         // Each currency now has its own line, and the headline total is one
         // of them.
-        $totals = $this->totals($entries, $adjustments, $this->cities->currency((int) $driver->getAttribute('city_id')));
+        $totals = $this->totals($entries, $tips, $adjustments, $this->cities->currency((int) $driver->getAttribute('city_id')));
         $main = $totals[0];
 
         return ApiResponse::data([
@@ -69,14 +79,19 @@ final class DriverEarningsController extends Controller
             'delivery_count' => $entries->count(),
             'totals' => $totals,
             'entries' => $entries->map(fn (DriverEarning $e): array => [
+                // The customer's tip for this trip, all the driver's (#54),
+                // in its own currency; and whether it was taken in cash.
+                'tip_centimes' => (int) ($tipByDelivery->get($e->delivery_id)?->getAttribute('amount_centimes') ?? 0),
+                'tip_currency' => $tipByDelivery->get($e->delivery_id)?->getAttribute('currency'),
+                'tip_in_cash' => (bool) $tipByDelivery->get($e->delivery_id)?->collectedInCash(),
                 'id' => $e->public_id,
                 'delivery_id' => $e->delivery?->getAttribute('public_id'),
                 'reference' => $e->delivery?->getAttribute('order')?->reference,
                 'restaurant' => $e->delivery?->getAttribute('order')?->branch?->restaurant?->name,
                 'amount_centimes' => $e->amount_centimes,
                 'currency' => $e->currency ?? 'CDF',
-                // The fee the delivery paid, as dispatch priced it. There are
-                // no tips: customers cannot add one.
+                // The fee the delivery paid, as dispatch priced it. The tip
+                // is apart, above.
                 'breakdown' => $e->breakdown,
                 'earned_at' => $e->earned_at->toIso8601String(),
             ])->all(),
@@ -98,12 +113,14 @@ final class DriverEarningsController extends Controller
      * of zero in the city's currency.
      *
      * @param  Collection<int, DriverEarning>  $entries
+     * @param  Collection<int, DriverEarning>  $tips
      * @param  Collection<int, array{public_id: string, amount_minor: int, currency: string, reason_code: string, created_at: ?\DateTimeInterface}>  $adjustments
-     * @return list<array{currency: string, earned_centimes: int, adjustments_centimes: int, total_centimes: int, delivery_count: int}>
+     * @return list<array{currency: string, earned_centimes: int, tips_centimes: int, adjustments_centimes: int, total_centimes: int, delivery_count: int}>
      */
-    private function totals(Collection $entries, Collection $adjustments, string $first): array
+    private function totals(Collection $entries, Collection $tips, Collection $adjustments, string $first): array
     {
         $currencies = $entries->map(fn (DriverEarning $e): string => $e->currency ?? 'CDF')
+            ->merge($tips->map(fn (DriverEarning $e): string => $e->currency ?? 'CDF'))
             ->merge($adjustments->map(fn (array $a): string => $a['currency']))
             ->unique()
             ->sortBy(fn (string $c): string => $c === $first ? '' : $c)
@@ -113,16 +130,19 @@ final class DriverEarningsController extends Controller
             $currencies = collect([$first]);
         }
 
-        return $currencies->map(function (string $currency) use ($entries, $adjustments): array {
+        return $currencies->map(function (string $currency) use ($entries, $tips, $adjustments): array {
             $mine = $entries->filter(fn (DriverEarning $e): bool => ($e->currency ?? 'CDF') === $currency);
             $earned = (int) $mine->sum('amount_centimes');
+            $tipped = (int) $tips->filter(fn (DriverEarning $e): bool => ($e->currency ?? 'CDF') === $currency)->sum('amount_centimes');
             $adjusted = (int) $adjustments->filter(fn (array $a): bool => $a['currency'] === $currency)->sum('amount_minor');
 
             return [
                 'currency' => $currency,
                 'earned_centimes' => $earned,
+                // Customers' tips (tracker #54), counted in the total.
+                'tips_centimes' => $tipped,
                 'adjustments_centimes' => $adjusted,
-                'total_centimes' => $earned + $adjusted,
+                'total_centimes' => $earned + $tipped + $adjusted,
                 'delivery_count' => $mine->count(),
             ];
         })->all();
@@ -151,7 +171,7 @@ final class DriverEarningsController extends Controller
 
         $deliveries = Delivery::where('driver_id', $this->driver($request)->id)
             ->whereIn('stage', ['delivered', 'cancelled', 'reassigned'])
-            ->with(['order.branch.restaurant', 'earning'])
+            ->with(['order.branch.restaurant', 'earning', 'tipEarning'])
             ->orderByDesc('id')
             ->paginate(min((int) $request->integer('per_page', 25), 100));
 
@@ -165,6 +185,8 @@ final class DriverEarningsController extends Controller
             'delivered_at' => $d->delivered_at?->toIso8601String(),
             'payout_centimes' => $d->earning?->amount_centimes,
             'payout_currency' => $d->earning === null ? null : (string) $d->earning->getAttribute('currency'),
+            // The customer's tip (tracker #54), once it is the driver's.
+            'tip_centimes' => (int) ($d->getRelationValue('tipEarning')?->getAttribute('amount_centimes') ?? 0),
         ]));
 
         return ApiResponse::paginated($deliveries);

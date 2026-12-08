@@ -22,6 +22,12 @@ final class Payment extends Model
 {
     protected $guarded = [];
 
+    /** Paying for the order (and a tip chosen at checkout). */
+    public const FOR_ORDER = 'order';
+
+    /** A tip for the driver, paid after delivery (tracker #54). */
+    public const FOR_TIP = 'tip';
+
     protected static function booted(): void
     {
         self::creating(fn (self $p) => $p->public_id ??= (string) Str::uuid());

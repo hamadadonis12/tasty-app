@@ -17,6 +17,7 @@ use App\Models\Branch;
 use App\Models\BranchMenuItem;
 use App\Models\MenuItem;
 use App\Models\MenuItemModifier;
+use Carbon\CarbonImmutable;
 
 /**
  * Checks a cart the app sends and prices it from the database.
@@ -72,6 +73,7 @@ final class CartValidator
         ?int $clientSubtotalCentimes = null,
         ?int $clientTotalCentimes = null,
         string $fulfilment = self::DELIVERY,
+        ?CarbonImmutable $kitchenAt = null,
     ): array {
         $changes = [];
         $pickup = $fulfilment === self::PICKUP;
@@ -104,11 +106,18 @@ final class CartValidator
             ], __('This restaurant does not deliver to the selected address.'));
         }
 
-        if (! app(BranchSchedule::class)->isOpen($branch)) {
+        /*
+         * Open when the kitchen gets the order: now, or for an order for
+         * later the moment it is released to the restaurant (G-124), when
+         * dishes served at set times are checked too.
+         */
+        if (! app(BranchSchedule::class)->isOpen($branch, $kitchenAt)) {
             $changes[] = [
                 'type' => 'branch_closed',
                 'item' => $branch->name,
-                'detail' => __('This branch is closed right now.'),
+                'detail' => $kitchenAt === null
+                    ? __('This branch is closed right now.')
+                    : __('This branch is closed at the time you chose.'),
             ];
         }
 
@@ -190,7 +199,7 @@ final class CartValidator
             }
 
             // Served at set times only, such as breakfast (audit G-125).
-            if (! app(MenuSchedule::class)->isServedNow($item, $branch)) {
+            if (! app(MenuSchedule::class)->isServedNow($item, $branch, $kitchenAt)) {
                 $changes[] = [
                     'type' => 'unavailable',
                     'item' => $item->name,
@@ -276,7 +285,7 @@ final class CartValidator
         }
 
         foreach ($comboLines as $comboLine) {
-            $result = app(ComboPricer::class)->price($branch, $comboLine);
+            $result = app(ComboPricer::class)->price($branch, $comboLine, $kitchenAt);
 
             if ($result['change'] !== null) {
                 $changes[] = $result['change'];

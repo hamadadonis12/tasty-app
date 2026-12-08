@@ -64,6 +64,12 @@ class Order extends Model
             'payment_method' => OrderPaymentMethod::class,
             'payment_due_at' => 'datetime',
             'paid_at' => 'datetime',
+            'scheduled_for' => 'datetime',
+            'released_at' => 'datetime',
+            'scheduled_travel_minutes' => 'integer',
+            'tip_centimes' => 'integer',
+            'tip_added_at' => 'datetime',
+            'leave_at_door' => 'boolean',
         ];
     }
 
@@ -95,6 +101,12 @@ class Order extends Model
     public function scopeVisibleToRestaurant(Builder $query): void
     {
         $query->where(fn (Builder $q) => $q->whereNull('payment_due_at')->orWhereNotNull('paid_at'));
+    }
+
+    /** Ordered for later and not yet released to the restaurant (G-124). */
+    public function isScheduled(): bool
+    {
+        return $this->status === OrderStatus::Scheduled;
     }
 
     /** The customer collects it; no driver, no delivery fee (audit G-131). */
@@ -190,7 +202,9 @@ class Order extends Model
      */
     public function paymentState(): string
     {
-        $latest = Payment::query()->where('order_id', $this->id)->orderByDesc('id')->first();
+        // The order's own payments; a tip paid after delivery is not how
+        // the order was paid (tracker #54).
+        $latest = Payment::query()->where('order_id', $this->id)->where('purpose', Payment::FOR_ORDER)->orderByDesc('id')->first();
 
         // Chosen to pay by mobile money and not paid yet (tracker RM-21),
         // whatever became of any attempt so far.
