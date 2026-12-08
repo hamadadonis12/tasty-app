@@ -273,6 +273,67 @@ final class OutboxTest extends TestCase
         ]);
     }
 
+    /**
+     * The tables locked or written, in order, while $work runs.
+     *
+     * @return list<string>
+     */
+    private function lockAndWriteSequence(\Closure $work): array
+    {
+        $seen = [];
+        DB::listen(function (\Illuminate\Database\Events\QueryExecuted $q) use (&$seen): void {
+            $sql = strtolower($q->sql);
+            if (preg_match('/^select .* from "(deliveries|orders|payments)".* for update/s', $sql, $m)
+                || preg_match('/^insert into "(outbox_messages)"/', $sql, $m)) {
+                $seen[] = $m[1];
+            }
+        });
+
+        $work();
+
+        return $seen;
+    }
+
+    #[Test]
+    public function review_f8_a_delivery_stage_event_is_written_under_the_orders_lock(): void
+    {
+        $order = Order::factory()->ready()->create(['branch_id' => Branch::factory()->create()->id]);
+        $driver = Driver::factory()->readyInGombe()->create();
+        $delivery = app(DispatchService::class)->dispatch($order);
+        $delivery = app(OfferAcceptance::class)->accept($delivery->offers()->sole(), $driver);
+
+        // "On my way to the restaurant" does not move the order, and used to
+        // lock only the delivery while the kitchen could write the order's
+        // own events at the same moment.
+        $seen = $this->lockAndWriteSequence(fn () => app(DeliveryStateMachine::class)->advance($delivery, DeliveryStage::ToRestaurant, $driver));
+
+        $outbox = array_search('outbox_messages', $seen, true);
+        $this->assertNotFalse($outbox);
+        $this->assertContains('orders', array_slice($seen, 0, $outbox));
+    }
+
+    #[Test]
+    public function review_f8_a_payment_event_takes_the_order_before_the_payment(): void
+    {
+        $user = User::factory()->create();
+        $order = Order::factory()->create([
+            'customer_id' => Customer::factory()->create(['user_id' => $user->id])->id,
+            'branch_id' => Branch::factory()->create()->id,
+            'payment_method' => 'orange_money',
+        ]);
+
+        // Pending -> processing, after the provider answered, runs in a
+        // transaction of its own.
+        $seen = $this->lockAndWriteSequence(fn () => app(PaymentService::class)->start($order, $order->customer, PaymentMethod::OrangeMoney, '0890001234'));
+
+        $lastOutbox = (int) array_key_last(array_filter($seen, fn (string $t): bool => $t === 'outbox_messages'));
+        $paymentLock = (int) array_key_last(array_filter(array_slice($seen, 0, $lastOutbox, true), fn (string $t): bool => $t === 'payments'));
+
+        // In the move's own transaction the order is locked just before the
+        // payment, as everywhere else.
+        $this->assertSame('orders', $seen[$paymentLock - 1] ?? null, implode(' > ', $seen));
+    }
+
     /** A second database session, standing in for a standby relay. */
     private function standby(): \Illuminate\Database\Connection
     {

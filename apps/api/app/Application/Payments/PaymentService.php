@@ -502,6 +502,12 @@ final class PaymentService
     private function move(Payment $payment, PaymentStatus $to, string $source, array $details = [], array $attributes = [], ?string $eventId = null): Payment
     {
         return DB::transaction(function () use ($payment, $to, $source, $details, $attributes, $eventId): Payment {
+            // The order first, then the payment (docs/architecture/
+            // locking.md), on every path: the payment's event takes the
+            // order's lock to keep the order's events in order (review F8),
+            // and taking it after the payment's could deadlock with a
+            // cancellation, which takes the order and then its payments.
+            Order::query()->whereKey($payment->order_id)->lockForUpdate()->first(['id']);
             $payment = Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
             $from = $payment->status;
 
