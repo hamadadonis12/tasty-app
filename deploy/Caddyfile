@@ -81,9 +81,11 @@
 		}
 	}
 
-	# Small forms only; a menu photo goes to the API, not through a portal.
+	# Forms, and the restaurant portal's dish photos, which go through its
+	# server actions (up to the API's 5 MB, next.config.ts allows 6 MB).
+	# 2 MB here refused every photo above it in production.
 	request_body {
-		max_size 2MB
+		max_size 6MB
 	}
 }
 
