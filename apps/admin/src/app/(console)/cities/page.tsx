@@ -47,6 +47,22 @@ export default async function CitiesPage() {
             <label className="flex items-center gap-1 text-xs">
               <input type="checkbox" name="active" defaultChecked={city.active} /> {t("ops.active")}
             </label>
+            {/* A photo before the hand-over code, for this city (feature #41). */}
+            <Choice
+              label={t("cities.proofPhoto")}
+              name="proof_photo_required"
+              defaultValue={city.proof_photo_required === true ? "required" : city.proof_photo_required === false ? "optional" : "platform"}
+              options={[
+                {
+                  value: "platform",
+                  label: t("cities.proofPhoto.platform", {
+                    state: t(city.proof_photo_required_by_platform ? "cities.proofPhoto.required" : "cities.proofPhoto.optional"),
+                  }),
+                },
+                { value: "required", label: t("cities.proofPhoto.required") },
+                { value: "optional", label: t("cities.proofPhoto.optional") },
+              ]}
+            />
           </ActionForm>
 
           <h3 className="mt-4 text-sm font-semibold">{t("ops.districts")}</h3>

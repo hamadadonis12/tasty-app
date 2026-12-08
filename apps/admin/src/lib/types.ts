@@ -71,8 +71,19 @@ export type DeliveryEvent = {
  * one here would make every console session a way to collect somebody else's
  * order.
  */
+/** The driver's photo of the hand-over (feature #41), by a link that expires in minutes. */
+export type DeliveryProof = {
+  taken_at: string | null;
+  left_at_door: boolean;
+  photo_url: string | null;
+  photo_expires_at: string | null;
+  /** Deleted after the retention period. */
+  removed_at: string | null;
+};
+
 export type Delivery = DeliveryRow & {
   events: DeliveryEvent[];
+  proof?: DeliveryProof | null;
   /** The driver asked operations for help (audit NF-102). */
   help_requested_at?: string | null;
   help_reason?: string | null;
@@ -268,6 +279,8 @@ export type AdminOrderRow = {
   total_centimes: number;
   currency: string;
   placed_at: string | null;
+  /** Ordered for later (G-124): the time the customer chose. */
+  scheduled_for?: string | null;
 };
 
 /** VAT kept with an order (audit G-115). */
@@ -461,7 +474,16 @@ export type AdminOrderDetail = {
     modifiers: { name: string; price_delta_centimes: number }[];
   }[];
   events: { from: string | null; to: string; by: string | null; by_name: string | null; reason: string | null; occurred_at: string }[];
-  deliveries: { id: string; stage: string; stage_label: string; driver: string | null }[];
+  deliveries: { id: string; stage: string; stage_label: string; driver: string | null; proof?: DeliveryProof | null }[];
+  /** Ordered for later (G-124): the time chosen, and when it reached the kitchen. */
+  scheduled_for?: string | null;
+  released_at?: string | null;
+  /** The driver's tip (#54): not part of the total, all the driver's. */
+  tip_centimes?: number;
+  tip_source?: "checkout" | "after_delivery" | null;
+  tip_added_at?: string | null;
+  /** The customer asked for it to be left at the door (#41). */
+  leave_at_door?: boolean;
 };
 
 export type FeatureFlag = Corrected<ResponseItem<"admin.features.index">, { override: "on" | "off" | null }>;

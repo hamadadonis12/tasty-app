@@ -49,6 +49,8 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
         {order.fulfilment === "pickup" && <Pill tone="info">{t("order.pickup")}</Pill>}
       </div>
 
+      {order.status === "scheduled" && <p className="text-sm text-black/65">{t("order.scheduledNote")}</p>}
+
       {order.fulfilment === "pickup" && order.status === "ready" && (
         <p className="text-sm text-black/65">{t("order.pickupReady")}</p>
       )}
@@ -127,6 +129,17 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
             <dd className="tabular-nums">{money(order.total_centimes, order.currency)}</dd>
           </div>
         </dl>
+
+        {(order.driver_tip_centimes ?? 0) > 0 && (
+          // The driver's money, shown apart from the total (tracker #54).
+          <div className="mt-3 flex justify-between gap-3 border-t border-black/10 pt-3 text-sm text-black/70">
+            <span>
+              {t("order.driverTip")}
+              <span className="block text-xs">{t("order.driverTipNote")}</span>
+            </span>
+            <span className="tabular-nums">{money(order.driver_tip_centimes ?? 0, order.currency)}</span>
+          </div>
+        )}
       </Card>
 
       <Card title={t("order.delivery")}>
@@ -160,6 +173,24 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
             <dt className="text-black/60">{t("order.placed")}</dt>
             <dd>{shortDateTime(order.placed_at, locale)}</dd>
           </div>
+          {order.scheduled_for && (
+            <div className="flex justify-between gap-3">
+              <dt className="text-black/60">{t("order.scheduledFor")}</dt>
+              <dd>{shortDateTime(order.scheduled_for, locale)}</dd>
+            </div>
+          )}
+          {order.status === "scheduled" && order.releases_at && (
+            <div className="flex justify-between gap-3">
+              <dt className="text-black/60">{t("order.releasesAt")}</dt>
+              <dd>{shortDateTime(order.releases_at, locale)}</dd>
+            </div>
+          )}
+          {order.released_at && (
+            <div className="flex justify-between gap-3">
+              <dt className="text-black/60">{t("order.releasedAt")}</dt>
+              <dd>{shortDateTime(order.released_at, locale)}</dd>
+            </div>
+          )}
           <div className="flex justify-between gap-3">
             <dt className="text-black/60">{t("order.ready")}</dt>
             <dd>{shortDateTime(order.ready_at, locale)}</dd>

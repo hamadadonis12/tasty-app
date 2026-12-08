@@ -1,14 +1,15 @@
 import Link from "next/link";
 
-import { ApiError, apiPage, money, shortTime } from "@/lib/api";
+import { ApiError, apiPage, money, shortDateTime, shortTime } from "@/lib/api";
 import { Card, Empty, ErrorPanel, Pill } from "@/components/ui";
 import { ownedRestaurants, selectedBranch } from "@/lib/session";
 import type { OrderSummary } from "@/lib/types";
+import { ORDER_TABS, orderFilter } from "@/lib/order-tabs";
 import { getLocale, getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
-const TABS = ["live", "delivered", "cancelled"] as const;
+const TABS = ORDER_TABS;
 
 export default async function OrdersPage({
   searchParams,
@@ -31,7 +32,7 @@ export default async function OrdersPage({
      * "Live" is everything not yet finished; the server filters it, and every
      * tab pages (audit OP-07) - a branch's 26th order used to be invisible.
      */
-    const filter = status === "live" ? "live=1" : `status=${encodeURIComponent(status)}`;
+    const filter = orderFilter(status);
     const result = await apiPage<OrderSummary>(`/owner/branches/${branch.id}/orders?${filter}&page=${page}&per_page=25`);
     orders = result.items;
     total = result.total;
@@ -68,7 +69,7 @@ export default async function OrdersPage({
         {orders.length === 0 ? (
           <Empty
             title={t(
-              status === "delivered" || status === "cancelled"
+              status === "delivered" || status === "cancelled" || status === "scheduled"
                 ? `orders.empty.${status}`
                 : "orders.empty.live",
             )}
@@ -80,6 +81,14 @@ export default async function OrdersPage({
                 <Link href={`/orders/${order.id}`} className="flex items-center gap-3">
                   <div className="min-w-0 flex-1">
                     <p className="font-medium underline">{order.reference}</p>
+                    {order.scheduled_for && order.status === "scheduled" && (
+                      <p className="text-sm font-medium">
+                        {t("orders.scheduledFor", { time: shortDateTime(order.scheduled_for, locale) })}
+                        {order.releases_at
+                          ? ` · ${t("orders.kitchenAt", { time: shortTime(order.releases_at, locale) })}`
+                          : ""}
+                      </p>
+                    )}
                     <p className="truncate text-sm text-black/60">
                       {shortTime(order.placed_at, locale)} ·{" "}
                       {t("common.items", { count: order.item_count })} ·{" "}

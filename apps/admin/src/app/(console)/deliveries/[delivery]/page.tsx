@@ -2,6 +2,7 @@ import Link from "next/link";
 import { codeLabel } from "@/lib/labels";
 
 import { DeliveryControls } from "@/components/delivery-controls";
+import { DeliveryProof } from "@/components/delivery-proof";
 import { Card, Pill, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
 import { ApiError, api, money, shortDateTime } from "@/lib/api";
@@ -110,6 +111,10 @@ export default async function DeliveryPage({
             ))}
           </Table>
         )}
+      </Card>
+
+      <Card title={t("proof.title")}>
+        <DeliveryProof proof={delivery.proof} t={t} locale={locale} />
       </Card>
 
       {delivery.help_requested_at && (
