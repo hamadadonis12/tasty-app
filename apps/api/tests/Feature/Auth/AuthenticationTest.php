@@ -151,6 +151,39 @@ final class AuthenticationTest extends TestCase
     }
 
     #[Test]
+    public function writing_a_phone_number_differently_does_not_reset_the_login_limit(): void
+    {
+        // Audit M1: each spelling used to get its own counter.
+        User::factory()->driver()->create(['phone' => '+243891234567']);
+
+        foreach (['0891234567', '089 123 4567', '+243-891234567', '00243891234567', '0891234567a'] as $spelling) {
+            $this->postJson('/api/v1/auth/login', [
+                'identifier' => $spelling, 'password' => 'wrong', 'device_name' => 'x',
+            ])->assertStatus(401);
+        }
+
+        $this->postJson('/api/v1/auth/login', [
+            'identifier' => '0x8x9x1x2x3x4x5x6x7', 'password' => 'wrong', 'device_name' => 'x',
+        ])->assertStatus(429)->assertJsonPath('error.code', 'RATE_LIMITED');
+    }
+
+    #[Test]
+    public function an_email_in_capitals_shares_the_lower_case_limit(): void
+    {
+        User::factory()->owner()->create(['email' => 'limit@burgerlab.test']);
+
+        foreach (['limit@burgerlab.test', 'LIMIT@burgerlab.test', ' Limit@BurgerLab.test ', 'limit@BURGERLAB.test', 'liMit@burgerlab.test'] as $spelling) {
+            $this->postJson('/api/v1/auth/login', [
+                'identifier' => $spelling, 'password' => 'wrong', 'device_name' => 'x',
+            ])->assertStatus(401);
+        }
+
+        $this->postJson('/api/v1/auth/login', [
+            'identifier' => 'LiMiT@burgerlab.test', 'password' => 'wrong', 'device_name' => 'x',
+        ])->assertStatus(429);
+    }
+
+    #[Test]
     public function signing_in_and_out_is_audited(): void
     {
         $user = User::factory()->driver()->create(['phone' => '+243900000005']);

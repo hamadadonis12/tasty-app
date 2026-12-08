@@ -8,7 +8,7 @@ use App\Application\Accounts\TwoFactor;
 use App\Application\Accounts\TwoFactorPolicy;
 use App\Application\Audit\AuditLogger;
 use App\Application\Devices\DeviceRegistry;
-use App\Domain\Customers\PhoneNumber;
+use App\Domain\Accounts\LoginIdentifier;
 use App\Domain\Shared\ErrorCode;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Api\V1\Support\CurrentCredential;
@@ -47,22 +47,16 @@ final class LoginController extends Controller
         /*
          * A phone typed the way people write it - "089 123 4567" - is the
          * same number as +243891234567 (audit DA-15). Only the stored E.164
-         * form used to match.
+         * form used to match. The rate limits use the same rule (audit M1).
          */
-        $phone = $credentials['identifier'];
-        if (! str_contains($phone, '@')) {
-            try {
-                $phone = PhoneNumber::parse($phone)->e164;
-            } catch (\Throwable) {
-                // Not a phone number either; matches nothing below.
-            }
-        }
+        $identifier = LoginIdentifier::normalise($credentials['identifier']);
+        $phone = LoginIdentifier::phone($credentials['identifier']);
 
         $user = User::query()
             // Case-insensitive: addresses are stored lowercase, and somebody
             // typing "Didier@" at sign-in is still Didier.
-            ->where('email', mb_strtolower(trim($credentials['identifier'])))
-            ->orWhere('phone', $phone)
+            ->where('email', $identifier)
+            ->when($phone !== null, fn ($q) => $q->orWhere('phone', $phone))
             ->first();
 
         // One branch for "no such account" and "wrong password", so response

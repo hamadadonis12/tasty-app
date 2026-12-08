@@ -9,6 +9,7 @@ use App\Application\Customers\OtpService;
 use App\Application\Devices\PushResultHandler;
 use App\Application\Payments\PaymentOptions;
 use App\Application\Settlements\DriverAdjustmentLedger;
+use App\Domain\Accounts\LoginIdentifier;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Deliveries\DriverAdjustments;
 use App\Domain\Orders\PaymentMethodAvailability;
@@ -463,12 +464,15 @@ class AppServiceProvider extends ServiceProvider
          * own account by submitting bad passwords for their phone number.
          */
         RateLimiter::for('login', fn (Request $request) => [
-            Limit::perMinute(5)->by(self::text($request, 'identifier').'|'.$request->ip()),
+            // Keyed on the account as the controller finds it, not the text
+            // as typed (audit M1): "089 123 4567" and "+243891234567" are one
+            // account and now share one counter.
+            Limit::perMinute(5)->by('login:'.self::loginKey($request).'|'.$request->ip()),
             Limit::perMinute(20)->by($request->ip()),
             // Per account across every address, so guessing spread over many
             // addresses is still slowed down (audit G-144). Generous enough
             // that a person mistyping is never affected.
-            Limit::perHour(50)->by('login-account:'.mb_strtolower(trim(self::text($request, 'identifier')))),
+            Limit::perHour(50)->by('login-account:'.self::loginKey($request)),
         ]);
 
         /*
@@ -628,6 +632,12 @@ class AppServiceProvider extends ServiceProvider
         } catch (\Throwable) {
             return 'raw:'.$raw;
         }
+    }
+
+    /** The account a sign-in is about, written the way LoginController matches it. */
+    private static function loginKey(Request $request): string
+    {
+        return LoginIdentifier::normalise(self::text($request, 'identifier'));
     }
 
     /**
