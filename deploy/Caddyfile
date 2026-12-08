@@ -36,9 +36,22 @@
 	# On staging: say so on every answer, and keep search engines out.
 	import /etc/caddy/conf.d/env-{$DEPLOY_ENV:production}.caddy
 
+	# Links in sign-in, invitation and password e-mails carry one-time
+	# tokens in the address; they stay out of the logs (security review L1).
+	# Caddy already hides Authorization and Cookie headers.
 	log {
 		output stdout
-		format json
+		format filter {
+			wrap json
+			fields {
+				request>uri query {
+					delete token
+					delete email
+					delete code
+					delete signature
+				}
+			}
+		}
 	}
 }
 

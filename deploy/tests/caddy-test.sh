@@ -129,6 +129,23 @@ echo "  portal sign-ins: $statuses"
 if [[ "$statuses" == *429* ]]; then echo "  ok   the 6th portal sign-in in a minute is refused"; else echo "  FAIL portal sign-ins were not limited"; failures=$((failures + 1)); fi
 check "ordinary API reads still pass the edge" 200 "${apih[@]}" "$base/api/v1/health"
 
+echo "==> logs"
+# One-time tokens in e-mailed links stay out of the access log (security
+# review L1); the rest of the address is kept.
+curl -s -o /dev/null -A 'tastylife-test/1.0' -H 'Host: restaurant.test' \
+    "$base/set-password?token=SECRET-TOKEN-1234&email=owner%40example.test&step=2" || true
+sleep 1
+access_log="$(docker logs "$name" 2>&1)"
+if grep -q 'SECRET-TOKEN-1234\|owner%40example.test\|owner@example.test' <<<"$access_log"; then
+    echo "  FAIL the access log holds a one-time token or e-mail"
+    failures=$((failures + 1))
+elif grep -q 'set-password' <<<"$access_log"; then
+    echo "  ok   the access log keeps the page but not its token"
+else
+    echo "  FAIL the request is missing from the access log"
+    failures=$((failures + 1))
+fi
+
 echo "==> other sites on the same server (deploy/caddy/sites)"
 # A server-only site file is served beside TastyLife's sites, and a release
 # keeps it because it is mounted, not baked into the image.
