@@ -48,6 +48,7 @@ final class OtpService
         OtpPurpose $purpose,
         ?int $pendingRegistrationId = null,
         ?string $ip = null,
+        bool $send = true,
     ): array {
         // Codes cost money to send. Only countries TastyLife operates in are
         // served, so a script cannot run up an SMS bill to premium foreign
@@ -130,6 +131,26 @@ final class OtpService
         });
 
         $ceiling->record();
+
+        /*
+         * A stand-in code nobody receives (review L7). Driver password reset
+         * issues one for a number that is not a driver's, so that "wrong
+         * code" answers - attempts left, lock-out - are the same for every
+         * number and cannot be used to find out who drives for TastyLife.
+         * Its code is random and never sent, so it can never be entered.
+         */
+        if (! $send) {
+            return [
+                'sent' => null,
+                'queued' => $this->sms->isConfigured(),
+                'simulated' => false,
+                'provider' => $this->sms->name(),
+                'expires_at' => $record->expires_at->toIso8601String(),
+                'resend_after' => $record->created_at
+                    ->addSeconds((int) config('otp.resend_cooldown_seconds'))->toIso8601String(),
+                'code' => null,
+            ];
+        }
 
         /*
          * Sent after the commit, not inside it.

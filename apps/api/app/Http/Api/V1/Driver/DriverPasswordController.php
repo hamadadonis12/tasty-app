@@ -43,22 +43,28 @@ final class DriverPasswordController extends Controller
 
         $phone = PhoneNumber::parse($validated['phone']);
         $code = null;
+        $isDriver = $this->driverFor($phone) !== null;
 
-        if ($this->driverFor($phone) !== null) {
-            try {
-                $issued = $this->otp->issue($phone, OtpPurpose::DriverPasswordReset, ip: $request->ip());
-                $code = $issued['code'];
-            } catch (DomainException $e) {
-                /*
-                 * A code was sent a moment ago, or the number is locked after
-                 * wrong guesses. Saying "please wait" only for drivers' numbers
-                 * told anyone who asked twice which numbers are drivers'
-                 * (RM-49): the answer is the same as for any other number,
-                 * and no new code goes out.
-                 */
-                if ($e->errorCode !== ErrorCode::RateLimited) {
-                    throw $e;
-                }
+        try {
+            /*
+             * Every number gets a code record (review L7). One that is not a
+             * driver's gets a stand-in nobody is sent, so that a wrong code at
+             * the next step answers "attempts left" for every number alike,
+             * instead of "ask for a new code" for numbers that are not
+             * drivers'.
+             */
+            $issued = $this->otp->issue($phone, OtpPurpose::DriverPasswordReset, ip: $request->ip(), send: $isDriver);
+            $code = $issued['code'];
+        } catch (DomainException $e) {
+            /*
+             * A code was sent a moment ago, or the number is locked after
+             * wrong guesses. Saying "please wait" only for drivers' numbers
+             * told anyone who asked twice which numbers are drivers'
+             * (RM-49): the answer is the same as for any other number,
+             * and no new code goes out.
+             */
+            if ($e->errorCode !== ErrorCode::RateLimited) {
+                throw $e;
             }
         }
 
