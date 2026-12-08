@@ -294,7 +294,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
      */
     Route::prefix('customer')->name('customer.')->group(function (): void {
         Route::get('me', [CustomerAuthController::class, 'me'])->name('me');
-        Route::patch('me', [CustomerAuthController::class, 'update'])->name('me.update');
+        Route::patch('me', [CustomerAuthController::class, 'update'])
+            ->middleware('throttle:account-actions')->name('me.update');
         Route::post('logout', [CustomerAuthController::class, 'logout'])->name('logout');
         // Stay signed in: a new token before the thirty days run out.
         Route::post('auth/refresh', [CustomerAuthController::class, 'refresh'])

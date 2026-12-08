@@ -181,7 +181,10 @@ final class AuthController extends Controller
         $validated = $request->validate([
             'first_name' => ['sometimes', 'string', 'min:1', 'max:80'],
             'last_name' => ['sometimes', 'nullable', 'string', 'max:80'],
-            'email' => ['sometimes', 'nullable', 'email', 'max:190', Rule::unique('customers', 'email')->ignore($customer->id)],
+            // Not unique (review L8): "already taken" told any customer
+            // whether an address belonged to someone else. It is contact
+            // details only; nobody signs in or is found by it.
+            'email' => ['sometimes', 'nullable', 'email', 'max:190'],
         ]);
 
         $before = $customer->only(array_keys($validated));

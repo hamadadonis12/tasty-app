@@ -180,11 +180,8 @@ final class CustomerAuthService
                 ]);
             }
 
-            if (Customer::whereRaw('lower(email) = ?', [mb_strtolower((string) $pending->email)])->exists()) {
-                throw DomainException::of(ErrorCode::ValidationFailed, [
-                    'email' => [__('This email is already in use.')],
-                ]);
-            }
+            // An email someone else gave is no reason to refuse (review L8):
+            // it is contact details, never verified and not unique.
 
             $customer = Customer::create([
                 'first_name' => $pending->first_name,

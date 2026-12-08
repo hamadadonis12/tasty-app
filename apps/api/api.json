@@ -2961,6 +2961,7 @@
                                             "null"
                                         ],
                                         "format": "email",
+                                        "description": "Not unique (review L8): \"already taken\" told any customer\nwhether an address belonged to someone else. It is contact\ndetails only; nobody signs in or is found by it.",
                                         "maxLength": 190
                                     }
                                 }
@@ -3173,6 +3174,25 @@
                                                 "meta"
                                             ]
                                         }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
                                     ]
                                 }
                             }

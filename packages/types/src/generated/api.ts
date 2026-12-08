@@ -5130,7 +5130,12 @@ export interface operations {
                 "application/json": {
                     first_name?: string;
                     last_name?: string | null;
-                    /** Format: email */
+                    /**
+                     * Format: email
+                     * @description Not unique (review L8): "already taken" told any customer
+                     *     whether an address belonged to someone else. It is contact
+                     *     details only; nobody signs in or is found by it.
+                     */
                     email?: string | null;
                 };
             };
@@ -5200,6 +5205,18 @@ export interface operations {
                 content?: never;
             };
             422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Error overview. */
+                        message: string;
+                    };
+                };
+            };
         };
     };
     "customer.logout": {
