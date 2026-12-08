@@ -59,10 +59,9 @@ final class DeliveryGrouping
      */
     public function bestHost(Delivery $delivery): ?array
     {
-        $order = $delivery->order;
-        $branch = $order?->branch;
+        $branch = $delivery->order?->getRelationValue('branch');
 
-        if ($order === null || $branch === null || ! $this->enabledFor($branch)) {
+        if (! $branch instanceof Branch || ! $this->enabledFor($branch)) {
             return null;
         }
 
@@ -91,7 +90,7 @@ final class DeliveryGrouping
                 continue;
             }
 
-            if ($this->eligibility->reject($driver, $order, $branch, joining: $host) !== null) {
+            if ($this->eligibility->rejectFor($driver, $delivery, joining: $host) !== null) {
                 continue;
             }
 

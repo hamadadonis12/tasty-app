@@ -41,7 +41,7 @@ final class DispatchPressure
             ->with('order.branch:id,city_id')
             ->get(['id', 'order_id'])
             ->each(function (Delivery $delivery) use (&$waiting): void {
-                $cityId = (int) $delivery->order?->branch?->getAttribute('city_id');
+                $cityId = (int) $delivery->order?->getRelationValue('branch')?->getAttribute('city_id');
 
                 if ($cityId > 0) {
                     $waiting[$cityId] = ($waiting[$cityId] ?? 0) + 1;

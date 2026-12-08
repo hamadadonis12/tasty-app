@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Resources;
 
+use App\Models\Delivery;
 use App\Models\DispatchOffer;
 
 final class OfferResource
@@ -77,15 +78,15 @@ final class OfferResource
     /** @return array{delivery_id: string, order_reference: ?string, extra_minutes: ?int}|null */
     private static function groupedWith(DispatchOffer $offer): ?array
     {
-        $host = $offer->getAttribute('grouped_with_delivery_id') === null ? null : $offer->groupedWith;
+        $host = $offer->getAttribute('grouped_with_delivery_id') === null ? null : $offer->getRelationValue('groupedWith');
 
-        if ($host === null) {
+        if (! $host instanceof Delivery) {
             return null;
         }
 
         return [
             'delivery_id' => (string) $host->getAttribute('public_id'),
-            'order_reference' => $host->order?->getAttribute('reference'),
+            'order_reference' => $host->orderReference(),
             'extra_minutes' => $offer->getAttribute('group_extra_minutes'),
         ];
     }

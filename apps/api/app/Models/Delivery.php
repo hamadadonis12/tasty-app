@@ -88,6 +88,38 @@ class Delivery extends Model
         return $this->stage->isActive();
     }
 
+    /** The order's reference, for lists that show deliveries side by side (G-124). */
+    public function orderReference(): ?string
+    {
+        $order = $this->getRelationValue('order');
+
+        return $order instanceof Order ? (string) $order->getAttribute('reference') : null;
+    }
+
+    /** The branch the food is collected from. */
+    public function pickupBranch(): ?Branch
+    {
+        $order = $this->getRelationValue('order');
+        $branch = $order instanceof Order ? $order->getRelationValue('branch') : null;
+
+        return $branch instanceof Branch ? $branch : null;
+    }
+
+    /** The drop-off area (not the address) of the order. */
+    public function dropoffArea(): ?string
+    {
+        $order = $this->getRelationValue('order');
+
+        return $order instanceof Order ? $order->dropoffArea() : null;
+    }
+
+    public function stageValue(): DeliveryStage
+    {
+        $stage = $this->getAttribute('stage');
+
+        return $stage instanceof DeliveryStage ? $stage : DeliveryStage::from((string) $stage);
+    }
+
     /** The delivery this one was added to, when carried as a group (G-124). */
     public function groupedWith(): BelongsTo
     {

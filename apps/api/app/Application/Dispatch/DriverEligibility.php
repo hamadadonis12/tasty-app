@@ -118,6 +118,22 @@ final class DriverEligibility
         return null;
     }
 
+    /**
+     * The same rules for a delivery's order and branch (grouped deliveries,
+     * G-124), for callers that hold only the delivery.
+     */
+    public function rejectFor(Driver $driver, Delivery $delivery, ?Delivery $joining = null): ?string
+    {
+        $order = $delivery->getRelationValue('order');
+        $branch = $order instanceof Order ? $order->getRelationValue('branch') : null;
+
+        if (! $order instanceof Order || ! $branch instanceof Branch) {
+            return self::GROUP;
+        }
+
+        return $this->reject($driver, $order, $branch, $joining);
+    }
+
     public function isEligible(Driver $driver, Order $order, Branch $branch): bool
     {
         return $this->reject($driver, $order, $branch) === null;

@@ -60,8 +60,8 @@ final class DriverDeliveryController extends Controller
             ->values();
 
         return ApiResponse::data([
-            'stage' => $delivery->stage->value,
-            'stage_label' => $delivery->stage->label(),
+            'stage' => $delivery->stageValue()->value,
+            'stage_label' => $delivery->stageValue()->label(),
             'delivery' => DriverDeliveryResource::make($this->loaded($delivery)),
 
             /*
@@ -72,19 +72,19 @@ final class DriverDeliveryController extends Controller
              */
             'also_carrying' => $others->map(fn (Delivery $other): array => [
                 'id' => (string) $other->getAttribute('public_id'),
-                'stage' => $other->stage->value,
-                'stage_label' => $other->stage->label(),
-                'order_reference' => $other->order?->getAttribute('reference'),
-                'restaurant' => $other->order?->branch?->restaurant?->getAttribute('name'),
-                'dropoff_area' => $other->order?->dropoffArea(),
+                'stage' => $other->stageValue()->value,
+                'stage_label' => $other->stageValue()->label(),
+                'order_reference' => $other->orderReference(),
+                'restaurant' => $other->pickupBranch()?->getRelationValue('restaurant')?->getAttribute('name'),
+                'dropoff_area' => $other->dropoffArea(),
             ])->all(),
             // Whether a second order may still be offered: the app then keeps
             // looking for offers during this delivery.
             'grouped_offers_possible' => $others->isEmpty()
-                && in_array($delivery->stage->value, Delivery::BEFORE_PICKUP, true)
+                && in_array($delivery->stageValue()->value, Delivery::BEFORE_PICKUP, true)
                 && $delivery->getAttribute('group_id') === null
-                && $delivery->order?->branch !== null
-                && app(DeliveryGrouping::class)->enabledFor($delivery->order->branch),
+                && ($branch = $delivery->pickupBranch()) !== null
+                && app(DeliveryGrouping::class)->enabledFor($branch),
         ]);
     }
 

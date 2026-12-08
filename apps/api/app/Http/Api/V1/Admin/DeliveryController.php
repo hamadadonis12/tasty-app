@@ -203,11 +203,19 @@ final class DeliveryController extends Controller
             'expires_at' => $o->expires_at->toIso8601String(),
             'responded_at' => $o->responded_at?->toIso8601String(),
             // Offered as a second order to a driver already on their way (G-124).
-            'grouped_with_reference' => $o->getAttribute('grouped_with_delivery_id') === null ? null : $o->groupedWith?->order?->getAttribute('reference'),
+            'grouped_with_reference' => self::groupedWithReference($o),
             'group_extra_minutes' => $o->getAttribute('group_extra_minutes'),
         ]));
 
         return ApiResponse::paginated($offers);
+    }
+
+    /** The order a second-order offer joins (G-124). */
+    private static function groupedWithReference(DispatchOffer $offer): ?string
+    {
+        $host = $offer->getAttribute('grouped_with_delivery_id') === null ? null : $offer->getRelationValue('groupedWith');
+
+        return $host instanceof Delivery ? $host->orderReference() : null;
     }
 
     private function find(string $publicId): Delivery
@@ -270,8 +278,8 @@ final class DeliveryController extends Controller
                 ->with('order:id,reference')->orderBy('id')->get()
                 ->map(fn (Delivery $other): array => [
                     'id' => (string) $other->getAttribute('public_id'),
-                    'order_reference' => $other->order?->getAttribute('reference'),
-                    'stage' => $other->stage->value,
+                    'order_reference' => $other->orderReference(),
+                    'stage' => $other->stageValue()->value,
                 ])->values()->all(),
         ];
     }
