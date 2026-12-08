@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Events;
 
+use App\Application\Cities\CityDemand;
+use App\Application\Cities\CityDirectory;
 use App\Application\Customers\OrderPlacement;
 use App\Application\Deliveries\DeliveryStateMachine;
 use App\Application\Dispatch\DispatchService;
@@ -20,6 +22,7 @@ use App\Domain\Payments\PaymentMethod;
 use App\Domain\Providers\EventPublisher;
 use App\Models\Branch;
 use App\Models\BranchHour;
+use App\Models\BusyFeeRule;
 use App\Models\Customer;
 use App\Models\CustomerAddress;
 use App\Models\Driver;
@@ -253,6 +256,31 @@ final class OutboxTest extends TestCase
         $this->assertSame('req-outbox-1', $row->headers['x-request-id']);
         $this->assertMatchesRegularExpression('/^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/', $row->headers['traceparent']);
         $this->assertSame('order.placed', $row->headers['event-type']);
+    }
+
+    #[Test]
+    public function order_placed_carries_every_part_of_its_total(): void
+    {
+        // Tracker G-124: the busy-time fee is in total_centimes, so it is in the event too.
+        BusyFeeRule::create([
+            'name' => 'Always busy', 'demand_ratio_basis_points' => 1, 'demand_min_waiting' => 1,
+            'surcharge_type' => BusyFeeRule::FIXED, 'surcharge_value' => 40000,
+        ]);
+        Carbon::setTestNow(Carbon::parse('2026-09-29 09:00:00', 'UTC'));
+        app(CityDemand::class)->record(app(CityDirectory::class)->defaultId(), 5, 0);
+
+        $order = $this->placeOrder();
+        $row = OutboxMessage::query()->where('type', 'order.placed')->sole();
+        $data = $row->payload['data'];
+
+        $this->assertSame(40000, $data['busy_fee_centimes']);
+        $this->assertSame(
+            $data['total_centimes'],
+            $data['subtotal_centimes'] + $data['delivery_fee_centimes'] + $data['busy_fee_centimes']
+                + $data['small_order_fee_centimes'] + ($data['tax_inclusive'] ? 0 : $data['tax_centimes']) - $data['discount_centimes'],
+        );
+        $this->assertSame((int) $order->total_centimes, $data['total_centimes']);
+        $this->assertSame([], JsonSchema::events()->errors('order.placed.v1.schema.json', $row->payload));
     }
 
     // --- The relay -------------------------------------------------------------

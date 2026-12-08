@@ -63,6 +63,25 @@
               "type": "integer",
               "minimum": 0
             },
+            "busy_fee_centimes": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Busy-time delivery fee (tracker G-124), part of total_centimes. Added in v1; absent from events written before it."
+            },
+            "small_order_fee_centimes": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Small-order fee, part of total_centimes. Added in v1; may be absent from older events."
+            },
+            "tax_centimes": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Tax; added to total_centimes unless tax_inclusive. Added in v1; may be absent from older events."
+            },
+            "tax_inclusive": {
+              "type": "boolean",
+              "description": "Whether tax_centimes is already inside the prices. Added in v1; may be absent from older events."
+            },
             "discount_centimes": {
               "type": "integer",
               "minimum": 0
