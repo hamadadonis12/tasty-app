@@ -71,6 +71,8 @@ return new class extends Migration
             $table->timestampTz('revoked_at')->nullable();
             $table->unsignedBigInteger('created_by')->nullable();
             $table->timestampsTz();
+
+            $table->index('partner_app_id');
         });
 
         Schema::create('partner_webhook_endpoints', function (Blueprint $table): void {
@@ -88,6 +90,8 @@ return new class extends Migration
             $table->timestampTz('last_success_at')->nullable();
             $table->timestampTz('last_failure_at')->nullable();
             $table->timestampsTz();
+
+            $table->index('partner_app_id');
         });
 
         Schema::create('partner_webhook_deliveries', function (Blueprint $table): void {

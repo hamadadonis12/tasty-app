@@ -68,6 +68,7 @@ return new class extends Migration
             $table->timestampsTz();
 
             $table->unique(['name', 'city_id']);
+            $table->index('city_id');
         });
 
         DB::statement("alter table feature_city_overrides add constraint feature_city_overrides_state check (state in ('on', 'off'))");
