@@ -120,16 +120,24 @@ final class OrderController extends Controller
 
             // Once the driver has the food, the kitchen cannot call it back;
             // that is an operations decision (audit OP-02 / G-133).
-            if ($model->status === OrderStatus::PickedUp) {
-                throw DomainException::of(ErrorCode::InvalidStageTransition, [
-                    'from' => $model->status->value,
-                    'to' => OrderStatus::Cancelled->value,
-                    'hint' => __('The driver already has this order. Contact TastyLife support to cancel it.'),
-                ]);
-            }
+            $notWithDriver = function (Order $current): bool {
+                if ($current->status === OrderStatus::PickedUp) {
+                    throw DomainException::of(ErrorCode::InvalidStageTransition, [
+                        'from' => $current->status->value,
+                        'to' => OrderStatus::Cancelled->value,
+                        'hint' => __('The driver already has this order. Contact TastyLife support to cancel it.'),
+                    ]);
+                }
 
-            $updated = DB::transaction(function () use ($model, $target, $request, $reason, $code): Order {
-                $updated = $this->orders->transition($model, $target, $this->user($request), $reason, $code);
+                return true;
+            };
+
+            $notWithDriver($model);
+
+            $updated = DB::transaction(function () use ($model, $target, $request, $reason, $code, $notWithDriver): Order {
+                // Checked again on the locked order: the driver may confirm
+                // pickup between the read above and the lock (review F3).
+                $updated = $this->orders->transition($model, $target, $this->user($request), $reason, $code, $notWithDriver);
 
                 // Every cancellation by a restaurant is on the record.
                 $this->audit->record(

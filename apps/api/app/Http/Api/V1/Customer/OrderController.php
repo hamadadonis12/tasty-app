@@ -273,13 +273,19 @@ final class OrderController extends Controller
 
         $model = $this->ownOrder($request, $order);
 
-        if ($model->status !== OrderStatus::Placed) {
-            throw DomainException::of(ErrorCode::InvalidStageTransition, [
-                'from' => $model->status->value,
-                'to' => OrderStatus::Cancelled->value,
-                'hint' => 'restaurant_already_accepted',
-            ], __('The restaurant has already accepted this order. Contact TastyLife support to cancel it.'));
-        }
+        $stillPlaced = function (Order $current): bool {
+            if ($current->status !== OrderStatus::Placed) {
+                throw DomainException::of(ErrorCode::InvalidStageTransition, [
+                    'from' => $current->status->value,
+                    'to' => OrderStatus::Cancelled->value,
+                    'hint' => 'restaurant_already_accepted',
+                ], __('The restaurant has already accepted this order. Contact TastyLife support to cancel it.'));
+            }
+
+            return true;
+        };
+
+        $stillPlaced($model);
 
         $this->stateMachine->transition(
             $model,
@@ -289,6 +295,9 @@ final class OrderController extends Controller
             // (audit NF-054).
             trim((string) ($validated['reason'] ?? '')) ?: 'cancelled_by_customer',
             CancellationReason::CustomerCancelled,
+            // Checked again on the locked order: the restaurant may accept
+            // between the read above and the lock (review F3).
+            $stillPlaced,
         );
 
         return ApiResponse::data(CustomerOrderResource::make($this->ownOrder($request, $order)));
