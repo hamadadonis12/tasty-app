@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\Http\Api\V1\Admin;
 
 use App\Application\Audit\AuditLogger;
+use App\Application\Deliveries\AdminDeliverySearch;
 use App\Application\Deliveries\DeliveryStateMachine;
 use App\Application\Dispatch\DispatchService;
 use App\Application\Handover\HandoverService;
 use App\Domain\Accounts\Permission;
-use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Http\Api\V1\Concerns\RequiresPermission;
@@ -21,7 +21,6 @@ use App\Models\DispatchOffer;
 use App\Support\SystemText;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 
 final class DeliveryController extends Controller
 {
@@ -38,26 +37,12 @@ final class DeliveryController extends Controller
     {
         $this->requirePermission($request, Permission::AdminDeliveryView);
 
-        $validated = $request->validate([
-            'stage' => ['nullable', Rule::in(array_map(fn ($s) => $s->value, DeliveryStage::cases()))],
-            'stuck' => ['nullable', 'boolean'],
-            'needs_help' => ['nullable', 'boolean'],
+        $validated = $request->validate(AdminDeliverySearch::rules() + [
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
-        $deliveries = Delivery::query()
-            ->when(isset($validated['stage']), fn ($q) => $q->where('stage', $validated['stage']))
-            /*
-             * "Stuck" is a live delivery that has not moved for fifteen
-             * minutes. It is the queue an operator actually works from - a
-             * plain list of everything in flight buries the three that need a
-             * person among the forty that are fine.
-             */
-            ->when($request->boolean('stuck'), fn ($q) => $q->stuck())
-            // Drivers who asked for help and are still waiting (NF-102).
-            ->when($request->boolean('needs_help'), fn ($q) => $q
-                ->whereNotNull('help_requested_at')
-                ->whereNotIn('stage', ['delivered', 'cancelled', 'reassigned']))
+        // Shared with the deliveries download (G-129).
+        $deliveries = app(AdminDeliverySearch::class)->query($validated)
             ->with(['order.branch.restaurant', 'driver.user', 'driver.activeVehicle'])
             ->orderByDesc('id')
             ->paginate(min((int) ($validated['per_page'] ?? 25), 100));

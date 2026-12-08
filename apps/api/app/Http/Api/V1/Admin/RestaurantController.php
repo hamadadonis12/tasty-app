@@ -6,6 +6,7 @@ namespace App\Http\Api\V1\Admin;
 
 use App\Application\Accounts\PasswordSetup;
 use App\Application\Audit\AuditLogger;
+use App\Application\Restaurants\AdminRestaurantSearch;
 use App\Application\Restaurants\BranchSchedule;
 use App\Application\Restaurants\RestaurantOnboarding;
 use App\Domain\Accounts\Permission;
@@ -38,15 +39,12 @@ final class RestaurantController extends Controller
     {
         $this->requirePermission($request, Permission::AdminRestaurantManage);
 
-        $validated = $request->validate([
-            'status' => ['nullable', Rule::in(array_map(fn ($s) => $s->value, RestaurantStatus::cases()))],
-            'search' => ['nullable', 'string', 'max:120'],
+        $validated = $request->validate(AdminRestaurantSearch::rules() + [
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
-        $restaurants = Restaurant::query()
-            ->when(isset($validated['status']), fn ($q) => $q->where('status', $validated['status']))
-            ->when(isset($validated['search']), fn ($q) => $q->where('name', 'ilike', '%'.$validated['search'].'%'))
+        // Shared with the restaurants download (G-129).
+        $restaurants = app(AdminRestaurantSearch::class)->query($validated)
             ->with(['branches', 'members.user'])
             ->orderBy('name')
             ->paginate(min((int) ($validated['per_page'] ?? 25), 100));

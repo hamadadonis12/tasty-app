@@ -93,6 +93,12 @@ final class OwnerOrderResource
                 ])->values()->all(),
             ])->values()->all(),
 
+            // For the printed kitchen ticket: which kitchen, and when
+            // the order was accepted.
+            'restaurant_name' => (string) ($order->getAttribute('restaurant_name') ?? $order->branch?->restaurant?->name ?? ''),
+            'branch_name' => (string) ($order->getAttribute('branch_name') ?? $order->branch?->name ?? ''),
+            'accepted_at' => $order->accepted_at?->toIso8601String(),
+
             'subtotal_centimes' => $order->subtotal_centimes,
             'delivery_fee_centimes' => $order->delivery_fee_centimes,
             'small_order_fee_centimes' => (int) ($order->getAttribute('small_order_fee_centimes') ?? 0),

@@ -196,6 +196,8 @@ class _CustomerRewardsScreenState extends State<CustomerRewardsScreen> {
         'reversed' => tr('Returned from a cancelled order'),
         'adjustment' => tr('Adjusted by TastyLife'),
         'bonus' => tr('Bonus'),
+        // Points support gave to make up for a problem (tracker G-129).
+        'goodwill' => tr('A gift from TastyLife'),
         _ => reason,
       };
 

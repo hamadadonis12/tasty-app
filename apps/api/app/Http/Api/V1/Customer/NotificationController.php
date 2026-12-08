@@ -24,8 +24,12 @@ final class NotificationController extends Controller
         $request->validate(['per_page' => ['nullable', 'integer', 'min:1', 'max:100']]);
 
         $page = DB::table('user_notifications')
-            ->where('user_id', $request->user()->id)
-            ->orderByDesc('id')
+            // A message to many people keeps its text in both languages on
+            // the message itself (G-127, #51).
+            ->leftJoin('broadcasts', 'broadcasts.id', '=', 'user_notifications.broadcast_id')
+            ->where('user_notifications.user_id', $request->user()->id)
+            ->select('user_notifications.*', 'broadcasts.title_en', 'broadcasts.body_en', 'broadcasts.title_fr', 'broadcasts.body_fr')
+            ->orderByDesc('user_notifications.id')
             ->paginate(min((int) $request->integer('per_page', 30), 100));
 
         $rows = [];
@@ -44,11 +48,20 @@ final class NotificationController extends Controller
     {
         $replace = json_decode((string) ($row['replace'] ?? '{}'), true) ?: [];
 
+        if (($row['title_en'] ?? null) !== null) {
+            $english = str_starts_with(app()->getLocale(), 'en');
+            $title = (string) ($english ? $row['title_en'] : $row['title_fr']);
+            $body = (string) ($english ? $row['body_en'] : $row['body_fr']);
+        } else {
+            $title = __((string) $row['title_key'], $replace);
+            $body = __((string) $row['body_key'], $replace);
+        }
+
         return [
             'id' => $row['public_id'],
             'type' => $row['type'],
-            'title' => __((string) $row['title_key'], $replace),
-            'body' => __((string) $row['body_key'], $replace),
+            'title' => $title,
+            'body' => $body,
             'data' => json_decode((string) ($row['data'] ?? '{}'), true) ?: [],
             'read' => $row['read_at'] !== null,
             'created_at' => Carbon::parse((string) $row['created_at'])->toIso8601String(),

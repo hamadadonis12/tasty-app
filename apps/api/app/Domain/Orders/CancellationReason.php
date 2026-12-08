@@ -59,4 +59,25 @@ enum CancellationReason: string
             self::PaymentNotReceived => __('The payment for this order did not arrive in time, so it was not sent to the restaurant.'),
         };
     }
+
+    /**
+     * The reason as staff read it in reports (tracker G-82): short, and
+     * about who stopped the order rather than addressed to the customer.
+     */
+    public function label(): string
+    {
+        return match ($this) {
+            self::ItemUnavailable => __('Something in the order had run out'),
+            self::KitchenClosed => __('The restaurant had to close'),
+            self::TooBusy => __('The restaurant was too busy'),
+            self::CustomerAsked => __('The customer asked the restaurant to cancel'),
+            self::Other => __('The restaurant gave another reason'),
+            self::CustomerCancelled => __('The customer cancelled in the app'),
+            self::NotAccepted => __('The restaurant did not accept it in time'),
+            self::NoDriver => __('No driver was available'),
+            self::Operations => __('TastyLife staff cancelled it'),
+            self::DeliveryFailed => __('The driver could not hand it over'),
+            self::PaymentNotReceived => __('The mobile money payment did not arrive'),
+        };
+    }
 }

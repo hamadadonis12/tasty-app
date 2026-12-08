@@ -1,0 +1,149 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Api\Admin;
+
+use App\Application\Reporting\Exports\CsvFile;
+use App\Domain\Orders\OrderStatus;
+use App\Models\AuditLog;
+use App\Models\Customer;
+use App\Models\Delivery;
+use App\Models\Driver;
+use App\Models\Order;
+use App\Models\Restaurant;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
+
+/**
+ * The admin lists as spreadsheet files (tracker G-129).
+ */
+final class ListExportTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $admin;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seedRoles();
+        $this->admin = User::factory()->admin()->create();
+    }
+
+    /** @return list<list<string>> */
+    private function rows(string $csv, string $separator = ','): array
+    {
+        $this->assertStringStartsWith(CsvFile::BOM, $csv, 'Excel needs the byte order mark to read UTF-8.');
+        $lines = preg_split("/\r\n/", substr($csv, strlen(CsvFile::BOM)), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        return array_map(fn (string $line): array => str_getcsv($line, $separator, '"', ''), $lines);
+    }
+
+    private function download(string $path)
+    {
+        return $this->actingAs($this->admin)->withHeader('Accept-Language', 'en')->get('/api/v1/admin/exports/'.$path);
+    }
+
+    #[Test]
+    public function orders_come_out_with_the_list_pages_filters_and_on_the_record(): void
+    {
+        $today = now('Africa/Kinshasa')->toDateString();
+        $delivered = Order::factory()->create(['status' => OrderStatus::Delivered, 'delivered_at' => now()]);
+        Order::factory()->create(['status' => OrderStatus::Cancelled, 'cancelled_at' => now(), 'cancellation_code' => 'no_driver']);
+        Order::factory()->create(['status' => OrderStatus::Delivered, 'created_at' => now()->subDays(10)]);
+
+        $response = $this->download("orders?from={$today}&to={$today}&status=delivered");
+        $response->assertOk();
+        $this->assertStringContainsString('text/csv', (string) $response->headers->get('Content-Type'));
+        $this->assertStringContainsString('attachment; filename=tastylife-orders-', (string) $response->headers->get('Content-Disposition'));
+
+        $rows = $this->rows($response->streamedContent());
+        $this->assertCount(2, $rows, 'A heading and the one delivered order of today.');
+        $this->assertSame('Reference', $rows[0][0]);
+        $this->assertSame($delivered->reference, $rows[1][0]);
+        $this->assertContains('11000.00', $rows[1], 'Amounts are plain numbers in the currency, not centimes.');
+
+        $audit = AuditLog::where('action', 'export.downloaded')->sole();
+        $this->assertSame('orders', $audit->after['list']);
+        $this->assertSame('delivered', $audit->after['filters']['status']);
+    }
+
+    #[Test]
+    public function text_a_spreadsheet_would_run_is_written_as_plain_text(): void
+    {
+        $customer = Customer::factory()->create(['name' => '=HYPERLINK("http://evil.example","Click")']);
+        Order::factory()->create(['customer_id' => $customer->id]);
+        $today = now('Africa/Kinshasa')->toDateString();
+
+        $rows = $this->rows($this->download("orders?from={$today}&to={$today}")->streamedContent());
+
+        $this->assertSame('\'=HYPERLINK("http://evil.example","Click")', $rows[1][5]);
+        $this->assertSame("'+1+1", CsvFile::neutralise('+1+1'));
+        $this->assertSame("'@SUM(A1)", CsvFile::neutralise('@SUM(A1)'));
+        $this->assertSame("'  =1+1", CsvFile::neutralise('  =1+1'));
+        $this->assertSame('Mbuyi Kabengélé', CsvFile::neutralise('Mbuyi Kabengélé'));
+    }
+
+    #[Test]
+    public function a_french_spreadsheet_gets_semicolons_and_decimal_commas(): void
+    {
+        Order::factory()->create();
+        $today = now('Africa/Kinshasa')->toDateString();
+
+        $rows = $this->rows($this->download("orders?from={$today}&to={$today}&separator=semicolon")->streamedContent(), ';');
+
+        $this->assertCount(2, $rows);
+        $this->assertContains('11000,00', $rows[1]);
+    }
+
+    #[Test]
+    public function orders_and_deliveries_need_a_period_of_at_most_ninety_two_days(): void
+    {
+        $this->download('orders')->assertStatus(422);
+        $this->download('deliveries?from=2026-01-01&to=2026-06-30')->assertStatus(422);
+        $this->download('orders?from=2026-01-01&to=2026-04-02')->assertOk();
+        $this->download('customers?from=2024-01-01&to=2026-01-01')->assertStatus(422);
+        $this->assertSame(1, AuditLog::where('action', 'export.downloaded')->count());
+    }
+
+    #[Test]
+    public function every_list_can_be_downloaded(): void
+    {
+        $order = Order::factory()->create();
+        Delivery::query()->create([
+            'order_id' => $order->id, 'stage' => 'offerPending', 'branch_h3' => '8a2a1072b59ffff', 'customer_h3' => '8a2a1072b59ffff', 'payout_centimes' => 150000,
+        ]);
+        Driver::factory()->approved()->create();
+        Restaurant::factory()->create(['name' => 'Chez Mama']);
+        Customer::factory()->create(['name' => 'Mbuyi Kabengélé']);
+        $today = now('Africa/Kinshasa')->toDateString();
+
+        foreach ([
+            "deliveries?from={$today}&to={$today}" => 1,
+            'drivers' => 1,
+            'restaurants?search=mama' => 1,
+            'customers?q=kabeng' => 1,
+        ] as $path => $count) {
+            $rows = $this->rows($this->download($path)->assertOk()->streamedContent());
+            $this->assertCount(1 + $count, $rows, $path);
+        }
+    }
+
+    #[Test]
+    public function downloading_needs_its_own_permission_as_well_as_the_lists(): void
+    {
+        $viewer = User::factory()->create();
+        $viewer->givePermissionTo('admin.order.view');
+
+        $this->actingAs($viewer)->get('/api/v1/admin/exports/orders?from=2026-01-01&to=2026-01-02')->assertForbidden();
+
+        $viewer->givePermissionTo('admin.data.export');
+        $this->forgetAuthenticatedUser();
+        $this->actingAs($viewer->fresh())->get('/api/v1/admin/exports/orders?from=2026-01-01&to=2026-01-02')->assertOk();
+        // Seeing orders is not seeing drivers.
+        $this->actingAs($viewer->fresh())->get('/api/v1/admin/exports/drivers')->assertForbidden();
+    }
+}

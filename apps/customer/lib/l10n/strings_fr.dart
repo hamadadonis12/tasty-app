@@ -71,6 +71,7 @@ const frenchStrings = <String, String>{
   'Check your connection and try again.':
       'Vérifiez votre connexion et réessayez.',
   'Try again': 'Réessayer',
+  'A gift from TastyLife': 'Un cadeau de TastyLife',
   // Pickup, fees and tax, items taken off (audits G-115, G-131).
   'Pick up': 'À emporter',
   'You collect it at {restaurant}. No delivery fee.':

@@ -21,4 +21,14 @@ return [
         // Rewards one referrer may earn in thirty days.
         'max_rewards_per_month' => (int) env('REFERRAL_MAX_REWARDS_PER_MONTH', 10),
     ],
+
+    /*
+     * Goodwill points support may give a customer (tracker G-129). A point
+     * is worth one franc when spent, so the defaults are about 50 000 CDF in
+     * one gift and 100 000 CDF a month for one customer.
+     */
+    'goodwill' => [
+        'max_points_per_grant' => (int) env('GOODWILL_MAX_POINTS_PER_GRANT', 50000),
+        'max_points_per_30_days' => (int) env('GOODWILL_MAX_POINTS_PER_30_DAYS', 100000),
+    ],
 ];

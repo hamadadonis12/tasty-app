@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace App\Http\Api\V1\Admin;
 
 use App\Application\Audit\AuditLogger;
-use App\Application\Cities\CityDirectory;
 use App\Application\Dispatch\DispatchService;
+use App\Application\Orders\AdminOrderSearch;
 use App\Domain\Accounts\Permission;
-use App\Domain\Customers\PhoneNumber;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderStatus;
@@ -30,7 +29,6 @@ use App\Support\SystemText;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 
 /**
  * Orders, from the operator's side.
@@ -63,46 +61,12 @@ final class OrderController extends Controller
     {
         $this->requirePermission($request, Permission::AdminOrderView);
 
-        $filters = $request->validate([
-            'q' => ['nullable', 'string', 'max:100'],
-            'status' => ['nullable', 'string', 'in:'.implode(',', array_map(fn (OrderStatus $s) => $s->value, OrderStatus::cases()))],
-            'from' => ['nullable', 'date_format:Y-m-d'],
-            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+        $filters = $request->validate(AdminOrderSearch::rules() + [
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
-        $query = Order::query()->with(['branch.restaurant', 'customer'])->withCount('items');
-
-        $term = trim((string) ($filters['q'] ?? ''));
-        if ($term !== '') {
-            $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term).'%';
-            $phone = null;
-            try {
-                $phone = PhoneNumber::parse($term)->e164;
-            } catch (\Throwable) {
-                // Not a phone number; the other matches still apply.
-            }
-
-            $query->where(fn ($q) => $q
-                ->where('reference', 'ilike', $like)
-                ->orWhereHas('customer', fn ($c) => $c
-                    ->where('name', 'ilike', $like)
-                    ->when($phone !== null, fn ($c) => $c->orWhere('phone', $phone))));
-        }
-
-        if (isset($filters['status'])) {
-            $query->where('status', $filters['status']);
-        }
-
-        // Days on the default city's clock, like the dashboard's "today"
-        // across all cities (audit G-117).
-        $tz = app(CityDirectory::class)->timezone(null);
-        if (isset($filters['from'])) {
-            $query->where('created_at', '>=', Carbon::parse($filters['from'], $tz)->startOfDay()->utc());
-        }
-        if (isset($filters['to'])) {
-            $query->where('created_at', '<', Carbon::parse($filters['to'], $tz)->addDay()->startOfDay()->utc());
-        }
+        // Shared with the orders download (G-129): the file holds what the page shows.
+        $query = app(AdminOrderSearch::class)->query($filters)->with(['branch.restaurant', 'customer'])->withCount('items');
 
         $orders = $query->orderByDesc('id')->paginate(min((int) $request->integer('per_page', 25), 100));
 

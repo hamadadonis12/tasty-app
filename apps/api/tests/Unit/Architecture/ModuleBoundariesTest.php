@@ -92,9 +92,16 @@ final class ModuleBoundariesTest extends TestCase
     /** app/Http files => the module whose work they start or show. */
     private const HTTP_MODULE = [
         'Api/V1/Admin/AccountController.php' => 'Identity',
+        // Business figures, customer lookup and list downloads read every module (G-82, G-129).
+        'Api/V1/Admin/AnalyticsController.php' => 'Reporting',
+        // Messages to many people (G-127, #51).
+        'Api/V1/Admin/BroadcastController.php' => 'Notifications',
         'Api/V1/Admin/AuditController.php' => 'Platform',
         'Api/V1/Admin/CatalogueController.php' => 'Catalogue',
         'Api/V1/Admin/CityController.php' => 'Platform',
+        'Api/V1/Admin/CustomerController.php' => 'Reporting',
+        // Goodwill points are a loyalty ledger entry (G-129).
+        'Api/V1/Admin/CustomerGoodwillController.php' => 'Customers',
         'Api/V1/Admin/DashboardController.php' => 'Reporting',
         'Api/V1/Admin/DeliveryController.php' => 'Fulfilment',
         'Api/V1/Admin/DeliveryFailureController.php' => 'Fulfilment',
@@ -102,6 +109,7 @@ final class ModuleBoundariesTest extends TestCase
         'Api/V1/Admin/DisputeController.php' => 'Support',
         'Api/V1/Admin/DriverController.php' => 'Drivers',
         'Api/V1/Admin/DriverLocationController.php' => 'Drivers',
+        'Api/V1/Admin/ExportController.php' => 'Reporting',
         'Api/V1/Admin/FeatureController.php' => 'Platform',
         'Api/V1/Admin/FinanceController.php' => 'Payments',
         'Api/V1/Admin/GrowthController.php' => 'Customers',
