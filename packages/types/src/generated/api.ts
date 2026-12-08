@@ -8097,6 +8097,8 @@ export interface operations {
                                 actor_party: unknown;
                                 actor: string | null;
                                 note: unknown;
+                                /** @description Shown to administrators only; always false for the restaurant. */
+                                internal: boolean;
                                 occurred_at: string | null;
                             }[];
                         };
@@ -8187,6 +8189,8 @@ export interface operations {
                                 actor_party: unknown;
                                 actor: string | null;
                                 note: unknown;
+                                /** @description Shown to administrators only; always false for the restaurant. */
+                                internal: boolean;
                                 occurred_at: string | null;
                             }[];
                         };
@@ -8278,6 +8282,8 @@ export interface operations {
                                 actor_party: unknown;
                                 actor: string | null;
                                 note: unknown;
+                                /** @description Shown to administrators only; always false for the restaurant. */
+                                internal: boolean;
                                 occurred_at: string | null;
                             }[];
                         };
@@ -8327,6 +8333,11 @@ export interface operations {
             content: {
                 "application/json": {
                     note: string;
+                    /**
+                     * @description Internal unless the administrator says the restaurant may read
+                     *     it (review L5): notes are usually investigation notes.
+                     */
+                    internal?: boolean;
                 };
             };
         };
@@ -8361,6 +8372,8 @@ export interface operations {
                                 actor_party: unknown;
                                 actor: string | null;
                                 note: unknown;
+                                /** @description Shown to administrators only; always false for the restaurant. */
+                                internal: boolean;
                                 occurred_at: string | null;
                             }[];
                         };
@@ -12018,6 +12031,8 @@ export interface operations {
                                 actor_party: unknown;
                                 actor: string | null;
                                 note: unknown;
+                                /** @description Shown to administrators only; always false for the restaurant. */
+                                internal: boolean;
                                 occurred_at: string | null;
                             }[];
                         };
@@ -12105,6 +12120,8 @@ export interface operations {
                                 actor_party: unknown;
                                 actor: string | null;
                                 note: unknown;
+                                /** @description Shown to administrators only; always false for the restaurant. */
+                                internal: boolean;
                                 occurred_at: string | null;
                             }[];
                         };
@@ -12195,6 +12212,8 @@ export interface operations {
                                 actor_party: unknown;
                                 actor: string | null;
                                 note: unknown;
+                                /** @description Shown to administrators only; always false for the restaurant. */
+                                internal: boolean;
                                 occurred_at: string | null;
                             }[];
                         };

@@ -169,6 +169,25 @@ describe("disputes (G-123)", () => {
     await actions.moveDispute(null, form({ dispute: dispute.id, status: "resolved", resolution_code: "no_action", amount: "3000" }));
     assert.equal((apiCalls[1].body as { resolution_amount_minor: number | null }).resolution_amount_minor, null);
   });
+
+  it("keeps a note internal unless the restaurant may read it (review L5)", async () => {
+    await actions.commentOnDispute(null, form({ dispute: dispute.id, note: "Flagged for refund abuse" }));
+    assert.deepEqual(apiCalls[0].body, { note: "Flagged for refund abuse", internal: true });
+
+    await actions.commentOnDispute(null, form({ dispute: dispute.id, note: "Please check the receipt", visible_to_restaurant: "on" }));
+    assert.deepEqual(apiCalls[1].body, { note: "Please check the receipt", internal: false });
+  });
+
+  it("marks internal notes in the trail", async () => {
+    apiAnswers(() => ({ body: { data: { ...dispute, events: [
+      ...dispute.events,
+      { action: "commented", from_status: null, to_status: null, actor_party: "admin", actor: "Ops", note: "Refund abuse?", internal: true, occurred_at: "2026-12-02T11:00:00+00:00" },
+    ] } } }));
+    view = await render(await DisputePage({ params: Promise.resolve({ dispute: dispute.id }) }));
+
+    assert.match(view.text(), /Refund abuse\?\s*\(Internal\)/);
+    assert.match(view.text(), /The restaurant may read this note/);
+  });
 });
 
 describe("support (G-129)", () => {

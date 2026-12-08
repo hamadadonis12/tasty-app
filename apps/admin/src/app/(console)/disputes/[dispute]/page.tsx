@@ -72,7 +72,10 @@ export default async function DisputePage({ params }: { params: Promise<{ disput
               <td className="py-2 pr-3">{shortDateTime(e.occurred_at, locale)}</td>
               <td className="py-2 pr-3">{e.action}{e.to_status ? ` → ${e.to_status}` : ""}</td>
               <td className="py-2 pr-3">{e.actor ?? e.actor_party}</td>
-              <td className="py-2 pr-3">{e.note}</td>
+              <td className="py-2 pr-3">
+                {e.note}
+                {e.internal ? <span className="ml-2 text-xs text-black/65">({t("ops.internalNote")})</span> : null}
+              </td>
             </tr>
           ))}
         </Table>
@@ -104,6 +107,9 @@ export default async function DisputePage({ params }: { params: Promise<{ disput
             <ActionForm action={commentOnDispute} submitLabel={t("ops.addNote")} tone="quiet">
               <input type="hidden" name="dispute" value={d.id} />
               <Field label={t("ops.note")} name="note" required className="min-w-64" />
+              <label className="flex items-center gap-1 text-xs">
+                <input type="checkbox" name="visible_to_restaurant" /> {t("ops.noteVisibleToRestaurant")}
+              </label>
             </ActionForm>
           </div>
         </Card>

@@ -9659,6 +9659,10 @@
                                                                                 ]
                                                                             },
                                                                             "note": {},
+                                                                            "internal": {
+                                                                                "type": "boolean",
+                                                                                "description": "Shown to administrators only; always false for the restaurant."
+                                                                            },
                                                                             "occurred_at": {
                                                                                 "type": [
                                                                                     "string",
@@ -9673,6 +9677,7 @@
                                                                             "actor_party",
                                                                             "actor",
                                                                             "note",
+                                                                            "internal",
                                                                             "occurred_at"
                                                                         ]
                                                                     }
@@ -9909,6 +9914,10 @@
                                                                                 ]
                                                                             },
                                                                             "note": {},
+                                                                            "internal": {
+                                                                                "type": "boolean",
+                                                                                "description": "Shown to administrators only; always false for the restaurant."
+                                                                            },
                                                                             "occurred_at": {
                                                                                 "type": [
                                                                                     "string",
@@ -9923,6 +9932,7 @@
                                                                             "actor_party",
                                                                             "actor",
                                                                             "note",
+                                                                            "internal",
                                                                             "occurred_at"
                                                                         ]
                                                                     }
@@ -10130,6 +10140,10 @@
                                                                                 ]
                                                                             },
                                                                             "note": {},
+                                                                            "internal": {
+                                                                                "type": "boolean",
+                                                                                "description": "Shown to administrators only; always false for the restaurant."
+                                                                            },
                                                                             "occurred_at": {
                                                                                 "type": [
                                                                                     "string",
@@ -10144,6 +10158,7 @@
                                                                             "actor_party",
                                                                             "actor",
                                                                             "note",
+                                                                            "internal",
                                                                             "occurred_at"
                                                                         ]
                                                                     }
@@ -10246,6 +10261,10 @@
                                     "note": {
                                         "type": "string",
                                         "maxLength": 2000
+                                    },
+                                    "internal": {
+                                        "type": "boolean",
+                                        "description": "Internal unless the administrator says the restaurant may read\nit (review L5): notes are usually investigation notes."
                                     }
                                 },
                                 "required": [
@@ -10345,6 +10364,10 @@
                                                                                 ]
                                                                             },
                                                                             "note": {},
+                                                                            "internal": {
+                                                                                "type": "boolean",
+                                                                                "description": "Shown to administrators only; always false for the restaurant."
+                                                                            },
                                                                             "occurred_at": {
                                                                                 "type": [
                                                                                     "string",
@@ -10359,6 +10382,7 @@
                                                                             "actor_party",
                                                                             "actor",
                                                                             "note",
+                                                                            "internal",
                                                                             "occurred_at"
                                                                         ]
                                                                     }
@@ -19227,6 +19251,10 @@
                                                                                 ]
                                                                             },
                                                                             "note": {},
+                                                                            "internal": {
+                                                                                "type": "boolean",
+                                                                                "description": "Shown to administrators only; always false for the restaurant."
+                                                                            },
                                                                             "occurred_at": {
                                                                                 "type": [
                                                                                     "string",
@@ -19241,6 +19269,7 @@
                                                                             "actor_party",
                                                                             "actor",
                                                                             "note",
+                                                                            "internal",
                                                                             "occurred_at"
                                                                         ]
                                                                     }
@@ -19460,6 +19489,10 @@
                                                                                 ]
                                                                             },
                                                                             "note": {},
+                                                                            "internal": {
+                                                                                "type": "boolean",
+                                                                                "description": "Shown to administrators only; always false for the restaurant."
+                                                                            },
                                                                             "occurred_at": {
                                                                                 "type": [
                                                                                     "string",
@@ -19474,6 +19507,7 @@
                                                                             "actor_party",
                                                                             "actor",
                                                                             "note",
+                                                                            "internal",
                                                                             "occurred_at"
                                                                         ]
                                                                     }
@@ -19678,6 +19712,10 @@
                                                                                 ]
                                                                             },
                                                                             "note": {},
+                                                                            "internal": {
+                                                                                "type": "boolean",
+                                                                                "description": "Shown to administrators only; always false for the restaurant."
+                                                                            },
                                                                             "occurred_at": {
                                                                                 "type": [
                                                                                     "string",
@@ -19692,6 +19730,7 @@
                                                                             "actor_party",
                                                                             "actor",
                                                                             "note",
+                                                                            "internal",
                                                                             "occurred_at"
                                                                         ]
                                                                     }

@@ -208,6 +208,33 @@ final class SettlementsAndDisputesTest extends TestCase
     }
 
     #[Test]
+    public function the_restaurant_never_sees_internal_notes_or_the_customers_full_name(): void
+    {
+        // Review L5.
+        $order = $this->deliveredOrder();
+        $user = $this->customerUser();
+        $user->forceFill(['name' => 'Amani Kabila Mbuyi'])->save();
+
+        $id = $this->actingAs($user)->postJson("/api/v1/customer/orders/{$order->public_id}/disputes", [
+            'reason_code' => 'missing_items', 'description' => 'No drink',
+        ], ['Idempotency-Key' => 'd-9'])->assertCreated()->json('data.id');
+
+        // Internal unless the administrator says otherwise.
+        $this->actingAs($this->admin)->postJson("/api/v1/admin/disputes/{$id}/comments", ['note' => 'Customer flagged for refund abuse'])->assertCreated();
+        $this->actingAs($this->admin)->postJson("/api/v1/admin/disputes/{$id}/comments", ['note' => 'Please check the receipt', 'internal' => false])->assertCreated();
+
+        $admin = $this->actingAs($this->admin)->getJson("/api/v1/admin/disputes/{$id}")->assertOk()->json('data.events');
+        $this->assertSame([false, true, false], array_column($admin, 'internal'));
+        $this->assertSame('Amani Kabila Mbuyi', $admin[0]['actor']);
+
+        $owner = $this->actingAs($this->owner)->getJson("/api/v1/owner/disputes/{$id}")->assertOk();
+        $this->assertSame(['No drink', 'Please check the receipt'], array_column($owner->json('data.events'), 'note'));
+        $this->assertSame('Amani M.', $owner->json('data.events.0.actor'));
+        $this->assertStringNotContainsString('refund abuse', (string) $owner->getContent());
+        $this->assertStringNotContainsString('Kabila', (string) $owner->getContent());
+    }
+
+    #[Test]
     public function a_dispute_needs_a_finished_order_and_a_sensible_amount(): void
     {
         $live = Order::factory()->create(['branch_id' => $this->branch->id, 'customer_id' => $this->customer->id]);

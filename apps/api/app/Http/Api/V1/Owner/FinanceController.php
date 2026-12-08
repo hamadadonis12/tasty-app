@@ -84,7 +84,7 @@ final class FinanceController extends Controller
             ->with(['order', 'assignee'])
             ->orderByDesc('id')
             ->paginate(25);
-        $disputes->setCollection($disputes->getCollection()->map(fn (Dispute $d): array => FinancePresenter::dispute($d)));
+        $disputes->setCollection($disputes->getCollection()->map(fn (Dispute $d): array => FinancePresenter::dispute($d, forRestaurant: true)));
 
         return ApiResponse::paginated($disputes, meta: [
             'reasons' => array_map(fn (string $c): array => ['code' => $c, 'label' => DisputeReason::from($c)->label()], DisputeReason::forParty('restaurant')),
@@ -93,7 +93,7 @@ final class FinanceController extends Controller
 
     public function dispute(Request $request, string $dispute): JsonResponse
     {
-        return ApiResponse::data(FinancePresenter::dispute($this->ownDispute($request, $dispute), withEvents: true));
+        return ApiResponse::data(FinancePresenter::dispute($this->ownDispute($request, $dispute), withEvents: true, forRestaurant: true));
     }
 
     public function openDispute(Request $request, string $order, Disputes $disputes): JsonResponse
@@ -112,7 +112,7 @@ final class FinanceController extends Controller
 
         $dispute = $disputes->open($model, 'restaurant', $request->user(), $validated['reason_code'], $validated['description'] ?? null);
 
-        return ApiResponse::data(FinancePresenter::dispute($dispute->load('order')), status: 201);
+        return ApiResponse::data(FinancePresenter::dispute($dispute->load('order'), forRestaurant: true), status: 201);
     }
 
     public function comment(Request $request, string $dispute, Disputes $disputes): JsonResponse
@@ -121,7 +121,7 @@ final class FinanceController extends Controller
         $model = $this->ownDispute($request, $dispute);
         $disputes->comment($model, 'restaurant', $request->user(), $validated['note']);
 
-        return ApiResponse::data(FinancePresenter::dispute($model, withEvents: true), status: 201);
+        return ApiResponse::data(FinancePresenter::dispute($model, withEvents: true, forRestaurant: true), status: 201);
     }
 
     private function financeRestaurant(Request $request, string $publicId): Restaurant
