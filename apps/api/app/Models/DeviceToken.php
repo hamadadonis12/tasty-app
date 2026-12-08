@@ -24,7 +24,7 @@ final class DeviceToken extends Model
 
     protected function casts(): array
     {
-        return ['last_seen_at' => 'datetime', 'registered_at_signup' => 'boolean'];
+        return ['last_seen_at' => 'datetime', 'registered_at_signup' => 'boolean', 'unregistered_at' => 'datetime'];
     }
 
     public function user(): BelongsTo

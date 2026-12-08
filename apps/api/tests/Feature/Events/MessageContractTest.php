@@ -126,6 +126,11 @@ final class MessageContractTest extends TestCase
 
         app(PushResultHandler::class)->handle(['device_id' => $device->id] + $result);
 
+        // Marked, then forgotten when its window is judged (PR #50 review 2).
+        $this->assertNotNull($device->fresh()->getAttribute('unregistered_at'));
+        $this->travel((int) config('push.results.window_seconds') + 1)->seconds();
+        app(PushResultHandler::class)->settle();
+
         $this->assertNull($device->fresh()->getAttribute('token'));
     }
 

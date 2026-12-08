@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Devices;
 
 use App\Models\DeviceToken;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
@@ -19,6 +20,25 @@ use Illuminate\Support\Facades\Log;
  * Safe to run twice for the same result, as Kafka may deliver it again: the
  * token must still match, so a phone that has since registered a new token
  * keeps it.
+ *
+ * A token is not forgotten the moment it is reported dead (review F9, PR #50
+ * review 2). A wrong Firebase project or key makes every send come back
+ * "unregistered", and forgetting at once wiped the user base within a few
+ * notifications. So the report only marks the token, and every result is
+ * counted per sender and per window (config push.results). settle() judges
+ * each finished window:
+ *
+ *  - the sender still delivered to some phones: the marked tokens really
+ *    are dead (even if most of them were, as after a send to an old install
+ *    base) and are forgotten;
+ *  - nearly nothing was delivered and at least half came back unregistered:
+ *    the sender is broken, not the phones. The marks are cleared, every
+ *    token is kept, an alert is logged, and the sender stays suspect - no
+ *    token of it is forgotten - until a window with normal results;
+ *  - too few results to judge: the sender keeps its current standing.
+ *
+ * A token kept that way is not lost if it really is dead: it is reported
+ * again on the next send, and forgotten once the sender is healthy.
  */
 final class PushResultHandler
 {
@@ -37,30 +57,15 @@ final class PushResultHandler
             return;
         }
 
-        $service = is_string($result['service'] ?? null) ? $result['service'] : 'unknown';
+        $service = is_string($result['service'] ?? null) && $result['service'] !== '' ? mb_substr($result['service'], 0, 16) : 'unknown';
         $this->count($service, $status);
 
         if ($status === 'unregistered') {
-            /*
-             * A wrong Firebase project or key makes every send come back
-             * "unregistered", and the whole user base lost its tokens within
-             * a few notifications (review F9). When most of a sender's recent
-             * results say so, it is the sender that is broken, not the
-             * phones: stop forgetting tokens and say so loudly.
-             */
-            if ($this->breakerOpen($service)) {
-                return;
-            }
-
-            $device = DeviceToken::whereKey($deviceId)->where('token', $token)->first();
-
-            if ($device === null) {
-                return;
-            }
-
-            $device->getAttribute('install_id') === null
-                ? $device->delete()
-                : $device->forceFill(['token' => null, 'push_service' => null])->save();
+            // Marked only; settle() decides once the window has closed.
+            DeviceToken::whereKey($deviceId)
+                ->where('token', $token)
+                ->whereNull('unregistered_at')
+                ->update(['unregistered_at' => now(), 'unregistered_service' => $service, 'unregistered_token_hash' => hash('sha256', $token)]);
 
             return;
         }
@@ -68,57 +73,126 @@ final class PushResultHandler
         if ($status === 'failed') {
             Log::warning('Push notification could not be delivered.', [
                 'device' => $deviceId,
-                'service' => $result['service'] ?? null,
+                'service' => $service,
                 'error' => $result['error'] ?? null,
                 'notification' => $result['notification_id'] ?? null,
             ]);
         }
     }
 
-    /** Window length for the breaker, in seconds. */
-    private const WINDOW_SECONDS = 600;
-
-    private function windowKey(string $service, string $what): string
+    /**
+     * Judge every finished window that has marked tokens, oldest first, and
+     * forget or keep them. Run by `push:settle-results`.
+     *
+     * @return array{forgotten: int, kept: int}
+     */
+    public function settle(): array
     {
-        return 'push-results:'.$service.':'.intdiv(time(), self::WINDOW_SECONDS).':'.$what;
+        $length = self::windowSeconds();
+        $current = intdiv(now()->getTimestamp(), $length);
+        $forgotten = 0;
+        $kept = 0;
+
+        $marked = DeviceToken::query()
+            ->whereNotNull('unregistered_at')
+            ->where('unregistered_at', '<', CarbonImmutable::createFromTimestamp($current * $length))
+            ->orderBy('unregistered_at')
+            ->get();
+
+        $groups = $marked->groupBy(fn (DeviceToken $d): string => (string) $d->getAttribute('unregistered_service')
+            .'|'.intdiv((int) $d->getAttribute('unregistered_at')?->getTimestamp(), $length));
+
+        foreach ($groups as $key => $devices) {
+            [$service, $window] = explode('|', (string) $key);
+
+            if ($this->judge($service, (int) $window) === 'suspect') {
+                DeviceToken::whereKey($devices->modelKeys())->update(['unregistered_at' => null, 'unregistered_service' => null, 'unregistered_token_hash' => null]);
+                $kept += $devices->count();
+
+                continue;
+            }
+
+            foreach ($devices as $device) {
+                $clear = ['unregistered_at' => null, 'unregistered_service' => null, 'unregistered_token_hash' => null];
+
+                // The phone registered a new token since: it keeps it.
+                if (! hash_equals((string) $device->getAttribute('unregistered_token_hash'), hash('sha256', (string) $device->getAttribute('token')))) {
+                    $device->forceFill($clear)->save();
+
+                    continue;
+                }
+
+                $device->getAttribute('install_id') === null
+                    ? $device->delete()
+                    : $device->forceFill(['token' => null, 'push_service' => null] + $clear)->save();
+                $forgotten++;
+            }
+        }
+
+        return ['forgotten' => $forgotten, 'kept' => $kept];
+    }
+
+    /** Whether a sender is being treated as broken right now. */
+    public static function suspect(string $service): bool
+    {
+        return Cache::has(self::key($service, 'suspect'));
+    }
+
+    /**
+     * healthy or suspect, updating the sender's standing. A window with too
+     * few results keeps the standing it had.
+     */
+    private function judge(string $service, int $window): string
+    {
+        $all = (int) Cache::get(self::key($service, 'all', $window), 0);
+        $delivered = (int) Cache::get(self::key($service, 'delivered', $window), 0);
+        $dead = (int) Cache::get(self::key($service, 'unregistered', $window), 0);
+
+        if ($all < (int) config('push.results.min_results', 20)) {
+            return self::suspect($service) ? 'suspect' : 'healthy';
+        }
+
+        $broken = $delivered <= $all * (float) config('push.results.suspect_delivered_share', 0.02) && $dead * 2 >= $all;
+
+        if (! $broken) {
+            if (Cache::pull(self::key($service, 'suspect')) !== null) {
+                Log::warning('Push results: the sender delivers again; dead tokens are forgotten as before.', ['service' => $service]);
+            }
+
+            return 'healthy';
+        }
+
+        // Stays suspect until a healthy window clears it; a day without any
+        // window to judge lets it lapse.
+        Cache::put(self::key($service, 'suspect'), true, now()->addDay());
+        Log::critical('Push results: nearly nothing was delivered and most phones were reported unregistered. Tokens are kept; check the push service credentials (wrong Firebase project or key?).', [
+            'service' => $service,
+            'results' => $all,
+            'delivered' => $delivered,
+            'unregistered' => $dead,
+        ]);
+
+        return 'suspect';
     }
 
     private function count(string $service, string $status): void
     {
-        foreach (['all', $status === 'unregistered' ? 'unregistered' : null] as $what) {
-            if ($what === null) {
-                continue;
-            }
-            $key = $this->windowKey($service, $what);
-            Cache::add($key, 0, self::WINDOW_SECONDS * 2);
+        $window = intdiv(now()->getTimestamp(), self::windowSeconds());
+
+        foreach (array_unique(['all', $status]) as $what) {
+            $key = self::key($service, $what, $window);
+            Cache::add($key, 0, now()->addDay());
             Cache::increment($key);
         }
     }
 
-    /**
-     * Whether too many of this sender's results in the current window are
-     * "unregistered" to believe them (push.results.breaker_*).
-     */
-    private function breakerOpen(string $service): bool
+    private static function windowSeconds(): int
     {
-        $all = (int) Cache::get($this->windowKey($service, 'all'), 0);
-        $dead = (int) Cache::get($this->windowKey($service, 'unregistered'), 0);
-        $minimum = (int) config('push.results.breaker_min_results', 20);
-        $share = (float) config('push.results.breaker_unregistered_share', 0.5);
+        return max(60, (int) config('push.results.window_seconds', 600));
+    }
 
-        if ($all < $minimum || $dead < $all * $share) {
-            return false;
-        }
-
-        // Once per window, not once per result.
-        if (Cache::add($this->windowKey($service, 'alerted'), true, self::WINDOW_SECONDS * 2)) {
-            Log::critical('Push results: most recent sends say the phone is unregistered. Tokens are kept; check the push service credentials (wrong Firebase project or key?).', [
-                'service' => $service,
-                'results' => $all,
-                'unregistered' => $dead,
-            ]);
-        }
-
-        return true;
+    private static function key(string $service, string $what, ?int $window = null): string
+    {
+        return 'push-results:'.$service.($window === null ? '' : ':'.$window).':'.$what;
     }
 }

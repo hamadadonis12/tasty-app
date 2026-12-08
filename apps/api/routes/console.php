@@ -115,6 +115,8 @@ Schedule::command('orders:prune-quotes')->dailyAt('03:15')->timezone('UTC')->wit
 Schedule::command('settlements:generate')->weeklyOn(1, '03:00')->timezone('Africa/Kinshasa')->withoutOverlapping(60);
 Schedule::command('reconciliation:daily')->dailyAt('04:00')->timezone('Africa/Kinshasa')->withoutOverlapping(60);
 Schedule::command('support:flag-breaches')->everyFiveMinutes()->withoutOverlapping(10);
+// Dead push tokens are forgotten once their window is judged (PR #50 review 2).
+Schedule::command('push:settle-results')->everyFiveMinutes()->withoutOverlapping(10);
 
 // Heartbeats for the scheduler and worker health checks (audit NF-069).
 Schedule::call(fn () => Cache::put('ops:heartbeat:scheduler', now()->getTimestamp(), now()->addHour()))

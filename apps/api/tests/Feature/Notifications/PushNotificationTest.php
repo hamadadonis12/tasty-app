@@ -186,6 +186,9 @@ final class PushNotificationTest extends TestCase
 
         (new SendPushNotification($user->id, 'customer', 'Order cancelled', 'Order :reference was cancelled.', ['reference' => 'TL-1234']))
             ->handle(new DirectPushGateway($sender, new PushResultHandler));
+        // Dead tokens go when their window is judged (PR #50 review 2).
+        $this->travel((int) config('push.results.window_seconds') + 1)->seconds();
+        $this->artisan('push:settle-results')->assertSuccessful();
 
         $this->assertSame('La commande TL-1234 a été annulée.', $sender->sent['french']);
         $this->assertSame('Order TL-1234 was cancelled.', $sender->sent['english']);
