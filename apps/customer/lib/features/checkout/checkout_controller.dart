@@ -80,8 +80,112 @@ class CheckoutController extends ChangeNotifier {
     _fulfilment = next;
     _quote = null;
     _quotedAt = null;
+    // The times differ (no travel for a pickup), and a pickup has no driver
+    // to tip or door to leave it at.
+    _slots = DeliverySlots.none;
+    _scheduledFor = null;
+    if (next == 'pickup') {
+      _tipCentimes = 0;
+      _leaveAtDoor = false;
+    }
     notifyListeners();
     return prepare();
+  }
+
+  // --- Now or later (tracker G-124) -----------------------------------------
+
+  DeliverySlots _slots = DeliverySlots.none;
+  String? _scheduledFor;
+
+  /// The times the API offers for later. None until asked, and when it
+  /// offers none.
+  DeliverySlots get slots => _slots;
+
+  /// The time chosen for later, as the API sent it; null for "now".
+  String? get scheduledFor => _scheduledFor;
+
+  bool get isScheduled => _scheduledFor != null;
+
+  /// The slot chosen, while it is still offered.
+  DeliverySlot? get scheduledSlot => _scheduledFor == null ? null : _slots.byStart(_scheduledFor!);
+
+  /// Ask the API which times this branch can take an order for later.
+  Future<void> loadSlots() async {
+    final branchId = _cart.branchId;
+    final point = _session.deliveryPoint;
+    if (branchId == null) return;
+
+    final result = await _session.ordering.deliverySlots(
+      branchId: branchId,
+      fulfilment: _fulfilment,
+      addressId: isPickup ? null : point?.addressId,
+      lat: isPickup || point?.addressId != null ? null : point?.lat,
+      lng: isPickup || point?.addressId != null ? null : point?.lng,
+    );
+
+    _slots = result.valueOrNull ?? DeliverySlots.none;
+
+    // A time no longer offered is dropped rather than sent and refused.
+    if (_scheduledFor != null && _slots.byStart(_scheduledFor!) == null) {
+      _scheduledFor = null;
+      notifyListeners();
+      await _reprice();
+      return;
+    }
+
+    notifyListeners();
+  }
+
+  /// Deliver now (null), or at one of the times from [slots]. The cart is
+  /// priced again: what can be ordered depends on when the kitchen gets it.
+  Future<void> scheduleFor(String? startsAt) {
+    if (_stage == CheckoutStage.placing || _order != null) return Future.value();
+    final next = startsAt == null || _slots.byStart(startsAt) == null ? null : startsAt;
+    if (next == _scheduledFor) return Future.value();
+    _scheduledFor = next;
+    return _reprice();
+  }
+
+  // --- The driver's tip (tracker #54) ---------------------------------------
+
+  int _tipCentimes = 0;
+
+  /// The tip chosen, in centimes; 0 for none.
+  int get tipCentimes => _tipCentimes;
+
+  /// What a tip may be, as the API said with the last price.
+  TipOptions? get tipOptions => _quote?.tips ?? _lastTipOptions;
+  TipOptions? _lastTipOptions;
+
+  /// Whether a tip can be chosen for this order.
+  bool get tipsOffered => !isPickup && (tipOptions?.offered ?? false);
+
+  /// Choose a tip, capped at what the API allows, and price again: the tip
+  /// is part of the amount to pay.
+  Future<void> setTip(int centimes) {
+    if (_stage == CheckoutStage.placing || _order != null) return Future.value();
+    final max = tipOptions?.maxCentimes ?? 0;
+    final next = centimes <= 0 ? 0 : (max > 0 && centimes > max ? max : centimes);
+    if (next == _tipCentimes) return Future.value();
+    _tipCentimes = next;
+    return _reprice();
+  }
+
+  // --- Left at the door (feature #41) ---------------------------------------
+
+  bool _leaveAtDoor = false;
+
+  /// Asked to have the order left at the door. Only an order paid online can
+  /// be: cash has to be handed over.
+  bool get leaveAtDoor => _leaveAtDoor && canLeaveAtDoor;
+
+  bool get canLeaveAtDoor => !isPickup && paysUpFront;
+
+  void setLeaveAtDoor(bool value) {
+    if (_stage == CheckoutStage.placing || _order != null) return;
+    if (value == _leaveAtDoor) return;
+    _leaveAtDoor = value;
+    notifyListeners();
   }
 
   CheckoutStage get stage => _stage;
@@ -124,7 +228,7 @@ class CheckoutController extends ChangeNotifier {
 
   /// Placed with mobile money and something to pay: the restaurant sees the
   /// order once it is paid (tracker RM-21), which OrderPayment does.
-  bool get needsPayment => _order != null && paysUpFront && _order!.totalCentimes > 0;
+  bool get needsPayment => _order != null && paysUpFront && _order!.amountDue > 0;
 
   /// Exposed for the test that proves a retry reuses it.
   @visibleForTesting
@@ -260,6 +364,8 @@ class CheckoutController extends ChangeNotifier {
       point?.lng,
       _loyaltyPoints,
       _discountCode,
+      _scheduledFor,
+      _tipCentimes,
     ].join('|');
   }
 
@@ -367,11 +473,29 @@ class CheckoutController extends ChangeNotifier {
       fulfilment: _fulfilment,
       loyaltyPoints: _loyaltyPoints,
       discountCode: _discountCode,
+      scheduledFor: _scheduledFor,
+      tipCentimes: isPickup ? 0 : _tipCentimes,
     );
 
     result.fold(
       (quote) {
         _quote = quote;
+        if (quote.tips != null) _lastTipOptions = quote.tips;
+        // A time that can no longer be booked is a review: the customer
+        // chooses another, or now.
+        final schedule = quote.schedule;
+        if (schedule != null && !schedule.bookable) {
+          _quotedAt = DateTime.now();
+          _quotedFor = _basketFingerprint();
+          _failure = ApiFailure(
+            code: ApiErrorCode.slotUnavailable,
+            message: schedule.message ?? tr('That time is not available. Choose another time.'),
+            details: {'reason': schedule.reason},
+          );
+          _stage = CheckoutStage.needsReview;
+          notifyListeners();
+          return;
+        }
         _quotedAt = DateTime.now();
         _quotedFor = _basketFingerprint();
         _stage = quote.orderable ? CheckoutStage.ready : CheckoutStage.needsReview;
@@ -467,8 +591,12 @@ class CheckoutController extends ChangeNotifier {
       // at any other total and asks them to review (audit G-155).
       clientSubtotalCentimes: quote?.subtotalCentimes,
       clientTotalCentimes: quote?.totalCentimes,
-      // And what they pay after the code and points (tracker RM-22).
+      // And what they pay after the code and points (tracker RM-22), the
+      // tip included (tracker #54).
       clientPayableCentimes: quote?.payableTotalCentimes,
+      scheduledFor: _scheduledFor,
+      tipCentimes: isPickup ? 0 : (quote?.tipCentimes ?? 0),
+      leaveAtDoor: leaveAtDoor,
     );
 
     return result.fold(
@@ -483,7 +611,9 @@ class CheckoutController extends ChangeNotifier {
          * retry - is how somebody loses a basket to a failed request.
          */
         _cart.clear();
-        _session.adoptPlacedOrder(order);
+        // An order for later is not on its way yet (G-124): it is in the
+        // history with its time, not the order being tracked.
+        if (!order.isScheduled) _session.adoptPlacedOrder(order);
 
         // The key has done its job; the next order is a new intention.
         _key = null;
@@ -668,6 +798,10 @@ class CheckoutController extends ChangeNotifier {
       // Paying another way, or with another code, is another order.
       _paymentMethod,
       _discountCode ?? '',
+      // So is another time, another tip or another drop-off.
+      _scheduledFor ?? 'now',
+      _tipCentimes.toString(),
+      leaveAtDoor ? 'door' : 'hand',
     ].join('~');
   }
 

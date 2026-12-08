@@ -8,7 +8,9 @@ import '../../state/app_state.dart';
 import 'package:flutter/services.dart';
 
 import '../../features/auth/auth_gate.dart';
+import '../../domain/models/checkout_models.dart';
 import '../../domain/models/order_models.dart';
+import '../../features/orders/order_receipt_screen.dart';
 import '../../features/checkout/checkout_controller.dart';
 import '../../features/checkout/order_payment.dart';
 import '../../features/session/customer_services.dart';
@@ -21,7 +23,8 @@ import '../../l10n/tr.dart';
 /// `checkout_payment` — finalise the order.
 ///
 /// Delivery address card (with map preview + edit + instructions) →
-/// Delivery time (ASAP) → Payment method (the ways the API offers: cash and,
+/// Delivery time (now, or a time for later the API offers, G-124) → Payment
+/// method (the ways the API offers: cash and,
 /// when available, M-Pesa, Orange Money, Airtel Money) → points and a
 /// discount code → itemised summary → sticky Confirm Order CTA with the
 /// amount to pay. A mobile-money order is then paid from here before the
@@ -54,8 +57,8 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
   static String _fc(int centimes) => formatFc(centimes ~/ 100);
 
   /// The server's price for this cart, once it has answered. Every amount on
-  /// this screen comes from here: there is no service fee, tip or local
-  /// discount on the server, so none is shown or added.
+  /// this screen comes from here, the driver's tip included (tracker #54):
+  /// nothing is added locally.
   CartValidation? get _quote => _checkout.quote;
 
   /// What the cart lines add up to before the server has answered. Cart
@@ -79,6 +82,8 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
     // Which ways to pay exist, and whether payments are simulated, are the
     // API's to say (tracker CA-14).
     _checkout.loadPaymentOptions();
+    // The times for later, when the API offers any (tracker G-124).
+    _checkout.loadSlots();
   }
 
   void _refreshQuote() {
@@ -251,17 +256,116 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
       return;
     }
 
-    await _openTracking();
+    await _openPlaced();
   }
 
-  /// Ask the customer's phone to pay, and go to tracking once it has.
+  /// Ask the customer's phone to pay, and go to the order once it has.
   Future<void> _pay() async {
     final payment = _orderPayment;
     if (payment == null) return;
     HapticFeedback.mediumImpact();
     final paid = await payment.pay(_phoneCtrl.text);
     if (!mounted || !paid) return;
-    await _openTracking();
+    await _openPlaced();
+  }
+
+  /// Live tracking for an order on its way; the order itself, with its time,
+  /// for an order for later (tracker G-124) - there is nothing to track yet.
+  Future<void> _openPlaced() async {
+    final order = _checkout.order;
+    if (order == null || !order.isScheduled) {
+      await _openTracking();
+      return;
+    }
+
+    // Said once, before the receipt replaces checkout: the snack bar
+    // belongs to the app, not to this screen.
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(content: Text(tr('Your order is booked. The restaurant gets it in time for the hour you chose.'))),
+    );
+    await Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => OrderReceiptScreen(orderId: order.id)),
+    );
+  }
+
+  /// The times for later, by day; the one tapped is returned.
+  Future<void> _pickSlot() async {
+    final slots = _checkout.slots;
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(sheetContext).size.height * 0.7),
+          child: ListView(
+            key: const Key('slot-sheet'),
+            padding: const EdgeInsets.fromLTRB(TastySpacing.marginPage, 0, TastySpacing.marginPage, TastySpacing.marginPage),
+            children: [
+              Text(tr('Choose a time'), style: Theme.of(sheetContext).textTheme.titleMedium),
+              const SizedBox(height: TastySpacing.stackSm),
+              for (final day in slots.days) ...[
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Text(_dayLabelFor(day.date), style: Theme.of(sheetContext).textTheme.titleSmall),
+                ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final slot in day.slots)
+                      ChoiceChip(
+                        key: Key('slot-${slot.startsAt}'),
+                        label: Text(slot.localTime),
+                        selected: _checkout.scheduledFor == slot.startsAt,
+                        onSelected: (_) => Navigator.of(sheetContext).pop(slot.startsAt),
+                      ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (!mounted || chosen == null) return;
+    HapticFeedback.selectionClick();
+    await _checkout.scheduleFor(chosen);
+  }
+
+  /// A tip typed in francs, capped at what the API allows.
+  Future<void> _askTip(TipOptions options) async {
+    final francs = await showDialog<int>(
+      context: context,
+      builder: (_) => _TipAmountDialog(
+        initialFrancs: _checkout.tipCentimes ~/ 100,
+        maxLabel: _fc(options.maxCentimes),
+      ),
+    );
+
+    if (!mounted || francs == null) return;
+    await _checkout.setTip(francs * 100);
+  }
+
+  /// "Today", "Tomorrow", or the date, for the day a slot is on.
+  static String _dayLabel(DeliverySlots slots, DeliverySlot slot) {
+    for (final day in slots.days) {
+      if (day.slots.contains(slot)) return _dayLabelFor(day.date);
+    }
+    return '';
+  }
+
+  static String _dayLabelFor(String date) {
+    final parsed = DateTime.tryParse(date);
+    if (parsed == null) return date;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(parsed.year, parsed.month, parsed.day);
+    final days = day.difference(today).inDays;
+    if (days == 0) return tr('Today');
+    if (days == 1) return tr('Tomorrow');
+    return '${day.day.toString().padLeft(2, '0')}/${day.month.toString().padLeft(2, '0')}';
   }
 
   /// Cancel an order that was never paid, and leave checkout.
@@ -327,7 +431,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                   selected: !_checkout.isPickup,
                   onSelected: _checkout.isBusy
                       ? null
-                      : (_) => _checkout.setFulfilment('delivery'),
+                      : (_) => _checkout.setFulfilment('delivery').then((_) => _checkout.loadSlots()),
                 ),
                 ChoiceChip(
                   key: const Key('checkout-pickup'),
@@ -335,7 +439,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                   selected: _checkout.isPickup,
                   onSelected: _checkout.isBusy
                       ? null
-                      : (_) => _checkout.setFulfilment('pickup'),
+                      : (_) => _checkout.setFulfilment('pickup').then((_) => _checkout.loadSlots()),
                 ),
               ],
             ),
@@ -372,21 +476,46 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
 
           _SectionHeader(icon: Icons.schedule, label: tr('Delivery Time')),
           const SizedBox(height: TastySpacing.stackSm),
-          // ASAP only. The order API has no scheduled time and no contactless
-          // flag, so neither is offered: a choice that is never sent is a
-          // promise nobody keeps. The estimate is the server's for this branch
-          // (discovery `eta.minutes`), or none.
+          // Now, or a time for later (tracker G-124). Later is offered only
+          // when the API has times for this branch and address; the
+          // estimate for now is the server's (discovery `eta.minutes`).
           ListenableBuilder(
             listenable: _checkout,
             builder: (context, _) {
               final eta = _checkout.branch?.etaMinutes;
-              return _TimeChoice(
-                key: const Key('checkout-asap'),
-                icon: Icons.bolt,
-                title: tr('ASAP'),
-                sub: eta == null || eta <= 0
-                    ? null
-                    : tr('About {minutes} min', {'minutes': eta}),
+              final slot = _checkout.scheduledSlot;
+              final locked = _checkout.order != null || _placing || _checkout.isBusy;
+              return Column(
+                children: [
+                  _TimeChoice(
+                    key: const Key('checkout-asap'),
+                    icon: Icons.bolt,
+                    title: tr('ASAP'),
+                    sub: eta == null || eta <= 0
+                        ? null
+                        : tr('About {minutes} min', {'minutes': eta}),
+                    selected: slot == null,
+                    onTap: !_checkout.slots.offered || locked || slot == null
+                        ? null
+                        : () => _checkout.scheduleFor(null),
+                  ),
+                  if (_checkout.slots.offered) ...[
+                    const SizedBox(height: 8),
+                    _TimeChoice(
+                      key: const Key('checkout-schedule'),
+                      icon: Icons.event,
+                      title: slot == null
+                          ? tr('Schedule for later')
+                          : tr('{day} at {time}', {
+                              'day': _dayLabel(_checkout.slots, slot),
+                              'time': slot.localTime,
+                            }),
+                      sub: slot == null ? tr('Choose a time') : tr('Change'),
+                      selected: slot != null,
+                      onTap: locked ? null : _pickSlot,
+                    ),
+                  ],
+                ],
               );
             },
           ),
@@ -427,6 +556,76 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
             },
           ),
           const SizedBox(height: TastySpacing.sectionGap),
+
+          // A tip for the driver (tracker #54): presets and a cap from the
+          // API, all of it the driver's. Offered only when the API offers it.
+          ListenableBuilder(
+            listenable: _checkout,
+            builder: (context, _) {
+              if (!_checkout.tipsOffered) return const SizedBox.shrink();
+              final options = _checkout.tipOptions!;
+              final locked = _checkout.order != null || _placing || _checkout.isBusy;
+              final tip = _checkout.tipCentimes;
+              final custom = tip > 0 && !options.presets.contains(tip);
+              return Padding(
+                padding: const EdgeInsets.only(bottom: TastySpacing.sectionGap),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _SectionHeader(icon: Icons.volunteer_activism, label: tr('Tip your driver')),
+                    const SizedBox(height: 4),
+                    Text(tr('All of it goes to your driver.'), style: text.bodySmall),
+                    const SizedBox(height: TastySpacing.stackSm),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        ChoiceChip(
+                          key: const Key('tip-none'),
+                          label: Text(tr('No tip')),
+                          selected: tip == 0,
+                          onSelected: locked ? null : (_) => _checkout.setTip(0),
+                        ),
+                        for (final preset in options.presets)
+                          ChoiceChip(
+                            key: Key('tip-$preset'),
+                            label: Text(_fc(preset)),
+                            selected: tip == preset,
+                            onSelected: locked ? null : (_) => _checkout.setTip(preset),
+                          ),
+                        ChoiceChip(
+                          key: const Key('tip-other'),
+                          label: Text(custom ? _fc(tip) : tr('Other')),
+                          selected: custom,
+                          onSelected: locked ? null : (_) => _askTip(options),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+
+          // Left at the door (feature #41): only for an order paid online,
+          // because cash has to be handed over.
+          ListenableBuilder(
+            listenable: _checkout,
+            builder: (context, _) {
+              if (!_checkout.canLeaveAtDoor) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(bottom: TastySpacing.sectionGap),
+                child: SwitchListTile(
+                  key: const Key('checkout-leave-at-door'),
+                  contentPadding: EdgeInsets.zero,
+                  value: _checkout.leaveAtDoor,
+                  onChanged: _checkout.order != null || _placing ? null : _checkout.setLeaveAtDoor,
+                  title: Text(tr('Leave it at the door')),
+                  subtitle: Text(tr('Your driver takes a photo of it at your door, and you see the photo here.')),
+                ),
+              );
+            },
+          ),
 
           // Points and a discount code, priced by the API (tracker CA-14,
           // audit G-127).
@@ -535,6 +734,13 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                             label: tr('Points ({points})', {'points': quote.loyalty!.pointsApplied}),
                             value: '−${_fc(quote.pointsDiscountCentimes)}',
                           ),
+                        // All of it the driver's (tracker #54).
+                        if (quote != null && quote.tipCentimes > 0)
+                          _SummaryRow(
+                            key: const Key('checkout-tip'),
+                            label: tr('Tip for your driver'),
+                            value: _fc(quote.tipCentimes),
+                          ),
                         const Divider(height: 16),
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.end,
@@ -575,7 +781,8 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                   builder: (context, _) => _PayStep(
                     payment: _orderPayment!,
                     phoneController: _phoneCtrl,
-                    amount: _fc(_orderPayment!.order.totalCentimes),
+                    // The order and a tip chosen with it (tracker #54).
+                    amount: _fc(_orderPayment!.order.amountDue),
                     onPay: _pay,
                     onCancel: _cancelUnpaid,
                   ),
@@ -1079,48 +1286,113 @@ class _AddressCard extends StatelessWidget {
 
 /// The delivery-time card. Only ASAP exists, so it is always the selection
 /// and there is nothing to tap.
+/// The amount of a tip, typed in francs (tracker #54). Owns its text field,
+/// so the field outlives the dialog's closing animation.
+class _TipAmountDialog extends StatefulWidget {
+  const _TipAmountDialog({required this.initialFrancs, required this.maxLabel});
+
+  final int initialFrancs;
+  final String maxLabel;
+
+  @override
+  State<_TipAmountDialog> createState() => _TipAmountDialogState();
+}
+
+class _TipAmountDialogState extends State<_TipAmountDialog> {
+  late final TextEditingController _amount = TextEditingController(
+    text: widget.initialFrancs > 0 ? '${widget.initialFrancs}' : '',
+  );
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(tr('Tip your driver')),
+      content: TextField(
+        key: const Key('tip-amount'),
+        controller: _amount,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        decoration: InputDecoration(
+          suffixText: 'FC',
+          helperText: tr('Up to {amount}', {'amount': widget.maxLabel}),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(tr('Cancel')),
+        ),
+        FilledButton(
+          key: const Key('tip-amount-save'),
+          onPressed: () => Navigator.of(context).pop(int.tryParse(_amount.text.trim()) ?? 0),
+          child: Text(tr('Add tip')),
+        ),
+      ],
+    );
+  }
+}
+
 class _TimeChoice extends StatelessWidget {
   const _TimeChoice({
     super.key,
     required this.icon,
     required this.title,
     this.sub,
+    this.selected = true,
+    this.onTap,
   });
   final IconData icon;
   final String title;
   final String? sub;
+
+  /// Drawn as the choice in force; the other one is drawn plain.
+  final bool selected;
+  final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: scheme.primaryContainer,
+    final foreground = selected ? scheme.onPrimaryContainer : scheme.onSurface;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
         borderRadius: TastyRadii.xlRadius,
-        boxShadow: TastyShadows.glow,
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: scheme.onPrimaryContainer, size: 20),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              title,
-              style: text.titleSmall?.copyWith(
-                color: scheme.onPrimaryContainer,
-              ),
-            ),
+        onTap: onTap,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: selected ? scheme.primaryContainer : scheme.surfaceContainerLowest,
+            borderRadius: TastyRadii.xlRadius,
+            boxShadow: selected ? TastyShadows.glow : TastyShadows.ambient,
           ),
-          if (sub != null)
-            Text(
-              sub!,
-              style: text.labelMedium?.copyWith(
-                color: scheme.onPrimaryContainer.withValues(alpha: 0.8),
+          child: Row(
+            children: [
+              Icon(icon, color: foreground, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  title,
+                  style: text.titleSmall?.copyWith(color: foreground),
+                ),
               ),
-            ),
-        ],
+              if (sub != null)
+                Text(
+                  sub!,
+                  style: text.labelMedium?.copyWith(
+                    color: foreground.withValues(alpha: 0.8),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }

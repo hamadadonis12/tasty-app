@@ -289,6 +289,31 @@ abstract class OrderingRepository {
     // off, or why not (tracker CA-14, audit G-127).
     int loyaltyPoints = 0,
     String? discountCode,
+    // A time for later (G-124): the cart is checked for when the kitchen
+    // would get it, and the answer says whether the time can be booked.
+    String? scheduledFor,
+    // The driver's tip, added to the amount to pay (tracker #54).
+    int tipCentimes = 0,
+  });
+
+  /// The times this branch can take an order for later (G-124). Open to
+  /// guests, like the cart.
+  Future<Result<DeliverySlots>> deliverySlots({
+    required String branchId,
+    String fulfilment = 'delivery',
+    String? addressId,
+    double? lat,
+    double? lng,
+  });
+
+  /// Tip the driver after delivery (tracker #54), paid by mobile money on
+  /// [method]. The same [idempotencyKey] returns the same payment.
+  Future<Result<PaymentAttempt>> tipAfterDelivery(
+    String orderId, {
+    required int amountCentimes,
+    required String method,
+    required String phone,
+    required String idempotencyKey,
   });
 
   /// The ways to pay at checkout, and whether payments are simulated
@@ -319,6 +344,12 @@ abstract class OrderingRepository {
     // What the customer was shown to pay after the code and points; the
     // server refuses any other amount (tracker RM-22).
     int? clientPayableCentimes,
+    // One of the times from deliverySlots, or null for now (G-124).
+    String? scheduledFor,
+    // The driver's tip (tracker #54).
+    int tipCentimes = 0,
+    // Leave it at the door; only for an order paid online (feature #41).
+    bool leaveAtDoor = false,
   });
 
   /// Ask the customer's phone to pay for a mobile-money order. One payment

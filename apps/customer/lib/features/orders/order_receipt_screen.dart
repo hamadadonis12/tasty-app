@@ -1,10 +1,13 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
+import '../../domain/models/checkout_models.dart';
 import '../../domain/models/order_models.dart';
+import '../../features/checkout/idempotency_key.dart';
 import '../../services/receipt_pdf.dart';
 import '../session/customer_services.dart';
 import 'order_rating_card.dart';
+import 'tip_payment.dart';
 import '../../l10n/tr.dart';
 
 /// One order, as the server recorded it.
@@ -86,6 +89,55 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                       key: const Key('receipt-date-status'),
                       style: text.bodyMedium,
                     ),
+                    // Ordered for later (tracker G-124): the time chosen, and
+                    // a free cancellation until it goes to the restaurant.
+                    if (order.scheduledFor != null) ...[
+                      const SizedBox(height: TastySpacing.stackSm),
+                      Text(
+                        tr('For {time}', {'time': _when(context, order.scheduledFor!)}),
+                        key: const Key('receipt-scheduled-for'),
+                        style: text.titleSmall,
+                      ),
+                    ],
+                    if (order.isScheduled && order.canCancel != false) ...[
+                      const SizedBox(height: TastySpacing.stackSm),
+                      Text(
+                        tr('You can cancel at no cost until it goes to the restaurant.'),
+                        style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                      ),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: TextButton.icon(
+                          key: const Key('receipt-cancel-scheduled'),
+                          icon: const Icon(Icons.event_busy),
+                          label: Text(tr('Cancel this order')),
+                          onPressed: _cancelling ? null : () => _cancelScheduled(order),
+                        ),
+                      ),
+                    ],
+                    // Left at the door, with the driver's photo (feature #41).
+                    if (order.leftAtDoor) ...[
+                      const SizedBox(height: TastySpacing.stackSm),
+                      Text(tr('Left at your door'), key: const Key('receipt-left-at-door'), style: text.titleSmall),
+                      if (order.proofPhotoUrl != null) ...[
+                        const SizedBox(height: TastySpacing.stackSm),
+                        ClipRRect(
+                          borderRadius: TastyRadii.xlRadius,
+                          child: Image.network(
+                            order.proofPhotoUrl!,
+                            key: const Key('receipt-proof-photo'),
+                            height: 220,
+                            fit: BoxFit.cover,
+                            // A private link that expires within minutes:
+                            // reopening the order gives a new one.
+                            errorBuilder: (_, _, _) => Text(
+                              tr('Open the order again to see the photo.'),
+                              style: text.bodySmall,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                     // The driver could not hand it over (audit G-131).
                     if (order.deliveryFailureMessage != null) ...[
                       const SizedBox(height: TastySpacing.stackSm),
@@ -173,6 +225,9 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                         ),
                       const SizedBox(height: TastySpacing.stackSm),
                       _row(context, tr('Total'), _money(order.totals!.totalCentimes), emphasis: true),
+                      // All of it the driver's, not part of the total (#54).
+                      if (order.tipCentimes > 0)
+                        _row(context, tr('Tip for your driver'), _money(order.tipCentimes)),
                       if (order.totals!.deliveryFeeIsPlaceholder) ...[
                         const SizedBox(height: TastySpacing.stackSm),
                         Text(
@@ -204,6 +259,16 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                         },
                       ),
                     ),
+                    // Thank the driver within a day of delivery (tracker #54).
+                    if (order.canTipAt(DateTime.now())) ...[
+                      const SizedBox(height: TastySpacing.gutterCard),
+                      FilledButton.tonalIcon(
+                        key: const Key('receipt-add-tip'),
+                        icon: const Icon(Icons.volunteer_activism),
+                        label: Text(tr('Tip your driver')),
+                        onPressed: () => _addTip(order),
+                      ),
+                    ],
                     // Rate it once it has arrived (audit G-111).
                     if (order.status == 'delivered') OrderRatingCard(orderId: order.id),
                     if (order.cancellationReason != null) ...[
@@ -218,6 +283,65 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
     );
   }
 
+  bool _cancelling = false;
+
+  /// Cancel an order for later before it goes to the restaurant (G-124).
+  Future<void> _cancelScheduled(CustomerOrder order) async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(tr('Cancel this order?')),
+        content: Text(tr('It has not gone to the restaurant yet, so nothing is charged. A payment already made is refunded.')),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: Text(tr('Keep it'))),
+          FilledButton(
+            key: const Key('receipt-cancel-confirm'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(tr('Cancel this order')),
+          ),
+        ],
+      ),
+    );
+
+    if (sure != true || !mounted) return;
+    setState(() => _cancelling = true);
+
+    final result = await CustomerServices.instance.session.ordering
+        .cancelOrder(order.id, idempotencyKey: newIdempotencyKey());
+
+    if (!mounted) return;
+    final failure = result.failureOrNull;
+    setState(() {
+      _cancelling = false;
+      _order = result.valueOrNull ?? _order;
+    });
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(content: Text(failure?.message ?? tr('Your order was cancelled.'))),
+    );
+  }
+
+  /// Tip the driver after delivery: an amount, a network and a number.
+  Future<void> _addTip(CustomerOrder order) async {
+    final paid = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _TipSheet(order: order),
+    );
+
+    if (paid != true || !mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(content: Text(tr('Thank you. All of your tip goes to your driver.'))),
+    );
+    await _load();
+  }
+
+  static String _when(BuildContext context, DateTime at) {
+    final local = at.toLocal();
+    final l = MaterialLocalizations.of(context);
+    return '${l.formatMediumDate(local)} ${l.formatTimeOfDay(TimeOfDay.fromDateTime(local))}';
+  }
+
   static String _dateLabel(BuildContext context, CustomerOrder order) {
     final at = order.deliveredAt ?? order.placedAt;
     if (at == null) return '';
@@ -227,6 +351,7 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
   }
 
   static String _statusLabel(String status) => switch (status) {
+        'scheduled' => tr('Scheduled'),
         'placed' => tr('Sent to the restaurant'),
         'accepted' => tr('Accepted'),
         'preparing' => tr('Being prepared'),
@@ -250,6 +375,141 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
           Expanded(child: Text(label, style: style)),
           Text(value, style: style),
         ],
+      ),
+    );
+  }
+}
+
+/// Choose a tip, a mobile-money network and the number to pay from, and pay
+/// (tracker #54). Pops true once the provider confirms it.
+class _TipSheet extends StatefulWidget {
+  const _TipSheet({required this.order});
+
+  final CustomerOrder order;
+
+  @override
+  State<_TipSheet> createState() => _TipSheetState();
+}
+
+class _TipSheetState extends State<_TipSheet> {
+  late final TipPayment _payment = TipPayment(session: CustomerServices.instance.session, order: widget.order);
+  late final TextEditingController _phone = TextEditingController(
+    text: CustomerServices.instance.session.profile?.phone ?? '',
+  );
+  List<PaymentMethodOption> _networks = const [];
+  String? _network;
+  int _amount = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    final presets = widget.order.tipOptions?.presets ?? const <int>[];
+    if (presets.isNotEmpty) _amount = presets.first;
+    _loadNetworks();
+  }
+
+  Future<void> _loadNetworks() async {
+    final result = await CustomerServices.instance.session.ordering.paymentOptions();
+    if (!mounted) return;
+    final options = result.valueOrNull ?? PaymentOptions.cashOnly;
+    setState(() {
+      _networks = options.available.where((m) => m.prepaid).toList(growable: false);
+      _network = _networks.isEmpty ? null : _networks.first.id;
+    });
+  }
+
+  @override
+  void dispose() {
+    _payment.dispose();
+    _phone.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pay() async {
+    final network = _network;
+    if (network == null) return;
+    final paid = await _payment.pay(amountCentimes: _amount, method: network, phone: _phone.text);
+    if (!mounted || !paid) return;
+    Navigator.of(context).pop(true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    final presets = widget.order.tipOptions?.presets ?? const <int>[];
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        TastySpacing.marginPage,
+        0,
+        TastySpacing.marginPage,
+        TastySpacing.marginPage + MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: ListenableBuilder(
+        listenable: _payment,
+        builder: (context, _) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(tr('Tip your driver'), style: text.titleMedium),
+            const SizedBox(height: 4),
+            Text(tr('All of it goes to your driver.'), style: text.bodySmall),
+            const SizedBox(height: TastySpacing.stackSm),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final preset in presets)
+                  ChoiceChip(
+                    key: Key('after-tip-$preset'),
+                    label: Text(_money(preset)),
+                    selected: _amount == preset,
+                    onSelected: _payment.isPaying ? null : (_) => setState(() => _amount = preset),
+                  ),
+              ],
+            ),
+            const SizedBox(height: TastySpacing.stackSm),
+            if (_networks.isEmpty)
+              Text(tr('Tipping after delivery needs mobile money, which is not available right now.'), style: text.bodySmall)
+            else ...[
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final network in _networks)
+                    ChoiceChip(
+                      key: Key('after-tip-network-${network.id}'),
+                      label: Text(network.label),
+                      selected: _network == network.id,
+                      onSelected: _payment.isPaying ? null : (_) => setState(() => _network = network.id),
+                    ),
+                ],
+              ),
+              const SizedBox(height: TastySpacing.stackSm),
+              TextField(
+                key: const Key('after-tip-phone'),
+                controller: _phone,
+                keyboardType: TextInputType.phone,
+                decoration: InputDecoration(labelText: tr('Mobile-money number')),
+              ),
+            ],
+            if (_payment.failure != null) ...[
+              const SizedBox(height: TastySpacing.stackSm),
+              Text(_payment.failure!.message, style: text.bodySmall?.copyWith(color: scheme.error)),
+            ],
+            const SizedBox(height: TastySpacing.stackSm),
+            FilledButton(
+              key: const Key('after-tip-pay'),
+              onPressed: _payment.isPaying || _network == null || _amount <= 0 ? null : _pay,
+              child: Text(
+                _payment.isPaying
+                    ? tr('Check your phone to approve the payment')
+                    : tr('Pay {amount}', {'amount': _money(_amount)}),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

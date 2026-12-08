@@ -142,6 +142,8 @@ class TrackingController extends ChangeNotifier with WidgetsBindingObserver {
     if (!finished && t?.stageLabel != null) return t!.stageLabel!;
 
     return switch (orderStatus) {
+      // Ordered for later: the restaurant gets it in time (G-124).
+      'scheduled' => tr('Scheduled'),
       'placed' => tr('Sent to the restaurant'),
       'accepted' => tr('The restaurant is preparing your order'),
       'preparing' => tr('Being prepared'),

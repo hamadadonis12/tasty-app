@@ -34,6 +34,12 @@ enum ApiErrorCode {
   /// The discount code was refused; the message says why (audit G-127).
   discountCodeInvalid('DISCOUNT_CODE_INVALID'),
 
+  /// The time chosen for an order for later cannot be met (tracker G-124).
+  slotUnavailable('SLOT_UNAVAILABLE'),
+
+  /// A tip cannot be added to this order (tracker #54).
+  tipNotAllowed('TIP_NOT_ALLOWED'),
+
   // --- Payments ---------------------------------------------------------------
 
   /// The chosen way to pay is not offered right now (tracker CA-14).
@@ -102,7 +108,8 @@ enum ApiErrorCode {
       // A code or points that no longer hold: the customer removes them or
       // pays the full price, having seen why (audit G-127, tracker CA-14).
       this == ApiErrorCode.discountCodeInvalid ||
-      this == ApiErrorCode.insufficientLoyaltyPoints;
+      this == ApiErrorCode.insufficientLoyaltyPoints ||
+      this == ApiErrorCode.slotUnavailable;
 }
 
 /// A failed call, in terms the app can act on.

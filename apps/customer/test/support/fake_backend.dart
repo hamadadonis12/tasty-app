@@ -98,6 +98,26 @@ class FakeBackend {
   String? lastPaymentPhone;
   int startPaymentCalls = 0;
 
+  // --- Orders for later (G-124), tips (#54), left at the door (#41) -------
+
+  /// What GET /customer/branches/{branch}/slots answers. None by default,
+  /// like an API that offers no ordering for later.
+  DeliverySlots slots = DeliverySlots.none;
+
+  /// The tip choices cart answers carry; null like an API without tips.
+  TipOptions? tipOptions;
+
+  /// What the last cart question and the last placement carried.
+  String? lastQuotedScheduledFor;
+  int lastQuotedTipCentimes = 0;
+  String? lastScheduledFor;
+  int lastTipCentimes = 0;
+  bool lastLeaveAtDoor = false;
+
+  /// Tips paid after delivery, and what the last one was asked with.
+  final List<PaymentAttempt> tipPayments = [];
+  String? lastTipMethod;
+
   /// The discount the fake's rules give [code], or null when it is refused.
   int? discountFor(String? code) => code == null ? null : discountCodes[code.trim().toUpperCase()];
 
@@ -783,9 +803,13 @@ class FakeOrderingRepository implements OrderingRepository {
     String fulfilment = 'delivery',
     int loyaltyPoints = 0,
     String? discountCode,
+    String? scheduledFor,
+    int tipCentimes = 0,
   }) async {
     backend.calls.add('validateCart');
     backend.lastFulfilment = fulfilment;
+    backend.lastQuotedScheduledFor = scheduledFor;
+    backend.lastQuotedTipCentimes = tipCentimes;
     backend.lastQuotedLoyaltyPoints = loyaltyPoints;
     backend.lastQuotedDiscountCode = discountCode;
 
@@ -837,7 +861,12 @@ class FakeOrderingRepository implements OrderingRepository {
       CartValidation(
         discount: discount,
         loyalty: loyalty,
-        payableTotalCentimes: total - (codeAmount ?? 0) - pointsOff,
+        payableTotalCentimes: total - (codeAmount ?? 0) - pointsOff + tipCentimes,
+        tipCentimes: tipCentimes,
+        tips: backend.tipOptions,
+        schedule: scheduledFor == null
+            ? null
+            : ScheduleCheck(scheduledFor: scheduledFor, bookable: backend.slots.byStart(scheduledFor) != null),
         branchId: branchId,
         lines: lines
             .map(
@@ -863,6 +892,49 @@ class FakeOrderingRepository implements OrderingRepository {
         fulfilment: fulfilment,
       ),
     );
+  }
+
+  @override
+  Future<Result<DeliverySlots>> deliverySlots({
+    required String branchId,
+    String fulfilment = 'delivery',
+    String? addressId,
+    double? lat,
+    double? lng,
+  }) async {
+    backend.calls.add('deliverySlots');
+    return Success(backend.slots);
+  }
+
+  @override
+  Future<Result<PaymentAttempt>> tipAfterDelivery(
+    String orderId, {
+    required int amountCentimes,
+    required String method,
+    required String phone,
+    required String idempotencyKey,
+  }) async {
+    backend.calls.add('tipAfterDelivery');
+    backend.lastTipMethod = method;
+
+    final failure = backend.nextFailure;
+    if (failure != null) {
+      backend.nextFailure = null;
+      return Failure(failure);
+    }
+
+    final payment = PaymentAttempt(
+      id: 'payment-${backend.payments.length + 1}',
+      orderId: orderId,
+      status: 'processing',
+      method: method,
+      amountCentimes: amountCentimes,
+      payer: '••••${phone.length >= 4 ? phone.substring(phone.length - 4) : phone}',
+    );
+    backend.payments.add(payment);
+    backend.tipPayments.add(payment);
+
+    return Success(payment);
   }
 
   @override
@@ -948,8 +1020,14 @@ class FakeOrderingRepository implements OrderingRepository {
     String paymentMethod = 'cash',
     String? discountCode,
     int? clientPayableCentimes,
+    String? scheduledFor,
+    int tipCentimes = 0,
+    bool leaveAtDoor = false,
   }) async {
     backend.calls.add('placeOrder');
+    backend.lastScheduledFor = scheduledFor;
+    backend.lastTipCentimes = tipCentimes;
+    backend.lastLeaveAtDoor = leaveAtDoor;
     backend.lastClientTotalCentimes = clientTotalCentimes;
     backend.lastQuoteId = quoteId;
     backend.lastFulfilment = fulfilment;
@@ -993,20 +1071,29 @@ class FakeOrderingRepository implements OrderingRepository {
     final fee = fulfilment == 'pickup' ? 0 : 150000;
     final payable = subtotal + fee - (codeAmount ?? 0) - pointsOff;
 
-    // Any other amount to pay is refused (tracker RM-22).
-    if (clientPayableCentimes != null && clientPayableCentimes != payable) {
+    // Any other amount to pay is refused (tracker RM-22); a tip is paid
+    // with the order (tracker #54).
+    if (clientPayableCentimes != null && clientPayableCentimes != payable + tipCentimes) {
       return Failure(ApiFailure(
         code: ApiErrorCode.priceChanged,
         message: 'The amount to pay has changed since you last saw it. Check the new total before confirming.',
-        details: {'hint': 'confirm_changes', 'payable_centimes': payable},
+        details: {'hint': 'confirm_changes', 'payable_centimes': payable + tipCentimes},
       ));
     }
 
+    final scheduled = scheduledFor == null ? null : DateTime.tryParse(scheduledFor)?.toLocal();
     final order = CustomerOrder(
       id: 'order-${backend.orders.length + 1}',
       reference: 'TL-${1000 + backend.orders.length}',
-      status: 'placed',
-      isActive: true,
+      // An order for later waits as scheduled (G-124).
+      status: scheduled == null ? 'placed' : 'scheduled',
+      isActive: scheduled == null,
+      isScheduled: scheduled != null,
+      scheduledFor: scheduled,
+      canCancel: true,
+      tipCentimes: tipCentimes,
+      amountDueCentimes: payable + tipCentimes,
+      leaveAtDoor: leaveAtDoor,
       restaurant: 'Burger Lab',
       branch: 'Gombe',
       itemCount: lines.fold(0, (s, l) => s + l.quantity),
