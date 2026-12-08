@@ -343,6 +343,7 @@ class EarningsSummary {
     this.currency = 'CDF',
     List<EarningsTotal>? totals,
     this.adjustments = const [],
+    this.cashHeld = const {},
   }) : _totals = totals;
 
   final String period;
@@ -354,6 +355,11 @@ class EarningsSummary {
   final String currency;
   final List<EarningAdjustment> adjustments;
   final List<EarningsTotal>? _totals;
+
+  /// Cash taken from customers that the driver still holds for TastyLife,
+  /// currency => centimes (review F4). Not tied to the period: it is what
+  /// they hold now, until handed in or taken off their next statement.
+  final Map<String, int> cashHeld;
 
   /// One line per currency, the headline's first. An API from before RM-49
   /// sent only the headline, so that is the one line.
@@ -386,7 +392,21 @@ class EarningsSummary {
       adjustments: (json['adjustments'] as List<dynamic>? ?? const [])
           .map((e) => EarningAdjustment.fromJson(e as Map<String, dynamic>))
           .toList(),
+      cashHeld: _cashHeld(json),
     );
+  }
+
+  static Map<String, int> _cashHeld(Map<String, dynamic> json) {
+    final held = <String, int>{};
+    for (final row in json['cash_held'] as List<dynamic>? ?? const []) {
+      final map = row as Map<String, dynamic>;
+      final amount = (map['held_centimes'] as num?)?.toInt() ?? 0;
+      if (amount > 0) held[map['currency'] as String? ?? 'CDF'] = amount;
+    }
+    // An answer with only the headline figure.
+    final headline = (json['cash_held_centimes'] as num?)?.toInt() ?? 0;
+    if (held.isEmpty && headline > 0) held[json['currency'] as String? ?? 'CDF'] = headline;
+    return held;
   }
 }
 

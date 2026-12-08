@@ -157,6 +157,20 @@ void main() {
       expect(summary.entries.single.currency, 'CDF');
     });
 
+    test('review F4: the cash the driver holds is read per currency, and is not earnings', () {
+      final summary = EarningsSummary.fromJson({
+        ...earningsJson(),
+        'cash_held_centimes': 1500000,
+        'cash_held': [
+          {'currency': 'CDF', 'held_centimes': 1500000},
+        ],
+      });
+
+      expect(summary.cashHeld, {'CDF': 1500000});
+      expect(summary.headline.totalCentimes, 630000);
+      expect(EarningsSummary.fromJson(earningsJson()).cashHeld, isEmpty);
+    });
+
     test('the history says which currency a payout is in', () {
       final entry = DeliveryHistoryEntry.fromJson({
         'id': 'd1',
@@ -243,6 +257,32 @@ void main() {
       expect(find.text('6 300 CDF'), findsOneWidget);
       expect(find.text(r'Also earned: $5.00'), findsOneWidget);
       expect(find.text(r'$5.00'), findsOneWidget);
+    });
+
+    testWidgets('review F4: shows the cash the driver holds for TastyLife', (tester) async {
+      await show(
+        tester,
+        FakeDriverRepository()
+          ..earningsResult = Success(EarningsSummary.fromJson({
+            ...earningsJson(),
+            'cash_held_centimes': 1500000,
+            'cash_held': [
+              {'currency': 'CDF', 'held_centimes': 1500000},
+            ],
+          })),
+      );
+
+      expect(find.byKey(const Key('earnings-cash-held')), findsOneWidget);
+      expect(find.text('Cash you hold for TastyLife: 15 000 CDF'), findsOneWidget);
+      expect(find.text('Hand it in at the office, or it is taken off your next payment.'), findsOneWidget);
+      // The earnings total is unchanged by it.
+      expect(find.text('6 300 CDF'), findsOneWidget);
+    });
+
+    testWidgets('no cash held, no cash card', (tester) async {
+      await show(tester, FakeDriverRepository()..earningsResult = Success(EarningsSummary.fromJson(earningsJson())));
+
+      expect(find.byKey(const Key('earnings-cash-held')), findsNothing);
     });
 
     testWidgets('a period with nothing says so', (tester) async {

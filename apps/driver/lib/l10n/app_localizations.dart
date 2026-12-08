@@ -1341,6 +1341,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your past deliveries could not be loaded.'**
   String get historyLoadFailed;
+
+  /// Cash you hold for TastyLife: {amount}
+  ///
+  /// In en, this message translates to:
+  /// **'Cash you hold for TastyLife: {amount}'**
+  String earningsCashYouHold(String amount);
+
+  /// Hand it in at the office, or it is taken off your next payment.
+  ///
+  /// In en, this message translates to:
+  /// **'Hand it in at the office, or it is taken off your next payment.'**
+  String get earningsCashYouHoldBody;
 }
 
 class _AppLocalizationsDelegate

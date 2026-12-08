@@ -718,4 +718,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get historyLoadFailed => 'Your past deliveries could not be loaded.';
+
+  @override
+  String earningsCashYouHold(String amount) {
+    return 'Cash you hold for TastyLife: $amount';
+  }
+
+  @override
+  String get earningsCashYouHoldBody => 'Hand it in at the office, or it is taken off your next payment.';
 }
