@@ -283,6 +283,24 @@ final class OperationsTest extends TestCase
     }
 
     #[Test]
+    public function nf155_points_come_back_in_proportion_to_those_spent_not_at_todays_value(): void
+    {
+        // 9,000 points paid for 18,000 FC of food: they were worth 2 FC each
+        // then (on a dollar order, the rate has moved since).
+        $order = $this->orderPaidMostlyWithPoints();
+        $order->forceFill(['loyalty_points_redeemed' => 9000])->save();
+        LoyaltyEntry::where('order_id', $order->id)->update(['points' => -9000]);
+
+        // 11,500 FC of the 18,000 FC paid in points no longer fits.
+        $this->takeOffClassic($order, 2);
+
+        $back = LoyaltyEntry::where('order_id', $order->id)->where('reason', 'reversed')->sole();
+        $this->assertSame(5750, (int) $back->points);
+        $this->assertSame(3250, (int) $order->fresh()->getAttribute('loyalty_points_redeemed'));
+        $this->assertSame(200000, (int) $order->fresh()->getAttribute('code_discount_centimes'));
+    }
+
+    #[Test]
     public function review_f6_cancelling_afterwards_returns_only_the_points_still_spent(): void
     {
         $order = $this->orderPaidMostlyWithPoints();
