@@ -217,6 +217,66 @@ It is not a language preference of the person (tracker N-10, rule in
 - Link: `FOREIGN KEY (restaurant_id) REFERENCES restaurants(id) ON DELETE CASCADE`
 - Unique: `UNIQUE (public_id)`
 
+### `broadcasts`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `public_id` | uuid |  |  |
+| `audience` | character varying(16) |  |  |
+| `kind` | character varying(16) |  |  |
+| `city_id` | bigint | yes |  |
+| `title_en` | character varying(80) |  |  |
+| `body_en` | character varying(240) |  |  |
+| `title_fr` | character varying(80) |  |  |
+| `body_fr` | character varying(240) |  |  |
+| `status` | character varying(16) |  | `'queued'::character varying` |
+| `expected_recipients` | integer |  | `0` |
+| `recipients` | integer |  | `0` |
+| `phones` | integer |  | `0` |
+| `batches_done` | integer |  | `0` |
+| `cursor_user_id` | bigint |  | `'0'::bigint` |
+| `created_by` | bigint | yes |  |
+| `started_at` | timestamp(0) with time zone | yes |  |
+| `finished_at` | timestamp(0) with time zone | yes |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Rule: `CHECK (((audience)::text = ANY ((ARRAY['customers'::character varying, 'drivers'::character varying])::text[])))`
+- Rule: `CHECK (((kind)::text = ANY ((ARRAY['offers'::character varying, 'service'::character varying])::text[])))`
+- Rule: `CHECK (((status)::text = ANY ((ARRAY['queued'::character varying, 'sending'::character varying, 'sent'::character varying, 'failed'::character varying])::text[])))`
+- Link: `FOREIGN KEY (city_id) REFERENCES cities(id) ON DELETE RESTRICT`
+- Unique: `UNIQUE (public_id)`
+
+### `busy_fee_rules`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `public_id` | uuid |  |  |
+| `name` | character varying(120) |  |  |
+| `city_id` | bigint | yes |  |
+| `days` | jsonb | yes |  |
+| `starts_at` | time(0) without time zone | yes |  |
+| `ends_at` | time(0) without time zone | yes |  |
+| `demand_ratio_basis_points` | integer | yes |  |
+| `demand_min_waiting` | integer |  | `3` |
+| `surcharge_type` | character varying(10) |  |  |
+| `surcharge_value` | bigint |  |  |
+| `max_surcharge_centimes` | bigint | yes |  |
+| `currency` | character(3) |  | `'CDF'::bpchar` |
+| `driver_share_basis_points` | integer |  | `0` |
+| `active` | boolean |  | `true` |
+| `updated_by` | bigint | yes |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Rule: `CHECK (((surcharge_value >= 0) AND (COALESCE(max_surcharge_centimes, (0)::bigint) >= 0) AND ((driver_share_basis_points >= 0) AND (driver_share_basis_points <= 10000)) AND (((surcharge_type)::text <> 'percent'::text) OR (surcharge_value <= 100000))))`
+- Rule: `CHECK ((((days IS NOT NULL) AND (starts_at IS NOT NULL) AND (ends_at IS NOT NULL)) OR (demand_ratio_basis_points IS NOT NULL)))`
+- Rule: `CHECK (((surcharge_type)::text = ANY ((ARRAY['fixed'::character varying, 'percent'::character varying])::text[])))`
+- Link: `FOREIGN KEY (city_id) REFERENCES cities(id) ON DELETE SET NULL`
+- Unique: `UNIQUE (public_id)`
+
 ### `cities`
 
 | Column | Type | Null | Default |
@@ -235,6 +295,7 @@ It is not a language preference of the person (tracker N-10, rule in
 | `is_default` | boolean |  | `false` |
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
+| `proof_photo_required` | boolean | yes |  |
 
 - Rule: `CHECK ((currency = ANY (ARRAY['CDF'::bpchar, 'USD'::bpchar])))`
 - Unique: `UNIQUE (code)`
@@ -348,7 +409,6 @@ It is not a language preference of the person (tracker N-10, rule in
 - Link: `FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL`
 - Unique: `UNIQUE (phone)`
 - Unique: `UNIQUE (public_id)`
-- Unique: `(lower((email)::text))`
 - Unique: `(user_id)`
 
 ### `deliveries`
@@ -377,14 +437,24 @@ It is not a language preference of the person (tracker N-10, rule in
 | `help_requested_at` | timestamp(0) with time zone | yes |  |
 | `help_reason` | character varying(300) | yes |  |
 | `payout_currency` | character(3) |  | `'CDF'::bpchar` |
+| `busy_bonus_centimes` | bigint |  | `'0'::bigint` |
+| `driver_slot` | smallint |  | `'1'::smallint` |
+| `group_id` | uuid | yes |  |
+| `grouped_with_delivery_id` | bigint | yes |  |
+| `proof_photo_path` | character varying(255) | yes |  |
+| `proof_photo_taken_at` | timestamp(0) with time zone | yes |  |
+| `proof_photo_removed_at` | timestamp(0) with time zone | yes |  |
+| `left_at_door` | boolean |  | `false` |
 
+- Rule: `CHECK ((driver_slot = ANY (ARRAY[1, 2])))`
 - Rule: `CHECK ((payout_currency = ANY (ARRAY['CDF'::bpchar, 'USD'::bpchar])))`
 - Rule: `CHECK ((payout_centimes >= 0))`
 - Rule: `CHECK (((stage)::text = ANY ((ARRAY['offline'::character varying, 'idle'::character varying, 'offerPending'::character varying, 'assigned'::character varying, 'toRestaurant'::character varying, 'atRestaurant'::character varying, 'pickedUp'::character varying, 'toCustomer'::character varying, 'arrived'::character varying, 'handover'::character varying, 'delivered'::character varying, 'cancelled'::character varying, 'reassigned'::character varying])::text[])))`
 - Link: `FOREIGN KEY (driver_id) REFERENCES drivers(id) ON DELETE SET NULL`
+- Link: `FOREIGN KEY (grouped_with_delivery_id) REFERENCES deliveries(id) ON DELETE SET NULL`
 - Link: `FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE RESTRICT`
 - Unique: `UNIQUE (public_id)`
-- Unique: `(driver_id) WHERE ((driver_id IS NOT NULL) AND ((stage)::text <> ALL ((ARRAY['delivered'::character varying, 'cancelled'::character varying, 'reassigned'::character varying])::text[])))`
+- Unique: `(driver_id, driver_slot) WHERE ((driver_id IS NOT NULL) AND ((stage)::text <> ALL ((ARRAY['delivered'::character varying, 'cancelled'::character varying, 'reassigned'::character varying])::text[])))`
 - Unique: `(order_id) WHERE ((stage)::text <> ALL ((ARRAY['delivered'::character varying, 'cancelled'::character varying, 'reassigned'::character varying])::text[]))`
 
 ### `delivery_events`
@@ -636,10 +706,13 @@ It is not a language preference of the person (tracker N-10, rule in
 | `responded_at` | timestamp(0) with time zone | yes |  |
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
+| `grouped_with_delivery_id` | bigint | yes |  |
+| `group_extra_minutes` | smallint | yes |  |
 
 - Rule: `CHECK (((status)::text = ANY ((ARRAY['offered'::character varying, 'accepted'::character varying, 'declined'::character varying, 'expired'::character varying, 'superseded'::character varying])::text[])))`
 - Link: `FOREIGN KEY (delivery_id) REFERENCES deliveries(id) ON DELETE CASCADE`
 - Link: `FOREIGN KEY (driver_id) REFERENCES drivers(id) ON DELETE CASCADE`
+- Link: `FOREIGN KEY (grouped_with_delivery_id) REFERENCES deliveries(id) ON DELETE SET NULL`
 - Unique: `UNIQUE (public_id)`
 - Unique: `(driver_id) WHERE ((status)::text = 'offered'::text)`
 - Unique: `(delivery_id) WHERE ((status)::text = 'accepted'::text)`
@@ -657,6 +730,7 @@ It is not a language preference of the person (tracker N-10, rule in
 | `actor_id` | bigint | yes |  |
 | `note` | text | yes |  |
 | `occurred_at` | timestamp(0) with time zone |  |  |
+| `internal` | boolean |  | `false` |
 
 - Link: `FOREIGN KEY (actor_id) REFERENCES users(id) ON DELETE SET NULL`
 - Link: `FOREIGN KEY (dispute_id) REFERENCES disputes(id) ON DELETE CASCADE`
@@ -710,6 +784,34 @@ It is not a language preference of the person (tracker N-10, rule in
 - Unique: `UNIQUE (city_id, code)`
 - Unique: `UNIQUE (public_id)`
 
+### `driver_cash_entries`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `public_id` | uuid |  |  |
+| `driver_id` | bigint |  |  |
+| `kind` | character varying(16) |  |  |
+| `amount_minor` | bigint |  |  |
+| `currency` | character(3) |  |  |
+| `order_id` | bigint | yes |  |
+| `settlement_statement_id` | bigint | yes |  |
+| `actor_id` | bigint | yes |  |
+| `note` | character varying(500) | yes |  |
+| `occurred_at` | timestamp(0) with time zone |  |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+
+- Rule: `CHECK ((currency = ANY (ARRAY['CDF'::bpchar, 'USD'::bpchar])))`
+- Rule: `CHECK (((kind)::text = ANY ((ARRAY['collected'::character varying, 'handed_in'::character varying, 'deducted'::character varying])::text[])))`
+- Rule: `CHECK (((((kind)::text = 'collected'::text) AND (amount_minor > 0)) OR (((kind)::text <> 'collected'::text) AND (amount_minor < 0))))`
+- Link: `FOREIGN KEY (actor_id) REFERENCES users(id) ON DELETE SET NULL`
+- Link: `FOREIGN KEY (driver_id) REFERENCES drivers(id) ON DELETE RESTRICT`
+- Link: `FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE RESTRICT`
+- Link: `FOREIGN KEY (settlement_statement_id) REFERENCES settlement_statements(id) ON DELETE RESTRICT`
+- Unique: `UNIQUE (public_id)`
+- Unique: `(order_id) WHERE ((kind)::text = 'collected'::text)`
+- Unique: `(settlement_statement_id) WHERE ((kind)::text = 'deducted'::text)`
+
 ### `driver_document_notices`
 
 | Column | Type | Null | Default |
@@ -759,13 +861,15 @@ It is not a language preference of the person (tracker N-10, rule in
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
 | `currency` | character(3) |  | `'CDF'::bpchar` |
+| `kind` | character varying(16) |  | `'delivery'::character varying` |
 
 - Rule: `CHECK ((amount_centimes >= 0))`
 - Rule: `CHECK ((currency = ANY (ARRAY['CDF'::bpchar, 'USD'::bpchar])))`
+- Rule: `CHECK (((kind)::text = ANY ((ARRAY['delivery'::character varying, 'tip'::character varying])::text[])))`
 - Link: `FOREIGN KEY (delivery_id) REFERENCES deliveries(id) ON DELETE RESTRICT`
 - Link: `FOREIGN KEY (driver_id) REFERENCES drivers(id) ON DELETE RESTRICT`
-- Unique: `UNIQUE (delivery_id)`
 - Unique: `UNIQUE (public_id)`
+- Unique: `(delivery_id, kind)`
 
 ### `driver_kyc_events`
 
@@ -858,6 +962,7 @@ Partitioned by day; one partition per day plus a catch-all.
 | `city_id` | bigint |  |  |
 | `rating_count` | integer |  | `0` |
 | `rating_total` | bigint |  | `'0'::bigint` |
+| `contact_email` | character varying(190) | yes |  |
 
 - Rule: `CHECK (((availability)::text = ANY ((ARRAY['online'::character varying, 'offline'::character varying])::text[])))`
 - Rule: `CHECK (((kyc_status)::text = ANY ((ARRAY['pending'::character varying, 'approved'::character varying, 'rejected'::character varying, 'suspended'::character varying])::text[])))`
@@ -886,6 +991,23 @@ Partitioned by day; one partition per day plus a catch-all.
 - Rule: `CHECK ((rate > (0)::numeric))`
 - Link: `FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL`
 - Unique: `UNIQUE (public_id)`
+
+### `feature_city_overrides`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `name` | character varying(64) |  |  |
+| `city_id` | bigint |  |  |
+| `state` | character varying(3) |  |  |
+| `set_by` | bigint | yes |  |
+| `reason` | character varying(500) | yes |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Rule: `CHECK (((state)::text = ANY ((ARRAY['on'::character varying, 'off'::character varying])::text[])))`
+- Link: `FOREIGN KEY (city_id) REFERENCES cities(id) ON DELETE CASCADE`
+- Unique: `UNIQUE (name, city_id)`
 
 ### `feature_overrides`
 
@@ -991,7 +1113,7 @@ Partitioned by day; one partition per day plus a catch-all.
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
 
-- Rule: `CHECK (((reason)::text = ANY ((ARRAY['earned'::character varying, 'redeemed'::character varying, 'reversed'::character varying, 'adjustment'::character varying, 'bonus'::character varying, 'referral'::character varying])::text[]))) NOT VALID`
+- Rule: `CHECK (((reason)::text = ANY ((ARRAY['earned'::character varying, 'redeemed'::character varying, 'reversed'::character varying, 'adjustment'::character varying, 'bonus'::character varying, 'referral'::character varying, 'goodwill'::character varying])::text[]))) NOT VALID`
 - Link: `FOREIGN KEY (actor_id) REFERENCES users(id) ON DELETE SET NULL`
 - Link: `FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE RESTRICT`
 - Link: `FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL`
@@ -1375,14 +1497,29 @@ Partitioned by day; one partition per day plus a catch-all.
 | `payment_method` | character varying(16) |  | `'cash'::character varying` |
 | `payment_due_at` | timestamp(0) with time zone | yes |  |
 | `paid_at` | timestamp(0) with time zone | yes |  |
+| `busy_fee_centimes` | bigint |  | `'0'::bigint` |
+| `busy_fee_driver_share_centimes` | bigint |  | `'0'::bigint` |
+| `busy_fee_rule_id` | uuid | yes |  |
+| `scheduled_for` | timestamp(0) with time zone | yes |  |
+| `released_at` | timestamp(0) with time zone | yes |  |
+| `scheduled_travel_minutes` | integer | yes |  |
+| `cash_collected_by` | character varying(16) | yes |  |
+| `tip_centimes` | bigint |  | `0` |
+| `tip_source` | character varying(16) | yes |  |
+| `tip_added_at` | timestamp(0) with time zone | yes |  |
+| `leave_at_door` | boolean |  | `false` |
 
 - Rule: `CHECK ((adjusted_centimes >= 0))`
 - Rule: `CHECK (((subtotal_centimes >= 0) AND (delivery_fee_centimes >= 0) AND (discount_centimes >= 0) AND (total_centimes >= 0)))`
+- Rule: `CHECK (((busy_fee_centimes >= 0) AND (busy_fee_driver_share_centimes >= 0) AND (busy_fee_driver_share_centimes <= busy_fee_centimes)))`
+- Rule: `CHECK (((cash_collected_by)::text = ANY ((ARRAY['driver'::character varying, 'restaurant'::character varying])::text[])))`
 - Rule: `CHECK ((currency = ANY (ARRAY['CDF'::bpchar, 'USD'::bpchar])))`
 - Rule: `CHECK (((small_order_fee_centimes >= 0) AND (tax_centimes >= 0)))`
 - Rule: `CHECK (((fulfilment)::text = ANY ((ARRAY['delivery'::character varying, 'pickup'::character varying])::text[])))`
 - Rule: `CHECK (((payment_method)::text = ANY ((ARRAY['cash'::character varying, 'mpesa'::character varying, 'orange_money'::character varying, 'airtel_money'::character varying])::text[])))`
-- Rule: `CHECK (((status)::text = ANY ((ARRAY['placed'::character varying, 'accepted'::character varying, 'preparing'::character varying, 'ready'::character varying, 'dispatched'::character varying, 'picked_up'::character varying, 'delivered'::character varying, 'cancelled'::character varying])::text[])))`
+- Rule: `CHECK ((((status)::text <> 'scheduled'::text) OR (scheduled_for IS NOT NULL)))`
+- Rule: `CHECK (((status)::text = ANY ((ARRAY['scheduled'::character varying, 'placed'::character varying, 'accepted'::character varying, 'preparing'::character varying, 'ready'::character varying, 'dispatched'::character varying, 'picked_up'::character varying, 'delivered'::character varying, 'cancelled'::character varying])::text[])))`
+- Rule: `CHECK (((tip_centimes >= 0) AND ((tip_source IS NULL) OR ((tip_source)::text = ANY ((ARRAY['checkout'::character varying, 'after_delivery'::character varying])::text[]))) AND ((tip_centimes = 0) OR (tip_source IS NOT NULL))))`
 - Link: `FOREIGN KEY (branch_id) REFERENCES branches(id) ON DELETE RESTRICT`
 - Link: `FOREIGN KEY (cash_collected_by_driver_id) REFERENCES drivers(id) ON DELETE SET NULL`
 - Link: `FOREIGN KEY (customer_address_id) REFERENCES customer_addresses(id) ON DELETE SET NULL`
@@ -1429,9 +1566,109 @@ Partitioned by day; one partition per day plus a catch-all.
 | `published_at` | timestamp(0) with time zone | yes |  |
 | `last_error` | text | yes |  |
 | `created_at` | timestamp(0) with time zone |  |  |
+| `webhooks_at` | timestamp(0) with time zone | yes |  |
 
 - Rule: `CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'published'::character varying, 'dead'::character varying])::text[])))`
 - Unique: `UNIQUE (event_id)`
+
+### `partner_api_keys`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `public_id` | uuid |  |  |
+| `partner_app_id` | bigint |  |  |
+| `name` | character varying(120) |  |  |
+| `prefix` | character varying(16) |  |  |
+| `key_hash` | character(64) |  |  |
+| `last_four` | character(4) |  |  |
+| `last_used_at` | timestamp(0) with time zone | yes |  |
+| `expires_at` | timestamp(0) with time zone | yes |  |
+| `revoked_at` | timestamp(0) with time zone | yes |  |
+| `created_by` | bigint | yes |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Link: `FOREIGN KEY (partner_app_id) REFERENCES partner_apps(id) ON DELETE CASCADE`
+- Unique: `UNIQUE (prefix)`
+- Unique: `UNIQUE (public_id)`
+
+### `partner_app_restaurants`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `partner_app_id` | bigint |  |  |
+| `restaurant_id` | bigint |  |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Link: `FOREIGN KEY (partner_app_id) REFERENCES partner_apps(id) ON DELETE CASCADE`
+- Unique: `UNIQUE (partner_app_id, restaurant_id)`
+
+### `partner_apps`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `public_id` | uuid |  |  |
+| `name` | character varying(120) |  |  |
+| `description` | character varying(500) | yes |  |
+| `scopes` | jsonb |  |  |
+| `platform_wide` | boolean |  | `false` |
+| `active` | boolean |  | `true` |
+| `created_by` | bigint | yes |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Unique: `UNIQUE (public_id)`
+
+### `partner_webhook_deliveries`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `public_id` | uuid |  |  |
+| `partner_webhook_endpoint_id` | bigint |  |  |
+| `event_id` | uuid |  |  |
+| `event_type` | character varying(64) |  |  |
+| `payload` | jsonb |  |  |
+| `status` | character varying(12) |  | `'pending'::character varying` |
+| `attempts` | smallint |  | `'0'::smallint` |
+| `next_attempt_at` | timestamp(0) with time zone | yes |  |
+| `last_status_code` | smallint | yes |  |
+| `last_error` | character varying(1000) | yes |  |
+| `last_duration_ms` | integer | yes |  |
+| `delivered_at` | timestamp(0) with time zone | yes |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Rule: `CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'succeeded'::character varying, 'failed'::character varying, 'dead'::character varying])::text[])))`
+- Link: `FOREIGN KEY (partner_webhook_endpoint_id) REFERENCES partner_webhook_endpoints(id) ON DELETE CASCADE`
+- Unique: `UNIQUE (partner_webhook_endpoint_id, event_id)`
+- Unique: `UNIQUE (public_id)`
+
+### `partner_webhook_endpoints`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `public_id` | uuid |  |  |
+| `partner_app_id` | bigint |  |  |
+| `url` | character varying(2048) |  |  |
+| `event_types` | jsonb |  |  |
+| `secret` | text |  |  |
+| `active` | boolean |  | `true` |
+| `consecutive_failures` | integer |  | `0` |
+| `disabled_at` | timestamp(0) with time zone | yes |  |
+| `disabled_reason` | character varying(500) | yes |  |
+| `last_success_at` | timestamp(0) with time zone | yes |  |
+| `last_failure_at` | timestamp(0) with time zone | yes |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Link: `FOREIGN KEY (partner_app_id) REFERENCES partner_apps(id) ON DELETE CASCADE`
+- Unique: `UNIQUE (public_id)`
 
 ### `payment_events`
 
@@ -1473,16 +1710,19 @@ Partitioned by day; one partition per day plus a catch-all.
 | `refunded_at` | timestamp(0) with time zone | yes |  |
 | `refund_reference` | character varying(255) | yes |  |
 | `refund_failure_reason` | character varying(255) | yes |  |
+| `late_succeeded_at` | timestamp(0) with time zone | yes |  |
+| `purpose` | character varying(16) |  | `'order'::character varying` |
 
 - Rule: `CHECK ((amount_centimes > 0))`
 - Rule: `CHECK ((currency = ANY (ARRAY['CDF'::bpchar, 'USD'::bpchar]))) NOT VALID`
 - Rule: `CHECK (((method)::text = ANY ((ARRAY['mpesa'::character varying, 'orange_money'::character varying, 'airtel_money'::character varying])::text[])))`
+- Rule: `CHECK (((purpose)::text = ANY ((ARRAY['order'::character varying, 'tip'::character varying])::text[])))`
 - Rule: `CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'processing'::character varying, 'succeeded'::character varying, 'failed'::character varying, 'cancelled'::character varying, 'refunded'::character varying])::text[])))`
 - Link: `FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE RESTRICT`
 - Link: `FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE RESTRICT`
 - Unique: `UNIQUE (provider, provider_reference)`
 - Unique: `UNIQUE (public_id)`
-- Unique: `(order_id) WHERE ((status)::text = ANY ((ARRAY['pending'::character varying, 'processing'::character varying, 'succeeded'::character varying])::text[]))`
+- Unique: `(order_id, purpose) WHERE ((status)::text = ANY ((ARRAY['pending'::character varying, 'processing'::character varying, 'succeeded'::character varying])::text[]))`
 - Unique: `(provider, refund_reference) WHERE (refund_reference IS NOT NULL)`
 
 ### `pending_registrations`
@@ -1531,6 +1771,8 @@ Partitioned by day; one partition per day plus a catch-all.
 | `expires_at` | timestamp(0) with time zone | yes |  |
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
+| `rotated_at` | timestamp(0) with time zone | yes |  |
+| `replaced_by_id` | bigint | yes |  |
 
 - Unique: `UNIQUE (token)`
 
@@ -1884,14 +2126,16 @@ Partitioned by day; one partition per day plus a catch-all.
 | `adjustment_minor` | bigint |  | `'0'::bigint` |
 | `net_minor` | bigint |  | `'0'::bigint` |
 | `created_at` | timestamp(0) with time zone | yes |  |
+| `cash_held_minor` | bigint |  | `'0'::bigint` |
 
-- Rule: `CHECK (((kind)::text = ANY ((ARRAY['order'::character varying, 'delivery'::character varying, 'adjustment'::character varying])::text[])))`
+- Rule: `CHECK (((kind)::text = ANY ((ARRAY['order'::character varying, 'delivery'::character varying, 'tip'::character varying, 'adjustment'::character varying])::text[])))`
 - Link: `FOREIGN KEY (settlement_adjustment_id) REFERENCES settlement_adjustments(id) ON DELETE RESTRICT`
 - Link: `FOREIGN KEY (delivery_id) REFERENCES deliveries(id) ON DELETE RESTRICT`
 - Link: `FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE RESTRICT`
 - Link: `FOREIGN KEY (settlement_statement_id) REFERENCES settlement_statements(id) ON DELETE CASCADE`
 - Unique: `(delivery_id) WHERE ((kind)::text = 'delivery'::text)`
 - Unique: `(order_id) WHERE ((kind)::text = 'order'::text)`
+- Unique: `(delivery_id) WHERE ((kind)::text = 'tip'::text)`
 
 ### `settlement_statements`
 
@@ -1919,9 +2163,10 @@ Partitioned by day; one partition per day plus a catch-all.
 | `payment_note` | character varying(255) | yes |  |
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
+| `cash_held_minor` | bigint |  | `'0'::bigint` |
 
 - Rule: `CHECK ((currency = ANY (ARRAY['CDF'::bpchar, 'USD'::bpchar])))`
-- Rule: `CHECK ((net_minor = ((gross_minor - commission_minor) + adjustments_minor)))`
+- Rule: `CHECK ((net_minor = (((gross_minor - commission_minor) + adjustments_minor) - cash_held_minor)))`
 - Rule: `CHECK (((((party_type)::text = 'restaurant'::text) AND (restaurant_id IS NOT NULL) AND (driver_id IS NULL)) OR (((party_type)::text = 'driver'::text) AND (driver_id IS NOT NULL) AND (restaurant_id IS NULL))))`
 - Rule: `CHECK (((status)::text = ANY ((ARRAY['issued'::character varying, 'paid'::character varying])::text[])))`
 - Link: `FOREIGN KEY (city_id) REFERENCES cities(id) ON DELETE RESTRICT`
@@ -2084,8 +2329,11 @@ Partitioned by day; one partition per day plus a catch-all.
 | `data` | jsonb | yes |  |
 | `read_at` | timestamp(0) with time zone | yes |  |
 | `created_at` | timestamp(0) with time zone |  | `CURRENT_TIMESTAMP` |
+| `broadcast_id` | bigint | yes |  |
 
+- Link: `FOREIGN KEY (broadcast_id) REFERENCES broadcasts(id) ON DELETE CASCADE`
 - Link: `FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE`
+- Unique: `UNIQUE (broadcast_id, user_id)`
 - Unique: `UNIQUE (public_id)`
 
 ### `users`
