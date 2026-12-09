@@ -82,7 +82,7 @@ final class FinanceController extends Controller
         $this->requirePermission($request, Permission::AdminFinanceManage);
         $validated = $request->validate([
             'party_type' => ['nullable', Rule::in(['restaurant', 'driver'])],
-            'status' => ['nullable', Rule::in(['issued', 'paid'])],
+            'status' => ['nullable', Rule::in(['issued', 'paid', 'carried_forward'])],
             'city_id' => ['nullable', 'uuid'],
         ]);
 
@@ -94,15 +94,25 @@ final class FinanceController extends Controller
             ->orderByDesc('period_start')->orderBy('id')
             ->paginate(50);
 
-        // Totals per currency for what is still owed; never one mixed sum.
-        $owed = SettlementStatement::where('status', 'issued')
+        /*
+         * Totals per currency for issued statements, never one mixed sum, and
+         * never netting what TastyLife pays out against what it is owed
+         * (PR #50 review 4): owed_by_currency is what TastyLife still pays,
+         * receivable_by_currency what parties still owe it. Over every
+         * statement, not just this page.
+         */
+        $totals = SettlementStatement::where('status', 'issued')
             ->when(isset($validated['party_type']), fn ($q) => $q->where('party_type', $validated['party_type']))
-            ->selectRaw('currency, sum(net_minor) as net')->groupBy('currency')->orderBy('currency')->toBase()->get()
-            ->map(fn ($row): array => ['currency' => $row->currency, 'net_minor' => (int) $row->net])->all();
+            ->selectRaw('currency, sum(case when net_minor > 0 then net_minor else 0 end) as payable, sum(case when net_minor < 0 then -net_minor else 0 end) as receivable')
+            ->groupBy('currency')->orderBy('currency')->toBase()->get();
+        $owed = $totals->filter(fn ($row): bool => (int) $row->payable > 0)
+            ->map(fn ($row): array => ['currency' => $row->currency, 'net_minor' => (int) $row->payable])->values()->all();
+        $receivable = $totals->filter(fn ($row): bool => (int) $row->receivable > 0)
+            ->map(fn ($row): array => ['currency' => $row->currency, 'net_minor' => (int) $row->receivable])->values()->all();
 
         $statements->setCollection($statements->getCollection()->map(fn (SettlementStatement $s): array => FinancePresenter::statement($s)));
 
-        return ApiResponse::paginated($statements, meta: ['owed_by_currency' => $owed]);
+        return ApiResponse::paginated($statements, meta: ['owed_by_currency' => $owed, 'receivable_by_currency' => $receivable]);
     }
 
     public function statement(Request $request, string $statement): JsonResponse

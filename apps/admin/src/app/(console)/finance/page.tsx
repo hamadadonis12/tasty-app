@@ -6,6 +6,7 @@ import { Card, Empty, Pill, Table } from "@/components/ui";
 import { ApiError, api, apiPage, money } from "@/lib/api";
 import { shortDate } from "@/lib/format";
 import { getLocale, getT } from "@/lib/i18n/server";
+import { StatementStatus } from "@/components/statement-status";
 import {
   addAdjustment,
   addCommissionRule,
@@ -27,13 +28,14 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const status = (await searchParams).status === "paid" ? "paid" : (await searchParams).status === "issued" ? "issued" : undefined;
 
   let statements: Statement[];
+  let statementMeta: Record<string, unknown> = {};
   let adjustments: Adjustment[];
   let reports: ReconciliationReport[];
   let cities: City[];
   let restaurants: { id: string; name: string }[];
 
   try {
-    [{ items: statements }, { items: adjustments }, { items: reports }, cities, { items: restaurants }] = await Promise.all([
+    [{ items: statements, meta: statementMeta }, { items: adjustments }, { items: reports }, cities, { items: restaurants }] = await Promise.all([
       apiPage<Statement>(`/admin/statements${status ? `?status=${status}` : ""}`),
       apiPage<Adjustment>("/admin/adjustments"),
       apiPage<ReconciliationReport>("/admin/reconciliation"),
@@ -50,11 +52,19 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   // What is still owed, per currency: francs and dollars are never added.
   // What TastyLife pays out and what parties owe it (a restaurant's cash
   // pickups, review F1) are kept apart rather than netted.
+  // The API totals every issued statement, not just this page (PR #50
+  // review 4); an older API without them is totalled from the page.
   const owed = new Map<string, number>();
   const owedToUs = new Map<string, number>();
-  for (const s of statements.filter((s) => s.status === "issued")) {
-    if (s.net_minor >= 0) owed.set(s.currency, (owed.get(s.currency) ?? 0) + s.net_minor);
-    else owedToUs.set(s.currency, (owedToUs.get(s.currency) ?? 0) - s.net_minor);
+  const apiTotals = (key: string) => statementMeta[key] as { currency: string; net_minor: number }[] | undefined;
+  if (Array.isArray(apiTotals("owed_by_currency")) && Array.isArray(apiTotals("receivable_by_currency"))) {
+    for (const row of apiTotals("owed_by_currency") ?? []) owed.set(row.currency, row.net_minor);
+    for (const row of apiTotals("receivable_by_currency") ?? []) owedToUs.set(row.currency, row.net_minor);
+  } else {
+    for (const s of statements.filter((s) => s.status === "issued")) {
+      if (s.net_minor >= 0) owed.set(s.currency, (owed.get(s.currency) ?? 0) + s.net_minor);
+      else owedToUs.set(s.currency, (owedToUs.get(s.currency) ?? 0) - s.net_minor);
+    }
   }
 
   return (
@@ -112,7 +122,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                 <td className="py-2 pr-3 tabular-nums">
                   {s.net_minor < 0 ? `${t("ops.owedToTastyLife")} ${money(-s.net_minor, s.currency)}` : money(s.net_minor, s.currency)}
                 </td>
-                <td className="py-2 pr-3">{s.status === "paid" ? <Pill tone="good">{t("ops.paid")}</Pill> : <Pill tone="warn">{t("ops.unpaid")}</Pill>}</td>
+                <td className="py-2 pr-3"><StatementStatus status={s.status} t={t} /></td>
               </tr>
             ))}
           </Table>

@@ -1,11 +1,12 @@
 import { ActionForm, Field } from "@/components/action-form";
 import { LoadFailure } from "@/components/load-failure";
-import { Card, Pill, Stat, StatRow, Table } from "@/components/ui";
+import { Card, Stat, StatRow, Table } from "@/components/ui";
 import { ApiError, api, money, shortDateTime } from "@/lib/api";
 import { shortDate } from "@/lib/format";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { markStatementPaid } from "@/lib/operations-actions";
 import type { Statement } from "@/lib/operations-types";
+import { StatementStatus } from "@/components/statement-status";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +30,7 @@ export default async function StatementPage({ params }: { params: Promise<{ stat
   return (
     <>
       <h1 className="text-xl font-semibold">
-        {t("ops.statement")} {s.number} {s.status === "paid" ? <Pill tone="good">{t("ops.paid")}</Pill> : <Pill tone="warn">{t("ops.unpaid")}</Pill>}
+        {t("ops.statement")} {s.number} <StatementStatus status={s.status} t={t} />
       </h1>
       <p className="text-sm text-black/70">
         {s.party_name} · {shortDate(s.period_start, locale)} — {shortDate(s.period_end, locale)} · {s.currency}
@@ -70,7 +71,13 @@ export default async function StatementPage({ params }: { params: Promise<{ stat
           {(s.lines ?? []).map((l, i) => (
             <tr key={`${l.reference}-${i}`}>
               <td className="py-2 pr-3">
-                {l.kind === "adjustment" ? t("ops.adjustmentLine", { reason: l.reference }) : l.kind === "cash" ? t("ops.cashLine") : l.reference}
+                {l.kind === "adjustment" && l.reference.startsWith("carried_forward ")
+                  ? t("ops.carriedFromLine", { number: l.reference.slice("carried_forward ".length) })
+                  : l.kind === "adjustment"
+                    ? t("ops.adjustmentLine", { reason: l.reference })
+                    : l.kind === "cash"
+                      ? t("ops.cashLine")
+                      : l.reference}
                 {l.kind === "order" && (l.cash_held_minor ?? 0) > 0 && (
                   <span className="text-xs text-black/60"> · {t("ops.cashHeld")} {money(l.cash_held_minor ?? 0, s.currency)}</span>
                 )}
@@ -87,6 +94,8 @@ export default async function StatementPage({ params }: { params: Promise<{ stat
       <Card title={t("ops.payment")}>
         {s.status === "paid" ? (
           <p className="text-sm">{t("ops.paidOn", { date: shortDateTime(s.paid_at, locale), reference: s.payment_reference ?? "—" })}</p>
+        ) : s.status === "carried_forward" ? (
+          <p className="text-sm">{t("ops.carriedForwardNote")}</p>
         ) : (
           <>
             <p className="mb-2 text-xs text-black/65">{t(owed ? "ops.owedNote" : "ops.markPaidNote")}</p>

@@ -170,7 +170,7 @@ describe("payments (G-110, G-123)", () => {
         id: "s-2", number: "SR-20261124-CASH01", currency: "CDF", period_start: "2026-11-23T23:00:00+00:00",
         period_end: "2026-11-30T23:00:00+00:00", line_count: 1, gross_minor: 1000000, commission_minor: 100000,
         adjustments_minor: 0, cash_held_minor: 1000000, net_minor: -100000, balance: "owed_by_party",
-        status: "issued", paid_at: null, payment_reference: null,
+        status: "carried_forward", paid_at: null, payment_reference: null,
       }],
       [`/owner/restaurants/${RESTAURANT}/commission`]: { current: null, history: [] },
       [`/owner/restaurants/${RESTAURANT}/disputes`]: [],
@@ -180,7 +180,8 @@ describe("payments (G-110, G-123)", () => {
 
     assert.match(view.text(), /cash you took at the counter 10 000 FC/);
     assert.match(view.text(), /1 000 FC owed to TastyLife/);
-    assert.match(view.text(), /Waiting for your payment/);
+    // PR #50 review 4: carried to the next statement, not collected by hand.
+    assert.match(view.text(), /Taken off your next statement/);
     assert.doesNotMatch(view.text(), /-1 000 FC to pay/);
   });
 

@@ -77,7 +77,12 @@ final class StatementDocuments
                 'from' => $statement->getAttribute('period_start')?->setTimezone($tz)->format('Y-m-d'),
                 'to' => $statement->getAttribute('period_end')?->setTimezone($tz)->subSecond()->format('Y-m-d'),
             ]))
-            ->line(__('Status: :status', ['status' => $statement->getAttribute('status') === 'paid' ? __('Paid') : __('Awaiting payment')]))
+            ->line(__('Status: :status', ['status' => match ($statement->getAttribute('status')) {
+                'paid' => __('Paid'),
+                // Owed to TastyLife, taken off the next statement (PR #50 review 4).
+                'carried_forward' => __('Carried to the next statement'),
+                default => __('Awaiting payment'),
+            }]))
             ->gap()
             ->row([0 => __('Gross sales'), 300 => $money((int) $statement->getAttribute('gross_minor'))], 10)
             ->row([0 => __('Commission'), 300 => $money(-(int) $statement->getAttribute('commission_minor'))], 10)

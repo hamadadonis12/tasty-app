@@ -1222,5 +1222,8 @@
   "partners.delivery.pending": "En attente",
   "partners.delivery.succeeded": "Livré",
   "partners.delivery.failed": "Échec, nouvel essai prévu",
-  "partners.delivery.dead": "Abandonné"
+  "partners.delivery.dead": "Abandonné",
+  "ops.carriedForward": "Reporté",
+  "ops.carriedForwardNote": "Ce partenaire devait de l’argent à TastyLife sur ce relevé. Le montant a été reporté sur son prochain relevé et déduit de ce paiement ; rien n’est payé ici.",
+  "ops.carriedFromLine": "Solde reporté du relevé {number}"
 }

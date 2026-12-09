@@ -124,6 +124,52 @@ final class CashHeldSettlementTest extends TestCase
     }
 
     #[Test]
+    public function pr50_review_4_what_a_restaurant_owes_is_carried_to_its_next_statement(): void
+    {
+        $this->cashPickupCollected();
+        $this->generate();
+
+        $owing = SettlementStatement::where('party_type', 'restaurant')->sole();
+        $this->assertSame('carried_forward', $owing->status);
+        // Nothing to pay on it: it is settled through the next statement.
+        $this->actingAs($this->admin)->postJson("/api/v1/admin/statements/{$owing->public_id}/paid", ['payment_reference' => 'X'], ['Idempotency-Key' => 'p-1'])
+            ->assertStatus(409);
+
+        // The next week: a delivered order worth 9,000 FC net to the restaurant.
+        Carbon::setTestNow(Carbon::parse('2026-12-02 12:00:00', 'UTC'));
+        $this->deliveredOrder();
+        Carbon::setTestNow(Carbon::parse('2026-12-09 10:00:00', 'UTC'));
+        $this->generate();
+
+        $next = SettlementStatement::where('party_type', 'restaurant')->whereKeyNot($owing->id)->sole();
+        $this->assertSame(-100000, $next->adjustments_minor);
+        $this->assertSame(1000000 - 100000 - 100000, $next->net_minor);
+        $this->assertSame('issued', $next->status);
+
+        $this->actingAs($this->admin)->getJson("/api/v1/admin/statements/{$next->public_id}")
+            ->assertOk()
+            ->assertJsonFragment(['reference' => 'carried_forward '.$owing->number, 'net_minor' => -100000]);
+    }
+
+    #[Test]
+    public function pr50_review_4_the_admin_totals_keep_payouts_and_receivables_apart(): void
+    {
+        $this->cashPickupCollected();
+        Carbon::setTestNow(Carbon::parse('2026-11-27 12:00:00', 'UTC'));
+        $this->deliveredOrder(['branch_id' => \App\Models\Branch::factory()->create()->id]);
+        Carbon::setTestNow(Carbon::parse('2026-12-03 10:00:00', 'UTC'));
+        $this->generate();
+        // Put the owing statement back to issued, as one from before the
+        // carry-forward would be.
+        SettlementStatement::where('net_minor', '<', 0)->update(['status' => 'issued']);
+
+        $meta = $this->actingAs($this->admin)->getJson('/api/v1/admin/statements?party_type=restaurant')->assertOk()->json('meta');
+
+        $this->assertSame([['currency' => 'CDF', 'net_minor' => 1000000]], $meta['owed_by_currency']);
+        $this->assertSame([['currency' => 'CDF', 'net_minor' => 100000]], $meta['receivable_by_currency']);
+    }
+
+    #[Test]
     public function review_f1_a_pickup_closed_before_the_counter_was_recorded_is_still_held(): void
     {
         // Delivered before this fix: no cash recorded on the order.

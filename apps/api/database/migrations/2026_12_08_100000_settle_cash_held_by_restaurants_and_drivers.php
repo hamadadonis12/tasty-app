@@ -39,6 +39,11 @@ return new class extends Migration
         DB::statement('alter table settlement_statements drop constraint settlement_statements_net');
         DB::statement('alter table settlement_statements add constraint settlement_statements_net check (net_minor = gross_minor - commission_minor + adjustments_minor - cash_held_minor)');
 
+        // A negative statement is carried forward to the party's next one
+        // (PR #50 review 4).
+        DB::statement('alter table settlement_statements drop constraint settlement_statements_status_known');
+        DB::statement("alter table settlement_statements add constraint settlement_statements_status_known check (status in ('issued', 'paid', 'carried_forward'))");
+
         Schema::table('settlement_lines', function (Blueprint $table): void {
             $table->bigInteger('cash_held_minor')->default(0);
         });
@@ -88,6 +93,8 @@ return new class extends Migration
             $table->dropColumn('cash_held_minor');
         });
 
+        DB::statement('alter table settlement_statements drop constraint settlement_statements_status_known');
+        DB::statement("alter table settlement_statements add constraint settlement_statements_status_known check (status in ('issued', 'paid'))");
         DB::statement('alter table settlement_statements drop constraint settlement_statements_net');
         DB::statement('alter table settlement_statements add constraint settlement_statements_net check (net_minor = gross_minor - commission_minor + adjustments_minor)');
         Schema::table('settlement_statements', function (Blueprint $table): void {

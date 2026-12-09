@@ -1222,5 +1222,8 @@
   "partners.delivery.pending": "Waiting",
   "partners.delivery.succeeded": "Delivered",
   "partners.delivery.failed": "Failed, will retry",
-  "partners.delivery.dead": "Gave up"
+  "partners.delivery.dead": "Gave up",
+  "ops.carriedForward": "Carried forward",
+  "ops.carriedForwardNote": "This party owed TastyLife on this statement. The amount was carried to its next statement and is taken off that payout; nothing is paid here.",
+  "ops.carriedFromLine": "Balance carried from statement {number}"
 }

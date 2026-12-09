@@ -261,6 +261,8 @@ final class SettlementGenerator
                     'net_minor' => $t['gross'] - $t['commission'] + $t['adjustments'] - $t['cash_held'],
                 ])->save();
 
+                $this->carryForward($statement);
+
                 return 1;
             });
         } catch (QueryException $e) {
@@ -272,6 +274,36 @@ final class SettlementGenerator
 
             throw $e;
         }
+    }
+
+    /**
+     * A statement that comes out negative - a restaurant whose cash pickups
+     * left it owing TastyLife its commission, a driver whose penalties
+     * exceed the period's earnings - is not left for someone to collect by
+     * hand while the next week is paid in full (PR #50 review 4). The amount
+     * becomes an adjustment taken off that party's next statement, and this
+     * one is marked carried forward. Both statements show it.
+     */
+    private function carryForward(SettlementStatement $statement): void
+    {
+        $net = (int) $statement->getAttribute('net_minor');
+
+        if ($net >= 0) {
+            return;
+        }
+
+        SettlementAdjustment::create([
+            'party_type' => $statement->getAttribute('party_type'),
+            'restaurant_id' => $statement->getAttribute('restaurant_id'),
+            'driver_id' => $statement->getAttribute('driver_id'),
+            'currency' => $statement->getAttribute('currency'),
+            'amount_minor' => $net,
+            'reason_code' => 'carried_forward',
+            // The statement it comes from; shown on the next one's line.
+            'note' => (string) $statement->getAttribute('number'),
+        ]);
+
+        $statement->forceFill(['status' => 'carried_forward'])->save();
     }
 
     /**
@@ -297,7 +329,10 @@ final class SettlementGenerator
                 'settlement_adjustment_id' => $adjustment->getKey(),
                 'order_id' => $adjustment->getAttribute('order_id'),
                 'kind' => 'adjustment',
-                'reference' => (string) $adjustment->getAttribute('reason_code'),
+                // A balance carried from an earlier statement names it.
+                'reference' => $adjustment->getAttribute('reason_code') === 'carried_forward'
+                    ? mb_substr('carried_forward '.$adjustment->getAttribute('note'), 0, 40)
+                    : (string) $adjustment->getAttribute('reason_code'),
                 'occurred_at' => $adjustment->getAttribute('created_at'),
                 'adjustment_minor' => $amount,
                 'net_minor' => $amount,
@@ -318,7 +353,9 @@ final class SettlementGenerator
         return DB::transaction(function () use ($statement, $actor, $reference, $note): SettlementStatement {
             $locked = SettlementStatement::whereKey($statement->getKey())->lockForUpdate()->firstOrFail();
 
-            if ($locked->getAttribute('status') === 'paid') {
+            // Paid already, or carried forward to the next statement: nothing
+            // is paid on it (PR #50 review 4).
+            if ($locked->getAttribute('status') !== 'issued') {
                 throw DomainException::of(ErrorCode::StatementAlreadyPaid);
             }
 

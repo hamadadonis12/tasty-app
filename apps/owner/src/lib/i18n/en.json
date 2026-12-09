@@ -500,5 +500,6 @@
   "ticket.autoPrint": "Print a kitchen ticket for each new accepted order",
   "ticket.autoPrintHint": "Only on this computer, and only while the Orders page is open. Orders accepted before you switch it on are not printed. The browser asks before each print unless it is set up to print directly.",
   "ticket.autoPrintOneBranch": "Choose one branch at the top of the page to print its tickets by themselves.",
-  "order.busyFee": "Busy-time delivery fee"
+  "order.busyFee": "Busy-time delivery fee",
+  "money.carriedForward": "Taken off your next statement"
 }

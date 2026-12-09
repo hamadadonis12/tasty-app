@@ -500,5 +500,6 @@
   "ticket.autoPrint": "Imprimer un ticket cuisine pour chaque nouvelle commande acceptée",
   "ticket.autoPrintHint": "Seulement sur cet ordinateur, et tant que la page Commandes est ouverte. Les commandes acceptées avant l’activation ne sont pas imprimées. Le navigateur demande avant chaque impression sauf s’il est réglé pour imprimer directement.",
   "ticket.autoPrintOneBranch": "Choisissez une succursale en haut de la page pour imprimer ses tickets automatiquement.",
-  "order.busyFee": "Frais de livraison aux heures de pointe"
+  "order.busyFee": "Frais de livraison aux heures de pointe",
+  "money.carriedForward": "Déduit de votre prochain relevé"
 }
