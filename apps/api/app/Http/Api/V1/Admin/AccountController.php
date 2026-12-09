@@ -68,7 +68,6 @@ final class AccountController extends Controller
 
         DB::transaction(function () use ($target, $request, $validated): void {
             $target->suspend($validated['reason'], $request->user());
-            $this->endBrowserSessions($target);
 
             $this->audit->record(
                 action: 'account.suspended',
@@ -109,7 +108,6 @@ final class AccountController extends Controller
         DB::transaction(function () use ($target, $request, $validated): void {
             $sessions = $target->tokens()->count();
             $target->tokens()->delete();
-            $this->endBrowserSessions($target);
 
             $this->audit->record(
                 action: 'account.signed_out_everywhere',
@@ -142,7 +140,6 @@ final class AccountController extends Controller
                 'two_factor_last_step' => null,
             ])->save();
             $target->tokens()->delete();
-            $this->endBrowserSessions($target);
 
             $this->audit->record(
                 action: 'account.two_factor_reset',
@@ -206,7 +203,6 @@ final class AccountController extends Controller
         DB::transaction(function () use ($target, $request, $validated): void {
             $target->removeRole(Role::TastyLifeAdmin->value);
             $target->tokens()->delete();
-            $this->endBrowserSessions($target);
 
             $this->audit->record(
                 action: 'account.administrator_removed',
@@ -236,14 +232,6 @@ final class AccountController extends Controller
         }
 
         return $target;
-    }
-
-    /** Portal sessions held server-side, for the web guard. */
-    private function endBrowserSessions(User $user): void
-    {
-        if (config('session.driver') === 'database') {
-            DB::table((string) config('session.table', 'sessions'))->where('user_id', $user->id)->delete();
-        }
     }
 
     /** @return array<string, mixed> */

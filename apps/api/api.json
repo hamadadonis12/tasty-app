@@ -2961,6 +2961,7 @@
                                             "null"
                                         ],
                                         "format": "email",
+                                        "description": "Not unique (review L8): \"already taken\" told any customer\nwhether an address belonged to someone else. It is contact\ndetails only; nobody signs in or is found by it.",
                                         "maxLength": 190
                                     }
                                 }
@@ -3173,6 +3174,25 @@
                                                 "meta"
                                             ]
                                         }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
                                     ]
                                 }
                             }
@@ -9659,6 +9679,10 @@
                                                                                 ]
                                                                             },
                                                                             "note": {},
+                                                                            "internal": {
+                                                                                "type": "boolean",
+                                                                                "description": "Shown to administrators only; always false for the restaurant."
+                                                                            },
                                                                             "occurred_at": {
                                                                                 "type": [
                                                                                     "string",
@@ -9673,6 +9697,7 @@
                                                                             "actor_party",
                                                                             "actor",
                                                                             "note",
+                                                                            "internal",
                                                                             "occurred_at"
                                                                         ]
                                                                     }
@@ -9909,6 +9934,10 @@
                                                                                 ]
                                                                             },
                                                                             "note": {},
+                                                                            "internal": {
+                                                                                "type": "boolean",
+                                                                                "description": "Shown to administrators only; always false for the restaurant."
+                                                                            },
                                                                             "occurred_at": {
                                                                                 "type": [
                                                                                     "string",
@@ -9923,6 +9952,7 @@
                                                                             "actor_party",
                                                                             "actor",
                                                                             "note",
+                                                                            "internal",
                                                                             "occurred_at"
                                                                         ]
                                                                     }
@@ -10130,6 +10160,10 @@
                                                                                 ]
                                                                             },
                                                                             "note": {},
+                                                                            "internal": {
+                                                                                "type": "boolean",
+                                                                                "description": "Shown to administrators only; always false for the restaurant."
+                                                                            },
                                                                             "occurred_at": {
                                                                                 "type": [
                                                                                     "string",
@@ -10144,6 +10178,7 @@
                                                                             "actor_party",
                                                                             "actor",
                                                                             "note",
+                                                                            "internal",
                                                                             "occurred_at"
                                                                         ]
                                                                     }
@@ -10246,6 +10281,10 @@
                                     "note": {
                                         "type": "string",
                                         "maxLength": 2000
+                                    },
+                                    "internal": {
+                                        "type": "boolean",
+                                        "description": "Internal unless the administrator says the restaurant may read\nit (review L5): notes are usually investigation notes."
                                     }
                                 },
                                 "required": [
@@ -10345,6 +10384,10 @@
                                                                                 ]
                                                                             },
                                                                             "note": {},
+                                                                            "internal": {
+                                                                                "type": "boolean",
+                                                                                "description": "Shown to administrators only; always false for the restaurant."
+                                                                            },
                                                                             "occurred_at": {
                                                                                 "type": [
                                                                                     "string",
@@ -10359,6 +10402,7 @@
                                                                             "actor_party",
                                                                             "actor",
                                                                             "note",
+                                                                            "internal",
                                                                             "occurred_at"
                                                                         ]
                                                                     }
@@ -10731,6 +10775,13 @@
                                                                         "null"
                                                                     ]
                                                                 },
+                                                                "contact_email": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "The email given when applying. Never verified: contact details,\nnot a sign-in (review L6)."
+                                                                },
                                                                 "managed_by": {
                                                                     "type": "string"
                                                                 },
@@ -11002,6 +11053,7 @@
                                                                 "id",
                                                                 "name",
                                                                 "phone",
+                                                                "contact_email",
                                                                 "managed_by",
                                                                 "kyc_status",
                                                                 "kyc_reason",
@@ -11032,6 +11084,13 @@
                                                                         "string",
                                                                         "null"
                                                                     ]
+                                                                },
+                                                                "contact_email": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "The email given when applying. Never verified: contact details,\nnot a sign-in (review L6)."
                                                                 },
                                                                 "managed_by": {
                                                                     "type": "string"
@@ -11161,6 +11220,7 @@
                                                                 "id",
                                                                 "name",
                                                                 "phone",
+                                                                "contact_email",
                                                                 "managed_by",
                                                                 "kyc_status",
                                                                 "kyc_reason",
@@ -11542,6 +11602,13 @@
                                                                         "null"
                                                                     ]
                                                                 },
+                                                                "contact_email": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "The email given when applying. Never verified: contact details,\nnot a sign-in (review L6)."
+                                                                },
                                                                 "managed_by": {
                                                                     "type": "string"
                                                                 },
@@ -11813,6 +11880,7 @@
                                                                 "id",
                                                                 "name",
                                                                 "phone",
+                                                                "contact_email",
                                                                 "managed_by",
                                                                 "kyc_status",
                                                                 "kyc_reason",
@@ -11843,6 +11911,13 @@
                                                                         "string",
                                                                         "null"
                                                                     ]
+                                                                },
+                                                                "contact_email": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "The email given when applying. Never verified: contact details,\nnot a sign-in (review L6)."
                                                                 },
                                                                 "managed_by": {
                                                                     "type": "string"
@@ -11972,6 +12047,7 @@
                                                                 "id",
                                                                 "name",
                                                                 "phone",
+                                                                "contact_email",
                                                                 "managed_by",
                                                                 "kyc_status",
                                                                 "kyc_reason",
@@ -14330,14 +14406,18 @@
                                                                             "id": {
                                                                                 "type": "string"
                                                                             },
-                                                                            "delivery_id": {
-                                                                                "type": "string"
-                                                                            },
+                                                                            "delivery_id": {},
                                                                             "reference": {
-                                                                                "type": "string"
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
                                                                             },
                                                                             "restaurant": {
-                                                                                "type": "string"
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
                                                                             },
                                                                             "amount_centimes": {
                                                                                 "type": "integer"
@@ -19223,6 +19303,10 @@
                                                                                 ]
                                                                             },
                                                                             "note": {},
+                                                                            "internal": {
+                                                                                "type": "boolean",
+                                                                                "description": "Shown to administrators only; always false for the restaurant."
+                                                                            },
                                                                             "occurred_at": {
                                                                                 "type": [
                                                                                     "string",
@@ -19237,6 +19321,7 @@
                                                                             "actor_party",
                                                                             "actor",
                                                                             "note",
+                                                                            "internal",
                                                                             "occurred_at"
                                                                         ]
                                                                     }
@@ -19456,6 +19541,10 @@
                                                                                 ]
                                                                             },
                                                                             "note": {},
+                                                                            "internal": {
+                                                                                "type": "boolean",
+                                                                                "description": "Shown to administrators only; always false for the restaurant."
+                                                                            },
                                                                             "occurred_at": {
                                                                                 "type": [
                                                                                     "string",
@@ -19470,6 +19559,7 @@
                                                                             "actor_party",
                                                                             "actor",
                                                                             "note",
+                                                                            "internal",
                                                                             "occurred_at"
                                                                         ]
                                                                     }
@@ -19674,6 +19764,10 @@
                                                                                 ]
                                                                             },
                                                                             "note": {},
+                                                                            "internal": {
+                                                                                "type": "boolean",
+                                                                                "description": "Shown to administrators only; always false for the restaurant."
+                                                                            },
                                                                             "occurred_at": {
                                                                                 "type": [
                                                                                     "string",
@@ -19688,6 +19782,7 @@
                                                                             "actor_party",
                                                                             "actor",
                                                                             "note",
+                                                                            "internal",
                                                                             "occurred_at"
                                                                         ]
                                                                     }
@@ -22403,7 +22498,7 @@
         "/auth/login": {
             "post": {
                 "operationId": "auth.login",
-                "description": "Portal clients get a session cookie; the Driver app asks for a token by\nsending a device_name. Rate limiting is applied by the route, keyed on\nthe identifier and IP together so one attacker cannot lock out a real\ndriver by hammering their number.",
+                "description": "Every client gets a bearer token named by its device_name: the driver\napp per phone, the portals per browser sign-in. There is no cookie\nsession any more (review M2): no first-party client used it, and a\nsession lived on in Redis after \"sign out everywhere\" deleted the\naccount's tokens. Rate limiting is applied by the route.",
                 "summary": "Sign in by email or phone",
                 "tags": [
                     "Login"
@@ -22423,10 +22518,7 @@
                                         "type": "string"
                                     },
                                     "device_name": {
-                                        "type": [
-                                            "string",
-                                            "null"
-                                        ],
+                                        "type": "string",
                                         "maxLength": 255
                                     },
                                     "device": {
@@ -22491,7 +22583,8 @@
                                 },
                                 "required": [
                                     "identifier",
-                                    "password"
+                                    "password",
+                                    "device_name"
                                 ]
                             }
                         }
@@ -22637,9 +22730,6 @@
                                             ]
                                         },
                                         {
-                                            "type": "string"
-                                        },
-                                        {
                                             "type": "object",
                                             "properties": {
                                                 "data": {
@@ -22673,6 +22763,9 @@
                                                 "data",
                                                 "meta"
                                             ]
+                                        },
+                                        {
+                                            "type": "string"
                                         }
                                     ]
                                 }
@@ -22935,9 +23028,6 @@
                                                 "data",
                                                 "meta"
                                             ]
-                                        },
-                                        {
-                                            "type": "string"
                                         }
                                     ]
                                 }
@@ -42131,6 +42221,25 @@
                             }
                         }
                     },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     },
@@ -42628,6 +42737,92 @@
                             "integer",
                             "null"
                         ]
+                    },
+                    "small_order_fee_centimes": {
+                        "type": "integer"
+                    },
+                    "tax_centimes": {
+                        "type": "integer"
+                    },
+                    "tax_rate_basis_points": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "tax_inclusive": {
+                        "type": "boolean"
+                    },
+                    "tax_label": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "fulfilment": {
+                        "type": "string"
+                    },
+                    "quote_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "delivery_failed_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "adjusted_centimes": {
+                        "type": "integer"
+                    },
+                    "discount_code_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "code_discount_centimes": {
+                        "type": "integer"
+                    },
+                    "risk_hold_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "risk_released_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "risk_released_by": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "payment_method": {
+                        "$ref": "#/components/schemas/OrderPaymentMethod"
+                    },
+                    "payment_due_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "paid_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
                     }
                 },
                 "required": [
@@ -42660,7 +42855,24 @@
                     "cancellation_code",
                     "cash_collected_centimes",
                     "cash_collected_at",
-                    "cash_collected_by_driver_id"
+                    "cash_collected_by_driver_id",
+                    "small_order_fee_centimes",
+                    "tax_centimes",
+                    "tax_rate_basis_points",
+                    "tax_inclusive",
+                    "tax_label",
+                    "fulfilment",
+                    "quote_id",
+                    "delivery_failed_at",
+                    "adjusted_centimes",
+                    "discount_code_id",
+                    "code_discount_centimes",
+                    "risk_hold_at",
+                    "risk_released_at",
+                    "risk_released_by",
+                    "payment_method",
+                    "payment_due_at",
+                    "paid_at"
                 ],
                 "title": "Order"
             },

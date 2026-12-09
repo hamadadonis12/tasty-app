@@ -6,6 +6,7 @@ namespace App\Http\Api\V1\Owner;
 
 use App\Application\Accounts\PasswordSetup;
 use App\Application\Audit\AuditLogger;
+use App\Application\Realtime\RealtimeAudiences;
 use App\Application\Restaurants\RestaurantAccess;
 use App\Domain\Accounts\Permission;
 use App\Domain\Accounts\Role;
@@ -161,6 +162,8 @@ final class StaffController extends Controller
         $before = $membership->branches->pluck('public_id')->all();
 
         $membership->branches()->sync($this->ownBranchIds($request, $model->id, $validated['branch_ids']));
+        // A pivot change fires no model event (review L11).
+        RealtimeAudiences::forget((int) $membership->user_id);
 
         $this->audit->record(
             action: 'restaurant.staff.scope_changed',
@@ -209,10 +212,6 @@ final class StaffController extends Controller
             if ($user !== null && ! $stillMember) {
                 $user->removeRole(Role::RestaurantStaff->value);
                 $user->tokens()->delete();
-
-                if (config('session.driver') === 'database') {
-                    DB::table((string) config('session.table', 'sessions'))->where('user_id', $user->id)->delete();
-                }
             }
         });
 

@@ -83,6 +83,13 @@ async function renderDriverPage(): Promise<Rendered> {
 }
 
 describe("a driver's page (NF-128)", () => {
+  it("shows the email given when applying, marked unverified (review L6)", async () => {
+    apiAnswers(() => ({ body: { data: { ...driverAnswer(false), contact_email: "patrick@example.test" } } }));
+    view = await renderDriverPage();
+
+    assert.match(view.text(), /patrick@example\.test \(unverified\)/);
+  });
+
   it("shows the documents by their type, with a link to open each", async () => {
     apiAnswers(() => ({ body: { data: driverAnswer(true) } }));
     view = await renderDriverPage();

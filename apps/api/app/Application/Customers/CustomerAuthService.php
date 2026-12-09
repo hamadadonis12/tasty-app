@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Customers;
 
+use App\Application\Audit\AuditLogger;
 use App\Domain\Accounts\Role;
 use App\Domain\Customers\OtpPurpose;
 use App\Domain\Customers\PhoneNumber;
@@ -180,11 +181,8 @@ final class CustomerAuthService
                 ]);
             }
 
-            if (Customer::whereRaw('lower(email) = ?', [mb_strtolower((string) $pending->email)])->exists()) {
-                throw DomainException::of(ErrorCode::ValidationFailed, [
-                    'email' => [__('This email is already in use.')],
-                ]);
-            }
+            // An email someone else gave is no reason to refuse (review L8):
+            // it is contact details, never verified and not unique.
 
             $customer = Customer::create([
                 'first_name' => $pending->first_name,
@@ -328,7 +326,23 @@ final class CustomerAuthService
         // One live token per device, so a lost handset cannot keep working.
         $user->tokens()->where('name', $deviceName)->delete();
 
-        return $user->createToken($deviceName)->plainTextToken;
+        $plain = $user->createToken($deviceName)->plainTextToken;
+
+        if ($user instanceof User) {
+            self::keepNewestTokens($user);
+        }
+
+        return $plain;
+    }
+
+    /** How many sign-ins one customer may hold at once (review L9). */
+    public const LIVE_TOKENS_PER_CUSTOMER = 10;
+
+    /** Retire all but the newest few tokens, so sign-ins cannot pile up. */
+    private static function keepNewestTokens(User $user): void
+    {
+        $keep = $user->tokens()->orderByDesc('id')->limit(self::LIVE_TOKENS_PER_CUSTOMER)->pluck('id');
+        $user->tokens()->whereNotIn('id', $keep)->delete();
     }
 
     /** How long a replaced token keeps working (see refreshToken). */
@@ -353,18 +367,63 @@ final class CustomerAuthService
      */
     public function refreshToken(User $user, PersonalAccessToken $current): array
     {
-        $token = DB::transaction(function () use ($user, $current): string {
-            $new = $user->createToken((string) $current->getAttribute('name'));
+        /*
+         * Reuse detection (review L9). A token already swapped is swapped
+         * again in two honest cases - the reply was lost, or the app asked
+         * twice at once - and then its successor has never been used: the
+         * successor is replaced, so there is still only one. If the successor
+         * has been used, two holders have the same token, one of them not the
+         * customer: every sign-in of that device ends and both must sign in
+         * again with a code.
+         */
+        $outcome = DB::transaction(function () use ($user, $current): array {
+            /** @var PersonalAccessToken|null $locked */
+            $locked = $user->tokens()->whereKey($current->getKey())->lockForUpdate()->first();
 
-            $grace = now()->addMinutes(self::REFRESH_GRACE_MINUTES);
-            $expires = $current->getAttribute('expires_at');
-
-            if ($expires === null || $grace->lt($expires)) {
-                $current->forceFill(['expires_at' => $grace])->save();
+            if ($locked === null) {
+                return ['reused' => true];
             }
 
-            return $new->plainTextToken;
+            if ($locked->getAttribute('rotated_at') !== null) {
+                $successor = $user->tokens()->whereKey($locked->getAttribute('replaced_by_id'))->first();
+
+                if ($successor !== null && $successor->getAttribute('last_used_at') !== null) {
+                    $user->tokens()->where('name', (string) $locked->getAttribute('name'))->delete();
+
+                    return ['reused' => true];
+                }
+
+                $successor?->delete();
+            }
+
+            $name = (string) $locked->getAttribute('name');
+
+            // Any other token of this device is an older branch: it goes.
+            $user->tokens()->where('name', $name)->whereKeyNot($locked->getKey())->delete();
+
+            $new = $user->createToken($name);
+
+            $grace = now()->addMinutes(self::REFRESH_GRACE_MINUTES);
+            $expires = $locked->getAttribute('expires_at');
+
+            $locked->forceFill([
+                'expires_at' => $expires === null || $grace->lt($expires) ? $grace : $expires,
+                'rotated_at' => now(),
+                'replaced_by_id' => $new->accessToken->getKey(),
+            ])->save();
+
+            self::keepNewestTokens($user);
+
+            return ['reused' => false, 'token' => $new->plainTextToken];
         });
+
+        if ($outcome['reused']) {
+            app(AuditLogger::class)->record('customer.token_reuse_detected', $user, $user, 'refresh_token_reused');
+
+            throw DomainException::of(ErrorCode::Unauthenticated, message: __('Your session has ended. Please sign in again.'));
+        }
+
+        $token = (string) $outcome['token'];
 
         $minutes = (int) config('sanctum.expiration', 0);
 

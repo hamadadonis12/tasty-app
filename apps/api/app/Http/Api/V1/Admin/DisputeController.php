@@ -88,9 +88,14 @@ final class DisputeController extends Controller
     public function comment(Request $request, string $dispute, Disputes $disputes): JsonResponse
     {
         $this->requirePermission($request, Permission::AdminDisputeManage);
-        $validated = $request->validate(['note' => ['required', 'string', 'max:2000']]);
+        $validated = $request->validate([
+            'note' => ['required', 'string', 'max:2000'],
+            // Internal unless the administrator says the restaurant may read
+            // it (review L5): notes are usually investigation notes.
+            'internal' => ['sometimes', 'boolean'],
+        ]);
         $model = $this->find($dispute);
-        $disputes->comment($model, 'admin', $request->user(), $validated['note']);
+        $disputes->comment($model, 'admin', $request->user(), $validated['note'], (bool) ($validated['internal'] ?? true));
 
         return ApiResponse::data(FinancePresenter::dispute($model, withEvents: true), status: 201);
     }

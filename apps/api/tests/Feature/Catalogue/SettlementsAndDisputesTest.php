@@ -161,6 +161,24 @@ final class SettlementsAndDisputesTest extends TestCase
     }
 
     #[Test]
+    public function a_restaurant_name_cannot_become_a_spreadsheet_formula(): void
+    {
+        // Review L10: the name comes from the public application form.
+        $this->restaurant->forceFill(['name' => '=HYPERLINK("http://evil.test","Open")'])->save();
+        $this->lastWeekOrder();
+        $this->generate();
+        $statement = SettlementStatement::where('party_type', 'restaurant')->firstOrFail();
+
+        $csv = (string) $this->actingAs($this->admin)->get("/api/v1/admin/statements/{$statement->public_id}/download?format=csv")
+            ->assertOk()->getContent();
+
+        $rows = array_map(str_getcsv(...), explode("\n", trim($csv)));
+        $this->assertSame("'=HYPERLINK(\"http://evil.test\",\"Open\")", $rows[1][1]);
+        // Amounts stay numbers.
+        $this->assertStringContainsString(',1000000,CDF', $csv);
+    }
+
+    #[Test]
     public function the_scheduled_command_settles_last_week(): void
     {
         $this->lastWeekOrder();
@@ -205,6 +223,33 @@ final class SettlementsAndDisputesTest extends TestCase
         // The restaurant sees it, in its own words for the reason.
         $this->actingAs($this->owner)->getJson("/api/v1/owner/restaurants/{$this->restaurant->public_id}/disputes", ['Accept-Language' => 'fr'])
             ->assertOk()->assertJsonPath('data.0.reason', 'Articles manquants');
+    }
+
+    #[Test]
+    public function the_restaurant_never_sees_internal_notes_or_the_customers_full_name(): void
+    {
+        // Review L5.
+        $order = $this->deliveredOrder();
+        $user = $this->customerUser();
+        $user->forceFill(['name' => 'Amani Kabila Mbuyi'])->save();
+
+        $id = $this->actingAs($user)->postJson("/api/v1/customer/orders/{$order->public_id}/disputes", [
+            'reason_code' => 'missing_items', 'description' => 'No drink',
+        ], ['Idempotency-Key' => 'd-9'])->assertCreated()->json('data.id');
+
+        // Internal unless the administrator says otherwise.
+        $this->actingAs($this->admin)->postJson("/api/v1/admin/disputes/{$id}/comments", ['note' => 'Customer flagged for refund abuse'])->assertCreated();
+        $this->actingAs($this->admin)->postJson("/api/v1/admin/disputes/{$id}/comments", ['note' => 'Please check the receipt', 'internal' => false])->assertCreated();
+
+        $admin = $this->actingAs($this->admin)->getJson("/api/v1/admin/disputes/{$id}")->assertOk()->json('data.events');
+        $this->assertSame([false, true, false], array_column($admin, 'internal'));
+        $this->assertSame('Amani Kabila Mbuyi', $admin[0]['actor']);
+
+        $owner = $this->actingAs($this->owner)->getJson("/api/v1/owner/disputes/{$id}")->assertOk();
+        $this->assertSame(['No drink', 'Please check the receipt'], array_column($owner->json('data.events'), 'note'));
+        $this->assertSame('Amani M.', $owner->json('data.events.0.actor'));
+        $this->assertStringNotContainsString('refund abuse', (string) $owner->getContent());
+        $this->assertStringNotContainsString('Kabila', (string) $owner->getContent());
     }
 
     #[Test]

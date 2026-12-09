@@ -97,13 +97,17 @@ final class Disputes
         }
     }
 
-    public function comment(Dispute $dispute, string $party, User $actor, string $note): DisputeEvent
+    /**
+     * Add a note. An internal one (administrators only) is never shown to
+     * the restaurant (review L5).
+     */
+    public function comment(Dispute $dispute, string $party, User $actor, string $note, bool $internal = false): DisputeEvent
     {
         if (in_array($dispute->getAttribute('status'), ['resolved', 'rejected'], true)) {
             throw DomainException::of(ErrorCode::DisputeNotAllowed, ['reason' => 'closed'], __('This dispute is closed.'));
         }
 
-        return $this->event($dispute, 'commented', null, null, $party, $actor, $note);
+        return $this->event($dispute, 'commented', null, null, $party, $actor, $note, $internal && $party === 'admin');
     }
 
     public function assign(Dispute $dispute, ?User $assignee, User $actor): Dispute
@@ -211,7 +215,7 @@ final class Disputes
         }
     }
 
-    private function event(Dispute $dispute, string $action, ?string $from, ?string $to, string $party, ?User $actor, ?string $note): DisputeEvent
+    private function event(Dispute $dispute, string $action, ?string $from, ?string $to, string $party, ?User $actor, ?string $note, bool $internal = false): DisputeEvent
     {
         return DisputeEvent::create([
             'dispute_id' => $dispute->getKey(),
@@ -221,6 +225,7 @@ final class Disputes
             'actor_party' => $party,
             'actor_id' => $actor?->id,
             'note' => $note === null || trim($note) === '' ? null : trim($note),
+            'internal' => $internal,
             'occurred_at' => now(),
         ]);
     }

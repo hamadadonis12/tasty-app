@@ -9,6 +9,7 @@ use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\EnforcesIdempotency;
 use App\Http\Middleware\EnsureAccountIsActive;
+use App\Http\Middleware\HideInternalRoutesOnPublicHost;
 use App\Http\Middleware\MarkDeprecated;
 use App\Http\Middleware\RecordRequestMetrics;
 use App\Http\Middleware\RememberPhoneLanguage;
@@ -29,7 +30,6 @@ use Illuminate\Http\Request;
 use Illuminate\Session\TokenMismatchException;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
-use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 use Sentry\Laravel\Integration;
 use Spatie\Permission\Exceptions\UnauthorizedException;
 use Spatie\Permission\Middleware\PermissionMiddleware;
@@ -55,8 +55,12 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->api(prepend: [
             RecordRequestMetrics::class,
             AssignRequestId::class,
+            HideInternalRoutesOnPublicHost::class,
             SetLocale::class,
-            EnsureFrontendRequestsAreStateful::class,
+            // No EnsureFrontendRequestsAreStateful (review M2): the API never
+            // starts a cookie session, so every credential is a token that
+            // "sign out everywhere" can delete. The portals and apps all sign
+            // in with device_name and send a bearer token.
         ]);
 
         // Each phone's push language follows the language its app asks in

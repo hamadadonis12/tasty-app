@@ -76,8 +76,18 @@ final class FinancePresenter
         ];
     }
 
-    /** @return array<string, mixed> */
-    public static function dispute(Dispute $d, bool $withEvents = false): array
+    /**
+     * A dispute as administrators or the restaurant see it.
+     *
+     * For the restaurant ($forRestaurant), administrators' internal notes are
+     * left out and a customer is named by first name and last initial only
+     * (review L5): admins write investigation notes there ("customer flagged
+     * for refund abuse"), and a restaurant needs no customer's full name to
+     * answer a complaint.
+     *
+     * @return array<string, mixed>
+     */
+    public static function dispute(Dispute $d, bool $withEvents = false, bool $forRestaurant = false): array
     {
         $order = $d->getRelationValue('order');
 
@@ -101,18 +111,39 @@ final class FinancePresenter
         ];
 
         if ($withEvents) {
-            $out['events'] = DisputeEvent::where('dispute_id', $d->getKey())->with('actor:id,name')->orderBy('occurred_at')->orderBy('id')->get()
-                ->map(fn (DisputeEvent $e): array => [
-                    'action' => $e->getAttribute('action'),
-                    'from_status' => $e->getAttribute('from_status'),
-                    'to_status' => $e->getAttribute('to_status'),
-                    'actor_party' => $e->getAttribute('actor_party'),
-                    'actor' => $e->getRelationValue('actor')?->getAttribute('name'),
-                    'note' => $e->getAttribute('note'),
-                    'occurred_at' => $e->getAttribute('occurred_at')?->toIso8601String(),
-                ])->values()->all();
+            $out['events'] = DisputeEvent::where('dispute_id', $d->getKey())
+                ->when($forRestaurant, fn ($q) => $q->where('internal', false))
+                ->with('actor:id,name')->orderBy('occurred_at')->orderBy('id')->get()
+                ->map(function (DisputeEvent $e) use ($forRestaurant): array {
+                    $actor = $e->getRelationValue('actor')?->getAttribute('name');
+
+                    return [
+                        'action' => $e->getAttribute('action'),
+                        'from_status' => $e->getAttribute('from_status'),
+                        'to_status' => $e->getAttribute('to_status'),
+                        'actor_party' => $e->getAttribute('actor_party'),
+                        'actor' => $forRestaurant && $e->getAttribute('actor_party') === 'customer' && is_string($actor)
+                            ? self::shortName($actor) : $actor,
+                        'note' => $e->getAttribute('note'),
+                        // Shown to administrators only; always false for the restaurant.
+                        'internal' => (bool) $e->getAttribute('internal'),
+                        'occurred_at' => $e->getAttribute('occurred_at')?->toIso8601String(),
+                    ];
+                })->values()->all();
         }
 
         return $out;
+    }
+
+    /** "Amani Kabila Mbuyi" becomes "Amani M." */
+    public static function shortName(string $name): string
+    {
+        $parts = preg_split('/\s+/u', trim($name)) ?: [];
+
+        if (count($parts) < 2) {
+            return $parts[0] ?? '';
+        }
+
+        return $parts[0].' '.mb_strtoupper(mb_substr((string) end($parts), 0, 1)).'.';
     }
 }

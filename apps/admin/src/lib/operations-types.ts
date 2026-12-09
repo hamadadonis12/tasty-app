@@ -157,6 +157,8 @@ export type Dispute = {
     actor_party: string;
     actor: string | null;
     note: string | null;
+    /** An administrators' note the restaurant never sees (review L5). */
+    internal?: boolean;
     occurred_at: string;
   }[];
 };

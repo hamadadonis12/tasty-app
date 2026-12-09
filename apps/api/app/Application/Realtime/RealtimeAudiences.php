@@ -20,9 +20,16 @@ use Illuminate\Support\Facades\Cache;
  * chances for one of them to let a driver subscribe to a restaurant's channel.
  *
  * Remembered for a minute. Working it out is four or five queries, and every
- * open app asks every few seconds. A member of staff added to a branch starts
- * hearing it within a minute; one removed may hear identifiers - never data,
- * events carry none - for up to a minute.
+ * open app asks every few seconds. The copy is forgotten as soon as a
+ * membership or a staff member's branches change (forget()), so a new
+ * subscription is always checked against current access.
+ *
+ * A socket already subscribed to a private channel stays subscribed until it
+ * reconnects: Reverb does not know which account holds a private-channel
+ * socket (only presence channels and "pusher:signin" carry a user id), so
+ * there is no connection to close by account. Events carry identifiers only,
+ * never data, and anything the app then fetches goes through the API, which
+ * refuses a revoked token at once.
  */
 final class RealtimeAudiences
 {
@@ -31,7 +38,25 @@ final class RealtimeAudiences
     /** @return array<int, array{0: string, 1: int}> */
     public function for(User $user): array
     {
-        return Cache::remember("realtime:audiences:{$user->id}", 60, fn (): array => $this->compute($user));
+        return Cache::remember(self::key((int) $user->id), 60, fn (): array => $this->compute($user));
+    }
+
+    /**
+     * Work the account's audiences out afresh at the next check (review L11).
+     *
+     * Called whenever what someone may hear changes - a membership added or
+     * removed, a staff member's branches changed - so a socket that
+     * subscribes, or re-subscribes after a reconnect, is checked against
+     * today's access rather than a minute-old copy.
+     */
+    public static function forget(int $userId): void
+    {
+        Cache::forget(self::key($userId));
+    }
+
+    private static function key(int $userId): string
+    {
+        return "realtime:audiences:{$userId}";
     }
 
     public function includes(User $user, string $type, int $id): bool

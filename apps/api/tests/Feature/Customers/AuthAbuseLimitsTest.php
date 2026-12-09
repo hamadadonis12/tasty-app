@@ -148,18 +148,117 @@ final class AuthAbuseLimitsTest extends TestCase
     }
 
     #[Test]
-    public function a_number_still_has_a_ceiling_across_addresses(): void
+    public function past_its_daily_allowance_a_number_is_slowed_down_not_stopped(): void
     {
-        config(['otp.daily_per_phone' => 10, 'otp.daily_per_phone_all_addresses' => 2]);
+        // Review L3: a hard ceiling of 30 a day let anyone spend the owner's
+        // codes for the day. Past the allowance the codes are spaced out.
+        config(['otp.daily_per_phone' => 10, 'otp.daily_per_phone_all_addresses' => 2,
+            'otp.over_allowance_base_seconds' => 120, 'otp.over_allowance_max_seconds' => 900]);
 
-        $codes = [];
-        foreach (['203.0.113.1', '203.0.113.2', '203.0.113.3'] as $ip) {
-            Carbon::setTestNow(now()->addMinutes(5));
-            $codes[] = $this->withServerVariables(['REMOTE_ADDR' => $ip])
+        $request = function (string $ip, int $minutesLater): int {
+            Carbon::setTestNow(now()->addMinutes($minutesLater));
+
+            return $this->withServerVariables(['REMOTE_ADDR' => $ip])
                 ->postJson('/api/v1/customer/auth/login/request', ['phone' => '+243850000001'])->status();
+        };
+
+        $this->assertSame(200, $request('203.0.113.1', 5));
+        $this->assertSame(200, $request('203.0.113.2', 5));
+        // Third: two minutes after the second is enough.
+        $this->assertSame(200, $request('203.0.113.3', 3));
+        // Fourth: now four minutes are needed, three is too soon...
+        $this->assertSame(429, $request('203.0.113.4', 3));
+        // ...and it goes through once they have passed.
+        $this->assertSame(200, $request('203.0.113.5', 2));
+    }
+
+    #[Test]
+    public function the_slow_down_never_waits_longer_than_the_maximum(): void
+    {
+        config(['otp.daily_per_phone_all_addresses' => 1, 'otp.over_allowance_base_seconds' => 120, 'otp.over_allowance_max_seconds' => 900]);
+        $phone = PhoneNumber::parse('+243850000001');
+
+        foreach (range(1, 8) as $n) {
+            Carbon::setTestNow(now()->addSeconds(901));
+            $this->otp->issue($phone, OtpPurpose::Login, ip: "203.0.113.{$n}");
         }
 
-        $this->assertSame(429, $codes[2], json_encode($codes));
+        try {
+            $this->otp->issue($phone, OtpPurpose::Login, ip: '203.0.113.99');
+            $this->fail('Asking again at once should have to wait.');
+        } catch (DomainException $e) {
+            $this->assertLessThanOrEqual(900, $e->details['retry_after_seconds']);
+        }
+    }
+
+    #[Test]
+    public function an_address_that_signed_in_with_the_number_is_not_slowed_down(): void
+    {
+        config(['otp.daily_per_phone_all_addresses' => 1, 'otp.over_allowance_base_seconds' => 600]);
+        $phone = PhoneNumber::parse('+243850000001');
+
+        // The owner signed in from home before.
+        $code = $this->otp->issue($phone, OtpPurpose::Login, ip: '198.51.100.7')['code'];
+        $this->otp->verify($phone, OtpPurpose::Login, $code, ip: '198.51.100.7');
+
+        // A stranger uses the allowance up.
+        Carbon::setTestNow(now()->addMinutes(2));
+        try {
+            $this->otp->issue($phone, OtpPurpose::Login, ip: '203.0.113.9');
+        } catch (DomainException) {
+            // Already over the allowance of one: refused, as expected.
+        }
+
+        Carbon::setTestNow(now()->addMinutes(2));
+        $this->assertNotNull($this->otp->issue($phone, OtpPurpose::Login, ip: '198.51.100.7')['code']);
+    }
+
+    #[Test]
+    public function a_stranger_sending_wrong_codes_does_not_lock_the_owner_out(): void
+    {
+        // Review L3: five wrong codes locked the number for everyone.
+        $phone = PhoneNumber::parse('+243850000001');
+        $this->otp->issue($phone, OtpPurpose::Login, ip: '203.0.113.9');
+
+        for ($i = 0; $i < (int) config('otp.max_attempts'); $i++) {
+            try {
+                $this->otp->verify($phone, OtpPurpose::Login, '000000x', ip: '203.0.113.9');
+            } catch (DomainException) {
+                // Every guess is wrong.
+            }
+        }
+
+        // The owner, on their own network, gets a code and signs in.
+        $code = $this->otp->issue($phone, OtpPurpose::Login, ip: '198.51.100.7')['code'];
+        $this->assertSame((int) OtpCode::latest('id')->value('id'), $this->otp->verify($phone, OtpPurpose::Login, $code, ip: '198.51.100.7')->id);
+    }
+
+    #[Test]
+    public function the_address_that_guessed_stays_locked_out_of_the_next_code_too(): void
+    {
+        $phone = PhoneNumber::parse('+243850000001');
+        $this->otp->issue($phone, OtpPurpose::Login, ip: '203.0.113.9');
+
+        for ($i = 0; $i < (int) config('otp.max_attempts'); $i++) {
+            try {
+                $this->otp->verify($phone, OtpPurpose::Login, '000000x', ip: '203.0.113.9');
+            } catch (DomainException) {
+                // Every guess is wrong.
+            }
+        }
+
+        $this->otp->issue($phone, OtpPurpose::Login, ip: '198.51.100.7');
+        $before = (int) OtpCode::latest('id')->value('attempts');
+
+        try {
+            $this->otp->verify($phone, OtpPurpose::Login, '123456', ip: '203.0.113.9');
+            $this->fail('A locked address guessed at the owner\'s new code.');
+        } catch (DomainException $e) {
+            $this->assertSame('RATE_LIMITED', $e->errorCode->value);
+        }
+
+        // Its guess was not even counted against the owner's code.
+        $this->assertSame($before, (int) OtpCode::latest('id')->value('attempts'));
     }
 
     // --- Row 15 and row 32 ---------------------------------------------------

@@ -110,8 +110,9 @@ Password for all of them: `DEMO_PASSWORD` in `.env` (the local
 | Driver — approved, offline | `+243900000003` |
 | Driver — awaiting KYC | `+243900000004` |
 
-Portals sign in and receive a session cookie. The Driver app sends
-`device_name` and receives a bearer token.
+Every client sends `device_name` and receives a bearer token: the portals
+name each browser sign-in (`owner-portal:<id>`, `admin-console:<id>`), the
+Driver app names the phone. The API does not start cookie sessions.
 
 ## Seeded scenarios
 

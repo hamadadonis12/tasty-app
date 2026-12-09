@@ -7,6 +7,7 @@ namespace App\Http\Api\V1\Owner;
 use App\Application\Audit\AuditLogger;
 use App\Application\Customers\CatalogueCache;
 use App\Application\Ratings\OrderRatings;
+use App\Application\Restaurants\RestaurantAccess;
 use App\Domain\Accounts\Permission;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
@@ -42,7 +43,7 @@ final class ProfileController extends Controller
     {
         $model = $this->restaurantFor($request, $restaurant)->load(['cuisines', 'tags', 'city']);
 
-        return ApiResponse::data($this->payload($model));
+        return ApiResponse::data($this->payload($model, $this->visibleBranchIds($request, $model)));
     }
 
     public function update(Request $request, string $restaurant): JsonResponse
@@ -66,7 +67,7 @@ final class ProfileController extends Controller
         ]);
         app(CatalogueCache::class)->bump();
 
-        return ApiResponse::data($this->payload($model->load(['cuisines', 'tags', 'city'])));
+        return ApiResponse::data($this->payload($model->load(['cuisines', 'tags', 'city']), $this->visibleBranchIds($request, $model)));
     }
 
     public function setDistrict(Request $request, string $branch): JsonResponse
@@ -97,9 +98,11 @@ final class ProfileController extends Controller
     public function ratings(Request $request, string $restaurant): JsonResponse
     {
         $model = $this->restaurantFor($request, $restaurant);
+        $branchIds = $this->visibleBranchIds($request, $model);
 
         $ratings = OrderRating::where('restaurant_id', $model->getKey())
             ->where('status', 'published')
+            ->when($branchIds !== null, fn ($q) => $q->whereIn('branch_id', $branchIds))
             ->with(['order:id,reference', 'branch:id,name'])
             ->orderByDesc('id')
             ->paginate(25);
@@ -114,17 +117,59 @@ final class ProfileController extends Controller
         ]));
 
         return ApiResponse::paginated($ratings, meta: [
-            'summary' => OrderRatings::summary((int) $model->getAttribute('rating_count'), (int) $model->getAttribute('rating_total')),
+            'summary' => $this->ratingSummary($model, $branchIds),
         ]);
     }
 
+    /**
+     * The branches this caller may see, or null for the whole restaurant
+     * (review L4).
+     *
+     * Staff kept to one branch were shown every branch's name and every
+     * branch's reviews here, against the rule that "a staff member assigned
+     * to Gombe does not learn that Limete exists" (Owner/RestaurantController).
+     *
+     * @return list<int>|null
+     */
+    private function visibleBranchIds(Request $request, Restaurant $restaurant): ?array
+    {
+        $all = Branch::where('restaurant_id', $restaurant->getKey())->pluck('id')->map(fn ($id): int => (int) $id)->sort()->values()->all();
+        $visible = app(RestaurantAccess::class)->branchesFor($this->user($request))
+            ->filter(fn (Branch $b): bool => (int) $b->getAttribute('restaurant_id') === (int) $restaurant->getKey())
+            ->map(fn (Branch $b): int => (int) $b->getKey())->sort()->values()->all();
+
+        return $visible === $all ? null : $visible;
+    }
+
+    /**
+     * The rating summary over what the caller may see: the restaurant's
+     * running totals, or for branch-limited staff their branches' ratings.
+     *
+     * @param  list<int>|null  $branchIds
+     * @return array<string, mixed>
+     */
+    private function ratingSummary(Restaurant $restaurant, ?array $branchIds): array
+    {
+        if ($branchIds === null) {
+            return OrderRatings::summary((int) $restaurant->getAttribute('rating_count'), (int) $restaurant->getAttribute('rating_total'));
+        }
+
+        $published = OrderRating::where('restaurant_id', $restaurant->getKey())
+            ->where('status', 'published')->whereIn('branch_id', $branchIds)->whereNotNull('restaurant_score');
+
+        return OrderRatings::summary((int) (clone $published)->count(), (int) $published->sum('restaurant_score'));
+    }
+
     /** @return array<string, mixed> */
-    private function payload(Restaurant $restaurant): array
+    /** @param  list<int>|null  $branchIds  null: every branch */
+    private function payload(Restaurant $restaurant, ?array $branchIds = null): array
     {
         $chosenCuisines = $restaurant->getRelationValue('cuisines')->pluck('code')->all();
         $chosenTags = $restaurant->getRelationValue('tags')->pluck('code')->all();
         $city = $restaurant->getRelationValue('city');
-        $branches = Branch::where('restaurant_id', $restaurant->getKey())->with('district')->orderBy('name')->get();
+        $branches = Branch::where('restaurant_id', $restaurant->getKey())
+            ->when($branchIds !== null, fn ($q) => $q->whereIn('id', $branchIds))
+            ->with('district')->orderBy('name')->get();
 
         return [
             'id' => $restaurant->getAttribute('public_id'),
@@ -146,7 +191,7 @@ final class ProfileController extends Controller
                 'district_id' => $b->getRelationValue('district')?->getAttribute('public_id'),
                 'currency' => $b->getAttribute('currency'),
             ])->values()->all(),
-            'rating' => OrderRatings::summary((int) $restaurant->getAttribute('rating_count'), (int) $restaurant->getAttribute('rating_total')),
+            'rating' => $this->ratingSummary($restaurant, $branchIds),
         ];
     }
 

@@ -7,6 +7,7 @@ namespace App\Application\Settlements;
 use App\Application\Cities\CityDirectory;
 use App\Models\SettlementLine;
 use App\Models\SettlementStatement;
+use App\Support\Csv;
 use App\Support\Pdf\SimplePdf;
 
 /**
@@ -24,20 +25,20 @@ final class StatementDocuments
         $out = fopen('php://temp', 'r+');
         assert($out !== false);
 
-        fputcsv($out, ['statement', 'party', 'currency', 'period_start', 'period_end', 'status'], escape: '\\');
-        fputcsv($out, [
+        Csv::row($out, ['statement', 'party', 'currency', 'period_start', 'period_end', 'status']);
+        Csv::row($out, [
             $statement->getAttribute('number'),
             $this->partyName($statement),
             $statement->getAttribute('currency'),
             $statement->getAttribute('period_start')?->toIso8601String(),
             $statement->getAttribute('period_end')?->toIso8601String(),
             $statement->getAttribute('status'),
-        ], escape: '\\');
-        fputcsv($out, [], escape: '\\');
-        fputcsv($out, ['kind', 'reference', 'occurred_at', 'gross_minor', 'commission_minor', 'adjustment_minor', 'net_minor', 'currency'], escape: '\\');
+        ]);
+        Csv::row($out, []);
+        Csv::row($out, ['kind', 'reference', 'occurred_at', 'gross_minor', 'commission_minor', 'adjustment_minor', 'net_minor', 'currency']);
 
         foreach ($this->lines($statement) as $line) {
-            fputcsv($out, [
+            Csv::row($out, [
                 $line->getAttribute('kind'),
                 $line->getAttribute('reference'),
                 $line->getAttribute('occurred_at')?->toIso8601String(),
@@ -46,12 +47,12 @@ final class StatementDocuments
                 $line->getAttribute('adjustment_minor'),
                 $line->getAttribute('net_minor'),
                 $statement->getAttribute('currency'),
-            ], escape: '\\');
+            ]);
         }
 
-        fputcsv($out, [], escape: '\\');
-        fputcsv($out, ['total', '', '', $statement->getAttribute('gross_minor'), $statement->getAttribute('commission_minor'),
-            $statement->getAttribute('adjustments_minor'), $statement->getAttribute('net_minor'), $statement->getAttribute('currency')], escape: '\\');
+        Csv::row($out, []);
+        Csv::row($out, ['total', '', '', $statement->getAttribute('gross_minor'), $statement->getAttribute('commission_minor'),
+            $statement->getAttribute('adjustments_minor'), $statement->getAttribute('net_minor'), $statement->getAttribute('currency')]);
 
         rewind($out);
         $csv = (string) stream_get_contents($out);

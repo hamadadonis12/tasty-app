@@ -183,11 +183,13 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
     Route::post('auth/logout', [LoginController::class, 'destroy'])->name('auth.logout');
     Route::get('auth/me', [LoginController::class, 'me'])->name('auth.me');
 
-    Route::post('auth/two-factor', [TwoFactorController::class, 'store'])->name('auth.two-factor.store');
+    // Each checks the account's password, so each has a tight limit (review L2).
+    Route::post('auth/two-factor', [TwoFactorController::class, 'store'])
+        ->middleware('throttle:password-check')->name('auth.two-factor.store');
     Route::post('auth/two-factor/confirm', [TwoFactorController::class, 'confirm'])
         ->middleware('throttle:account-actions')->name('auth.two-factor.confirm');
     Route::delete('auth/two-factor', [TwoFactorController::class, 'destroy'])
-        ->middleware('throttle:account-actions')->name('auth.two-factor.destroy');
+        ->middleware(['throttle:account-actions', 'throttle:password-check'])->name('auth.two-factor.destroy');
 
     /*
      * The realtime polling fallback.
@@ -292,7 +294,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
      */
     Route::prefix('customer')->name('customer.')->group(function (): void {
         Route::get('me', [CustomerAuthController::class, 'me'])->name('me');
-        Route::patch('me', [CustomerAuthController::class, 'update'])->name('me.update');
+        Route::patch('me', [CustomerAuthController::class, 'update'])
+            ->middleware('throttle:account-actions')->name('me.update');
         Route::post('logout', [CustomerAuthController::class, 'logout'])->name('logout');
         // Stay signed in: a new token before the thirty days run out.
         Route::post('auth/refresh', [CustomerAuthController::class, 'refresh'])

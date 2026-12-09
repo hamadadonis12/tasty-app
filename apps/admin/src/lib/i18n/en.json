@@ -920,5 +920,8 @@
   "pricing.currencyHelp": "Orders in another currency are converted at the exchange rate set on the Cities page, or refused when there is none.",
   "env.notLive": "test server. Orders, people and money here are not real.",
   "security.graceReminder": "Turn on two-factor sign-in before {date}. After that, the console opens only to set it up.",
-  "security.turnOnNow": "Turn it on now"
+  "security.turnOnNow": "Turn it on now",
+  "ops.internalNote": "Internal",
+  "ops.noteVisibleToRestaurant": "The restaurant may read this note",
+  "drivers.contact_email_unverified": "unverified"
 }

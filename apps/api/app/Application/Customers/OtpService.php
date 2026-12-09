@@ -12,6 +12,10 @@ use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Jobs\SendOtpSms;
 use App\Models\OtpCode;
+use App\Support\Security\KnownAddresses;
+use App\Support\Security\ProgressiveDelay;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
@@ -38,13 +42,14 @@ final class OtpService
     /**
      * Issue a code and send it.
      *
-     * @return array{sent: bool, simulated: bool, expires_at: string, resend_after: string, code: ?string}
+     * @return array{sent: ?bool, queued: bool, simulated: bool, provider: string, expires_at: string, resend_after: string, code: ?string}
      */
     public function issue(
         PhoneNumber $phone,
         OtpPurpose $purpose,
         ?int $pendingRegistrationId = null,
         ?string $ip = null,
+        bool $send = true,
     ): array {
         // Codes cost money to send. Only countries TastyLife operates in are
         // served, so a script cannot run up an SMS bill to premium foreign
@@ -57,31 +62,38 @@ final class OtpService
             ]);
         }
 
+        $ip = $this->requester($ip);
+
+        /*
+         * Too many wrong codes lock the number for the address that guessed
+         * them, not for everyone (review L3). A lock on the number itself let
+         * any stranger keep its owner from signing in: ask for a code, send
+         * five wrong ones, repeat. The guessed code is dead either way, so
+         * guessing stays bounded by how many codes a number can be sent.
+         */
+        if (($until = $this->lockedUntil($phone, $purpose, $ip)) !== null) {
+            throw DomainException::of(ErrorCode::RateLimited, [
+                'retry_after_seconds' => max(1, $until - now()->getTimestamp()),
+            ], __('Too many incorrect codes. Please wait before asking for a new one.'));
+        }
+
+        /*
+         * The number's ceiling across every address, the bill's guard when
+         * addresses change. It used to stop at 30 a day, and anyone could use
+         * those up so the owner got no code until tomorrow (review L3). Past
+         * the allowance it now slows down - two minutes, then four, up to
+         * fifteen between codes - instead of stopping. An address that has
+         * signed in with this number before is not held back by it.
+         */
+        $ceiling = $this->ceilingFor($phone, $purpose);
+
+        if (! KnownAddresses::knows('otp:'.$phone->e164, $ip) && ($wait = $ceiling->retryAfter()) > 0) {
+            throw DomainException::of(ErrorCode::RateLimited, [
+                'retry_after_seconds' => $wait,
+            ], __('Please wait a moment before asking for another code.'));
+        }
+
         [$record, $code] = DB::transaction(function () use ($phone, $purpose, $pendingRegistrationId, $ip): array {
-            /*
-             * A locked code keeps the number locked.
-             *
-             * The cooldown below only looked at live codes, and a locked code
-             * is not live - so five wrong guesses locked the code and the very
-             * next request issued a fresh one, with five fresh guesses. The
-             * lockout limited nothing. Now a lock holds the number for a fixed
-             * period, whatever is asked for during it.
-             */
-            $locked = OtpCode::where('phone', $phone->e164)
-                ->where('purpose', $purpose)
-                ->whereNotNull('locked_at')
-                ->where('locked_at', '>', now()->subMinutes((int) config('otp.lockout_minutes')))
-                ->latest('locked_at')
-                ->first();
-
-            if ($locked !== null) {
-                $until = $locked->locked_at->copy()->addMinutes((int) config('otp.lockout_minutes'));
-
-                throw DomainException::of(ErrorCode::RateLimited, [
-                    'retry_after_seconds' => max(1, (int) ceil(now()->diffInSeconds($until, true))),
-                ], __('Too many incorrect codes. Please wait before asking for a new one.'));
-            }
-
             $existing = $this->liveCodeFor($phone, $purpose);
 
             /*
@@ -119,6 +131,26 @@ final class OtpService
             return [$record, $code];
         });
 
+        $ceiling->record();
+
+        /*
+         * A stand-in code nobody receives (review L7). Driver password reset
+         * issues one for a number that is not a driver's, so that "wrong
+         * code" answers - attempts left, lock-out - are the same for every
+         * number and cannot be used to find out who drives for TastyLife.
+         * Its code is random and never sent, so it can never be entered.
+         */
+        if (! $send) {
+            return [
+                'sent' => null,
+                'queued' => $this->sms->isConfigured(),
+                'simulated' => false,
+                'provider' => $this->sms->name(),
+                ...$this->timing($record),
+                'code' => null,
+            ];
+        }
+
         /*
          * Sent after the commit, not inside it.
          *
@@ -151,9 +183,7 @@ final class OtpService
                 'queued' => true,
                 'simulated' => false,
                 'provider' => $this->sms->name(),
-                'expires_at' => $record->expires_at->toIso8601String(),
-                'resend_after' => $record->created_at
-                    ->addSeconds((int) config('otp.resend_cooldown_seconds'))->toIso8601String(),
+                ...$this->timing($record),
                 'code' => $this->exposeCode() ? $code : null,
             ];
         }
@@ -175,9 +205,7 @@ final class OtpService
             'queued' => false,
             'simulated' => $result['simulated'],
             'provider' => $result['provider'],
-            'expires_at' => $record->expires_at->toIso8601String(),
-            'resend_after' => $record->created_at
-                ->addSeconds((int) config('otp.resend_cooldown_seconds'))->toIso8601String(),
+            ...$this->timing($record),
             // Only where explicitly allowed, and never in production - see
             // exposeCode().
             'code' => $this->exposeCode() ? $code : null,
@@ -190,8 +218,18 @@ final class OtpService
      * @return OtpCode the consumed record, so a caller can read its
      *                 pending_registration_id
      */
-    public function verify(PhoneNumber $phone, OtpPurpose $purpose, string $submitted): OtpCode
+    public function verify(PhoneNumber $phone, OtpPurpose $purpose, string $submitted, ?string $ip = null): OtpCode
     {
+        $ip = $this->requester($ip);
+
+        // An address that guessed wrong too often waits out its lock before
+        // it may guess at the next code too (review L3).
+        if (($until = $this->lockedUntil($phone, $purpose, $ip)) !== null) {
+            throw DomainException::of(ErrorCode::RateLimited, [
+                'retry_after_seconds' => max(1, $until - now()->getTimestamp()),
+            ], __('Too many incorrect codes. Ask for a new one in a few minutes.'));
+        }
+
         $outcome = DB::transaction(function () use ($phone, $purpose, $submitted): array {
             $record = OtpCode::where('phone', $phone->e164)
                 ->where('purpose', $purpose)
@@ -228,6 +266,7 @@ final class OtpService
 
                 return [
                     'ok' => false,
+                    'new_lock' => $locked,
                     'code' => $locked ? ErrorCode::RateLimited : ErrorCode::ValidationFailed,
                     'details' => ['attempts_remaining' => $record->attemptsRemaining()],
                     'locked' => $locked,
@@ -243,11 +282,21 @@ final class OtpService
         });
 
         if ($outcome['ok'] === true) {
+            KnownAddresses::remember('otp:'.$phone->e164, $ip);
+
             return $outcome['record'];
         }
 
         // Audited outside the transaction so the record survives the refusal.
         if ($outcome['locked'] ?? false) {
+            $minutes = (int) config('otp.lockout_minutes');
+
+            // Only the address whose guess locked the code is held back; one
+            // that merely tried a code someone else had already burned is not.
+            if ($outcome['new_lock'] ?? false) {
+                Cache::put($this->lockKey($phone, $purpose, $ip), now()->addMinutes($minutes)->getTimestamp(), now()->addMinutes($minutes));
+            }
+
             $this->audit->record(
                 action: 'customer.otp.locked',
                 reason: 'otp_locked_too_many_attempts',
@@ -262,6 +311,50 @@ final class OtpService
         }
 
         throw DomainException::of($outcome['code'], $outcome['details'], __('That code is not correct.'));
+    }
+
+    /** @return array{expires_at: string, resend_after: string} */
+    private function timing(OtpCode $record): array
+    {
+        return [
+            'expires_at' => Carbon::parse($record->getAttribute('expires_at'))->toIso8601String(),
+            'resend_after' => Carbon::parse($record->getAttribute('created_at'))
+                ->addSeconds((int) config('otp.resend_cooldown_seconds'))->toIso8601String(),
+        ];
+    }
+
+    /**
+     * The address a request came from. Callers that have the request pass
+     * it; the rest are inside one, so the current request answers.
+     */
+    private function requester(?string $ip): string
+    {
+        return $ip ?? (string) request()->ip();
+    }
+
+    /** When this address's lock on this number ends, or null when it has none. */
+    private function lockedUntil(PhoneNumber $phone, OtpPurpose $purpose, string $ip): ?int
+    {
+        $until = Cache::get($this->lockKey($phone, $purpose, $ip));
+
+        // Redis hands numbers back as text.
+        return is_numeric($until) && (int) $until > now()->getTimestamp() ? (int) $until : null;
+    }
+
+    private function lockKey(PhoneNumber $phone, OtpPurpose $purpose, string $ip): string
+    {
+        return 'otp-lock:'.hash('sha256', $phone->e164.'|'.$purpose->value.'|'.$ip);
+    }
+
+    private function ceilingFor(PhoneNumber $phone, OtpPurpose $purpose): ProgressiveDelay
+    {
+        return new ProgressiveDelay(
+            'otp-sent:'.$phone->e164.'|'.$purpose->value,
+            free: (int) config('otp.daily_per_phone_all_addresses'),
+            windowSeconds: 86400,
+            baseSeconds: (int) config('otp.over_allowance_base_seconds'),
+            maxSeconds: (int) config('otp.over_allowance_max_seconds'),
+        );
     }
 
     private function liveCodeFor(PhoneNumber $phone, OtpPurpose $purpose): ?OtpCode

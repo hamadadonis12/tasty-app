@@ -359,24 +359,6 @@ final class CustomerAuthTest extends TestCase
     }
 
     #[Test]
-    public function a_duplicate_email_is_refused_only_after_the_code(): void
-    {
-        $begin = $this->auth->beginSignup($this->signupPayload());
-        $this->auth->verifySignup('+243850000001', $begin['code'], 'customer-app', $begin['registration_id']);
-
-        // No answer about the email to whoever asks (audit G-143)...
-        $other = $this->auth->beginSignup($this->signupPayload(['phone' => '+243850000099']));
-
-        // ...only to the person holding the phone.
-        try {
-            $this->auth->verifySignup('+243850000099', $other['code'], 'customer-app', $other['registration_id']);
-            $this->fail('A duplicate email should be refused.');
-        } catch (DomainException $e) {
-            $this->assertArrayHasKey('email', $e->details);
-        }
-    }
-
-    #[Test]
     public function a_restarted_signup_cannot_take_over_the_real_persons_code(): void
     {
         // The real person starts signing up...
@@ -466,6 +448,32 @@ final class CustomerAuthTest extends TestCase
             ->assertJsonPath('data.customer.email', 'jerome.mbuyi@example.test');
 
         $this->assertSame('Jérôme Mbuyi', $result['customer']->user->fresh()->name);
+    }
+
+    #[Test]
+    public function changing_email_does_not_say_whether_another_customer_has_it(): void
+    {
+        // Review L8: "already taken" let any customer test addresses.
+        Customer::factory()->create(['phone' => '+243850000077', 'email' => 'someone@example.test']);
+        $begin = $this->auth->beginSignup($this->signupPayload());
+        $result = $this->auth->verifySignup('+243850000001', $begin['code'], 'customer-app', $begin['registration_id']);
+
+        $taken = $this->withToken($result['token'])->patchJson('/api/v1/customer/me', ['email' => 'Someone@Example.test'])->assertOk();
+        $free = $this->withToken($result['token'])->patchJson('/api/v1/customer/me', ['email' => 'nobody@example.test'])->assertOk();
+
+        $this->assertSame(array_keys($taken->json('data.customer')), array_keys($free->json('data.customer')));
+        $this->assertSame('someone@example.test', Customer::where('phone', '+243850000077')->value('email'));
+    }
+
+    #[Test]
+    public function signing_up_with_an_email_someone_else_gave_is_not_refused(): void
+    {
+        Customer::factory()->create(['phone' => '+243850000077', 'email' => 'shared@example.test']);
+
+        $begin = $this->auth->beginSignup($this->signupPayload(['email' => 'shared@example.test']));
+        $result = $this->auth->verifySignup('+243850000001', $begin['code'], 'customer-app', $begin['registration_id']);
+
+        $this->assertSame('shared@example.test', $result['customer']->fresh()->email);
     }
 
     #[Test]

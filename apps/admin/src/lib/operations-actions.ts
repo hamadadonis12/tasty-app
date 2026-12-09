@@ -213,7 +213,14 @@ export async function commentOnDispute(_s: OperationResult | null, form: FormDat
   const id = text(form, "dispute");
   if (!uuid(id)) return refuse("ops.failed");
 
-  return send(`/admin/disputes/${id}/comments`, "POST", { note: text(form, "note") }, "ops.saved", [`/disputes/${id}`]);
+  // Internal unless ticked: the restaurant never sees internal notes (review L5).
+  return send(
+    `/admin/disputes/${id}/comments`,
+    "POST",
+    { note: text(form, "note"), internal: form.get("visible_to_restaurant") !== "on" },
+    "ops.saved",
+    [`/disputes/${id}`],
+  );
 }
 
 // --- Growth -------------------------------------------------------------------

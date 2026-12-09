@@ -126,4 +126,48 @@ final class TokenRefreshTest extends TestCase
 
         $this->refresh($this->token)->assertUnauthorized();
     }
+
+    #[Test]
+    public function refreshing_a_swapped_token_after_its_successor_was_used_ends_the_devices_sign_ins(): void
+    {
+        // Review L9: the old token could be refreshed again and again, each
+        // time making another independent 30-day token.
+        $new = (string) $this->refresh($this->token)->assertOk()->json('data.token');
+        $this->me($new)->assertOk(); // the real phone carries on with it
+
+        // Someone holding the old token tries to swap it too.
+        $this->refresh($this->token)->assertUnauthorized();
+
+        $this->me($new)->assertUnauthorized();
+        $this->me($this->token)->assertUnauthorized();
+        $this->assertSame(0, $this->customer->user->tokens()->count());
+        $this->assertDatabaseHas('audit_logs', ['action' => 'customer.token_reuse_detected']);
+    }
+
+    #[Test]
+    public function a_lost_reply_can_be_retried_without_forking_the_sign_in(): void
+    {
+        // The reply carrying the first new token never arrived.
+        $lost = (string) $this->refresh($this->token)->assertOk()->json('data.token');
+        $retried = (string) $this->refresh($this->token)->assertOk()->json('data.token');
+
+        $this->me($retried)->assertOk();
+        $this->me($lost)->assertUnauthorized();
+    }
+
+    #[Test]
+    public function a_customer_holds_at_most_ten_sign_ins(): void
+    {
+        $auth = app(CustomerAuthService::class);
+
+        foreach (range(1, 12) as $n) {
+            $this->travel(2)->minutes();
+            $code = $auth->requestLoginCode('+243850000002')['code'];
+            $auth->verifyLoginCode('+243850000002', $code, "customer-app:install-{$n}0");
+        }
+
+        $this->assertSame(CustomerAuthService::LIVE_TOKENS_PER_CUSTOMER, $this->customer->user->tokens()->count());
+        // The oldest went first.
+        $this->assertSame(0, $this->customer->user->tokens()->where('name', 'customer-app:install-1')->count());
+    }
 }

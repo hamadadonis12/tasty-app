@@ -20,6 +20,7 @@ class DisputeEvent extends Model
     {
         return [
             'occurred_at' => 'datetime',
+            'internal' => 'boolean',
         ];
     }
 

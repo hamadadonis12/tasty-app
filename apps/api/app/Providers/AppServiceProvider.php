@@ -9,6 +9,7 @@ use App\Application\Customers\OtpService;
 use App\Application\Devices\PushResultHandler;
 use App\Application\Payments\PaymentOptions;
 use App\Application\Settlements\DriverAdjustmentLedger;
+use App\Domain\Accounts\LoginIdentifier;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Deliveries\DriverAdjustments;
 use App\Domain\Orders\PaymentMethodAvailability;
@@ -463,12 +464,20 @@ class AppServiceProvider extends ServiceProvider
          * own account by submitting bad passwords for their phone number.
          */
         RateLimiter::for('login', fn (Request $request) => [
-            Limit::perMinute(5)->by(self::text($request, 'identifier').'|'.$request->ip()),
+            // Keyed on the account as the controller finds it, not the text
+            // as typed (audit M1): "089 123 4567" and "+243891234567" are one
+            // account and now share one counter.
+            Limit::perMinute(5)->by('login:'.self::loginKey($request).'|'.$request->ip()),
             Limit::perMinute(20)->by($request->ip()),
-            // Per account across every address, so guessing spread over many
-            // addresses is still slowed down (audit G-144). Generous enough
-            // that a person mistyping is never affected.
-            Limit::perHour(50)->by('login-account:'.mb_strtolower(trim(self::text($request, 'identifier')))),
+            /*
+             * Per account and network (a /24, or a /48 for IPv6). It used to
+             * be per account alone, 50 an hour from anywhere (audit G-144),
+             * and anyone could spend that for the real person and lock them
+             * out (review L3). Guessing spread over many networks is slowed
+             * by LoginController's per-account progressive delay instead,
+             * which only ever makes a person wait, never locks them out.
+             */
+            Limit::perHour(30)->by('login-network:'.self::loginKey($request).'|'.self::network((string) $request->ip())),
         ]);
 
         /*
@@ -490,13 +499,12 @@ class AppServiceProvider extends ServiceProvider
              * Per number *and address*, and per kind of code (audit NF-001).
              * Keyed on the number alone, about ten requests from anyone used
              * up the real person's allowance for the day, across sign-in,
-             * sign-up and driver sign-up at once. A wider per-number ceiling
-             * still caps the bill from a script hopping addresses.
+             * sign-up and driver sign-up at once. The wider per-number ceiling
+             * that caps the bill from a script hopping addresses is in
+             * OtpService: it slows down rather than locks (review L3).
              */
             Limit::perDay((int) config('otp.daily_per_phone'))
                 ->by('phone-day:'.self::phoneKey($request).'|'.$request->ip().'|'.$request->path()),
-            Limit::perDay((int) config('otp.daily_per_phone_all_addresses'))
-                ->by('phone-day-all:'.self::phoneKey($request).'|'.$request->path()),
             Limit::perDay((int) config('otp.daily_per_ip'))->by('ip-day:'.$request->ip()),
         ]);
 
@@ -535,6 +543,18 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('password', fn (Request $request) => [
             Limit::perMinute(5)->by('email:'.mb_strtolower(self::text($request, 'email'))),
             Limit::perMinute(20)->by('ip:'.$request->ip()),
+        ]);
+
+        /*
+         * Checking the account's password from inside a session (turning
+         * two-factor on or off). Without its own limit, a stolen token could
+         * test about 170,000 passwords a day against its own account under
+         * the general limit (review L2). Five a minute and twenty an hour
+         * are plenty for someone mistyping.
+         */
+        RateLimiter::for('password-check', fn (Request $request) => [
+            Limit::perMinute(5)->by('password-check:'.($request->user()?->id ?: $request->ip())),
+            Limit::perHour(20)->by('password-check-hour:'.($request->user()?->id ?: $request->ip())),
         ]);
 
         // Uploads and irreversible account actions, per signed-in person.
@@ -628,6 +648,24 @@ class AppServiceProvider extends ServiceProvider
         } catch (\Throwable) {
             return 'raw:'.$raw;
         }
+    }
+
+    /** The /24 (IPv4) or /48 (IPv6) an address belongs to. */
+    private static function network(string $ip): string
+    {
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            return implode('.', array_slice(explode('.', $ip), 0, 3)).'.0/24';
+        }
+
+        $packed = @inet_pton($ip);
+
+        return $packed === false ? $ip : bin2hex(substr($packed, 0, 6)).'::/48';
+    }
+
+    /** The account a sign-in is about, written the way LoginController matches it. */
+    private static function loginKey(Request $request): string
+    {
+        return LoginIdentifier::normalise(self::text($request, 'identifier'));
     }
 
     /**

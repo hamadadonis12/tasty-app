@@ -53,8 +53,8 @@ class Customer extends Model
     }
 
     /**
-     * Stored lowercase, so one address is one account however it is typed.
-     * The database enforces uniqueness on lower(email) as well.
+     * Stored lowercase. Contact details only, never verified and not unique
+     * (review L8): customers sign in by phone.
      */
     protected function email(): Attribute
     {
