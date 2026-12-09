@@ -60,7 +60,12 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
                 <li key={account.id} className="py-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">{account.name}</span>
-                    <span className="text-sm text-black/65">{account.email ?? account.phone ?? "—"}</span>
+                    <span className="text-sm text-black/65">
+                      {account.email ??
+                        (account.contact_email
+                          ? `${account.contact_email} (${t("drivers.contact_email_unverified")})`
+                          : (account.phone ?? "—"))}
+                    </span>
                     {account.role && <Pill>{codeLabel(t, "role", account.role)}</Pill>}
                     {account.suspended && <Pill tone="bad">{t("accounts.suspended")}</Pill>}
                     {account.two_factor_enabled && <Pill tone="good">2FA</Pill>}

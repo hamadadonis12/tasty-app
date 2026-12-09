@@ -83,7 +83,7 @@ Stable strings, never renumbered. Frontends branch on `code`, never on
 
 | Method | Path | Notes |
 |---|---|---|
-| `POST` | `/auth/login` | email/phone + password → session or token |
+| `POST` | `/auth/login` | email/phone + password + device_name → bearer token (or a two-factor challenge) |
 | `POST` | `/auth/logout` | revokes token / destroys session |
 | `GET` | `/auth/me` | profile, roles, permissions, scopes |
 | `POST` | `/auth/otp/request` | rate-limited; demo provider records only |
