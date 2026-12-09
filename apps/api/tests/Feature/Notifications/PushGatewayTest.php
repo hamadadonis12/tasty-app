@@ -13,6 +13,7 @@ use App\Jobs\SendPushNotification;
 use App\Models\DeviceToken;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Log;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
 use Tests\TestCase;
@@ -209,5 +210,42 @@ final class PushGatewayTest extends TestCase
         $this->assertNull($phone->fresh()->getAttribute('push_service'));
         $this->assertNull($legacy->fresh());
         $this->assertSame('brand-new', $renewed->fresh()->getAttribute('token'));
+    }
+
+    #[Test]
+    public function review_f9_a_sender_whose_results_are_mostly_unregistered_stops_deleting_tokens(): void
+    {
+        config(['push.results.breaker_min_results' => 10, 'push.results.breaker_unregistered_share' => 0.5]);
+        Log::spy();
+        $user = User::factory()->create();
+        $handler = new PushResultHandler;
+
+        // A wrong Firebase project: every send comes back unregistered.
+        $phones = [];
+        for ($i = 0; $i < 30; $i++) {
+            $phones[] = $phone = $this->device($user, ['install_id' => "install-{$i}", 'token' => "tok-{$i}", 'push_service' => 'fcm']);
+            $handler->handle(['device_id' => $phone->id, 'token' => "tok-{$i}", 'service' => 'fcm', 'status' => 'unregistered']);
+        }
+
+        // Only the first few, before there was enough to judge, were forgotten.
+        $kept = collect($phones)->filter(fn (DeviceToken $p): bool => $p->fresh()->getAttribute('token') !== null)->count();
+        $this->assertSame(21, $kept);
+        Log::shouldHaveReceived('critical')->once();
+    }
+
+    #[Test]
+    public function review_f9_a_normal_share_of_dead_tokens_is_still_forgotten(): void
+    {
+        config(['push.results.breaker_min_results' => 10, 'push.results.breaker_unregistered_share' => 0.5]);
+        $user = User::factory()->create();
+        $handler = new PushResultHandler;
+
+        for ($i = 0; $i < 40; $i++) {
+            $handler->handle(['device_id' => 999999, 'token' => 'x', 'service' => 'fcm', 'status' => 'delivered']);
+        }
+        $dead = $this->device($user, ['install_id' => 'install-dead', 'token' => 'dead', 'push_service' => 'fcm']);
+        $handler->handle(['device_id' => $dead->id, 'token' => 'dead', 'service' => 'fcm', 'status' => 'unregistered']);
+
+        $this->assertNull($dead->fresh()->getAttribute('token'));
     }
 }

@@ -9,6 +9,7 @@ use App\Application\Deliveries\DeliveryStateMachine;
 use App\Application\Earnings\EarningsLedger;
 use App\Application\Risk\RiskRules;
 use App\Domain\Deliveries\DeliveryStage;
+use App\Domain\Deliveries\DriverCash;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Models\Delivery;
@@ -133,15 +134,24 @@ final class HandoverService
 
             /*
              * An unpaid order was paid in cash at the door (audit G-109):
-             * recorded against the driver who collected it, once.
+             * recorded against the driver who collected it, once. Decided
+             * from the way to pay and a succeeded payment, never a pending
+             * one, so a cash order is never closed with nothing recorded
+             * (review F2).
              */
             $order = Order::query()->whereKey($completed->order_id)->lockForUpdate()->first();
-            if ($order !== null && $order->getAttribute('cash_collected_at') === null && $order->paymentState() === 'cash_on_delivery') {
+            $cash = $order?->cashToCollect() ?? 0;
+            if ($order !== null && $order->getAttribute('cash_collected_at') === null && $cash > 0) {
                 $order->forceFill([
-                    'cash_collected_centimes' => $order->total_centimes,
+                    'cash_collected_centimes' => $cash,
                     'cash_collected_at' => now(),
                     'cash_collected_by_driver_id' => $driver->id,
+                    'cash_collected_by' => 'driver',
                 ])->save();
+
+                // The driver now holds it for TastyLife, until it is handed
+                // in or set against their statement (review F4).
+                app(DriverCash::class)->collected($driver->id, (int) $order->id, $cash, (string) ($order->getAttribute('currency') ?? 'CDF'));
             }
 
             return $completed->fresh();

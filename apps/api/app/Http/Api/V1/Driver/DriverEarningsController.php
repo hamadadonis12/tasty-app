@@ -6,6 +6,7 @@ namespace App\Http\Api\V1\Driver;
 
 use App\Application\Cities\CityDirectory;
 use App\Domain\Deliveries\DriverAdjustments;
+use App\Domain\Deliveries\DriverCash;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Delivery;
@@ -21,6 +22,7 @@ final class DriverEarningsController extends Controller
     public function __construct(
         private readonly CityDirectory $cities,
         private readonly DriverAdjustments $driverAdjustments,
+        private readonly DriverCash $driverCash,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -57,6 +59,11 @@ final class DriverEarningsController extends Controller
         $totals = $this->totals($entries, $adjustments, $this->cities->currency((int) $driver->getAttribute('city_id')));
         $main = $totals[0];
 
+        // Cash taken from customers that the driver still holds for
+        // TastyLife: handed in, or taken off the next statement (review F4).
+        // Not limited to the period: it is what they hold now.
+        $held = $this->driverCash->heldBy($driver->id);
+
         return ApiResponse::data([
             'period' => $validated['period'] ?? 'today',
             'since' => $since->toIso8601String(),
@@ -68,6 +75,13 @@ final class DriverEarningsController extends Controller
             'total_by_currency' => array_column($totals, 'total_centimes', 'currency'),
             'delivery_count' => $entries->count(),
             'totals' => $totals,
+            // In the headline currency, and every currency held.
+            'cash_held_centimes' => (int) ($held[$main['currency']] ?? 0),
+            'cash_held' => array_map(
+                fn (string $currency, int $minor): array => ['currency' => $currency, 'held_centimes' => $minor],
+                array_keys($held),
+                array_values($held),
+            ),
             'entries' => $entries->map(fn (DriverEarning $e): array => [
                 'id' => $e->public_id,
                 'delivery_id' => $e->delivery?->getAttribute('public_id'),

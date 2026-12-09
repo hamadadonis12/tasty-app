@@ -97,6 +97,14 @@ final class EnforcesIdempotency
             return $this->answerFor($winner, $hash, $request, $next);
         }
 
+        return $this->run($record, $request, $next);
+    }
+
+    /**
+     * Run the request for the key this request holds, and keep its answer.
+     */
+    private function run(IdempotencyKey $record, Request $request, Closure $next): Response
+    {
         $response = $next($request);
 
         // Only successful responses are replayable. Storing a failure would
@@ -113,6 +121,28 @@ final class EnforcesIdempotency
         }
 
         return $response;
+    }
+
+    /**
+     * Take over a key whose request died (a killed worker, a deploy).
+     *
+     * Claimed with one conditional update, so of several retries arriving
+     * together exactly one runs the write (review F5). The claim restarts the
+     * key's clock, so the others now see a request in progress and wait for
+     * its answer. Before, every retry ran the write itself and none stored
+     * its answer, so the key stayed stuck and each later retry ran it again.
+     *
+     * @phpstan-impure
+     */
+    private function claimAbandoned(IdempotencyKey $record): bool
+    {
+        $before = now()->subSeconds((int) config('idempotency.abandoned_after_seconds', 120));
+
+        return IdempotencyKey::query()
+            ->whereKey($record->getKey())
+            ->whereNull('completed_at')
+            ->where('created_at', '<', $before)
+            ->update(['created_at' => now()]) === 1;
     }
 
     /**
@@ -198,6 +228,11 @@ final class EnforcesIdempotency
          * the key and this one runs instead; if it is still busy after the
          * wait, the caller is told to try again rather than run it twice.
          */
+        // A request that died long ago is not worth waiting for.
+        if ($this->claimAbandoned($record)) {
+            return $this->run($record, $request, $next);
+        }
+
         $deadline = microtime(true) + (float) config('idempotency.wait_seconds', 8);
 
         while (microtime(true) < $deadline) {
@@ -221,12 +256,11 @@ final class EnforcesIdempotency
 
         /*
          * A record this old with no answer belongs to a request that died
-         * (a killed worker, a deploy). Nobody else is running it, so this one
-         * takes over rather than leaving the key stuck.
+         * (a killed worker, a deploy). This one takes over - if it is the
+         * one that claims it - rather than leaving the key stuck.
          */
-        $startedAt = $record->created_at;
-        if ($startedAt !== null && $startedAt->lt(now()->subSeconds((int) config('idempotency.abandoned_after_seconds', 120)))) {
-            return $next($request);
+        if ($this->claimAbandoned($record)) {
+            return $this->run($record, $request, $next);
         }
 
         return ApiResponse::error(ErrorCode::RequestInProgress)->header('Retry-After', '2');

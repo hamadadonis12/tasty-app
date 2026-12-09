@@ -79,6 +79,10 @@ class _EarningsScreenState extends State<EarningsScreen> {
                   key: const Key('earnings-total'),
                   child: _Totals(earnings: earnings),
                 ),
+                if (earnings.cashHeld.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  _CashHeld(cashHeld: earnings.cashHeld),
+                ],
                 const SizedBox(height: 24),
                 _SectionTitle(l.earningsInPeriod),
                 const SizedBox(height: 12),
@@ -227,6 +231,38 @@ class _Totals extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// Cash from customers the driver still holds for TastyLife (review F4).
+class _CashHeld extends StatelessWidget {
+  const _CashHeld({required this.cashHeld});
+
+  final Map<String, int> cashHeld;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final amounts = cashHeld.entries.map((e) => formatMoney(e.value, e.key)).join(' · ');
+
+    return Container(
+      key: const Key('earnings-cash-held'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: TastyColors.surfaceContainerLowest,
+        borderRadius: TastyRadii.cardRadius,
+        border: Border.all(color: TastyColors.brandLine),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l.earningsCashYouHold(amounts), style: const TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          Text(l.earningsCashYouHoldBody, style: const TextStyle(fontSize: 12, color: TastyColors.brandMute)),
+        ],
+      ),
     );
   }
 }

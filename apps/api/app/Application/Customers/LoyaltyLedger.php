@@ -163,11 +163,13 @@ final class LoyaltyLedger
      */
     public function reverse(Order $order, ?string $note = null): ?LoyaltyEntry
     {
+        // Net of anything already given back for this order (an item taken
+        // off, review F6), so a later cancellation never returns it twice.
         $spent = (int) LoyaltyEntry::where('order_id', $order->id)
-            ->where('reason', 'redeemed')
+            ->whereIn('reason', ['redeemed', 'reversed'])
             ->sum('points');
 
-        if ($spent === 0) {
+        if ($spent >= 0) {
             return null;
         }
 
@@ -176,6 +178,32 @@ final class LoyaltyLedger
             'reason' => 'reversed',
             // $spent is negative, so this returns them.
             'points' => abs($spent),
+            'order_id' => $order->id,
+            'note' => $note,
+            'occurred_at' => now(),
+        ]);
+    }
+
+    /**
+     * Give back part of the points spent on an order whose discount shrank
+     * (an item was taken off, review F6). Never more than is still spent on
+     * the order.
+     */
+    public function returnPart(Order $order, int $points, ?string $note = null): ?LoyaltyEntry
+    {
+        $stillSpent = -(int) LoyaltyEntry::where('order_id', $order->id)
+            ->whereIn('reason', ['redeemed', 'reversed'])
+            ->sum('points');
+        $points = min($points, $stillSpent);
+
+        if ($points <= 0) {
+            return null;
+        }
+
+        return LoyaltyEntry::create([
+            'customer_id' => $order->customer_id,
+            'reason' => 'reversed',
+            'points' => $points,
             'order_id' => $order->id,
             'note' => $note,
             'occurred_at' => now(),

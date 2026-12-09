@@ -31,6 +31,8 @@ use App\Models\OutboxMessage;
 use App\Models\RealtimeEvent;
 use App\Models\Restaurant;
 use App\Models\User;
+use Illuminate\Database\Connection;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -212,6 +214,7 @@ final class OutboxTest extends TestCase
             'customer_id' => Customer::factory()->create(['user_id' => $user->id])->id,
             'branch_id' => Branch::factory()->create()->id,
             'status' => OrderStatus::Placed,
+            'payment_method' => 'orange_money',
         ]);
         app(PaymentService::class)->start($order, $order->customer, PaymentMethod::OrangeMoney, '0890001234');
 
@@ -270,6 +273,133 @@ final class OutboxTest extends TestCase
             'available_at' => now(),
             'created_at' => now(),
         ]);
+    }
+
+    /**
+     * The tables locked or written, in order, while $work runs.
+     *
+     * @return list<string>
+     */
+    private function lockAndWriteSequence(\Closure $work): array
+    {
+        $seen = [];
+        DB::listen(function (QueryExecuted $q) use (&$seen): void {
+            $sql = strtolower($q->sql);
+            if (preg_match('/^select .* from "(deliveries|orders|payments)".* for update/s', $sql, $m)
+                || preg_match('/^insert into "(outbox_messages)"/', $sql, $m)) {
+                $seen[] = $m[1];
+            }
+        });
+
+        $work();
+
+        return $seen;
+    }
+
+    #[Test]
+    public function review_f8_a_delivery_stage_event_is_written_under_the_orders_lock(): void
+    {
+        $order = Order::factory()->ready()->create(['branch_id' => Branch::factory()->create()->id]);
+        $driver = Driver::factory()->readyInGombe()->create();
+        $delivery = app(DispatchService::class)->dispatch($order);
+        $delivery = app(OfferAcceptance::class)->accept($delivery->offers()->sole(), $driver);
+
+        // "On my way to the restaurant" does not move the order, and used to
+        // lock only the delivery while the kitchen could write the order's
+        // own events at the same moment.
+        $seen = $this->lockAndWriteSequence(fn () => app(DeliveryStateMachine::class)->advance($delivery, DeliveryStage::ToRestaurant, $driver));
+
+        $outbox = array_search('outbox_messages', $seen, true);
+        $this->assertNotFalse($outbox);
+        $this->assertContains('orders', array_slice($seen, 0, $outbox));
+    }
+
+    #[Test]
+    public function review_f8_a_payment_event_takes_the_order_before_the_payment(): void
+    {
+        $user = User::factory()->create();
+        $order = Order::factory()->create([
+            'customer_id' => Customer::factory()->create(['user_id' => $user->id])->id,
+            'branch_id' => Branch::factory()->create()->id,
+            'payment_method' => 'orange_money',
+        ]);
+
+        // Pending -> processing, after the provider answered, runs in a
+        // transaction of its own.
+        $seen = $this->lockAndWriteSequence(fn () => app(PaymentService::class)->start($order, $order->customer, PaymentMethod::OrangeMoney, '0890001234'));
+
+        $lastOutbox = (int) array_key_last(array_filter($seen, fn (string $t): bool => $t === 'outbox_messages'));
+        $paymentLock = (int) array_key_last(array_filter(array_slice($seen, 0, $lastOutbox, true), fn (string $t): bool => $t === 'payments'));
+
+        // In the move's own transaction the order is locked just before the
+        // payment, as everywhere else.
+        $this->assertSame('orders', $seen[$paymentLock - 1] ?? null, implode(' > ', $seen));
+    }
+
+    /** A second database session, standing in for a standby relay. */
+    private function standby(): Connection
+    {
+        config(['database.connections.outbox_standby' => config('database.connections.'.config('database.default'))]);
+
+        return DB::connection('outbox_standby');
+    }
+
+    private function releaseStandby(): void
+    {
+        $this->standby()->select('select pg_advisory_unlock_all()');
+        DB::purge('outbox_standby');
+    }
+
+    #[Test]
+    public function review_f7_a_relay_that_lost_its_lock_takes_it_back_or_stands_down(): void
+    {
+        try {
+            $this->assertTrue(OutboxRelay::claimLeadership());
+            $this->assertTrue(OutboxRelay::keepLeadership());
+
+            // The session lost the lock (a reconnect) and nobody else has it:
+            // taken back.
+            OutboxRelay::releaseLeadership();
+            $this->assertTrue(OutboxRelay::keepLeadership());
+
+            // Lost again, and the standby took it meanwhile: stand down.
+            OutboxRelay::releaseLeadership();
+            $this->assertTrue((bool) $this->standby()->selectOne('select pg_try_advisory_lock(?) as ok', [OutboxRelay::LOCK_KEY])->ok);
+            $this->assertFalse(OutboxRelay::keepLeadership());
+        } finally {
+            $this->releaseStandby();
+            OutboxRelay::releaseLeadership();
+        }
+    }
+
+    #[Test]
+    public function review_f7_the_relay_stops_publishing_once_another_relay_holds_the_lock(): void
+    {
+        $this->pending('order-a');
+        $this->pending('order-a');
+
+        // During the first round the connection is lost and the standby
+        // takes over.
+        $this->kafka->failWhen = function (): ?string {
+            if (count($this->kafka->published) === 0) {
+                OutboxRelay::releaseLeadership();
+                $this->standby()->select('select pg_try_advisory_lock(?)', [OutboxRelay::LOCK_KEY]);
+            }
+
+            return null;
+        };
+
+        try {
+            $this->artisan('outbox:relay', ['--max-time' => 20])
+                ->expectsOutputToContain('Another relay took over publishing')
+                ->assertSuccessful();
+        } finally {
+            $this->releaseStandby();
+            OutboxRelay::releaseLeadership();
+        }
+
+        // The second event is left for the relay that holds the lock.
+        $this->assertCount(1, $this->kafka->published);
     }
 
     #[Test]

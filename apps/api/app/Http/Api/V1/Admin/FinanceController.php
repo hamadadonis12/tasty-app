@@ -6,6 +6,7 @@ namespace App\Http\Api\V1\Admin;
 
 use App\Application\Audit\AuditLogger;
 use App\Application\Settlements\Commission;
+use App\Application\Settlements\DriverCashLedger;
 use App\Application\Settlements\Reconciliation;
 use App\Application\Settlements\SettlementGenerator;
 use App\Application\Settlements\StatementDocuments;
@@ -20,6 +21,7 @@ use App\Http\Controllers\Controller;
 use App\Models\City;
 use App\Models\CommissionRule;
 use App\Models\Driver;
+use App\Models\Payment;
 use App\Models\ReconciliationMismatch;
 use App\Models\ReconciliationReport;
 use App\Models\Restaurant;
@@ -216,6 +218,98 @@ final class FinanceController extends Controller
         app(AuditLogger::class)->record('settlement.adjustment_added', $adjustment, $request->user(), $validated['note'], null, $validated);
 
         return ApiResponse::data(['id' => $adjustment->getAttribute('public_id')], status: 201);
+    }
+
+    // --- Payments owed back (review F11) ---------------------------------------
+
+    /**
+     * Payments whose money has to go back, for operations: `late_success`
+     * (the provider confirmed after the order expired or was cancelled; a
+     * refund is asked of the provider automatically), `refund_due` (flagged
+     * and not refunded yet, whatever the cause) or `refund_failed` (the
+     * provider refused or could not be asked; settle by hand).
+     */
+    public function payments(Request $request): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminFinanceManage);
+        $validated = $request->validate([
+            'filter' => ['nullable', Rule::in(['late_success', 'refund_due', 'refund_failed'])],
+        ]);
+
+        $rows = Payment::query()
+            ->with('order:id,public_id,reference')
+            ->when(($validated['filter'] ?? 'refund_due') === 'late_success', fn ($q) => $q->whereNotNull('late_succeeded_at'))
+            ->when(($validated['filter'] ?? 'refund_due') === 'refund_due', fn ($q) => $q->whereNotNull('refund_required_at')->whereNull('refunded_at'))
+            ->when(($validated['filter'] ?? 'refund_due') === 'refund_failed', fn ($q) => $q->whereNotNull('refund_required_at')->whereNull('refunded_at')->whereNotNull('refund_failure_reason'))
+            ->orderByDesc('id')
+            ->paginate(50);
+
+        $rows->setCollection($rows->getCollection()->map(fn (Payment $p): array => [
+            'id' => (string) $p->getAttribute('public_id'),
+            'order_id' => $p->getRelationValue('order')?->getAttribute('public_id'),
+            'order_reference' => $p->getRelationValue('order')?->getAttribute('reference'),
+            'provider' => (string) $p->getAttribute('provider'),
+            'status' => $p->status->value,
+            'amount_minor' => (int) $p->getAttribute('amount_centimes'),
+            'currency' => (string) $p->getAttribute('currency'),
+            'late_succeeded_at' => $p->late_succeeded_at?->toIso8601String(),
+            'refund_required_at' => $p->refund_required_at?->toIso8601String(),
+            'refund_requested_at' => $p->refund_requested_at?->toIso8601String(),
+            'refund_failure_reason' => $p->getAttribute('refund_failure_reason'),
+            'refunded_at' => $p->refunded_at?->toIso8601String(),
+        ]));
+
+        return ApiResponse::paginated($rows);
+    }
+
+    // --- Drivers' cash (review F4) --------------------------------------------
+
+    /** What a driver holds in cash for TastyLife, and its history. */
+    public function driverCash(Request $request, string $driver, DriverCashLedger $ledger): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminFinanceManage);
+        $model = $this->driverByPublicId($driver);
+
+        return ApiResponse::data($this->cashSummary($model, $ledger));
+    }
+
+    /**
+     * An administrator received cash from a driver. On the record (audit
+     * log) and never more than the driver holds.
+     */
+    public function storeCashHandIn(Request $request, string $driver, DriverCashLedger $ledger): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminFinanceManage);
+        $validated = $request->validate([
+            'amount_minor' => ['required', 'integer', 'min:1', 'max:100000000'],
+            'currency' => ['required', Rule::in(Currency::codes())],
+            'note' => ['nullable', 'string', 'max:500'],
+        ]);
+        $model = $this->driverByPublicId($driver);
+
+        $ledger->handIn((int) $model->getKey(), (int) $validated['amount_minor'], (string) $validated['currency'], $request->user(), $validated['note'] ?? null);
+
+        return ApiResponse::data($this->cashSummary($model, $ledger), status: 201);
+    }
+
+    private function driverByPublicId(string $publicId): Driver
+    {
+        return Driver::where('public_id', $publicId)->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+    }
+
+    /** @return array{driver_id: string, held: list<array{currency: string, held_minor: int}>, entries: list<array<string, mixed>>} */
+    private function cashSummary(Driver $driver, DriverCashLedger $ledger): array
+    {
+        $held = [];
+        foreach ($ledger->heldBy((int) $driver->getKey()) as $currency => $minor) {
+            $held[] = ['currency' => (string) $currency, 'held_minor' => $minor];
+        }
+
+        return [
+            'driver_id' => (string) $driver->getAttribute('public_id'),
+            'held' => $held,
+            'entries' => $ledger->entriesFor((int) $driver->getKey()),
+        ];
     }
 
     // --- Reconciliation -------------------------------------------------------

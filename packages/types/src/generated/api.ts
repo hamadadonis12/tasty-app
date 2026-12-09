@@ -1922,6 +1922,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Payments whose money has to go back, for operations: `late_success`
+         *     (the provider confirmed after the order expired or was cancelled; a
+         *     refund is asked of the provider automatically), `refund_due` (flagged
+         *     and not refunded yet, whatever the cause) or `refund_failed` (the
+         *     provider refused or could not be asked; settle by hand)
+         */
+        get: operations["admin.payments.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/drivers/{driver}/cash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a driver holds in cash for TastyLife, and its history */
+        get: operations["admin.drivers.cash"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/drivers/{driver}/cash/hand-ins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * An administrator received cash from a driver. On the record (audit
+         *     log) and never more than the driver holds
+         */
+        post: operations["admin.drivers.cash.hand-ins"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/reconciliation": {
         parameters: {
             query?: never;
@@ -9096,7 +9156,8 @@ export interface operations {
                                     /**
                                      * @description What to collect at the door (audit G-109). Zero when the
                                      *     customer already paid by mobile money; the driver used to
-                                     *     be told nothing either way.
+                                     *     be told nothing either way. From the way to pay and a
+                                     *     payment that succeeded, never a pending one (review F2).
                                      */
                                     cash_to_collect_centimes: number;
                                     currency: unknown;
@@ -9268,7 +9329,8 @@ export interface operations {
                                 /**
                                  * @description What to collect at the door (audit G-109). Zero when the
                                  *     customer already paid by mobile money; the driver used to
-                                 *     be told nothing either way.
+                                 *     be told nothing either way. From the way to pay and a
+                                 *     payment that succeeded, never a pending one (review F2).
                                  */
                                 cash_to_collect_centimes: number;
                                 currency: unknown;
@@ -9431,7 +9493,8 @@ export interface operations {
                                     /**
                                      * @description What to collect at the door (audit G-109). Zero when the
                                      *     customer already paid by mobile money; the driver used to
-                                     *     be told nothing either way.
+                                     *     be told nothing either way. From the way to pay and a
+                                     *     payment that succeeded, never a pending one (review F2).
                                      */
                                     cash_to_collect_centimes: number;
                                     currency: unknown;
@@ -9840,6 +9903,9 @@ export interface operations {
                                 total_centimes: number;
                                 delivery_count: number;
                             }[];
+                            /** @description In the headline currency, and every currency held. */
+                            cash_held_centimes: number;
+                            cash_held: unknown[];
                             entries: {
                                 id: string;
                                 delivery_id: unknown;
@@ -10232,7 +10298,8 @@ export interface operations {
                                 /**
                                  * @description What to collect at the door (audit G-109). Zero when the
                                  *     customer already paid by mobile money; the driver used to
-                                 *     be told nothing either way.
+                                 *     be told nothing either way. From the way to pay and a
+                                 *     payment that succeeded, never a pending one (review F2).
                                  */
                                 cash_to_collect_centimes: number;
                                 currency: unknown;
@@ -11817,7 +11884,18 @@ export interface operations {
                             gross_minor: number;
                             commission_minor: number;
                             adjustments_minor: number;
+                            /**
+                             * @description Cash the party already holds (a restaurant's counter takings,
+                             *     a driver's cash from customers), taken off the net (review F1, F4).
+                             */
+                            cash_held_minor: number;
                             net_minor: number;
+                            /**
+                             * @description Which way the money goes: to the party, or owed by it to
+                             *     TastyLife when the net is negative.
+                             * @enum {string}
+                             */
+                            balance: "payable_to_party" | "owed_by_party" | "nothing_due";
                             status: unknown;
                             paid_at: string | null;
                             payment_reference: unknown;
@@ -11829,6 +11907,7 @@ export interface operations {
                                 gross_minor: number;
                                 commission_minor: number;
                                 adjustment_minor: number;
+                                cash_held_minor: number;
                                 net_minor: number;
                             }[];
                         };
@@ -12583,7 +12662,18 @@ export interface operations {
                             gross_minor: number;
                             commission_minor: number;
                             adjustments_minor: number;
+                            /**
+                             * @description Cash the party already holds (a restaurant's counter takings,
+                             *     a driver's cash from customers), taken off the net (review F1, F4).
+                             */
+                            cash_held_minor: number;
                             net_minor: number;
+                            /**
+                             * @description Which way the money goes: to the party, or owed by it to
+                             *     TastyLife when the net is negative.
+                             * @enum {string}
+                             */
+                            balance: "payable_to_party" | "owed_by_party" | "nothing_due";
                             status: unknown;
                             paid_at: string | null;
                             payment_reference: unknown;
@@ -12595,6 +12685,7 @@ export interface operations {
                                 gross_minor: number;
                                 commission_minor: number;
                                 adjustment_minor: number;
+                                cash_held_minor: number;
                                 net_minor: number;
                             }[];
                         };
@@ -12717,7 +12808,18 @@ export interface operations {
                             gross_minor: number;
                             commission_minor: number;
                             adjustments_minor: number;
+                            /**
+                             * @description Cash the party already holds (a restaurant's counter takings,
+                             *     a driver's cash from customers), taken off the net (review F1, F4).
+                             */
+                            cash_held_minor: number;
                             net_minor: number;
+                            /**
+                             * @description Which way the money goes: to the party, or owed by it to
+                             *     TastyLife when the net is negative.
+                             * @enum {string}
+                             */
+                            balance: "payable_to_party" | "owed_by_party" | "nothing_due";
                             status: unknown;
                             paid_at: string | null;
                             payment_reference: unknown;
@@ -12729,6 +12831,7 @@ export interface operations {
                                 gross_minor: number;
                                 commission_minor: number;
                                 adjustment_minor: number;
+                                cash_held_minor: number;
                                 net_minor: number;
                             }[];
                         };
@@ -12864,6 +12967,201 @@ export interface operations {
             };
             /** @description FORBIDDEN - this account may not do this. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.payments.index": {
+        parameters: {
+            query?: {
+                filter?: "late_success" | "refund_due" | "refund_failed" | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "admin.drivers.cash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                driver: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            driver_id: string;
+                            held: {
+                                currency: string;
+                                held_minor: string;
+                            }[];
+                            entries: {
+                                id: string;
+                                kind: string;
+                                amount_minor: number;
+                                currency: string;
+                                order_reference: string | null;
+                                statement_number: string | null;
+                                note: unknown;
+                                recorded_by: string | null;
+                                occurred_at: string | null;
+                            }[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "admin.drivers.cash.hand-ins": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                driver: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    amount_minor: number;
+                    /** @enum {string} */
+                    currency: "CDF" | "USD";
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: string | {
+                            driver_id: string;
+                            held: {
+                                currency: string;
+                                held_minor: string;
+                            }[];
+                            entries: {
+                                id: string;
+                                kind: string;
+                                amount_minor: number;
+                                currency: string;
+                                order_reference: string | null;
+                                statement_number: string | null;
+                                note: unknown;
+                                recorded_by: string | null;
+                                occurred_at: string | null;
+                            }[];
+                        };
+                        meta: unknown[];
+                    } | {
+                        data: {
+                            [key: string]: string;
+                        };
+                        meta: unknown[];
+                    };
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

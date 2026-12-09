@@ -9,6 +9,9 @@ use App\Application\Orders\OrderStateMachine;
 use App\Application\Payments\PaymentService;
 use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderStatus;
+use App\Domain\Shared\ErrorCode;
+use App\Domain\Shared\Exceptions\DomainException;
+use App\Models\Order;
 use Illuminate\Console\Command;
 use Throwable;
 
@@ -36,6 +39,17 @@ final class ExpireUnpaidOrders extends Command
     {
         $expired = 0;
 
+        /*
+         * Checked again on the locked order (review F3). A success callback
+         * landing between the select and the lock releases the order
+         * (paid_at); cancelling it then refunded money for food the customer
+         * had just paid for.
+         */
+        $stillUnpaid = fn (Order $current): bool => $current->status === OrderStatus::Placed
+            && $current->isAwaitingPayment()
+            && $current->getAttribute('payment_due_at')?->isPast() === true
+            && ! $payments->inFlightFor($current);
+
         foreach ($orders->overdue() as $order) {
             if ($payments->inFlightFor($order)) {
                 continue;
@@ -48,8 +62,14 @@ final class ExpireUnpaidOrders extends Command
                     null,
                     'payment_not_received',
                     CancellationReason::PaymentNotReceived,
+                    $stillUnpaid,
                 );
                 $expired++;
+            } catch (DomainException $e) {
+                // Paid (or moved on) since the select: nothing to cancel.
+                if ($e->errorCode !== ErrorCode::InvalidStageTransition) {
+                    report($e);
+                }
             } catch (Throwable $e) {
                 // One order that cannot be cancelled must not stop the rest.
                 report($e);

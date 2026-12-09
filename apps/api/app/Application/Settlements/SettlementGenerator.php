@@ -25,8 +25,10 @@ use Illuminate\Support\Facades\DB;
  *
  * For a period, every restaurant gets a statement per currency: the food
  * subtotal of its delivered orders (gross), TastyLife's commission, any
- * adjustments recorded since the last statement, and the net payable. Every
- * driver gets one for their earnings and adjustments. No money moves: an
+ * adjustments recorded since the last statement, cash it already took at
+ * the counter, and the net payable (negative: owed by the restaurant).
+ * Every driver gets one for their earnings and adjustments, less the cash
+ * they still hold from customers. No money moves: an
  * administrator pays outside the system and marks the statement paid.
  *
  * Safe to run again. An order or delivery can sit on one statement only (a
@@ -38,6 +40,7 @@ final class SettlementGenerator
     public function __construct(
         private readonly Commission $commission,
         private readonly AuditLogger $audit,
+        private readonly DriverCashLedger $cash,
     ) {}
 
     /**
@@ -103,11 +106,15 @@ final class SettlementGenerator
         foreach ($groups as $key => $group) {
             [$restaurantId, $currency] = explode('|', (string) $key);
             $made += $this->write('restaurant', (int) $restaurantId, $city, $currency, $start, $end, function (SettlementStatement $statement) use ($group, $restaurantId): array {
-                $totals = ['gross' => 0, 'commission' => 0, 'lines' => 0];
+                $totals = ['gross' => 0, 'commission' => 0, 'lines' => 0, 'cash_held' => 0];
 
                 foreach ($group['orders'] ?? [] as $order) {
                     $gross = (int) $order->subtotal_centimes;
                     $commission = $this->commission->forOrder($order, (int) $restaurantId);
+                    // A cash pickup: the customer paid the restaurant at the
+                    // counter, so the restaurant already has the money and
+                    // owes TastyLife the commission (review F1).
+                    $held = $order->cashHeldByRestaurant();
 
                     SettlementLine::create([
                         'settlement_statement_id' => $statement->getKey(),
@@ -117,12 +124,14 @@ final class SettlementGenerator
                         'occurred_at' => $order->delivered_at,
                         'gross_minor' => $gross,
                         'commission_minor' => $commission,
-                        'net_minor' => $gross - $commission,
+                        'cash_held_minor' => $held,
+                        'net_minor' => $gross - $commission - $held,
                         'created_at' => now(),
                     ]);
 
                     $totals['gross'] += $gross;
                     $totals['commission'] += $commission;
+                    $totals['cash_held'] += $held;
                     $totals['lines']++;
                 }
 
@@ -162,8 +171,8 @@ final class SettlementGenerator
         $made = 0;
         foreach ($groups as $key => $group) {
             [$driverId, $currency] = explode('|', (string) $key);
-            $made += $this->write('driver', (int) $driverId, $city, $currency, $start, $end, function (SettlementStatement $statement) use ($group): array {
-                $totals = ['gross' => 0, 'commission' => 0, 'lines' => 0];
+            $made += $this->write('driver', (int) $driverId, $city, $currency, $start, $end, function (SettlementStatement $statement) use ($group, $driverId, $currency): array {
+                $totals = ['gross' => 0, 'commission' => 0, 'lines' => 0, 'cash_held' => 0];
 
                 foreach ($group['earnings'] ?? [] as $earning) {
                     $amount = (int) $earning->getAttribute('amount_centimes');
@@ -184,7 +193,29 @@ final class SettlementGenerator
                     $totals['lines']++;
                 }
 
-                return $totals + ['adjustments' => $this->applyAdjustments($statement, $group['adjustments'] ?? [])];
+                $adjustments = $this->applyAdjustments($statement, $group['adjustments'] ?? []);
+
+                /*
+                 * Cash the driver took at the door and still holds is taken
+                 * off what they are paid, up to the payout (review F4). What
+                 * is left over stays on their cash balance until handed in.
+                 */
+                $deducted = $this->cash->deductFrom((int) $driverId, $currency, $totals['gross'] + $adjustments, (int) $statement->getKey());
+                if ($deducted > 0) {
+                    SettlementLine::create([
+                        'settlement_statement_id' => $statement->getKey(),
+                        'kind' => 'cash',
+                        'reference' => 'cash_held',
+                        'occurred_at' => now(),
+                        'cash_held_minor' => $deducted,
+                        'net_minor' => -$deducted,
+                        'created_at' => now(),
+                    ]);
+                    $totals['cash_held'] = $deducted;
+                    $totals['lines']++;
+                }
+
+                return $totals + ['adjustments' => $adjustments];
             });
         }
 
@@ -192,7 +223,7 @@ final class SettlementGenerator
     }
 
     /**
-     * @param  callable(SettlementStatement): array{gross: int, commission: int, lines: int, adjustments: int}  $fill
+     * @param  callable(SettlementStatement): array{gross: int, commission: int, lines: int, adjustments: int, cash_held: int}  $fill
      */
     private function write(string $party, int $partyId, City $city, string $currency, CarbonImmutable $start, CarbonImmutable $end, callable $fill): int
     {
@@ -217,7 +248,10 @@ final class SettlementGenerator
                     'gross_minor' => $t['gross'],
                     'commission_minor' => $t['commission'],
                     'adjustments_minor' => $t['adjustments'],
-                    'net_minor' => $t['gross'] - $t['commission'] + $t['adjustments'],
+                    'cash_held_minor' => $t['cash_held'],
+                    // Negative when the party holds more than it is owed:
+                    // it then owes TastyLife the difference (review F1, F4).
+                    'net_minor' => $t['gross'] - $t['commission'] + $t['adjustments'] - $t['cash_held'],
                 ])->save();
 
                 return 1;

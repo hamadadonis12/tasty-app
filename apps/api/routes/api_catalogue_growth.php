@@ -108,6 +108,12 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->whereUuid('statement')->middleware('idempotency')->name('statements.paid');
         Route::get('adjustments', [AdminFinanceController::class, 'adjustments'])->name('adjustments.index');
         Route::post('adjustments', [AdminFinanceController::class, 'storeAdjustment'])->middleware('idempotency')->name('adjustments.store');
+        // Payments owed back: late successes, refunds due or refused (review F11).
+        Route::get('payments', [AdminFinanceController::class, 'payments'])->name('payments.index');
+        // The cash a driver holds for TastyLife, and hand-ins (review F4).
+        Route::get('drivers/{driver}/cash', [AdminFinanceController::class, 'driverCash'])->whereUuid('driver')->name('drivers.cash');
+        Route::post('drivers/{driver}/cash/hand-ins', [AdminFinanceController::class, 'storeCashHandIn'])
+            ->whereUuid('driver')->middleware('idempotency')->name('drivers.cash.hand-ins');
         Route::get('reconciliation', [AdminFinanceController::class, 'reconciliations'])->name('reconciliation.index');
         Route::post('reconciliation', [AdminFinanceController::class, 'runReconciliation'])->name('reconciliation.run');
         Route::get('reconciliation/{report}', [AdminFinanceController::class, 'reconciliation'])->whereUuid('report')->name('reconciliation.show');

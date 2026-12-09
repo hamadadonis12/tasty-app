@@ -17,6 +17,7 @@ use Illuminate\Support\Str;
  * @property Carbon|null $refund_required_at
  * @property Carbon|null $refund_requested_at
  * @property Carbon|null $refunded_at
+ * @property Carbon|null $late_succeeded_at
  */
 final class Payment extends Model
 {
@@ -36,7 +37,19 @@ final class Payment extends Model
             'refund_required_at' => 'datetime',
             'refund_requested_at' => 'datetime',
             'refunded_at' => 'datetime',
+            'late_succeeded_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Money the provider holds for us that can be given back through it: a
+     * payment that succeeded, or one that succeeded after we had given up on
+     * it (review F11).
+     */
+    public function isRefundable(): bool
+    {
+        return $this->status === PaymentStatus::Succeeded
+            || ($this->late_succeeded_at !== null && in_array($this->status, [PaymentStatus::Cancelled, PaymentStatus::Failed], true));
     }
 
     public function order(): BelongsTo

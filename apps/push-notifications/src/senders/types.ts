@@ -4,8 +4,9 @@ import type { Delivery } from '../contract.ts';
  * What one attempt at one phone came to.
  *
  * - delivered: the provider accepted it.
- * - unregistered: the token is dead (app removed, token replaced, wrong
- *   project). Never retried; the API forgets the token.
+ * - unregistered: the token is dead (app removed, token replaced). Never
+ *   retried; the API forgets the token. A token of another Firebase project
+ *   is "failed" instead: that is a misconfiguration (review F9).
  * - retry: a passing problem (provider busy, network, expired sign-in).
  * - failed: refused for good (malformed request). Not retried.
  */

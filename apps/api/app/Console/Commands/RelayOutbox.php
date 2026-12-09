@@ -61,6 +61,23 @@ final class RelayOutbox extends Command
 
         try {
             do {
+                // After a lost connection the lock may be gone, and another
+                // relay may hold it: then this one stops (review F7).
+                try {
+                    $leading = OutboxRelay::keepLeadership();
+                } catch (Throwable $e) {
+                    report($e);
+                    usleep(2_000_000);
+
+                    continue;
+                }
+
+                if (! $leading) {
+                    $this->warn('Another relay took over publishing; stopping.');
+
+                    return self::SUCCESS;
+                }
+
                 try {
                     $round = $relay->relayOnce();
                 } catch (Throwable $e) {

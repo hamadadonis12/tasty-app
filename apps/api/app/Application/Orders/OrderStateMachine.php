@@ -24,6 +24,7 @@ use App\Models\Driver;
 use App\Models\Order;
 use App\Models\OrderEvent;
 use App\Models\User;
+use Closure;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -39,14 +40,29 @@ final class OrderStateMachine
         private readonly DomainEvents $domainEvents,
     ) {}
 
+    /**
+     * Move an order to $to.
+     *
+     * $guard is the caller's own rule ("only while placed", "not once the
+     * driver has it", "still unpaid"), checked on the locked row (audit
+     * review F3). Callers used to check it on a copy read before the lock,
+     * so a restaurant accepting, a driver picking up or a payment landing in
+     * between was missed: a customer cancelled an accepted order, a job
+     * cancelled a paid one. The guard receives the locked order and returns
+     * false (or throws its own DomainException) to refuse; nothing is
+     * written then.
+     *
+     * @param  (Closure(Order): bool)|null  $guard
+     */
     public function transition(
         Order $order,
         OrderStatus $to,
         ?User $actor = null,
         ?string $reason = null,
         ?CancellationReason $code = null,
+        ?Closure $guard = null,
     ): Order {
-        return DB::transaction(function () use ($order, $to, $actor, $reason, $code): Order {
+        return DB::transaction(function () use ($order, $to, $actor, $reason, $code, $guard): Order {
             /*
              * One lock order everywhere (audit G-97, docs/architecture/
              * locking.md): delivery rows first, then the order, then offers
@@ -75,6 +91,16 @@ final class OrderStateMachine
                 return $order;
             }
 
+            // The caller's rule, on the row as it is now (review F3).
+            if ($guard !== null && $guard($order) === false) {
+                throw DomainException::of(ErrorCode::InvalidStageTransition, [
+                    'from' => $from->value,
+                    'to' => $to->value,
+                    'allowed' => [],
+                    'hint' => 'state_changed',
+                ], __('This order changed in the meantime. Refresh and try again.'));
+            }
+
             // An order waiting for its mobile-money payment can only be
             // cancelled: nobody starts cooking food that is not paid for
             // (tracker RM-21).
@@ -101,6 +127,24 @@ final class OrderStateMachine
 
             $order->status = $to;
             $this->stampTimestamp($order, $to, $reason, $code);
+
+            /*
+             * A cash pickup was paid at the counter: the restaurant holds the
+             * money (review F1). Recorded so its statement charges the
+             * commission instead of paying out money it already has, and so
+             * reconciliation sees the order as paid.
+             */
+            if ($to === OrderStatus::Delivered && $order->isPickup() && $order->getAttribute('cash_collected_at') === null) {
+                $cash = $order->cashToCollect();
+                if ($cash > 0) {
+                    $order->forceFill([
+                        'cash_collected_centimes' => $cash,
+                        'cash_collected_at' => now(),
+                        'cash_collected_by' => 'restaurant',
+                    ]);
+                }
+            }
+
             $order->save();
 
             OrderEvent::create([

@@ -55,7 +55,7 @@ final class DomainEvents
     {
         $branch = $this->branchOf($order);
 
-        $this->record('order.placed', 'order', (string) $order->public_id, (string) $order->public_id, [
+        $this->record('order.placed', 'order', (string) $order->public_id, (string) $order->public_id, lockOrderId: (int) $order->id, data: [
             'order_id' => (string) $order->public_id,
             'reference' => (string) $order->reference,
             'branch_id' => (string) $branch?->getAttribute('public_id'),
@@ -80,7 +80,7 @@ final class DomainEvents
 
     public function orderStatusChanged(Order $order, string $from, string $to, ?User $actor = null): void
     {
-        $this->record('order.status_changed', 'order', (string) $order->public_id, (string) $order->public_id, [
+        $this->record('order.status_changed', 'order', (string) $order->public_id, (string) $order->public_id, lockOrderId: (int) $order->id, data: [
             'order_id' => (string) $order->public_id,
             'reference' => (string) $order->reference,
             'branch_id' => (string) $this->branchOf($order)?->getAttribute('public_id'),
@@ -95,7 +95,7 @@ final class DomainEvents
     {
         $orderId = $this->orderPublicId($delivery);
 
-        $this->record('delivery.created', 'delivery', (string) $delivery->public_id, $orderId, [
+        $this->record('delivery.created', 'delivery', (string) $delivery->public_id, $orderId, lockOrderId: (int) $delivery->order_id, data: [
             'delivery_id' => (string) $delivery->public_id,
             'order_id' => $orderId,
             'stage' => $delivery->getAttribute('stage') instanceof \BackedEnum ? (string) $delivery->getAttribute('stage')->value : (string) $delivery->getAttribute('stage'),
@@ -109,7 +109,7 @@ final class DomainEvents
     {
         $orderId = $this->orderPublicId($delivery);
 
-        $this->record('delivery.assigned', 'delivery', (string) $delivery->public_id, $orderId, [
+        $this->record('delivery.assigned', 'delivery', (string) $delivery->public_id, $orderId, lockOrderId: (int) $delivery->order_id, data: [
             'delivery_id' => (string) $delivery->public_id,
             'order_id' => $orderId,
             'driver_id' => (string) Driver::query()->whereKey($delivery->driver_id)->value('public_id'),
@@ -123,7 +123,7 @@ final class DomainEvents
     {
         $orderId = $this->orderPublicId($delivery);
 
-        $this->record('delivery.stage_changed', 'delivery', (string) $delivery->public_id, $orderId, [
+        $this->record('delivery.stage_changed', 'delivery', (string) $delivery->public_id, $orderId, lockOrderId: (int) $delivery->order_id, data: [
             'delivery_id' => (string) $delivery->public_id,
             'order_id' => $orderId,
             'driver_id' => $delivery->driver_id === null ? null : (string) Driver::query()->whereKey($delivery->driver_id)->value('public_id'),
@@ -147,7 +147,7 @@ final class DomainEvents
     {
         $orderId = (string) Order::query()->whereKey($payment->getAttribute('order_id'))->value('public_id');
 
-        $this->record('payment.status_changed', 'payment', (string) $payment->getAttribute('public_id'), $orderId, [
+        $this->record('payment.status_changed', 'payment', (string) $payment->getAttribute('public_id'), $orderId, lockOrderId: (int) $payment->getAttribute('order_id'), data: [
             'payment_id' => (string) $payment->getAttribute('public_id'),
             'order_id' => $orderId,
             'from' => $from,
@@ -174,12 +174,27 @@ final class DomainEvents
      * (its deliveries and payments included) shares the order's id, so a
      * consumer reading any one topic sees an order's story in order.
      *
+     * The relay publishes a key's rows in id order, and an id is taken at
+     * insert, not at commit. Two transactions writing events for the same
+     * order under different locks (a delivery stage under the delivery's, a
+     * kitchen move under the order's, a payment under the payment's) could
+     * commit the other way round, and the later event was published first
+     * (review F8). So an event about an order takes the order's row lock
+     * before it is written: writers for one order queue, and ids follow
+     * commits. Every caller already holds the delivery or the order, or
+     * takes the order before the payment (docs/architecture/locking.md),
+     * so this adds no new lock order.
+     *
      * @param  array<string, mixed>  $data
      */
-    private function record(string $type, string $aggregateType, string $aggregateId, string $key, array $data): void
+    private function record(string $type, string $aggregateType, string $aggregateId, string $key, array $data, ?int $lockOrderId = null): void
     {
         if (! self::enabled()) {
             return;
+        }
+
+        if ($lockOrderId !== null) {
+            Order::query()->whereKey($lockOrderId)->lockForUpdate()->value('id');
         }
 
         $version = self::TYPES[$type][1];

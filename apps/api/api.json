@@ -12459,7 +12459,7 @@
                                                                                 },
                                                                                 "cash_to_collect_centimes": {
                                                                                     "type": "integer",
-                                                                                    "description": "What to collect at the door (audit G-109). Zero when the\ncustomer already paid by mobile money; the driver used to\nbe told nothing either way."
+                                                                                    "description": "What to collect at the door (audit G-109). Zero when the\ncustomer already paid by mobile money; the driver used to\nbe told nothing either way. From the way to pay and a\npayment that succeeded, never a pending one (review F2)."
                                                                                 },
                                                                                 "currency": {},
                                                                                 "items": {
@@ -13024,7 +13024,7 @@
                                                                         },
                                                                         "cash_to_collect_centimes": {
                                                                             "type": "integer",
-                                                                            "description": "What to collect at the door (audit G-109). Zero when the\ncustomer already paid by mobile money; the driver used to\nbe told nothing either way."
+                                                                            "description": "What to collect at the door (audit G-109). Zero when the\ncustomer already paid by mobile money; the driver used to\nbe told nothing either way. From the way to pay and a\npayment that succeeded, never a pending one (review F2)."
                                                                         },
                                                                         "currency": {},
                                                                         "items": {
@@ -13497,7 +13497,7 @@
                                                                                 },
                                                                                 "cash_to_collect_centimes": {
                                                                                     "type": "integer",
-                                                                                    "description": "What to collect at the door (audit G-109). Zero when the\ncustomer already paid by mobile money; the driver used to\nbe told nothing either way."
+                                                                                    "description": "What to collect at the door (audit G-109). Zero when the\ncustomer already paid by mobile money; the driver used to\nbe told nothing either way. From the way to pay and a\npayment that succeeded, never a pending one (review F2)."
                                                                                 },
                                                                                 "currency": {},
                                                                                 "items": {
@@ -14398,6 +14398,14 @@
                                                                         ]
                                                                     }
                                                                 },
+                                                                "cash_held_centimes": {
+                                                                    "type": "integer",
+                                                                    "description": "In the headline currency, and every currency held."
+                                                                },
+                                                                "cash_held": {
+                                                                    "type": "array",
+                                                                    "items": {}
+                                                                },
                                                                 "entries": {
                                                                     "type": "array",
                                                                     "items": {
@@ -14503,6 +14511,8 @@
                                                                 "total_by_currency",
                                                                 "delivery_count",
                                                                 "totals",
+                                                                "cash_held_centimes",
+                                                                "cash_held",
                                                                 "entries",
                                                                 "adjustments"
                                                             ]
@@ -15402,7 +15412,7 @@
                                                                         },
                                                                         "cash_to_collect_centimes": {
                                                                             "type": "integer",
-                                                                            "description": "What to collect at the door (audit G-109). Zero when the\ncustomer already paid by mobile money; the driver used to\nbe told nothing either way."
+                                                                            "description": "What to collect at the door (audit G-109). Zero when the\ncustomer already paid by mobile money; the driver used to\nbe told nothing either way. From the way to pay and a\npayment that succeeded, never a pending one (review F2)."
                                                                         },
                                                                         "currency": {},
                                                                         "items": {
@@ -18788,8 +18798,21 @@
                                                                 "adjustments_minor": {
                                                                     "type": "integer"
                                                                 },
+                                                                "cash_held_minor": {
+                                                                    "type": "integer",
+                                                                    "description": "Cash the party already holds (a restaurant's counter takings,\na driver's cash from customers), taken off the net (review F1, F4)."
+                                                                },
                                                                 "net_minor": {
                                                                     "type": "integer"
+                                                                },
+                                                                "balance": {
+                                                                    "type": "string",
+                                                                    "description": "Which way the money goes: to the party, or owed by it to\nTastyLife when the net is negative.",
+                                                                    "enum": [
+                                                                        "payable_to_party",
+                                                                        "owed_by_party",
+                                                                        "nothing_due"
+                                                                    ]
                                                                 },
                                                                 "status": {},
                                                                 "paid_at": {
@@ -18827,6 +18850,9 @@
                                                                             "adjustment_minor": {
                                                                                 "type": "integer"
                                                                             },
+                                                                            "cash_held_minor": {
+                                                                                "type": "integer"
+                                                                            },
                                                                             "net_minor": {
                                                                                 "type": "integer"
                                                                             }
@@ -18838,6 +18864,7 @@
                                                                             "gross_minor",
                                                                             "commission_minor",
                                                                             "adjustment_minor",
+                                                                            "cash_held_minor",
                                                                             "net_minor"
                                                                         ]
                                                                     }
@@ -18856,7 +18883,9 @@
                                                                 "gross_minor",
                                                                 "commission_minor",
                                                                 "adjustments_minor",
+                                                                "cash_held_minor",
                                                                 "net_minor",
+                                                                "balance",
                                                                 "status",
                                                                 "paid_at",
                                                                 "payment_reference",
@@ -20500,8 +20529,21 @@
                                                                 "adjustments_minor": {
                                                                     "type": "integer"
                                                                 },
+                                                                "cash_held_minor": {
+                                                                    "type": "integer",
+                                                                    "description": "Cash the party already holds (a restaurant's counter takings,\na driver's cash from customers), taken off the net (review F1, F4)."
+                                                                },
                                                                 "net_minor": {
                                                                     "type": "integer"
+                                                                },
+                                                                "balance": {
+                                                                    "type": "string",
+                                                                    "description": "Which way the money goes: to the party, or owed by it to\nTastyLife when the net is negative.",
+                                                                    "enum": [
+                                                                        "payable_to_party",
+                                                                        "owed_by_party",
+                                                                        "nothing_due"
+                                                                    ]
                                                                 },
                                                                 "status": {},
                                                                 "paid_at": {
@@ -20539,6 +20581,9 @@
                                                                             "adjustment_minor": {
                                                                                 "type": "integer"
                                                                             },
+                                                                            "cash_held_minor": {
+                                                                                "type": "integer"
+                                                                            },
                                                                             "net_minor": {
                                                                                 "type": "integer"
                                                                             }
@@ -20550,6 +20595,7 @@
                                                                             "gross_minor",
                                                                             "commission_minor",
                                                                             "adjustment_minor",
+                                                                            "cash_held_minor",
                                                                             "net_minor"
                                                                         ]
                                                                     }
@@ -20568,7 +20614,9 @@
                                                                 "gross_minor",
                                                                 "commission_minor",
                                                                 "adjustments_minor",
+                                                                "cash_held_minor",
                                                                 "net_minor",
+                                                                "balance",
                                                                 "status",
                                                                 "paid_at",
                                                                 "payment_reference",
@@ -20798,8 +20846,21 @@
                                                                 "adjustments_minor": {
                                                                     "type": "integer"
                                                                 },
+                                                                "cash_held_minor": {
+                                                                    "type": "integer",
+                                                                    "description": "Cash the party already holds (a restaurant's counter takings,\na driver's cash from customers), taken off the net (review F1, F4)."
+                                                                },
                                                                 "net_minor": {
                                                                     "type": "integer"
+                                                                },
+                                                                "balance": {
+                                                                    "type": "string",
+                                                                    "description": "Which way the money goes: to the party, or owed by it to\nTastyLife when the net is negative.",
+                                                                    "enum": [
+                                                                        "payable_to_party",
+                                                                        "owed_by_party",
+                                                                        "nothing_due"
+                                                                    ]
                                                                 },
                                                                 "status": {},
                                                                 "paid_at": {
@@ -20837,6 +20898,9 @@
                                                                             "adjustment_minor": {
                                                                                 "type": "integer"
                                                                             },
+                                                                            "cash_held_minor": {
+                                                                                "type": "integer"
+                                                                            },
                                                                             "net_minor": {
                                                                                 "type": "integer"
                                                                             }
@@ -20848,6 +20912,7 @@
                                                                             "gross_minor",
                                                                             "commission_minor",
                                                                             "adjustment_minor",
+                                                                            "cash_held_minor",
                                                                             "net_minor"
                                                                         ]
                                                                     }
@@ -20866,7 +20931,9 @@
                                                                 "gross_minor",
                                                                 "commission_minor",
                                                                 "adjustments_minor",
+                                                                "cash_held_minor",
                                                                 "net_minor",
+                                                                "balance",
                                                                 "status",
                                                                 "paid_at",
                                                                 "payment_reference",
@@ -21112,6 +21179,453 @@
                     },
                     "403": {
                         "description": "FORBIDDEN - this account may not do this."
+                    }
+                }
+            }
+        },
+        "/admin/payments": {
+            "get": {
+                "operationId": "admin.payments.index",
+                "summary": "Payments whose money has to go back, for operations: `late_success`\n(the provider confirmed after the order expired or was cancelled; a\nrefund is asked of the provider automatically), `refund_due` (flagged\nand not refunded yet, whatever the cause) or `refund_failed` (the\nprovider refused or could not be asked; settle by hand)",
+                "tags": [
+                    "Finance"
+                ],
+                "parameters": [
+                    {
+                        "name": "filter",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "late_success",
+                                "refund_due",
+                                "refund_failed",
+                                null
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "string"
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "array",
+                                            "items": {}
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    }
+                }
+            }
+        },
+        "/admin/drivers/{driver}/cash": {
+            "get": {
+                "operationId": "admin.drivers.cash",
+                "summary": "What a driver holds in cash for TastyLife, and its history",
+                "tags": [
+                    "Finance"
+                ],
+                "parameters": [
+                    {
+                        "name": "driver",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "driver_id": {
+                                                                    "type": "string"
+                                                                },
+                                                                "held": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "currency": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "held_minor": {
+                                                                                "type": "string"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "currency",
+                                                                            "held_minor"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "entries": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "id": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "kind": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "amount_minor": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "currency": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "order_reference": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "statement_number": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "note": {},
+                                                                            "recorded_by": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "occurred_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "id",
+                                                                            "kind",
+                                                                            "amount_minor",
+                                                                            "currency",
+                                                                            "order_reference",
+                                                                            "statement_number",
+                                                                            "note",
+                                                                            "recorded_by",
+                                                                            "occurred_at"
+                                                                        ]
+                                                                    }
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "driver_id",
+                                                                "held",
+                                                                "entries"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    }
+                }
+            }
+        },
+        "/admin/drivers/{driver}/cash/hand-ins": {
+            "post": {
+                "operationId": "admin.drivers.cash.hand-ins",
+                "summary": "An administrator received cash from a driver. On the record (audit\nlog) and never more than the driver holds",
+                "tags": [
+                    "Finance"
+                ],
+                "parameters": [
+                    {
+                        "name": "driver",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional. Makes this write safe to retry.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "amount_minor": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 100000000
+                                    },
+                                    "currency": {
+                                        "type": "string",
+                                        "enum": [
+                                            "CDF",
+                                            "USD"
+                                        ]
+                                    },
+                                    "note": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 500
+                                    }
+                                },
+                                "required": [
+                                    "amount_minor",
+                                    "currency"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "driver_id": {
+                                                                    "type": "string"
+                                                                },
+                                                                "held": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "currency": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "held_minor": {
+                                                                                "type": "string"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "currency",
+                                                                            "held_minor"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "entries": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "id": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "kind": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "amount_minor": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "currency": {
+                                                                                "type": "string"
+                                                                            },
+                                                                            "order_reference": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "statement_number": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "note": {},
+                                                                            "recorded_by": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "occurred_at": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "id",
+                                                                            "kind",
+                                                                            "amount_minor",
+                                                                            "currency",
+                                                                            "order_reference",
+                                                                            "statement_number",
+                                                                            "note",
+                                                                            "recorded_by",
+                                                                            "occurred_at"
+                                                                        ]
+                                                                    }
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "driver_id",
+                                                                "held",
+                                                                "entries"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "409": {
+                        "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }

@@ -22,6 +22,10 @@ export default async function StatementPage({ params }: { params: Promise<{ stat
     return <LoadFailure what={t("ops.statement")} detail={error instanceof ApiError ? error.message : t("src_page.unknown_error")} />;
   }
 
+  // A negative net: the party holds more cash than it is owed and owes
+  // TastyLife the difference (review F1, F4).
+  const owed = s.net_minor < 0;
+
   return (
     <>
       <h1 className="text-xl font-semibold">
@@ -35,7 +39,12 @@ export default async function StatementPage({ params }: { params: Promise<{ stat
         <Stat label={t("ops.gross")} value={money(s.gross_minor, s.currency)} />
         <Stat label={t("ops.commission")} value={money(-s.commission_minor, s.currency)} />
         <Stat label={t("ops.adjustments")} value={money(s.adjustments_minor, s.currency)} />
-        <Stat label={t("ops.net")} value={money(s.net_minor, s.currency)} />
+        {(s.cash_held_minor ?? 0) !== 0 && <Stat label={t("ops.cashHeld")} value={money(-(s.cash_held_minor ?? 0), s.currency)} />}
+        {owed ? (
+          <Stat label={t("ops.owedToTastyLife")} value={money(-s.net_minor, s.currency)} />
+        ) : (
+          <Stat label={t("ops.net")} value={money(s.net_minor, s.currency)} />
+        )}
       </StatRow>
 
       <Card
@@ -60,7 +69,12 @@ export default async function StatementPage({ params }: { params: Promise<{ stat
         >
           {(s.lines ?? []).map((l, i) => (
             <tr key={`${l.reference}-${i}`}>
-              <td className="py-2 pr-3">{l.kind === "adjustment" ? t("ops.adjustmentLine", { reason: l.reference }) : l.reference}</td>
+              <td className="py-2 pr-3">
+                {l.kind === "adjustment" ? t("ops.adjustmentLine", { reason: l.reference }) : l.kind === "cash" ? t("ops.cashLine") : l.reference}
+                {l.kind === "order" && (l.cash_held_minor ?? 0) > 0 && (
+                  <span className="text-xs text-black/60"> · {t("ops.cashHeld")} {money(l.cash_held_minor ?? 0, s.currency)}</span>
+                )}
+              </td>
               <td className="py-2 pr-3">{shortDateTime(l.occurred_at, locale)}</td>
               <td className="py-2 pr-3 tabular-nums">{money(l.gross_minor, s.currency)}</td>
               <td className="py-2 pr-3 tabular-nums">{money(-l.commission_minor, s.currency)}</td>
@@ -75,7 +89,7 @@ export default async function StatementPage({ params }: { params: Promise<{ stat
           <p className="text-sm">{t("ops.paidOn", { date: shortDateTime(s.paid_at, locale), reference: s.payment_reference ?? "—" })}</p>
         ) : (
           <>
-            <p className="mb-2 text-xs text-black/65">{t("ops.markPaidNote")}</p>
+            <p className="mb-2 text-xs text-black/65">{t(owed ? "ops.owedNote" : "ops.markPaidNote")}</p>
             <ActionForm action={markStatementPaid} submitLabel={t("ops.markPaid")}>
               <input type="hidden" name="statement" value={s.id} />
               <Field label={t("ops.paymentReference")} name="payment_reference" required />

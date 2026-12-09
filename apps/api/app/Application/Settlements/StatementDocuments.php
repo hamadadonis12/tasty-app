@@ -35,7 +35,7 @@ final class StatementDocuments
             $statement->getAttribute('status'),
         ]);
         Csv::row($out, []);
-        Csv::row($out, ['kind', 'reference', 'occurred_at', 'gross_minor', 'commission_minor', 'adjustment_minor', 'net_minor', 'currency']);
+        Csv::row($out, ['kind', 'reference', 'occurred_at', 'gross_minor', 'commission_minor', 'adjustment_minor', 'cash_held_minor', 'net_minor', 'currency']);
 
         foreach ($this->lines($statement) as $line) {
             Csv::row($out, [
@@ -45,6 +45,7 @@ final class StatementDocuments
                 $line->getAttribute('gross_minor'),
                 $line->getAttribute('commission_minor'),
                 $line->getAttribute('adjustment_minor'),
+                $line->getAttribute('cash_held_minor'),
                 $line->getAttribute('net_minor'),
                 $statement->getAttribute('currency'),
             ]);
@@ -52,7 +53,7 @@ final class StatementDocuments
 
         Csv::row($out, []);
         Csv::row($out, ['total', '', '', $statement->getAttribute('gross_minor'), $statement->getAttribute('commission_minor'),
-            $statement->getAttribute('adjustments_minor'), $statement->getAttribute('net_minor'), $statement->getAttribute('currency')]);
+            $statement->getAttribute('adjustments_minor'), $statement->getAttribute('cash_held_minor'), $statement->getAttribute('net_minor'), $statement->getAttribute('currency')]);
 
         rewind($out);
         $csv = (string) stream_get_contents($out);
@@ -81,7 +82,12 @@ final class StatementDocuments
             ->row([0 => __('Gross sales'), 300 => $money((int) $statement->getAttribute('gross_minor'))], 10)
             ->row([0 => __('Commission'), 300 => $money(-(int) $statement->getAttribute('commission_minor'))], 10)
             ->row([0 => __('Adjustments'), 300 => $money((int) $statement->getAttribute('adjustments_minor'))], 10)
-            ->row([0 => __('Net payable'), 300 => $money((int) $statement->getAttribute('net_minor'))], 11, true)
+            // Cash the party already took from customers (review F1, F4).
+            ->row([0 => __('Cash already held'), 300 => $money(-(int) $statement->getAttribute('cash_held_minor'))], 10)
+            // A negative net is owed to TastyLife, and says so.
+            ->row((int) $statement->getAttribute('net_minor') < 0
+                ? [0 => __('Owed to TastyLife'), 300 => $money(-(int) $statement->getAttribute('net_minor'))]
+                : [0 => __('Net payable'), 300 => $money((int) $statement->getAttribute('net_minor'))], 11, true)
             ->gap(14)
             ->row([0 => __('Reference'), 110 => __('Date'), 210 => __('Gross'), 300 => __('Commission'), 400 => __('Net')], 9, true);
 
@@ -89,7 +95,11 @@ final class StatementDocuments
             $pdf->row([
                 0 => (string) $line->getAttribute('reference'),
                 110 => (string) $line->getAttribute('occurred_at')?->setTimezone($tz)->format('Y-m-d'),
-                210 => $line->getAttribute('kind') === 'adjustment' ? __('Adjustment') : $money((int) $line->getAttribute('gross_minor')),
+                210 => match ($line->getAttribute('kind')) {
+                    'adjustment' => __('Adjustment'),
+                    'cash' => __('Cash already held'),
+                    default => $money((int) $line->getAttribute('gross_minor')),
+                },
                 300 => $money(-(int) $line->getAttribute('commission_minor')),
                 400 => $money((int) $line->getAttribute('net_minor')),
             ]);

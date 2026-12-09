@@ -472,5 +472,8 @@
   "money.reasonCode.customer_claim_unfair": "Customer claim is unfair",
   "money.reasonCode.missing_items": "Items missing",
   "money.reasonCode.other": "Something else",
-  "env.notLive": "test server. Orders, people and money here are not real."
+  "env.notLive": "test server. Orders, people and money here are not real.",
+  "money.owed": "{amount} owed to TastyLife",
+  "money.awaitingYourPayment": "Waiting for your payment",
+  "money.breakdownWithCash": "Sales {gross} − commission {commission} + adjustments {adjustments} − cash you took at the counter {cash} ="
 }

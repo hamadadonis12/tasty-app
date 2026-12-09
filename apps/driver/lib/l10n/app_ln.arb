@@ -206,5 +206,7 @@
   "earningsBaseFee": "Forfait {amount}",
   "earningsDistanceFee": "Distance {amount}",
   "earningsAdjustmentsTitle": "Ajustements",
-  "historyLoadFailed": "Vos livraisons passées n’ont pas pu être chargées."
+  "historyLoadFailed": "Vos livraisons passées n’ont pas pu être chargées.",
+  "earningsCashYouHold": "Espèces que vous détenez pour TastyLife : {amount}",
+  "earningsCashYouHoldBody": "Remettez-les au bureau, sinon elles seront déduites de votre prochain paiement."
 }

@@ -189,6 +189,20 @@ export async function addAdjustment(_s: OperationResult | null, form: FormData):
   }, "ops.saved", ["/finance"], true);
 }
 
+/** Cash a driver gave an administrator (review F4). Never more than they hold; the API refuses that. */
+export async function recordCashHandIn(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const driver = text(form, "driver");
+  const amount = minor(form, "amount");
+  if (!uuid(driver)) return refuse("ops.failed");
+  if (amount === null || amount <= 0) return refuse("ops.checkFields");
+
+  return send(`/admin/drivers/${driver}/cash/hand-ins`, "POST", {
+    amount_minor: amount,
+    currency: text(form, "currency"),
+    note: optional(form, "note"),
+  }, "ops.handInRecorded", [`/drivers/${driver}`], true);
+}
+
 export async function runReconciliation(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
   return send("/admin/reconciliation", "POST", { city_id: text(form, "city"), date: text(form, "date") }, "ops.generated", ["/finance"]);
 }

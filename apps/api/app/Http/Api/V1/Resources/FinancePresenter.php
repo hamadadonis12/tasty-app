@@ -39,7 +39,17 @@ final class FinancePresenter
             'gross_minor' => (int) $s->getAttribute('gross_minor'),
             'commission_minor' => (int) $s->getAttribute('commission_minor'),
             'adjustments_minor' => (int) $s->getAttribute('adjustments_minor'),
+            // Cash the party already holds (a restaurant's counter takings,
+            // a driver's cash from customers), taken off the net (review F1, F4).
+            'cash_held_minor' => (int) $s->getAttribute('cash_held_minor'),
             'net_minor' => (int) $s->getAttribute('net_minor'),
+            // Which way the money goes: to the party, or owed by it to
+            // TastyLife when the net is negative.
+            'balance' => match (true) {
+                (int) $s->getAttribute('net_minor') > 0 => 'payable_to_party',
+                (int) $s->getAttribute('net_minor') < 0 => 'owed_by_party',
+                default => 'nothing_due',
+            },
             'status' => $s->getAttribute('status'),
             'paid_at' => $s->getAttribute('paid_at')?->toIso8601String(),
             'payment_reference' => $s->getAttribute('payment_reference'),
@@ -55,6 +65,7 @@ final class FinancePresenter
                     'gross_minor' => (int) $l->getAttribute('gross_minor'),
                     'commission_minor' => (int) $l->getAttribute('commission_minor'),
                     'adjustment_minor' => (int) $l->getAttribute('adjustment_minor'),
+                    'cash_held_minor' => (int) $l->getAttribute('cash_held_minor'),
                     'net_minor' => (int) $l->getAttribute('net_minor'),
                 ])->values()->all();
         }

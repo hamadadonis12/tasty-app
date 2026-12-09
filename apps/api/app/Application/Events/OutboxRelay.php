@@ -170,6 +170,28 @@ final class OutboxRelay
         return (bool) DB::selectOne('select pg_try_advisory_lock(?) as ok', [self::LOCK_KEY])?->ok;
     }
 
+    /**
+     * Whether this database session still holds the relay lock, re-claimed
+     * if it can be (review F7).
+     *
+     * The lock belongs to a database session. If the connection drops,
+     * Laravel reconnects on a new session that does not hold it, and a
+     * standby relay may have taken it meanwhile: carrying on would publish
+     * from two relays at once, out of order and twice. So every round first
+     * checks the lock is still this session's; if it is not and cannot be
+     * taken back, the relay must stop.
+     */
+    public static function keepLeadership(): bool
+    {
+        $held = (bool) DB::selectOne(
+            "select exists (select 1 from pg_locks where locktype = 'advisory' and granted and pid = pg_backend_pid()
+                and classid = ?::oid and objid = ?::oid and objsubid = 1) as held",
+            [(string) (self::LOCK_KEY >> 32), (string) (self::LOCK_KEY & 0xFFFFFFFF)],
+        )?->held;
+
+        return $held || self::claimLeadership();
+    }
+
     public static function releaseLeadership(): void
     {
         DB::select('select pg_advisory_unlock(?)', [self::LOCK_KEY]);

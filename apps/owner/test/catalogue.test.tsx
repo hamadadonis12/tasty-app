@@ -164,6 +164,26 @@ describe("payments (G-110, G-123)", () => {
     assert.ok(view.get('a[href="/statements/s-1/pdf"]'));
   });
 
+  it("review F1: a week of cash pickups shows what the restaurant owes TastyLife", async () => {
+    answer({
+      [`/owner/restaurants/${RESTAURANT}/statements`]: [{
+        id: "s-2", number: "SR-20261124-CASH01", currency: "CDF", period_start: "2026-11-23T23:00:00+00:00",
+        period_end: "2026-11-30T23:00:00+00:00", line_count: 1, gross_minor: 1000000, commission_minor: 100000,
+        adjustments_minor: 0, cash_held_minor: 1000000, net_minor: -100000, balance: "owed_by_party",
+        status: "issued", paid_at: null, payment_reference: null,
+      }],
+      [`/owner/restaurants/${RESTAURANT}/commission`]: { current: null, history: [] },
+      [`/owner/restaurants/${RESTAURANT}/disputes`]: [],
+    });
+
+    view = await render(await MoneyPage());
+
+    assert.match(view.text(), /cash you took at the counter 10 000 FC/);
+    assert.match(view.text(), /1 000 FC owed to TastyLife/);
+    assert.match(view.text(), /Waiting for your payment/);
+    assert.doesNotMatch(view.text(), /-1 000 FC to pay/);
+  });
+
   it("opens a dispute on an order with a key, and passes on a refusal", async () => {
     const order = "55555555-5555-5555-5555-555555555555";
     await actions.openDispute(null, form({ order, reason_code: "commission_incorrect", description: "Wrong rate" }));

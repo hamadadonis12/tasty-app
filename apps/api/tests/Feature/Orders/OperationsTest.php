@@ -7,12 +7,14 @@ namespace Tests\Feature\Orders;
 use App\Application\Deliveries\DeliveryStateMachine;
 use App\Application\Dispatch\DispatchService;
 use App\Application\Dispatch\OfferAcceptance;
+use App\Application\Orders\OrderStateMachine;
 use App\Domain\Accounts\Role;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderStatus;
 use App\Http\Api\V1\Resources\CustomerOrderResource;
 use App\Jobs\DispatchReadyOrder;
+use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\BranchHour;
 use App\Models\Customer;
@@ -21,6 +23,7 @@ use App\Models\DeliveryEvent;
 use App\Models\DeliveryFailure;
 use App\Models\Driver;
 use App\Models\DriverEarning;
+use App\Models\LoyaltyEntry;
 use App\Models\Order;
 use App\Models\OrderAdjustment;
 use App\Models\OrderEvent;
@@ -203,6 +206,67 @@ final class OperationsTest extends TestCase
 
         $note = DB::table('user_notifications')->where('type', 'order.adjusted')->sole();
         $this->assertSame($order->customer?->user_id, $note->user_id);
+    }
+
+    /**
+     * Subtotal 25,500 FC, of which points paid 18,000 FC (18,000 points) and a
+     * code 2,000 FC.
+     */
+    private function orderPaidMostlyWithPoints(): Order
+    {
+        $order = $this->orderWithTwoLines();
+        $order->forceFill([
+            'discount_centimes' => 2000000, 'code_discount_centimes' => 200000, 'loyalty_points_redeemed' => 18000,
+            'total_centimes' => 2800000 - 2000000,
+        ])->save();
+        LoyaltyEntry::create(['customer_id' => $order->customer_id, 'reason' => 'redeemed', 'points' => -18000, 'order_id' => $order->id, 'occurred_at' => now()]);
+
+        return $order;
+    }
+
+    private function takeOffClassic(Order $order, int $quantity): void
+    {
+        $classic = OrderItem::query()->where('order_id', $order->id)->where('name', 'Lab Classic')->sole();
+        $this->as($this->owner)->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson("/api/v1/owner/orders/{$order->public_id}/adjustments", [
+                'order_item_id' => $classic->public_id, 'quantity' => $quantity, 'reason' => 'item_unavailable',
+            ])->assertCreated();
+    }
+
+    #[Test]
+    public function review_f6_points_the_smaller_order_no_longer_uses_are_given_back(): void
+    {
+        $order = $this->orderPaidMostlyWithPoints();
+
+        // Two Lab Classics (17,000 FC) off: the food left is 8,500 FC, so
+        // only 8,500 FC of the 20,000 FC discount still fits. The 11,500 FC
+        // that no longer fits comes off the points first: 11,500 points back.
+        $this->takeOffClassic($order, 2);
+
+        $order = $order->fresh();
+        $this->assertSame(850000, (int) $order->discount_centimes);
+        $this->assertSame(200000, (int) $order->getAttribute('code_discount_centimes'));
+        $this->assertSame(6500, (int) $order->getAttribute('loyalty_points_redeemed'));
+
+        $back = LoyaltyEntry::where('order_id', $order->id)->where('reason', 'reversed')->sole();
+        $this->assertSame(11500, (int) $back->points);
+        $this->assertSame(-6500, (int) LoyaltyEntry::where('order_id', $order->id)->sum('points'));
+
+        $audit = AuditLog::where('action', 'order.adjusted')->sole();
+        $this->assertSame(11500, $audit->after['loyalty_points_returned']);
+    }
+
+    #[Test]
+    public function review_f6_cancelling_afterwards_returns_only_the_points_still_spent(): void
+    {
+        $order = $this->orderPaidMostlyWithPoints();
+        $this->takeOffClassic($order, 2);
+
+        app(OrderStateMachine::class)->transition($order->fresh(), OrderStatus::Cancelled, null, 'test');
+
+        // 11,500 back on the take-off, 6,500 on the cancellation: 18,000, never more.
+        $this->assertSame(0, (int) LoyaltyEntry::where('order_id', $order->id)->sum('points'));
+        $this->assertSame([11500, 6500], LoyaltyEntry::where('order_id', $order->id)->where('reason', 'reversed')->orderBy('id')->pluck('points')->map(fn ($p) => (int) $p)->all());
     }
 
     #[Test]

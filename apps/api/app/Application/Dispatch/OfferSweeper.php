@@ -9,6 +9,8 @@ use App\Application\Realtime\EventBus;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderStatus;
+use App\Domain\Shared\ErrorCode;
+use App\Domain\Shared\Exceptions\DomainException;
 use App\Models\Delivery;
 use App\Models\DispatchOffer;
 use App\Models\Driver;
@@ -142,13 +144,32 @@ final class OfferSweeper
                     'delivery_id' => $delivery->id,
                 ]);
 
-                app(OrderStateMachine::class)->transition(
-                    $order,
-                    OrderStatus::Cancelled,
-                    // A code, worded when shown (audit NF-054).
-                    reason: 'no_driver_accepted',
-                    code: CancellationReason::NoDriver,
-                );
+                try {
+                    app(OrderStateMachine::class)->transition(
+                        $order,
+                        OrderStatus::Cancelled,
+                        // A code, worded when shown (audit NF-054).
+                        reason: 'no_driver_accepted',
+                        code: CancellationReason::NoDriver,
+                        /*
+                         * Checked again once the delivery and the order are
+                         * locked (review F3): a driver who accepted after the
+                         * select keeps the job. The transition locks the
+                         * delivery before calling this, so the read below
+                         * sees the accept that committed.
+                         */
+                        guard: fn (Order $current): bool => $current->status === OrderStatus::Ready
+                            && Delivery::query()->whereKey($delivery->id)
+                                ->whereNull('driver_id')
+                                ->where('stage', DeliveryStage::OfferPending->value)
+                                ->exists(),
+                    );
+                } catch (DomainException $e) {
+                    // A driver took it in the meantime: nothing to cancel.
+                    if ($e->errorCode !== ErrorCode::InvalidStageTransition) {
+                        throw $e;
+                    }
+                }
             }, $delivery);
         }
     }
