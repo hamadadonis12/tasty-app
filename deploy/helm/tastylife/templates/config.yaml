@@ -15,9 +15,9 @@ data:
   {{- end }}
   {{- /*
     No Caddy in front on Kubernetes: the API itself answers 404 to the admin
-    API and the metrics when a request names the public host. The portals and
-    Prometheus use the service name. Set config.PUBLIC_API_HOST to "" to
-    turn it off, or to another name to override.
+    API and the metrics unless a request names an internal host. The portals
+    and Prometheus use the service name or a pod address. Set
+    config.PUBLIC_API_HOST to "" to turn it off.
   */}}
   {{- if not (hasKey .Values.config "PUBLIC_API_HOST") }}
   PUBLIC_API_HOST: {{ .Values.hosts.api | quote }}

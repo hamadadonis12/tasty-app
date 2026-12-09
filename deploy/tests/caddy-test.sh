@@ -101,6 +101,20 @@ check "a portal page reaches the portal" 200 -H 'Host: restaurant.test' "http://
 echo "==> hidden and refused"
 check "admin API hidden" 404 "${apih[@]}" "$base/api/v1/admin/orders"
 check "metrics hidden" 404 "${apih[@]}" "$base/api/v1/system/metrics"
+# However the path or the request line is written (tracker NF-163).
+check "admin API hidden, doubled slash" 404 "${apih[@]}" --path-as-is "$base//api/v1/admin/orders"
+check "admin API hidden, capitals" 404 "${apih[@]}" "$base/API/V1/Admin/orders"
+check "admin API hidden, escaped" 404 "${apih[@]}" "$base/api/v1/%61dmin/orders"
+# An absolute-form request line names the API while the Host header names a
+# portal: Caddy routes by the request line, so it must be refused, not sent on.
+got="$(curl -s -o /dev/null -w '%{http_code}' -A 'tastylife-test/1.0' -H 'Host: restaurant.test' \
+    --request-target 'http://api.test/api/v1/admin/orders' "$base/")"
+if [ "$got" = 404 ] || [ "$got" = 400 ]; then
+    echo "  ok   admin API hidden, absolute request line ($got)"
+else
+    echo "  FAIL admin API hidden, absolute request line: got $got"
+    failures=$((failures + 1))
+fi
 check "scanner path" 404 "${apih[@]}" "$base/.env"
 check "wp-login" 404 "${apih[@]}" "$base/wp-login.php"
 check "attack tool user agent" 403 -A 'sqlmap/1.7' "${apih[@]}" "$base/api/v1/health"
