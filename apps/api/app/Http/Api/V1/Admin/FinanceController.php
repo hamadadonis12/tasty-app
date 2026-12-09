@@ -107,8 +107,25 @@ final class FinanceController extends Controller
             ->groupBy('currency')->orderBy('currency')->toBase()->get();
         $owed = $totals->filter(fn ($row): bool => (int) $row->payable > 0)
             ->map(fn ($row): array => ['currency' => $row->currency, 'net_minor' => (int) $row->payable])->values()->all();
-        $receivable = $totals->filter(fn ($row): bool => (int) $row->receivable > 0)
-            ->map(fn ($row): array => ['currency' => $row->currency, 'net_minor' => (int) $row->receivable])->values()->all();
+
+        // A negative statement is now carried forward, not left issued: the
+        // debt lives in an adjustment waiting for the party's next statement.
+        // Until one takes it, it is still owed, so it is counted here; once a
+        // statement takes it, that statement's net includes it instead.
+        $carried = SettlementAdjustment::query()
+            ->where('reason_code', SettlementGenerator::CARRIED_FORWARD)
+            ->whereNull('settlement_statement_id')
+            ->where('amount_minor', '<', 0)
+            ->when(isset($validated['party_type']), fn ($q) => $q->where('party_type', $validated['party_type']))
+            ->selectRaw('currency, sum(-amount_minor) as receivable')
+            ->groupBy('currency')->toBase()->get()
+            ->mapWithKeys(fn ($row): array => [(string) $row->currency => (int) $row->receivable]);
+        $receivableByCurrency = $totals->mapWithKeys(fn ($row): array => [(string) $row->currency => (int) $row->receivable]);
+        foreach ($carried as $currency => $amount) {
+            $receivableByCurrency[$currency] = ($receivableByCurrency[$currency] ?? 0) + $amount;
+        }
+        $receivable = $receivableByCurrency->filter(fn (int $amount): bool => $amount > 0)->sortKeys()
+            ->map(fn (int $amount, string $currency): array => ['currency' => $currency, 'net_minor' => $amount])->values()->all();
 
         $statements->setCollection($statements->getCollection()->map(fn (SettlementStatement $s): array => FinancePresenter::statement($s)));
 

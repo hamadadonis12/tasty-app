@@ -7,12 +7,14 @@ namespace Tests\Feature\Catalogue;
 use App\Application\Earnings\EarningsLedger;
 use App\Application\Money\ExchangeRates;
 use App\Application\Orders\OrderStateMachine;
+use App\Application\Orders\OrderTips;
 use App\Application\Settlements\Commission;
 use App\Application\Settlements\DriverCashLedger;
 use App\Application\Settlements\Reconciliation;
 use App\Application\Settlements\SettlementGenerator;
 use App\Domain\Deliveries\DriverCash;
 use App\Domain\Orders\OrderStatus;
+use App\Domain\Payments\PaymentStatus;
 use App\Domain\Shared\Currency;
 use App\Models\AuditLog;
 use App\Models\Branch;
@@ -22,6 +24,7 @@ use App\Models\Driver;
 use App\Models\DriverCashEntry;
 use App\Models\DriverEarning;
 use App\Models\Order;
+use App\Models\Payment;
 use App\Models\ReconciliationMismatch;
 use App\Models\SettlementAdjustment;
 use App\Models\SettlementLine;
@@ -165,13 +168,48 @@ final class CashHeldSettlementTest extends TestCase
         Carbon::setTestNow(Carbon::parse('2026-12-03 10:00:00', 'UTC'));
         $this->generate();
         // Put the owing statement back to issued, as one from before the
-        // carry-forward would be.
+        // carry-forward would be (with no carried debt waiting).
         SettlementStatement::where('net_minor', '<', 0)->update(['status' => 'issued']);
+        SettlementAdjustment::where('reason_code', 'carried_forward')->delete();
 
         $meta = $this->actingAs($this->admin)->getJson('/api/v1/admin/statements?party_type=restaurant')->assertOk()->json('meta');
 
         $this->assertSame([['currency' => 'CDF', 'net_minor' => 1000000]], $meta['owed_by_currency']);
         $this->assertSame([['currency' => 'CDF', 'net_minor' => 100000]], $meta['receivable_by_currency']);
+    }
+
+    #[Test]
+    public function a_carried_debt_is_counted_as_owed_and_a_party_with_nothing_new_gets_no_statement(): void
+    {
+        $this->cashPickupCollected();
+        $this->generate();
+        $owing = SettlementStatement::where('party_type', 'restaurant')->sole();
+        $this->assertSame('carried_forward', $owing->status);
+
+        // Carried, not issued: still owed, so still in the admin's total.
+        $meta = $this->actingAs($this->admin)->getJson('/api/v1/admin/statements?party_type=restaurant')->assertOk()->json('meta');
+        $this->assertSame([['currency' => 'CDF', 'net_minor' => 100000]], $meta['receivable_by_currency']);
+        $this->assertSame([], $meta['owed_by_currency']);
+
+        // Two quiet weeks: no new statement holding only the old debt.
+        foreach (['2026-12-10 10:00:00', '2026-12-17 10:00:00'] as $week) {
+            Carbon::setTestNow(Carbon::parse($week, 'UTC'));
+            $this->generate();
+        }
+        $this->assertSame(1, SettlementStatement::where('party_type', 'restaurant')->count());
+        $this->assertNull(SettlementAdjustment::where('reason_code', 'carried_forward')->sole()->settlement_statement_id);
+
+        // Their next order takes the debt; it is then in that statement's net,
+        // not counted twice.
+        Carbon::setTestNow(Carbon::parse('2026-12-20 12:00:00', 'UTC'));
+        $this->deliveredOrder();
+        Carbon::setTestNow(Carbon::parse('2026-12-24 10:00:00', 'UTC'));
+        $this->generate();
+        $next = SettlementStatement::where('party_type', 'restaurant')->whereKeyNot($owing->id)->sole();
+        $this->assertSame(1000000 - 100000 - 100000, $next->net_minor);
+        $meta = $this->actingAs($this->admin)->getJson('/api/v1/admin/statements?party_type=restaurant')->assertOk()->json('meta');
+        $this->assertSame([], $meta['receivable_by_currency']);
+        $this->assertSame([['currency' => 'CDF', 'net_minor' => 800000]], $meta['owed_by_currency']);
     }
 
     #[Test]
@@ -413,5 +451,40 @@ final class CashHeldSettlementTest extends TestCase
         $correction = SettlementAdjustment::where('reason_code', 'cash_pickup_correction')->sole();
         $this->assertSame(-500000, $correction->amount_minor);
         $this->assertSame($pickup->id, $correction->order_id);
+    }
+
+    #[Test]
+    public function the_catch_up_leaves_the_drivers_checkout_tip_with_them(): void
+    {
+        $driver = Driver::factory()->approved()->create(['city_id' => $this->kinshasa->id]);
+        // Total 12 000 FC plus a 1 000 FC tip chosen at checkout, both taken at the door.
+        $order = $this->deliveredOrder(['tip_centimes' => 100000, 'tip_source' => OrderTips::CHECKOUT], driver: $driver);
+        $order->forceFill(['cash_collected_centimes' => 1300000, 'cash_collected_at' => now()->subDay(), 'cash_collected_by_driver_id' => $driver->id, 'cash_collected_by' => 'driver'])->save();
+        // Points covered the whole total: only the tip was paid, and it is the driver's.
+        $tipOnly = $this->deliveredOrder(['total_centimes' => 0, 'tip_centimes' => 50000, 'tip_source' => OrderTips::CHECKOUT], driver: $driver);
+        $tipOnly->forceFill(['cash_collected_centimes' => 50000, 'cash_collected_at' => now()->subDay(), 'cash_collected_by_driver_id' => $driver->id, 'cash_collected_by' => 'driver'])->save();
+
+        $this->artisan('settlements:cash-catch-up', ['--driver-cash-since' => '2026-11-01', '--apply' => true])->assertSuccessful();
+
+        $this->assertSame(['CDF' => 1200000], app(DriverCash::class)->heldBy($driver->id));
+        $this->assertSame(0, DriverCashEntry::where('order_id', $tipOnly->id)->count());
+    }
+
+    #[Test]
+    public function the_catch_up_never_charges_a_restaurant_for_a_pickup_paid_online(): void
+    {
+        // An old pickup reads as "cash" (the way to pay was not recorded then)
+        // but was paid online, and later flagged for a refund by a dispute.
+        Carbon::setTestNow(Carbon::parse('2026-11-26 12:00:00', 'UTC'));
+        $pickup = $this->deliveredOrder(['fulfilment' => 'pickup', 'subtotal_centimes' => 500000, 'delivery_fee_centimes' => 0, 'total_centimes' => 500000]);
+        Payment::create(['order_id' => $pickup->id, 'customer_id' => $this->customer->id, 'provider' => 'demo', 'method' => 'mpesa', 'payer_last4' => '0001',
+            'amount_centimes' => 500000, 'currency' => 'CDF', 'status' => PaymentStatus::Succeeded, 'succeeded_at' => now(), 'refund_required_at' => now()]);
+        Carbon::setTestNow(Carbon::parse('2026-12-03 10:00:00', 'UTC'));
+        $this->generate();
+        SettlementLine::where('order_id', $pickup->id)->update(['cash_held_minor' => 0]);
+
+        $this->artisan('settlements:cash-catch-up', ['--correct-pickups' => true, '--apply' => true])->assertSuccessful();
+
+        $this->assertSame(0, SettlementAdjustment::where('reason_code', 'cash_pickup_correction')->count());
     }
 }

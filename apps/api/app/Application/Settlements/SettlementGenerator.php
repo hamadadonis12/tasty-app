@@ -37,6 +37,9 @@ use Illuminate\Support\Facades\DB;
  */
 final class SettlementGenerator
 {
+    /** The reason code of a debt taken from a negative statement to the next. */
+    public const CARRIED_FORWARD = 'carried_forward';
+
     public function __construct(
         private readonly Commission $commission,
         private readonly AuditLogger $audit,
@@ -103,6 +106,7 @@ final class SettlementGenerator
         foreach ($adjustments as $adjustment) {
             $groups[$adjustment->getAttribute('restaurant_id').'|'.$adjustment->getAttribute('currency')]['adjustments'][] = $adjustment;
         }
+        $groups = array_filter($groups, fn (array $group): bool => self::hasNewActivity($group, 'orders'));
 
         $made = 0;
         foreach ($groups as $key => $group) {
@@ -176,6 +180,7 @@ final class SettlementGenerator
         foreach ($adjustments as $adjustment) {
             $groups[$adjustment->getAttribute('driver_id').'|'.$adjustment->getAttribute('currency')]['adjustments'][] = $adjustment;
         }
+        $groups = array_filter($groups, fn (array $group): bool => self::hasNewActivity($group, 'earnings'));
 
         $made = 0;
         foreach ($groups as $key => $group) {
@@ -280,6 +285,32 @@ final class SettlementGenerator
     }
 
     /**
+     * A party with nothing new this period - no order or earning, and no
+     * adjustment except a debt carried from an earlier statement - gets no
+     * statement. Otherwise a restaurant or driver who stopped working would
+     * get a new statement every week holding only the old debt, carried
+     * again each time, with nobody prompted to collect it. The debt waits,
+     * unattached, for their next activity, and is counted in the admin's
+     * receivable total meanwhile (FinanceController::statements).
+     *
+     * @param  array{orders?: list<mixed>, earnings?: list<mixed>, adjustments?: list<SettlementAdjustment>}  $group
+     */
+    private static function hasNewActivity(array $group, string $items): bool
+    {
+        if (($group[$items] ?? []) !== []) {
+            return true;
+        }
+
+        foreach ($group['adjustments'] ?? [] as $adjustment) {
+            if ($adjustment->getAttribute('reason_code') !== self::CARRIED_FORWARD) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * A statement that comes out negative - a restaurant whose cash pickups
      * left it owing TastyLife its commission, a driver whose penalties
      * exceed the period's earnings - is not left for someone to collect by
@@ -301,7 +332,7 @@ final class SettlementGenerator
             'driver_id' => $statement->getAttribute('driver_id'),
             'currency' => $statement->getAttribute('currency'),
             'amount_minor' => $net,
-            'reason_code' => 'carried_forward',
+            'reason_code' => self::CARRIED_FORWARD,
             // The statement it comes from; shown on the next one's line.
             'note' => (string) $statement->getAttribute('number'),
         ]);
