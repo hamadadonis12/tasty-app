@@ -54,7 +54,11 @@ return [
     ],
 
     'api' => [
-        // Requests per minute per key.
+        // Requests per minute per key, counted once the key is verified.
         'per_minute' => (int) env('PARTNER_API_PER_MINUTE', 120),
+
+        // Requests with a refused key per minute per address (NF-161). They
+        // never count against a key's own limit.
+        'failed_per_minute' => (int) env('PARTNER_API_FAILED_PER_MINUTE', 30),
     ],
 ];

@@ -179,8 +179,9 @@ Route::post('driver/password/reset', [DriverPasswordController::class, 'reset'])
  * Partner API (tracker G-126, docs/api/partner.md).
  *
  * Read-only, authenticated by a partner API key rather than a person's
- * token, limited per key, and scoped: each route names the scope the key's
- * app must hold, and every answer is limited to the app's restaurants.
+ * token, limited per verified key (refused keys per address, NF-161), and
+ * scoped: each route names the scope the key's app must hold, and every
+ * answer is limited to the app's restaurants.
  */
 Route::prefix('partner')->name('partner.')->middleware('throttle:partner')->group(function (): void {
     Route::get('orders', [PartnerOrderController::class, 'index'])->middleware('partner:orders:read')->name('orders.index');

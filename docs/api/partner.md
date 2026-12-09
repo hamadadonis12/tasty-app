@@ -60,8 +60,12 @@ are ISO 8601 with an offset.
 
 **Rate limit.** 120 requests a minute per key (the operator can change it),
 with `X-RateLimit-Limit`, `X-RateLimit-Remaining` and, when refused,
-`Retry-After` headers. Use webhooks to learn about changes, and the API to
-fetch details or to catch up; do not poll every second.
+`Retry-After` headers. Only requests made with the key itself count against
+it. Requests whose key is refused (`401`) are limited per network address,
+30 a minute: an address that keeps sending wrong, revoked or expired keys is
+answered `429` for a minute, whatever key it sends. Use webhooks to learn
+about changes, and the API to fetch details or to catch up; do not poll
+every second.
 
 ### `GET /partner/orders`
 
