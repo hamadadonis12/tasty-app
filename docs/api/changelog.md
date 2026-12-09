@@ -2,6 +2,36 @@
 
 Newest first. See [versioning.md](versioning.md) for what needs notice.
 
+## 2026-12-08
+
+Added (no client changes needed; older apps keep working):
+
+- Orders for later (tracker G-124): `GET /customer/branches/{branch}/slots`
+  lists the times a customer may choose. `POST /customer/cart/validate` and
+  `POST /customer/orders` take an optional `scheduled_for`; such an order has
+  the new status `scheduled` until it is released to the restaurant, then
+  follows the usual flow. Order resources carry `scheduled_for`,
+  `is_scheduled`, `can_cancel`; owner orders take `?scheduled=1` (and `?live=1`
+  no longer includes them). New error `SLOT_UNAVAILABLE`, new cancellation
+  code `schedule_missed`.
+- Tips for drivers (tracker #54): optional `tip_centimes` on cart validation
+  (added to `payable_total_centimes`, with the `tips` options) and on order
+  placement; `POST /customer/orders/{order}/tip` pays one after delivery.
+  Orders carry `tip_centimes`, `amount_due_centimes` and a `tip` block; driver
+  earnings carry tips per delivery and `tips_centimes` per currency (included
+  in `total_centimes`); payments carry `purpose`. New error `TIP_NOT_ALLOWED`.
+- Proof of delivery (feature #41): `POST /driver/delivery/{delivery}/proof-photo`,
+  `POST /driver/delivery/{delivery}/left-at-door`, `leave_at_door` on order
+  placement, a `proof` block on the driver's and the admin's delivery, and
+  `proof_of_delivery` on the customer's order left at the door. Photos are
+  served only by signed links, `GET /files/delivery-proofs/{delivery}`. New
+  error `PROOF_PHOTO_REQUIRED`; an altered or expired signed link answers
+  `FORBIDDEN`.
+
+Changed: none of the above changes an existing field's meaning, except that
+the order statuses gain `scheduled`. A client that does not know it shows
+the order as not yet started.
+
 ## 2026-12-05
 
 Added (no client changes needed):

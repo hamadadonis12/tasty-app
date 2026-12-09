@@ -27,6 +27,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Exceptions\PostTooLargeException;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Exceptions\InvalidSignatureException;
 use Illuminate\Session\TokenMismatchException;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
@@ -185,7 +186,9 @@ return Application::configure(basePath: dirname(__DIR__))
                  * 500. It went unnoticed only because, until the owner
                  * endpoints started using their policies, nothing called one.
                  */
-                $e instanceof AccessDeniedHttpException => ApiResponse::error(
+                $e instanceof AccessDeniedHttpException,
+                // A signed link that was altered or has expired (feature #41).
+                $e instanceof InvalidSignatureException => ApiResponse::error(
                     ErrorCode::Forbidden
                 ),
 

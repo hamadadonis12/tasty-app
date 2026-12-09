@@ -446,6 +446,35 @@ class ApiDriverRepository implements DriverRepository {
   }
 
   @override
+  Future<Result<ActiveDelivery>> uploadProofPhoto(String deliveryId, List<int> bytes, String filename) async {
+    final result = await _client.upload(
+      '/driver/delivery/${Uri.encodeComponent(deliveryId)}/proof-photo',
+      fields: const {},
+      fileField: 'photo',
+      bytes: bytes,
+      filename: filename,
+    );
+
+    return result.fold(
+      (json) => Success(ActiveDelivery.fromJson(json['data'] as Map<String, dynamic>? ?? const {})),
+      (failure) => Failure(failure),
+    );
+  }
+
+  @override
+  Future<Result<ActiveDelivery>> leaveAtDoor(String deliveryId, {required String idempotencyKey}) async {
+    final result = await _client.post(
+      '/driver/delivery/${Uri.encodeComponent(deliveryId)}/left-at-door',
+      idempotencyKey: idempotencyKey,
+    );
+
+    return result.fold((json) {
+      final data = json['data'] as Map<String, dynamic>? ?? const {};
+      return Success(ActiveDelivery.fromJson(data['delivery'] as Map<String, dynamic>? ?? const {}));
+    }, (failure) => Failure(failure));
+  }
+
+  @override
   Future<Result<EarningsSummary>> earnings({String period = 'today'}) async {
     final result = await _client.get('/driver/earnings', query: {'period': period});
 

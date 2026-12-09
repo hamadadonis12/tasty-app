@@ -76,6 +76,14 @@ export type OrderSummary = {
   branch?: { id: string; name: string } | null;
   /** paid, awaiting_payment, cash_on_delivery, refund_required or refunded. */
   payment_state?: string;
+  /** Ordered for later (G-124): the time the customer chose. */
+  scheduled_for?: string | null;
+  /** While still scheduled: about when the kitchen gets it. */
+  releases_at?: string | null;
+  /** When it was sent to the kitchen. */
+  released_at?: string | null;
+  /** The customer's tip for the driver (#54). Never the restaurant's money. */
+  driver_tip_centimes?: number;
 };
 
 export type OrderLine = {

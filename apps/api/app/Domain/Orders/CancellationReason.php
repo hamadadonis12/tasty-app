@@ -29,6 +29,9 @@ enum CancellationReason: string
     case DeliveryFailed = 'delivery_failed';
     // Paid by mobile money, and the payment never came in time (RM-24).
     case PaymentNotReceived = 'payment_not_received';
+    // Ordered for later, and could not be sent to the restaurant at its
+    // time: the branch was closed then, or the release came too late (G-124).
+    case ScheduleMissed = 'schedule_missed';
 
     /** @return array<int, string> the codes a restaurant may choose */
     public static function restaurantChoices(): array
@@ -57,6 +60,7 @@ enum CancellationReason: string
             self::Operations => __('TastyLife cancelled this order.'),
             self::DeliveryFailed => __('Your driver could not hand this order over, so it was not delivered.'),
             self::PaymentNotReceived => __('The payment for this order did not arrive in time, so it was not sent to the restaurant.'),
+            self::ScheduleMissed => __('Your order for later could not be sent to the restaurant at the time you chose.'),
         };
     }
 

@@ -6,6 +6,7 @@ namespace App\Application\Payments;
 
 use App\Application\Events\DomainEvents;
 use App\Application\Orders\OrderPayments;
+use App\Application\Orders\OrderTips;
 use App\Application\Realtime\EventBus;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Orders\OrderStatus;
@@ -93,8 +94,9 @@ final class PaymentService
                 throw DomainException::of(ErrorCode::PaymentNotPossible);
             }
 
-            // Points or a code covered all of it: there is nothing to charge.
-            if ((int) $order->total_centimes <= 0) {
+            // Points or a code covered all of it, and no tip was chosen:
+            // there is nothing to charge.
+            if (OrderTips::amountDue($order) <= 0) {
                 throw DomainException::of(ErrorCode::PaymentNotPossible, ['hint' => 'nothing_to_pay'], __('There is nothing to pay for this order.'));
             }
 
@@ -104,6 +106,7 @@ final class PaymentService
             }
 
             $live = Payment::where('order_id', $order->id)
+                ->where('purpose', Payment::FOR_ORDER)
                 ->whereIn('status', [PaymentStatus::Pending, PaymentStatus::Processing, PaymentStatus::Succeeded])
                 ->first();
 
@@ -123,7 +126,10 @@ final class PaymentService
                 'provider' => $this->gateway->name(),
                 'method' => $method,
                 'payer_last4' => substr($payer->e164, -4),
-                'amount_centimes' => $order->total_centimes,
+                // The order and a tip chosen at checkout, in one payment
+                // (tracker #54).
+                'amount_centimes' => OrderTips::amountDue($order),
+                'purpose' => Payment::FOR_ORDER,
                 'currency' => $order->currency ?? 'CDF',
                 'status' => PaymentStatus::Pending,
             ]);
@@ -141,6 +147,66 @@ final class PaymentService
             return $payment;
         }
 
+        return $this->ask($payment, $payer);
+    }
+
+    /**
+     * A tip for the driver, after delivery (tracker #54).
+     *
+     * The driver has left, so a tip added now is paid by mobile money as a
+     * payment of its own (purpose "tip"), on any available network. It is
+     * written on the order, and becomes the driver's, only when the provider
+     * confirms it. One live tip payment per order: a second tap returns it.
+     */
+    public function startTip(Order $order, Customer $customer, PaymentMethod $method, string $payerPhone, int $amount): Payment
+    {
+        $payer = PhoneNumber::parse($payerPhone);
+
+        [$payment, $created] = DB::transaction(function () use ($order, $customer, $method, $payer, $amount): array {
+            $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            $live = Payment::where('order_id', $order->id)
+                ->where('purpose', Payment::FOR_TIP)
+                ->whereIn('status', [PaymentStatus::Pending, PaymentStatus::Processing, PaymentStatus::Succeeded])
+                ->first();
+
+            if ($live?->status === PaymentStatus::Succeeded) {
+                throw DomainException::of(ErrorCode::TipNotAllowed, ['reason' => 'already_tipped'], __('You already tipped the driver for this order.'));
+            }
+
+            if ($live !== null) {
+                return [$live, false];
+            }
+
+            app(OrderTips::class)->assertCanTipAfterDelivery($order, $amount);
+
+            $payment = Payment::create([
+                'order_id' => $order->id,
+                'customer_id' => $customer->id,
+                'provider' => $this->gateway->name(),
+                'method' => $method,
+                'payer_last4' => substr($payer->e164, -4),
+                'amount_centimes' => $amount,
+                'currency' => $order->currency ?? 'CDF',
+                'status' => PaymentStatus::Pending,
+                'purpose' => Payment::FOR_TIP,
+            ]);
+
+            $this->record($payment, null, PaymentStatus::Pending, 'customer', ['purpose' => Payment::FOR_TIP]);
+
+            return [$payment, true];
+        });
+
+        if (! $created) {
+            return $payment;
+        }
+
+        return $this->ask($payment, $payer);
+    }
+
+    /** Ask the provider to charge the phone for a payment just written. */
+    private function ask(Payment $payment, PhoneNumber $payer): Payment
+    {
         try {
             $result = $this->gateway->initiate($payment, $payer->e164);
         } catch (DomainException $e) {
@@ -284,8 +350,11 @@ final class PaymentService
             ], $callback['event_id']);
 
             // Paid: an order held for its payment goes to its restaurant now
-            // (tracker RM-21), in the same transaction as the payment.
-            if ($to === PaymentStatus::Succeeded) {
+            // (tracker RM-21), in the same transaction as the payment. A tip
+            // paid after delivery goes on the order, for the driver (#54).
+            if ($to === PaymentStatus::Succeeded && $payment->getAttribute('purpose') === Payment::FOR_TIP) {
+                app(OrderTips::class)->paidAfterDelivery(Order::query()->findOrFail($payment->order_id), (int) $payment->amount_centimes);
+            } elseif ($to === PaymentStatus::Succeeded) {
                 app(OrderPayments::class)->paid(Order::query()->findOrFail($payment->order_id));
             }
 
@@ -481,6 +550,7 @@ final class PaymentService
     public function inFlightFor(Order $order): bool
     {
         return Payment::where('order_id', $order->id)
+            ->where('purpose', Payment::FOR_ORDER)
             ->whereIn('status', [PaymentStatus::Pending, PaymentStatus::Processing])
             ->where('updated_at', '>=', now()->subMinutes((int) config('payments.processing_timeout_minutes')))
             ->exists();

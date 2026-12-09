@@ -1,12 +1,14 @@
 import Link from "next/link";
 
 import { ActionForm, Choice, Field } from "@/components/action-form";
+import { DeliveryProof } from "@/components/delivery-proof";
 import { LoadFailure } from "@/components/load-failure";
 import { Card, Pill, Table } from "@/components/ui";
 import { ApiError, api, money, shortDateTime } from "@/lib/api";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { commentOnDispute, moveDispute } from "@/lib/operations-actions";
 import type { Dispute } from "@/lib/operations-types";
+import type { AdminOrderDetail, DeliveryProof as DeliveryProofData } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +33,21 @@ export default async function DisputePage({ params }: { params: Promise<{ disput
 
   const open = d.status === "open" || d.status === "investigating";
 
+  /*
+   * The driver's photo of the hand-over (feature #41), read from the order:
+   * "it never arrived" is the question it answers. A reviewer without access
+   * to orders simply does not see it.
+   */
+  let proofs: { id: string; proof: DeliveryProofData | null | undefined }[] = [];
+  if (d.order_id) {
+    try {
+      const order = await api<AdminOrderDetail>(`/admin/orders/${encodeURIComponent(d.order_id)}`);
+      proofs = order.deliveries.filter((x) => x.proof).map((x) => ({ id: x.id, proof: x.proof }));
+    } catch {
+      proofs = [];
+    }
+  }
+
   return (
     <>
       <h1 className="text-xl font-semibold">
@@ -46,6 +63,14 @@ export default async function DisputePage({ params }: { params: Promise<{ disput
         )}
       </p>
       {d.description && <blockquote className="border-l-4 border-black/10 pl-3 text-sm">{d.description}</blockquote>}
+
+      {proofs.length > 0 && (
+        <Card title={t("proof.title")}>
+          {proofs.map((p) => (
+            <DeliveryProof key={p.id} proof={p.proof} t={t} locale={locale} />
+          ))}
+        </Card>
+      )}
 
       {d.resolution_code && (
         <Card title={t("ops.resolution")}>

@@ -23,6 +23,9 @@ export type City = {
   zones: { id: string; name: string; active: boolean }[];
   restaurants: number;
   drivers: number;
+  /** Proof-of-delivery photo before the code (#41): null follows the platform. */
+  proof_photo_required?: boolean | null;
+  proof_photo_required_by_platform?: boolean;
 };
 
 export type ExchangeRates = {

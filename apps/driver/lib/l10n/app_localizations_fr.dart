@@ -734,5 +734,51 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get earningsCashYouHoldBody => 'Remettez-les au bureau, sinon elles seront déduites de votre prochain paiement.';
+  String get earningsCashYouHoldBody =>
+      'Remettez-les au bureau, sinon elles seront déduites de votre prochain paiement.';
+
+  @override
+  String get proofPhotoOptional => 'Photo de la remise (facultative)';
+
+  @override
+  String get proofPhotoRequired => 'Prendre une photo de la remise';
+
+  @override
+  String get proofPhotoTaken =>
+      'Photo prise. Touchez pour en prendre une autre.';
+
+  @override
+  String get proofPhotoNeededFirst =>
+      'Prenez d’abord la photo : une photo est demandée pour chaque livraison ici.';
+
+  @override
+  String get proofPhotoPrivate =>
+      'Seul le support TastyLife la voit, et le client si vous laissez la commande devant la porte. Votre position en est retirée.';
+
+  @override
+  String get leaveAtDoor => 'Laisser devant la porte';
+
+  @override
+  String get leaveAtDoorHint =>
+      'Le client a demandé qu’elle soit laissée devant la porte. Prenez-la en photo à cet endroit ; aucun code n’est nécessaire.';
+
+  @override
+  String get leftAtDoorDone =>
+      'Laissée devant la porte. Le client peut voir votre photo.';
+
+  @override
+  String get tipFromCustomer => 'Pourboire du client (pour vous)';
+
+  @override
+  String tipInCashToCollect(String amount) {
+    return 'Dont un pourboire de $amount';
+  }
+
+  @override
+  String get earningsTips => 'Pourboires';
+
+  @override
+  String earningsTipEntry(String amount) {
+    return '+ $amount de pourboire';
+  }
 }

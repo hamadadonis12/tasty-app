@@ -69,6 +69,9 @@ ActiveDelivery deliveryFixture({
   int attemptsRemaining = 5,
   bool locked = false,
   Map<String, dynamic>? failure,
+  Map<String, dynamic>? proof,
+  int tipCentimes = 0,
+  int cashToCollectCentimes = 0,
 }) {
   final parsed = DeliveryStage.fromWire(stage);
 
@@ -125,6 +128,8 @@ ActiveDelivery deliveryFixture({
         : {'area': 'Kintambo', 'grid_distance': 2},
     'order': {
       'reference': 'TL-DEMO01',
+      'tip_centimes': tipCentimes,
+      'cash_to_collect_centimes': cashToCollectCentimes,
       'items': [
         {'name': 'Lab Classic', 'quantity': 1, 'notes': 'No pickles'},
         {'name': 'Hand-cut fries', 'quantity': 1, 'notes': null},
@@ -132,6 +137,7 @@ ActiveDelivery deliveryFixture({
     },
     'handover': {'required': true, 'attempts_remaining': attemptsRemaining, 'locked': locked},
     'failure': ?failure,
+    'proof': ?proof,
   });
 }
 

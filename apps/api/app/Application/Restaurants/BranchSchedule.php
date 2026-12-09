@@ -86,6 +86,30 @@ final class BranchSchedule
     }
 
     /**
+     * The open windows that overlap [from, to), clipped to it, in order.
+     *
+     * For orders for later (tracker G-124): the slots a customer may choose
+     * are built from these, so they follow the weekly hours, split services
+     * and closures exactly as "open now" does.
+     *
+     * @return list<array{0: CarbonImmutable, 1: CarbonImmutable}>
+     */
+    public function openWindows(Branch $branch, CarbonImmutable $from, CarbonImmutable $to): array
+    {
+        $windows = [];
+
+        foreach ($this->openIntervals($branch, $from) as [$start, $end]) {
+            if ($end->lte($from) || $start->gte($to)) {
+                continue;
+            }
+
+            $windows[] = [$start->max($from), $end->min($to)];
+        }
+
+        return $windows;
+    }
+
+    /**
      * Trading windows with closures subtracted, in order.
      *
      * @return array<int, array{0: CarbonImmutable, 1: CarbonImmutable}>

@@ -22,8 +22,8 @@ transaction as the change, then published by `php artisan outbox:relay`
 
 | Topic | Event | Schema | When |
 |---|---|---|---|
-| `tastylife.orders` | `order.placed` | `order.placed.v1.schema.json` | A customer placed an order |
-| `tastylife.orders` | `order.status_changed` | `order.status_changed.v1.schema.json` | Accepted, preparing, ready, dispatched, picked up, delivered or cancelled |
+| `tastylife.orders` | `order.placed` | `order.placed.v1.schema.json` | A customer placed an order (for now, or for later with `scheduled_for`, G-124) |
+| `tastylife.orders` | `order.status_changed` | `order.status_changed.v1.schema.json` | Placed (an order for later released), accepted, preparing, ready, dispatched, picked up, delivered or cancelled |
 | `tastylife.deliveries` | `delivery.created` | `delivery.created.v1.schema.json` | A delivery was opened (first dispatch or a reassignment) |
 | `tastylife.deliveries` | `delivery.assigned` | `delivery.assigned.v1.schema.json` | A driver accepted the offer |
 | `tastylife.deliveries` | `delivery.stage_changed` | `delivery.stage_changed.v1.schema.json` | Every stage, including cancelled and reassigned |

@@ -116,6 +116,9 @@ class CartValidation {
     this.discount,
     this.loyalty,
     this.payableTotalCentimes,
+    this.tipCentimes = 0,
+    this.tips,
+    this.schedule,
   });
 
   factory CartValidation.fromJson(Map<String, dynamic> json) {
@@ -132,6 +135,14 @@ class CartValidation {
           ? LoyaltyPreview.fromJson((json['loyalty'] as Map).cast<String, dynamic>())
           : null,
       payableTotalCentimes: json['payable_total_centimes'] as int?,
+      // The driver's tip, in the amount to pay, and the choices offered
+      // (tracker #54).
+      tipCentimes: json['tip_centimes'] as int? ?? 0,
+      tips: json['tips'] is Map ? TipOptions.fromJson((json['tips'] as Map).cast<String, dynamic>()) : null,
+      // Whether the time chosen for later can still be booked (G-124).
+      schedule: json['schedule'] is Map
+          ? ScheduleCheck.fromJson((json['schedule'] as Map).cast<String, dynamic>())
+          : null,
       // Fees and tax from the rules administrators set (audit G-115).
       smallOrderFeeCentimes: json['small_order_fee_centimes'] as int? ?? 0,
       taxCentimes: tax['tax_centimes'] as int? ?? 0,
@@ -191,9 +202,19 @@ class CartValidation {
   /// guest who asked for none.
   final LoyaltyPreview? loyalty;
 
-  /// What the customer pays after a valid code and points. Sent back when
-  /// the order is placed; the server refuses any other amount.
+  /// What the customer pays after a valid code and points, and with the
+  /// tip. Sent back when the order is placed; the server refuses any other
+  /// amount.
   final int? payableTotalCentimes;
+
+  /// The tip for the driver included in [payableTotalCentimes] (#54).
+  final int tipCentimes;
+
+  /// What a tip may be for this cart; null from an API without tips.
+  final TipOptions? tips;
+
+  /// The answer about the time chosen for later, or null for "now".
+  final ScheduleCheck? schedule;
 
   /// The amount to pay: [payableTotalCentimes], or the total from an API
   /// that does not send it.
@@ -286,14 +307,43 @@ class CustomerOrder {
     this.fulfilment = 'delivery',
     this.adjustments = const [],
     this.deliveryFailureMessage,
+    this.scheduledFor,
+    this.isScheduled = false,
+    this.canCancel,
+    this.tipCentimes = 0,
+    this.amountDueCentimes,
+    this.tipCanAddUntil,
+    this.tipOptions,
+    this.leaveAtDoor = false,
+    this.proofPhotoUrl,
+    this.leftAtDoor = false,
   });
 
   factory CustomerOrder.fromJson(Map<String, dynamic> json) {
     final failure = json['delivery_failure'] is Map
         ? (json['delivery_failure'] as Map).cast<String, dynamic>()
         : null;
+    final tip = json['tip'] is Map ? (json['tip'] as Map).cast<String, dynamic>() : null;
+    final proof = json['proof_of_delivery'] is Map
+        ? (json['proof_of_delivery'] as Map).cast<String, dynamic>()
+        : null;
 
     return CustomerOrder(
+      // Ordered for later (G-124).
+      scheduledFor: _parseDate(json['scheduled_for']),
+      isScheduled: json['is_scheduled'] as bool? ?? json['status'] == 'scheduled',
+      canCancel: json['can_cancel'] as bool?,
+      // The driver's tip and what is paid in all (tracker #54).
+      tipCentimes: json['tip_centimes'] as int? ?? 0,
+      amountDueCentimes: json['amount_due_centimes'] as int?,
+      tipCanAddUntil: _parseDate(tip?['can_add_until']),
+      tipOptions: tip?['options'] is Map
+          ? TipOptions.fromJson((tip!['options'] as Map).cast<String, dynamic>())
+          : null,
+      // Left at the door, with the driver's photo (feature #41).
+      leaveAtDoor: json['leave_at_door'] as bool? ?? false,
+      proofPhotoUrl: proof?['photo_url'] as String?,
+      leftAtDoor: proof?['left_at_door'] as bool? ?? false,
       fulfilment: json['fulfilment'] as String? ?? 'delivery',
       adjustments: ((json['adjustments'] as List?) ?? const [])
           .whereType<Map>()
@@ -355,9 +405,52 @@ class CustomerOrder {
   /// that is being dealt with (audit G-131).
   final String? deliveryFailureMessage;
 
+  /// The time chosen for an order for later (G-124), or null for "now".
+  final DateTime? scheduledFor;
+
+  /// Ordered for later and not yet sent to the restaurant.
+  final bool isScheduled;
+
+  /// The API's word on whether the customer may still cancel; null from an
+  /// API that does not say.
+  final bool? canCancel;
+
+  /// The driver's tip (#54): not part of [totalCentimes].
+  final int tipCentimes;
+
+  /// What the customer pays in all: the total and a tip chosen at checkout.
+  final int? amountDueCentimes;
+
+  /// Until when a tip may still be added after delivery; null when it may not.
+  final DateTime? tipCanAddUntil;
+
+  /// What a tip may be for this order.
+  final TipOptions? tipOptions;
+
+  /// Asked at checkout to be left at the door (#41).
+  final bool leaveAtDoor;
+
+  /// The driver's photo of the order at the door: a private link that works
+  /// for a few minutes. Only for an order left at the door.
+  final String? proofPhotoUrl;
+
+  /// The driver left the order at the door.
+  final bool leftAtDoor;
+
   bool get isPickup => fulfilment == 'pickup';
 
   String? get addressLine => address?['address'] as String?;
+
+  /// What is paid for the order: [amountDueCentimes], or the total from an
+  /// API that does not send it.
+  int get amountDue => amountDueCentimes ?? totalCentimes;
+
+  /// Whether the customer can tip the driver now, after delivery.
+  bool canTipAt(DateTime now) =>
+      tipCentimes == 0 &&
+      tipCanAddUntil != null &&
+      now.isBefore(tipCanAddUntil!) &&
+      (tipOptions?.offered ?? false);
 }
 
 /// Something taken off an order after it was placed (audit G-131).

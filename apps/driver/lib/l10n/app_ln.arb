@@ -208,5 +208,17 @@
   "earningsAdjustmentsTitle": "Ajustements",
   "historyLoadFailed": "Vos livraisons passées n’ont pas pu être chargées.",
   "earningsCashYouHold": "Espèces que vous détenez pour TastyLife : {amount}",
-  "earningsCashYouHoldBody": "Remettez-les au bureau, sinon elles seront déduites de votre prochain paiement."
+  "earningsCashYouHoldBody": "Remettez-les au bureau, sinon elles seront déduites de votre prochain paiement.",
+  "proofPhotoOptional": "Photo de la remise (facultative)",
+  "proofPhotoRequired": "Prendre une photo de la remise",
+  "proofPhotoTaken": "Photo prise. Touchez pour en prendre une autre.",
+  "proofPhotoNeededFirst": "Prenez d’abord la photo : une photo est demandée pour chaque livraison ici.",
+  "proofPhotoPrivate": "Seul le support TastyLife la voit, et le client si vous laissez la commande devant la porte. Votre position en est retirée.",
+  "leaveAtDoor": "Laisser devant la porte",
+  "leaveAtDoorHint": "Le client a demandé qu’elle soit laissée devant la porte. Prenez-la en photo à cet endroit ; aucun code n’est nécessaire.",
+  "leftAtDoorDone": "Laissée devant la porte. Le client peut voir votre photo.",
+  "tipFromCustomer": "Pourboire du client (pour vous)",
+  "tipInCashToCollect": "Dont un pourboire de {amount}",
+  "earningsTips": "Pourboires",
+  "earningsTipEntry": "+ {amount} de pourboire"
 }

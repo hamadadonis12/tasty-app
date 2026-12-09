@@ -8,10 +8,13 @@ use App\Application\Events\DomainEvents;
 use App\Application\Growth\DiscountCodes;
 use App\Application\Menus\BranchStock;
 use App\Application\Orders\OrderPayments;
+use App\Application\Orders\OrderScheduling;
+use App\Application\Orders\OrderTips;
 use App\Application\Realtime\EventBus;
 use App\Application\Risk\RiskRules;
 use App\Domain\Orders\OrderPaymentMethod;
 use App\Domain\Orders\OrderStatus;
+use App\Domain\Providers\H3Index;
 use App\Domain\Shared\Currency;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
@@ -23,6 +26,7 @@ use App\Models\Order;
 use App\Models\OrderEvent;
 use App\Models\OrderItem;
 use App\Models\OrderItemModifier;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -60,6 +64,9 @@ final class OrderPlacement
         private readonly RiskRules $risk,
         private readonly DomainEvents $domainEvents,
         private readonly BranchStock $stock,
+        private readonly OrderScheduling $scheduling,
+        private readonly OrderTips $tips,
+        private readonly H3Index $h3,
     ) {}
 
     /**
@@ -80,6 +87,9 @@ final class OrderPlacement
         ?string $discountCode = null,
         OrderPaymentMethod $paymentMethod = OrderPaymentMethod::Cash,
         ?int $clientPayableCentimes = null,
+        ?CarbonImmutable $scheduledFor = null,
+        int $tipCentimes = 0,
+        bool $leaveAtDoor = false,
     ): Order {
         $pickup = $fulfilment === CartValidator::PICKUP;
 
@@ -107,6 +117,7 @@ final class OrderPlacement
                 $customer, $branch, $pickup ? null : $address, $lines, $idempotencyKey, $loyaltyPointsToRedeem,
                 $deliveryInstructions, $clientSubtotalCentimes, $clientTotalCentimes, $pickup ? CartValidator::PICKUP : CartValidator::DELIVERY, $quoteId,
                 $discountCode, $paymentMethod, $clientPayableCentimes,
+                $scheduledFor, max(0, $tipCentimes), $leaveAtDoor,
             );
         } catch (DomainException $e) {
             /*
@@ -144,13 +155,17 @@ final class OrderPlacement
         ?string $discountCode,
         OrderPaymentMethod $paymentMethod,
         ?int $clientPayableCentimes,
+        ?CarbonImmutable $scheduledFor,
+        int $tipCentimes,
+        bool $leaveAtDoor,
     ): Order {
         $pickup = $fulfilment === CartValidator::PICKUP;
 
         return DB::transaction(function () use (
             $customer, $branch, $address, $lines, $idempotencyKey,
             $loyaltyPointsToRedeem, $deliveryInstructions, $clientSubtotalCentimes, $clientTotalCentimes,
-            $fulfilment, $pickup, $quoteId, $discountCode, $paymentMethod, $clientPayableCentimes
+            $fulfilment, $pickup, $quoteId, $discountCode, $paymentMethod, $clientPayableCentimes,
+            $scheduledFor, $tipCentimes, $leaveAtDoor
         ): Order {
             /*
              * The customer row is locked for the rest of the transaction.
@@ -182,15 +197,44 @@ final class OrderPlacement
              * A product rule rather than a safety one: it is enforced in this
              * one place and can be relaxed without touching anything else.
              */
-            $active = Order::where('customer_id', $customer->id)
-                ->whereIn('status', array_map(fn (OrderStatus $s): string => $s->value, self::ACTIVE))
-                ->first();
+            /*
+             * An order for later (G-124) is not "on the way" yet: it does
+             * not block ordering now, and is not blocked by an order on the
+             * way. A customer may have a few waiting at once.
+             */
+            if ($scheduledFor === null) {
+                $active = Order::where('customer_id', $customer->id)
+                    ->whereIn('status', array_map(fn (OrderStatus $s): string => $s->value, self::ACTIVE))
+                    ->first();
 
-            if ($active !== null) {
-                throw DomainException::of(ErrorCode::OrderAlreadyActive, [
-                    'order_id' => $active->public_id,
-                    'reference' => $active->reference,
-                ]);
+                if ($active !== null) {
+                    throw DomainException::of(ErrorCode::OrderAlreadyActive, [
+                        'order_id' => $active->public_id,
+                        'reference' => $active->reference,
+                    ]);
+                }
+            } else {
+                $waiting = Order::where('customer_id', $customer->id)->where('status', OrderStatus::Scheduled->value)->count();
+                $limit = max(1, (int) config('orders.scheduling.max_waiting_per_customer', 3));
+
+                if ($waiting >= $limit) {
+                    throw DomainException::of(ErrorCode::SlotUnavailable, ['reason' => 'too_many_waiting', 'limit' => $limit],
+                        trans_choice('You can have :count order for later at a time.|You can have :count orders for later at a time.', $limit));
+                }
+            }
+
+            /*
+             * The slot (G-124), checked inside the transaction against the
+             * hours, closures and preparation time as they are now. The
+             * cart is then checked for the moment the kitchen gets it.
+             */
+            $travelMinutes = null;
+            $kitchenAt = null;
+
+            if ($scheduledFor !== null) {
+                $travelMinutes = $this->scheduling->travelMinutes($branch, $this->dropoffCell($address), $pickup);
+                $scheduledFor = $this->scheduling->assertBookable($branch, $scheduledFor, $travelMinutes);
+                $kitchenAt = $scheduledFor->subMinutes($branch->effectivePreparationMinutes() + $travelMinutes);
             }
 
             // Priced from the database, now, inside the transaction that will
@@ -204,6 +248,7 @@ final class OrderPlacement
                 $clientSubtotalCentimes,
                 $quoteId === null ? $clientTotalCentimes : null,
                 $fulfilment,
+                $kitchenAt,
             );
 
             /*
@@ -330,18 +375,36 @@ final class OrderPlacement
             $total = max(0, $validated['total_centimes'] - $discount);
 
             /*
+             * The driver's tip, chosen at checkout (tracker #54). Not part of
+             * the order total: it is paid with it, and is all the driver's.
+             */
+            $this->tips->assertCheckoutTip($currency->value, $tipCentimes, $pickup);
+            $payable = $total + $tipCentimes;
+
+            /*
+             * Left at the door (feature #41): only an order with nothing
+             * left to pay can be, because cash has to be handed over.
+             */
+            if ($leaveAtDoor && ($pickup || (! $paymentMethod->isPrepaid() && $payable > 0))) {
+                throw DomainException::of(ErrorCode::ValidationFailed, [
+                    'leave_at_door' => [__('An order can be left at the door only when it is paid online.')],
+                ]);
+            }
+
+            /*
              * What the customer was shown to pay, after their code and
              * points (tracker RM-22). Optional, so older app versions keep
              * working; when sent, any other amount is refused before
              * anything is written, with the amount the server would charge.
              */
-            if ($clientPayableCentimes !== null && $clientPayableCentimes !== $total) {
+            if ($clientPayableCentimes !== null && $clientPayableCentimes !== $payable) {
                 throw DomainException::of(ErrorCode::PriceChanged, [
                     'hint' => 'confirm_changes',
                     'total_centimes' => $validated['total_centimes'],
                     'discount_centimes' => $discount,
                     'loyalty_points' => $loyaltyPointsToRedeem,
-                    'payable_centimes' => $total,
+                    'tip_centimes' => $tipCentimes,
+                    'payable_centimes' => $payable,
                 ], __('The amount to pay has changed since you last saw it. Check the new total before confirming.'));
             }
 
@@ -350,7 +413,7 @@ final class OrderPlacement
              * the money (tracker RM-21). Nothing to pay - points or a code
              * covered everything - is paid already.
              */
-            $held = $paymentMethod->isPrepaid() && $total > 0;
+            $held = $paymentMethod->isPrepaid() && $payable > 0;
 
             try {
                 // A savepoint, so a duplicate-key failure does not abort the
@@ -364,7 +427,16 @@ final class OrderPlacement
                     'customer_id' => $customer->id,
                     'customer_address_id' => $address?->id,
                     'idempotency_key' => $idempotencyKey,
-                    'status' => OrderStatus::Placed,
+                    'status' => $scheduledFor === null ? OrderStatus::Placed : OrderStatus::Scheduled,
+                    // For later (G-124): the slot, and the travel estimate the
+                    // release time is planned with.
+                    'scheduled_for' => $scheduledFor,
+                    'scheduled_travel_minutes' => $travelMinutes,
+                    // The driver's tip (#54) and the drop-off wish (#41).
+                    'tip_centimes' => $tipCentimes,
+                    'tip_source' => $tipCentimes > 0 ? OrderTips::CHECKOUT : null,
+                    'tip_added_at' => $tipCentimes > 0 ? now() : null,
+                    'leave_at_door' => $leaveAtDoor,
                     'fulfilment' => $fulfilment,
                     'quote_id' => $quote?->public_id,
 
@@ -476,7 +548,7 @@ final class OrderPlacement
             OrderEvent::create([
                 'order_id' => $order->id,
                 'from_status' => null,
-                'to_status' => OrderStatus::Placed->value,
+                'to_status' => $order->status->value,
                 'actor_type' => 'customer',
                 'actor_id' => $customer->id,
                 // The login behind the customer (audit NF-056).
@@ -512,13 +584,29 @@ final class OrderPlacement
 
             // A held order is announced to the customer only; the
             // restaurant hears of it when it is paid (tracker RM-21).
-            $this->events->orderChanged($order, null, OrderStatus::Placed->value);
+            // An order for later is announced as scheduled: the restaurant
+            // sees it among its upcoming orders, not as one to start (G-124).
+            $this->events->orderChanged($order, null, $order->status->value);
 
             // For other systems, in the same transaction (audit G-87).
             $this->domainEvents->orderPlaced($order);
 
             return $order->load(['items.modifiers', 'branch.restaurant', 'address']);
         });
+    }
+
+    /** The drop-off's H3 cell, for the travel estimate; null for a pickup. */
+    private function dropoffCell(?CustomerAddress $address): ?string
+    {
+        if ($address === null) {
+            return null;
+        }
+
+        try {
+            return $this->h3->latLngToCell((float) $address->lat, (float) $address->lng, (int) config('dispatch.h3.resolution'));
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     /**

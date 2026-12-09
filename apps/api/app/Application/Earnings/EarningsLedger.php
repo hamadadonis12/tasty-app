@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Earnings;
 
+use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Shared\Currency;
 use App\Models\Delivery;
 use App\Models\DriverEarning;
@@ -28,9 +29,11 @@ final class EarningsLedger
             return null;
         }
 
-        $existing = DriverEarning::where('delivery_id', $delivery->id)->first();
+        $existing = DriverEarning::where('delivery_id', $delivery->id)->where('kind', DriverEarning::DELIVERY)->first();
 
         if ($existing !== null) {
+            $this->recordTip($delivery);
+
             return $existing;
         }
 
@@ -40,9 +43,10 @@ final class EarningsLedger
         $base = $this->payouts->base($currency, $delivery->created_at);
 
         try {
-            return DriverEarning::create([
+            $earning = DriverEarning::create([
                 'driver_id' => $delivery->driver_id,
                 'delivery_id' => $delivery->id,
+                'kind' => DriverEarning::DELIVERY,
                 'amount_centimes' => $delivery->payout_centimes,
                 // The payout's own currency. It used to copy the order's,
                 // labelling a franc amount as dollars on a dollar order
@@ -63,7 +67,60 @@ final class EarningsLedger
              * failing a request that asked for something already true.
              */
             if ($this->isUniqueViolation($e)) {
-                return DriverEarning::where('delivery_id', $delivery->id)->first();
+                return DriverEarning::where('delivery_id', $delivery->id)->where('kind', DriverEarning::DELIVERY)->first();
+            }
+
+            throw $e;
+        }
+
+        $this->recordTip($delivery);
+
+        return $earning;
+    }
+
+    /**
+     * The customer's tip, all of it the driver's (tracker #54).
+     *
+     * Only for a delivery that was handed over: a failed or cancelled
+     * delivery pays the trip, never a tip. In the order's own currency, as
+     * the customer gave it. A tip collected in cash at the door is marked so:
+     * the driver already holds it, and statements do not pay it again.
+     * Written once, guarded by the unique (delivery_id, kind) index.
+     */
+    public function recordTip(Delivery $delivery): ?DriverEarning
+    {
+        $order = $delivery->getRelationValue('order') ?? $delivery->order()->first();
+        $tip = (int) ($order?->getAttribute('tip_centimes') ?? 0);
+
+        if ($delivery->driver_id === null || $order === null || $tip <= 0 || $delivery->getAttribute('stage') !== DeliveryStage::Delivered) {
+            return null;
+        }
+
+        $existing = DriverEarning::where('delivery_id', $delivery->id)->where('kind', DriverEarning::TIP)->first();
+
+        if ($existing !== null) {
+            return $existing;
+        }
+
+        $source = (string) $order->getAttribute('tip_source');
+        $paidInCash = $source === 'checkout' && $order->getAttribute('cash_collected_at') !== null;
+
+        try {
+            return DriverEarning::create([
+                'driver_id' => $delivery->driver_id,
+                'delivery_id' => $delivery->id,
+                'kind' => DriverEarning::TIP,
+                'amount_centimes' => $tip,
+                'currency' => (string) ($order->getAttribute('currency') ?? 'CDF'),
+                'breakdown' => [
+                    'source' => $source,
+                    'collected_in_cash' => $paidInCash,
+                ],
+                'earned_at' => now(),
+            ]);
+        } catch (QueryException $e) {
+            if ($this->isUniqueViolation($e)) {
+                return DriverEarning::where('delivery_id', $delivery->id)->where('kind', DriverEarning::TIP)->first();
             }
 
             throw $e;

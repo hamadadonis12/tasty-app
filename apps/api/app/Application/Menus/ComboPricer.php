@@ -9,6 +9,7 @@ use App\Models\BranchMenuItem;
 use App\Models\MenuCombo;
 use App\Models\MenuComboItem;
 use App\Models\MenuItem;
+use Carbon\CarbonImmutable;
 
 /**
  * Pricing a combo line in a cart (audit G-125).
@@ -27,7 +28,7 @@ final class ComboPricer
      * @param  array<string, mixed>  $line
      * @return array{line: ?array<string, mixed>, change: ?array<string, mixed>}
      */
-    public function price(Branch $branch, array $line): array
+    public function price(Branch $branch, array $line, ?CarbonImmutable $at = null): array
     {
         $combo = MenuCombo::where('public_id', (string) $line['combo_id'])
             ->where('restaurant_id', $branch->restaurant_id)
@@ -65,7 +66,7 @@ final class ComboPricer
                 || $item->trashed()
                 || ($setting !== null && ! $setting->isOrderable())
                 || ($setting !== null && $setting->stock_count !== null && $setting->stock_count < $needed)
-                || ! $this->schedule->isServedNow($item, $branch);
+                || ! $this->schedule->isServedNow($item, $branch, $at);
 
             if ($unavailable) {
                 return ['line' => null, 'change' => [

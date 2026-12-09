@@ -868,6 +868,54 @@ class DriverSession extends ChangeNotifier {
     });
   }
 
+  /// A photo of the hand-over (feature #41). True once the server has it;
+  /// it strips the photo's location data and keeps it private.
+  Future<bool> uploadProofPhoto(List<int> bytes, String filename) async {
+    final current = delivery;
+    if (current == null) return false;
+
+    final result = await _repository.uploadProofPhoto(current.id, bytes, filename);
+
+    return result.fold(
+      (updated) {
+        _applyDelivery(current.id, updated);
+        _banner = null;
+        notifyListeners();
+        return true;
+      },
+      (failure) {
+        _fail(failure);
+        notifyListeners();
+        return false;
+      },
+    );
+  }
+
+  /// Leave the order at the door, as the customer asked (feature #41). The
+  /// server needs the photo first and nothing left to collect in cash.
+  Future<bool> leaveAtDoor() async {
+    final current = delivery;
+    if (current == null) return false;
+
+    return _guard(whenBusy: false, () async {
+      _lastActionQueued = false;
+      final result = await _repository.leaveAtDoor(current.id, idempotencyKey: _newIdempotencyKey());
+
+      return result.fold(
+        (completed) async {
+          _applyDelivery(current.id, completed);
+          _banner = null;
+          await refreshEarnings();
+          return true;
+        },
+        (failure) async {
+          _fail(failure);
+          return false;
+        },
+      );
+    });
+  }
+
   Future<bool> submitHandoverCode(String code) async {
     final current = delivery;
     if (current == null) return false;

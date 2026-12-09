@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Settlements;
 
+use App\Application\Orders\OrderTips;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Payments\PaymentStatus;
 use App\Models\City;
@@ -58,7 +59,11 @@ final class Reconciliation
             ->get();
 
         $ids = $orders->pluck('id')->all();
-        $payments = Payment::whereIn('order_id', $ids)->where('status', PaymentStatus::Succeeded)->get()->groupBy('order_id');
+        // The order's own payments. A tip paid after delivery is the driver's
+        // money and is checked against the tip, not the order (tracker #54).
+        $allPaid = Payment::whereIn('order_id', $ids)->where('status', PaymentStatus::Succeeded)->get();
+        $payments = $allPaid->where('purpose', Payment::FOR_ORDER)->groupBy('order_id');
+        $tipPayments = $allPaid->where('purpose', Payment::FOR_TIP)->groupBy('order_id');
         $lines = SettlementLine::whereIn('order_id', $ids)->where('kind', 'order')->get()->keyBy('order_id');
 
         $totals = [];
@@ -89,6 +94,10 @@ final class Reconciliation
                 continue;
             }
 
+            // What the customer owed for the order: its total and a tip
+            // chosen at checkout, paid together in cash or by mobile money.
+            $due = OrderTips::amountDue($order);
+
             $add($currency, 'orders_delivered', 1);
             $add($currency, 'delivered_total_minor', (int) $order->total_centimes);
             $add($currency, 'payments_recorded_minor', $paidAmount);
@@ -101,13 +110,21 @@ final class Reconciliation
             }
 
             if ($paid->isNotEmpty() && $cash !== null) {
-                $flag($order, 'paid_twice', (int) $order->total_centimes, $paidAmount + (int) $cash);
-            } elseif ($paid->isNotEmpty() && $paidAmount !== (int) $order->total_centimes) {
-                $flag($order, 'payment_amount_differs', (int) $order->total_centimes, $paidAmount);
+                $flag($order, 'paid_twice', $due, $paidAmount + (int) $cash);
+            } elseif ($paid->isNotEmpty() && $paidAmount !== $due) {
+                $flag($order, 'payment_amount_differs', $due, $paidAmount);
             } elseif ($paid->isEmpty() && $cash === null) {
-                $flag($order, 'not_paid', (int) $order->total_centimes, 0);
-            } elseif ($paid->isEmpty() && (int) $cash !== (int) $order->total_centimes) {
-                $flag($order, 'cash_amount_differs', (int) $order->total_centimes, (int) $cash);
+                $flag($order, 'not_paid', $due, 0);
+            } elseif ($paid->isEmpty() && (int) $cash !== $due) {
+                $flag($order, 'cash_amount_differs', $due, (int) $cash);
+            }
+
+            // A tip added after delivery must match the tip payment taken.
+            if ($order->getAttribute('tip_source') === OrderTips::AFTER_DELIVERY) {
+                $tipPaid = (int) $tipPayments->get($order->id, collect())->sum('amount_centimes');
+                if ($tipPaid !== (int) $order->getAttribute('tip_centimes')) {
+                    $flag($order, 'payment_amount_differs', (int) $order->getAttribute('tip_centimes'), $tipPaid);
+                }
             }
 
             $line = $lines->get($order->id);

@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Http\Api\V1\Resources;
 
 use App\Application\Deliveries\FailedDeliveries;
+use App\Application\Orders\OrderTips;
 use App\Domain\Orders\CancellationReason;
+use App\Domain\Orders\OrderStatus;
 use App\Domain\Providers\PhoneMasker;
 use App\Models\Delivery;
 use App\Models\DeliveryFailure;
@@ -43,7 +45,18 @@ final class CustomerOrderResource
             'currency' => $order->currency ?? 'CDF',
             'placed_at' => $order->placed_at?->toIso8601String(),
             'delivered_at' => $order->delivered_at?->toIso8601String(),
-            'is_active' => ! $order->status->isTerminal(),
+            // On its way. An order for later is not, until it is released.
+            'is_active' => ! $order->status->isTerminal() && ! $order->isScheduled(),
+            // Ordered for later (G-124): the slot chosen, and whether it is
+            // still waiting to go to the restaurant. Free to cancel until then.
+            'scheduled_for' => $order->getAttribute('scheduled_for')?->toIso8601String(),
+            'is_scheduled' => $order->isScheduled(),
+            'released_at' => $order->getAttribute('released_at')?->toIso8601String(),
+            'can_cancel' => in_array($order->status, [OrderStatus::Scheduled, OrderStatus::Placed], true),
+            // The driver's tip (tracker #54) and what the customer pays in
+            // all: the order total and a tip chosen at checkout.
+            'tip_centimes' => (int) ($order->getAttribute('tip_centimes') ?? 0),
+            'amount_due_centimes' => OrderTips::amountDue($order),
             // Collected at the counter, or delivered (audit G-131).
             'fulfilment' => $order->getAttribute('fulfilment') ?? 'delivery',
             // How it is paid (tracker CA-14). A mobile-money order waits for
@@ -76,6 +89,18 @@ final class CustomerOrderResource
             // open while operations decide; then the order is cancelled.
             'status' => $failure->status,
         ];
+    }
+
+    /** @return array<string, mixed>|null */
+    private static function proofOfDelivery(Order $order): ?array
+    {
+        $delivered = Delivery::query()
+            ->where('order_id', $order->getKey())
+            ->where('left_at_door', true)
+            ->latest('id')
+            ->first();
+
+        return $delivered === null ? null : DeliveryProofPresenter::make($delivered);
     }
 
     /** The full receipt. */
@@ -122,6 +147,23 @@ final class CustomerOrderResource
             'adjustments' => OrderMoney::adjustments($order),
             'delivery_failure' => self::deliveryFailure($order),
 
+            /*
+             * The tip (tracker #54): how it was given, and until when one
+             * may still be added after delivery, with the choices offered.
+             */
+            'tip' => [
+                'amount_centimes' => (int) ($order->getAttribute('tip_centimes') ?? 0),
+                'source' => $order->getAttribute('tip_source'),
+                'can_add_until' => OrderTips::canTipUntil($order)?->toIso8601String(),
+                'options' => OrderTips::options((string) ($order->currency ?? 'CDF')),
+            ],
+
+            // Asked to be left at the door at checkout (feature #41), and the
+            // photo the driver took when they did, shown to the customer only
+            // for an order left at the door.
+            'leave_at_door' => (bool) $order->getAttribute('leave_at_door'),
+            'proof_of_delivery' => self::proofOfDelivery($order),
+
             'cancelled_at' => $order->cancelled_at?->toIso8601String(),
             // Translated from a fixed list; a restaurant's own words are
             // never shown to the customer (audit NF-026).
@@ -148,7 +190,8 @@ final class CustomerOrderResource
                 'id' => $order->public_id,
                 'reference' => $order->reference,
                 'status' => $order->status->value,
-                'is_active' => ! $order->status->isTerminal(),
+                'is_active' => ! $order->status->isTerminal() && ! $order->isScheduled(),
+                'scheduled_for' => $order->getAttribute('scheduled_for')?->toIso8601String(),
                 'placed_at' => $order->placed_at?->toIso8601String(),
                 'delivered_at' => $order->delivered_at?->toIso8601String(),
                 'fulfilment' => $order->getAttribute('fulfilment') ?? 'delivery',

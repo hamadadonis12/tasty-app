@@ -69,7 +69,8 @@ final class OrderPayments
     public function overdue(int $limit = 500): Collection
     {
         return Order::query()
-            ->where('status', OrderStatus::Placed->value)
+            // An order for later waits for its payment like any other (G-124).
+            ->whereIn('status', [OrderStatus::Placed->value, OrderStatus::Scheduled->value])
             ->whereNull('paid_at')
             ->whereNotNull('payment_due_at')
             ->where('payment_due_at', '<', now())

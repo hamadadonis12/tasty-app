@@ -81,4 +81,42 @@ return [
     // Busy mode: the most extra minutes a kitchen can add, and for how long.
     'busy_max_extra_minutes' => 90,
     'busy_max_hours' => 12,
+
+    /*
+     * Orders for later (tracker G-124).
+     *
+     * The customer picks a slot of slot_minutes, at least preparation plus
+     * travel (plus the dispatch buffer) ahead and at most max_days_ahead
+     * days ahead, inside the branch's opening hours. The scheduler releases
+     * the order to the restaurant at the slot minus preparation time, travel
+     * estimate and buffer. An order the scheduler could not release within
+     * late_release_cancel_minutes after its slot (scheduler down, branch
+     * closed at release) is cancelled rather than cooked hours late.
+     */
+    'scheduling' => [
+        'enabled' => (bool) env('ORDER_SCHEDULING_ENABLED', true),
+        'slot_minutes' => (int) env('ORDER_SCHEDULING_SLOT_MINUTES', 15),
+        'max_days_ahead' => (int) env('ORDER_SCHEDULING_MAX_DAYS_AHEAD', 3),
+        // Time for dispatch to find a driver and get them to the kitchen.
+        'dispatch_buffer_minutes' => (int) env('ORDER_SCHEDULING_DISPATCH_BUFFER_MINUTES', 10),
+        // Scheduled orders one customer may have waiting at once.
+        'max_waiting_per_customer' => (int) env('ORDER_SCHEDULING_MAX_WAITING', 3),
+        'late_release_cancel_minutes' => (int) env('ORDER_SCHEDULING_LATE_CANCEL_MINUTES', 60),
+    ],
+
+    /*
+     * Tips for drivers (tracker #54), in minor units of each currency.
+     *
+     * The whole tip goes to the driver. The customer picks a preset or types
+     * an amount up to max_minor; a tip may be added after delivery for
+     * after_delivery_hours (paid by mobile money, as the driver has left).
+     */
+    'tips' => [
+        'enabled' => (bool) env('ORDER_TIPS_ENABLED', true),
+        'after_delivery_hours' => (int) env('ORDER_TIPS_AFTER_DELIVERY_HOURS', 24),
+        'currencies' => [
+            'CDF' => ['presets' => [50000, 100000, 200000], 'max_minor' => (int) env('ORDER_TIPS_MAX_CDF', 5000000)],
+            'USD' => ['presets' => [100, 200, 500], 'max_minor' => (int) env('ORDER_TIPS_MAX_USD', 2000)],
+        ],
+    ],
 ];

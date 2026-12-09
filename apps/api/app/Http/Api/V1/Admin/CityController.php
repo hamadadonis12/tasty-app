@@ -49,6 +49,10 @@ final class CityController extends Controller
                 ->map(fn (DeliveryZone $z): array => ['id' => $z->public_id, 'name' => $z->name, 'active' => (bool) $z->active])->values()->all(),
             'restaurants' => Restaurant::where('city_id', $c->getKey())->count(),
             'drivers' => Driver::where('city_id', $c->getKey())->count(),
+            // Proof-of-delivery photo before the hand-over code (feature #41):
+            // null follows the platform setting, which is reported beside it.
+            'proof_photo_required' => $c->getAttribute('proof_photo_required') === null ? null : (bool) $c->getAttribute('proof_photo_required'),
+            'proof_photo_required_by_platform' => (bool) config('handover.proof_photo.required', false),
         ])->values()->all());
     }
 
@@ -231,6 +235,8 @@ final class CityController extends Controller
             'support_email' => ['sometimes', 'nullable', 'email', 'max:160'],
             'support_whatsapp' => ['sometimes', 'nullable', 'string', 'max:32'],
             'active' => ['sometimes', 'boolean'],
+            // Feature #41: true or false for this city, null to follow the platform.
+            'proof_photo_required' => ['sometimes', 'nullable', 'boolean'],
         ];
     }
 

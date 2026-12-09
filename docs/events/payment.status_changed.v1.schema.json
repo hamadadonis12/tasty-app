@@ -83,6 +83,14 @@
             "currency": {
               "type": "string",
               "pattern": "^[A-Z]{3}$"
+            },
+            "purpose": {
+              "type": "string",
+              "enum": [
+                "order",
+                "tip"
+              ],
+              "description": "What the payment is for: the order (with any tip chosen at checkout), or a tip for the driver added after delivery (tracker #54). Absent in events written before tips existed: read as order."
             }
           },
           "required": [

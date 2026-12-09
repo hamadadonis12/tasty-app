@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.tastylife.cd/events/order.status_changed.v1.schema.json",
   "title": "order.status_changed, version 1",
-  "description": "An order moved to another status: accepted, preparing, ready, dispatched, picked_up, delivered or cancelled. Topic tastylife.orders, keyed by the order id (driver events: the driver id).",
+  "description": "An order moved to another status: placed (an order for later released to its restaurant, G-124), accepted, preparing, ready, dispatched, picked_up, delivered or cancelled. Topic tastylife.orders, keyed by the order id (driver events: the driver id).",
   "allOf": [
     {
       "$ref": "envelope.v1.schema.json"
@@ -46,6 +46,7 @@
             "from": {
               "type": "string",
               "enum": [
+                "scheduled",
                 "placed",
                 "accepted",
                 "preparing",
@@ -59,6 +60,7 @@
             "to": {
               "type": "string",
               "enum": [
+                "scheduled",
                 "placed",
                 "accepted",
                 "preparing",
@@ -84,6 +86,9 @@
                 "not_accepted",
                 "no_driver",
                 "operations",
+                "delivery_failed",
+                "payment_not_received",
+                "schedule_missed",
                 null
               ],
               "description": "Set only when to is cancelled."

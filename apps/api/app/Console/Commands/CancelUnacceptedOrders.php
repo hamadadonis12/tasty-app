@@ -33,18 +33,19 @@ final class CancelUnacceptedOrders extends Command
 
         // Counted from when the restaurant could see the order: a mobile-money
         // order from its payment, and not at all while it waits for one -
-        // orders:expire-unpaid deals with those (tracker RM-21).
+        // orders:expire-unpaid deals with those (tracker RM-21). An order for
+        // later from when it was released to the kitchen (G-124).
         $cutoff = now()->subMinutes($minutes);
 
         // The same rule again on the locked order (review F3): a restaurant
         // accepting at minute fifteen, after the select, keeps its order.
         $stillUnaccepted = fn (Order $current): bool => $current->status === OrderStatus::Placed
             && ! $current->isAwaitingPayment()
-            && ($current->getAttribute('paid_at') ?? $current->placed_at)?->lt($cutoff) === true;
+            && ($current->getAttribute('released_at') ?? $current->getAttribute('paid_at') ?? $current->placed_at)?->lt($cutoff) === true;
 
         Order::where('status', OrderStatus::Placed->value)
             ->visibleToRestaurant()
-            ->whereRaw('coalesce(paid_at, placed_at) < ?', [$cutoff])
+            ->whereRaw('coalesce(released_at, paid_at, placed_at) < ?', [$cutoff])
             ->orderBy('id')
             ->each(function (Order $order) use ($orders, &$cancelled, $stillUnaccepted): void {
                 try {

@@ -220,7 +220,14 @@ class _OrderCard extends StatelessWidget {
                       ),
                     ),
                     const Spacer(),
-                    if (order.placedAt != null)
+                    // An order for later shows the time it is for (G-124).
+                    if (order.scheduledFor != null)
+                      Text(
+                        tr('For {time}', {'time': _dateTime(order.scheduledFor!)}),
+                        key: Key('history-scheduled-${order.id}'),
+                        style: text.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+                      )
+                    else if (order.placedAt != null)
                       Text(
                         _date(order.placedAt!),
                         style: text.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
@@ -236,6 +243,7 @@ class _OrderCard extends StatelessWidget {
   }
 
   static String _statusLabel(String status) => switch (status) {
+        'scheduled' => tr('Scheduled'),
         'placed' => tr('Sent to the restaurant'),
         'accepted' => tr('Accepted'),
         'preparing' => tr('Being prepared'),
@@ -309,6 +317,9 @@ String _money(int centimes) {
 
   return '$buffer FC';
 }
+
+String _dateTime(DateTime at) =>
+    '${_date(at)} ${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
 
 String _date(DateTime at) =>
     '${at.day.toString().padLeft(2, '0')}/${at.month.toString().padLeft(2, '0')}';

@@ -7,6 +7,7 @@ import { revalidatePath } from "next/cache";
 import { ApiError, api } from "./api";
 import { getT } from "./i18n/server";
 import type { MessageKey } from "./i18n/messages";
+import { proofPhotoRule } from "./proof-photo-rule";
 
 /**
  * Changes for cities, catalogue, money, disputes, growth and support
@@ -92,6 +93,7 @@ export async function updateCity(_s: OperationResult | null, form: FormData): Pr
     support_email: optional(form, "support_email"),
     support_whatsapp: optional(form, "support_whatsapp"),
     active: form.get("active") === "on",
+    ...proofPhotoRule(form),
   }, "ops.saved", ["/cities"]);
 }
 

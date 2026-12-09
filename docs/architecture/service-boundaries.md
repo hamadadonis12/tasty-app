@@ -99,6 +99,19 @@ Each line is a `KNOWN_EXCEPTIONS` entry in the test, written
 | EventBus → PushNotifier | The realtime feed also triggers pushes | Notifications consumes the domain events and decides what to push |
 | RealtimeAudiences → RestaurantAccess | Who may listen to a restaurant's feed | Stays a synchronous read; RestaurantAccess becomes a small published query of Catalogue |
 
+Crossings done with an in-process event rather than a call (no exception
+needed, and the shape the future consumers take):
+
+| Event | From → to | What it does |
+|---|---|---|
+| `App\Events\OrderBecameReady` | Ordering → Fulfilment | A ready order is dispatched |
+| `App\Events\TipConfirmed` | Ordering → Fulfilment | A tip paid after delivery (tracker #54) is recorded in the driver's earnings by `App\Listeners\RecordTipForDriver` |
+
+A tip chosen at checkout needs no event: the earnings ledger records it with
+the delivery, reading the order through the delivery's own relation. The
+cash a driver collects (order total plus that tip) is worked out inside
+Fulfilment (`HandoverService::cashDue`), not asked of Ordering.
+
 ## Cross-module writes today, and the plan for each
 
 The calls above go through the owner's code. These write another module's

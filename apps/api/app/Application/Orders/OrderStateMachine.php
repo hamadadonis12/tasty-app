@@ -300,7 +300,8 @@ final class OrderStateMachine
      */
     private function returnStock(Order $order, OrderStatus $from): void
     {
-        if (! in_array($from, [OrderStatus::Placed, OrderStatus::Accepted], true)) {
+        // An order for later took its stock when it was placed (G-124).
+        if (! in_array($from, [OrderStatus::Scheduled, OrderStatus::Placed, OrderStatus::Accepted], true)) {
             return;
         }
 
@@ -328,6 +329,9 @@ final class OrderStateMachine
     private function stampTimestamp(Order $order, OrderStatus $to, ?string $reason, ?CancellationReason $code): void
     {
         match ($to) {
+            // Only an order for later reaches placed by a transition: the
+            // moment the scheduler handed it to the kitchen (G-124).
+            OrderStatus::Placed => $order->setAttribute('released_at', now()),
             OrderStatus::Accepted => $order->accepted_at = now(),
             OrderStatus::Ready => $order->ready_at = now(),
             OrderStatus::Delivered => $order->delivered_at = now(),

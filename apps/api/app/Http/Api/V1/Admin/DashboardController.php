@@ -134,7 +134,8 @@ final class DashboardController extends Controller
                 'paid_today_by_currency' => $this->earningsToday($today, $cityId)
                     ->selectRaw('currency, sum(amount_centimes) as total')->groupBy('currency')->orderBy('currency')->toBase()->get()
                     ->mapWithKeys(fn ($row): array => [(string) $row->currency => (int) $row->total])->all(),
-                'entries_today' => $this->earningsToday($today, $cityId)->count(),
+                // Deliveries paid; tips (tracker #54) are in the sums above.
+                'entries_today' => $this->earningsToday($today, $cityId)->where('kind', DriverEarning::DELIVERY)->count(),
             ],
 
             // The last 14 days across every restaurant, on the city's

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Api\V1\Resources;
 
 use App\Application\Orders\OrderAdjustments;
+use App\Application\Orders\OrderScheduling;
 use App\Domain\Accounts\Permission;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Orders\CancellationReason;
@@ -71,6 +72,22 @@ final class OwnerOrderResource
 
             // Collected by the customer, or delivered by a driver (G-131).
             'fulfilment' => $order->getAttribute('fulfilment') ?? 'delivery',
+
+            /*
+             * Ordered for later (G-124): the time the customer wants it, and
+             * about when the kitchen gets it. Nothing to start before then;
+             * it arrives as a new order at release.
+             */
+            'scheduled_for' => $order->getAttribute('scheduled_for')?->toIso8601String(),
+            'releases_at' => $order->isScheduled() ? app(OrderScheduling::class)->releaseAt($order)?->toIso8601String() : null,
+            'released_at' => $order->getAttribute('released_at')?->toIso8601String(),
+
+            /*
+             * The customer's tip for the driver (tracker #54). Shown so the
+             * restaurant is not surprised by it, and never counted as theirs:
+             * total_centimes above, the reports and the statements leave it out.
+             */
+            'driver_tip_centimes' => (int) ($order->getAttribute('tip_centimes') ?? 0),
 
             // Busy mode, adjustments and failed deliveries, at a glance.
             'adjusted_centimes' => (int) ($order->getAttribute('adjusted_centimes') ?? 0),

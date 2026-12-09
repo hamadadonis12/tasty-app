@@ -4,16 +4,20 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Customer;
 
+use App\Application\Cities\CityDirectory;
 use App\Application\Customers\CartValidator;
 use App\Application\Customers\LoyaltyLedger;
 use App\Application\Customers\OrderPlacement;
 use App\Application\Customers\QuoteBook;
 use App\Application\Growth\DiscountCodes;
+use App\Application\Orders\OrderScheduling;
 use App\Application\Orders\OrderStateMachine;
+use App\Application\Orders\OrderTips;
 use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderPaymentMethod;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Orders\PaymentMethodAvailability;
+use App\Domain\Providers\H3Index;
 use App\Domain\Shared\Currency;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
@@ -24,6 +28,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\Order;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -73,11 +78,19 @@ final class OrderController extends Controller
             // Points the customer wants to spend, shown with what they take
             // off before the order is placed (tracker CA-14).
             'loyalty_points' => ['nullable', 'integer', 'min:0', 'max:1000000'],
+            // A slot for later (G-124): the cart is checked for the moment
+            // the kitchen would get it. Placement checks the slot again.
+            'scheduled_for' => ['nullable', 'date'],
+            // The driver's tip (#54), shown in the amount to pay.
+            'tip_centimes' => ['nullable', 'integer', 'min:0', 'max:100000000'],
         ] + $this->lineRules());
 
         $fulfilment = $validated['fulfilment'] ?? CartValidator::DELIVERY;
         $branch = $this->branch($validated['branch_id']);
         [$lat, $lng] = $fulfilment === CartValidator::PICKUP ? [null, null] : $this->coordinates($request, $validated);
+        $schedule = isset($validated['scheduled_for'])
+            ? $this->slotCheck($branch, CarbonImmutable::parse((string) $validated['scheduled_for']), $lat, $lng, $fulfilment === CartValidator::PICKUP)
+            : null;
 
         $result = $this->cart->validate(
             $branch,
@@ -86,7 +99,9 @@ final class OrderController extends Controller
             $lng,
             isset($validated['client_subtotal_centimes']) ? (int) $validated['client_subtotal_centimes'] : null,
             fulfilment: $fulfilment,
+            kitchenAt: $schedule['kitchen_at'] ?? null,
         );
+        $tip = (int) ($validated['tip_centimes'] ?? 0);
 
         /*
          * A locked quote (audit G-119): placing the order with this id within
@@ -127,9 +142,24 @@ final class OrderController extends Controller
             // applied above. Placing the order with these same choices
             // charges exactly this (tracker RM-22); send it back as
             // client_payable_centimes.
+            // A tip chosen at checkout is added on top (tracker #54): it is
+            // paid with the order and is all the driver's.
             'payable_total_centimes' => (int) max(0, (int) $result['total_centimes']
                 - (int) (($discount['valid'] ?? false) ? $discount['amount_minor'] : 0)
-                - (int) ($loyalty['discount_centimes'] ?? 0)),
+                - (int) ($loyalty['discount_centimes'] ?? 0)) + $tip,
+            'tip_centimes' => $tip,
+            // What the tip choice offers in this order's currency.
+            'tips' => OrderTips::options((string) $result['currency']) + [
+                'allowed' => $fulfilment !== CartValidator::PICKUP,
+            ],
+            // The slot asked for, when one was (G-124): null when it is
+            // fine, otherwise why not, so checkout can ask for another.
+            'schedule' => $schedule === null ? null : [
+                'scheduled_for' => $schedule['scheduled_for'],
+                'bookable' => $schedule['bookable'],
+                'reason' => $schedule['reason'],
+                'message' => $schedule['message'],
+            ],
             'fulfilment' => $result['fulfilment'],
             'changes' => $result['changes'],
             'orderable' => $result['orderable'],
@@ -180,6 +210,13 @@ final class OrderController extends Controller
             // How the customer pays (tracker CA-14): cash, the default, or a
             // mobile-money network paid before the restaurant sees the order.
             'payment_method' => ['nullable', Rule::enum(OrderPaymentMethod::class)],
+            // Deliver (or collect) at a chosen slot instead of now (G-124):
+            // one of the starts_at values from the slots endpoint.
+            'scheduled_for' => ['nullable', 'date'],
+            // The driver's tip, in the order's minor unit (tracker #54).
+            'tip_centimes' => ['nullable', 'integer', 'min:0', 'max:100000000'],
+            // Leave it at the door (feature #41); only for an order paid online.
+            'leave_at_door' => ['nullable', 'boolean'],
         ] + $this->lineRules());
 
         $customer = $this->customer($request);
@@ -214,9 +251,61 @@ final class OrderController extends Controller
             clientPayableCentimes: isset($validated['client_payable_centimes'])
                 ? (int) $validated['client_payable_centimes']
                 : null,
+            scheduledFor: isset($validated['scheduled_for']) ? CarbonImmutable::parse((string) $validated['scheduled_for']) : null,
+            tipCentimes: (int) ($validated['tip_centimes'] ?? 0),
+            leaveAtDoor: (bool) ($validated['leave_at_door'] ?? false),
         );
 
         return ApiResponse::data(CustomerOrderResource::make($order), status: 201);
+    }
+
+    /**
+     * The times a customer may order for later at this branch (G-124).
+     *
+     * Built from the branch's opening hours and closures, its preparation
+     * time (busy mode included) and, for a delivery, the travel estimate to
+     * the address. Advisory like the cart: placement checks the slot again.
+     * Open to guests, like the cart.
+     */
+    public function slots(Request $request, string $branch): JsonResponse
+    {
+        $validated = $request->validate([
+            'fulfilment' => ['nullable', Rule::in([CartValidator::DELIVERY, CartValidator::PICKUP])],
+            'address_id' => ['nullable', 'uuid'],
+            'lat' => ['exclude_if:fulfilment,pickup', 'required_without:address_id', 'numeric', 'between:-90,90'],
+            'lng' => ['exclude_if:fulfilment,pickup', 'required_without:address_id', 'numeric', 'between:-180,180'],
+        ]);
+
+        $model = $this->branch($branch);
+        $pickup = ($validated['fulfilment'] ?? CartValidator::DELIVERY) === CartValidator::PICKUP;
+        [$lat, $lng] = $pickup ? [null, null] : $this->coordinates($request, $validated);
+        $scheduling = app(OrderScheduling::class);
+        $travel = $scheduling->travelMinutes($model, $this->cellFor($lat, $lng), $pickup);
+        $enabled = OrderScheduling::enabled() && $model->status === 'active';
+        $timezone = (string) ($model->getAttribute('timezone') ?: app(CityDirectory::class)->timezone((int) $model->getAttribute('city_id')));
+
+        $days = [];
+        foreach ($enabled ? $scheduling->slots($model, $travel) : [] as $slot) {
+            $date = $slot['starts_at']->setTimezone($timezone)->format('Y-m-d');
+            $days[$date][] = [
+                'starts_at' => $slot['starts_at']->toIso8601String(),
+                'ends_at' => $slot['ends_at']->toIso8601String(),
+                // The branch's own clock, so the app shows the restaurant's time.
+                'local_time' => $slot['starts_at']->setTimezone($timezone)->format('H:i'),
+            ];
+        }
+
+        return ApiResponse::data([
+            'branch_id' => $model->public_id,
+            'enabled' => $enabled,
+            'fulfilment' => $pickup ? CartValidator::PICKUP : CartValidator::DELIVERY,
+            'timezone' => $timezone,
+            'slot_minutes' => OrderScheduling::slotMinutes(),
+            'max_days_ahead' => (int) config('orders.scheduling.max_days_ahead', 3),
+            // Preparation (busy mode included) plus travel: the least notice.
+            'lead_minutes' => $model->effectivePreparationMinutes() + $travel,
+            'days' => array_map(fn (string $date, array $slots): array => ['date' => $date, 'slots' => $slots], array_keys($days), array_values($days)),
+        ], meta: ['advisory' => true]);
     }
 
     /** The customer's own order history, newest first. */
@@ -242,8 +331,10 @@ final class OrderController extends Controller
     /** The one order still on its way, if there is one. */
     public function active(Request $request): JsonResponse
     {
+        // An order for later is not on its way until it is released (G-124);
+        // it is in the history with its time.
         $order = Order::where('customer_id', $this->customer($request)->id)
-            ->whereNotIn('status', ['delivered', 'cancelled'])
+            ->whereNotIn('status', ['delivered', 'cancelled', OrderStatus::Scheduled->value])
             ->with(['items.modifiers', 'branch.restaurant'])
             ->orderByDesc('placed_at')
             ->first();
@@ -273,8 +364,9 @@ final class OrderController extends Controller
 
         $model = $this->ownOrder($request, $order);
 
+        // An order for later is free to cancel until it is released (G-124).
         $stillPlaced = function (Order $current): bool {
-            if ($current->status !== OrderStatus::Placed) {
+            if (! in_array($current->status, [OrderStatus::Scheduled, OrderStatus::Placed], true)) {
                 throw DomainException::of(ErrorCode::InvalidStageTransition, [
                     'from' => $current->status->value,
                     'to' => OrderStatus::Cancelled->value,
@@ -440,6 +532,40 @@ final class OrderController extends Controller
             'reason' => $reason,
             'message' => $message,
         ];
+    }
+
+    /**
+     * Whether a slot can be booked, for the cart's answer (G-124).
+     *
+     * @return array{scheduled_for: string, bookable: bool, reason: ?string, message: ?string, kitchen_at: ?CarbonImmutable}
+     */
+    private function slotCheck(Branch $branch, CarbonImmutable $slot, ?float $lat, ?float $lng, bool $pickup): array
+    {
+        $scheduling = app(OrderScheduling::class);
+        $travel = $scheduling->travelMinutes($branch, $this->cellFor($lat, $lng), $pickup);
+
+        try {
+            $at = $scheduling->assertBookable($branch, $slot, $travel);
+
+            return ['scheduled_for' => $at->toIso8601String(), 'bookable' => true, 'reason' => null, 'message' => null,
+                'kitchen_at' => $at->subMinutes($branch->effectivePreparationMinutes() + $travel)];
+        } catch (DomainException $e) {
+            return ['scheduled_for' => $slot->utc()->toIso8601String(), 'bookable' => false,
+                'reason' => (string) ($e->details['reason'] ?? 'unavailable'), 'message' => $e->getMessage(), 'kitchen_at' => null];
+        }
+    }
+
+    private function cellFor(?float $lat, ?float $lng): ?string
+    {
+        if ($lat === null || $lng === null) {
+            return null;
+        }
+
+        try {
+            return app(H3Index::class)->latLngToCell($lat, $lng, (int) config('dispatch.h3.resolution'));
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     /**

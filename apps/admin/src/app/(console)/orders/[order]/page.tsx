@@ -3,6 +3,7 @@ import { codeLabel } from "@/lib/labels";
 
 import { Card, Pill, Table } from "@/components/ui";
 import { DecisionForm } from "@/components/decision-form";
+import { DeliveryProof } from "@/components/delivery-proof";
 import { releaseHold } from "@/lib/decision-actions";
 import { LoadFailure } from "@/components/load-failure";
 import { ApiError, api, money, shortDateTime } from "@/lib/api";
@@ -54,7 +55,13 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
             <Row label={t("orders.area")} value={order.delivery_area || "—"} />
             <Row label={t("orders.payment")} value={t(`payment.${order.payment_state}` as Parameters<typeof t>[0])} />
             <Row label={t("orders.placed")} value={shortDateTime(order.placed_at, locale)} />
+            {order.scheduled_for && <Row label={t("orders.scheduledFor")} value={shortDateTime(order.scheduled_for, locale)} />}
+            {order.released_at && <Row label={t("orders.releasedAt")} value={shortDateTime(order.released_at, locale)} />}
+            {order.leave_at_door && <Row label={t("orders.leaveAtDoor")} value="✓" />}
             <Row label={t("src_deliveries_delivery_page.delivered")} value={shortDateTime(order.delivered_at, locale)} />
+            {order.cash_collected_centimes !== null && (
+              <Row label={t("orders.cashCollected")} value={money(order.cash_collected_centimes, cur)} />
+            )}
             {order.cancelled_at && (
               <>
                 <Row label={t("orders.cancelled")} value={shortDateTime(order.cancelled_at, locale)} />
@@ -102,6 +109,13 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
               />
             ))}
             <Row label={t("src_deliveries_page.total")} value={money(order.total_centimes, cur)} />
+            {(order.tip_centimes ?? 0) > 0 && (
+              // All the driver's; never in the total or the restaurant's figures (#54).
+              <Row
+                label={`${t("orders.driverTip")}${order.tip_source ? ` · ${t(`orders.tipSource.${order.tip_source}`)}` : ""}`}
+                value={money(order.tip_centimes ?? 0, cur)}
+              />
+            )}
           </dl>
         </Card>
       </div>
@@ -180,11 +194,14 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
         <Card title={t("src_layout.deliveries")}>
           <ul className="space-y-2 text-sm">
             {order.deliveries.map((d) => (
-              <li key={d.id} className="flex items-center justify-between gap-3">
-                <Link href={`/deliveries/${d.id}`} className="underline">
-                  {d.driver ?? t("src_deliveries_page.not_assigned")}
-                </Link>
-                <Pill>{d.stage_label}</Pill>
+              <li key={d.id} className="space-y-2">
+                <div className="flex items-center justify-between gap-3">
+                  <Link href={`/deliveries/${d.id}`} className="underline">
+                    {d.driver ?? t("src_deliveries_page.not_assigned")}
+                  </Link>
+                  <Pill>{d.stage_label}</Pill>
+                </div>
+                {d.proof && <DeliveryProof proof={d.proof} t={t} locale={locale} />}
               </li>
             ))}
           </ul>

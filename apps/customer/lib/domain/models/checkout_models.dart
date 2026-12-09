@@ -203,3 +203,132 @@ class DiscountPreview {
   /// Why not, in the customer's language.
   final String? message;
 }
+
+/// What a tip for the driver may be, in one currency (tracker #54).
+///
+/// The amounts come from the API: presets to tap and the most a tip can be.
+/// All of a tip goes to the driver; it is never part of the order total.
+@immutable
+class TipOptions {
+  const TipOptions({
+    required this.enabled,
+    required this.currency,
+    required this.presets,
+    required this.maxCentimes,
+    this.allowed = true,
+  });
+
+  factory TipOptions.fromJson(Map<String, dynamic> json) => TipOptions(
+        enabled: json['enabled'] as bool? ?? false,
+        currency: json['currency'] as String? ?? 'CDF',
+        presets: ((json['presets'] as List?) ?? const [])
+            .whereType<int>()
+            .where((p) => p > 0)
+            .toList(growable: false),
+        maxCentimes: json['max_centimes'] as int? ?? 0,
+        allowed: json['allowed'] as bool? ?? true,
+      );
+
+  final bool enabled;
+  final String currency;
+  final List<int> presets;
+  final int maxCentimes;
+
+  /// False for an order with no driver to tip (a pickup).
+  final bool allowed;
+
+  /// Whether a tip can be chosen at all.
+  bool get offered => enabled && allowed && maxCentimes > 0;
+}
+
+/// One time an order for later can be delivered or collected (G-124).
+@immutable
+class DeliverySlot {
+  const DeliverySlot({required this.startsAt, required this.localTime});
+
+  factory DeliverySlot.fromJson(Map<String, dynamic> json) => DeliverySlot(
+        startsAt: json['starts_at'] as String? ?? '',
+        localTime: json['local_time'] as String? ?? '',
+      );
+
+  /// The slot as the API sends it and wants it back: an ISO-8601 instant.
+  final String startsAt;
+
+  /// "18:30", on the restaurant's clock.
+  final String localTime;
+}
+
+/// One day's slots, on the restaurant's calendar.
+@immutable
+class DeliverySlotDay {
+  const DeliverySlotDay({required this.date, required this.slots});
+
+  factory DeliverySlotDay.fromJson(Map<String, dynamic> json) => DeliverySlotDay(
+        date: json['date'] as String? ?? '',
+        slots: ((json['slots'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((e) => DeliverySlot.fromJson(e.cast<String, dynamic>()))
+            .where((s) => s.startsAt.isNotEmpty)
+            .toList(growable: false),
+      );
+
+  /// "2026-12-03".
+  final String date;
+  final List<DeliverySlot> slots;
+}
+
+/// The times a branch can take an order for later (G-124), from its hours,
+/// its preparation time and the travel time to the address.
+@immutable
+class DeliverySlots {
+  const DeliverySlots({required this.enabled, required this.days});
+
+  factory DeliverySlots.fromJson(Map<String, dynamic> json) => DeliverySlots(
+        enabled: json['enabled'] as bool? ?? false,
+        days: ((json['days'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((e) => DeliverySlotDay.fromJson(e.cast<String, dynamic>()))
+            .where((d) => d.slots.isNotEmpty)
+            .toList(growable: false),
+      );
+
+  static const none = DeliverySlots(enabled: false, days: []);
+
+  final bool enabled;
+  final List<DeliverySlotDay> days;
+
+  /// Ordering for later is offered only when there is a time to choose.
+  bool get offered => enabled && days.isNotEmpty;
+
+  /// The slot with this start, or null when it is no longer offered.
+  DeliverySlot? byStart(String startsAt) {
+    for (final day in days) {
+      for (final slot in day.slots) {
+        if (slot.startsAt == startsAt) return slot;
+      }
+    }
+    return null;
+  }
+}
+
+/// Whether the slot sent with a cart can still be booked (G-124).
+@immutable
+class ScheduleCheck {
+  const ScheduleCheck({required this.scheduledFor, required this.bookable, this.reason, this.message});
+
+  factory ScheduleCheck.fromJson(Map<String, dynamic> json) => ScheduleCheck(
+        scheduledFor: json['scheduled_for'] as String? ?? '',
+        bookable: json['bookable'] as bool? ?? false,
+        reason: json['reason'] as String?,
+        message: json['message'] as String?,
+      );
+
+  final String scheduledFor;
+  final bool bookable;
+
+  /// too_soon, too_far, branch_closed, not_a_slot...
+  final String? reason;
+
+  /// Why not, in the customer's language.
+  final String? message;
+}

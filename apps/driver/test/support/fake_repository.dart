@@ -238,6 +238,26 @@ class FakeDriverRepository implements DriverRepository {
         ));
   }
 
+  /// Proof of delivery (feature #41): what came in, and what to answer.
+  final List<String> proofPhotoNames = [];
+  Result<ActiveDelivery>? proofPhotoResult;
+  Result<ActiveDelivery>? leaveAtDoorResult;
+  final List<String> leaveAtDoorKeys = [];
+
+  @override
+  Future<Result<ActiveDelivery>> uploadProofPhoto(String deliveryId, List<int> bytes, String filename) async {
+    calls.add('proof-photo:$deliveryId');
+    proofPhotoNames.add(filename);
+    return proofPhotoResult ?? _noDelivery();
+  }
+
+  @override
+  Future<Result<ActiveDelivery>> leaveAtDoor(String deliveryId, {required String idempotencyKey}) async {
+    calls.add('left-at-door:$deliveryId');
+    leaveAtDoorKeys.add(idempotencyKey);
+    return leaveAtDoorResult ?? _noDelivery();
+  }
+
   @override
   Future<Result<ActiveDelivery>> verifyHandover(
     String deliveryId, {

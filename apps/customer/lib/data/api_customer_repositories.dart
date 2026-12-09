@@ -533,12 +533,16 @@ class ApiOrderingRepository with _Envelope implements OrderingRepository {
     String fulfilment = 'delivery',
     int loyaltyPoints = 0,
     String? discountCode,
+    String? scheduledFor,
+    int tipCentimes = 0,
   }) async {
     final pickup = fulfilment == 'pickup';
     final code = discountCode?.trim();
 
     return map(
       await _client.post('/customer/cart/validate', body: {
+        'scheduled_for': ?scheduledFor,
+        if (tipCentimes > 0) 'tip_centimes': tipCentimes,
         'branch_id': branchId,
         'lines': lines.map((l) => l.toJson()).toList(),
         if (pickup) 'fulfilment': 'pickup',
@@ -550,6 +554,45 @@ class ApiOrderingRepository with _Envelope implements OrderingRepository {
         if (code != null && code.isNotEmpty) 'discount_code': code,
       }),
       CartValidation.fromJson,
+    );
+  }
+
+  @override
+  Future<Result<DeliverySlots>> deliverySlots({
+    required String branchId,
+    String fulfilment = 'delivery',
+    String? addressId,
+    double? lat,
+    double? lng,
+  }) async {
+    final pickup = fulfilment == 'pickup';
+
+    return map(
+      await _client.get('/customer/branches/$branchId/slots', query: {
+        if (pickup) 'fulfilment': 'pickup',
+        if (!pickup && addressId != null) 'address_id': addressId,
+        if (!pickup && addressId == null && lat != null) 'lat': lat.toString(),
+        if (!pickup && addressId == null && lng != null) 'lng': lng.toString(),
+      }),
+      DeliverySlots.fromJson,
+    );
+  }
+
+  @override
+  Future<Result<PaymentAttempt>> tipAfterDelivery(
+    String orderId, {
+    required int amountCentimes,
+    required String method,
+    required String phone,
+    required String idempotencyKey,
+  }) async {
+    return map(
+      await _client.post(
+        '/customer/orders/$orderId/tip',
+        idempotencyKey: idempotencyKey,
+        body: {'amount_centimes': amountCentimes, 'method': method, 'phone': phone.trim()},
+      ),
+      PaymentAttempt.fromJson,
     );
   }
 
@@ -595,6 +638,9 @@ class ApiOrderingRepository with _Envelope implements OrderingRepository {
     String paymentMethod = 'cash',
     String? discountCode,
     int? clientPayableCentimes,
+    String? scheduledFor,
+    int tipCentimes = 0,
+    bool leaveAtDoor = false,
   }) async {
     final pickup = fulfilment == 'pickup';
     final code = discountCode?.trim();
@@ -619,6 +665,10 @@ class ApiOrderingRepository with _Envelope implements OrderingRepository {
           'client_payable_centimes': ?clientPayableCentimes,
           'payment_method': paymentMethod,
           if (code != null && code.isNotEmpty) 'discount_code': code,
+          // For later (G-124), the driver's tip (#54), left at the door (#41).
+          'scheduled_for': ?scheduledFor,
+          if (tipCentimes > 0) 'tip_centimes': tipCentimes,
+          if (leaveAtDoor && !pickup) 'leave_at_door': true,
         },
       ),
       CustomerOrder.fromJson,
