@@ -46,8 +46,20 @@ final class ProgressiveDelay
 
         // add() starts the window only once; increment() is atomic and keeps
         // the expiry.
-        Cache::add($countKey, 0, now()->addSeconds($this->windowSeconds));
+        $started = Cache::add($countKey, 0, now()->addSeconds($this->windowSeconds));
         $count = (int) Cache::increment($countKey);
+
+        /*
+         * The window ended between the two calls (PR #60 review): add() saw
+         * the old count, which then expired, and increment() started a new
+         * one - with no expiry, as Redis INCR does, so the delay would never
+         * reset for this key. A count of 1 that add() did not create is that
+         * case; it gets the window it should have had. (Laravel's own
+         * RateLimiter::hit() guards the same gap.)
+         */
+        if (! $started && $count === 1) {
+            Cache::touch($countKey, now()->addSeconds($this->windowSeconds));
+        }
 
         if ($count <= $this->free) {
             return 0;
