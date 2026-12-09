@@ -34,3 +34,24 @@ body {
   color: var(--color-ink);
   font-family: var(--font-sans);
 }
+
+/*
+ * The kitchen ticket (an 80 mm receipt printer). A page of its own size,
+ * so the browser prints a narrow strip as long as the order rather than an
+ * A4 sheet; the rest of the page is hidden in print by `print:hidden`.
+ */
+@page ticket {
+  size: 80mm auto;
+  margin: 3mm;
+}
+
+@media print {
+  body {
+    background: #fff;
+  }
+
+  .kitchen-ticket {
+    page: ticket;
+    width: 74mm;
+  }
+}

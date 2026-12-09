@@ -29,7 +29,7 @@ data lines and the controllers to these rules: see
 | **Payments** | `Payments`, `Settlements` | `payments`, `payment_events`, `commission_rules`, `settlement_statements`, `settlement_lines`, `settlement_adjustments`, `reconciliation_reports`, `reconciliation_mismatches`, `driver_cash_entries` |
 | **Fulfilment** | `Deliveries`, `Dispatch`, `Handover`, `Earnings` | `deliveries`, `delivery_events`, `dispatch_offers`, `dispatch_attempts`, `dispatch_attempt_rejections`, `handover_codes`, `handover_attempts`, `driver_earnings`, `delivery_failures` |
 | **Drivers** | `Drivers` | `drivers`, `driver_vehicles`, `driver_documents`, `driver_kyc_events`, `driver_locations`, `driver_location_history`, `driver_document_notices` |
-| **Notifications** | `Notifications`, `Devices` | `device_tokens`, `device_accounts`, `user_notifications` |
+| **Notifications** | `Notifications`, `Devices` | `device_tokens`, `device_accounts`, `user_notifications`, `broadcasts` |
 | **Support** | `Support`, `Disputes` | `support_teams`, `support_team_members`, `support_sla_targets`, `support_cases`, `support_case_events`, `help_articles`, `disputes`, `dispute_events` |
 | **Risk** | `Risk` | `risk_flags` |
 | **Reporting** | `Reporting` | none: reads, from the replica where there is one |
@@ -68,6 +68,17 @@ same values appear in the event schemas in `docs/events`.
 Calls in the other direction - a downstream module telling an upstream one
 to change - are what domain events are for: the upstream module consumes the
 event instead.
+
+## Ports: asking without calling
+
+A module that needs an answer from modules it may not call declares an
+interface of its own, and a module that may read them implements it; the
+container joins the two (`AppServiceProvider`). The asking module imports
+only its own interface, so the boundary holds.
+
+| Port (owner) | Answered by | What it answers |
+|---|---|---|
+| `Notifications\BroadcastAudience` | `Reporting\BroadcastRecipients` | Who a message to many customers or drivers reaches (G-127, #51): logins that are not suspended, customers who turned offers on, people in a city. When Notifications leaves, this becomes a call to that read model. |
 
 ## Cross-module calls today, and the plan for each
 

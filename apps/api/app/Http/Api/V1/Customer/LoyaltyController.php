@@ -73,7 +73,11 @@ final class LoyaltyController extends Controller
             'points' => $entry->points,
             // The administrator's own note when there is one; otherwise
             // the reason, worded now in the reader's language (NF-054).
-            'note' => $entry->note ?? $this->describe((string) $entry->reason, $reference === null ? null : (string) $reference),
+            // A goodwill gift's note is support's internal reason (G-129):
+            // the customer is only told it is a gift.
+            'note' => $entry->reason === 'goodwill'
+                ? $this->describe('goodwill', null)
+                : ($entry->note ?? $this->describe((string) $entry->reason, $reference === null ? null : (string) $reference)),
             'order_reference' => $reference,
             'occurred_at' => $entry->occurred_at->toIso8601String(),
         ];
@@ -86,6 +90,7 @@ final class LoyaltyController extends Controller
             'redeemed' => __('Used on order :reference', ['reference' => (string) $reference]),
             'reversed' => __('Returned from cancelled order :reference', ['reference' => (string) $reference]),
             'referral' => __('A friend you invited received their first order'),
+            'goodwill' => __('A gift from TastyLife'),
             default => null,
         };
     }

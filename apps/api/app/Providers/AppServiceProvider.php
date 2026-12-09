@@ -7,7 +7,9 @@ namespace App\Providers;
 use App\Application\Customers\CatalogueCache;
 use App\Application\Customers\OtpService;
 use App\Application\Devices\PushResultHandler;
+use App\Application\Notifications\BroadcastAudience;
 use App\Application\Payments\PaymentOptions;
+use App\Application\Reporting\BroadcastRecipients;
 use App\Application\Settlements\DriverAdjustmentLedger;
 use App\Application\Settlements\DriverCashLedger;
 use App\Domain\Accounts\LoginIdentifier;
@@ -87,6 +89,11 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        // Who a message to many people reaches (G-127, #51): Notifications
+        // asks through its own port; Reporting, which may read customers and
+        // drivers, answers. See BroadcastAudience.
+        $this->app->bind(BroadcastAudience::class, BroadcastRecipients::class);
+
         /*
          * Lingala and Kikongo fall back to French, not English. See the class.
          *
@@ -563,6 +570,16 @@ class AppServiceProvider extends ServiceProvider
         ]);
 
         // Uploads and irreversible account actions, per signed-in person.
+        // Downloading whole lists (G-129): a handful a minute is plenty for a
+        // person, and stops a script pulling every customer in a loop.
+        RateLimiter::for('exports', fn (Request $request) => Limit::perMinute(5)
+            ->by('user:'.($request->user()?->id ?: $request->ip())));
+
+        // Messages to many people (G-127, #51), on top of the daily limit
+        // per audience: a few per administrator per hour.
+        RateLimiter::for('broadcasts', fn (Request $request) => Limit::perHour(5)
+            ->by('user:'.($request->user()?->id ?: $request->ip())));
+
         RateLimiter::for('account-actions', fn (Request $request) => Limit::perMinute(10)
             ->by('user:'.($request->user()?->id ?: $request->ip())));
 

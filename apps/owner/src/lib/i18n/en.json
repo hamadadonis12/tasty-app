@@ -475,5 +475,18 @@
   "env.notLive": "test server. Orders, people and money here are not real.",
   "money.owed": "{amount} owed to TastyLife",
   "money.awaitingYourPayment": "Waiting for your payment",
-  "money.breakdownWithCash": "Sales {gross} − commission {commission} + adjustments {adjustments} − cash you took at the counter {cash} ="
+  "money.breakdownWithCash": "Sales {gross} − commission {commission} + adjustments {adjustments} − cash you took at the counter {cash} =",
+  "ticket.label": "Kitchen ticket",
+  "ticket.title": "Kitchen tickets",
+  "ticket.print": "Print ticket",
+  "ticket.pickup": "Pickup at the counter",
+  "ticket.delivery": "Delivery",
+  "ticket.placed": "Ordered {time}",
+  "ticket.accepted": "Accepted {time}",
+  "ticket.customer": "For {name}",
+  "ticket.note": "Note: {note}",
+  "ticket.itemCount": "{count} item|{count} items",
+  "ticket.printed": "Printed {time}",
+  "ticket.autoPrint": "Print a kitchen ticket for each new accepted order",
+  "ticket.autoPrintHint": "Only on this computer, and only while the Orders page is open. Orders accepted before you switch it on are not printed. The browser asks before each print unless it is set up to print directly."
 }

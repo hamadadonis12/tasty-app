@@ -425,6 +425,8 @@ export async function accountAction(_state: ActionResult | null, formData: FormD
   }
 
   revalidatePath("/accounts");
+  // The same actions sit on a customer's page (G-129).
+  revalidatePath("/customers", "layout");
 
   return { ok: true, message: t("accounts.done") };
 }

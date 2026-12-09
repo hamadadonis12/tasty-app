@@ -82,6 +82,13 @@ enum Permission: string
     case AdminGrowthManage = 'admin.growth.manage';
     case AdminSupportManage = 'admin.support.manage';
 
+    // Support tools (tracker G-129, G-127/#51). Each is a bigger step than
+    // looking: giving a customer points, taking whole lists away as files,
+    // and writing to thousands of phones at once.
+    case AdminCustomerCredit = 'admin.customer.credit';
+    case AdminDataExport = 'admin.data.export';
+    case AdminBroadcastSend = 'admin.broadcast.send';
+
     public function describe(): string
     {
         return match ($this) {
@@ -123,6 +130,9 @@ enum Permission: string
             self::AdminDisputeManage => __('Investigate and resolve disputes'),
             self::AdminGrowthManage => __('Manage discount codes, referrals and loyalty tiers'),
             self::AdminSupportManage => __('Manage support cases, teams and help articles'),
+            self::AdminCustomerCredit => __('Give customers goodwill points'),
+            self::AdminDataExport => __('Download lists as spreadsheet files'),
+            self::AdminBroadcastSend => __('Send messages to many customers or drivers'),
         };
     }
 }

@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { ApiError, apiPage, money, shortTime } from "@/lib/api";
 import { Card, Empty, ErrorPanel, Pill } from "@/components/ui";
+import { AutoPrintTickets, AutoPrintToggle } from "@/components/print-ticket";
 import { ownedRestaurants, selectedBranch } from "@/lib/session";
 import type { OrderSummary } from "@/lib/types";
 import { getLocale, getT } from "@/lib/i18n/server";
@@ -63,6 +64,14 @@ export default async function OrdersPage({
           </Link>
         ))}
       </nav>
+
+      {status === "live" && (
+        <>
+          {/* Kitchen tickets for orders accepted from now on, when switched on. */}
+          <AutoPrintToggle />
+          <AutoPrintTickets orders={orders.map((o) => ({ id: o.id, status: o.status, accepted_at: o.accepted_at ?? null }))} />
+        </>
+      )}
 
       <Card>
         {orders.length === 0 ? (

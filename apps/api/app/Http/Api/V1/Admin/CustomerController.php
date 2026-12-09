@@ -1,0 +1,76 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Api\V1\Admin;
+
+use App\Application\Customers\CustomerDirectory;
+use App\Application\Reporting\CustomerProfile;
+use App\Domain\Accounts\Permission;
+use App\Domain\Shared\ErrorCode;
+use App\Domain\Shared\Exceptions\DomainException;
+use App\Http\Api\V1\Concerns\RequiresPermission;
+use App\Http\Api\V1\Support\ApiResponse;
+use App\Http\Controllers\Controller;
+use App\Models\Customer;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+/**
+ * Customer lookup for support (tracker G-129).
+ *
+ * Before this, a customer calling about their account could only be found
+ * through one of their orders, and nothing showed their points, their
+ * disputes or whether their login was stopped. Seeing customers goes with
+ * seeing their orders (one permission, "View customers and orders").
+ */
+final class CustomerController extends Controller
+{
+    use RequiresPermission;
+
+    public function __construct(
+        private readonly CustomerDirectory $directory,
+        private readonly CustomerProfile $profiles,
+    ) {}
+
+    /** By phone, name or email; newest customers first. */
+    public function index(Request $request): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminOrderView);
+
+        $filters = $request->validate(CustomerDirectory::rules() + [
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        $page = $this->directory->query($filters)
+            ->with('user')
+            ->orderByDesc('id')
+            ->paginate(min((int) ($filters['per_page'] ?? 25), 100));
+
+        $page->setCollection($page->getCollection()->map(fn (Customer $c): array => CustomerProfile::row($c)));
+
+        return ApiResponse::paginated($page);
+    }
+
+    public function show(Request $request, string $customer): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminOrderView);
+
+        return ApiResponse::data($this->profiles->show($this->find($customer)));
+    }
+
+    /** Their points, entry by entry, with who gave what and why. */
+    public function loyalty(Request $request, string $customer): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminOrderView);
+        $request->validate(['per_page' => ['nullable', 'integer', 'min:1', 'max:100']]);
+
+        return ApiResponse::paginated($this->profiles->ledger($this->find($customer), min((int) $request->integer('per_page', 20), 100)));
+    }
+
+    private function find(string $publicId): Customer
+    {
+        return Customer::query()->where('public_id', $publicId)->with('user')
+            ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+    }
+}

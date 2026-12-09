@@ -2,9 +2,14 @@
 
 declare(strict_types=1);
 
+use App\Http\Api\V1\Admin\AnalyticsController as AdminAnalyticsController;
+use App\Http\Api\V1\Admin\BroadcastController as AdminBroadcastController;
 use App\Http\Api\V1\Admin\CatalogueController as AdminCatalogueController;
 use App\Http\Api\V1\Admin\CityController as AdminCityController;
+use App\Http\Api\V1\Admin\CustomerController as AdminCustomerController;
+use App\Http\Api\V1\Admin\CustomerGoodwillController as AdminCustomerGoodwillController;
 use App\Http\Api\V1\Admin\DisputeController as AdminDisputeController;
+use App\Http\Api\V1\Admin\ExportController as AdminExportController;
 use App\Http\Api\V1\Admin\FinanceController as AdminFinanceController;
 use App\Http\Api\V1\Admin\GrowthController as AdminGrowthController;
 use App\Http\Api\V1\Admin\SupportController as AdminSupportController;
@@ -17,7 +22,7 @@ use Illuminate\Support\Facades\Route;
 
 /*
  * Catalogue, growth, money and support (audit G-111, G-117, G-122, G-125,
- * G-110, G-123, G-127, G-129). Kept in their own file, loaded from api.php,
+ * G-110, G-123, G-127, G-129, G-82). Kept in their own file, loaded from api.php,
  * so the shared route file changes by one line.
  */
 
@@ -139,6 +144,26 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::post('support/teams', [AdminSupportController::class, 'storeTeam'])->name('support.teams.store');
         Route::put('support/teams/{team}/members', [AdminSupportController::class, 'setMembers'])->whereUuid('team')->name('support.teams.members');
         Route::put('support/targets', [AdminSupportController::class, 'updateTargets'])->name('support.targets.update');
+        // Customer lookup and goodwill points (tracker G-129).
+        Route::get('customers', [AdminCustomerController::class, 'index'])->middleware('read-replica')->name('customers.index');
+        Route::get('customers/{customer}', [AdminCustomerController::class, 'show'])->whereUuid('customer')->name('customers.show');
+        Route::get('customers/{customer}/loyalty', [AdminCustomerController::class, 'loyalty'])->whereUuid('customer')->name('customers.loyalty');
+        Route::post('customers/{customer}/goodwill', [AdminCustomerGoodwillController::class, 'store'])
+            ->whereUuid('customer')->middleware(['throttle:account-actions', 'idempotency:required'])->name('customers.goodwill');
+
+        // Lists as spreadsheet files (G-129). Streamed; see the controller for the replica.
+        Route::get('exports/{kind}', AdminExportController::class)
+            ->where('kind', 'orders|deliveries|drivers|restaurants|customers')->middleware('throttle:exports')->name('exports.download');
+
+        // Business figures for a period and a city (G-82, G-74).
+        Route::get('analytics', AdminAnalyticsController::class)->middleware('read-replica')->name('analytics');
+
+        // Messages to many customers or drivers (G-127, #51).
+        Route::get('broadcasts', [AdminBroadcastController::class, 'index'])->name('broadcasts.index');
+        Route::get('broadcasts/preview', [AdminBroadcastController::class, 'preview'])->name('broadcasts.preview');
+        Route::post('broadcasts', [AdminBroadcastController::class, 'store'])
+            ->middleware(['throttle:broadcasts', 'idempotency'])->name('broadcasts.store');
+
         Route::get('help-articles', [AdminSupportController::class, 'articles'])->name('help-articles.index');
         Route::post('help-articles', [AdminSupportController::class, 'storeArticle'])->name('help-articles.store');
         Route::patch('help-articles/{article}', [AdminSupportController::class, 'updateArticle'])->whereUuid('article')->name('help-articles.update');

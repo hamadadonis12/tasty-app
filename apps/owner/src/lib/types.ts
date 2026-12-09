@@ -61,6 +61,8 @@ export type OrderSummary = {
   status: string;
   status_label: string;
   placed_at: string | null;
+  /** When the kitchen accepted it. Absent from older API builds. */
+  accepted_at?: string | null;
   ready_at: string | null;
   delivered_at: string | null;
   total_centimes: number;
@@ -85,10 +87,15 @@ export type OrderLine = {
   currency?: string;
   notes: string | null;
   modifiers: { name: string; price_delta_centimes: number }[];
+  /** A combo's dishes, as they were when ordered (audit G-125). */
+  components?: { item_id: string | null; name: string; quantity: number }[];
 };
 
 export type OrderDetail = OrderSummary & {
   items: OrderLine[];
+  /** For the printed kitchen ticket. Absent from older API builds. */
+  restaurant_name?: string;
+  branch_name?: string;
   subtotal_centimes: number;
   /** CDF or USD, from the order itself. Absent from older API builds. */
   currency?: string;

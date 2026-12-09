@@ -3,6 +3,8 @@ import { codeLabel } from "@/lib/labels";
 
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
+import { ExportForm } from "@/components/export-form";
+import { currentUser } from "@/lib/session";
 import { Pager, pageParam } from "@/components/pager";
 import { ApiError, ago, api, apiPage } from "@/lib/api";
 import type { DriverLocation, DriverRow, KycStatus } from "@/lib/types";
@@ -77,6 +79,16 @@ export default async function DriversPage({
               </Link>
             );
           })}
+        </div>
+        <div className="mt-3">
+          <ExportForm
+            kind="drivers"
+            filters={{
+              kyc_status: filters.kyc_status && filters.kyc_status !== "all" ? filters.kyc_status : undefined,
+              availability: filters.availability === "online" || filters.availability === "offline" ? filters.availability : undefined,
+            }}
+            permissions={(await currentUser())?.permissions ?? null}
+          />
         </div>
       </Card>
 

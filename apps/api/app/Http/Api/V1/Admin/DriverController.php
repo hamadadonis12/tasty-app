@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Admin;
 
+use App\Application\Drivers\AdminDriverSearch;
 use App\Application\Drivers\DocumentExpiry;
 use App\Application\Drivers\DriverDocuments;
 use App\Application\Drivers\KycService;
@@ -33,21 +34,12 @@ final class DriverController extends Controller
     {
         $this->requirePermission($request, Permission::AdminDriverView);
 
-        $validated = $request->validate([
-            'kyc_status' => ['nullable', Rule::in(array_map(fn ($s) => $s->value, KycStatus::cases()))],
-            'availability' => ['nullable', Rule::in(['online', 'offline'])],
-            'search' => ['nullable', 'string', 'max:120'],
+        $validated = $request->validate(AdminDriverSearch::rules() + [
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
-        $drivers = Driver::query()
-            ->when(isset($validated['kyc_status']), fn ($q) => $q->where('kyc_status', $validated['kyc_status']))
-            ->when(isset($validated['availability']), fn ($q) => $q->where('availability', $validated['availability']))
-            ->when(isset($validated['search']), fn ($q) => $q->whereHas(
-                'user',
-                fn ($u) => $u->where('name', 'ilike', '%'.$validated['search'].'%')
-                    ->orWhere('phone', 'ilike', '%'.$validated['search'].'%')
-            ))
+        // Shared with the drivers download (G-129).
+        $drivers = app(AdminDriverSearch::class)->query($validated)
             ->with(['user', 'activeVehicle', 'currentLocation', 'currentDelivery.order'])
             ->orderBy('id')
             ->paginate(min((int) ($validated['per_page'] ?? 25), 100));

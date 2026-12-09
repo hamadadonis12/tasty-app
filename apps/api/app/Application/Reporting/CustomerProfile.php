@@ -1,0 +1,188 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\Reporting;
+
+use App\Application\Customers\LoyaltyLedger;
+use App\Application\Growth\LoyaltyTiers;
+use App\Domain\Orders\OrderStatus;
+use App\Models\Customer;
+use App\Models\CustomerAddress;
+use App\Models\Dispute;
+use App\Models\LoyaltyEntry;
+use App\Models\Order;
+use App\Models\SupportCase;
+use App\Models\User;
+use Illuminate\Pagination\LengthAwarePaginator;
+
+/**
+ * One customer, as support sees them (tracker G-129).
+ *
+ * Their details, whether their login is stopped, their orders at a glance,
+ * points and the cases they raised: everything needed to answer "I'm calling
+ * about my account" without opening five pages. Reads across modules, which
+ * is what Reporting is for; it changes nothing.
+ */
+final class CustomerProfile
+{
+    /** Disputes and support cases shown on the page; the full lists have their own pages. */
+    private const CASES_SHOWN = 20;
+
+    public function __construct(
+        private readonly LoyaltyLedger $loyalty,
+        private readonly LoyaltyTiers $tiers,
+    ) {}
+
+    /** A row in the search results. @return array<string, mixed> */
+    public static function row(Customer $customer): array
+    {
+        $user = $customer->getRelationValue('user');
+
+        return [
+            'id' => $customer->getAttribute('public_id'),
+            'name' => $customer->getAttribute('name'),
+            'phone' => $customer->getAttribute('phone'),
+            'email' => $customer->getAttribute('email'),
+            'status' => self::status($user),
+            'joined_at' => $customer->getAttribute('created_at')?->toIso8601String(),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public function show(Customer $customer): array
+    {
+        $user = $customer->getRelationValue('user');
+        $id = (int) $customer->getKey();
+
+        $orders = Order::query()->where('customer_id', $id);
+        $spent = (clone $orders)->where('status', OrderStatus::Delivered->value)
+            ->selectRaw('currency, count(*) as orders, sum(total_centimes) as total')
+            ->groupBy('currency')->orderBy('currency')->get()
+            ->map(fn ($r): array => [
+                'currency' => (string) $r->getAttribute('currency'),
+                'orders' => (int) $r->getAttribute('orders'),
+                'total_centimes' => (int) $r->getAttribute('total'),
+            ])->values()->all();
+
+        return self::row($customer) + [
+            'first_name' => $customer->getAttribute('first_name'),
+            'last_name' => $customer->getAttribute('last_name'),
+            'phone_verified' => $customer->getAttribute('phone_verified_at') !== null,
+            'account' => $user instanceof User ? [
+                // The login, for suspending or reinstating it through the
+                // account actions every other account uses (NF-006).
+                'id' => $user->getAttribute('public_id'),
+                'suspended' => $user->isSuspended(),
+                'suspended_reason' => $user->getAttribute('suspended_reason'),
+                'suspended_at' => $user->getAttribute('suspended_at')?->toIso8601String(),
+                'last_login_at' => $user->getAttribute('last_login_at')?->toIso8601String(),
+            ] : null,
+            'saved_addresses' => CustomerAddress::query()->where('customer_id', $id)->count(),
+            'notifications' => [
+                'order_updates' => (bool) $customer->getAttribute('notify_order_updates'),
+                'offers' => (bool) $customer->getAttribute('notify_offers'),
+            ],
+            'orders' => [
+                'total' => (clone $orders)->count(),
+                'delivered' => (clone $orders)->where('status', OrderStatus::Delivered->value)->count(),
+                'cancelled' => (clone $orders)->where('status', OrderStatus::Cancelled->value)->count(),
+                'last_placed_at' => (clone $orders)->latest('id')->first(['created_at'])?->getAttribute('created_at')?->toIso8601String(),
+                // Never summed across currencies (audit G-122).
+                'spent' => $spent,
+            ],
+            'loyalty' => [
+                'balance' => $this->loyalty->balanceFor($customer),
+                'tier' => $this->tiers->tierFor($customer)['name'],
+                'goodwill_last_30_days' => (int) LoyaltyEntry::query()->where('customer_id', $id)
+                    ->where('reason', 'goodwill')->where('occurred_at', '>=', now()->subDays(30))->sum('points'),
+                'goodwill_max_per_grant' => (int) config('growth.goodwill.max_points_per_grant', 50000),
+                'goodwill_max_per_30_days' => (int) config('growth.goodwill.max_points_per_30_days', 100000),
+            ],
+            'disputes' => $this->disputes($id),
+            'support_cases' => $this->supportCases($customer),
+        ];
+    }
+
+    /**
+     * The points ledger, newest first, with who gave what and why.
+     */
+    public function ledger(Customer $customer, int $perPage): LengthAwarePaginator
+    {
+        $page = LoyaltyEntry::query()
+            ->where('customer_id', $customer->getKey())
+            ->with(['order:id,public_id,reference'])
+            ->orderByDesc('occurred_at')->orderByDesc('id')
+            ->paginate($perPage);
+
+        $actors = User::query()->whereIn('id', collect($page->items())->pluck('actor_id')->filter()->unique()->all())
+            ->pluck('name', 'id')->all();
+
+        $page->setCollection($page->getCollection()->map(fn (LoyaltyEntry $e): array => [
+            'id' => $e->getAttribute('public_id'),
+            'reason' => $e->getAttribute('reason'),
+            'points' => (int) $e->getAttribute('points'),
+            // Staff see the note as written, including a goodwill reason.
+            'note' => $e->getAttribute('note'),
+            'order_id' => $e->getRelationValue('order')?->getAttribute('public_id'),
+            'order_reference' => $e->getRelationValue('order')?->getAttribute('reference'),
+            'by' => $actors[(int) $e->getAttribute('actor_id')] ?? null,
+            'occurred_at' => $e->getAttribute('occurred_at')?->toIso8601String(),
+        ]));
+
+        return $page;
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function disputes(int $customerId): array
+    {
+        return Dispute::query()
+            ->whereHas('order', fn ($q) => $q->where('customer_id', $customerId))
+            ->with('order:id,public_id,reference')
+            ->orderByDesc('id')->limit(self::CASES_SHOWN)->get()
+            ->map(fn (Dispute $d): array => [
+                'id' => $d->getAttribute('public_id'),
+                'order_reference' => $d->getRelationValue('order')?->getAttribute('reference'),
+                'opened_by' => $d->getAttribute('opened_by_party'),
+                'reason_code' => $d->getAttribute('reason_code'),
+                'status' => $d->getAttribute('status'),
+                'opened_at' => $d->getAttribute('created_at')?->toIso8601String(),
+            ])->values()->all();
+    }
+
+    /**
+     * Cases they raised themselves, and cases about their orders.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function supportCases(Customer $customer): array
+    {
+        $userId = $customer->getAttribute('user_id');
+
+        return SupportCase::query()
+            ->where(fn ($q) => $q
+                ->whereHas('order', fn ($o) => $o->where('customer_id', $customer->getKey()))
+                ->when($userId !== null, fn ($q) => $q->orWhere('requester_id', $userId)))
+            ->with('order:id,public_id,reference')
+            ->orderByDesc('id')->limit(self::CASES_SHOWN)->get()
+            ->map(fn (SupportCase $c): array => [
+                'id' => $c->getAttribute('public_id'),
+                'reference' => $c->getAttribute('reference'),
+                'topic_code' => $c->getAttribute('topic_code'),
+                'priority' => $c->getAttribute('priority'),
+                'status' => $c->getAttribute('status'),
+                'order_reference' => $c->getRelationValue('order')?->getAttribute('reference'),
+                'opened_at' => $c->getAttribute('opened_at')?->toIso8601String(),
+            ])->values()->all();
+    }
+
+    /** active | suspended | deleted (no login left: the account was erased). */
+    private static function status(mixed $user): string
+    {
+        if (! $user instanceof User) {
+            return 'deleted';
+        }
+
+        return $user->isSuspended() ? 'suspended' : 'active';
+    }
+}

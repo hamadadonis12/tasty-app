@@ -224,6 +224,56 @@ final class LoyaltyLedger
     }
 
     /**
+     * Points given by support to make up for something that went wrong
+     * (tracker G-129).
+     *
+     * Capped twice: a single gift, and everything one customer received this
+     * way in the last thirty days. The customer row is locked while the
+     * thirty-day total is read, so two administrators answering the same
+     * complaint at once cannot both slip under the cap. The reason is kept
+     * on the entry for staff; the customer sees "a gift from TastyLife"
+     * (LoyaltyController), never the internal note.
+     */
+    public function goodwill(Customer $customer, int $points, User $actor, string $reason): LoyaltyEntry
+    {
+        $perGrant = (int) config('growth.goodwill.max_points_per_grant', 50000);
+        $perMonth = (int) config('growth.goodwill.max_points_per_30_days', 100000);
+
+        if ($points < 1 || $points > $perGrant) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'points' => [__('Give between 1 and :max points at a time.', ['max' => $perGrant])],
+            ]);
+        }
+
+        return DB::transaction(function () use ($customer, $points, $actor, $reason, $perMonth): LoyaltyEntry {
+            DB::table('customers')->where('id', $customer->id)->lockForUpdate()->first();
+
+            $given = (int) LoyaltyEntry::where('customer_id', $customer->id)
+                ->where('reason', 'goodwill')
+                ->where('occurred_at', '>=', now()->subDays(30))
+                ->sum('points');
+
+            if ($given + $points > $perMonth) {
+                throw DomainException::of(ErrorCode::ValidationFailed, [
+                    'points' => [__('This customer can receive :left more goodwill points in the next thirty days (at most :max in thirty days).', [
+                        'left' => max(0, $perMonth - $given),
+                        'max' => $perMonth,
+                    ])],
+                ]);
+            }
+
+            return LoyaltyEntry::create([
+                'customer_id' => $customer->id,
+                'reason' => 'goodwill',
+                'points' => $points,
+                'actor_id' => $actor->id,
+                'note' => mb_substr($reason, 0, 255),
+                'occurred_at' => now(),
+            ]);
+        });
+    }
+
+    /**
      * What points are worth in an order's currency (audit G-122). A point
      * is worth a fixed amount of francs; in dollars it is converted at the
      * administrators' rate.
