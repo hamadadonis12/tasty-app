@@ -85,6 +85,8 @@ final class SettlementGenerator
             ->where('orders.delivered_at', '<', $end)
             ->whereNotExists(fn ($q) => $q->from('settlement_lines')->whereColumn('settlement_lines.order_id', 'orders.id')->where('settlement_lines.kind', 'order'))
             ->select('orders.*', 'branches.restaurant_id as settle_restaurant_id')
+            // Cash held at the counter reads them (Order::cashToCollect).
+            ->with('payments')
             ->orderBy('orders.delivered_at')
             ->get();
 

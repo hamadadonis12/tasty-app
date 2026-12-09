@@ -1,0 +1,113 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\Settlements;
+
+use App\Domain\Orders\OrderStatus;
+use App\Models\DriverCashEntry;
+use App\Models\Order;
+use App\Models\SettlementAdjustment;
+use App\Models\SettlementLine;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * One-off catch-up for money from before the cash fixes were deployed
+ * (review F1, F4; docs/ops/runbooks.md "Cash from before the cash fixes").
+ * Both are safe to run twice: nothing already recorded is recorded again.
+ */
+final class CashCatchUp
+{
+    /**
+     * Put cash drivers collected at the door since $since on their ledger.
+     * Only from a moment operations chose (the last time drivers' cash was
+     * fully settled by hand): earlier cash would be counted twice.
+     *
+     * @return array{orders: int, amount_minor: int}
+     */
+    public function backfillDriverCash(CarbonImmutable $since, bool $dryRun): array
+    {
+        $orders = Order::query()
+            ->where('cash_collected_by', 'driver')
+            ->whereNotNull('cash_collected_by_driver_id')
+            ->where('cash_collected_at', '>=', $since)
+            ->where('cash_collected_centimes', '>', 0)
+            ->whereNotExists(fn ($q) => $q->from('driver_cash_entries')->whereColumn('driver_cash_entries.order_id', 'orders.id')->where('driver_cash_entries.kind', 'collected'))
+            ->orderBy('id')
+            ->get();
+
+        if (! $dryRun) {
+            DB::transaction(function () use ($orders): void {
+                foreach ($orders as $order) {
+                    DriverCashEntry::create([
+                        'driver_id' => $order->getAttribute('cash_collected_by_driver_id'),
+                        'kind' => 'collected',
+                        'amount_minor' => (int) $order->getAttribute('cash_collected_centimes'),
+                        'currency' => (string) ($order->getAttribute('currency') ?? 'CDF'),
+                        'order_id' => $order->id,
+                        'note' => 'backfill',
+                        'occurred_at' => $order->getAttribute('cash_collected_at'),
+                        'created_at' => now(),
+                    ]);
+                }
+            });
+        }
+
+        return ['orders' => $orders->count(), 'amount_minor' => (int) $orders->sum('cash_collected_centimes')];
+    }
+
+    /**
+     * Cash pickups that went on a statement before the counter cash was set
+     * against it: the restaurant was paid the food it had already been paid
+     * for at the counter. Each gets a correction adjustment of minus that
+     * cash, taken off the restaurant's next statement.
+     *
+     * @return array{orders: int, amount_minor: int}
+     */
+    public function correctCashPickups(bool $dryRun): array
+    {
+        $lines = SettlementLine::query()
+            ->where('kind', 'order')
+            ->where('cash_held_minor', 0)
+            ->whereHas('order', fn ($q) => $q->where('fulfilment', 'pickup')->where('status', OrderStatus::Delivered->value))
+            ->whereNotExists(fn ($q) => $q->from('settlement_adjustments')->whereColumn('settlement_adjustments.order_id', 'settlement_lines.order_id')->where('settlement_adjustments.reason_code', 'cash_pickup_correction'))
+            ->with(['order.payments', 'order.branch', 'statement'])
+            ->orderBy('id')
+            ->get();
+
+        $count = 0;
+        $amount = 0;
+
+        DB::transaction(function () use ($lines, $dryRun, &$count, &$amount): void {
+            foreach ($lines as $line) {
+                $order = $line->getRelationValue('order');
+                $statement = $line->getRelationValue('statement');
+                $held = $order instanceof Order ? $order->cashHeldByRestaurant() : 0;
+
+                if ($held <= 0 || $statement === null) {
+                    continue;
+                }
+
+                $count++;
+                $amount += $held;
+
+                if ($dryRun) {
+                    continue;
+                }
+
+                SettlementAdjustment::create([
+                    'party_type' => 'restaurant',
+                    'restaurant_id' => $statement->getAttribute('restaurant_id'),
+                    'currency' => $statement->getAttribute('currency'),
+                    'amount_minor' => -$held,
+                    'reason_code' => 'cash_pickup_correction',
+                    'order_id' => $order->id,
+                    'note' => sprintf('Cash taken at the counter for %s, paid out on %s', $order->reference, $statement->getAttribute('number')),
+                ]);
+            }
+        });
+
+        return ['orders' => $count, 'amount_minor' => $amount];
+    }
+}

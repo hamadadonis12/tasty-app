@@ -31,6 +31,9 @@ final class LoyaltyLedger
     /** Points per 100 CDF of delivered order value. */
     private const POINTS_PER_HUNDRED_CDF = 1;
 
+    /** The code a partial give-back is noted with; LoyaltyController words it. */
+    public const PARTIAL_RETURN_NOTE = 'item_taken_off';
+
     /** What a point is worth when spent, in centimes. */
     private const CENTIMES_PER_POINT = 100;
 
@@ -187,9 +190,10 @@ final class LoyaltyLedger
     /**
      * Give back part of the points spent on an order whose discount shrank
      * (an item was taken off, review F6). Never more than is still spent on
-     * the order.
+     * the order. Noted with the code PARTIAL_RETURN_NOTE, worded when read,
+     * so the customer is not told the order was cancelled (PR #50 review).
      */
-    public function returnPart(Order $order, int $points, ?string $note = null): ?LoyaltyEntry
+    public function returnPart(Order $order, int $points, ?string $note = self::PARTIAL_RETURN_NOTE): ?LoyaltyEntry
     {
         $stillSpent = -(int) LoyaltyEntry::where('order_id', $order->id)
             ->whereIn('reason', ['redeemed', 'reversed'])

@@ -56,6 +56,8 @@ final class Reconciliation
                 ->where(fn ($d) => $d->where('orders.status', OrderStatus::Delivered->value)->where('orders.delivered_at', '>=', $start)->where('orders.delivered_at', '<', $end))
                 ->orWhere(fn ($c) => $c->where('orders.status', OrderStatus::Cancelled->value)->where('orders.cancelled_at', '>=', $start)->where('orders.cancelled_at', '<', $end)))
             ->select('orders.*', 'branches.restaurant_id as recon_restaurant_id')
+            // Counter cash reads them (Order::cashToCollect): one query.
+            ->with('payments')
             ->get();
 
         $ids = $orders->pluck('id')->all();

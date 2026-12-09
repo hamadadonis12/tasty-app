@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Catalogue;
 
 use App\Application\Earnings\EarningsLedger;
+use App\Application\Money\ExchangeRates;
 use App\Application\Orders\OrderStateMachine;
 use App\Application\Settlements\Commission;
 use App\Application\Settlements\DriverCashLedger;
@@ -12,21 +13,25 @@ use App\Application\Settlements\Reconciliation;
 use App\Application\Settlements\SettlementGenerator;
 use App\Domain\Deliveries\DriverCash;
 use App\Domain\Orders\OrderStatus;
-use App\Application\Money\ExchangeRates;
 use App\Domain\Shared\Currency;
-use App\Models\DriverEarning;
 use App\Models\AuditLog;
+use App\Models\Branch;
 use App\Models\City;
 use App\Models\Delivery;
 use App\Models\Driver;
 use App\Models\DriverCashEntry;
+use App\Models\DriverEarning;
 use App\Models\Order;
 use App\Models\ReconciliationMismatch;
+use App\Models\SettlementAdjustment;
+use App\Models\SettlementLine;
 use App\Models\SettlementStatement;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\Catalogue\Concerns\BuildsAShop;
 use Tests\TestCase;
@@ -156,7 +161,7 @@ final class CashHeldSettlementTest extends TestCase
     {
         $this->cashPickupCollected();
         Carbon::setTestNow(Carbon::parse('2026-11-27 12:00:00', 'UTC'));
-        $this->deliveredOrder(['branch_id' => \App\Models\Branch::factory()->create()->id]);
+        $this->deliveredOrder(['branch_id' => Branch::factory()->create()->id]);
         Carbon::setTestNow(Carbon::parse('2026-12-03 10:00:00', 'UTC'));
         $this->generate();
         // Put the owing statement back to issued, as one from before the
@@ -180,6 +185,28 @@ final class CashHeldSettlementTest extends TestCase
         $this->generate();
 
         $this->assertSame(-50000, SettlementStatement::where('party_type', 'restaurant')->sole()->net_minor);
+    }
+
+    #[Test]
+    public function pr50_review_statements_read_payments_once_not_once_per_order(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-11-26 12:00:00', 'UTC'));
+        foreach (range(1, 5) as $i) {
+            $this->deliveredOrder(['fulfilment' => 'pickup', 'subtotal_centimes' => 500000, 'delivery_fee_centimes' => 0, 'total_centimes' => 500000]);
+        }
+        Carbon::setTestNow(Carbon::parse('2026-12-03 10:00:00', 'UTC'));
+
+        $reads = 0;
+        DB::listen(function (QueryExecuted $q) use (&$reads): void {
+            if (preg_match('/^select .* from "payments"/', strtolower($q->sql))) {
+                $reads++;
+            }
+        });
+
+        $this->generate();
+
+        $this->assertSame(-250000, SettlementStatement::where('party_type', 'restaurant')->sole()->net_minor);
+        $this->assertSame(1, $reads);
     }
 
     #[Test]
@@ -355,5 +382,36 @@ final class CashHeldSettlementTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.cash_held_centimes', 120000)
             ->assertJsonPath('data.cash_held.0.currency', 'CDF');
+    }
+
+    // --- Catch-up for money from before the fixes (PR #50 review) -----------
+
+    #[Test]
+    public function pr50_review_the_catch_up_backfills_driver_cash_once_and_corrects_settled_pickups_once(): void
+    {
+        $driver = Driver::factory()->approved()->create(['city_id' => $this->kinshasa->id]);
+        // Collected at the door before the ledger existed.
+        $order = $this->deliveredOrder(driver: $driver);
+        $order->forceFill(['cash_collected_centimes' => 1200000, 'cash_collected_at' => now()->subDay(), 'cash_collected_by_driver_id' => $driver->id, 'cash_collected_by' => 'driver'])->save();
+        // A cash pickup paid out on a statement before the counter was counted.
+        Carbon::setTestNow(Carbon::parse('2026-11-26 12:00:00', 'UTC'));
+        $pickup = $this->deliveredOrder(['fulfilment' => 'pickup', 'subtotal_centimes' => 500000, 'delivery_fee_centimes' => 0, 'total_centimes' => 500000]);
+        Carbon::setTestNow(Carbon::parse('2026-12-03 10:00:00', 'UTC'));
+        $this->generate();
+        SettlementLine::where('order_id', $pickup->id)->update(['cash_held_minor' => 0]);
+
+        $this->artisan('settlements:cash-catch-up', ['--driver-cash-since' => '2026-11-01', '--correct-pickups' => true])
+            ->expectsOutputToContain('Would record 1 driver cash collection(s)')
+            ->assertSuccessful();
+        $this->assertSame([], app(DriverCash::class)->heldBy($driver->id));
+
+        foreach ([1, 2] as $run) {
+            $this->artisan('settlements:cash-catch-up', ['--driver-cash-since' => '2026-11-01', '--correct-pickups' => true, '--apply' => true])->assertSuccessful();
+        }
+
+        $this->assertSame(['CDF' => 1200000], app(DriverCash::class)->heldBy($driver->id));
+        $correction = SettlementAdjustment::where('reason_code', 'cash_pickup_correction')->sole();
+        $this->assertSame(-500000, $correction->amount_minor);
+        $this->assertSame($pickup->id, $correction->order_id);
     }
 }

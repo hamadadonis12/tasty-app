@@ -250,11 +250,16 @@ class Order extends Model
             return 0;
         }
 
-        $paidOnline = Payment::query()
-            ->where('order_id', $this->id)
-            ->where('status', PaymentStatus::Succeeded)
-            ->whereNull('refund_required_at')
-            ->exists();
+        // Read from the payments already loaded when a list was built with
+        // them (statements, reconciliation): one query for all, not one per
+        // order (PR #50 review).
+        $paidOnline = $this->relationLoaded('payments')
+            ? $this->getRelation('payments')->contains(fn (Payment $p): bool => $p->status === PaymentStatus::Succeeded && $p->refund_required_at === null)
+            : Payment::query()
+                ->where('order_id', $this->id)
+                ->where('status', PaymentStatus::Succeeded)
+                ->whereNull('refund_required_at')
+                ->exists();
 
         return $paidOnline ? 0 : (int) $this->getAttribute('total_centimes');
     }

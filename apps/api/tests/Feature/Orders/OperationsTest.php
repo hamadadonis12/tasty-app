@@ -273,6 +273,13 @@ final class OperationsTest extends TestCase
 
         $audit = AuditLog::where('action', 'order.adjusted')->sole();
         $this->assertSame(11500, $audit->after['loyalty_points_returned']);
+
+        // The customer's ledger says an item came off, not that the order
+        // was cancelled (PR #50 review).
+        $customerUser = User::query()->findOrFail($order->customer?->user_id);
+        $this->actingAs($customerUser)->getJson('/api/v1/customer/loyalty/ledger', ['Accept-Language' => 'en'])
+            ->assertOk()
+            ->assertJsonFragment(['note' => "Returned from order {$order->reference}: an item was taken off"]);
     }
 
     #[Test]

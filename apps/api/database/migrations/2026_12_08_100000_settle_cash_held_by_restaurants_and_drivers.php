@@ -12,10 +12,9 @@ use Illuminate\Support\Facades\Schema;
  * Cash that a restaurant or a driver already holds is set against what they
  * are paid (review F1, F4).
  *
- * - orders.cash_collected_by says who took the cash: the driver at the door,
- *   or the restaurant at the counter for a pickup. Before, a cash pickup had
- *   no record at all, was paid out to the restaurant as if TastyLife held
- *   the money, and showed as "not paid" in every reconciliation.
+ * - orders.cash_collected_by (2026_12_08_090000) says who took the cash. A
+ *   cash pickup had no record at all, was paid out to the restaurant as if
+ *   TastyLife held the money, and showed as "not paid" in reconciliation.
  * - settlement_statements / settlement_lines get cash_held_minor: money the
  *   party already has, taken off the net. A restaurant statement can now be
  *   negative: the restaurant owes TastyLife its commission.
@@ -27,12 +26,6 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('orders', function (Blueprint $table): void {
-            $table->string('cash_collected_by', 16)->nullable();
-        });
-        DB::statement("update orders set cash_collected_by = 'driver' where cash_collected_at is not null");
-        DB::statement("alter table orders add constraint orders_cash_collected_by_known check (cash_collected_by in ('driver', 'restaurant'))");
-
         Schema::table('settlement_statements', function (Blueprint $table): void {
             $table->bigInteger('cash_held_minor')->default(0);
         });
@@ -101,9 +94,5 @@ return new class extends Migration
             $table->dropColumn('cash_held_minor');
         });
 
-        DB::statement('alter table orders drop constraint orders_cash_collected_by_known');
-        Schema::table('orders', function (Blueprint $table): void {
-            $table->dropColumn('cash_collected_by');
-        });
     }
 };

@@ -74,10 +74,13 @@ final class LoyaltyController extends Controller
             // The administrator's own note when there is one; otherwise
             // the reason, worded now in the reader's language (NF-054).
             // A goodwill gift's note is support's internal reason (G-129):
-            // the customer is only told it is a gift.
-            'note' => $entry->reason === 'goodwill'
-                ? $this->describe('goodwill', null)
-                : ($entry->note ?? $this->describe((string) $entry->reason, $reference === null ? null : (string) $reference)),
+            // the customer is only told it is a gift. A partial give-back
+            // (an item taken off) is a code, not a sentence (PR #50 review).
+            'note' => match (true) {
+                $entry->reason === 'goodwill' => $this->describe('goodwill', null),
+                $entry->note === LoyaltyLedger::PARTIAL_RETURN_NOTE => __('Returned from order :reference: an item was taken off', ['reference' => (string) $reference]),
+                default => $entry->note ?? $this->describe((string) $entry->reason, $reference === null ? null : (string) $reference),
+            },
             'order_reference' => $reference,
             'occurred_at' => $entry->occurred_at->toIso8601String(),
         ];

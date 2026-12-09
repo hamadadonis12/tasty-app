@@ -29,7 +29,8 @@ first lock) and gets `40P01 deadlock detected`.
 | Accept (`OfferAcceptance::claim`) | delivery → offer → driver → order |
 | Cancel order (`OrderStateMachine::transition`, cancelled) | live deliveries (by id) → order → offers → drivers |
 | Driver advances a stage (`DeliveryStateMachine::advance`) | delivery → order (picked up / delivered) |
-| Admin cancels or reassigns a delivery | delivery → driver → order |
+| Admin cancels a delivery | delivery → driver → order |
+| Admin reassigns a delivery | delivery → order (its domain event, review F8) → driver |
 | Handover completion (`HandoverService`) | delivery → order |
 | Kitchen moves an order (accepted, ready...) | order only |
 | Payment started (`PaymentService::start`) | order → payment |
