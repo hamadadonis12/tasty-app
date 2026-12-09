@@ -6,6 +6,7 @@ namespace Tests\Feature\Partners;
 
 use App\Application\Dispatch\DispatchService;
 use App\Application\Events\DomainEvents;
+use App\Application\Events\OutboxRelay;
 use App\Application\Partners\PartnerApps;
 use App\Application\Partners\PartnerScopes;
 use App\Application\Partners\WebhookFanout;
@@ -594,6 +595,48 @@ final class PartnerWebhooksTest extends TestCase
         $this->actingAs($this->admin)->deleteJson("{$base}/{$created['id']}")->assertOk();
         $this->assertSame(0, PartnerWebhookEndpoint::query()->count());
         unset($rotated);
+    }
+
+    #[Test]
+    public function switching_webhooks_on_does_not_send_a_backlog_of_old_events(): void
+    {
+        // NF-158: the outbox keeps events for days; partners get the recent ones.
+        config(['partners.webhooks.max_event_age_minutes' => 60]);
+        $this->endpoint();
+        $this->placed($this->myOrder);
+        $this->travel(61)->minutes();
+        $recent = Order::factory()->create(['branch_id' => $this->myOrder->branch_id]);
+        $this->placed($recent);
+
+        $this->assertSame(2, app(WebhookFanout::class)->run());
+
+        $this->assertSame($recent->public_id, PartnerWebhookDelivery::query()->sole()->payload['data']['order_id']);
+        // Both read: the old one is not left waiting, nor sent later.
+        $this->assertSame(0, OutboxMessage::query()->whereNull('webhooks_at')->count());
+        $this->assertSame(0, app(WebhookFanout::class)->run());
+    }
+
+    #[Test]
+    public function the_outbox_keeps_what_webhooks_have_not_read_while_they_are_on(): void
+    {
+        // NF-158: the Kafka relay pruned published rows whether or not the
+        // webhook reader had taken them.
+        config(['services.kafka.brokers' => ['kafka:9092']]);
+        $row = fn (?\DateTimeInterface $read): array => [
+            'event_id' => (string) Str::uuid(), 'topic' => 'tastylife.orders', 'type' => 'order.placed',
+            'partition_key' => (string) Str::uuid(), 'payload' => '{}', 'headers' => '{}', 'status' => OutboxMessage::PUBLISHED,
+            'attempts' => 1, 'available_at' => now()->subDays(4), 'published_at' => now()->subDays(4),
+            'created_at' => now()->subDays(4), 'webhooks_at' => $read,
+        ];
+        OutboxMessage::query()->insert([$row(null), $row(now()->subDays(4))]);
+
+        $this->assertSame(1, app(OutboxRelay::class)->prune());
+        $this->assertNull(OutboxMessage::query()->sole()->webhooks_at);
+
+        // With webhooks off, nobody else waits for it.
+        config(['partners.webhooks.enabled' => false]);
+        $this->assertSame(1, app(OutboxRelay::class)->prune());
+        $this->assertSame(0, OutboxMessage::query()->count());
     }
 
     #[Test]

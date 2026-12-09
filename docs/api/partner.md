@@ -241,6 +241,9 @@ next attempt on.
 - An endpoint that fails **20 tries in a row** is switched off; the console
   shows when and why. An administrator switches it back on, and can send any
   logged event again.
+- An event is sent within seconds of happening. After a long interruption
+  on TastyLife's side, events more than an hour old are not sent at all:
+  catch up with `GET /partner/orders?updated_since=...`.
 - Delivery is **at least once**, and usually in order for one order. Use the
   event `id` to ignore repeats and `occurred_at` to ignore an older state
   arriving after a newer one; fetch the order from the API when in doubt.
@@ -265,6 +268,11 @@ request.
 - `PARTNER_WEBHOOKS_ENABLED=true` turns sending on. It also turns on the
   domain-event outbox where Kafka is not configured (`events.outbox.enabled`).
   Without it, endpoints can be set up and nothing is sent.
+- Events older than `PARTNER_WEBHOOK_MAX_EVENT_AGE_MINUTES` (60) when the
+  sender reads them are marked read and not sent: switching webhooks on, or a
+  sender that was down for long, does not send partners a backlog of old
+  events. While webhooks are on, the outbox keeps an event until the sender
+  has read it, however long ago Kafka took it.
 - `php artisan partners:webhooks` sends them; it runs as the
   `partner-webhooks` service in `deploy/compose.yml`, and once a minute from
   the scheduler as a safety net. Several copies are safe.

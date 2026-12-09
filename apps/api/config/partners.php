@@ -29,6 +29,11 @@ return [
         // until an administrator switches it back on.
         'disable_after_failures' => (int) env('PARTNER_WEBHOOK_DISABLE_AFTER_FAILURES', 20),
 
+        // Events older than this are not sent (NF-158): switching webhooks
+        // on, or a worker that was down, does not send a backlog of old
+        // events. They are marked read; partners catch up from the API.
+        'max_event_age_minutes' => (int) env('PARTNER_WEBHOOK_MAX_EVENT_AGE_MINUTES', 60),
+
         // Events read from the outbox, and deliveries sent, per round.
         'batch_size' => (int) env('PARTNER_WEBHOOK_BATCH_SIZE', 100),
 

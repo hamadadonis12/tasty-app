@@ -127,15 +127,21 @@ final class OutboxRelay
     /**
      * Deletes published rows older than the retention period, a slice at a
      * time so it never holds a long lock.
+     *
+     * While partner webhooks are on, a row is kept until their reader has
+     * taken it too (OutboxTap, webhooks_at): published to Kafka is not read
+     * by everyone (NF-158). Old rows it has not taken are not sent to
+     * partners, only marked (WebhookFanout), so none is kept for ever.
      */
     public function prune(int $limit = 5_000): int
     {
         $before = now()->subHours((int) config('events.outbox.keep_published_hours', 72));
+        $webhooks = (bool) config('partners.webhooks.enabled') ? ' and webhooks_at is not null' : '';
 
         return DB::delete(
-            'delete from outbox_messages where id in (
-                select id from outbox_messages where status = ? and published_at < ? order by published_at limit ?
-            )',
+            "delete from outbox_messages where id in (
+                select id from outbox_messages where status = ? and published_at < ?{$webhooks} order by published_at limit ?
+            )",
             [OutboxMessage::PUBLISHED, $before, $limit],
         );
     }
