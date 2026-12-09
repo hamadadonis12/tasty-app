@@ -264,7 +264,7 @@ class Order extends Model
         // loaded when a list was built with them (statements, reconciliation):
         // one query for all, not one per order (PR #50 review).
         $paidOnline = $this->relationLoaded('payments')
-            ? $this->getRelation('payments')->contains(fn (Payment $p): bool => $p->purpose === Payment::FOR_ORDER && $p->status === PaymentStatus::Succeeded && $p->refund_required_at === null)
+            ? $this->getRelation('payments')->contains(fn (Payment $p): bool => $p->getAttribute('purpose') === Payment::FOR_ORDER && $p->status === PaymentStatus::Succeeded && $p->refund_required_at === null)
             : Payment::query()
                 ->where('order_id', $this->id)
                 ->where('purpose', Payment::FOR_ORDER)
