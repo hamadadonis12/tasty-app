@@ -21,9 +21,15 @@ Schedule::command('dispatch:sweep')->everyMinute()->withoutOverlapping(5);
 // delivery fee (tracker G-124). A stopped scheduler lets the reading expire.
 Schedule::command('dispatch:measure-demand')->everyMinute()->withoutOverlapping(5);
 
-// Partner webhooks (tracker G-126): the partner-webhooks container sends them
-// within a second; this is the safety net where it does not run.
-Schedule::command('partners:webhooks --once')->everyMinute()->withoutOverlapping(5);
+/*
+ * Partner webhooks (tracker G-126): the partner-webhooks container sends them
+ * within a second; this is the safety net where it does not run (Helm has no
+ * such service). In the background (NF-157): a round waits on partners'
+ * servers, up to the request timeout each, and the scheduler runs its tasks
+ * one after another - in the foreground a slow partner would hold back the
+ * order cancellations and releases below.
+ */
+Schedule::command('partners:webhooks --once')->everyMinute()->withoutOverlapping(5)->runInBackground();
 
 // Drivers whose app went quiet stop showing as online (audit NF-044).
 Schedule::command('drivers:offline-when-silent')->everyFiveMinutes()->withoutOverlapping(10);

@@ -37,6 +37,10 @@ return [
         // Events read from the outbox, and deliveries sent, per round.
         'batch_size' => (int) env('PARTNER_WEBHOOK_BATCH_SIZE', 100),
 
+        // How many endpoints are sent to at once, each its oldest due
+        // delivery; never two at once to one endpoint (NF-157).
+        'concurrency' => (int) env('PARTNER_WEBHOOK_CONCURRENCY', 8),
+
         // At most this many deliveries to one endpoint per round, and none
         // more after a failure, so one slow partner cannot hold up the rest.
         'per_endpoint_per_round' => (int) env('PARTNER_WEBHOOK_PER_ENDPOINT_PER_ROUND', 10),

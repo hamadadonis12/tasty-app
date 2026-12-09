@@ -26,6 +26,8 @@ use App\Models\PartnerWebhookEndpoint;
 use App\Models\Payment;
 use App\Models\Restaurant;
 use App\Models\User;
+use Illuminate\Console\Scheduling\Event;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\DB;
@@ -420,6 +422,44 @@ final class PartnerWebhooksTest extends TestCase
     }
 
     #[Test]
+    public function several_partners_are_sent_to_at_once_but_never_one_endpoint_twice_at_once(): void
+    {
+        // NF-157: one request at a time made a round as long as all its answers together.
+        $this->endpoint(['order.placed']);
+        foreach (['two', 'three'] as $name) {
+            $this->dns["{$name}.partner.example"] = ['93.184.216.35'];
+            $app = app(PartnerApps::class)->create(['name' => $name, 'scopes' => ['orders:read'], 'restaurant_ids' => [$this->mine->public_id]], $this->admin);
+            app(PartnerApps::class)->addEndpoint($app, "https://{$name}.partner.example/x", ['order.placed'], $this->admin);
+        }
+        $this->placed($this->myOrder);
+        $this->placed(Order::factory()->create(['branch_id' => $this->myOrder->branch_id]));
+        app(WebhookFanout::class)->run();
+
+        // Leased while each request goes out: in flight, and to how many endpoints.
+        $inFlight = [];
+        Http::fake(function () use (&$inFlight) {
+            $leased = PartnerWebhookDelivery::query()
+                ->whereIn('status', [PartnerWebhookDelivery::PENDING, PartnerWebhookDelivery::FAILED])
+                ->where('next_attempt_at', '>', now()->addSeconds(30));
+            $inFlight[] = [(clone $leased)->count(), (clone $leased)->distinct()->count('partner_webhook_endpoint_id')];
+
+            return Http::response('', 204);
+        });
+
+        $this->assertSame(['sent' => 6, 'failed' => 0], app(WebhookSender::class)->sendDue());
+        $this->assertSame(array_fill(0, 6, [3, 3]), $inFlight);
+
+        // Bounded by the setting: one at a time when it says one.
+        config(['partners.webhooks.concurrency' => 1]);
+        $this->placed(Order::factory()->create(['branch_id' => $this->myOrder->branch_id]));
+        app(WebhookFanout::class)->run();
+        $inFlight = [];
+
+        $this->assertSame(['sent' => 3, 'failed' => 0], app(WebhookSender::class)->sendDue());
+        $this->assertSame(array_fill(0, 3, [1, 1]), $inFlight);
+    }
+
+    #[Test]
     public function webhooks_never_go_through_a_proxy(): void
     {
         // Review of PR #48: a proxy would resolve the name itself and undo the pinned address.
@@ -637,6 +677,19 @@ final class PartnerWebhooksTest extends TestCase
         config(['partners.webhooks.enabled' => false]);
         $this->assertSame(1, app(OutboxRelay::class)->prune());
         $this->assertSame(0, OutboxMessage::query()->count());
+    }
+
+    #[Test]
+    public function the_schedulers_safety_net_does_not_hold_up_the_other_tasks(): void
+    {
+        // NF-157: in the foreground, a round waiting on slow partners held
+        // back the order cancellations and releases scheduled after it.
+        $events = collect(app(Schedule::class)->events())
+            ->filter(fn (Event $event): bool => str_contains((string) $event->command, 'partners:webhooks'));
+
+        $this->assertCount(1, $events);
+        $this->assertTrue($events->sole()->runInBackground);
+        $this->assertTrue($events->sole()->withoutOverlapping);
     }
 
     #[Test]

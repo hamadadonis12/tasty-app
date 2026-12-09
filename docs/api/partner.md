@@ -229,9 +229,10 @@ next attempt on.
 - Anything else - another status, a timeout, a refused connection - is tried
   again later, waiting longer each time: 30 s, 1 min, 2 min, 4 min ... up to
   6 hours between tries, **10 tries** in all. Redirects are not followed.
-- One delivery is sent at a time per worker and is never sent by two
-  workers at once. An address that fails is not tried again in the same
-  round, so one slow partner does not hold up the others.
+- Several partners are sent to at once, but one address never gets two
+  requests at once, and a delivery is never sent by two workers at once. An
+  address that fails is not tried again in the same round, so one slow
+  partner does not hold up the others.
 - When TastyLife switches a partner app off, nothing more is sent to it,
   including retries of events already queued.
 - When TastyLife takes a scope or a restaurant away from your app, events
@@ -277,8 +278,12 @@ request.
   `partner-webhooks` service in `deploy/compose.yml`, and once a minute from
   the scheduler as a safety net. Several copies are safe.
 - Settings in `config/partners.php`: timeout, tries, waits, the failure count
-  that switches an endpoint off, the API rate limit, and how long the log is
-  kept.
+  that switches an endpoint off, how many endpoints are sent to at once
+  (`PARTNER_WEBHOOK_CONCURRENCY`, 8), the API rate limit, and how long the
+  log is kept. A round sends at most `PARTNER_WEBHOOK_BATCH_SIZE` (100)
+  deliveries, in waves of one per endpoint that each last at most the
+  timeout; the scheduler's once-a-minute round runs in the background, so it
+  never holds up the other scheduled tasks.
 - The permission `admin.partner.manage` (administrators have it) opens the
   console's Partners page. Every change - apps, keys, endpoints, secrets,
   resends - is in the audit log; keys and secrets never are.
