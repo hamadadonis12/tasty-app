@@ -23,7 +23,9 @@
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options nosniff
-		Referrer-Policy strict-origin-when-cross-origin
+		# Never a page's path or query (tracker NF-162): e-mailed links
+		# carry one-time tokens in the address. The portals send the same.
+		Referrer-Policy strict-origin
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
 		-Server
 		-X-Powered-By
@@ -37,7 +39,9 @@
 	import /etc/caddy/conf.d/env-{$DEPLOY_ENV:production}.caddy
 
 	# Links in sign-in, invitation and password e-mails carry one-time
-	# tokens in the address; they stay out of the logs (security review L1).
+	# tokens in the address; they stay out of the logs (security review L1),
+	# and out of the Referer a page's own requests carry (tracker NF-162: a
+	# browser that ignores Referrer-Policy still sends the whole address).
 	# Caddy already hides Authorization and Cookie headers.
 	log {
 		output stdout
@@ -45,6 +49,12 @@
 			wrap json
 			fields {
 				request>uri query {
+					delete token
+					delete email
+					delete code
+					delete signature
+				}
+				request>headers>Referer query {
 					delete token
 					delete email
 					delete code

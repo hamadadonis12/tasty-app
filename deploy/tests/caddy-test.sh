@@ -93,6 +93,7 @@ header_has "staging is marked" '^x-tastylife-environment: STAGING' "${apih[@]}" 
 header_has "staging is not indexed" '^x-robots-tag: noindex' "${apih[@]}" "$base/api/v1/health"
 header_has "portal content policy" "^content-security-policy: default-src 'self'; script-src 'self'" -H 'Host: restaurant.test' "http://127.0.0.1:$port/login"
 header_has "portal not framed" '^x-frame-options: DENY' -H 'Host: restaurant.test' "http://127.0.0.1:$port/login"
+header_has "no path or query in a Referer" '^referrer-policy: strict-origin\s*$' -H 'Host: restaurant.test' "http://127.0.0.1:$port/set-password"
 
 echo "==> passes through"
 check "an API read reaches the API" 200 "${apih[@]}" "$base/api/v1/health"
@@ -148,9 +149,13 @@ echo "==> logs"
 # review L1); the rest of the address is kept.
 curl -s -o /dev/null -A 'tastylife-test/1.0' -H 'Host: restaurant.test' \
     "$base/set-password?token=SECRET-TOKEN-1234&email=owner%40example.test&step=2" || true
+# A script the page loads, with the page's address as its Referer (NF-162).
+curl -s -o /dev/null -A 'tastylife-test/1.0' -H 'Host: restaurant.test' \
+    -H 'Referer: http://restaurant.test/set-password?token=SECRET-REFERER-5678&email=owner%40example.test' \
+    "$base/_next/static/chunks/app.js" || true
 sleep 1
 access_log="$(docker logs "$name" 2>&1)"
-if grep -q 'SECRET-TOKEN-1234\|owner%40example.test\|owner@example.test' <<<"$access_log"; then
+if grep -q 'SECRET-TOKEN-1234\|SECRET-REFERER-5678\|owner%40example.test\|owner@example.test' <<<"$access_log"; then
     echo "  FAIL the access log holds a one-time token or e-mail"
     failures=$((failures + 1))
 elif grep -q 'set-password' <<<"$access_log"; then
