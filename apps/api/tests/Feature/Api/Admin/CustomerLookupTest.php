@@ -74,7 +74,8 @@ final class CustomerLookupTest extends TestCase
         $this->customer(['name' => 'Grace Kabila', 'phone' => '+243811112222']);
 
         // No search, or too short a one: refused, not every phone and email.
-        $this->actingAs($this->admin)->getJson('/api/v1/admin/customers')->assertUnprocessable()->assertJsonValidationErrors('q');
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/customers')->assertUnprocessable()
+            ->assertJsonPath('error.details.q.0', 'Type at least 3 characters of a name, an email or a phone number.');
         $this->actingAs($this->admin)->getJson('/api/v1/admin/customers?q=di')->assertUnprocessable();
 
         // The country code matches every number: part of a number counts

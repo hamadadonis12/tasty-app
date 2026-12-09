@@ -12,6 +12,7 @@ use App\Domain\Payments\PaymentStatus;
 use App\Infrastructure\Payments\SimulatedPaymentGateway;
 use App\Infrastructure\Payments\UnconfiguredPaymentGateway;
 use App\Infrastructure\Payments\WebhookSignature;
+use App\Jobs\RefundPayment;
 use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\Order;
@@ -22,6 +23,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\Test;
+use RuntimeException;
 use Tests\TestCase;
 
 /**
@@ -335,6 +337,43 @@ final class PaymentTest extends TestCase
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.order_reference', $this->order->reference)
             ->assertJsonPath('data.0.status', 'refunded');
+    }
+
+    #[Test]
+    public function a_refund_the_provider_did_not_answer_is_tried_again_before_operations_settle_it(): void
+    {
+        $this->pay()->assertCreated();
+        $this->providerSays(Payment::sole())->assertOk();
+        $payment = Payment::sole();
+        $payment->forceFill(['refund_required_at' => now()])->save();
+
+        $this->mock(PaymentGateway::class, function ($mock): void {
+            $mock->shouldReceive('refund')->andThrow(new RuntimeException('provider timed out'));
+            $mock->shouldReceive('name')->andReturn('simulated');
+        });
+
+        try {
+            app(PaymentService::class)->refund($payment);
+            $this->fail('The provider error must reach the job, so the refund is tried again.');
+        } catch (RuntimeException) {
+        }
+
+        $payment = $payment->fresh();
+        $this->assertNull($payment->refund_requested_at);
+        $this->assertSame(PaymentService::REFUND_RETRYING, $payment->refund_failure_reason);
+
+        // Still being tried: not on the list operations settle by hand, or
+        // the customer could be paid back twice.
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin)->getJson('/api/v1/admin/payments?filter=refund_failed')
+            ->assertOk()->assertJsonCount(0, 'data');
+
+        // The last try failed too: now it is for operations.
+        (new RefundPayment($payment->id))->failed(new RuntimeException('provider timed out'));
+
+        $this->assertSame('provider_error', $payment->fresh()->refund_failure_reason);
+        $this->actingAs($admin)->getJson('/api/v1/admin/payments?filter=refund_failed')
+            ->assertOk()->assertJsonCount(1, 'data');
     }
 
     #[Test]

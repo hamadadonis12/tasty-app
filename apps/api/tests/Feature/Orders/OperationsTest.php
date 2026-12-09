@@ -208,6 +208,25 @@ final class OperationsTest extends TestCase
         $this->assertSame($order->customer?->user_id, $note->user_id);
     }
 
+    #[Test]
+    public function the_busy_time_fee_stays_on_the_order_when_an_item_comes_off(): void
+    {
+        $order = $this->orderWithTwoLines();
+        $order->forceFill(['busy_fee_centimes' => 100000, 'total_centimes' => 2900000])->save();
+        $classic = OrderItem::query()->where('order_id', $order->id)->where('name', 'Lab Classic')->sole();
+
+        // One Lab Classic (8,500 FC) off: food 17,000 + delivery 2,500 +
+        // busy fee 1,000 = 20,500 FC. Only the item is taken off the total.
+        $this->as($this->owner)->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson("/api/v1/owner/orders/{$order->public_id}/adjustments", [
+                'order_item_id' => $classic->public_id, 'quantity' => 1, 'reason' => 'item_unavailable',
+            ])->assertCreated()
+            ->assertJsonPath('data.subtotal_centimes', 1700000)
+            ->assertJsonPath('data.total_centimes', 2050000);
+
+        $this->assertSame(850000, (int) $order->fresh()?->getAttribute('adjusted_centimes'));
+    }
+
     /**
      * Subtotal 25,500 FC, of which points paid 18,000 FC (18,000 points) and a
      * code 2,000 FC.

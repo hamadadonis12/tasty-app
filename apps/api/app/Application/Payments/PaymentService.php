@@ -538,7 +538,6 @@ final class PaymentService
         });
     }
 
-    /** Release a refund claim that never reached the provider. */
     /**
      * The automatic refund tried for the last time and the provider never
      * answered: now it is operations' to settle by hand (review of PR #50).
@@ -560,6 +559,7 @@ final class PaymentService
         });
     }
 
+    /** Release a refund claim that never reached the provider. */
     private function refundNotMade(Payment $payment, string $reason): void
     {
         DB::transaction(function () use ($payment, $reason): void {
