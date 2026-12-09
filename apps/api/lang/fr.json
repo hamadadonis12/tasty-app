@@ -569,5 +569,7 @@
     "Carried to the next statement": "Reporté sur le prochain relevé",
     "Returned from order :reference: an item was taken off": "Rendus sur la commande :reference : un article a été retiré",
     "That time is fully booked. Choose another time.": "Cet horaire est complet. Choisissez une autre heure.",
-    "This partner may not read orders, so it cannot receive order events. Give it the orders:read scope first.": "Ce partenaire ne peut pas lire les commandes, il ne peut donc pas recevoir les événements de commande. Donnez-lui d'abord la portée orders:read."
+    "This partner may not read orders, so it cannot receive order events. Give it the orders:read scope first.": "Ce partenaire ne peut pas lire les commandes, il ne peut donc pas recevoir les événements de commande. Donnez-lui d'abord la portée orders:read.",
+    "Not sent: this partner app no longer has the scope this event needs.": "Non envoyé : cette application partenaire n'a plus la portée dont cet événement a besoin.",
+    "Not sent: this partner app no longer has access to this restaurant.": "Non envoyé : cette application partenaire n'a plus accès à ce restaurant."
 }

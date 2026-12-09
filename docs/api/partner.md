@@ -224,6 +224,10 @@ next attempt on.
   round, so one slow partner does not hold up the others.
 - When TastyLife switches a partner app off, nothing more is sent to it,
   including retries of events already queued.
+- When TastyLife takes a scope or a restaurant away from your app, events
+  already queued or waiting to be retried that the app may no longer
+  receive are not sent: the delivery log shows them as given up, with why.
+  The scope and the restaurant are checked again before every try.
 - An endpoint that fails **20 tries in a row** is switched off; the console
   shows when and why. An administrator switches it back on, and can send any
   logged event again.

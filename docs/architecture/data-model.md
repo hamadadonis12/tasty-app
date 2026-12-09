@@ -1642,6 +1642,7 @@ Partitioned by day; one partition per day plus a catch-all.
 | `delivered_at` | timestamp(0) with time zone | yes |  |
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
+| `restaurant_id` | bigint | yes |  |
 
 - Rule: `CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'succeeded'::character varying, 'failed'::character varying, 'dead'::character varying])::text[])))`
 - Link: `FOREIGN KEY (partner_webhook_endpoint_id) REFERENCES partner_webhook_endpoints(id) ON DELETE CASCADE`

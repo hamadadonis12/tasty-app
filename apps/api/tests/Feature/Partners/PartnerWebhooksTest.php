@@ -198,6 +198,88 @@ final class PartnerWebhooksTest extends TestCase
     }
 
     #[Test]
+    public function a_scope_or_restaurant_taken_away_stops_what_is_queued_and_retrying(): void
+    {
+        // Review of PR #60: these were checked only when the event was fanned
+        // out, so queued deliveries and retries went on for hours.
+        [$app, $endpoint] = $this->endpoint();
+        Http::fake(['*' => Http::response('', 500)]);
+        $this->placed($this->myOrder);
+        app(WebhookFanout::class)->run();
+        app(WebhookSender::class)->sendDue();
+        $retrying = PartnerWebhookDelivery::query()->sole();
+        $this->assertSame(PartnerWebhookDelivery::FAILED, $retrying->status);
+        $this->assertSame($this->mine->id, $retrying->restaurant_id);
+
+        $this->placed(Order::factory()->create(['branch_id' => $this->myOrder->branch_id]));
+        app(WebhookFanout::class)->run();
+        $this->assertSame(1, PartnerWebhookDelivery::query()->where('status', PartnerWebhookDelivery::PENDING)->count());
+
+        // The restaurant is taken off the app in the console: both are set aside at once.
+        $other = Restaurant::factory()->create();
+        app(PartnerApps::class)->update($app, ['restaurant_ids' => [$other->public_id]], $this->admin);
+
+        foreach (PartnerWebhookDelivery::query()->get() as $delivery) {
+            $this->assertSame(PartnerWebhookDelivery::DEAD, $delivery->status);
+            $this->assertNull($delivery->next_attempt_at);
+            $this->assertSame(__('Not sent: this partner app no longer has access to this restaurant.'), $delivery->last_error);
+        }
+
+        $this->travel(7)->hours();
+        $this->assertSame(['sent' => 0, 'failed' => 0], app(WebhookSender::class)->sendDue());
+        Http::assertSentCount(1);
+
+        // Nor can an administrator send one again.
+        $this->actingAs($this->admin)->postJson("/api/v1/admin/partner-webhook-deliveries/{$retrying->public_id}/redeliver")
+            ->assertStatus(422)->assertJsonPath('error.details.delivery.0', __('Not sent: this partner app no longer has access to this restaurant.'));
+        $this->assertSame(1, $endpoint->fresh()->consecutive_failures);
+    }
+
+    #[Test]
+    public function the_sender_checks_scope_and_restaurant_again_before_every_try(): void
+    {
+        // Review of PR #60: whatever changed the app since the fan-out, the
+        // sender sends only what the app may still receive.
+        [$app, $endpoint] = $this->endpoint();
+        $this->placed($this->myOrder);
+        $this->placed(Order::factory()->create(['branch_id' => $this->myOrder->branch_id]));
+        app(WebhookFanout::class)->run();
+        [$first, $second] = PartnerWebhookDelivery::query()->orderBy('id')->get()->all();
+        Http::fake(['*' => Http::response('', 204)]);
+
+        // The scope goes, behind the console's back.
+        PartnerApp::query()->whereKey($app->id)->update(['scopes' => json_encode(['menu:read'])]);
+        PartnerWebhookDelivery::query()->whereKey($second->id)->update(['status' => PartnerWebhookDelivery::FAILED]);
+
+        $this->assertSame(['sent' => 0, 'failed' => 0], app(WebhookSender::class)->sendDue());
+        Http::assertNothingSent();
+        foreach ([$first, $second] as $delivery) {
+            $this->assertSame(PartnerWebhookDelivery::DEAD, $delivery->fresh()->status);
+            $this->assertSame(__('Not sent: this partner app no longer has the scope this event needs.'), $delivery->fresh()->last_error);
+        }
+        // Set aside, not failed: the endpoint is not blamed for it.
+        $this->assertSame(0, $endpoint->fresh()->consecutive_failures);
+
+        // The scope is back; a new event is queued, then its restaurant goes.
+        PartnerApp::query()->whereKey($app->id)->update(['scopes' => json_encode(['orders:read'])]);
+        $this->placed(Order::factory()->create(['branch_id' => $this->myOrder->branch_id]));
+        app(WebhookFanout::class)->run();
+        $third = PartnerWebhookDelivery::query()->where('status', PartnerWebhookDelivery::PENDING)->sole();
+        DB::table('partner_app_restaurants')->where('partner_app_id', $app->id)->update(['restaurant_id' => Restaurant::factory()->create()->id]);
+
+        app(WebhookSender::class)->sendDue();
+
+        Http::assertNothingSent();
+        $this->assertSame(PartnerWebhookDelivery::DEAD, $third->fresh()->status);
+        $this->assertSame(__('Not sent: this partner app no longer has access to this restaurant.'), $third->fresh()->last_error);
+
+        // A platform-wide app may see every restaurant.
+        PartnerApp::query()->whereKey($app->id)->update(['platform_wide' => true]);
+        app(PartnerApps::class)->redeliver($third->fresh(), $this->admin);
+        $this->assertSame(['sent' => 1, 'failed' => 0], app(WebhookSender::class)->sendDue());
+    }
+
+    #[Test]
     public function two_workers_never_send_the_same_delivery(): void
     {
         // Review of PR #48: a batch used to be leased for 30 s while it was

@@ -77,6 +77,8 @@ final class WebhookFanout
                     PartnerWebhookDelivery::query()->insertOrIgnore([
                         'public_id' => (string) Str::uuid(),
                         'partner_webhook_endpoint_id' => $endpoint->id,
+                        // Checked again before every try (WebhookSender).
+                        'restaurant_id' => $restaurantId,
                         'event_id' => (string) $row->getAttribute('event_id'),
                         'event_type' => $type,
                         'payload' => json_encode(PartnerScopes::partnerView($row->payload), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),

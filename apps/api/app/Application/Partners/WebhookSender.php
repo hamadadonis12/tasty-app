@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Partners;
 
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Models\PartnerApp;
 use App\Models\PartnerWebhookDelivery;
 use App\Models\PartnerWebhookEndpoint;
 use Illuminate\Support\Carbon;
@@ -58,21 +59,29 @@ final class WebhookSender
         $perEndpoint = max(1, (int) config('partners.webhooks.per_endpoint_per_round', 10));
         $sent = 0;
         $failed = 0;
+        $handled = 0;
         $used = [];
         $resting = [];
 
-        while ($sent + $failed < $limit) {
+        while ($handled < $limit) {
             $claimed = $this->claimOne(array_values(array_unique(array_merge($resting, array_keys(array_filter($used, fn (int $n): bool => $n >= $perEndpoint))))));
 
             if ($claimed === null) {
                 break;
             }
 
-            [$delivery, $lease] = $claimed;
+            $handled++;
+
+            // Set aside while claiming: its app may no longer receive it.
+            if ($claimed === self::SET_ASIDE) {
+                continue;
+            }
+
+            [$delivery, $lease, $endpoint] = $claimed;
             $endpointId = $delivery->partner_webhook_endpoint_id;
             $used[$endpointId] = ($used[$endpointId] ?? 0) + 1;
 
-            if ($this->send($delivery, $lease)) {
+            if ($this->send($delivery, $lease, $endpoint)) {
                 $sent++;
             } else {
                 $failed++;
@@ -95,17 +104,25 @@ final class WebhookSender
         return max(60, 4 * (int) config('partners.webhooks.timeout_seconds', 5) + 30);
     }
 
+    /** What claimOne answers for a delivery it set aside instead of leasing. */
+    private const SET_ASIDE = 'set-aside';
+
     /**
      * Takes the oldest due delivery of an endpoint and app that are switched
      * on (and not one of $skip), and leases it: its next try moves past the
      * lease, which is also the token the result is saved against.
      *
+     * The app's scopes and restaurants are checked again here, not only when
+     * the event was fanned out (review of PR #60): a delivery its app may no
+     * longer receive - the scope or the restaurant was taken away since - is
+     * set aside as dead, with why, and never sent or tried again.
+     *
      * @param  list<int>  $skip  endpoint ids
-     * @return array{0: PartnerWebhookDelivery, 1: Carbon}|null
+     * @return array{0: PartnerWebhookDelivery, 1: Carbon, 2: PartnerWebhookEndpoint}|self::SET_ASIDE|null
      */
-    private function claimOne(array $skip): ?array
+    private function claimOne(array $skip): array|string|null
     {
-        return DB::transaction(function () use ($skip): ?array {
+        return DB::transaction(function () use ($skip): array|string|null {
             $delivery = PartnerWebhookDelivery::query()
                 ->whereIn('status', [PartnerWebhookDelivery::PENDING, PartnerWebhookDelivery::FAILED])
                 ->where('next_attempt_at', '<=', now())
@@ -123,23 +140,30 @@ final class WebhookSender
                 return null;
             }
 
+            $endpoint = PartnerWebhookEndpoint::query()->with('app')->findOrFail($delivery->partner_webhook_endpoint_id);
+            $app = $endpoint->getRelationValue('app');
+            $refusal = $app instanceof PartnerApp ? PartnerApps::refusal($app, $delivery->event_type, $delivery->restaurant_id) : null;
+
+            if ($refusal !== null) {
+                $delivery->forceFill([
+                    'status' => PartnerWebhookDelivery::DEAD,
+                    'next_attempt_at' => null,
+                    'last_error' => $refusal,
+                ])->save();
+
+                return self::SET_ASIDE;
+            }
+
             // Whole microseconds dropped, so the token compares equal once stored.
             $lease = now()->addSeconds(self::leaseSeconds())->startOfSecond();
             $delivery->forceFill(['next_attempt_at' => $lease])->save();
 
-            return [$delivery, $lease];
+            return [$delivery, $lease, $endpoint];
         });
     }
 
-    /** @param  Carbon  $lease */
-    private function send(PartnerWebhookDelivery $delivery, $lease): bool
+    private function send(PartnerWebhookDelivery $delivery, Carbon $lease, PartnerWebhookEndpoint $endpoint): bool
     {
-        $endpoint = PartnerWebhookEndpoint::query()->find($delivery->partner_webhook_endpoint_id);
-
-        if ($endpoint === null) {
-            return false;
-        }
-
         $body = (string) json_encode($delivery->payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $timestamp = now()->getTimestamp();
         $started = hrtime(true);
