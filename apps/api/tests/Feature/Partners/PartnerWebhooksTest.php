@@ -291,6 +291,13 @@ final class PartnerWebhooksTest extends TestCase
         config(['partners.webhooks.enabled' => false]);
         $this->artisan('partners:webhooks', ['--once' => true])->assertSuccessful();
 
+        // As a service it waits, idle, instead of exiting (Docker would start
+        // it again and again); here until its time is up.
+        $started = microtime(true);
+        $this->artisan('partners:webhooks', ['--max-time' => 1])->assertSuccessful();
+        $this->assertGreaterThanOrEqual(0.9, microtime(true) - $started);
+        $this->assertSame(0, PartnerWebhookDelivery::query()->count());
+
         config(['partners.webhooks.enabled' => true]);
         $this->endpoint();
         $this->placed($this->myOrder);

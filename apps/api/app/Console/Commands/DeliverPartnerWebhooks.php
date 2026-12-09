@@ -30,12 +30,6 @@ final class DeliverPartnerWebhooks extends Command
 
     public function handle(WebhookFanout $fanout, WebhookSender $sender): int
     {
-        if (! (bool) config('partners.webhooks.enabled')) {
-            $this->info('Partner webhooks are off (PARTNER_WEBHOOKS_ENABLED): nothing to send.');
-
-            return self::SUCCESS;
-        }
-
         if (function_exists('pcntl_async_signals')) {
             pcntl_async_signals(true);
             pcntl_signal(SIGTERM, fn () => $this->stopping = true);
@@ -46,6 +40,18 @@ final class DeliverPartnerWebhooks extends Command
         $maxTime = (int) $this->option('max-time');
         $once = (bool) $this->option('once');
         $lastPrune = 0;
+
+        if (! (bool) config('partners.webhooks.enabled')) {
+            $this->info('Partner webhooks are off (PARTNER_WEBHOOKS_ENABLED): nothing to send.');
+
+            // As a service it stays up, idle, until stopped: exiting would
+            // have Docker start it again and again, and a release wait on it.
+            while (! $once && ! $this->stopping && ($maxTime === 0 || time() - $started < $maxTime)) {
+                sleep(1);
+            }
+
+            return self::SUCCESS;
+        }
 
         do {
             $busy = false;

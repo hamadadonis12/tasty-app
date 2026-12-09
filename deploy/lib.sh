@@ -192,7 +192,8 @@ tl_wait_healthy() {
 # How long each service may take to become healthy.
 tl_health_timeout() {
     case "$1" in
-        worker|worker-notifications|scheduler) echo 240 ;;
+        # The outbox relay's first health check runs a minute after it starts.
+        worker|worker-notifications|scheduler|outbox-relay) echo 240 ;;
         *) echo 120 ;;
     esac
 }
@@ -255,7 +256,9 @@ tl_recreate_service() {
 # The stateless services, in the order a release replaces them: the PHP
 # application first, then what calls it.
 TL_ROLLING_SERVICES=(app web reverb owner admin push-notifications worker worker-notifications push-results)
-TL_SINGLETON_SERVICES=(scheduler)
+# The outbox relay publishes one at a time and the webhook sender reads the
+# outbox in order, so each is replaced, not run side by side.
+TL_SINGLETON_SERVICES=(scheduler outbox-relay partner-webhooks)
 TL_INFRA_SERVICES=(postgres redis kafka)
 
 # Every service (and every container of it) running and healthy, and the API
