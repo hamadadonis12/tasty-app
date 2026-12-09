@@ -86,6 +86,7 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\NotPwnedVerifier;
 use Illuminate\Validation\Rules\Password;
 use Laravel\Sanctum\Sanctum;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -487,14 +488,14 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(5)->by('login:'.self::loginKey($request).'|'.$request->ip()),
             Limit::perMinute(20)->by($request->ip()),
             /*
-             * Per account and network (a /24, or a /48 for IPv6). It used to
-             * be per account alone, 50 an hour from anywhere (audit G-144),
-             * and anyone could spend that for the real person and lock them
-             * out (review L3). Guessing spread over many networks is slowed
-             * by LoginController's per-account progressive delay instead,
-             * which only ever makes a person wait, never locks them out.
+             * The per-account limits across addresses - per network, the
+             * progressive delay, the hourly ceiling - are LoginController's
+             * (LoginLimits): they depend on whether the device or address is
+             * one the account signed in from, which only the controller
+             * knows. The per-network limit used to be here, where it applied
+             * to the person's own device too, so a stranger on the same
+             * carrier network could lock them out (tracker NF-150).
              */
-            Limit::perHour(30)->by('login-network:'.self::loginKey($request).'|'.self::network((string) $request->ip())),
         ]);
 
         /*
@@ -518,7 +519,9 @@ class AppServiceProvider extends ServiceProvider
              * up the real person's allowance for the day, across sign-in,
              * sign-up and driver sign-up at once. The wider per-number ceiling
              * that caps the bill from a script hopping addresses is in
-             * OtpService: it slows down rather than locks (review L3).
+             * OtpService: a few codes every few hours, which never counts the
+             * phone or address that signed in with the number (review L3,
+             * PR #60 review).
              */
             Limit::perDay((int) config('otp.daily_per_phone'))
                 ->by('phone-day:'.self::phoneKey($request).'|'.$request->ip().'|'.$request->path()),
@@ -531,7 +534,11 @@ class AppServiceProvider extends ServiceProvider
          * many numbers.
          */
         RateLimiter::for('otp-verify', fn (Request $request) => [
-            Limit::perMinute(10)->by('phone:'.self::phoneKey($request)),
+            // Per number and address (PR #53 review, finding 2): keyed on the
+            // number alone, a stranger sending ten codes a minute kept its
+            // owner from entering theirs. Guessing at one number is bounded
+            // by the code's own five tries and the daily ceiling on codes.
+            Limit::perMinute(10)->by('phone:'.self::phoneKey($request).'|'.$request->ip()),
             Limit::perMinute(30)->by('ip:'.$request->ip()),
         ]);
 
@@ -626,10 +633,32 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('handover-issue', fn (Request $request) => Limit::perMinute(5)
             ->by($request->user()?->id ?: $request->ip()));
 
-        // The partner API, per key (tracker G-126). The key's public prefix
-        // is enough to count by; an unknown key is refused before it counts.
-        RateLimiter::for('partner', fn (Request $request) => Limit::perMinute(max(1, (int) config('partners.api.per_minute', 120)))
-            ->by('partner:'.self::partnerPrefix($request)));
+        /*
+         * The partner API (tracker G-126). This runs before the key is
+         * checked, so each limit counts after the answer (NF-161):
+         *
+         * - requests whose key was refused, per address: guessing keys, or
+         *   calling with another partner's key prefix, is stopped here;
+         * - the partner's own budget, per key: counted only for requests
+         *   whose key was verified, so knowing a key's public prefix is not
+         *   enough to use up that partner's limit.
+         */
+        RateLimiter::for('partner', function (Request $request): array {
+            $limits = [
+                Limit::perMinute(max(1, (int) config('partners.api.failed_per_minute', 30)))
+                    ->by('partner-refused:'.$request->ip())
+                    ->after(fn (SymfonyResponse $response): bool => $response->getStatusCode() === 401),
+            ];
+            $prefix = self::partnerPrefix($request);
+
+            if ($prefix !== null) {
+                $limits[] = Limit::perMinute(max(1, (int) config('partners.api.per_minute', 120)))
+                    ->by('partner:'.$prefix)
+                    ->after(fn (SymfonyResponse $response): bool => $response->getStatusCode() !== 401);
+            }
+
+            return $limits;
+        });
 
         // Every API request, per account or per IP for guests. Configurable so
         // a staging target can be load-tested from one machine.
@@ -638,11 +667,11 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /** The public prefix of a partner key, from either header the partner API accepts. */
-    private static function partnerPrefix(Request $request): string
+    private static function partnerPrefix(Request $request): ?string
     {
         $token = (string) ($request->bearerToken() ?? $request->header('X-Api-Key', ''));
 
-        return preg_match('/^tlp_([a-z0-9]{8,16})_/', $token, $m) === 1 ? $m[1] : 'ip:'.$request->ip();
+        return preg_match('/^tlp_([a-z0-9]{8,16})_/', $token, $m) === 1 ? $m[1] : null;
     }
 
     private static function kafkaConfigured(): bool
@@ -688,18 +717,6 @@ class AppServiceProvider extends ServiceProvider
         } catch (\Throwable) {
             return 'raw:'.$raw;
         }
-    }
-
-    /** The /24 (IPv4) or /48 (IPv6) an address belongs to. */
-    private static function network(string $ip): string
-    {
-        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
-            return implode('.', array_slice(explode('.', $ip), 0, 3)).'.0/24';
-        }
-
-        $packed = @inet_pton($ip);
-
-        return $packed === false ? $ip : bin2hex(substr($packed, 0, 6)).'::/48';
     }
 
     /** The account a sign-in is about, written the way LoginController matches it. */

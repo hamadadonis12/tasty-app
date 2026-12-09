@@ -184,6 +184,66 @@ describe("finance (G-110, G-122)", () => {
     assert.match(view.text(), /Refunded/);
   });
 
+  it("NF-151: a refused refund can be recorded as paid back by hand; one still being tried cannot", async () => {
+    const row = (over: Record<string, unknown>) => ({
+      id: "33333333-3333-3333-3333-333333333333", order_id: "o-2", order_reference: "TL-REF001", provider: "simulated", status: "succeeded",
+      amount_minor: 800000, currency: "CDF", late_succeeded_at: null, refund_required_at: "2026-12-02T10:00:00+00:00",
+      refund_requested_at: null, refund_failure_reason: "provider_error", refunded_at: null, ...over,
+    });
+    apiAnswers(() => ({ body: { data: [row({}), row({ id: "44444444-4444-4444-4444-444444444444", order_reference: "TL-REF002", refund_failure_reason: "provider_error_retrying" })], meta: {} } }));
+
+    view = await render(await PaymentsPage({ searchParams: Promise.resolve({ filter: "refund_due" }) }));
+
+    assert.equal(view.container.querySelectorAll('input[name="payment"]').length, 1);
+    assert.ok(view.get('input[name="payment"][value="33333333-3333-3333-3333-333333333333"]'));
+
+    resetNext();
+    const empty = await actions.markRefundedByHand(null, form({ payment: row({}).id, reference: "" }));
+    assert.equal(empty.ok, false);
+    assert.equal(apiCalls.length, 0);
+
+    apiAnswers(() => ({ body: { data: { id: row({}).id, status: "refunded" } } }));
+    const done = await actions.markRefundedByHand(null, form({ payment: row({}).id, reference: "MPESA-REV-1" }));
+    assert.equal(done.ok, true);
+    assert.equal(apiCalls[0].path, `/admin/payments/${row({}).id}/refunded-by-hand`);
+    assert.deepEqual(apiCalls[0].body, { reference: "MPESA-REV-1", note: null });
+    assert.ok(apiCalls[0].headers["Idempotency-Key"] ?? apiCalls[0].headers["idempotency-key"]);
+    assert.ok(revalidated.includes("/finance/payments"));
+  });
+
+  it("PR #50 review 4: totals come from the API over every statement, payouts and receivables apart", async () => {
+    apiAnswers((call) => {
+      if (call.path.startsWith("/admin/statements")) {
+        return { body: { data: [statement()], meta: {
+          owed_by_currency: [{ currency: "CDF", net_minor: 9000000 }],
+          receivable_by_currency: [{ currency: "CDF", net_minor: 300000 }],
+        } } };
+      }
+      if (call.path === "/admin/cities") return { body: { data: [] } };
+      return { body: { data: [], meta: {} } };
+    });
+
+    view = await render(await FinancePage({ searchParams: Promise.resolve({}) }));
+
+    assert.match(view.text(), /Still owed:\s*90 000 FC/);
+    assert.match(view.text(), /Owed to TastyLife:\s*3 000 FC/);
+  });
+
+  it("PR #50 review 4: a carried statement says so and cannot be marked paid; the next one shows the balance", async () => {
+    apiAnswers(() => ({ body: { data: { ...statement({ status: "carried_forward", net_minor: -100000 }), lines: [] } } }));
+    view = await render(await StatementPage({ params: Promise.resolve({ statement: statement().id }) }));
+    assert.match(view.text(), /Carried forward/);
+    assert.match(view.text(), /carried to its next statement/);
+    assert.doesNotMatch(view.text(), /Mark as paid/);
+    await view.unmount();
+
+    apiAnswers(() => ({ body: { data: { ...statement(), lines: [
+      { kind: "adjustment", reference: "carried_forward SR-20261124-OLD001", occurred_at: "2026-12-01T03:00:00+00:00", gross_minor: 0, commission_minor: 0, adjustment_minor: -100000, net_minor: -100000 },
+    ] } } }));
+    view = await render(await StatementPage({ params: Promise.resolve({ statement: statement().id }) }));
+    assert.match(view.text(), /Balance carried from statement SR-20261124-OLD001/);
+  });
+
   it("says what the API refused", async () => {
     apiAnswers(() => apiError(409, "STATEMENT_ALREADY_PAID", "This statement has already been marked as paid."));
     const result = await actions.markStatementPaid(null, form({ statement: statement().id, payment_reference: "X" }));

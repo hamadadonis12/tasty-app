@@ -7,6 +7,7 @@ namespace Tests\Feature\Orders;
 use App\Application\Deliveries\DeliveryStateMachine;
 use App\Application\Dispatch\DispatchService;
 use App\Application\Dispatch\OfferAcceptance;
+use App\Application\Earnings\EarningsLedger;
 use App\Application\Handover\HandoverService;
 use App\Application\Orders\OrderStateMachine;
 use App\Application\Settlements\Reconciliation;
@@ -14,7 +15,9 @@ use App\Application\Settlements\SettlementGenerator;
 use App\Domain\Accounts\Role;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Orders\OrderStatus;
+use App\Events\TipConfirmed;
 use App\Infrastructure\Payments\WebhookSignature;
+use App\Listeners\RecordTipForDriver;
 use App\Models\Branch;
 use App\Models\BranchHour;
 use App\Models\City;
@@ -22,6 +25,7 @@ use App\Models\Customer;
 use App\Models\CustomerAddress;
 use App\Models\Delivery;
 use App\Models\Driver;
+use App\Models\DriverCashEntry;
 use App\Models\DriverEarning;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
@@ -33,8 +37,11 @@ use App\Models\SettlementLine;
 use App\Models\SettlementStatement;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Events\CallQueuedListener;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\Test;
@@ -356,5 +363,98 @@ final class DriverTipsTest extends TestCase
 
         $this->tipAfterDelivery($order)->assertStatus(409)->assertJsonPath('error.details.reason', 'too_late');
         $this->assertSame(0, Payment::query()->count());
+    }
+
+    // --- Review fixes (PR #52 review A8, A9) ----------------------------------
+
+    #[Test]
+    public function a_tip_after_delivery_is_credited_by_a_queued_retried_job_once(): void
+    {
+        $this->place()->assertCreated();
+        $order = Order::query()->sole();
+        $this->deliver($order);
+
+        Queue::fake();
+        $this->tipAfterDelivery($order)->assertCreated();
+        $this->providerSays(Payment::query()->where('purpose', 'tip')->sole())->assertOk();
+
+        // On the order at once; the driver's credit is a queued job that is
+        // retried if it fails, so the provider's own retry is not needed.
+        $this->assertSame(self::TIP, $order->fresh()->tip_centimes);
+        Queue::assertPushed(CallQueuedListener::class, fn (CallQueuedListener $job): bool => $job->class === RecordTipForDriver::class);
+        $this->assertGreaterThan(1, (new RecordTipForDriver(app(EarningsLedger::class)))->tries);
+
+        // Run twice (a retry after a lost acknowledgement): one credit.
+        $listener = app(RecordTipForDriver::class);
+        $listener->handle(new TipConfirmed((int) $order->id));
+        $listener->handle(new TipConfirmed((int) $order->id));
+        $this->assertSame(1, DriverEarning::query()->where('kind', 'tip')->count());
+    }
+
+    #[Test]
+    public function a_cash_tip_is_never_picked_up_by_a_later_statement_either(): void
+    {
+        $this->place(['tip_centimes' => self::TIP])->assertCreated();
+        $this->deliver(Order::query()->sole());
+        $this->settleLastWeek();
+
+        Carbon::setTestNow(Carbon::parse('2026-12-17 09:00:00', 'UTC'));
+        $city = City::query()->findOrFail($this->driver->getAttribute('city_id'));
+        app(SettlementGenerator::class)->generate($city, CarbonImmutable::parse('2026-12-07 00:00:00', 'UTC'), CarbonImmutable::parse('2026-12-14 00:00:00', 'UTC'));
+
+        $this->assertSame(1, SettlementStatement::query()->where('party_type', 'driver')->count());
+        $this->assertFalse(SettlementLine::query()->where('kind', 'tip')->exists());
+    }
+
+    // --- With the cash ledger and statements (PR #52 review B1, B2) ---------
+
+    #[Test]
+    public function statement_lines_may_be_cash_held_and_tips_alike(): void
+    {
+        $definition = (string) DB::selectOne("select pg_get_constraintdef(oid) as def from pg_constraint where conname = 'settlement_lines_kind_known'")->def;
+        foreach (['order', 'delivery', 'tip', 'adjustment', 'cash'] as $kind) {
+            $this->assertStringContainsString("'{$kind}'", $definition);
+        }
+
+        // One week with a tip paid online and cash held: both lines written.
+        $this->place(['tip_centimes' => self::TIP, 'payment_method' => 'mpesa'])->assertCreated();
+        $prepaid = Order::query()->sole();
+        $this->forgetAuthenticatedUser();
+        $this->actingAs($this->customerUser())->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson("/api/v1/customer/orders/{$prepaid->public_id}/payments", ['phone' => '0810001234'])->assertCreated();
+        $this->providerSays(Payment::query()->sole())->assertOk();
+        $this->deliver($prepaid->fresh());
+
+        $this->place()->assertCreated();
+        $this->deliver(Order::query()->latest('id')->first());
+
+        $this->settleLastWeek();
+        $kinds = SettlementLine::query()->pluck('kind')->all();
+        $this->assertContains('tip', $kinds);
+        $this->assertContains('cash', $kinds);
+    }
+
+    #[Test]
+    public function the_driver_holds_the_order_total_for_tastylife_and_keeps_the_cash_tip(): void
+    {
+        $this->place(['tip_centimes' => self::TIP])->assertCreated();
+        $order = Order::query()->sole();
+        $this->deliver($order);
+        $order = $order->fresh();
+
+        // Taken at the door: order and tip. Held for TastyLife: the order.
+        $this->assertSame($order->total_centimes + self::TIP, $order->cash_collected_centimes);
+        $this->assertSame([(int) $order->total_centimes], DriverCashEntry::query()->where('kind', 'collected')->pluck('amount_minor')->map(fn ($a): int => (int) $a)->all());
+
+        // The statement takes back at most the cash held - never the tip,
+        // which is not paid by the statement either.
+        $this->settleLastWeek();
+        $this->assertFalse(SettlementLine::query()->where('kind', 'tip')->exists());
+        $held = (int) DriverCashEntry::query()->sum('amount_minor');
+        $deducted = (int) SettlementLine::query()->where('kind', 'cash')->sum('cash_held_minor');
+        $this->assertSame((int) $order->total_centimes, $held + $deducted);
+
+        $report = app(Reconciliation::class)->run(City::query()->findOrFail($this->branch->city_id), CarbonImmutable::parse('2026-12-03', 'Africa/Kinshasa'));
+        $this->assertSame(0, $report->mismatch_count);
     }
 }

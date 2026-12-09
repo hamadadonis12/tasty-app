@@ -29,8 +29,21 @@ return [
         // until an administrator switches it back on.
         'disable_after_failures' => (int) env('PARTNER_WEBHOOK_DISABLE_AFTER_FAILURES', 20),
 
+        // Events older than this are not sent (NF-158): switching webhooks
+        // on, or a worker that was down, does not send a backlog of old
+        // events. They are marked read; partners catch up from the API.
+        'max_event_age_minutes' => (int) env('PARTNER_WEBHOOK_MAX_EVENT_AGE_MINUTES', 60),
+
         // Events read from the outbox, and deliveries sent, per round.
         'batch_size' => (int) env('PARTNER_WEBHOOK_BATCH_SIZE', 100),
+
+        // How many endpoints are sent to at once, each its oldest due
+        // delivery; never two at once to one endpoint (NF-157).
+        'concurrency' => (int) env('PARTNER_WEBHOOK_CONCURRENCY', 8),
+
+        // At most this many deliveries to one endpoint per round, and none
+        // more after a failure, so one slow partner cannot hold up the rest.
+        'per_endpoint_per_round' => (int) env('PARTNER_WEBHOOK_PER_ENDPOINT_PER_ROUND', 10),
 
         // How long the delivery log is kept.
         'keep_days' => (int) env('PARTNER_WEBHOOK_KEEP_DAYS', 30),
@@ -41,7 +54,11 @@ return [
     ],
 
     'api' => [
-        // Requests per minute per key.
+        // Requests per minute per key, counted once the key is verified.
         'per_minute' => (int) env('PARTNER_API_PER_MINUTE', 120),
+
+        // Requests with a refused key per minute per address (NF-161). They
+        // never count against a key's own limit.
+        'failed_per_minute' => (int) env('PARTNER_API_FAILED_PER_MINUTE', 30),
     ],
 ];

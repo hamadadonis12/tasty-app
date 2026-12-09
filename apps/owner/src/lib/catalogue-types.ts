@@ -74,7 +74,8 @@ export type Statement = {
   /** Negative: the restaurant owes TastyLife the difference. */
   net_minor: number;
   balance?: "payable_to_party" | "owed_by_party" | "nothing_due";
-  status: "issued" | "paid";
+  /** carried_forward: what you owed is taken off your next statement (PR #50 review 4). */
+  status: "issued" | "paid" | "carried_forward";
   paid_at: string | null;
   payment_reference: string | null;
 };

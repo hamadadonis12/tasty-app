@@ -77,12 +77,17 @@ export class FcmSender implements Sender {
     if (fcmCode === 'SENDER_ID_MISMATCH') {
       return { status: 'failed', error: `sender_id_mismatch: check FCM_CREDENTIALS (${error})` };
     }
-    // The token is gone.
-    if (res.status === 404 || fcmCode === 'UNREGISTERED') {
+    // The token is gone. FCM v1 says so with the UNREGISTERED error code
+    // (on an HTTP 404). A bare 404 without it is not about the token - a
+    // wrong or deleted project_id answers 404 to every send - so it is not
+    // a reason to forget tokens (PR #50 review 2).
+    if (fcmCode === 'UNREGISTERED') {
       return { status: 'unregistered', error };
     }
-    // A token that is not a token at all will never work either.
-    if (res.status === 400 && /registration token/i.test(json.error?.message ?? '')) {
+    // INVALID_ARGUMENT about the registration token: a token that is not a
+    // token at all will never work either. Any other INVALID_ARGUMENT is
+    // our request's fault and is a plain failure below.
+    if (res.status === 400 && (fcmCode === 'INVALID_ARGUMENT' || json.error?.status === 'INVALID_ARGUMENT') && /registration token/i.test(json.error?.message ?? '')) {
       return { status: 'unregistered', error };
     }
     if (res.status === 401) {

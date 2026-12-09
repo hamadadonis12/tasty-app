@@ -7,7 +7,7 @@
     },
     "servers": [
         {
-            "url": "https://table-letting-core-architect.trycloudflare.com/api/v1"
+            "url": "http://localhost:8000/api/v1"
         }
     ],
     "security": [
@@ -65,7 +65,18 @@
                                                                         "type": "string"
                                                                     },
                                                                     "email": {
-                                                                        "type": "string"
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ],
+                                                                        "description": "Null for an address nobody can receive mail at (a driver's or\na customer's placeholder)."
+                                                                    },
+                                                                    "contact_email": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ],
+                                                                        "description": "For a driver, the email given when applying. Never verified."
                                                                     },
                                                                     "phone": {
                                                                         "type": [
@@ -96,6 +107,10 @@
                                                                             "null"
                                                                         ]
                                                                     },
+                                                                    "deleted": {
+                                                                        "type": "boolean",
+                                                                        "description": "Deleted by its owner: shown as such, and no action applies."
+                                                                    },
                                                                     "two_factor_enabled": {
                                                                         "type": "boolean"
                                                                     },
@@ -108,10 +123,12 @@
                                                                     "id",
                                                                     "name",
                                                                     "email",
+                                                                    "contact_email",
                                                                     "phone",
                                                                     "role",
                                                                     "suspended",
                                                                     "suspended_reason",
+                                                                    "deleted",
                                                                     "two_factor_enabled",
                                                                     "live_sessions"
                                                                 ]
@@ -229,7 +246,18 @@
                                                                     "type": "string"
                                                                 },
                                                                 "email": {
-                                                                    "type": "string"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "Null for an address nobody can receive mail at (a driver's or\na customer's placeholder)."
+                                                                },
+                                                                "contact_email": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "For a driver, the email given when applying. Never verified."
                                                                 },
                                                                 "phone": {
                                                                     "type": [
@@ -260,6 +288,10 @@
                                                                         "null"
                                                                     ]
                                                                 },
+                                                                "deleted": {
+                                                                    "type": "boolean",
+                                                                    "description": "Deleted by its owner: shown as such, and no action applies."
+                                                                },
                                                                 "two_factor_enabled": {
                                                                     "type": "boolean"
                                                                 },
@@ -272,10 +304,12 @@
                                                                 "id",
                                                                 "name",
                                                                 "email",
+                                                                "contact_email",
                                                                 "phone",
                                                                 "role",
                                                                 "suspended",
                                                                 "suspended_reason",
+                                                                "deleted",
                                                                 "two_factor_enabled",
                                                                 "live_sessions"
                                                             ]
@@ -414,7 +448,18 @@
                                                                     "type": "string"
                                                                 },
                                                                 "email": {
-                                                                    "type": "string"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "Null for an address nobody can receive mail at (a driver's or\na customer's placeholder)."
+                                                                },
+                                                                "contact_email": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "For a driver, the email given when applying. Never verified."
                                                                 },
                                                                 "phone": {
                                                                     "type": [
@@ -445,6 +490,10 @@
                                                                         "null"
                                                                     ]
                                                                 },
+                                                                "deleted": {
+                                                                    "type": "boolean",
+                                                                    "description": "Deleted by its owner: shown as such, and no action applies."
+                                                                },
                                                                 "two_factor_enabled": {
                                                                     "type": "boolean"
                                                                 },
@@ -457,10 +506,12 @@
                                                                 "id",
                                                                 "name",
                                                                 "email",
+                                                                "contact_email",
                                                                 "phone",
                                                                 "role",
                                                                 "suspended",
                                                                 "suspended_reason",
+                                                                "deleted",
                                                                 "two_factor_enabled",
                                                                 "live_sessions"
                                                             ]
@@ -2164,6 +2215,65 @@
                                     "phone": {
                                         "type": "string",
                                         "maxLength": 24
+                                    },
+                                    "device": {
+                                        "type": "object",
+                                        "properties": {
+                                            "install_id": {
+                                                "type": "string",
+                                                "pattern": "^[A-Za-z0-9_-]+$",
+                                                "minLength": 8,
+                                                "maxLength": 64
+                                            },
+                                            "platform": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "ios",
+                                                    "android",
+                                                    "huawei",
+                                                    "web"
+                                                ]
+                                            },
+                                            "push_token": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "maxLength": 512
+                                            },
+                                            "push_service": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "enum": [
+                                                    "fcm",
+                                                    "hms",
+                                                    null
+                                                ]
+                                            },
+                                            "model": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "maxLength": 80
+                                            },
+                                            "os_version": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "maxLength": 40
+                                            },
+                                            "app_version": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "maxLength": 20
+                                            }
+                                        }
                                     }
                                 },
                                 "required": [
@@ -5474,7 +5584,8 @@
                     {
                         "name": "Idempotency-Key",
                         "in": "header",
-                        "description": "Optional. Makes this write safe to retry.",
+                        "required": true,
+                        "description": "Required. A repeat with the same key and the same request replays the original response; the same key with a different request is rejected as IDEMPOTENCY_KEY_REUSED.",
                         "schema": {
                             "type": "string"
                         }
@@ -5751,6 +5862,132 @@
                     },
                     "403": {
                         "description": "FORBIDDEN - this account may not do this."
+                    }
+                }
+            }
+        },
+        "/admin/broadcasts/{broadcast}/resume": {
+            "post": {
+                "operationId": "admin.broadcasts.resume",
+                "summary": "Carry on with a message that stopped (failed, or stalled: still\n\"sending\" but no progress for a while), from the last person it\nreached (review M1). A message still making progress is refused (409)",
+                "tags": [
+                    "Broadcast"
+                ],
+                "parameters": [
+                    {
+                        "name": "broadcast",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "required": true,
+                        "description": "Required. A repeat with the same key and the same request replays the original response; the same key with a different request is rejected as IDEMPOTENCY_KEY_REUSED.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "id": {},
+                                                                "status": {},
+                                                                "recipients": {
+                                                                    "type": "integer"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "id",
+                                                                "status",
+                                                                "recipients"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -7812,7 +8049,7 @@
         "/admin/customers": {
             "get": {
                 "operationId": "admin.customers.index",
-                "summary": "By phone, name or email; newest customers first",
+                "summary": "By phone (exact), name or email; newest customers first. `meta.total`\nis null. Phone numbers and emails are masked in the rows (NF-169)",
                 "tags": [
                     "Customer"
                 ],
@@ -7839,6 +8076,7 @@
                             "enum": [
                                 "active",
                                 "suspended",
+                                "deleted",
                                 null
                             ]
                         }
@@ -7920,6 +8158,7 @@
         "/admin/customers/{customer}": {
             "get": {
                 "operationId": "admin.customers.show",
+                "summary": "One customer, with their full phone number and email. Viewing them is\non the audit trail (NF-169): once per administrator and customer every\nten minutes, not on every reload of the page",
                 "tags": [
                     "Customer"
                 ],
@@ -8716,6 +8955,66 @@
                     },
                     "403": {
                         "description": "FORBIDDEN - this account may not do this."
+                    }
+                }
+            }
+        },
+        "/admin/deliveries/{delivery}/proof-photo": {
+            "get": {
+                "operationId": "admin.deliveries.proof-photo",
+                "summary": "The hand-over photo itself (feature #41), for the console's own\nauthenticated route, like failed-delivery evidence. Every view is on\nthe record",
+                "tags": [
+                    "Delivery"
+                ],
+                "parameters": [
+                    {
+                        "name": "delivery",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "image/jpeg": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "inline; filename=\"delivery.jpg\""
+                                }
+                            },
+                            "Cache-Control": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "private, no-store"
+                                }
+                            },
+                            "X-Content-Type-Options": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "nosniff"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -13936,7 +14235,8 @@
                                                                                     "type": "boolean"
                                                                                 },
                                                                                 "can_leave_at_door": {
-                                                                                    "type": "boolean"
+                                                                                    "type": "boolean",
+                                                                                    "description": "The same cash rule as the hand-over (review F2, B5)."
                                                                                 }
                                                                             },
                                                                             "required": [
@@ -14618,7 +14918,8 @@
                                                                             "type": "boolean"
                                                                         },
                                                                         "can_leave_at_door": {
-                                                                            "type": "boolean"
+                                                                            "type": "boolean",
+                                                                            "description": "The same cash rule as the hand-over (review F2, B5)."
                                                                         }
                                                                     },
                                                                     "required": [
@@ -15128,7 +15429,8 @@
                                                                                     "type": "boolean"
                                                                                 },
                                                                                 "can_leave_at_door": {
-                                                                                    "type": "boolean"
+                                                                                    "type": "boolean",
+                                                                                    "description": "The same cash rule as the hand-over (review F2, B5)."
                                                                                 }
                                                                             },
                                                                             "required": [
@@ -15833,7 +16135,8 @@
                                                                             "type": "boolean"
                                                                         },
                                                                         "can_leave_at_door": {
-                                                                            "type": "boolean"
+                                                                            "type": "boolean",
+                                                                            "description": "The same cash rule as the hand-over (review F2, B5)."
                                                                         }
                                                                     },
                                                                     "required": [
@@ -16340,7 +16643,8 @@
                                                                                     "type": "boolean"
                                                                                 },
                                                                                 "can_leave_at_door": {
-                                                                                    "type": "boolean"
+                                                                                    "type": "boolean",
+                                                                                    "description": "The same cash rule as the hand-over (review F2, B5)."
                                                                                 }
                                                                             },
                                                                             "required": [
@@ -18204,7 +18508,8 @@
                                                                             "type": "boolean"
                                                                         },
                                                                         "can_leave_at_door": {
-                                                                            "type": "boolean"
+                                                                            "type": "boolean",
+                                                                            "description": "The same cash rule as the hand-over (review F2, B5)."
                                                                         }
                                                                     },
                                                                     "required": [
@@ -23330,6 +23635,7 @@
                             "enum": [
                                 "issued",
                                 "paid",
+                                "carried_forward",
                                 null
                             ]
                         }
@@ -24302,6 +24608,158 @@
                     },
                     "403": {
                         "description": "FORBIDDEN - this account may not do this."
+                    }
+                }
+            }
+        },
+        "/admin/payments/{payment}/refunded-by-hand": {
+            "post": {
+                "operationId": "admin.payments.refunded-by-hand",
+                "summary": "The customer was paid back outside TastyLife (from the provider's\ndashboard): recorded so no automatic refund pays them again (NF-151)",
+                "tags": [
+                    "Finance"
+                ],
+                "parameters": [
+                    {
+                        "name": "payment",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional. Makes this write safe to retry.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "reference": {
+                                        "type": "string",
+                                        "maxLength": 120
+                                    },
+                                    "note": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 255
+                                    }
+                                },
+                                "required": [
+                                    "reference"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "string"
+                                                        },
+                                                        {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "id": {
+                                                                    "type": "string"
+                                                                },
+                                                                "status": {
+                                                                    "type": "string",
+                                                                    "enum": [
+                                                                        "pending",
+                                                                        "processing",
+                                                                        "succeeded",
+                                                                        "failed",
+                                                                        "cancelled",
+                                                                        "refunded"
+                                                                    ]
+                                                                },
+                                                                "refund_reference": {},
+                                                                "refunded_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "id",
+                                                                "status",
+                                                                "refund_reference",
+                                                                "refunded_at"
+                                                            ]
+                                                        }
+                                                    ]
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "data": {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "meta": {
+                                                    "type": "array",
+                                                    "items": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "data",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "409": {
+                        "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
                     }
                 }
             }
@@ -35513,7 +35971,8 @@
         "/customer/orders/active": {
             "get": {
                 "operationId": "customer.orders.active",
-                "summary": "The one order still on its way, if there is one",
+                "description": "Usually one. An order for later released while another is on its way\nmakes two (G-124): the one that most recently went to its restaurant\nis `data`, and `meta.also_active` lists the others, so the app can\npoint to them instead of hiding them.",
+                "summary": "The order on its way, if there is one, and any other",
                 "tags": [
                     "Order"
                 ],
@@ -38648,7 +39107,7 @@
                                                                                     "object",
                                                                                     "null"
                                                                                 ],
-                                                                                "description": "The hand-over photo, by a short-lived link (feature #41).",
+                                                                                "description": "The hand-over photo (feature #41): whether there is one; the\nconsole opens it through the audited proof-photo route.",
                                                                                 "properties": {
                                                                                     "taken_at": {
                                                                                         "type": [
@@ -38657,6 +39116,9 @@
                                                                                         ]
                                                                                     },
                                                                                     "left_at_door": {
+                                                                                        "type": "boolean"
+                                                                                    },
+                                                                                    "has_photo": {
                                                                                         "type": "boolean"
                                                                                     },
                                                                                     "photo_url": {
@@ -38681,6 +39143,7 @@
                                                                                 "required": [
                                                                                     "taken_at",
                                                                                     "left_at_door",
+                                                                                    "has_photo",
                                                                                     "photo_url",
                                                                                     "photo_expires_at",
                                                                                     "removed_at"
@@ -39791,6 +40254,14 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional. Makes this write safe to retry.",
+                        "schema": {
+                            "type": "string"
+                        }
                     }
                 ],
                 "requestBody": {
@@ -39872,6 +40343,9 @@
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     },
+                    "409": {
+                        "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
+                    },
                     "401": {
                         "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
                     },
@@ -39904,6 +40378,14 @@
                         "name": "key",
                         "in": "path",
                         "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional. Makes this write safe to retry.",
                         "schema": {
                             "type": "string"
                         }
@@ -39981,6 +40463,9 @@
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     },
+                    "409": {
+                        "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
+                    },
                     "401": {
                         "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
                     },
@@ -40012,6 +40497,14 @@
                         "name": "key",
                         "in": "path",
                         "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional. Makes this write safe to retry.",
                         "schema": {
                             "type": "string"
                         }
@@ -40124,6 +40617,9 @@
                             }
                         }
                     },
+                    "409": {
+                        "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
+                    },
                     "401": {
                         "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
                     },
@@ -40148,6 +40644,14 @@
                         "name": "app",
                         "in": "path",
                         "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional. Makes this write safe to retry.",
                         "schema": {
                             "type": "string"
                         }
@@ -40241,6 +40745,9 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    },
+                    "409": {
+                        "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
                     },
                     "401": {
                         "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
@@ -40551,6 +41058,14 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional. Makes this write safe to retry.",
+                        "schema": {
+                            "type": "string"
+                        }
                     }
                 ],
                 "responses": {
@@ -40602,6 +41117,9 @@
                                 }
                             }
                         }
+                    },
+                    "409": {
+                        "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
                     },
                     "401": {
                         "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
@@ -40726,6 +41244,14 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "Optional. Makes this write safe to retry.",
+                        "schema": {
+                            "type": "string"
+                        }
                     }
                 ],
                 "responses": {
@@ -40847,6 +41373,9 @@
                                 }
                             }
                         }
+                    },
+                    "409": {
+                        "description": "IDEMPOTENCY_KEY_REUSED - this key was already used for a different request."
                     },
                     "401": {
                         "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
@@ -50865,6 +51394,149 @@
                             "integer",
                             "null"
                         ]
+                    },
+                    "small_order_fee_centimes": {
+                        "type": "integer"
+                    },
+                    "tax_centimes": {
+                        "type": "integer"
+                    },
+                    "tax_rate_basis_points": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "tax_inclusive": {
+                        "type": "boolean"
+                    },
+                    "tax_label": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "fulfilment": {
+                        "type": "string"
+                    },
+                    "quote_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "delivery_failed_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "adjusted_centimes": {
+                        "type": "integer"
+                    },
+                    "discount_code_id": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "code_discount_centimes": {
+                        "type": "integer"
+                    },
+                    "risk_hold_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "risk_released_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "risk_released_by": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "payment_method": {
+                        "$ref": "#/components/schemas/OrderPaymentMethod"
+                    },
+                    "payment_due_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "paid_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "busy_fee_centimes": {
+                        "type": "integer"
+                    },
+                    "busy_fee_driver_share_centimes": {
+                        "type": "integer"
+                    },
+                    "busy_fee_rule_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "scheduled_for": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "released_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "scheduled_travel_minutes": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "cash_collected_by": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "tip_centimes": {
+                        "type": "integer"
+                    },
+                    "tip_source": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "tip_added_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "leave_at_door": {
+                        "type": "boolean"
                     }
                 },
                 "required": [
@@ -50897,7 +51569,35 @@
                     "cancellation_code",
                     "cash_collected_centimes",
                     "cash_collected_at",
-                    "cash_collected_by_driver_id"
+                    "cash_collected_by_driver_id",
+                    "small_order_fee_centimes",
+                    "tax_centimes",
+                    "tax_rate_basis_points",
+                    "tax_inclusive",
+                    "tax_label",
+                    "fulfilment",
+                    "quote_id",
+                    "delivery_failed_at",
+                    "adjusted_centimes",
+                    "discount_code_id",
+                    "code_discount_centimes",
+                    "risk_hold_at",
+                    "risk_released_at",
+                    "risk_released_by",
+                    "payment_method",
+                    "payment_due_at",
+                    "paid_at",
+                    "busy_fee_centimes",
+                    "busy_fee_driver_share_centimes",
+                    "busy_fee_rule_id",
+                    "scheduled_for",
+                    "released_at",
+                    "scheduled_travel_minutes",
+                    "cash_collected_by",
+                    "tip_centimes",
+                    "tip_source",
+                    "tip_added_at",
+                    "leave_at_door"
                 ],
                 "title": "Order"
             },

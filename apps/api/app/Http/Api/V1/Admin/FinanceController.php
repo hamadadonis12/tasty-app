@@ -82,7 +82,7 @@ final class FinanceController extends Controller
         $this->requirePermission($request, Permission::AdminFinanceManage);
         $validated = $request->validate([
             'party_type' => ['nullable', Rule::in(['restaurant', 'driver'])],
-            'status' => ['nullable', Rule::in(['issued', 'paid'])],
+            'status' => ['nullable', Rule::in(['issued', 'paid', 'carried_forward'])],
             'city_id' => ['nullable', 'uuid'],
         ]);
 
@@ -94,15 +94,42 @@ final class FinanceController extends Controller
             ->orderByDesc('period_start')->orderBy('id')
             ->paginate(50);
 
-        // Totals per currency for what is still owed; never one mixed sum.
-        $owed = SettlementStatement::where('status', 'issued')
+        /*
+         * Totals per currency for issued statements, never one mixed sum, and
+         * never netting what TastyLife pays out against what it is owed
+         * (PR #50 review 4): owed_by_currency is what TastyLife still pays,
+         * receivable_by_currency what parties still owe it. Over every
+         * statement, not just this page.
+         */
+        $totals = SettlementStatement::where('status', 'issued')
             ->when(isset($validated['party_type']), fn ($q) => $q->where('party_type', $validated['party_type']))
-            ->selectRaw('currency, sum(net_minor) as net')->groupBy('currency')->orderBy('currency')->toBase()->get()
-            ->map(fn ($row): array => ['currency' => $row->currency, 'net_minor' => (int) $row->net])->all();
+            ->selectRaw('currency, sum(case when net_minor > 0 then net_minor else 0 end) as payable, sum(case when net_minor < 0 then -net_minor else 0 end) as receivable')
+            ->groupBy('currency')->orderBy('currency')->toBase()->get();
+        $owed = $totals->filter(fn ($row): bool => (int) $row->payable > 0)
+            ->map(fn ($row): array => ['currency' => $row->currency, 'net_minor' => (int) $row->payable])->values()->all();
+
+        // A negative statement is now carried forward, not left issued: the
+        // debt lives in an adjustment waiting for the party's next statement.
+        // Until one takes it, it is still owed, so it is counted here; once a
+        // statement takes it, that statement's net includes it instead.
+        $carried = SettlementAdjustment::query()
+            ->where('reason_code', SettlementGenerator::CARRIED_FORWARD)
+            ->whereNull('settlement_statement_id')
+            ->where('amount_minor', '<', 0)
+            ->when(isset($validated['party_type']), fn ($q) => $q->where('party_type', $validated['party_type']))
+            ->selectRaw('currency, sum(-amount_minor) as receivable')
+            ->groupBy('currency')->toBase()->get()
+            ->mapWithKeys(fn ($row): array => [(string) $row->currency => (int) $row->receivable]);
+        $receivableByCurrency = $totals->mapWithKeys(fn ($row): array => [(string) $row->currency => (int) $row->receivable]);
+        foreach ($carried as $currency => $amount) {
+            $receivableByCurrency[$currency] = ($receivableByCurrency[$currency] ?? 0) + $amount;
+        }
+        $receivable = $receivableByCurrency->filter(fn (int $amount): bool => $amount > 0)->sortKeys()
+            ->map(fn (int $amount, string $currency): array => ['currency' => $currency, 'net_minor' => $amount])->values()->all();
 
         $statements->setCollection($statements->getCollection()->map(fn (SettlementStatement $s): array => FinancePresenter::statement($s)));
 
-        return ApiResponse::paginated($statements, meta: ['owed_by_currency' => $owed]);
+        return ApiResponse::paginated($statements, meta: ['owed_by_currency' => $owed, 'receivable_by_currency' => $receivable]);
     }
 
     public function statement(Request $request, string $statement): JsonResponse
@@ -264,6 +291,29 @@ final class FinanceController extends Controller
         ]));
 
         return ApiResponse::paginated($rows);
+    }
+
+    /**
+     * The customer was paid back outside TastyLife (from the provider's
+     * dashboard): recorded so no automatic refund pays them again (NF-151).
+     */
+    public function refundedByHand(Request $request, string $payment, PaymentService $payments): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminFinanceManage);
+        $validated = $request->validate([
+            'reference' => ['required', 'string', 'max:120'],
+            'note' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $model = Payment::where('public_id', $payment)->first() ?? throw DomainException::of(ErrorCode::NotFound);
+        $settled = $payments->refundedByHand($model, $request->user(), $validated['reference'], $validated['note'] ?? null);
+
+        return ApiResponse::data([
+            'id' => (string) $settled->getAttribute('public_id'),
+            'status' => $settled->status->value,
+            'refund_reference' => $settled->getAttribute('refund_reference'),
+            'refunded_at' => $settled->refunded_at?->toIso8601String(),
+        ]);
     }
 
     // --- Drivers' cash (review F4) --------------------------------------------

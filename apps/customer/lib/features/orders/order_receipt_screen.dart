@@ -9,6 +9,7 @@ import '../session/customer_services.dart';
 import 'order_rating_card.dart';
 import 'tip_payment.dart';
 import '../../l10n/tr.dart';
+import '../../state/app_state.dart';
 
 /// One order, as the server recorded it.
 ///
@@ -230,7 +231,7 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                       _row(context, tr('Total'), _money(order.totals!.totalCentimes), emphasis: true),
                       // All of it the driver's, not part of the total (#54).
                       if (order.tipCentimes > 0)
-                        _row(context, tr('Tip for your driver'), _money(order.tipCentimes)),
+                        _row(context, tr('Tip for your driver'), formatMoney(order.tipCentimes, order.currency)),
                       if (order.totals!.deliveryFeeIsPlaceholder) ...[
                         const SizedBox(height: TastySpacing.stackSm),
                         Text(
@@ -466,7 +467,7 @@ class _TipSheetState extends State<_TipSheet> {
                 for (final preset in presets)
                   ChoiceChip(
                     key: Key('after-tip-$preset'),
-                    label: Text(_money(preset)),
+                    label: Text(formatMoney(preset, widget.order.currency)),
                     selected: _amount == preset,
                     onSelected: _payment.isPaying ? null : (_) => setState(() => _amount = preset),
                   ),
@@ -508,7 +509,7 @@ class _TipSheetState extends State<_TipSheet> {
               child: Text(
                 _payment.isPaying
                     ? tr('Check your phone to approve the payment')
-                    : tr('Pay {amount}', {'amount': _money(_amount)}),
+                    : tr('Pay {amount}', {'amount': formatMoney(_amount, widget.order.currency)}),
               ),
             ),
           ],

@@ -241,6 +241,8 @@ It is not a language preference of the person (tracker N-10, rule in
 | `finished_at` | timestamp(0) with time zone | yes |  |
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
+| `generation` | integer |  | `0` |
+| `progress_at` | timestamp(0) with time zone | yes |  |
 
 - Rule: `CHECK (((audience)::text = ANY ((ARRAY['customers'::character varying, 'drivers'::character varying])::text[])))`
 - Rule: `CHECK (((kind)::text = ANY ((ARRAY['offers'::character varying, 'service'::character varying])::text[])))`
@@ -598,6 +600,9 @@ It is not a language preference of the person (tracker N-10, rule in
 | `os_version` | character varying(40) | yes |  |
 | `app_version` | character varying(20) | yes |  |
 | `registered_at_signup` | boolean |  | `false` |
+| `unregistered_at` | timestamp(0) with time zone | yes |  |
+| `unregistered_service` | character varying(16) | yes |  |
+| `unregistered_token_hash` | character(64) | yes |  |
 
 - Rule: `CHECK (((app)::text = ANY ((ARRAY['customer'::character varying, 'driver'::character varying])::text[])))`
 - Rule: `CHECK (((token IS NOT NULL) OR (install_id IS NOT NULL)))`
@@ -810,7 +815,7 @@ It is not a language preference of the person (tracker N-10, rule in
 - Link: `FOREIGN KEY (settlement_statement_id) REFERENCES settlement_statements(id) ON DELETE RESTRICT`
 - Unique: `UNIQUE (public_id)`
 - Unique: `(order_id) WHERE ((kind)::text = 'collected'::text)`
-- Unique: `(settlement_statement_id) WHERE ((kind)::text = 'deducted'::text)`
+- Unique: `(settlement_statement_id, currency) WHERE ((kind)::text = 'deducted'::text)`
 
 ### `driver_document_notices`
 
@@ -1642,6 +1647,7 @@ Partitioned by day; one partition per day plus a catch-all.
 | `delivered_at` | timestamp(0) with time zone | yes |  |
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
+| `restaurant_id` | bigint | yes |  |
 
 - Rule: `CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'succeeded'::character varying, 'failed'::character varying, 'dead'::character varying])::text[])))`
 - Link: `FOREIGN KEY (partner_webhook_endpoint_id) REFERENCES partner_webhook_endpoints(id) ON DELETE CASCADE`
@@ -2168,7 +2174,7 @@ Partitioned by day; one partition per day plus a catch-all.
 - Rule: `CHECK ((currency = ANY (ARRAY['CDF'::bpchar, 'USD'::bpchar])))`
 - Rule: `CHECK ((net_minor = (((gross_minor - commission_minor) + adjustments_minor) - cash_held_minor)))`
 - Rule: `CHECK (((((party_type)::text = 'restaurant'::text) AND (restaurant_id IS NOT NULL) AND (driver_id IS NULL)) OR (((party_type)::text = 'driver'::text) AND (driver_id IS NOT NULL) AND (restaurant_id IS NULL))))`
-- Rule: `CHECK (((status)::text = ANY ((ARRAY['issued'::character varying, 'paid'::character varying])::text[])))`
+- Rule: `CHECK (((status)::text = ANY ((ARRAY['issued'::character varying, 'paid'::character varying, 'carried_forward'::character varying])::text[])))`
 - Link: `FOREIGN KEY (city_id) REFERENCES cities(id) ON DELETE RESTRICT`
 - Link: `FOREIGN KEY (driver_id) REFERENCES drivers(id) ON DELETE RESTRICT`
 - Link: `FOREIGN KEY (paid_by) REFERENCES users(id) ON DELETE SET NULL`
@@ -2330,11 +2336,12 @@ Partitioned by day; one partition per day plus a catch-all.
 | `read_at` | timestamp(0) with time zone | yes |  |
 | `created_at` | timestamp(0) with time zone |  | `CURRENT_TIMESTAMP` |
 | `broadcast_id` | bigint | yes |  |
+| `pushed_at` | timestamp(0) with time zone | yes |  |
 
 - Link: `FOREIGN KEY (broadcast_id) REFERENCES broadcasts(id) ON DELETE CASCADE`
 - Link: `FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE`
-- Unique: `UNIQUE (broadcast_id, user_id)`
 - Unique: `UNIQUE (public_id)`
+- Unique: `(broadcast_id, user_id)`
 
 ### `users`
 
@@ -2358,6 +2365,7 @@ Partitioned by day; one partition per day plus a catch-all.
 | `two_factor_recovery_codes` | text | yes |  |
 | `two_factor_confirmed_at` | timestamp(0) with time zone | yes |  |
 | `two_factor_last_step` | bigint | yes |  |
+| `account_deleted_at` | timestamp(0) with time zone | yes |  |
 
 - Link: `FOREIGN KEY (suspended_by) REFERENCES users(id) ON DELETE SET NULL`
 - Unique: `UNIQUE (phone)`

@@ -42,9 +42,34 @@ class OfferActivity : Activity() {
         }
 
         showOverLockScreen()
+        show()
+    }
+
+    /**
+     * A newer offer while this screen is up (it is singleTop, so it is
+     * reused, not opened again): show the new offer's text and give it its
+     * own time. The old offer's timer used to close the screen while the new
+     * offer was still live (tracker NF-164).
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+
+        val keyguard = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        if (!keyguard.isKeyguardLocked) {
+            openApp()
+            return
+        }
+
+        show()
+    }
+
+    /** The current offer's text, and its timer in place of any earlier one. */
+    private fun show() {
         setContentView(content())
 
         // Gone with the offer, like the notification.
+        handler.removeCallbacksAndMessages(null)
         val ttlSeconds = intent.getLongExtra(EXTRA_TTL_SECONDS, 0L)
         if (ttlSeconds > 0) handler.postDelayed({ finish() }, ttlSeconds * 1000)
     }

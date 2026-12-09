@@ -109,6 +109,9 @@ final class KafkaRoundTripTest extends TestCase
         ]);
 
         $this->artisan('push:results', ['--max-time' => 20])->assertSuccessful();
+        // Forgotten when the window is judged (PR #50 review 2).
+        $this->travel((int) config('push.results.window_seconds') + 1)->seconds();
+        $this->artisan('push:settle-results')->assertSuccessful();
 
         $this->assertNull($dead->fresh()->getAttribute('token'));
         $this->assertSame('alive-token', $alive->fresh()->getAttribute('token'));

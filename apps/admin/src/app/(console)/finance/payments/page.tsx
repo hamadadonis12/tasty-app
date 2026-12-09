@@ -1,9 +1,11 @@
 import Link from "next/link";
 
+import { ActionForm, Field } from "@/components/action-form";
 import { LoadFailure } from "@/components/load-failure";
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { ApiError, apiPage, money, shortDateTime } from "@/lib/api";
 import { getLocale, getT } from "@/lib/i18n/server";
+import { markRefundedByHand } from "@/lib/operations-actions";
 import type { PaymentOwedBack } from "@/lib/operations-types";
 
 export const dynamic = "force-dynamic";
@@ -64,6 +66,7 @@ export default async function PaymentsOwedBackPage({ searchParams }: { searchPar
                 <th className="py-2 pr-3">{t("ops.amount")}</th>
                 <th className="py-2 pr-3">{t("ops.when")}</th>
                 <th className="py-2 pr-3">{t("ops.status")}</th>
+                <th className="py-2 pr-3" />
               </tr>
             }
           >
@@ -81,11 +84,39 @@ export default async function PaymentsOwedBackPage({ searchParams }: { searchPar
                     <Pill tone="neutral">{t("ops.refundPending")}</Pill>
                   )}
                 </td>
+                <td className="py-2 pr-3">
+                  {settleableByHand(p) ? (
+                    <details>
+                      <summary className="cursor-pointer text-sm underline">{t("ops.refundedByHand")}</summary>
+                      <p className="my-2 max-w-xs text-xs text-black/65">{t("ops.refundedByHandNote")}</p>
+                      <ActionForm action={markRefundedByHand} submitLabel={t("ops.refundedByHand")}>
+                        <input type="hidden" name="payment" value={p.id} />
+                        <Field label={t("ops.refundReference")} name="reference" required />
+                        <Field label={t("ops.note")} name="note" />
+                      </ActionForm>
+                    </details>
+                  ) : null}
+                </td>
               </tr>
             ))}
           </Table>
         )}
       </Card>
     </>
+  );
+}
+
+/**
+ * Owed back, not refunded, and not with the provider right now: refused, or
+ * given up on after the retries (never while still being retried, or the
+ * customer could be paid back twice).
+ */
+function settleableByHand(p: PaymentOwedBack): boolean {
+  return (
+    p.refund_required_at !== null &&
+    p.refunded_at === null &&
+    p.refund_requested_at === null &&
+    p.refund_failure_reason !== null &&
+    p.refund_failure_reason !== "provider_error_retrying"
   );
 }

@@ -65,10 +65,43 @@ final class ListExportTest extends TestCase
         $this->assertSame('Reference', $rows[0][0]);
         $this->assertSame($delivered->reference, $rows[1][0]);
         $this->assertContains('11000.00', $rows[1], 'Amounts are plain numbers in the currency, not centimes.');
+        // No phone numbers unless asked for (NF-169).
+        $this->assertNotContains('Customer phone', $rows[0]);
+        $this->assertNotContains($delivered->customer->phone, $rows[1]);
 
         $audit = AuditLog::where('action', 'export.downloaded')->sole();
         $this->assertSame('orders', $audit->after['list']);
         $this->assertSame('delivered', $audit->after['filters']['status']);
+        $this->assertFalse($audit->after['with_contacts']);
+    }
+
+    #[Test]
+    public function customer_phones_and_emails_come_out_only_when_asked_for_by_someone_allowed(): void
+    {
+        // PR #60 review, NF-169.
+        $today = now('Africa/Kinshasa')->toDateString();
+        $order = Order::factory()->create();
+        $phone = $order->customer->phone;
+        Customer::whereKey($order->customer_id)->update(['email' => 'didier@example.cd', 'name' => 'Didier Mbuyi']);
+
+        $rows = $this->rows($this->download("orders?from={$today}&to={$today}&contacts=1")->assertOk()->streamedContent());
+        $this->assertSame('Customer phone', $rows[0][6]);
+        $this->assertSame($phone, $rows[1][6], 'Phones without an apostrophe.');
+        $this->assertTrue(AuditLog::where('action', 'export.downloaded')->latest('id')->first()->after['with_contacts']);
+
+        $rows = $this->rows($this->download('customers?q=didier&contacts=1')->assertOk()->streamedContent());
+        $this->assertSame(['Name', 'Phone', 'Email'], array_slice($rows[0], 0, 3));
+        $this->assertSame('didier@example.cd', $rows[1][2]);
+        $rows = $this->rows($this->download('customers?q=didier')->assertOk()->streamedContent());
+        $this->assertNotContains('didier@example.cd', $rows[1]);
+        $this->assertNotContains('Email', $rows[0]);
+
+        // Orders and downloads, given one by one, do not bring phone numbers.
+        $viewer = User::factory()->create();
+        $viewer->givePermissionTo(['admin.order.view', 'admin.data.export']);
+        $this->forgetAuthenticatedUser();
+        $this->actingAs($viewer)->get("/api/v1/admin/exports/orders?from={$today}&to={$today}&contacts=1")->assertForbidden();
+        $this->actingAs($viewer)->get("/api/v1/admin/exports/orders?from={$today}&to={$today}")->assertOk();
     }
 
     #[Test]
@@ -82,9 +115,25 @@ final class ListExportTest extends TestCase
 
         $this->assertSame('\'=HYPERLINK("http://evil.example","Click")', $rows[1][5]);
         $this->assertSame("'+1+1", CsvFile::neutralise('+1+1'));
+        // A phone number stays as it is (review L2); a plus with anything else does not.
+        $this->assertSame('+243891234567', CsvFile::neutralise('+243891234567'));
+        $this->assertSame("'+243891234567+1", CsvFile::neutralise('+243891234567+1'));
+        $this->assertSame("'+12", CsvFile::neutralise('+12'));
         $this->assertSame("'@SUM(A1)", CsvFile::neutralise('@SUM(A1)'));
         $this->assertSame("'  =1+1", CsvFile::neutralise('  =1+1'));
         $this->assertSame('Mbuyi Kabengélé', CsvFile::neutralise('Mbuyi Kabengélé'));
+    }
+
+    #[Test]
+    public function a_cancellation_is_explained_in_staff_words(): void
+    {
+        // Review L3: the same wording as the business figures page.
+        Order::factory()->create(['status' => OrderStatus::Cancelled, 'cancelled_at' => now(), 'cancellation_code' => 'no_driver']);
+        $today = now('Africa/Kinshasa')->toDateString();
+
+        $rows = $this->rows($this->download("orders?from={$today}&to={$today}")->streamedContent());
+
+        $this->assertSame('No driver was available', end($rows[1]));
     }
 
     #[Test]

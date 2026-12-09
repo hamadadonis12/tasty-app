@@ -207,7 +207,7 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
                   </Link>
                   <Pill>{d.stage_label}</Pill>
                 </div>
-                {d.proof && <DeliveryProof proof={d.proof} t={t} locale={locale} />}
+                {d.proof && <DeliveryProof deliveryId={d.id} proof={d.proof} t={t} locale={locale} />}
               </li>
             ))}
           </ul>

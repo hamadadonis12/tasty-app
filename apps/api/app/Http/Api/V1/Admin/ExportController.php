@@ -21,8 +21,11 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  *
  * Needs two permissions: the one that shows the list on screen, and
  * "download lists" - taking every customer's phone number away in one file
- * is a bigger step than looking them up one at a time. Every download is on
- * the audit trail with its filters, before the first row is written.
+ * is a bigger step than looking them up one at a time. Customers' phone
+ * numbers and emails are left out unless the download asks for them
+ * (`contacts=1`), which needs a third, admin.customer.contact.export
+ * (NF-169). Every download is on the audit trail with its filters and
+ * whether it held contact details, before the first row is written.
  *
  * Streamed from the read replica when there is one (audit G-81). The
  * read-replica middleware cannot be used here: it hands the connection back
@@ -72,20 +75,25 @@ final class ExportController extends Controller
             ]);
         }
 
+        $contacts = (bool) ($filters['contacts'] ?? false);
+        if ($contacts) {
+            $this->requirePermission($request, Permission::AdminCustomerContactExport);
+        }
+
         $separator = CsvFile::separatorFor($filters['separator'] ?? null);
-        unset($filters['separator']);
+        unset($filters['separator'], $filters['contacts']);
 
         $this->audit->record(
             action: 'export.downloaded',
             actor: $request->user(),
-            after: ['list' => $kind, 'filters' => $filters],
+            after: ['list' => $kind, 'filters' => $filters, 'with_contacts' => $contacts],
         );
 
         $connection = UseReadReplica::configured() ? 'pgsql_read' : null;
         $name = sprintf('tastylife-%s-%s.csv', $kind, now()->format('Y-m-d-His'));
 
         return response()->streamDownload(
-            fn () => $this->exports->write($kind, $filters, new CsvFile($separator), $connection),
+            fn () => $this->exports->write($kind, $filters, new CsvFile($separator), $connection, $contacts),
             $name,
             [
                 'Content-Type' => 'text/csv; charset=UTF-8',

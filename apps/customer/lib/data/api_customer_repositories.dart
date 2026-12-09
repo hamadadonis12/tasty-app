@@ -76,10 +76,24 @@ class ApiAuthRepository with _Envelope implements AuthRepository {
     }
   }
 
+  /// Which phone asks for a sign-in code: its install id and system only,
+  /// no push token. A phone that signed in with the number before still gets
+  /// a code when strangers have used up the number's allowance (API: PR #60
+  /// review). Left out if it cannot be read.
+  Future<Map<String, dynamic>?> _askingPhone() async {
+    try {
+      final me = await _devices?.identity();
+      return me == null ? null : {'install_id': me.installId, 'platform': me.platform};
+    } catch (_) {
+      return null;
+    }
+  }
+
   @override
   Future<Result<OtpChallenge>> requestLoginCode(String phone) async {
+    final device = await _askingPhone();
     return map(
-      await _client.post('/customer/auth/login/request', body: {'phone': phone}),
+      await _client.post('/customer/auth/login/request', body: {'phone': phone, 'device': ?device}),
       OtpChallenge.fromJson,
     );
   }
@@ -214,8 +228,28 @@ class ApiAuthRepository with _Envelope implements AuthRepository {
   /// launch.
   static const refreshTokenAfter = Duration(days: 7);
 
+  /// The refresh in flight, shared by everyone who asks meanwhile.
+  Future<Result<bool>>? _refreshing;
+
+  /// One refresh at a time (PR #53 review, finding 4).
+  ///
+  /// Launch and every return to the foreground ask; two requests sent with
+  /// the same old token raced, and the app could keep the reply the server
+  /// had already replaced, which signed the customer out. A caller that asks
+  /// while a refresh is running gets that refresh's answer.
   @override
-  Future<Result<bool>> refreshTokenIfDue({DateTime? now}) async {
+  Future<Result<bool>> refreshTokenIfDue({DateTime? now}) {
+    final running = _refreshing;
+    if (running != null) return running;
+
+    final started = _refreshTokenIfDue(now: now).whenComplete(() {
+      _refreshing = null;
+    });
+    _refreshing = started;
+    return started;
+  }
+
+  Future<Result<bool>> _refreshTokenIfDue({DateTime? now}) async {
     final token = await _tokens.read();
     if (token == null || token.isEmpty) return const Success(false);
 
@@ -707,7 +741,12 @@ class ApiOrderingRepository with _Envelope implements OrderingRepository {
         final data = json['data'];
         // Null is the normal answer to "is anything on its way", not an error.
         if (data is! Map) return const Success<CustomerOrder?>(null);
-        return Success<CustomerOrder?>(CustomerOrder.fromJson(data.cast<String, dynamic>()));
+        // Other orders on their way travel in meta (G-124).
+        final meta = json['meta'] is Map ? (json['meta'] as Map).cast<String, dynamic>() : const <String, dynamic>{};
+        return Success<CustomerOrder?>(CustomerOrder.fromJson({
+          ...data.cast<String, dynamic>(),
+          'also_active': meta['also_active'],
+        }));
       },
       (failure) => Failure<CustomerOrder?>(failure),
     );

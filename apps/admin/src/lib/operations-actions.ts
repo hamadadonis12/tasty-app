@@ -177,6 +177,18 @@ export async function markStatementPaid(_s: OperationResult | null, form: FormDa
   }, "ops.markedPaid", ["/finance", `/finance/${id}`], true);
 }
 
+/** The customer was paid back outside TastyLife: recorded so no automatic refund pays again (NF-151). */
+export async function markRefundedByHand(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
+  const id = text(form, "payment");
+  if (!uuid(id)) return refuse("ops.failed");
+  if (text(form, "reference") === "") return refuse("ops.referenceNeeded");
+
+  return send(`/admin/payments/${id}/refunded-by-hand`, "POST", {
+    reference: text(form, "reference"),
+    note: optional(form, "note"),
+  }, "ops.markedRefundedByHand", ["/finance/payments"], true);
+}
+
 export async function addAdjustment(_s: OperationResult | null, form: FormData): Promise<OperationResult> {
   const amount = minor(form, "amount");
   if (amount === null || amount === 0) return refuse("ops.checkFields");

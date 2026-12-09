@@ -668,6 +668,9 @@ final class DriverEndpointTest extends TestCase
 
         $this->adjustmentFor($this->driver, 100000, 'bonus');
         $this->adjustmentFor($this->driver, -20000, 'penalty');
+        // The same penalty carried from a negative statement to the next is
+        // not new money: shown once, not twice.
+        $this->adjustmentFor($this->driver, -20000, 'carried_forward');
         // Someone else's, and one from before the period: neither counts.
         $this->adjustmentFor(Driver::factory()->readyInGombe()->create(), 900000, 'bonus');
         Carbon::setTestNow(Carbon::parse('2026-12-02 12:00:00', 'UTC'));

@@ -95,6 +95,8 @@ export default async function MoneyPage() {
                 <span className="flex items-center gap-3">
                   {s.status === "paid" ? (
                     <Pill tone="good">{t("money.paidOn", { date: shortDate(s.paid_at, locale), reference: s.payment_reference ?? "—" })}</Pill>
+                  ) : s.status === "carried_forward" ? (
+                    <Pill tone="neutral">{t("money.carriedForward")}</Pill>
                   ) : (
                     <Pill tone="warn">{t(s.net_minor < 0 ? "money.awaitingYourPayment" : "money.awaitingPayment")}</Pill>
                   )}

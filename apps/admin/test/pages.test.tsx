@@ -11,12 +11,14 @@ import { click, render, settle, submit, type, type Rendered } from "./support/do
  * through its real data loading, translation and components.
  */
 let DriverPage: typeof import("../src/app/(console)/drivers/[driver]/page.tsx").default;
+let AccountsPage: typeof import("../src/app/(console)/accounts/page.tsx").default;
 let PromotionEdit: typeof import("../src/components/promotion-edit.tsx").PromotionEdit;
 let PromotionCreate: typeof import("../src/components/promotion-create.tsx").PromotionCreate;
 let KycDecision: typeof import("../src/components/kyc-decision.tsx").KycDecision;
 
 before(async () => {
   DriverPage = (await import("../src/app/(console)/drivers/[driver]/page.tsx")).default;
+  AccountsPage = (await import("../src/app/(console)/accounts/page.tsx")).default;
   ({ PromotionEdit } = await import("../src/components/promotion-edit.tsx"));
   ({ PromotionCreate } = await import("../src/components/promotion-create.tsx"));
   ({ KycDecision } = await import("../src/components/kyc-decision.tsx"));
@@ -201,5 +203,38 @@ describe("the details panel opens", () => {
     );
     await click(view.get("summary"));
     assert.ok(view.get('input[name="priority"]'));
+  });
+});
+
+describe("account search (PR #53 review, finding 7)", () => {
+  it("shows a driver by the email they gave, marked unverified, never a placeholder", async () => {
+    apiAnswers((call) =>
+      call.path.startsWith("/admin/accounts")
+        ? { body: { data: [{
+            id: "u-1", name: "Patrick Mbuyi", email: null, contact_email: "patrick@example.test", phone: "+243850000042",
+            role: "driver", suspended: false, suspended_reason: null, deleted: false, two_factor_enabled: false, live_sessions: 1,
+          }] } }
+        : { body: { data: { user: { id: "admin-1", name: "Ops", permissions: [] } } } },
+    );
+    view = await render(await AccountsPage({ searchParams: Promise.resolve({ q: "patrick" }) }));
+
+    assert.match(view.text(), /patrick@example\.test \(unverified\)/);
+    assert.doesNotMatch(view.text(), /\.invalid/);
+  });
+
+  it("shows an account its owner deleted as deleted, with no actions (NF-166)", async () => {
+    apiAnswers((call) =>
+      call.path.startsWith("/admin/accounts")
+        ? { body: { data: [{
+            id: "u-2", name: "Deleted customer", email: null, contact_email: null, phone: null, role: "customer",
+            suspended: true, suspended_reason: "Account deleted by the customer", deleted: true, two_factor_enabled: false, live_sessions: 0,
+          }] } }
+        : { body: { data: { user: { id: "admin-1", name: "Ops", permissions: [] } } } },
+    );
+    view = await render(await AccountsPage({ searchParams: Promise.resolve({ q: "deleted" }) }));
+
+    assert.match(view.text(), /Deleted by its owner/);
+    assert.doesNotMatch(view.text(), /Suspended/);
+    assert.doesNotMatch(view.text(), /Reinstate/);
   });
 });

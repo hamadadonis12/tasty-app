@@ -3,17 +3,19 @@ import assert from "node:assert/strict";
 import { afterEach, before, beforeEach, describe, it } from "node:test";
 
 import { apiAnswers, apiCalls, cookieJar, resetNext, revalidated } from "./support/next.ts";
-import { render, type Rendered } from "./support/dom.tsx";
+import { render, settle, submit, type Rendered } from "./support/dom.tsx";
 
 /** Partner apps, API keys and webhooks (tracker G-126). */
 type Page<P> = (props: P) => Promise<React.ReactElement>;
 
 let PartnersPage: Page<Record<string, never>>;
 let actions: typeof import("../src/lib/partner-actions.ts");
+let DecisionForm: typeof import("../src/components/decision-form.tsx").DecisionForm;
 
 before(async () => {
   PartnersPage = (await import("../src/app/(console)/partners/page.tsx")).default as unknown as Page<Record<string, never>>;
   actions = await import("../src/lib/partner-actions.ts");
+  DecisionForm = (await import("../src/components/decision-form.tsx")).DecisionForm;
 });
 
 let view: Rendered | null = null;
@@ -74,9 +76,21 @@ describe("partners (G-126)", () => {
     const result = await actions.issuePartnerKey(null, form({ app: "a-1", name: "Production" }));
 
     assert.equal(last()?.path, "/admin/partners/a-1/keys");
+    // A double click makes one key (review of PR #48).
+    assert.ok(last()?.headers["Idempotency-Key"] || last()?.headers["idempotency-key"]);
     assert.equal(result.ok, true);
     assert.match(result.message, /tlp_abc123def456_secretsecretsecretsecret/);
     assert.match(result.message, /will not be shown again/);
+  });
+
+  it("says a repeated click's key was shown the first time, rather than showing nothing", async () => {
+    apiAnswers(() => ({ status: 201, body: { data: { id: "k-2" } } }));
+
+    const result = await actions.issuePartnerKey(null, form({ app: "a-1", name: "Production" }));
+
+    assert.equal(result.ok, true);
+    assert.match(result.message, /first click/);
+    assert.doesNotMatch(result.message, /undefined/);
   });
 
   it("creates an app with its scopes and restaurants, and asks for a scope first", async () => {
@@ -104,5 +118,75 @@ describe("partners (G-126)", () => {
 
     assert.deepEqual(last()?.body, { url: "https://pos.example/hooks", event_types: ["order.placed"] });
     assert.match(result.message, /whsec_abc/);
+  });
+
+  it("review of PR #60: a second rotation or resend on purpose is a new request; a repeated click is not", async () => {
+    apiAnswers(() => ({ body: { data: { id: "w-1", secret: "whsec_new" } } }));
+    const key = () => last()?.headers["Idempotency-Key"] ?? last()?.headers["idempotency-key"];
+    const rotate = (formId?: string) =>
+      actions.changePartnerWebhook(null, form({ app: "a-1", endpoint: "w-1", action: "rotate", ...(formId ? { form_id: formId } : {}) }));
+    const resend = (formId: string) => actions.redeliverWebhook(null, form({ app: "a-1", endpoint: "w-1", delivery: "d-1", form_id: formId }));
+
+    // Within the same two minutes, two deliberate actions: two keys (they used to share one).
+    await rotate("6b0f5d0e-1d1c-4c55-9f3e-3c1d2f7e8a01");
+    const first = key();
+    await rotate("0a7e3f52-90a4-4f0e-8b61-5d2b8c4e7f12");
+    assert.ok(first);
+    assert.notEqual(key(), first);
+
+    // The same action sent twice (a double click): one key, so the API acts once.
+    await rotate("0a7e3f52-90a4-4f0e-8b61-5d2b8c4e7f12");
+    const again = key();
+    await rotate("0a7e3f52-90a4-4f0e-8b61-5d2b8c4e7f12");
+    assert.equal(key(), again);
+
+    // Without an id, each call is its own request.
+    await rotate();
+    const bare = key();
+    await rotate();
+    assert.notEqual(key(), bare);
+
+    await resend("1f2e3d4c-5b6a-4789-8abc-def012345678");
+    const resent = key();
+    await resend("2f2e3d4c-5b6a-4789-8abc-def012345678");
+    assert.notEqual(key(), resent);
+  });
+
+  it("review of PR #60: the form keeps its action id for a repeated click and draws a new one after a success", async () => {
+    const sent: string[] = [];
+    let answer = { ok: true, message: "Done." };
+    let release = () => {};
+    let hold: Promise<void> | null = new Promise<void>((resolve) => (release = resolve));
+    const record = async (_state: unknown, data: FormData) => {
+      sent.push(String(data.get("form_id")));
+      await hold;
+      return answer;
+    };
+    view = await render(<DecisionForm action={record} label="Rotate" />);
+
+    // A second click while the first is still on its way: the same id.
+    await submit(view.get("form"));
+    await submit(view.get("form"));
+    hold = null;
+    release();
+    await settle();
+    await settle();
+    assert.equal(sent.length, 2);
+    assert.match(sent[0] ?? "", /^[0-9a-f-]{36}$/);
+    assert.equal(sent[1], sent[0]);
+
+    // After it worked, the next click is a new action.
+    await submit(view.get("form"));
+    await settle();
+    assert.notEqual(sent[2], sent[0]);
+
+    // After a failure, trying again is the same action.
+    answer = { ok: false, message: "No." };
+    await submit(view.get("form"));
+    await settle();
+    await submit(view.get("form"));
+    await settle();
+    assert.notEqual(sent[3], sent[2]);
+    assert.equal(sent[4], sent[3]);
   });
 });

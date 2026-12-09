@@ -115,6 +115,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::post('adjustments', [AdminFinanceController::class, 'storeAdjustment'])->middleware('idempotency')->name('adjustments.store');
         // Payments owed back: late successes, refunds due or refused (review F11).
         Route::get('payments', [AdminFinanceController::class, 'payments'])->name('payments.index');
+        // Paid back outside TastyLife, so no automatic refund pays it again (NF-151).
+        Route::post('payments/{payment}/refunded-by-hand', [AdminFinanceController::class, 'refundedByHand'])
+            ->whereUuid('payment')->middleware('idempotency')->name('payments.refunded-by-hand');
         // The cash a driver holds for TastyLife, and hand-ins (review F4).
         Route::get('drivers/{driver}/cash', [AdminFinanceController::class, 'driverCash'])->whereUuid('driver')->name('drivers.cash');
         Route::post('drivers/{driver}/cash/hand-ins', [AdminFinanceController::class, 'storeCashHandIn'])
@@ -161,8 +164,11 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         // Messages to many customers or drivers (G-127, #51).
         Route::get('broadcasts', [AdminBroadcastController::class, 'index'])->name('broadcasts.index');
         Route::get('broadcasts/preview', [AdminBroadcastController::class, 'preview'])->name('broadcasts.preview');
+        // A retried send without a key would send everyone the message twice (review M2).
         Route::post('broadcasts', [AdminBroadcastController::class, 'store'])
-            ->middleware(['throttle:broadcasts', 'idempotency'])->name('broadcasts.store');
+            ->middleware(['throttle:broadcasts', 'idempotency:required'])->name('broadcasts.store');
+        Route::post('broadcasts/{broadcast}/resume', [AdminBroadcastController::class, 'resume'])
+            ->whereUuid('broadcast')->middleware(['throttle:broadcasts', 'idempotency:required'])->name('broadcasts.resume');
 
         Route::get('help-articles', [AdminSupportController::class, 'articles'])->name('help-articles.index');
         Route::post('help-articles', [AdminSupportController::class, 'storeArticle'])->name('help-articles.store');

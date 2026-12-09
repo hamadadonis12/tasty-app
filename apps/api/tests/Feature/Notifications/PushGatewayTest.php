@@ -206,46 +206,165 @@ final class PushGatewayTest extends TestCase
         $handler->handle(['device_id' => $renewed->id, 'token' => 'brand-new', 'status' => 'delivered']);
         $handler->handle(['nonsense' => true]);
 
+        // Forgotten once the window is judged (PR #50 review 2).
+        $this->assertSame('dead', $phone->fresh()->getAttribute('token'));
+        $this->travel((int) config('push.results.window_seconds') + 1)->seconds();
+        $handler->settle();
+
         $this->assertNull($phone->fresh()->getAttribute('token'));
         $this->assertNull($phone->fresh()->getAttribute('push_service'));
         $this->assertNull($legacy->fresh());
         $this->assertSame('brand-new', $renewed->fresh()->getAttribute('token'));
     }
 
-    #[Test]
-    public function review_f9_a_sender_whose_results_are_mostly_unregistered_stops_deleting_tokens(): void
+    /** @return list<DeviceToken> */
+    private function reportDead(PushResultHandler $handler, User $user, int $count, string $prefix): array
     {
-        config(['push.results.breaker_min_results' => 10, 'push.results.breaker_unregistered_share' => 0.5]);
-        Log::spy();
-        $user = User::factory()->create();
-        $handler = new PushResultHandler;
-
-        // A wrong Firebase project: every send comes back unregistered.
         $phones = [];
-        for ($i = 0; $i < 30; $i++) {
-            $phones[] = $phone = $this->device($user, ['install_id' => "install-{$i}", 'token' => "tok-{$i}", 'push_service' => 'fcm']);
-            $handler->handle(['device_id' => $phone->id, 'token' => "tok-{$i}", 'service' => 'fcm', 'status' => 'unregistered']);
+        for ($i = 0; $i < $count; $i++) {
+            $phones[] = $phone = $this->device($user, ['install_id' => "{$prefix}-{$i}", 'token' => "{$prefix}-tok-{$i}", 'push_service' => 'fcm']);
+            $handler->handle(['device_id' => $phone->id, 'token' => "{$prefix}-tok-{$i}", 'service' => 'fcm', 'status' => 'unregistered']);
         }
 
-        // Only the first few, before there was enough to judge, were forgotten.
-        $kept = collect($phones)->filter(fn (DeviceToken $p): bool => $p->fresh()->getAttribute('token') !== null)->count();
-        $this->assertSame(21, $kept);
-        Log::shouldHaveReceived('critical')->once();
+        return $phones;
+    }
+
+    private function delivered(PushResultHandler $handler, int $count): void
+    {
+        for ($i = 0; $i < $count; $i++) {
+            $handler->handle(['device_id' => 999999, 'token' => 'x', 'service' => 'fcm', 'status' => 'delivered']);
+        }
+    }
+
+    private function nextWindow(): void
+    {
+        $this->travel((int) config('push.results.window_seconds'))->seconds();
+    }
+
+    /** @param  list<DeviceToken>  $phones */
+    private function stillHaveTokens(array $phones): int
+    {
+        return collect($phones)->filter(fn (DeviceToken $p): bool => $p->fresh()?->getAttribute('token') !== null)->count();
     }
 
     #[Test]
-    public function review_f9_a_normal_share_of_dead_tokens_is_still_forgotten(): void
+    public function review_f9_a_broken_sender_loses_no_token_in_any_window(): void
     {
-        config(['push.results.breaker_min_results' => 10, 'push.results.breaker_unregistered_share' => 0.5]);
+        Log::spy();
+        $user = User::factory()->create();
+        $handler = new PushResultHandler;
+        $phones = [];
+
+        // A wrong Firebase project for three windows: every send comes back
+        // unregistered. Before, the first ~19 of each window were wiped.
+        for ($w = 0; $w < 3; $w++) {
+            $phones = [...$phones, ...$this->reportDead($handler, $user, 30, "w{$w}")];
+            $this->nextWindow();
+            $handler->settle();
+        }
+
+        $this->assertSame(90, $this->stillHaveTokens($phones));
+        $this->assertTrue(PushResultHandler::suspect('fcm'));
+        Log::shouldHaveReceived('critical')->times(3);
+    }
+
+    #[Test]
+    public function review_f9_the_sender_stays_suspect_through_quiet_windows_until_it_delivers_again(): void
+    {
         $user = User::factory()->create();
         $handler = new PushResultHandler;
 
-        for ($i = 0; $i < 40; $i++) {
-            $handler->handle(['device_id' => 999999, 'token' => 'x', 'service' => 'fcm', 'status' => 'delivered']);
-        }
-        $dead = $this->device($user, ['install_id' => 'install-dead', 'token' => 'dead', 'push_service' => 'fcm']);
-        $handler->handle(['device_id' => $dead->id, 'token' => 'dead', 'service' => 'fcm', 'status' => 'unregistered']);
+        $this->reportDead($handler, $user, 30, 'broken');
+        $this->nextWindow();
+        $handler->settle();
 
-        $this->assertNull($dead->fresh()->getAttribute('token'));
+        // A quiet window: five reports are too few to judge, and the sender
+        // is still suspect, so they are kept.
+        $quiet = $this->reportDead($handler, $user, 5, 'quiet');
+        $this->nextWindow();
+        $handler->settle();
+        $this->assertSame(5, $this->stillHaveTokens($quiet));
+
+        // Fixed: phones receive again; the dead ones reported now go.
+        $this->delivered($handler, 25);
+        $dead = $this->reportDead($handler, $user, 5, 'after');
+        $this->nextWindow();
+        $handler->settle();
+
+        $this->assertSame(0, $this->stillHaveTokens($dead));
+        $this->assertFalse(PushResultHandler::suspect('fcm'));
+    }
+
+    #[Test]
+    public function nf154_a_sender_that_breaks_in_a_quiet_spell_loses_no_token(): void
+    {
+        $user = User::factory()->create();
+        $handler = new PushResultHandler;
+
+        // No busy window has ever been judged: a few sends, all unregistered.
+        $quiet = $this->reportDead($handler, $user, 5, 'quiet');
+        $this->nextWindow();
+        $handler->settle();
+
+        $this->assertSame(5, $this->stillHaveTokens($quiet));
+        // Too little to raise the alarm on.
+        $this->assertFalse(PushResultHandler::suspect('fcm'));
+    }
+
+    #[Test]
+    public function nf154_after_a_healthy_busy_window_a_quiet_window_is_cleaned_as_usual(): void
+    {
+        $user = User::factory()->create();
+        $handler = new PushResultHandler;
+
+        $this->delivered($handler, 25);
+        $this->nextWindow();
+        $handler->settle();
+
+        $quiet = $this->reportDead($handler, $user, 3, 'quiet');
+        $this->nextWindow();
+        $handler->settle();
+
+        $this->assertSame(0, $this->stillHaveTokens($quiet));
+    }
+
+    #[Test]
+    public function review_f9_a_working_sender_with_mostly_dead_tokens_is_still_cleaned(): void
+    {
+        $user = User::factory()->create();
+        $handler = new PushResultHandler;
+
+        // A send to an old install base: most tokens are dead, a few phones
+        // still receive. That is a healthy sender with stale tokens.
+        $this->delivered($handler, 3);
+        $dead = $this->reportDead($handler, $user, 40, 'stale');
+        $this->nextWindow();
+        $handler->settle();
+
+        $this->assertSame(0, $this->stillHaveTokens($dead));
+        $this->assertFalse(PushResultHandler::suspect('fcm'));
+    }
+
+    #[Test]
+    public function review_f9_a_phone_that_registered_a_new_token_before_judging_keeps_it(): void
+    {
+        $user = User::factory()->create();
+        $handler = new PushResultHandler;
+        [$phone] = $this->reportDead($handler, $user, 1, 'renewed');
+
+        $phone->forceFill(['token' => 'fresh-token'])->save();
+        $this->nextWindow();
+        $handler->settle();
+
+        $this->assertSame('fresh-token', $phone->fresh()->getAttribute('token'));
+        $this->assertNull($phone->fresh()->getAttribute('unregistered_at'));
+    }
+
+    #[Test]
+    public function review_f9_the_thresholds_come_from_config_push(): void
+    {
+        $this->assertSame(600, config('push.results.window_seconds'));
+        $this->assertSame(20, config('push.results.min_results'));
+        $this->assertSame(0.02, config('push.results.suspect_delivered_share'));
     }
 }

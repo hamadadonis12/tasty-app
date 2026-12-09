@@ -50,24 +50,24 @@ dependencies:
   firebase_core: ">=5.1.0 <6.0.0"
   firebase_crashlytics: ">=6.1.0 <7.0.0"
   cupertino_icons: ^2.0.0
-  pdf: ^3.12.0
-  printing: ^5.14.3
-  speech_to_text: ^7.4.0
-  image_picker: ^1.2.2
+  pdf: ^3.13.1
+  printing: ^5.15.1
+  speech_to_text: ^7.5.0
+  image_picker: ^1.2.4
   liquid_glass_widgets: ^0.23.0
   # Lock-screen / notification-shade live order tracking (see
   # lib/services/live_order_notification.dart).
-  flutter_local_notifications: ^19.4.2
+  flutter_local_notifications: ^23.0.4
   # Stores only the owner's selected branch id, behind
   # OwnerBranchSelectionStore (lib/owner/owner_branch_store.dart).
-  shared_preferences: ^2.5.3
+  shared_preferences: ^2.5.6
   # Talking to /api/v1. Everything network-facing goes through lib/api.
   http: ^1.6.0
   # The session token, in the Keychain / EncryptedSharedPreferences rather
   # than in ordinary preferences.
   flutter_secure_storage: ^11.2.0
   # "Use my location" for guest discovery. Never stored to an account.
-  geolocator: ^14.1.1
+  geolocator: ^14.1.2
   # The tracking map. The API key lives in native configuration that is not
   # committed; a build without one renders the honest fallback instead.
   # See docs/demo/google-maps-setup.md.

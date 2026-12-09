@@ -106,3 +106,53 @@ replica on the same server:
 If the replica falls behind or stops, unset `DB_READ_HOST` and redeploy:
 everything reads the main database again.
 
+
+## Push results: "the sender delivers nearly nothing" (critical log)
+
+`push:settle-results` (every five minutes) forgets push tokens reported
+dead only after judging each ten-minute window per sender (`fcm`, `hms`).
+A window where 2% or less was delivered and at least half came back
+"unregistered" makes the sender suspect: every token is kept, the log says
+"Push results: nearly nothing was delivered…", and no token of that sender
+is forgotten until a window with normal results (PR #50 review 2).
+
+1. Check the push service's credentials (`FCM_CREDENTIALS`: the right
+   Firebase project?) and its logs for `sender_id_mismatch` failures.
+2. Once fixed, nothing else is needed: the next normal window clears the
+   suspect state, and tokens that really are dead are reported again on the
+   next send and forgotten then.
+3. Thresholds: `PUSH_RESULTS_WINDOW_SECONDS`, `PUSH_RESULTS_MIN_RESULTS`,
+   `PUSH_RESULTS_SUSPECT_DELIVERED_SHARE` (config/push.php).
+
+## Cash from before the cash fixes (one-off, after deploying PR #50)
+
+Two things were not recorded before the cash fixes (review F1, F4), and the
+deploy does not invent them:
+
+- **Drivers' cash.** The cash ledger starts empty. Cash drivers collected
+  before the deploy is on the orders (`cash_collected_*`) but not on the
+  ledger, so it is neither shown nor taken off statements.
+- **Restaurant statements already issued** may include cash pickups that
+  were paid out as if TastyLife held the money: the restaurant was paid
+  food it had already been paid for at the counter.
+
+Both are corrected with one command. It only reports unless `--apply` is
+given, and running it twice records nothing twice.
+
+1. Decide from when drivers' cash is still outstanding: the last date on
+   which every driver's cash was counted and settled by hand. Cash before
+   it must not be backfilled, or it is deducted a second time.
+2. Look first:
+   `php artisan settlements:cash-catch-up --driver-cash-since=YYYY-MM-DD --correct-pickups`
+   It prints how many collections and pickup corrections it would record,
+   and their total in minor units (centimes).
+3. Check a few against finance's own records, then run it again with
+   `--apply`.
+4. Driver cash appears on each driver's page (Drivers > driver > "Cash held
+   for TastyLife") and is taken off their next statements. Each pickup
+   correction is a `cash_pickup_correction` adjustment (minus the cash the
+   restaurant took), taken off the restaurant's next statement; if that
+   leaves it negative, the balance is carried forward again.
+5. If a restaurant statement concerned is still unpaid, you may instead
+   hold it and let the next statement absorb the correction; the
+   correction is on the record either way (Finance > adjustments).

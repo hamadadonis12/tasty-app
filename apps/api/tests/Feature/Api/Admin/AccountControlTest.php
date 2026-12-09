@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Api\Admin;
 
 use App\Models\AuditLog;
+use App\Models\Driver;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
@@ -157,5 +158,20 @@ final class AccountControlTest extends TestCase
         $this->travel(11)->minutes();
         $this->asAdmin()->getJson('/api/v1/admin/drivers/live-locations')->assertOk();
         $this->assertSame(2, AuditLog::where('action', 'drivers.live_location.view')->count());
+    }
+
+    #[Test]
+    public function a_driver_is_found_by_the_email_they_gave_and_never_shown_a_placeholder(): void
+    {
+        // PR #53 review, finding 7.
+        $user = User::factory()->create(['name' => 'Patrick Mbuyi', 'email' => 'driver-123@drivers.tastylife.invalid']);
+        $user->assignRole('driver');
+        Driver::factory()->create(['user_id' => $user->id, 'contact_email' => 'patrick@example.test']);
+
+        $found = $this->asAdmin()->getJson('/api/v1/admin/accounts?search=PATRICK@example')->assertOk();
+
+        $this->assertSame([$user->public_id], array_column($found->json('data'), 'id'));
+        $this->assertNull($found->json('data.0.email'));
+        $this->assertSame('patrick@example.test', $found->json('data.0.contact_email'));
     }
 }

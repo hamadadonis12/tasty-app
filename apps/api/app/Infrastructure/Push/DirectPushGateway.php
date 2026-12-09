@@ -18,7 +18,7 @@ use Throwable;
  * Firebase phones go through the FCM sender (or the log without a service
  * account). Huawei phones need the Push Notification Service and are only
  * logged here. Outcomes are handled exactly as the service's results would
- * be; if every phone failed, the job retries.
+ * be, delivered ones included; if every phone failed, the job retries.
  */
 final class DirectPushGateway implements PushGateway
 {
@@ -41,11 +41,17 @@ final class DirectPushGateway implements PushGateway
             try {
                 $outcome = $this->sender->send($delivery['token'], $delivery['title'], $delivery['body'], $notification['data']);
 
-                if ($outcome['unregistered']) {
+                // Every real outcome is counted, delivered ones too, as the
+                // push service reports them: a window is judged by how many
+                // phones were reached, so a sender that reported only its
+                // dead tokens would look broken and keep them (NF-154). The
+                // log stand-in reaches nobody and says nothing about phones.
+                if (! $outcome['simulated']) {
                     $this->results->handle([
                         'device_id' => $delivery['device_id'],
                         'token' => $delivery['token'],
-                        'status' => 'unregistered',
+                        'service' => 'fcm',
+                        'status' => $outcome['unregistered'] ? 'unregistered' : ($outcome['delivered'] ? 'delivered' : 'failed'),
                     ]);
                 }
             } catch (Throwable $e) {

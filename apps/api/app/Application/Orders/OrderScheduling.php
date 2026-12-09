@@ -55,6 +55,16 @@ final class OrderScheduling
         return (bool) config('orders.scheduling.enabled', true);
     }
 
+    /**
+     * Orders one branch takes for the same slot (0: no limit). Forty
+     * customers booking 12:30 would otherwise all reach one kitchen in the
+     * same minute.
+     */
+    public static function capacity(): int
+    {
+        return max(0, (int) config('orders.scheduling.max_per_slot', 5));
+    }
+
     public static function slotMinutes(): int
     {
         return max(5, (int) config('orders.scheduling.slot_minutes', 15));
@@ -114,13 +124,20 @@ final class OrderScheduling
 
         ksort($slots);
 
+        // Full slots are not offered (A2).
+        $taken = $this->taken($branch, $now, $horizon);
+        $capacity = self::capacity();
+        if ($capacity > 0) {
+            $slots = array_filter($slots, fn (array $slot): bool => ($taken[$slot['starts_at']->getTimestamp()] ?? 0) < $capacity);
+        }
+
         return array_values($slots);
     }
 
     /**
      * Refuse a slot that cannot be met. Returns the slot as an instant.
      */
-    public function assertBookable(Branch $branch, CarbonImmutable $slot, int $travelMinutes, ?CarbonImmutable $now = null): CarbonImmutable
+    public function assertBookable(Branch $branch, CarbonImmutable $slot, int $travelMinutes, ?CarbonImmutable $now = null, bool $lockSlot = false): CarbonImmutable
     {
         $now ??= CarbonImmutable::now('UTC');
         $slot = $slot->utc();
@@ -148,7 +165,59 @@ final class OrderScheduling
             throw $this->refusal('branch_closed', __('The restaurant is closed at that time. Choose another time.'));
         }
 
+        $this->assertRoom($branch, $slot, $lockSlot);
+
         return $slot;
+    }
+
+    /**
+     * Refuse a slot the branch already has its fill of.
+     *
+     * At placement ($lock) the count is taken under a transaction-scoped
+     * advisory lock on this branch and slot, so two customers booking the
+     * last place at once cannot both get it; the lock is released with the
+     * placement's transaction. Cancelled orders free their place.
+     */
+    public function assertRoom(Branch $branch, CarbonImmutable $slot, bool $lock = false): void
+    {
+        $capacity = self::capacity();
+
+        if ($capacity === 0) {
+            return;
+        }
+
+        if ($lock) {
+            DB::select('select pg_advisory_xact_lock(hashtext(?))', ['order-slot:'.$branch->getKey().':'.$slot->getTimestamp()]);
+        }
+
+        $booked = Order::query()
+            ->where('branch_id', $branch->getKey())
+            ->where('scheduled_for', $slot->utc())
+            ->where('status', '<>', OrderStatus::Cancelled->value)
+            ->count();
+
+        if ($booked >= $capacity) {
+            throw $this->refusal('full', __('That time is fully booked. Choose another time.'));
+        }
+    }
+
+    /**
+     * Orders already booked per slot start (unix time) in a window.
+     *
+     * @return array<int, int>
+     */
+    private function taken(Branch $branch, CarbonImmutable $from, CarbonImmutable $to): array
+    {
+        return Order::query()
+            ->where('branch_id', $branch->getKey())
+            ->whereBetween('scheduled_for', [$from, $to])
+            ->where('status', '<>', OrderStatus::Cancelled->value)
+            ->selectRaw('scheduled_for, count(*) as booked')
+            ->groupBy('scheduled_for')
+            ->toBase()
+            ->get()
+            ->mapWithKeys(fn ($row): array => [CarbonImmutable::parse((string) $row->scheduled_for)->getTimestamp() => (int) $row->booked])
+            ->all();
     }
 
     /** When the restaurant should get this scheduled order, as things stand now. */
@@ -185,8 +254,9 @@ final class OrderScheduling
             ->where('status', OrderStatus::Scheduled->value)
             ->where('scheduled_for', '<=', $now->addHours(self::RELEASE_LOOKAHEAD_HOURS))
             ->with('branch.restaurant')
-            ->orderBy('scheduled_for')
-            ->orderBy('id')
+            // By id, not by page: released rows leave the filter as they go,
+            // and offset paging would skip every other page.
+            ->lazyById(500)
             ->each(function (Order $order) use ($now, &$released, &$cancelled): void {
                 try {
                     match ($this->releaseOne($order, $now)) {

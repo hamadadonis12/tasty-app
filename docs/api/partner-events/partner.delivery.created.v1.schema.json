@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.tastylife.cd/partner-events/partner.delivery.created.v1.schema.json",
+  "title": "delivery.created for partners, version 1",
+  "description": "A delivery was opened for an order (first dispatch, or a reassignment). Sent to partner webhook endpoints subscribed to delivery.created (docs/api/partner.md).",
+  "allOf": [
+    {
+      "$ref": "partner.envelope.v1.schema.json"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "partner.delivery.created.v1"
+        },
+        "type": {
+          "const": "delivery.created"
+        },
+        "version": {
+          "const": 1
+        },
+        "aggregate": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "delivery"
+            }
+          }
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "delivery_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "order_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "stage": {
+              "type": "string",
+              "enum": [
+                "offerPending",
+                "assigned",
+                "toRestaurant",
+                "atRestaurant",
+                "pickedUp",
+                "toCustomer",
+                "arrived",
+                "handover",
+                "delivered",
+                "cancelled",
+                "reassigned"
+              ]
+            }
+          },
+          "required": [
+            "delivery_id",
+            "order_id",
+            "stage"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  ]
+}

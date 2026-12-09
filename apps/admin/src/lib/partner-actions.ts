@@ -1,6 +1,6 @@
 "use server";
 
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 import { revalidatePath } from "next/cache";
 
@@ -19,9 +19,21 @@ export type PartnerResult = { ok: boolean; message: string };
 
 const text = (form: FormData, name: string): string => String(form.get(name) ?? "").trim();
 
-function keyFor(path: string, body: unknown): string {
-  const window = Math.floor(Date.now() / 120_000);
-  return createHash("sha256").update(`${path}|${JSON.stringify(body)}|${window}`).digest("hex").slice(0, 64);
+/**
+ * The duplicate-protection key for one administrator action (review of PR #60).
+ *
+ * The form sends an id for the action (`form_id`, from DecisionForm): a
+ * double click or a resent form repeats it, so the API acts once and the
+ * console says the secret was shown the first time. The next action - a
+ * second rotation, a second resend, made on purpose - has a new id, so it is
+ * a new request. (The key used to come from a two-minute window: such a
+ * second action was answered from the first, did nothing, and the console
+ * said it was done.) Without an id, every call is a new request.
+ */
+function keyFor(form: FormData, path: string, body: unknown): string {
+  const sent = text(form, "form_id");
+  const action = /^[A-Za-z0-9-]{8,64}$/.test(sent) ? sent : randomUUID();
+  return createHash("sha256").update(`${path}|${JSON.stringify(body)}|${action}`).digest("hex").slice(0, 64);
 }
 
 async function failure(error: unknown): Promise<PartnerResult> {
@@ -33,6 +45,21 @@ async function failure(error: unknown): Promise<PartnerResult> {
   }
 
   return { ok: false, message: t("ops.failed") };
+}
+
+/**
+ * The answer that carries a new key or secret. A repeated click is answered
+ * from the first request, which never keeps the secret: then it says so.
+ */
+async function shownOnce(value: string | undefined, kind: "key" | "secret"): Promise<PartnerResult> {
+  const t = await getT();
+
+  if (value === undefined || value === "") return { ok: true, message: t("partners.alreadyShown") };
+
+  return {
+    ok: true,
+    message: kind === "key" ? t("partners.keyShownOnce", { key: value }) : t("partners.secretShownOnce", { secret: value }),
+  };
 }
 
 /** Create a partner app, or change one (name, scopes, restaurants, on/off). */
@@ -55,7 +82,7 @@ export async function savePartnerApp(_state: PartnerResult | null, form: FormDat
     await api(id === "" ? "/admin/partners" : `/admin/partners/${id}`, {
       method: id === "" ? "POST" : "PATCH",
       body,
-      ...(id === "" ? { idempotencyKey: keyFor("partners", body) } : {}),
+      ...(id === "" ? { idempotencyKey: keyFor(form, "partners", body) } : {}),
     });
   } catch (error) {
     return await failure(error);
@@ -67,16 +94,18 @@ export async function savePartnerApp(_state: PartnerResult | null, form: FormDat
 
 /** A new API key; the answer shows it once. */
 export async function issuePartnerKey(_state: PartnerResult | null, form: FormData): Promise<PartnerResult> {
-  const t = await getT();
   const app = text(form, "app");
 
   try {
-    const key = await api<{ key: string }>(`/admin/partners/${app}/keys`, {
+    const body = { name: text(form, "name") || "Key", expires_at: text(form, "expires_at") || null };
+    const key = await api<{ key?: string }>(`/admin/partners/${app}/keys`, {
       method: "POST",
-      body: { name: text(form, "name") || "Key", expires_at: text(form, "expires_at") || null },
+      body,
+      // A double click makes one key (review of PR #48).
+      idempotencyKey: keyFor(form, `partners/${app}/keys`, body),
     });
     revalidatePath("/partners");
-    return { ok: true, message: t("partners.keyShownOnce", { key: key.key }) };
+    return shownOnce(key.key, "key");
   } catch (error) {
     return await failure(error);
   }
@@ -92,15 +121,17 @@ export async function changePartnerKey(_state: PartnerResult | null, form: FormD
   try {
     if (action === "rotate") {
       const grace = Number(text(form, "grace_hours") || "0");
-      const rotated = await api<{ key: string }>(`/admin/partners/${app}/keys/${key}/rotate`, {
+      const body = { grace_hours: Number.isFinite(grace) ? Math.max(0, Math.min(168, Math.round(grace))) : 0 };
+      const rotated = await api<{ key?: string }>(`/admin/partners/${app}/keys/${key}/rotate`, {
         method: "POST",
-        body: { grace_hours: Number.isFinite(grace) ? Math.max(0, Math.min(168, Math.round(grace))) : 0 },
+        body,
+        idempotencyKey: keyFor(form, `partners/${app}/keys/${key}/rotate`, body),
       });
       revalidatePath("/partners");
-      return { ok: true, message: t("partners.keyShownOnce", { key: rotated.key }) };
+      return shownOnce(rotated.key, "key");
     }
 
-    await api(`/admin/partners/${app}/keys/${key}/revoke`, { method: "POST" });
+    await api(`/admin/partners/${app}/keys/${key}/revoke`, { method: "POST", idempotencyKey: keyFor(form, `partners/${app}/keys/${key}/revoke`, null) });
   } catch (error) {
     return await failure(error);
   }
@@ -118,12 +149,14 @@ export async function addPartnerWebhook(_state: PartnerResult | null, form: Form
   if (types.length === 0) return { ok: false, message: t("partners.needEvent") };
 
   try {
-    const added = await api<{ secret: string }>(`/admin/partners/${app}/webhooks`, {
+    const body = { url: text(form, "url"), event_types: types };
+    const added = await api<{ secret?: string }>(`/admin/partners/${app}/webhooks`, {
       method: "POST",
-      body: { url: text(form, "url"), event_types: types },
+      body,
+      idempotencyKey: keyFor(form, `partners/${app}/webhooks`, body),
     });
     revalidatePath("/partners");
-    return { ok: true, message: t("partners.secretShownOnce", { secret: added.secret }) };
+    return shownOnce(added.secret, "secret");
   } catch (error) {
     return await failure(error);
   }
@@ -137,9 +170,9 @@ export async function changePartnerWebhook(_state: PartnerResult | null, form: F
 
   try {
     if (action === "rotate") {
-      const rotated = await api<{ secret: string }>(`${base}/rotate-secret`, { method: "POST" });
+      const rotated = await api<{ secret?: string }>(`${base}/rotate-secret`, { method: "POST", idempotencyKey: keyFor(form, `${base}/rotate-secret`, null) });
       revalidatePath("/partners");
-      return { ok: true, message: t("partners.secretShownOnce", { secret: rotated.secret }) };
+      return shownOnce(rotated.secret, "secret");
     }
 
     if (action === "remove") {
@@ -164,7 +197,8 @@ export async function redeliverWebhook(_state: PartnerResult | null, form: FormD
   const t = await getT();
 
   try {
-    await api(`/admin/partner-webhook-deliveries/${text(form, "delivery")}/redeliver`, { method: "POST" });
+    const path = `/admin/partner-webhook-deliveries/${text(form, "delivery")}/redeliver`;
+    await api(path, { method: "POST", idempotencyKey: keyFor(form, path, null) });
   } catch (error) {
     return await failure(error);
   }

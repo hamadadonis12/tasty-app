@@ -1,4 +1,5 @@
 import { BroadcastComposer } from "@/components/broadcast-composer";
+import { ResumeBroadcast } from "@/components/resume-broadcast";
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
 import { Pager, pageParam } from "@/components/pager";
@@ -79,6 +80,9 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
                 </td>
                 <td className="py-2 pr-3">
                   <Pill tone={STATUS_TONE[b.status]}>{t(`messages.status.${b.status}`)}</Pill>
+                  {/* The API says whether it stalled: no progress for a while, not "started long ago" (NF-165). */}
+                  {b.stalled && <span className="mt-1 block text-xs text-black/65">{t("messages.stalled")}</span>}
+                  {(b.status === "failed" || b.stalled) && <ResumeBroadcast broadcastId={b.id} />}
                 </td>
               </tr>
             ))}

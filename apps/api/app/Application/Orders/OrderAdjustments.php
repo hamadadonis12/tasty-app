@@ -9,7 +9,6 @@ use App\Application\Customers\LoyaltyLedger;
 use App\Application\Pricing\DeliveryPricing;
 use App\Application\Realtime\EventBus;
 use App\Domain\Orders\OrderStatus;
-use App\Domain\Shared\Currency;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Models\Order;
@@ -113,8 +112,13 @@ final class OrderAdjustments
             $codeShare = (int) $order->getAttribute('code_discount_centimes');
             $pointsValueBack = min($shrunk, max(0, $discountBefore - $codeShare));
             $loyalty = app(LoyaltyLedger::class);
-            $pointsBack = $pointsValueBack > 0
-                ? $loyalty->pointsWorth($pointsValueBack, Currency::from((string) ($order->getAttribute('currency') ?? 'CDF')))
+            // In proportion to the points actually spent on this order, not
+            // their worth at today's rate, which on a dollar order made a
+            // partial return a little too large or too small (tracker NF-155).
+            $pointsRedeemed = (int) $order->getAttribute('loyalty_points_redeemed');
+            $pointsValueBefore = max(0, $discountBefore - $codeShare);
+            $pointsBack = $pointsValueBack > 0 && $pointsRedeemed > 0 && $pointsValueBefore > 0
+                ? min($pointsRedeemed, (int) round($pointsRedeemed * $pointsValueBack / $pointsValueBefore))
                 : 0;
             $returned = $pointsBack > 0 ? $loyalty->returnPart($order, $pointsBack) : null;
             $pointsBack = (int) ($returned?->getAttribute('points') ?? 0);

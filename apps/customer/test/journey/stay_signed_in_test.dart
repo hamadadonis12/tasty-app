@@ -198,6 +198,34 @@ void main() {
       expect(await tokens.read(), 'old-token');
     });
 
+    test('two refreshes at once send one request and both get its answer', () async {
+      // PR #53 review, finding 4: launch and a return to the app asked at
+      // the same moment with the same old token.
+      final tokens = InMemoryTokenStore('old-token', DateTime.now().subtract(const Duration(days: 8)));
+      final reply = Completer<http.Response>();
+      final repo = repoWith(
+        MockClient((request) {
+          sent.add(request);
+          return reply.future;
+        }),
+        tokens,
+      );
+
+      final first = repo.refreshTokenIfDue();
+      final second = repo.refreshTokenIfDue();
+      await pumpEventQueue();
+      reply.complete(http.Response(jsonEncode(issued), 200, headers: {'content-type': 'application/json'}));
+
+      expect((await first).valueOrNull, isTrue);
+      expect((await second).valueOrNull, isTrue);
+      expect(sent, hasLength(1));
+      expect(await tokens.read(), 'new-token');
+
+      // Once it is over, a later call is a new request (here: not due).
+      expect((await repo.refreshTokenIfDue()).valueOrNull, isFalse);
+      expect(sent, hasLength(1));
+    });
+
     test('a token the server no longer accepts ends the session', () async {
       var ended = false;
       final tokens = InMemoryTokenStore('dead-token', DateTime.now().subtract(const Duration(days: 40)));

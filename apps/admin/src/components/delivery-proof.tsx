@@ -7,11 +7,21 @@ import type { DeliveryProof as Proof } from "@/lib/types";
 /**
  * The driver's photo of the hand-over (feature #41).
  *
- * The link comes from the API already signed and works for a few minutes
- * only, so it is shown, never stored or copied into another page. A photo
- * removed after the retention period says so instead.
+ * Loaded through the console's own route, which fetches it with the
+ * administrator's session: the API checks the permission and records the
+ * view. A photo removed after the retention period says so instead.
  */
-export function DeliveryProof({ proof, t, locale }: { proof: Proof | null | undefined; t: Translator; locale: Locale }) {
+export function DeliveryProof({
+  deliveryId,
+  proof,
+  t,
+  locale,
+}: {
+  deliveryId: string;
+  proof: Proof | null | undefined;
+  t: Translator;
+  locale: Locale;
+}) {
   if (!proof) {
     return <p className="text-sm text-black/60">{t("proof.none")}</p>;
   }
@@ -22,16 +32,16 @@ export function DeliveryProof({ proof, t, locale }: { proof: Proof | null | unde
         {proof.left_at_door && <Pill tone="warn">{t("proof.leftAtDoor")}</Pill>}
         {proof.taken_at && <span className="text-black/70">{t("proof.takenAt", { when: shortDateTime(proof.taken_at, locale) })}</span>}
       </p>
-      {proof.photo_url ? (
+      {proof.has_photo ? (
         <>
-          {/* eslint-disable-next-line @next/next/no-img-element -- a signed, private, short-lived link: not for the image optimiser */}
+          {/* eslint-disable-next-line @next/next/no-img-element -- a private, audited photo: not for the image optimiser */}
           <img
-            src={proof.photo_url}
+            src={`/delivery-proof/${deliveryId}`}
             alt={t("proof.alt")}
             className="max-h-80 rounded-xl border border-black/10 object-contain"
             referrerPolicy="no-referrer"
           />
-          <p className="text-xs text-black/60">{t("proof.linkExpires", { when: shortDateTime(proof.photo_expires_at, locale) })}</p>
+          <p className="text-xs text-black/60">{t("proof.viewRecorded")}</p>
         </>
       ) : (
         <p className="text-black/60">

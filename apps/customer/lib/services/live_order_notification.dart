@@ -76,7 +76,7 @@ class LiveOrderNotification {
 
     try {
       await _plugin.initialize(
-        settings,
+        settings: settings,
         onDidReceiveNotificationResponse: (response) =>
             onTap?.call(response.payload),
       );
@@ -200,10 +200,11 @@ class LiveOrderNotification {
 
     try {
       await _plugin.show(
-        notificationId,
-        headline,
-        body,
-        NotificationDetails(android: androidDetails, iOS: iosDetails),
+        id: notificationId,
+        title: headline,
+        body: body,
+        notificationDetails:
+            NotificationDetails(android: androidDetails, iOS: iosDetails),
         payload: trackPayload,
       );
     } catch (e) {
@@ -215,7 +216,7 @@ class LiveOrderNotification {
   Future<void> clear() async {
     if (!_ready) return;
     try {
-      await _plugin.cancel(notificationId);
+      await _plugin.cancel(id: notificationId);
     } catch (e) {
       debugPrint('LiveOrderNotification.clear failed: $e');
     }

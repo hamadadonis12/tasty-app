@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Payments;
 
+use App\Application\Audit\AuditLogger;
 use App\Application\Events\DomainEvents;
 use App\Application\Orders\OrderPayments;
 use App\Application\Orders\OrderTips;
@@ -20,6 +21,7 @@ use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\PaymentEvent;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -296,6 +298,23 @@ final class PaymentService
              */
             $mismatch = $to === PaymentStatus::Succeeded ? $this->mismatch($payment, $callback) : null;
 
+            /*
+             * A repeat success for a payment already paid in full (or paid and
+             * then refunded), whatever amount the repeat reports or leaves out,
+             * is the provider sending old news: recorded, and nothing more. The
+             * order was paid correctly the first time, so it is never flagged
+             * for a refund (tracker NF-152).
+             */
+            if ($mismatch !== null && in_array($payment->status, [PaymentStatus::Succeeded, PaymentStatus::Refunded], true)) {
+                Log::warning('A provider repeated a success that does not match a payment already settled. Recorded only.', [
+                    'payment' => $payment->public_id,
+                    'provider' => $provider,
+                ] + $mismatch);
+                $this->record($payment, $payment->status, $payment->status, 'provider', ['ignored_outcome' => 'succeeded'] + $mismatch, $callback['event_id']);
+
+                return $payment;
+            }
+
             if ($mismatch !== null) {
                 Log::critical('A provider reported a payment that does not match what was asked. Not marked paid; reconcile by hand.', [
                     'payment' => $payment->public_id,
@@ -321,27 +340,33 @@ final class PaymentService
                     'reason' => $callback['reason'],
                 ], $callback['event_id']);
 
-                if ($to === PaymentStatus::Succeeded) {
+                /*
+                 * Money moved for a payment we gave up on (cancelled with its
+                 * order, expired by payments:expire-stuck, or failed): it is
+                 * owed back, listed for operations (admin payments, filter
+                 * late_success), and refunded through the provider once this
+                 * commits (review F11).
+                 *
+                 * A success for a payment that already succeeded (or was
+                 * refunded after succeeding), or a repeat of a late success
+                 * already handled, is the provider sending the news again
+                 * with a new event id: recorded above and nothing more. It
+                 * used to flag a correctly paid order "refund required"
+                 * (PR #50 review, finding 1).
+                 */
+                $lateSuccess = $to === PaymentStatus::Succeeded
+                    && in_array($payment->status, [PaymentStatus::Cancelled, PaymentStatus::Failed], true)
+                    && $payment->late_succeeded_at === null;
+
+                if ($lateSuccess) {
                     Log::critical('A provider reported success for a payment that had already ended. Refunding it.', [
                         'payment' => $payment->public_id,
                         'status' => $payment->status->value,
                         'provider' => $provider,
                     ]);
 
-                    /*
-                     * Money moved for a payment we gave up on (the order
-                     * expired or was cancelled meanwhile). It is owed back:
-                     * flagged, listed for operations (admin payments,
-                     * filter late_success), and refunded through the
-                     * provider once this commits (review F11). A refunded
-                     * payment's success is not applied twice.
-                     */
-                    if (in_array($payment->status, [PaymentStatus::Cancelled, PaymentStatus::Failed], true)) {
-                        $payment->forceFill(['refund_required_at' => $payment->refund_required_at ?? now(), 'late_succeeded_at' => now()])->save();
-                        RefundPayment::dispatch((int) $payment->id);
-                    } else {
-                        $payment->forceFill(['refund_required_at' => $payment->refund_required_at ?? now()])->save();
-                    }
+                    $payment->forceFill(['refund_required_at' => $payment->refund_required_at ?? now(), 'late_succeeded_at' => now()])->save();
+                    RefundPayment::dispatch((int) $payment->id);
                 }
 
                 return $payment;
@@ -556,6 +581,49 @@ final class PaymentService
 
             $payment->forceFill(['refund_failure_reason' => 'provider_error'])->save();
             $this->record($payment, $payment->status, $payment->status, 'system', ['refund' => 'gave_up', 'reason' => 'provider_error']);
+        });
+    }
+
+    /**
+     * Operations paid the customer back outside TastyLife - from the
+     * provider's dashboard after it refused or never answered (tracker
+     * NF-151). Recorded under the payment's lock as requested and made, so
+     * the automatic refund, should it run again, does nothing: the customer
+     * is never paid back twice. Refused while a refund is with the provider
+     * or already made, and for a payment nothing is owed on.
+     */
+    public function refundedByHand(Payment $payment, User $admin, string $reference, ?string $note): Payment
+    {
+        return DB::transaction(function () use ($payment, $admin, $reference, $note): Payment {
+            $locked = Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
+
+            if (! $locked->isRefundable()
+                || $locked->refund_required_at === null
+                || $locked->refund_requested_at !== null
+                || $locked->refunded_at !== null) {
+                throw DomainException::of(ErrorCode::RefundNotSettleable);
+            }
+
+            $from = $locked->status->value;
+            $locked->forceFill(['refund_requested_at' => now()])->save();
+            $moved = $this->move($locked, PaymentStatus::Refunded, 'admin', [
+                'reason' => 'refunded_by_hand',
+                'reference' => $reference,
+                'by' => $admin->public_id ?? $admin->id,
+            ], [
+                'refund_reference' => 'manual:'.$reference,
+                'refund_failure_reason' => null,
+                'refunded_at' => now(),
+            ]);
+
+            app(AuditLogger::class)->record('payment.refunded_by_hand', $moved, $admin, $note, ['status' => $from], [
+                'status' => PaymentStatus::Refunded->value,
+                'reference' => $reference,
+                'amount_minor' => (int) $moved->amount_centimes,
+                'currency' => (string) $moved->currency,
+            ]);
+
+            return $moved;
         });
     }
 

@@ -88,6 +88,11 @@ enum Permission: string
     case AdminCustomerCredit = 'admin.customer.credit';
     case AdminDataExport = 'admin.data.export';
     case AdminBroadcastSend = 'admin.broadcast.send';
+    // Customers' phone numbers and emails in downloaded lists (NF-169). A
+    // download leaves them out unless it asks for them and the reader holds
+    // this; administrators given single permissions do not get it with
+    // admin.data.export.
+    case AdminCustomerContactExport = 'admin.customer.contact.export';
     // Partner apps, API keys and webhooks (tracker G-126).
     case AdminPartnerManage = 'admin.partner.manage';
 
@@ -135,6 +140,7 @@ enum Permission: string
             self::AdminCustomerCredit => __('Give customers goodwill points'),
             self::AdminDataExport => __('Download lists as spreadsheet files'),
             self::AdminBroadcastSend => __('Send messages to many customers or drivers'),
+            self::AdminCustomerContactExport => __('Include customers\' phone numbers and emails in downloaded lists'),
             self::AdminPartnerManage => __('Manage partner apps, API keys and webhooks'),
         };
     }

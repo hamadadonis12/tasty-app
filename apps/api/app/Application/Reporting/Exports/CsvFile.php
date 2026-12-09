@@ -92,6 +92,13 @@ final class CsvFile
         // characters are dropped.
         $text = (string) preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $text);
 
+        // A phone number ("+243891234567") is a plus and digits only: no
+        // formula can be made of that, and an apostrophe in front of every
+        // phone made the column useless (review L2).
+        if (preg_match('/^\+\d{6,15}$/', $text) === 1) {
+            return $text;
+        }
+
         if ($text !== '' && in_array($text[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
             return "'".$text;
         }

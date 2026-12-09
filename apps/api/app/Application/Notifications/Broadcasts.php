@@ -31,7 +31,13 @@ use Throwable;
  * in-app inbox and hands it to the push gateway (Kafka and the Push
  * Notification Service in production) for each of their phones, in that
  * phone's language. A retried batch neither writes a second inbox entry
- * (one per person per message, by a unique key) nor skips anyone.
+ * (one per person per message, by a unique key) nor skips anyone, and a
+ * batch cut short by a crash does not push a second time to the people it
+ * had already reached (user_notifications.pushed_at).
+ *
+ * One chain of batches at a time (PR #60 review, NF-165): resuming is
+ * refused while the message is still making progress, and starts the next
+ * generation; a batch of an older chain stops when it sees it.
  *
  * Customers who did not turn on offers only receive a "service" message -
  * something about the service itself, such as an outage - never an offer.
@@ -98,6 +104,7 @@ final class Broadcasts
                 'status' => 'queued',
                 'expected_recipients' => $reach['people'],
                 'created_by' => $actor->getKey(),
+                'progress_at' => now(),
             ]);
 
             $this->audit->record(
@@ -130,12 +137,13 @@ final class Broadcasts
      */
     public function sendBatch(Broadcast $broadcast, PushGateway $gateway): bool
     {
+        // A failed message waits for someone to resume it.
         if (in_array($broadcast->getAttribute('status'), ['sent', 'failed'], true)) {
             return false;
         }
 
         if ($broadcast->getAttribute('status') === 'queued') {
-            $broadcast->forceFill(['status' => 'sending', 'started_at' => now()])->save();
+            $broadcast->forceFill(['status' => 'sending', 'started_at' => now(), 'progress_at' => now()])->save();
         }
 
         $size = max(1, (int) config('broadcasts.batch_size', 500));
@@ -149,7 +157,7 @@ final class Broadcasts
         );
 
         if ($ids === []) {
-            $broadcast->forceFill(['status' => 'sent', 'finished_at' => now()])->save();
+            $broadcast->forceFill(['status' => 'sent', 'finished_at' => now(), 'progress_at' => now()])->save();
 
             return false;
         }
@@ -162,6 +170,7 @@ final class Broadcasts
             'recipients' => (int) $broadcast->getAttribute('recipients') + count($ids),
             'phones' => (int) $broadcast->getAttribute('phones') + $phones,
             'batches_done' => (int) $broadcast->getAttribute('batches_done') + 1,
+            'progress_at' => now(),
         ])->save();
 
         if (count($ids) < $size) {
@@ -173,10 +182,76 @@ final class Broadcasts
         return true;
     }
 
-    /** The batch kept failing: say so in the history instead of "sending" for ever. */
-    public function failed(Broadcast $broadcast): void
+    /**
+     * Carry on with a message that stopped (review M1): from the last person
+     * it reached, so nobody gets it twice and nobody is left out.
+     *
+     * Only a message that failed, or stalled (no progress for a while), may
+     * be resumed: one still going out is refused, so a second click cannot
+     * start a second chain of batches beside the first (PR #60 review,
+     * NF-165). The new chain is the next generation; any batch of the old
+     * one that is still queued stops when it sees that.
+     */
+    public function resume(Broadcast $broadcast, User $actor): Broadcast
     {
-        $broadcast->forceFill(['status' => 'failed', 'finished_at' => now()])->save();
+        return DB::transaction(function () use ($broadcast, $actor): Broadcast {
+            // One resume at a time: two administrators clicking at once
+            // would otherwise both see it stalled.
+            $broadcast = Broadcast::query()->whereKey($broadcast->getKey())->lockForUpdate()->firstOrFail();
+            $status = (string) $broadcast->getAttribute('status');
+
+            if ($status === 'sent') {
+                throw DomainException::of(ErrorCode::InvalidStageTransition, [
+                    'hint' => __('This message has already gone to everyone.'),
+                ]);
+            }
+
+            if ($status !== 'failed' && ! $broadcast->isStalled()) {
+                throw DomainException::of(ErrorCode::InvalidStageTransition, [
+                    'hint' => __('This message is still going out. It can be resumed if it makes no progress for :minutes minutes.', [
+                        'minutes' => max(1, (int) config('broadcasts.stalled_after_minutes', 10)),
+                    ]),
+                ]);
+            }
+
+            $generation = (int) $broadcast->getAttribute('generation') + 1;
+            $broadcast->forceFill([
+                'status' => 'sending',
+                'finished_at' => null,
+                'generation' => $generation,
+                'progress_at' => now(),
+            ])->save();
+
+            $this->audit->record(
+                action: 'broadcast.resumed',
+                subject: $broadcast,
+                actor: $actor,
+                before: ['status' => $status],
+                after: [
+                    'from_user' => (int) $broadcast->getAttribute('cursor_user_id'),
+                    'recipients_so_far' => (int) $broadcast->getAttribute('recipients'),
+                    'generation' => $generation,
+                ],
+            );
+
+            $id = (int) $broadcast->getKey();
+            DB::afterCommit(fn () => SendBroadcastBatch::dispatch($id, $generation));
+
+            return $broadcast;
+        });
+    }
+
+    /**
+     * The batch kept failing: say so in the history instead of "sending" for
+     * ever. Only for the live chain: a batch of a chain someone has since
+     * resumed must not stop the resumed one (PR #60 review, NF-165).
+     */
+    public function failed(Broadcast $broadcast, int $generation = 0): void
+    {
+        Broadcast::query()->whereKey($broadcast->getKey())
+            ->where('generation', $generation)
+            ->whereIn('status', ['queued', 'sending'])
+            ->update(['status' => 'failed', 'finished_at' => now(), 'updated_at' => now()]);
     }
 
     /**
@@ -210,11 +285,22 @@ final class Broadcasts
     }
 
     /**
+     * Each person's push is marked as handed over (user_notifications
+     * .pushed_at) as soon as it is: when a crash cuts the batch short, the
+     * retried batch skips the people already reached.
+     *
      * @param  list<int>  $ids
      * @return int phones the message was handed over for
      */
     private function push(Broadcast $broadcast, array $ids, string $app, PushGateway $gateway): int
     {
+        $pushed = DB::table('user_notifications')
+            ->where('broadcast_id', $broadcast->getKey())
+            ->whereIn('user_id', $ids)
+            ->whereNotNull('pushed_at')
+            ->pluck('user_id')->map(fn ($id): int => (int) $id)->flip()->all();
+        $ids = array_values(array_filter($ids, fn (int $id): bool => ! isset($pushed[$id])));
+
         $users = User::query()->whereIn('id', $ids)->get()->keyBy('id');
         $devices = DeviceToken::query()->whereIn('user_id', $ids)->where('app', $app)->whereNotNull('token')
             ->orderBy('id')->get()->groupBy('user_id');
@@ -265,6 +351,10 @@ final class Broadcasts
                     'deliveries' => $deliveries,
                 ]);
                 $phones += count($deliveries);
+                DB::table('user_notifications')
+                    ->where('broadcast_id', $broadcast->getKey())
+                    ->where('user_id', $userId)
+                    ->update(['pushed_at' => now()]);
             } catch (Throwable $e) {
                 $failed++;
                 $last = $e;

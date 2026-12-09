@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Admin;
 
+use App\Application\Audit\AuditLogger;
 use App\Application\Customers\CustomerDirectory;
 use App\Application\Reporting\CustomerProfile;
 use App\Domain\Accounts\Permission;
@@ -15,6 +16,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -32,9 +34,13 @@ final class CustomerController extends Controller
     public function __construct(
         private readonly CustomerDirectory $directory,
         private readonly CustomerProfile $profiles,
+        private readonly AuditLogger $audit,
     ) {}
 
-    /** By phone, name or email; newest customers first. */
+    /**
+     * By phone (exact), name or email; newest customers first. `meta.total`
+     * is null. Phone numbers and emails are masked in the rows (NF-169).
+     */
     public function index(Request $request): JsonResponse
     {
         $this->requirePermission($request, Permission::AdminOrderView);
@@ -50,21 +56,43 @@ final class CustomerController extends Controller
             throw ValidationException::withMessages(['q' => [__('Type at least 3 characters of a name, an email or a phone number.')]]);
         }
 
+        // Simple pages (next / previous, no total): a total would read every
+        // matching customer a second time on each search (review M3).
         $page = $this->directory->query($filters)
             ->with('user')
             ->orderByDesc('id')
-            ->paginate(min((int) ($filters['per_page'] ?? 25), 100));
+            ->simplePaginate(min((int) ($filters['per_page'] ?? 25), 100));
 
         $page->setCollection($page->getCollection()->map(fn (Customer $c): array => CustomerProfile::row($c)));
 
         return ApiResponse::paginated($page);
     }
 
+    /**
+     * One customer, with their full phone number and email. Viewing them is
+     * on the audit trail (NF-169): once per administrator and customer every
+     * ten minutes, not on every reload of the page.
+     */
     public function show(Request $request, string $customer): JsonResponse
     {
         $this->requirePermission($request, Permission::AdminOrderView);
 
-        return ApiResponse::data($this->profiles->show($this->find($customer)));
+        // Disputes and support cases only for those who may open them (review L1).
+        $user = $request->user();
+        $model = $this->find($customer);
+
+        $profile = $this->profiles->show(
+            $model,
+            disputes: (bool) $user?->hasPermissionTo(Permission::AdminDisputeManage->value),
+            cases: (bool) $user?->hasPermissionTo(Permission::AdminSupportManage->value),
+        );
+
+        $hasContact = $model->getAttribute('phone') !== null || $model->getAttribute('email') !== null;
+        if ($hasContact && Cache::add('audit:customer-contact:'.$user?->getAuthIdentifier().':'.$model->getKey(), true, now()->addMinutes(10))) {
+            $this->audit->record(action: 'customer.contact_viewed', subject: $model, actor: $user);
+        }
+
+        return ApiResponse::data($profile);
     }
 
     /** Their points, entry by entry, with who gave what and why. */

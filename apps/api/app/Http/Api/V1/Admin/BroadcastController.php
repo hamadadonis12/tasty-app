@@ -59,6 +59,10 @@ final class BroadcastController extends Controller
             'sent_by' => $senders[(int) $b->getAttribute('created_by')] ?? null,
             'created_at' => $b->getAttribute('created_at')?->toIso8601String(),
             'finished_at' => $b->getAttribute('finished_at')?->toIso8601String(),
+            // When a batch last moved it on, and whether it has stopped doing
+            // so: only a failed or stalled message may be resumed (NF-165).
+            'progress_at' => $b->getAttribute('progress_at')?->toIso8601String(),
+            'stalled' => $b->isStalled(),
         ]));
 
         return ApiResponse::paginated($page);
@@ -105,6 +109,27 @@ final class BroadcastController extends Controller
             'id' => $broadcast->getAttribute('public_id'),
             'status' => $broadcast->getAttribute('status'),
             'expected_recipients' => (int) $broadcast->getAttribute('expected_recipients'),
+        ], status: 202);
+    }
+
+    /**
+     * Carry on with a message that stopped (failed, or stalled: still
+     * "sending" but no progress for a while), from the last person it
+     * reached (review M1). A message still making progress is refused (409).
+     */
+    public function resume(Request $request, string $broadcast): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminBroadcastSend);
+
+        $model = Broadcast::query()->where('public_id', $broadcast)
+            ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+
+        $model = $this->broadcasts->resume($model, $request->user());
+
+        return ApiResponse::data([
+            'id' => $model->getAttribute('public_id'),
+            'status' => $model->getAttribute('status'),
+            'recipients' => (int) $model->getAttribute('recipients'),
         ], status: 202);
     }
 

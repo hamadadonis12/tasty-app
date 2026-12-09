@@ -324,6 +324,8 @@ class CustomerOrder {
     this.leaveAtDoor = false,
     this.proofPhotoUrl,
     this.leftAtDoor = false,
+    this.currency = 'CDF',
+    this.alsoActive = const [],
   });
 
   factory CustomerOrder.fromJson(Map<String, dynamic> json) {
@@ -351,6 +353,15 @@ class CustomerOrder {
       leaveAtDoor: json['leave_at_door'] as bool? ?? false,
       proofPhotoUrl: proof?['photo_url'] as String?,
       leftAtDoor: proof?['left_at_door'] as bool? ?? false,
+      // The order's own money (audit G-40): a tip is in it too.
+      currency: json['currency'] as String? ?? 'CDF',
+      // Other orders on their way at the same time (G-124), from the
+      // active-order answer only.
+      alsoActive: ((json['also_active'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => ActiveOrderRef.fromJson(e.cast<String, dynamic>()))
+          .where((r) => r.id.isNotEmpty)
+          .toList(growable: false),
       fulfilment: json['fulfilment'] as String? ?? 'delivery',
       adjustments: ((json['adjustments'] as List?) ?? const [])
           .whereType<Map>()
@@ -444,6 +455,13 @@ class CustomerOrder {
   /// The driver left the order at the door.
   final bool leftAtDoor;
 
+  /// CDF or USD, the order's own currency.
+  final String currency;
+
+  /// Other orders on their way at the same time: an order for later
+  /// released while another was being delivered (G-124).
+  final List<ActiveOrderRef> alsoActive;
+
   bool get isPickup => fulfilment == 'pickup';
 
   String? get addressLine => address?['address'] as String?;
@@ -458,6 +476,20 @@ class CustomerOrder {
       tipCanAddUntil != null &&
       now.isBefore(tipCanAddUntil!) &&
       (tipOptions?.offered ?? false);
+}
+
+/// Another order on its way, named by the active-order answer (G-124).
+@immutable
+class ActiveOrderRef {
+  const ActiveOrderRef({required this.id, required this.reference});
+
+  factory ActiveOrderRef.fromJson(Map<String, dynamic> json) => ActiveOrderRef(
+        id: json['id'] as String? ?? '',
+        reference: json['reference'] as String? ?? '',
+      );
+
+  final String id;
+  final String reference;
 }
 
 /// Something taken off an order after it was placed (audit G-131).

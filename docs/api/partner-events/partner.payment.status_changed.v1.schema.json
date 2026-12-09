@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.tastylife.cd/partner-events/partner.payment.status_changed.v1.schema.json",
+  "title": "payment.status_changed for partners, version 1",
+  "description": "A payment for an order was started (from is null) or moved to another status. Sent to partner webhook endpoints subscribed to payment.status_changed (docs/api/partner.md).",
+  "allOf": [
+    {
+      "$ref": "partner.envelope.v1.schema.json"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "partner.payment.status_changed.v1"
+        },
+        "type": {
+          "const": "payment.status_changed"
+        },
+        "version": {
+          "const": 1
+        },
+        "aggregate": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "payment"
+            }
+          }
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "payment_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "order_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "from": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "pending",
+                "processing",
+                "succeeded",
+                "failed",
+                "cancelled",
+                "refunded",
+                null
+              ]
+            },
+            "to": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "processing",
+                "succeeded",
+                "failed",
+                "cancelled",
+                "refunded"
+              ]
+            },
+            "provider": {
+              "type": "string",
+              "minLength": 1
+            },
+            "method": {
+              "type": "string",
+              "enum": [
+                "mpesa",
+                "orange_money",
+                "airtel_money"
+              ]
+            },
+            "amount_centimes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "currency": {
+              "type": "string",
+              "pattern": "^[A-Z]{3}$"
+            },
+            "purpose": {
+              "type": "string",
+              "enum": [
+                "order",
+                "tip"
+              ],
+              "description": "What the payment is for: the order (with any tip chosen at checkout), or a tip for the driver added after delivery (tracker #54). Absent in events written before tips existed: read as order."
+            }
+          },
+          "required": [
+            "payment_id",
+            "order_id",
+            "from",
+            "to",
+            "provider",
+            "method",
+            "amount_centimes",
+            "currency"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  ]
+}

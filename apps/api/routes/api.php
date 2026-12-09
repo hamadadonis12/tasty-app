@@ -179,8 +179,9 @@ Route::post('driver/password/reset', [DriverPasswordController::class, 'reset'])
  * Partner API (tracker G-126, docs/api/partner.md).
  *
  * Read-only, authenticated by a partner API key rather than a person's
- * token, limited per key, and scoped: each route names the scope the key's
- * app must hold, and every answer is limited to the app's restaurants.
+ * token, limited per verified key (refused keys per address, NF-161), and
+ * scoped: each route names the scope the key's app must hold, and every
+ * answer is limited to the app's restaurants.
  */
 Route::prefix('partner')->name('partner.')->middleware('throttle:partner')->group(function (): void {
     Route::get('orders', [PartnerOrderController::class, 'index'])->middleware('partner:orders:read')->name('orders.index');
@@ -633,6 +634,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->whereUuid('failure')->name('delivery-failures.evidence');
 
         Route::get('deliveries', [AdminDeliveryController::class, 'index'])->middleware('read-replica')->name('deliveries.index');
+        // The driver's hand-over photo (feature #41), audited per view.
+        Route::get('deliveries/{delivery}/proof-photo', [AdminDeliveryController::class, 'proofPhoto'])
+            ->whereUuid('delivery')->name('deliveries.proof-photo');
         Route::get('deliveries/{delivery}', [AdminDeliveryController::class, 'show'])
             ->whereUuid('delivery')->name('deliveries.show');
         Route::post('deliveries/{delivery}/cancel', [AdminDeliveryController::class, 'cancel'])
@@ -659,22 +663,22 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::get('partners', [AdminPartnerController::class, 'index'])->name('partners.index');
         Route::post('partners', [AdminPartnerController::class, 'store'])->middleware('idempotency')->name('partners.store');
         Route::patch('partners/{app}', [AdminPartnerController::class, 'update'])->whereUuid('app')->name('partners.update');
-        Route::post('partners/{app}/keys', [AdminPartnerController::class, 'issueKey'])->whereUuid('app')->name('partners.keys.store');
+        Route::post('partners/{app}/keys', [AdminPartnerController::class, 'issueKey'])->whereUuid('app')->middleware('idempotency')->name('partners.keys.store');
         Route::post('partners/{app}/keys/{key}/rotate', [AdminPartnerController::class, 'rotateKey'])
-            ->whereUuid('app')->whereUuid('key')->name('partners.keys.rotate');
+            ->whereUuid('app')->whereUuid('key')->middleware('idempotency')->name('partners.keys.rotate');
         Route::post('partners/{app}/keys/{key}/revoke', [AdminPartnerController::class, 'revokeKey'])
-            ->whereUuid('app')->whereUuid('key')->name('partners.keys.revoke');
-        Route::post('partners/{app}/webhooks', [AdminPartnerController::class, 'addEndpoint'])->whereUuid('app')->name('partners.webhooks.store');
+            ->whereUuid('app')->whereUuid('key')->middleware('idempotency')->name('partners.keys.revoke');
+        Route::post('partners/{app}/webhooks', [AdminPartnerController::class, 'addEndpoint'])->whereUuid('app')->middleware('idempotency')->name('partners.webhooks.store');
         Route::patch('partners/{app}/webhooks/{endpoint}', [AdminPartnerController::class, 'updateEndpoint'])
             ->whereUuid('app')->whereUuid('endpoint')->name('partners.webhooks.update');
         Route::post('partners/{app}/webhooks/{endpoint}/rotate-secret', [AdminPartnerController::class, 'rotateSecret'])
-            ->whereUuid('app')->whereUuid('endpoint')->name('partners.webhooks.rotate-secret');
+            ->whereUuid('app')->whereUuid('endpoint')->middleware('idempotency')->name('partners.webhooks.rotate-secret');
         Route::delete('partners/{app}/webhooks/{endpoint}', [AdminPartnerController::class, 'removeEndpoint'])
             ->whereUuid('app')->whereUuid('endpoint')->name('partners.webhooks.destroy');
         Route::get('partners/{app}/webhooks/{endpoint}/deliveries', [AdminPartnerController::class, 'deliveries'])
             ->whereUuid('app')->whereUuid('endpoint')->name('partners.webhooks.deliveries');
         Route::post('partner-webhook-deliveries/{delivery}/redeliver', [AdminPartnerController::class, 'redeliver'])
-            ->whereUuid('delivery')->name('partners.deliveries.redeliver');
+            ->whereUuid('delivery')->middleware('idempotency')->name('partners.deliveries.redeliver');
 
         Route::get('features', [AdminFeatureController::class, 'index'])->name('features.index');
         Route::put('features/{feature}', [AdminFeatureController::class, 'update'])

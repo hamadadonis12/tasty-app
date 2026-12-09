@@ -67,6 +67,10 @@ final class PartnerApps
                 $this->setRestaurants($app, (array) $data['restaurant_ids']);
             }
 
+            // A scope or a restaurant taken away stops what is already
+            // queued for it too, not only what comes next (review of PR #60).
+            self::setAsideNoLongerAllowed($app);
+
             $this->audit->record('partner.app.updated', $app, $by, before: $before, after: $this->describe($app));
 
             return $app;
@@ -107,13 +111,22 @@ final class PartnerApps
      */
     public function rotateKey(PartnerApiKey $old, User $by, int $graceHours = 0): array
     {
+        // A key that no longer works is replaced, never brought back for a
+        // grace period (review of PR #48).
+        if (! $old->isUsable()) {
+            $graceHours = 0;
+        }
+
         return DB::transaction(function () use ($old, $by, $graceHours): array {
             $app = PartnerApp::query()->findOrFail($old->partner_app_id);
-            $new = $this->issueKey($app, $old->name, $by, $old->expires_at);
+            // The new key keeps a planned expiry, not one already past.
+            $new = $this->issueKey($app, $old->name, $by, $old->expires_at?->isFuture() ? $old->expires_at : null);
 
+            // The grace period can shorten the old key's life, never lengthen it.
+            $graceEnds = now()->addHours($graceHours);
             $old->forceFill($graceHours > 0
-                ? ['expires_at' => now()->addHours($graceHours)]
-                : ['revoked_at' => now()])->save();
+                ? ['expires_at' => $old->expires_at !== null && $old->expires_at->lt($graceEnds) ? $old->expires_at : $graceEnds]
+                : ['revoked_at' => $old->revoked_at ?? now()])->save();
 
             $this->audit->record('partner.key.rotated', $app, $by, after: ['old' => $old->public_id, 'new' => $new['model']->public_id, 'grace_hours' => $graceHours]);
 
@@ -140,6 +153,7 @@ final class PartnerApps
      */
     public function addEndpoint(PartnerApp $app, string $url, array $eventTypes, User $by): array
     {
+        self::assertScopesAllow($app, $eventTypes);
         $this->urls->assertAcceptable($url);
         $secret = 'whsec_'.Str::random(40);
 
@@ -172,6 +186,7 @@ final class PartnerApps
         }
 
         if (isset($data['event_types'])) {
+            self::assertScopesAllow(PartnerApp::query()->findOrFail($endpoint->partner_app_id), $data['event_types']);
             $endpoint->event_types = array_values(array_unique($data['event_types']));
         }
 
@@ -207,9 +222,20 @@ final class PartnerApps
         $endpoint->delete();
     }
 
-    /** Send one logged event again, now. */
+    /**
+     * Send one logged event again, now - unless its app may no longer
+     * receive it (review of PR #60).
+     */
     public function redeliver(PartnerWebhookDelivery $delivery, User $by): PartnerWebhookDelivery
     {
+        $endpoint = PartnerWebhookEndpoint::query()->with('app')->find($delivery->partner_webhook_endpoint_id);
+        $app = $endpoint?->getRelationValue('app');
+        $refusal = $app instanceof PartnerApp ? self::refusal($app, $delivery->event_type, $delivery->restaurant_id) : null;
+
+        if ($refusal !== null) {
+            throw DomainException::of(ErrorCode::ValidationFailed, ['delivery' => [$refusal]]);
+        }
+
         $delivery->forceFill([
             'status' => PartnerWebhookDelivery::PENDING,
             'attempts' => 0,
@@ -219,6 +245,84 @@ final class PartnerApps
         $this->audit->record('partner.delivery.redelivered', null, $by, after: ['delivery' => $delivery->public_id]);
 
         return $delivery;
+    }
+
+    /**
+     * An endpoint may only ask for events its app's scopes cover: order,
+     * delivery and payment events need orders:read.
+     *
+     * @param  array<int, string>  $eventTypes
+     */
+    private static function assertScopesAllow(PartnerApp $app, array $eventTypes): void
+    {
+        foreach ($eventTypes as $type) {
+            if (! PartnerScopes::allowsEvent((array) $app->scopes, (string) $type)) {
+                throw DomainException::of(ErrorCode::ValidationFailed, [
+                    'event_types' => [__('This partner may not read orders, so it cannot receive order events. Give it the orders:read scope first.')],
+                ]);
+            }
+        }
+    }
+
+    /**
+     * Why an app may no longer receive an event - the scope it needs, or the
+     * restaurant it is about, was taken away - or null when it may. Checked
+     * when events are fanned out, again before every try (WebhookSender),
+     * and when an administrator sends one again.
+     */
+    public static function refusal(PartnerApp $app, string $eventType, ?int $restaurantId): ?string
+    {
+        if (! PartnerScopes::allowsEvent((array) $app->scopes, $eventType)) {
+            return self::noScope();
+        }
+
+        if (! $app->platform_wide && ($restaurantId === null || ! in_array($restaurantId, self::restaurantIdsOf($app), true))) {
+            return self::noRestaurant();
+        }
+
+        return null;
+    }
+
+    /**
+     * Sets aside, as dead and with why, the app's queued and retrying
+     * deliveries it may no longer receive (review of PR #60): so they are
+     * not sent, and not tried again for hours.
+     *
+     * @return int deliveries set aside
+     */
+    public static function setAsideNoLongerAllowed(PartnerApp $app): int
+    {
+        $queued = fn () => PartnerWebhookDelivery::query()
+            ->whereIn('status', [PartnerWebhookDelivery::PENDING, PartnerWebhookDelivery::FAILED])
+            ->whereIn('partner_webhook_endpoint_id', PartnerWebhookEndpoint::query()->where('partner_app_id', $app->id)->select('id'));
+        $dead = fn (string $why): array => [
+            'status' => PartnerWebhookDelivery::DEAD,
+            'next_attempt_at' => null,
+            'last_error' => $why,
+            'updated_at' => now(),
+        ];
+
+        $allowed = array_values(array_filter(PartnerScopes::EVENT_TYPES, fn (string $type): bool => PartnerScopes::allowsEvent((array) $app->scopes, $type)));
+        $count = $queued()->whereNotIn('event_type', $allowed)->update($dead(self::noScope()));
+
+        if (! $app->platform_wide) {
+            $restaurants = self::restaurantIdsOf($app);
+            $count += $queued()
+                ->when($restaurants !== [], fn ($q) => $q->where(fn ($q) => $q->whereNull('restaurant_id')->orWhereNotIn('restaurant_id', $restaurants)))
+                ->update($dead(self::noRestaurant()));
+        }
+
+        return $count;
+    }
+
+    private static function noScope(): string
+    {
+        return __('Not sent: this partner app no longer has the scope this event needs.');
+    }
+
+    private static function noRestaurant(): string
+    {
+        return __('Not sent: this partner app no longer has access to this restaurant.');
     }
 
     /** @return list<array{id: string, name: string}> */

@@ -12,7 +12,7 @@ import { statusTone, type CustomerRow } from "@/lib/support-types";
 
 export const dynamic = "force-dynamic";
 
-const STATUSES = ["active", "suspended"] as const;
+const STATUSES = ["active", "suspended", "deleted"] as const;
 
 /**
  * Find a customer (tracker G-129): by phone number as they say it, by name
@@ -119,6 +119,7 @@ export default async function CustomersPage({
             ))}
           </Table>
         )}
+        {result !== null && result.items.length > 0 && <p className="mt-2 text-xs text-black/65">{t("customers.maskedHint")}</p>}
         {result !== null && (
           <Pager path="/customers" params={kept} page={page} perPage={result.perPage} total={result.total} shown={result.items.length} />
         )}

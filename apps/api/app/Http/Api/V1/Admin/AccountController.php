@@ -49,11 +49,25 @@ final class AccountController extends Controller
 
         $term = mb_strtolower(trim($validated['search']));
 
+        $like = '%'.addcslashes($term, '%_\\').'%';
+
+        /*
+         * A driver's sign-in address is a placeholder; the one they gave is
+         * on the driver as contact details (review L6). Searched and shown
+         * too, so admins find drivers by the address they know (PR #53
+         * review, finding 7).
+         */
+        $contactEmail = DB::table('drivers')->select('contact_email')->whereColumn('drivers.user_id', 'users.id')->limit(1);
+
         $users = User::query()
+            ->select('users.*')
+            ->addSelect(['contact_email' => $contactEmail])
             ->where(fn ($q) => $q
-                ->where('email', 'like', '%'.addcslashes($term, '%_\\').'%')
-                ->orWhere('phone', 'like', '%'.addcslashes($term, '%_\\').'%')
-                ->orWhereRaw('lower(name) like ?', ['%'.addcslashes($term, '%_\\').'%']))
+                ->where('email', 'like', $like)
+                ->orWhere('phone', 'like', $like)
+                ->orWhereRaw('lower(name) like ?', [$like])
+                ->orWhereExists(fn ($d) => $d->from('drivers')->whereColumn('drivers.user_id', 'users.id')
+                    ->whereRaw('lower(contact_email) like ?', [$like])))
             ->orderBy('name')
             ->limit(25)
             ->get();
@@ -231,6 +245,12 @@ final class AccountController extends Controller
             throw DomainException::of(ErrorCode::Forbidden, message: __('You cannot do this to your own account.'));
         }
 
+        // Its owner deleted it: nothing more is done to it (NF-166). It is
+        // already suspended, signed out and anonymised.
+        if ($target->isDeleted()) {
+            throw DomainException::of(ErrorCode::AccountDeleted);
+        }
+
         return $target;
     }
 
@@ -240,13 +260,28 @@ final class AccountController extends Controller
         return [
             'id' => $user->public_id,
             'name' => $user->name,
-            'email' => $user->email,
+            // Null for an address nobody can receive mail at (a driver's or
+            // a customer's placeholder).
+            'email' => self::realEmail((string) $user->email),
+            /**
+             * For a driver, the email given when applying. Never verified.
+             *
+             * @var string|null
+             */
+            'contact_email' => $user->getAttribute('contact_email'),
             'phone' => $user->phone,
             'role' => $user->primaryRole()?->value,
             'suspended' => $user->isSuspended(),
             'suspended_reason' => $user->suspended_reason,
+            // Deleted by its owner: shown as such, and no action applies.
+            'deleted' => $user->isDeleted(),
             'two_factor_enabled' => $user->hasTwoFactor(),
             'live_sessions' => $user->tokens()->count(),
         ];
+    }
+
+    private static function realEmail(string $email): ?string
+    {
+        return $email === '' || str_ends_with($email, '.invalid') || str_ends_with($email, '@customers.tastylife.local') ? null : $email;
     }
 }

@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.tastylife.cd/partner-events/partner.delivery.assigned.v1.schema.json",
+  "title": "delivery.assigned for partners, version 1",
+  "description": "A driver accepted the delivery. Which driver is not sent to partners. Sent to partner webhook endpoints subscribed to delivery.assigned (docs/api/partner.md).",
+  "allOf": [
+    {
+      "$ref": "partner.envelope.v1.schema.json"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "partner.delivery.assigned.v1"
+        },
+        "type": {
+          "const": "delivery.assigned"
+        },
+        "version": {
+          "const": 1
+        },
+        "aggregate": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "delivery"
+            }
+          }
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "delivery_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "order_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "delivery_id",
+            "order_id"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  ]
+}

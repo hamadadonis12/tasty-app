@@ -61,7 +61,7 @@ function profile(overrides: Record<string, unknown> = {}) {
     first_name: "Didier",
     last_name: "Mbuyi",
     phone_verified: true,
-    account: { id: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", suspended: false, suspended_reason: null, suspended_at: null, last_login_at: null },
+    account: { id: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", deleted: false, deleted_at: null, suspended: false, suspended_reason: null, suspended_at: null, last_login_at: null },
     saved_addresses: 2,
     notifications: { order_updates: true, offers: false },
     orders: { total: 3, delivered: 2, cancelled: 1, last_placed_at: "2026-12-01T09:00:00+00:00", spent: [{ currency: "CDF", orders: 2, total_centimes: 2200000 }] },
@@ -76,7 +76,10 @@ function customerApi(permissions: string[]) {
   return (call: ApiCall) => {
     if (call.path.startsWith("/auth/me")) return me(permissions);
     if (call.path.startsWith(`/admin/customers/${CUSTOMER}/loyalty`)) {
-      return page([{ id: "l-1", reason: "goodwill", points: 500, note: "Late order", order_id: null, order_reference: null, by: "Grace", occurred_at: null }]);
+      return page([
+        { id: "l-1", reason: "goodwill", points: 500, note: "Late order", note_code: null, order_id: null, order_reference: null, by: "Grace", occurred_at: null },
+        { id: "l-2", reason: "reversed", points: 40, note: null, note_code: "item_taken_off", order_id: "o-1", order_reference: "TL-77", by: null, occurred_at: null },
+      ]);
     }
     if (call.path.startsWith(`/admin/customers/${CUSTOMER}`)) return { body: { data: profile() } };
     if (call.path.startsWith("/admin/orders")) {
@@ -93,11 +96,18 @@ describe("a customer's page (G-129)", () => {
 
     assert.ok(apiCalls.some((c) => c.path.startsWith(`/admin/orders?customer_id=${CUSTOMER}`)));
     assert.match(view.text(), /Didier Mbuyi/);
+    // In full on their own page, saying that it is recorded (NF-169).
+    assert.match(view.text(), /\+243891234567/);
+    assert.match(view.text(), /recorded in the audit trail/);
     assert.match(view.text(), /Points they can spend/);
     assert.match(view.text(), /310/);
     assert.ok(view.get('a[href="/orders/o-1"]'));
     assert.match(view.text(), /Goodwill gift from support/);
     assert.match(view.text(), /by Grace/);
+    // A note the system wrote is worded, never shown as its code (PR #60 review).
+    assert.match(view.text(), /Returned: an item was taken off the order/);
+    assert.doesNotMatch(view.text(), /item_taken_off/);
+    assert.doesNotMatch(view.text(), /Returned from a cancelled order/);
     assert.ok(view.get('a[href="/disputes/d-1"]'));
     assert.ok(view.get('a[href="/support/c-1"]'));
     // Both actions are there for someone allowed to use them.
@@ -113,6 +123,46 @@ describe("a customer's page (G-129)", () => {
     assert.match(view.text(), /You do not have the right to suspend or reinstate accounts/);
   });
 
+  it("shows a deleted account as deleted, with no account actions and no points to give (NF-166)", async () => {
+    apiAnswers((call) =>
+      call.path.startsWith(`/admin/customers/${CUSTOMER}`) && !call.path.includes("/loyalty")
+        ? {
+            body: {
+              data: profile({
+                name: "Deleted customer",
+                phone: null,
+                email: null,
+                status: "deleted",
+                account: {
+                  id: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", deleted: true, deleted_at: "2026-12-01T09:00:00+00:00", suspended: true,
+                  suspended_reason: "Account deleted by the customer", suspended_at: "2026-12-01T09:00:00+00:00", last_login_at: null,
+                },
+              }),
+            },
+          }
+        : customerApi(["admin.order.view", "admin.customer.credit", "admin.owner.manage"])(call),
+    );
+    view = await render(await CustomerPage({ params: Promise.resolve({ customer: CUSTOMER }), searchParams: Promise.resolve({}) }));
+
+    assert.match(view.text(), /Deleted/);
+    assert.match(view.text(), /deleted their account on/);
+    assert.doesNotMatch(view.text(), /Suspended since/);
+    assert.doesNotMatch(view.text(), /Give goodwill points/);
+    assert.equal(view.container.querySelector('input[name="user"]'), null);
+  });
+
+  it("leaves out disputes and support requests the API did not send (review L1)", async () => {
+    apiAnswers((call) =>
+      call.path.startsWith(`/admin/customers/${CUSTOMER}`) && !call.path.includes("/loyalty")
+        ? { body: { data: profile({ disputes: null, support_cases: null }) } }
+        : customerApi(["admin.order.view"])(call),
+    );
+    view = await render(await CustomerPage({ params: Promise.resolve({ customer: CUSTOMER }), searchParams: Promise.resolve({}) }));
+
+    assert.doesNotMatch(view.text(), /Disputes and support requests/);
+    assert.match(view.text(), /Didier Mbuyi/);
+  });
+
   it("says why when the customer cannot be loaded", async () => {
     apiAnswers((call) => (call.path.startsWith("/auth/me") ? me([]) : apiError(404, "NOT_FOUND", "Nothing with that id.")));
     view = await render(await CustomerPage({ params: Promise.resolve({ customer: CUSTOMER }), searchParams: Promise.resolve({}) }));
@@ -124,15 +174,33 @@ describe("a customer's page (G-129)", () => {
     apiAnswers((call) =>
       call.path.startsWith("/auth/me")
         ? me(["admin.order.view", "admin.data.export"])
-        : page([{ id: CUSTOMER, name: "Didier Mbuyi", phone: "+243891234567", email: null, status: "suspended", joined_at: null }]),
+        : page([{ id: CUSTOMER, name: "Didier Mbuyi", phone: "••••••••4567", email: "d•••@example.cd", status: "suspended", joined_at: null }]),
     );
     view = await render(await CustomersPage({ searchParams: Promise.resolve({ q: "089 123 4567" }) }));
 
     assert.equal(apiCalls[0].path, "/admin/customers?per_page=25&page=1&q=089+123+4567");
     assert.ok(view.get(`a[href="/customers/${CUSTOMER}"]`));
     assert.match(view.text(), /Suspended/);
+    // The API shortens contact details in lists (NF-169); the page says where the full ones are.
+    assert.match(view.text(), /••••••••4567/);
+    assert.match(view.text(), /Open a customer to see them in full/);
     const download = view.get('form[action="/exports/customers"]');
     assert.ok(download.querySelector('input[name="q"][value="089 123 4567"]'));
+    // Contact details in the file are offered only to those allowed.
+    assert.equal(download.querySelector('input[name="contacts"]'), null);
+  });
+
+  it("offers phone numbers and emails in the download to an administrator allowed them (NF-169)", async () => {
+    apiAnswers((call) =>
+      call.path.startsWith("/auth/me")
+        ? me(["admin.order.view", "admin.data.export", "admin.customer.contact.export"])
+        : page([{ id: CUSTOMER, name: "Didier Mbuyi", phone: "••••••••4567", email: null, status: "active", joined_at: null }]),
+    );
+    view = await render(await CustomersPage({ searchParams: Promise.resolve({ q: "mbuyi" }) }));
+
+    const box = view.get('form[action="/exports/customers"] input[name="contacts"]') as HTMLInputElement;
+    assert.equal(box.type, "checkbox");
+    assert.equal(box.checked, false);
   });
 });
 
@@ -205,20 +273,56 @@ describe("messages to many people (G-127, #51)", () => {
     assert.ok(key(apiCalls[1]));
   });
 
+  it("carries on a message that stopped, with a retry key (review M1)", async () => {
+    apiAnswers(() => ({ status: 202, body: { data: { id: CUSTOMER, status: "sending", recipients: 10 } } }));
+
+    const result = await support.resumeBroadcast(null, form({ broadcast: CUSTOMER, form_id: "f-9" }));
+
+    assert.equal(result.ok, true);
+    assert.equal(apiCalls[0].path, `/admin/broadcasts/${CUSTOMER}/resume`);
+    assert.ok(key(apiCalls[0]));
+    assert.ok(revalidated.includes("/messages"));
+  });
+
   it("lists what was sent and how far it went", async () => {
     apiAnswers((call) =>
       call.path.startsWith("/customer/cities")
         ? { body: { data: [{ id: "c-1", name: "Kinshasa" }] } }
         : page([{
             id: "b-1", audience: "customers", kind: "offers", city: null, title_en: "Free delivery", body_en: "Today only.", title_fr: "Livraison offerte",
-            body_fr: "Aujourd’hui seulement.", status: "sent", expected_recipients: 120, recipients: 118, phones: 90, sent_by: "Grace", created_at: null, finished_at: null,
+            body_fr: "Aujourd’hui seulement.", status: "failed", expected_recipients: 120, recipients: 118, phones: 90, sent_by: "Grace", created_at: null, finished_at: null,
+            progress_at: null, stalled: false,
           }]),
     );
     view = await render(await MessagesPage({ searchParams: Promise.resolve({}) }));
 
     assert.match(view.text(), /Free delivery/);
     assert.match(view.text(), /118 of 120 people · 90 phones/);
+    // A message that stopped can be carried on.
+    assert.ok(view.byText("Carry on sending", "button"));
     assert.ok(view.get('select[name="city_id"] option[value="c-1"]'));
+  });
+
+  it("offers to carry on a message going out only when the API says it stalled (NF-165)", async () => {
+    const row = (id: string, stalled: boolean) => ({
+      id, audience: "customers", kind: "offers", city: null, title_en: `Message ${id}`, body_en: "Today only.", title_fr: `Message ${id}`,
+      body_fr: "Aujourd’hui seulement.", status: "sending", expected_recipients: 50000, recipients: 20000, phones: 15000, sent_by: "Grace",
+      // Started hours ago: a large message still making progress is not stalled.
+      created_at: "2026-12-09T06:00:00+00:00", finished_at: null, progress_at: "2026-12-09T09:58:00+00:00", stalled,
+    });
+    apiAnswers((call) => (call.path.startsWith("/customer/cities") ? { body: { data: [] } } : page([row("b-live", false)])));
+    view = await render(await MessagesPage({ searchParams: Promise.resolve({}) }));
+    assert.doesNotMatch(view.text(), /Carry on sending/);
+    assert.doesNotMatch(view.text(), /No progress for a while/);
+    await view.unmount();
+
+    resetNext();
+    cookieJar.set("tastylife_admin_session", { value: "tok-1" });
+    cookieJar.set("tastylife_lang", { value: "en" });
+    apiAnswers((call) => (call.path.startsWith("/customer/cities") ? { body: { data: [] } } : page([row("b-stuck", true)])));
+    view = await render(await MessagesPage({ searchParams: Promise.resolve({}) }));
+    assert.ok(view.byText("Carry on sending", "button"));
+    assert.match(view.text(), /No progress for a while/);
   });
 });
 
@@ -267,6 +371,12 @@ describe("downloading a list (G-129)", () => {
 
     assert.equal(response.status, 200);
     assert.equal(apiCalls[0].path, "/admin/exports/orders?status=delivered&from=2026-12-01&to=2026-12-08&separator=semicolon");
+
+    // Contact details only for the lists that have them (NF-169).
+    await exportRoute.GET(new NextRequest("http://localhost/exports/orders?from=2026-12-01&to=2026-12-08&contacts=1"), { params: Promise.resolve({ kind: "orders" }) });
+    await exportRoute.GET(new NextRequest("http://localhost/exports/drivers?contacts=1"), { params: Promise.resolve({ kind: "drivers" }) });
+    assert.equal(apiCalls[1].path, "/admin/exports/orders?from=2026-12-01&to=2026-12-08&contacts=1");
+    assert.equal(apiCalls[2].path, "/admin/exports/drivers");
     assert.equal(apiCalls[0].headers.authorization ?? apiCalls[0].headers.Authorization, "Bearer tok-1");
     assert.equal(response.headers.get("Cache-Control"), "no-store, private");
   });

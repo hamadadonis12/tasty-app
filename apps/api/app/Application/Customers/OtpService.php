@@ -12,13 +12,14 @@ use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Jobs\SendOtpSms;
 use App\Models\OtpCode;
-use App\Support\Security\KnownAddresses;
-use App\Support\Security\ProgressiveDelay;
+use App\Support\Security\KnownSignIns;
+use App\Support\Security\Recognition;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 
 /**
  * Issuing and checking one-time codes.
@@ -50,6 +51,7 @@ final class OtpService
         ?int $pendingRegistrationId = null,
         ?string $ip = null,
         bool $send = true,
+        ?string $device = null,
     ): array {
         // Codes cost money to send. Only countries TastyLife operates in are
         // served, so a script cannot run up an SMS bill to premium foreign
@@ -78,60 +80,86 @@ final class OtpService
         }
 
         /*
-         * The number's ceiling across every address, the bill's guard when
-         * addresses change. It used to stop at 30 a day, and anyone could use
-         * those up so the owner got no code until tomorrow (review L3). Past
-         * the allowance it now slows down - two minutes, then four, up to
-         * fifteen between codes - instead of stopping. An address that has
-         * signed in with this number before is not held back by it.
+         * The number's ceiling, the bill's guard when addresses change: a few
+         * codes per number and kind of code to phones and addresses that have
+         * never signed in with it - 8 every 6 hours by default. Hard, so
+         * guessing stays bounded (PR #53 review, finding 3). The phone and
+         * the exact address that signed in with the number before are not
+         * counted, so a stranger using it up never keeps the owner from
+         * getting a code there (review L3, PR #60 review, finding 3).
+         *
+         * The trade-off (PR #60 review): it used to be 30 a day. Thirty
+         * requests from three addresses then kept every new phone from
+         * getting a code for that number for up to a day. Now the strangers'
+         * allowance is smaller and renews every few hours: about the same
+         * bill at most (32 a day), but a stranger who stops can hold a new
+         * phone back for 6 hours at most, and only one that has never signed
+         * in with the number - the customer's own phone, which the app names
+         * by its install id, always gets its code. Holding a new phone back
+         * for longer would need someone to keep sending requests, paid for
+         * by TastyLife up to that bound.
+         *
+         * Claimed before the code is made, atomically, and handed back if no
+         * code goes out (cooldown, lock). The wait given to a stranger is
+         * coarse - whole hours - so it cannot be used to time requests to the
+         * moment a slot opens (finding 2).
          */
-        $ceiling = $this->ceilingFor($phone, $purpose);
+        $known = KnownSignIns::recognise('otp:'.$phone->e164, $ip, $device ?? KnownSignIns::deviceOf(request()));
+        $ceiling = in_array($known, [Recognition::Device, Recognition::Address], true) ? null : $this->ceilingKey($phone, $purpose);
 
-        if (! KnownAddresses::knows('otp:'.$phone->e164, $ip) && ($wait = $ceiling->retryAfter()) > 0) {
+        if ($ceiling !== null && RateLimiter::hit($ceiling, 3600 * (int) config('otp.unknown_window_hours')) > (int) config('otp.unknown_per_phone')) {
+            RateLimiter::decrement($ceiling);
+
             throw DomainException::of(ErrorCode::RateLimited, [
-                'retry_after_seconds' => $wait,
+                'retry_after_seconds' => 3600 * max(1, (int) ceil(RateLimiter::availableIn($ceiling) / 3600)),
             ], __('Please wait a moment before asking for another code.'));
         }
 
-        [$record, $code] = DB::transaction(function () use ($phone, $purpose, $pendingRegistrationId, $ip): array {
-            $existing = $this->liveCodeFor($phone, $purpose);
+        try {
+            [$record, $code] = DB::transaction(function () use ($phone, $purpose, $pendingRegistrationId, $ip): array {
+                $existing = $this->liveCodeFor($phone, $purpose);
 
-            /*
-             * Resend cooldown.
-             *
-             * Without it, "resend" is a free SMS button: expensive, and an
-             * easy way to make someone's phone unusable.
-             */
-            if ($existing !== null) {
-                $cooldown = (int) config('otp.resend_cooldown_seconds');
-                $elapsed = $existing->created_at->diffInSeconds(now());
+                /*
+                 * Resend cooldown.
+                 *
+                 * Without it, "resend" is a free SMS button: expensive, and an
+                 * easy way to make someone's phone unusable.
+                 */
+                if ($existing !== null) {
+                    $cooldown = (int) config('otp.resend_cooldown_seconds');
+                    $elapsed = $existing->created_at->diffInSeconds(now());
 
-                if ($elapsed < $cooldown) {
-                    throw DomainException::of(ErrorCode::RateLimited, [
-                        'retry_after_seconds' => (int) ceil($cooldown - $elapsed),
-                    ], __('Please wait a moment before asking for another code.'));
+                    if ($elapsed < $cooldown) {
+                        throw DomainException::of(ErrorCode::RateLimited, [
+                            'retry_after_seconds' => (int) ceil($cooldown - $elapsed),
+                        ], __('Please wait a moment before asking for another code.'));
+                    }
+
+                    // A new code replaces the old one rather than joining it, so
+                    // only ever one is guessable at a time.
+                    $existing->forceFill(['consumed_at' => now()])->save();
                 }
 
-                // A new code replaces the old one rather than joining it, so
-                // only ever one is guessable at a time.
-                $existing->forceFill(['consumed_at' => now()])->save();
+                $code = $this->generateCode();
+
+                $record = OtpCode::create([
+                    'phone' => $phone->e164,
+                    'purpose' => $purpose,
+                    'code_hash' => Hash::make($code),
+                    'expires_at' => now()->addSeconds((int) config('otp.ttl_seconds')),
+                    'pending_registration_id' => $pendingRegistrationId,
+                    'ip_address' => $ip,
+                ]);
+
+                return [$record, $code];
+            });
+        } catch (\Throwable $e) {
+            if ($ceiling !== null) {
+                RateLimiter::decrement($ceiling);
             }
 
-            $code = $this->generateCode();
-
-            $record = OtpCode::create([
-                'phone' => $phone->e164,
-                'purpose' => $purpose,
-                'code_hash' => Hash::make($code),
-                'expires_at' => now()->addSeconds((int) config('otp.ttl_seconds')),
-                'pending_registration_id' => $pendingRegistrationId,
-                'ip_address' => $ip,
-            ]);
-
-            return [$record, $code];
-        });
-
-        $ceiling->record();
+            throw $e;
+        }
 
         /*
          * A stand-in code nobody receives (review L7). Driver password reset
@@ -218,7 +246,7 @@ final class OtpService
      * @return OtpCode the consumed record, so a caller can read its
      *                 pending_registration_id
      */
-    public function verify(PhoneNumber $phone, OtpPurpose $purpose, string $submitted, ?string $ip = null): OtpCode
+    public function verify(PhoneNumber $phone, OtpPurpose $purpose, string $submitted, ?string $ip = null, ?string $device = null): OtpCode
     {
         $ip = $this->requester($ip);
 
@@ -282,7 +310,8 @@ final class OtpService
         });
 
         if ($outcome['ok'] === true) {
-            KnownAddresses::remember('otp:'.$phone->e164, $ip);
+            // The phone too: the apps send its install id with the code.
+            KnownSignIns::remember('otp:'.$phone->e164, $ip, $device ?? KnownSignIns::deviceOf(request()));
 
             return $outcome['record'];
         }
@@ -346,15 +375,9 @@ final class OtpService
         return 'otp-lock:'.hash('sha256', $phone->e164.'|'.$purpose->value.'|'.$ip);
     }
 
-    private function ceilingFor(PhoneNumber $phone, OtpPurpose $purpose): ProgressiveDelay
+    private function ceilingKey(PhoneNumber $phone, OtpPurpose $purpose): string
     {
-        return new ProgressiveDelay(
-            'otp-sent:'.$phone->e164.'|'.$purpose->value,
-            free: (int) config('otp.daily_per_phone_all_addresses'),
-            windowSeconds: 86400,
-            baseSeconds: (int) config('otp.over_allowance_base_seconds'),
-            maxSeconds: (int) config('otp.over_allowance_max_seconds'),
-        );
+        return 'otp-sent-unknown:'.hash('sha256', $phone->e164.'|'.$purpose->value);
     }
 
     private function liveCodeFor(PhoneNumber $phone, OtpPurpose $purpose): ?OtpCode

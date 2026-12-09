@@ -5,7 +5,7 @@ import { useActionState } from "react";
 import { ConfirmSubmit } from "@/components/confirm-submit";
 import { useT } from "@/components/i18n-provider";
 import { giveGoodwill, type SupportResult } from "@/lib/support-actions";
-import { fillFormId } from "@/lib/form-id";
+import { FormIdInput } from "@/components/form-id-input";
 
 
 type Round = { result: SupportResult | null; round: number };
@@ -30,7 +30,7 @@ export function GoodwillForm({ customerId, maxPerGrant, left }: { customerId: st
   return (
     <form key={round} action={submit} className="flex flex-wrap items-end gap-2 text-sm">
       <input type="hidden" name="customer" value={customerId} />
-      <input type="hidden" name="form_id" defaultValue="" ref={fillFormId} />
+      <FormIdInput />
       <label className="block">
         <span className="text-black/60">{t("customers.points")}</span>
         <input

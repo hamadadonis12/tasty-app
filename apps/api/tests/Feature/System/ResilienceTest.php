@@ -361,7 +361,12 @@ final class ResilienceTest extends TestCase
             'payload' => ['id' => $id], 'headers' => [], 'status' => 'pending', 'attempts' => 0, 'available_at' => now(), 'created_at' => now(),
         ]);
 
-        $this->assertSame(['published' => 0, 'failed' => 0, 'dead' => 0], (new OutboxRelay($publisher))->relayOnce());
+        OutboxRelay::claimLeadership();
+        try {
+            $this->assertSame(['published' => 0, 'failed' => 0, 'dead' => 0], (new OutboxRelay($publisher))->relayOnce());
+        } finally {
+            OutboxRelay::releaseLeadership();
+        }
         $this->assertSame(0, $row->fresh()->getAttribute('attempts'));
     }
 }

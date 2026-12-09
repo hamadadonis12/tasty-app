@@ -46,6 +46,11 @@ components and server actions, so the token never reaches client JavaScript
 and an XSS cannot lift it. The selected branch lives in a second,
 non-sensitive cookie.
 
+Each sign-in also sends this browser's own random id, kept for a year in an
+httpOnly cookie that only `/login` receives (`tastylife_owner_browser`). Once someone
+has signed in from this browser, the API holds it to none of the per-account
+limits that strangers' failed tries can use up (tracker NF-150).
+
 An owner may hold several branches. `pickBranch` decides which one a request
 acts on, and it refuses a saved branch that is no longer accessible rather
 than falling through to a branch the owner does not hold.

@@ -39,7 +39,8 @@ final class OutboxRelay
     public function __construct(private readonly EventPublisher $publisher) {}
 
     /**
-     * Publishes one round of waiting events.
+     * Publishes one round of waiting events. Only the session holding the
+     * relay lock (claimLeadership) gets any rows.
      *
      * @return array{published: int, failed: int, dead: int}
      */
@@ -57,6 +58,15 @@ final class OutboxRelay
             ->select('o.*')
             ->where('o.status', OutboxMessage::PENDING)
             ->where('o.available_at', '<=', now())
+            /*
+             * Only while this database session holds the relay lock, checked
+             * in the same statement that picks the rows (PR #50 review 5).
+             * A connection that dropped and was silently reopened between
+             * the round's leadership check and this select is a new session
+             * without the lock: it reads nothing, so it cannot publish a
+             * batch the new leader is publishing too.
+             */
+            ->whereRaw(self::HOLDS_LOCK_SQL, self::lockParts())
             ->whereNotExists(fn ($q) => $q->selectRaw('1')
                 ->from('outbox_messages as p')
                 ->where('p.status', OutboxMessage::PENDING)
@@ -117,15 +127,21 @@ final class OutboxRelay
     /**
      * Deletes published rows older than the retention period, a slice at a
      * time so it never holds a long lock.
+     *
+     * While partner webhooks are on, a row is kept until their reader has
+     * taken it too (OutboxTap, webhooks_at): published to Kafka is not read
+     * by everyone (NF-158). Old rows it has not taken are not sent to
+     * partners, only marked (WebhookFanout), so none is kept for ever.
      */
     public function prune(int $limit = 5_000): int
     {
         $before = now()->subHours((int) config('events.outbox.keep_published_hours', 72));
+        $webhooks = (bool) config('partners.webhooks.enabled') ? ' and webhooks_at is not null' : '';
 
         return DB::delete(
-            'delete from outbox_messages where id in (
-                select id from outbox_messages where status = ? and published_at < ? order by published_at limit ?
-            )',
+            "delete from outbox_messages where id in (
+                select id from outbox_messages where status = ? and published_at < ?{$webhooks} order by published_at limit ?
+            )",
             [OutboxMessage::PUBLISHED, $before, $limit],
         );
     }
@@ -183,13 +199,19 @@ final class OutboxRelay
      */
     public static function keepLeadership(): bool
     {
-        $held = (bool) DB::selectOne(
-            "select exists (select 1 from pg_locks where locktype = 'advisory' and granted and pid = pg_backend_pid()
-                and classid = ?::oid and objid = ?::oid and objsubid = 1) as held",
-            [(string) (self::LOCK_KEY >> 32), (string) (self::LOCK_KEY & 0xFFFFFFFF)],
-        )?->held;
+        $held = (bool) DB::selectOne('select '.self::HOLDS_LOCK_SQL.' as held', self::lockParts())?->held;
 
         return $held || self::claimLeadership();
+    }
+
+    /** True when this session holds the relay's advisory lock. */
+    private const HOLDS_LOCK_SQL = "exists (select 1 from pg_locks where locktype = 'advisory' and granted and pid = pg_backend_pid()
+        and classid = ?::oid and objid = ?::oid and objsubid = 1)";
+
+    /** @return array{0: string, 1: string} the lock key as pg_locks shows a bigint key: high and low halves */
+    private static function lockParts(): array
+    {
+        return [(string) (self::LOCK_KEY >> 32), (string) (self::LOCK_KEY & 0xFFFFFFFF)];
     }
 
     public static function releaseLeadership(): void

@@ -19,6 +19,11 @@ final class DriverAdjustmentLedger implements DriverAdjustments
         return SettlementAdjustment::where('party_type', 'driver')
             ->where('driver_id', $driverId)
             ->where('created_at', '>=', $since)
+            // A debt carried from a negative statement to the next is the same
+            // money as the penalty that caused it, already shown when it was
+            // made: listing it again counted the deduction twice in the
+            // driver's month. The statements show the carry.
+            ->where('reason_code', '<>', SettlementGenerator::CARRIED_FORWARD)
             ->orderByDesc('created_at')
             ->get()
             ->map(fn (SettlementAdjustment $a): array => [

@@ -63,13 +63,19 @@ Every event shares the envelope in `envelope.v1.schema.json`:
 
 ## Partner webhooks
 
-The same domain events, in the same envelope, are also sent to partner
-systems that asked for them (tracker G-126): a second reader of the outbox
+The order, delivery and payment events are also sent to partner systems
+that asked for them (tracker G-126): a second reader of the outbox
 (`OutboxTap`, column `outbox_messages.webhooks_at`) writes one delivery per
 subscribed endpoint, limited to the partner's restaurants, and
 `php artisan partners:webhooks` sends them signed. With
-`PARTNER_WEBHOOKS_ENABLED` the outbox is written even without Kafka. The
-partners' documentation is [docs/api/partner.md](../api/partner.md).
+`PARTNER_WEBHOOKS_ENABLED` the outbox is written even without Kafka.
+
+Partners do not get these messages as they are: they get a partner view
+(`PartnerScopes::partnerView`), without the request id and without anything
+that identifies a person, under its own schema names (`partner.<type>.v1`)
+described in [docs/api/partner-events](../api/partner-events). A field added
+here is not sent to partners until it is added there too. The partners'
+documentation is [docs/api/partner.md](../api/partner.md).
 
 ## Push notifications
 

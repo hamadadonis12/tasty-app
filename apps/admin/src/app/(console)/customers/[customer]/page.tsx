@@ -55,6 +55,8 @@ export default async function CustomerPage({
   const permissions = (await currentUser())?.permissions ?? null;
   const may = (permission: string) => permissions === null || permissions.includes(permission);
   const goodwillLeft = Math.max(0, customer.loyalty.goodwill_max_per_30_days - customer.loyalty.goodwill_last_30_days);
+  // Deleted by the customer (NF-166): no account action and no points; the API refuses them too.
+  const deleted = customer.status === "deleted" || customer.account === null || customer.account.deleted;
   const keep = { page: query.page, points_page: query.points_page };
 
   return (
@@ -76,6 +78,7 @@ export default async function CustomerPage({
       </StatRow>
 
       <Card title={t("customers.details")}>
+        {(customer.phone !== null || customer.email !== null) && <p className="mb-2 text-xs text-black/65">{t("customers.contactAudited")}</p>}
         <dl className="grid gap-2 text-sm sm:grid-cols-2">
           <div>
             <dt className="text-black/60">{t("customers.phone")}</dt>
@@ -114,8 +117,12 @@ export default async function CustomerPage({
       </Card>
 
       <Card title={t("customers.account")}>
-        {customer.account === null ? (
-          <p className="text-sm text-black/65">{t("customers.accountDeleted")}</p>
+        {deleted || customer.account === null ? (
+          <p className="text-sm text-black/65">
+            {customer.account?.deleted_at
+              ? t("customers.accountDeletedOn", { date: shortDateTime(customer.account.deleted_at, locale) })
+              : t("customers.accountDeleted")}
+          </p>
         ) : (
           <>
             {customer.account.suspended && (
@@ -169,7 +176,7 @@ export default async function CustomerPage({
       </Card>
 
       <Card title={t("customers.points")}>
-        {may("admin.customer.credit") && customer.account !== null && (
+        {may("admin.customer.credit") && !deleted && (
           <div className="mb-4 rounded-xl bg-black/[0.03] p-3">
             <p className="mb-2 text-sm font-medium">{t("customers.goodwillTitle")}</p>
             <GoodwillForm customerId={customer.id} maxPerGrant={customer.loyalty.goodwill_max_per_grant} left={goodwillLeft} />
@@ -192,7 +199,8 @@ export default async function CustomerPage({
               <tr key={entry.id} className="align-top">
                 <td className="py-2 pr-3 text-black/60">{shortDateTime(entry.occurred_at, locale)}</td>
                 <td className="py-2 pr-3">
-                  {t(`customers.reason.${entry.reason}` as MessageKey)}
+                  {/* A partial give-back is a "reversed" entry, but the order was not cancelled. */}
+                  {entry.note_code === "item_taken_off" ? t("customers.noteCode.item_taken_off") : t(`customers.reason.${entry.reason}` as MessageKey)}
                   {entry.order_reference && entry.order_id && (
                     <Link href={`/orders/${entry.order_id}`} className="ml-1 underline">
                       {entry.order_reference}
@@ -213,35 +221,37 @@ export default async function CustomerPage({
         <Pager path={`/customers/${id}`} params={{ page: keep.page }} param="points_page" page={pointsPage} perPage={ledger.perPage} total={ledger.total} shown={ledger.items.length} />
       </Card>
 
-      <Card title={t("customers.problems")}>
-        {customer.disputes.length === 0 && customer.support_cases.length === 0 ? (
-          <Empty title={t("customers.noProblems")} />
-        ) : (
-          <ul className="divide-y divide-black/5 text-sm">
-            {customer.disputes.map((d) => (
-              <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <Link href={`/disputes/${d.id}`} className="underline">
-                  {t("customers.dispute", { order: d.order_reference ?? "—" })}
-                </Link>
-                <span className="text-black/60">
-                  {d.reason_code} · {d.status} · {shortDateTime(d.opened_at, locale)}
-                </span>
-              </li>
-            ))}
-            {customer.support_cases.map((c) => (
-              <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <Link href={`/support/${c.id}`} className="underline">
-                  {t("customers.case", { reference: c.reference })}
-                  {c.order_reference ? ` · ${c.order_reference}` : ""}
-                </Link>
-                <span className="text-black/60">
-                  {c.topic_code} · {c.priority} · {c.status} · {shortDateTime(c.opened_at, locale)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
+      {(customer.disputes !== null || customer.support_cases !== null) && (
+        <Card title={t("customers.problems")}>
+          {(customer.disputes ?? []).length === 0 && (customer.support_cases ?? []).length === 0 ? (
+            <Empty title={t("customers.noProblems")} />
+          ) : (
+            <ul className="divide-y divide-black/5 text-sm">
+              {(customer.disputes ?? []).map((d) => (
+                <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <Link href={`/disputes/${d.id}`} className="underline">
+                    {t("customers.dispute", { order: d.order_reference ?? "—" })}
+                  </Link>
+                  <span className="text-black/60">
+                    {d.reason_code} · {d.status} · {shortDateTime(d.opened_at, locale)}
+                  </span>
+                </li>
+              ))}
+              {(customer.support_cases ?? []).map((c) => (
+                <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <Link href={`/support/${c.id}`} className="underline">
+                    {t("customers.case", { reference: c.reference })}
+                    {c.order_reference ? ` · ${c.order_reference}` : ""}
+                  </Link>
+                  <span className="text-black/60">
+                    {c.topic_code} · {c.priority} · {c.status} · {shortDateTime(c.opened_at, locale)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
     </>
   );
 }

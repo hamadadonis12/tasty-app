@@ -21,6 +21,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\LoyaltyEntry;
 use App\Models\User;
+use App\Support\Security\KnownSignIns;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -50,10 +51,14 @@ final class AuthController extends Controller
     {
         $validated = $request->validate([
             'phone' => ['required', 'string', 'max:24'],
+            // Optional: the phone asking, by its install id and system. One
+            // that signed in with this number before still gets a code when
+            // strangers have used up the number's allowance.
+            ...DeviceRegistry::rules(),
         ]);
 
         return ApiResponse::data(
-            $this->auth->requestLoginCode($validated['phone'], $request->ip())
+            $this->auth->requestLoginCode($validated['phone'], $request->ip(), KnownSignIns::deviceOf($request))
         );
     }
 

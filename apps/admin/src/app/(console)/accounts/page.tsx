@@ -60,13 +60,27 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
                 <li key={account.id} className="py-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">{account.name}</span>
-                    <span className="text-sm text-black/65">{account.email ?? account.phone ?? "—"}</span>
+                    <span className="text-sm text-black/65">
+                      {account.email ??
+                        (account.contact_email
+                          ? `${account.contact_email} (${t("drivers.contact_email_unverified")})`
+                          : (account.phone ?? "—"))}
+                    </span>
                     {account.role && <Pill>{codeLabel(t, "role", account.role)}</Pill>}
-                    {account.suspended && <Pill tone="bad">{t("accounts.suspended")}</Pill>}
+                    {account.deleted ? (
+                      <Pill>{t("accounts.deleted")}</Pill>
+                    ) : (
+                      account.suspended && <Pill tone="bad">{t("accounts.suspended")}</Pill>
+                    )}
                     {account.two_factor_enabled && <Pill tone="good">2FA</Pill>}
                     <span className="text-xs text-black/65">{t("accounts.sessions", { count: account.live_sessions })}</span>
                   </div>
-                  {account.id !== user?.id && <AccountActions userId={account.id} suspended={account.suspended} />}
+                  {/* A deleted account takes no action (NF-166); the API refuses them too. */}
+                  {account.deleted ? (
+                    <p className="mt-1 text-xs text-black/65">{t("accounts.deletedDetail")}</p>
+                  ) : (
+                    account.id !== user?.id && <AccountActions userId={account.id} suspended={account.suspended} />
+                  )}
                 </li>
               ))}
             </ul>

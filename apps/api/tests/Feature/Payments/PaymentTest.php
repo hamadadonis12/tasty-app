@@ -13,6 +13,7 @@ use App\Infrastructure\Payments\SimulatedPaymentGateway;
 use App\Infrastructure\Payments\UnconfiguredPaymentGateway;
 use App\Infrastructure\Payments\WebhookSignature;
 use App\Jobs\RefundPayment;
+use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\Order;
@@ -302,6 +303,63 @@ final class PaymentTest extends TestCase
     }
 
     #[Test]
+    public function pr50_review_1_a_repeated_success_with_a_new_event_id_is_a_duplicate_not_a_refund(): void
+    {
+        $this->pay()->assertCreated();
+        $this->providerSays(Payment::sole())->assertOk();
+
+        // The provider sends the same news again, under a new event id.
+        $this->providerSays(Payment::sole())->assertOk();
+
+        $payment = Payment::sole();
+        $this->assertSame(PaymentStatus::Succeeded, $payment->status);
+        $this->assertNull($payment->refund_required_at);
+        $this->assertNull($payment->late_succeeded_at);
+        $this->assertSame('paid', $this->order->fresh()->paymentState());
+
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin)->getJson('/api/v1/admin/payments?filter=refund_due')->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    #[Test]
+    public function nf152_a_repeated_success_that_reports_another_amount_never_flags_a_paid_order(): void
+    {
+        $this->pay()->assertCreated();
+        $this->providerSays(Payment::sole())->assertOk();
+
+        // The repeat leaves the amount out, then reports a different one.
+        $this->providerSays(Payment::sole(), paid: [])->assertOk();
+        $this->providerSays(Payment::sole(), paid: ['amount_centimes' => 1, 'currency' => 'USD'])->assertOk();
+
+        $payment = Payment::sole();
+        $this->assertSame(PaymentStatus::Succeeded, $payment->status);
+        $this->assertNull($payment->refund_required_at);
+        $this->assertSame('paid', $this->order->fresh()->paymentState());
+        // Both repeats are on the record, as ignored.
+        $this->assertSame(2, $payment->events()->where('details->ignored_outcome', 'succeeded')->count());
+
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin)->getJson('/api/v1/admin/payments?filter=refund_due')->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    #[Test]
+    public function pr50_review_1_a_repeated_late_success_is_refunded_once(): void
+    {
+        $this->pay()->assertCreated();
+        app(OrderStateMachine::class)->transition($this->order->fresh(), OrderStatus::Cancelled, reason: 'test');
+        $this->providerSays(Payment::sole())->assertOk();
+        $lateAt = Payment::sole()->late_succeeded_at;
+
+        $this->providerSays(Payment::sole())->assertOk();
+
+        $payment = Payment::sole();
+        $this->assertSame(PaymentStatus::Refunded, $payment->status);
+        $this->assertEquals($lateAt, $payment->late_succeeded_at);
+        // One move to refunded; the repeat is only recorded as ignored.
+        $this->assertSame(1, $payment->events()->where('to_status', 'refunded')->where('from_status', '!=', 'refunded')->count());
+    }
+
+    #[Test]
     public function review_f11_a_success_after_the_order_was_cancelled_is_refunded_automatically(): void
     {
         $this->pay()->assertCreated();
@@ -374,6 +432,59 @@ final class PaymentTest extends TestCase
         $this->assertSame('provider_error', $payment->fresh()->refund_failure_reason);
         $this->actingAs($admin)->getJson('/api/v1/admin/payments?filter=refund_failed')
             ->assertOk()->assertJsonCount(1, 'data');
+    }
+
+    #[Test]
+    public function nf151_a_refund_paid_back_by_hand_is_recorded_and_never_made_again(): void
+    {
+        $this->pay()->assertCreated();
+        $this->providerSays(Payment::sole())->assertOk();
+        $payment = Payment::sole();
+        $payment->forceFill(['refund_required_at' => now(), 'refund_failure_reason' => 'provider_error'])->save();
+        $admin = User::factory()->admin()->create();
+        $url = "/api/v1/admin/payments/{$payment->public_id}/refunded-by-hand";
+
+        // A reference is required.
+        $this->actingAs($admin)->postJson($url, [], ['Idempotency-Key' => 'h-0'])->assertStatus(422);
+
+        $this->actingAs($admin)->postJson($url, ['reference' => 'MPESA-REV-123', 'note' => 'From the provider dashboard'], ['Idempotency-Key' => 'h-1'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'refunded')
+            ->assertJsonPath('data.refund_reference', 'manual:MPESA-REV-123');
+
+        $payment = $payment->fresh();
+        $this->assertNotNull($payment->refunded_at);
+        $this->assertNotNull($payment->refund_requested_at);
+        $this->assertSame(1, AuditLog::where('action', 'payment.refunded_by_hand')->count());
+        $this->actingAs($admin)->getJson('/api/v1/admin/payments?filter=refund_failed')->assertOk()->assertJsonCount(0, 'data');
+
+        // A later automatic refund does nothing: the gateway is never asked.
+        $this->mock(PaymentGateway::class, fn ($mock) => $mock->shouldNotReceive('refund'));
+        app(PaymentService::class)->refund($payment);
+        $this->assertSame(PaymentStatus::Refunded, $payment->fresh()->status);
+
+        // Marking it again is refused.
+        $this->actingAs($admin)->postJson($url, ['reference' => 'again'], ['Idempotency-Key' => 'h-2'])
+            ->assertStatus(409)->assertJsonPath('error.code', 'REFUND_NOT_SETTLEABLE');
+    }
+
+    #[Test]
+    public function nf151_a_refund_still_with_the_provider_cannot_be_marked_paid_by_hand(): void
+    {
+        $this->pay()->assertCreated();
+        $this->providerSays(Payment::sole())->assertOk();
+        $payment = Payment::sole();
+        // Asked of the provider, answer still to come.
+        $payment->forceFill(['refund_required_at' => now(), 'refund_requested_at' => now()])->save();
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)->postJson("/api/v1/admin/payments/{$payment->public_id}/refunded-by-hand", ['reference' => 'X'], ['Idempotency-Key' => 'h-3'])
+            ->assertStatus(409);
+        $this->assertNull($payment->fresh()->refunded_at);
+
+        // Nobody without the finance permission may do it.
+        $this->actingAs(User::factory()->create())->postJson("/api/v1/admin/payments/{$payment->public_id}/refunded-by-hand", ['reference' => 'X'], ['Idempotency-Key' => 'h-4'])
+            ->assertForbidden();
     }
 
     #[Test]

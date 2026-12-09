@@ -1348,10 +1348,10 @@ abstract class AppLocalizations {
   /// **'Cash you hold for TastyLife: {amount}'**
   String earningsCashYouHold(String amount);
 
-  /// Hand it in at the office, or it is taken off your next payment.
+  /// Hand it in at the office. What you have not handed in is taken off your next payments, up to what you earn.
   ///
   /// In en, this message translates to:
-  /// **'Hand it in at the office, or it is taken off your next payment.'**
+  /// **'Hand it in at the office. What you have not handed in is taken off your next payments, up to what you earn.'**
   String get earningsCashYouHoldBody;
 
   /// Photo of the hand-over (optional)

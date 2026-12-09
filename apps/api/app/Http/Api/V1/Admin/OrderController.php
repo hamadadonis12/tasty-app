@@ -155,8 +155,9 @@ final class OrderController extends Controller
                 'stage' => $stage->value,
                 'stage_label' => $stage->label(),
                 'driver' => $driver instanceof Model ? $driver->getRelationValue('user')?->getAttribute('name') : null,
-                // The hand-over photo, by a short-lived link (feature #41).
-                'proof' => DeliveryProofPresenter::make($d),
+                // The hand-over photo (feature #41): whether there is one; the
+                // console opens it through the audited proof-photo route.
+                'proof' => DeliveryProofPresenter::make($d, signedLink: false),
             ];
         }
 

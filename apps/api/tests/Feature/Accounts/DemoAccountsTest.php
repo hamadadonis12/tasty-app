@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Accounts;
 
+use App\Models\Driver;
 use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -63,5 +64,26 @@ final class DemoAccountsTest extends TestCase
         $this->assertTrue($demoAdmin->fresh()->isSuspended());
         $this->assertSame(0, $demoAdmin->tokens()->count());
         $this->assertFalse($real->fresh()->isSuspended());
+    }
+
+    #[Test]
+    public function a_demo_driver_whose_sign_in_email_was_moved_is_still_found(): void
+    {
+        $this->seedRoles();
+        // Moved by an earlier run of the driver email migration: placeholder
+        // sign-in, the demo address kept as contact email.
+        $driver = User::factory()->create(['email' => 'driver-moved-1@drivers.tastylife.invalid']);
+        $driver->assignRole('driver');
+        Driver::factory()->create(['user_id' => $driver->id, 'contact_email' => 'jean-mukendi@drivers.tastylife.test']);
+        $driver->createToken('x');
+        $realDriver = User::factory()->create(['email' => 'driver-moved-2@drivers.tastylife.invalid']);
+        $realDriver->assignRole('driver');
+        Driver::factory()->create(['user_id' => $realDriver->id, 'contact_email' => 'jean@gmail.com']);
+
+        $this->artisan('demo:remove-accounts')->assertSuccessful();
+
+        $this->assertTrue($driver->fresh()->isSuspended());
+        $this->assertSame(0, $driver->tokens()->count());
+        $this->assertFalse($realDriver->fresh()->isSuspended());
     }
 }

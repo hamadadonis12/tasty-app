@@ -28,7 +28,8 @@ use Illuminate\Support\Str;
  *
  * The account cannot be used again: its sessions are revoked, its password is
  * one nobody knows, and it is suspended so a token minted in a race is
- * refused on its next request. The phone number and email are free for a new
+ * refused on its next request. It is marked deleted (account_deleted_at), so
+ * support sees "Deleted" rather than "Suspended" and cannot reinstate it. The phone number and email are free for a new
  * account straight away.
  *
  * Refused while an order is on its way: the driver needs the address and the
@@ -102,6 +103,9 @@ final class AccountDeletion
             ])->save();
 
             $user->suspend('Account deleted by the customer');
+            // Marked as deleted, not just suspended, so support cannot
+            // reinstate it or give it anything (PR #60 review, NF-166).
+            $user->forceFill(['account_deleted_at' => now()])->save();
 
             // Who and when, never what was removed: the trail must not become
             // the copy of the personal data the deletion was meant to erase.

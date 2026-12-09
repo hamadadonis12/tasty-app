@@ -37,6 +37,9 @@ use Illuminate\Support\Facades\DB;
  */
 final class SettlementGenerator
 {
+    /** The reason code of a debt taken from a negative statement to the next. */
+    public const CARRIED_FORWARD = 'carried_forward';
+
     public function __construct(
         private readonly Commission $commission,
         private readonly AuditLogger $audit,
@@ -85,6 +88,8 @@ final class SettlementGenerator
             ->where('orders.delivered_at', '<', $end)
             ->whereNotExists(fn ($q) => $q->from('settlement_lines')->whereColumn('settlement_lines.order_id', 'orders.id')->where('settlement_lines.kind', 'order'))
             ->select('orders.*', 'branches.restaurant_id as settle_restaurant_id')
+            // Cash held at the counter reads them (Order::cashToCollect).
+            ->with('payments')
             ->orderBy('orders.delivered_at')
             ->get();
 
@@ -101,6 +106,7 @@ final class SettlementGenerator
         foreach ($adjustments as $adjustment) {
             $groups[$adjustment->getAttribute('restaurant_id').'|'.$adjustment->getAttribute('currency')]['adjustments'][] = $adjustment;
         }
+        $groups = array_filter($groups, fn (array $group): bool => self::hasNewActivity($group, 'orders'));
 
         $made = 0;
         foreach ($groups as $key => $group) {
@@ -151,6 +157,11 @@ final class SettlementGenerator
             // A line per earning: the trip ("delivery") and a tip ("tip",
             // tracker #54), each settled once.
             ->whereNotExists(fn ($q) => $q->from('settlement_lines')->whereColumn('settlement_lines.delivery_id', 'driver_earnings.delivery_id')->whereColumn('settlement_lines.kind', 'driver_earnings.kind'))
+            // A tip the driver collected in cash at the door is already in
+            // their hand: never paid by a statement, so never read by one
+            // (it would otherwise be fetched again by every run, for ever).
+            ->where(fn ($q) => $q->where('driver_earnings.kind', '<>', DriverEarning::TIP)
+                ->orWhereRaw("coalesce((driver_earnings.breakdown->>'collected_in_cash')::boolean, false) = false"))
             ->select('driver_earnings.*')
             ->with('delivery.order:id,reference')
             ->orderBy('driver_earnings.earned_at')
@@ -162,10 +173,6 @@ final class SettlementGenerator
             ->whereHas('driver', fn ($q) => $q->where('city_id', $city->getKey()))
             ->get();
 
-        // A tip the driver collected in cash at the door is already in their
-        // hand: TastyLife never received it and never pays it again.
-        $earnings = $earnings->reject(fn (DriverEarning $e): bool => $e->getAttribute('kind') === DriverEarning::TIP && $e->collectedInCash());
-
         $groups = [];
         foreach ($earnings as $earning) {
             $groups[$earning->getAttribute('driver_id').'|'.($earning->getAttribute('currency') ?? 'CDF')]['earnings'][] = $earning;
@@ -173,6 +180,7 @@ final class SettlementGenerator
         foreach ($adjustments as $adjustment) {
             $groups[$adjustment->getAttribute('driver_id').'|'.$adjustment->getAttribute('currency')]['adjustments'][] = $adjustment;
         }
+        $groups = array_filter($groups, fn (array $group): bool => self::hasNewActivity($group, 'earnings'));
 
         $made = 0;
         foreach ($groups as $key => $group) {
@@ -206,18 +214,19 @@ final class SettlementGenerator
                  * off what they are paid, up to the payout (review F4). What
                  * is left over stays on their cash balance until handed in.
                  */
-                $deducted = $this->cash->deductFrom((int) $driverId, $currency, $totals['gross'] + $adjustments, (int) $statement->getKey());
-                if ($deducted > 0) {
+                $deductions = $this->cash->deductFrom((int) $driverId, $currency, $totals['gross'] + $adjustments, (int) $statement->getKey());
+                foreach ($deductions as $deduction) {
                     SettlementLine::create([
                         'settlement_statement_id' => $statement->getKey(),
                         'kind' => 'cash',
-                        'reference' => 'cash_held',
+                        // Says which cash, and at what rate when converted.
+                        'reference' => $deduction['rate'] === null ? 'cash_held' : mb_substr("cash_held {$deduction['rate']}", 0, 40),
                         'occurred_at' => now(),
-                        'cash_held_minor' => $deducted,
-                        'net_minor' => -$deducted,
+                        'cash_held_minor' => $deduction['statement_minor'],
+                        'net_minor' => -$deduction['statement_minor'],
                         'created_at' => now(),
                     ]);
-                    $totals['cash_held'] = $deducted;
+                    $totals['cash_held'] += $deduction['statement_minor'];
                     $totals['lines']++;
                 }
 
@@ -260,6 +269,8 @@ final class SettlementGenerator
                     'net_minor' => $t['gross'] - $t['commission'] + $t['adjustments'] - $t['cash_held'],
                 ])->save();
 
+                $this->carryForward($statement);
+
                 return 1;
             });
         } catch (QueryException $e) {
@@ -271,6 +282,62 @@ final class SettlementGenerator
 
             throw $e;
         }
+    }
+
+    /**
+     * A party with nothing new this period - no order or earning, and no
+     * adjustment except a debt carried from an earlier statement - gets no
+     * statement. Otherwise a restaurant or driver who stopped working would
+     * get a new statement every week holding only the old debt, carried
+     * again each time, with nobody prompted to collect it. The debt waits,
+     * unattached, for their next activity, and is counted in the admin's
+     * receivable total meanwhile (FinanceController::statements).
+     *
+     * @param  array{orders?: list<mixed>, earnings?: list<mixed>, adjustments?: list<SettlementAdjustment>}  $group
+     */
+    private static function hasNewActivity(array $group, string $items): bool
+    {
+        if (($group[$items] ?? []) !== []) {
+            return true;
+        }
+
+        foreach ($group['adjustments'] ?? [] as $adjustment) {
+            if ($adjustment->getAttribute('reason_code') !== self::CARRIED_FORWARD) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * A statement that comes out negative - a restaurant whose cash pickups
+     * left it owing TastyLife its commission, a driver whose penalties
+     * exceed the period's earnings - is not left for someone to collect by
+     * hand while the next week is paid in full (PR #50 review 4). The amount
+     * becomes an adjustment taken off that party's next statement, and this
+     * one is marked carried forward. Both statements show it.
+     */
+    private function carryForward(SettlementStatement $statement): void
+    {
+        $net = (int) $statement->getAttribute('net_minor');
+
+        if ($net >= 0) {
+            return;
+        }
+
+        SettlementAdjustment::create([
+            'party_type' => $statement->getAttribute('party_type'),
+            'restaurant_id' => $statement->getAttribute('restaurant_id'),
+            'driver_id' => $statement->getAttribute('driver_id'),
+            'currency' => $statement->getAttribute('currency'),
+            'amount_minor' => $net,
+            'reason_code' => self::CARRIED_FORWARD,
+            // The statement it comes from; shown on the next one's line.
+            'note' => (string) $statement->getAttribute('number'),
+        ]);
+
+        $statement->forceFill(['status' => 'carried_forward'])->save();
     }
 
     /**
@@ -296,7 +363,10 @@ final class SettlementGenerator
                 'settlement_adjustment_id' => $adjustment->getKey(),
                 'order_id' => $adjustment->getAttribute('order_id'),
                 'kind' => 'adjustment',
-                'reference' => (string) $adjustment->getAttribute('reason_code'),
+                // A balance carried from an earlier statement names it.
+                'reference' => $adjustment->getAttribute('reason_code') === 'carried_forward'
+                    ? mb_substr('carried_forward '.$adjustment->getAttribute('note'), 0, 40)
+                    : (string) $adjustment->getAttribute('reason_code'),
                 'occurred_at' => $adjustment->getAttribute('created_at'),
                 'adjustment_minor' => $amount,
                 'net_minor' => $amount,
@@ -317,7 +387,9 @@ final class SettlementGenerator
         return DB::transaction(function () use ($statement, $actor, $reference, $note): SettlementStatement {
             $locked = SettlementStatement::whereKey($statement->getKey())->lockForUpdate()->firstOrFail();
 
-            if ($locked->getAttribute('status') === 'paid') {
+            // Paid already, or carried forward to the next statement: nothing
+            // is paid on it (PR #50 review 4).
+            if ($locked->getAttribute('status') !== 'issued') {
                 throw DomainException::of(ErrorCode::StatementAlreadyPaid);
             }
 

@@ -331,6 +331,7 @@ final class ModuleBoundariesTest extends TestCase
         'Http/Api/V1/Customer/HandoverCodeController.php => App\Models\Order',
         'Http/Api/V1/Resources/DriverDeliveryResource.php => App\Models\Order',
         // Identity -> Drivers
+        'Http/Api/V1/Admin/AccountController.php => table drivers',
         'Http/Api/V1/Auth/LoginController.php => App\Models\Driver',
         // Notifications -> Drivers
         'Application/Notifications/PushNotifier.php => App\Models\Driver',

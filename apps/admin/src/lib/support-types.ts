@@ -25,6 +25,9 @@ export type CustomerProfile = CustomerRow & {
   phone_verified: boolean;
   account: {
     id: string;
+    /** Deleted by the customer: shown as such, and no account action applies (NF-166). */
+    deleted: boolean;
+    deleted_at: string | null;
     suspended: boolean;
     suspended_reason: string | null;
     suspended_at: string | null;
@@ -46,6 +49,7 @@ export type CustomerProfile = CustomerRow & {
     goodwill_max_per_grant: number;
     goodwill_max_per_30_days: number;
   };
+  /** Null for an administrator who may not open disputes. */
   disputes: {
     id: string;
     order_reference: string | null;
@@ -53,7 +57,8 @@ export type CustomerProfile = CustomerRow & {
     reason_code: string;
     status: string;
     opened_at: string | null;
-  }[];
+  }[] | null;
+  /** Null for an administrator who may not open support cases. */
   support_cases: {
     id: string;
     reference: string;
@@ -62,7 +67,7 @@ export type CustomerProfile = CustomerRow & {
     status: string;
     order_reference: string | null;
     opened_at: string | null;
-  }[];
+  }[] | null;
 };
 
 export type LedgerEntry = {
@@ -70,6 +75,8 @@ export type LedgerEntry = {
   reason: string;
   points: number;
   note: string | null;
+  /** A note the system wrote, as a code the console words. */
+  note_code: "item_taken_off" | null;
   order_id: string | null;
   order_reference: string | null;
   by: string | null;
@@ -110,6 +117,10 @@ export type BroadcastRow = {
   sent_by: string | null;
   created_at: string | null;
   finished_at: string | null;
+  /** When a batch last moved it on. */
+  progress_at: string | null;
+  /** Still going out but no progress for a while: it may be resumed. */
+  stalled: boolean;
 };
 
 export type BroadcastPreview = { people: number; with_app: number; kind: "offers" | "service" };

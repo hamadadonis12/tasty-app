@@ -44,9 +44,14 @@ test('review F9: a token of another Firebase project is a configuration failure,
   assert.match('error' in outcome ? outcome.error : '', /sender_id_mismatch/);
 });
 
+test('PR #50 review 2: a bare 404 (wrong or deleted project) is a failure, not a dead token', async () => {
+  const { fetch } = fakeFetch([signedIn, () => json(404, { error: { status: 'NOT_FOUND', message: 'Requested entity was not found.' } })]);
+  assert.equal((await new FcmSender(serviceAccount(), fetch).send(message())).status, 'failed');
+});
+
 test('a dead token is reported unregistered', async () => {
   for (const answer of [
-    () => json(404, { error: { status: 'NOT_FOUND' } }),
+    () => json(404, { error: { status: 'NOT_FOUND', details: [{ '@type': 'type.googleapis.com/google.firebase.fcm.v1.FcmError', errorCode: 'UNREGISTERED' }] } }),
     () => json(400, { error: { details: [{ '@type': 'type.googleapis.com/google.firebase.fcm.v1.FcmError', errorCode: 'UNREGISTERED' }] } }),
     () => json(400, { error: { status: 'INVALID_ARGUMENT', message: 'The registration token is not a valid FCM registration token' } }),
   ]) {

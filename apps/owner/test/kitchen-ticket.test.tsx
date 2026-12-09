@@ -15,7 +15,10 @@ let tickets: typeof import("../src/lib/ticket-printing.ts");
 let OrderPage: typeof import("../src/app/(portal)/orders/[order]/page.tsx").default;
 let translatorFor: typeof import("../src/lib/i18n/translate.ts").translatorFor;
 
+let headers: typeof import("../security-headers.ts");
+
 before(async () => {
+  headers = await import("../security-headers.ts");
   ({ KitchenTicket } = await import("../src/components/kitchen-ticket.tsx"));
   printing = await import("../src/components/print-ticket.tsx");
   tickets = await import("../src/lib/ticket-printing.ts");
@@ -138,7 +141,8 @@ describe("printing accepted orders by themselves", () => {
 
     const frames = [...document.querySelectorAll("iframe")].map((f) => f.getAttribute("src"));
     assert.deepEqual(frames, ["/ticket/o-new"]);
-    assert.equal(tickets.hasPrinted("o-new"), true);
+    // Not recorded until the ticket has loaded and print() has run (review H1).
+    assert.equal(tickets.hasPrinted("o-new"), false);
     assert.equal(tickets.hasPrinted("o-old"), false);
   });
 
@@ -152,6 +156,26 @@ describe("printing accepted orders by themselves", () => {
     assert.notEqual(tickets.autoPrintSince(tickets.readAutoPrint(), "b-gombe"), null);
     tickets.writeAutoPrint(false, "b-gombe");
     assert.equal(tickets.readAutoPrint(), null);
+  });
+
+  it("prints only a frame that really holds a ticket, and says whether it did", () => {
+    let printed = 0;
+    const frame = (hasTicket: boolean, fails = false) =>
+      ({
+        contentDocument: { querySelector: () => (hasTicket ? {} : null) },
+        contentWindow: {
+          focus: () => {},
+          print: () => {
+            if (fails) throw new Error("Blocked a frame from accessing a cross-origin frame.");
+            printed++;
+          },
+        },
+      }) as unknown as HTMLIFrameElement;
+
+    assert.equal(printing.printFrame(frame(true)), true);
+    assert.equal(printing.printFrame(frame(false)), false);
+    assert.equal(printing.printFrame(frame(true, true)), false);
+    assert.equal(printed, 1);
   });
 
   it("prints for the branch it was switched on for, never for another or for all branches", async () => {
@@ -174,5 +198,20 @@ describe("printing accepted orders by themselves", () => {
     assert.equal(tickets.hasPrinted("o-0"), false);
     assert.equal(tickets.hasPrinted("o-319"), true);
     assert.equal(tickets.shouldAutoPrint({ status: "accepted", accepted_at: null }, "2026-12-08T09:00:00Z"), false);
+  });
+});
+
+describe("framing (review H1)", () => {
+  it("lets only the portal itself frame the ticket page, and nobody frame anything else", () => {
+    const ticket = headers.headersFor("/ticket/11111111-2222-3333-4444-555555555555");
+    assert.equal(ticket["X-Frame-Options"], "SAMEORIGIN");
+    assert.match(ticket["Content-Security-Policy"], /frame-ancestors 'self'/);
+    assert.equal(ticket["X-Content-Type-Options"], "nosniff");
+
+    for (const path of ["/", "/orders", "/orders/11111111-2222-3333-4444-555555555555", "/ticketing", "/login"]) {
+      const other = headers.headersFor(path);
+      assert.equal(other["X-Frame-Options"], "DENY", path);
+      assert.match(other["Content-Security-Policy"], /frame-ancestors 'none'/, path);
+    }
   });
 });

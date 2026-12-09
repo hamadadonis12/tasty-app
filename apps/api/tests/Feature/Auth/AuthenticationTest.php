@@ -6,7 +6,10 @@ namespace Tests\Feature\Auth;
 
 use App\Domain\Accounts\Role;
 use App\Models\AuditLog;
+use App\Models\DeviceToken;
 use App\Models\User;
+use App\Support\Security\KnownSignIns;
+use App\Support\Security\Recognition;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\RateLimiter;
 use PHPUnit\Framework\Attributes\Test;
@@ -212,11 +215,15 @@ final class AuthenticationTest extends TestCase
         // The owner signed in from home last week.
         $try('198.51.100.7', 'password')->assertOk();
 
-        foreach (range(1, 20) as $n) {
+        // Every try from an address not yet known counts, the owner's first
+        // sign-in included: 19 more fill the free allowance of 20.
+        foreach (range(1, 19) as $n) {
             $try("10.0.{$n}.1", 'guess')->assertStatus(401);
         }
 
-        // Past the free allowance a stranger must wait, briefly.
+        // Past the free allowance one more try gets the next slot; a second
+        // one at the same moment must wait, briefly.
+        $try('10.0.98.1', 'guess')->assertStatus(401);
         $wait = $try('10.0.99.1', 'guess')->assertStatus(429)->json('error.details.retry_after_seconds');
         $this->assertGreaterThan(0, $wait);
         $this->assertLessThanOrEqual(60, $wait);
@@ -229,6 +236,133 @@ final class AuthenticationTest extends TestCase
         $this->travel(61)->seconds();
         $this->forgetAuthenticatedUser();
         $try('192.0.2.50', 'password')->assertOk();
+    }
+
+    #[Test]
+    public function strangers_get_at_most_fifty_checked_tries_an_hour_at_one_account(): void
+    {
+        // PR #53 review, finding 1: the hard per-account ceiling is back for
+        // addresses the account has never signed in from. PR #60 review,
+        // finding 1: only tries actually let through count towards it.
+        User::factory()->driver()->create(['phone' => '+243891234567']);
+        $try = fn (string $ip, string $password) => $this->withServerVariables(['REMOTE_ADDR' => $ip])
+            ->postJson('/api/v1/auth/login', ['identifier' => '0891234567', 'password' => $password, 'device_name' => 'x']);
+
+        // The owner, at home: their first sign-in there is one of the 50.
+        $try('198.51.100.7', 'password')->assertOk();
+
+        foreach (range(1, 49) as $n) {
+            $this->travel(61)->seconds(); // past any progressive wait
+            $try("10.{$n}.0.1", 'guess')->assertStatus(401);
+        }
+
+        $this->travel(61)->seconds();
+        $try('10.200.0.1', 'guess')->assertStatus(429);
+        // Even the right password from a stranger's address waits for the hour.
+        $try('10.201.0.1', 'password')->assertStatus(429);
+
+        // The owner at home is not affected.
+        $this->forgetAuthenticatedUser();
+        $try('198.51.100.7', 'password')->assertOk();
+    }
+
+    #[Test]
+    public function tries_the_delay_turned_away_do_not_use_up_the_ceiling(): void
+    {
+        // PR #60 review, finding 1: eleven addresses on two networks spent the
+        // hour's 50 in a minute - most of them tries the delay had already
+        // refused - and the owner was then refused from any new address for
+        // the hour, even with the right password.
+        User::factory()->owner()->create(['email' => 'owner@burgerlab.test']);
+        $try = fn (string $ip, string $password) => $this->withServerVariables(['REMOTE_ADDR' => $ip])
+            ->postJson('/api/v1/auth/login', ['identifier' => 'owner@burgerlab.test', 'password' => $password, 'device_name' => 'owner-portal:x']);
+
+        $statuses = [];
+        foreach (['10.1.1', '10.1.2'] as $network) {
+            foreach (range(1, 6) as $host) {
+                foreach (range(1, 5) as $_) {
+                    $statuses[] = $try("{$network}.{$host}", 'guess')->status();
+                }
+            }
+        }
+
+        // 20 free, one more on the next slot; the rest were told to wait.
+        $this->assertSame(21, count(array_keys($statuses, 401, true)), json_encode(array_count_values($statuses)));
+
+        // A minute later the owner, on an address nobody has used, gets in.
+        $this->travel(61)->seconds();
+        $try('192.0.2.50', 'password')->assertOk();
+    }
+
+    #[Test]
+    public function a_stranger_on_the_same_network_cannot_lock_out_the_persons_own_phone(): void
+    {
+        // Tracker NF-150: the per-network limit (30 an hour per account and
+        // /24) applied to everyone. Under carrier NAT a stranger shares the
+        // driver's network, spent it, and the driver could not sign in.
+        User::factory()->driver()->create(['phone' => '+243891234567']);
+        $phone = ['install_id' => 'driver-phone-0001', 'platform' => 'android'];
+        $try = fn (string $ip, string $password, ?array $device = null) => $this->withServerVariables(['REMOTE_ADDR' => $ip])
+            ->postJson('/api/v1/auth/login', array_filter(['identifier' => '0891234567', 'password' => $password, 'device_name' => 'driver-app', 'device' => $device]));
+
+        // The driver signed in on their phone last week.
+        $try('41.243.7.10', 'password', $phone)->assertOk();
+        $this->forgetAuthenticatedUser();
+
+        // A stranger on the same carrier network spends the rest of its 30
+        // tries (the driver's own sign-in there was the first), claiming an
+        // install id of their own.
+        foreach (range(1, 29) as $n) {
+            $try('41.243.7.'.(100 + intdiv($n, 5)), 'guess', ['install_id' => 'made-up-install', 'platform' => 'android'])->assertStatus(401);
+        }
+        $try('41.243.7.120', 'guess')->assertStatus(429);
+        $try('41.243.7.121', 'password')->assertStatus(429);
+
+        // The driver's phone, on a new address of that network, still gets in.
+        $try('41.243.7.55', 'password', $phone)->assertOk();
+        $this->forgetAuthenticatedUser();
+
+        // So does the exact address they used before: its tries are its own.
+        $try('41.243.7.10', 'password')->assertOk();
+    }
+
+    #[Test]
+    public function a_known_phone_is_held_only_to_the_per_address_limit(): void
+    {
+        User::factory()->driver()->create(['phone' => '+243891234567']);
+        $phone = ['install_id' => 'driver-phone-0001', 'platform' => 'android'];
+        $try = fn (string $ip, string $password) => $this->withServerVariables(['REMOTE_ADDR' => $ip])
+            ->postJson('/api/v1/auth/login', ['identifier' => '0891234567', 'password' => $password, 'device_name' => 'driver-app', 'device' => $phone]);
+
+        $try('41.243.7.10', 'password')->assertOk();
+        $this->forgetAuthenticatedUser();
+
+        // Its owner mistyping on a new network is never made to wait...
+        foreach (range(1, 4) as $_) {
+            $try('102.68.1.1', 'typo')->assertStatus(401);
+        }
+        $try('102.68.1.1', 'password')->assertOk();
+
+        // ...but the route's five a minute per account and address still hold.
+        $this->forgetAuthenticatedUser();
+        $try('102.68.1.1', 'typo')->assertStatus(429);
+    }
+
+    #[Test]
+    public function a_portal_browser_is_recognised_but_not_recorded_as_a_phone(): void
+    {
+        $user = User::factory()->driver()->create(['phone' => '+243891234567']);
+
+        $this->postJson('/api/v1/auth/login', [
+            'identifier' => '0891234567', 'password' => 'password', 'device_name' => 'owner-portal:x',
+            'device' => ['install_id' => 'browser-0123456789', 'platform' => 'web'],
+        ])->assertOk();
+
+        $this->assertSame(0, DeviceToken::where('user_id', $user->id)->count());
+        $this->assertSame(
+            Recognition::Device,
+            KnownSignIns::recognise('user:'.$user->id, '203.0.113.200', 'browser-0123456789'),
+        );
     }
 
     #[Test]

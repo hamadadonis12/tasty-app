@@ -148,7 +148,7 @@ the list, so each list only shrinks.
 
 | Check | Where | What fails | Frozen on 2026-12-05 |
 |---|---|---|---|
-| Reading another module's data | `ModuleBoundariesTest`, `DATA_EXCEPTIONS` | Code under `app/Application` or `app/Http` that uses another module's model (`App\Models\...`) or names its table in `DB::table`, `join` or `from`, unless its module may call the owner | 93 reads |
+| Reading another module's data | `ModuleBoundariesTest`, `DATA_EXCEPTIONS` | Code under `app/Application` or `app/Http` that uses another module's model (`App\Models\...`) or names its table in `DB::table`, `join` or `from`, unless its module may call the owner | 94 reads |
 | Endpoints calling other modules | `ModuleBoundariesTest`, `HTTP_MODULE`, `HTTP_EXCEPTIONS` | A controller, resource or middleware calling Application code of a module that the module it serves may not call. Every file under `app/Http` is mapped to a module; a new file must be added | 13 calls |
 | Foreign keys across modules | `tests/Feature/Architecture/CrossModuleForeignKeysTest.php`, `KNOWN` | A new foreign key from one module's table to another's, read from the live test schema | 87 keys, 42 of them to `users` |
 

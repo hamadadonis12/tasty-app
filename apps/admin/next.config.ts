@@ -1,6 +1,8 @@
 import path from "node:path";
 import type { NextConfig } from "next";
 
+import { SECURITY_HEADERS } from "./security-headers";
+
 const nextConfig: NextConfig = {
   /*
    * A self-contained server in .next/standalone: `node server.js` runs the
@@ -13,21 +15,9 @@ const nextConfig: NextConfig = {
   // No "X-Powered-By: Next.js" (audits AP-17, OP-15).
   poweredByHeader: false,
 
+  // See security-headers.ts.
   async headers() {
-    return [
-      {
-        source: "/:path*",
-        headers: [
-          // Not framed by another site (clickjacking).
-          { key: "X-Frame-Options", value: "DENY" },
-          { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; form-action 'self'" },
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
-          { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
-        ],
-      },
-    ];
+    return SECURITY_HEADERS;
   },
   outputFileTracingRoot: path.join(__dirname, "../.."),
 };
