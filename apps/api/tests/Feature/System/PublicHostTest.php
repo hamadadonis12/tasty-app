@@ -6,6 +6,7 @@ namespace Tests\Feature\System;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Middleware\TrustProxies;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -63,5 +64,42 @@ final class PublicHostTest extends TestCase
         config(['app.public_api_host' => '']);
 
         $this->actingAs($this->admin)->getJson('http://api.example.test/api/v1/admin/accounts?search=ops')->assertOk();
+    }
+
+    #[Test]
+    public function a_trailing_dot_or_a_port_does_not_get_past_it(): void
+    {
+        // PR #53 review, finding 5.
+        config(['app.public_api_host' => 'api.example.test']);
+
+        $this->actingAs($this->admin)->getJson('http://api.example.test./api/v1/admin/accounts?search=ops')->assertNotFound();
+        $this->actingAs($this->admin)->getJson('http://api.example.test.:443/api/v1/admin/accounts?search=ops')->assertNotFound();
+        $this->withToken('scrape-secret')->get('http://API.EXAMPLE.TEST.:8443/api/v1/system/metrics')->assertNotFound();
+        // The setting may be written with a dot or capitals too.
+        config(['app.public_api_host' => 'API.example.test.']);
+        $this->actingAs($this->admin)->getJson('http://api.example.test/api/v1/admin/accounts?search=ops')->assertNotFound();
+    }
+
+    #[Test]
+    public function a_forwarded_host_cannot_open_them_on_the_public_host(): void
+    {
+        config(['app.public_api_host' => 'api.example.test']);
+        TrustProxies::at('*');
+
+        try {
+            // Reached the public host, claims to be the service name.
+            $this->actingAs($this->admin)->withHeaders(['X-Forwarded-Host' => 'tastylife-api'])
+                ->getJson('http://api.example.test/api/v1/admin/accounts?search=ops')->assertNotFound();
+
+            // A trusted proxy says the client asked for the public host.
+            $this->actingAs($this->admin)->withHeaders(['X-Forwarded-Host' => 'api.example.test.'])
+                ->getJson('http://tastylife-api:8080/api/v1/admin/accounts?search=ops')->assertNotFound();
+
+            // Inside the cluster with nothing forwarded it still works.
+            $this->actingAs($this->admin)->withHeaders(['X-Forwarded-Host' => 'tastylife-api'])
+                ->getJson('http://tastylife-api:8080/api/v1/admin/accounts?search=ops')->assertOk();
+        } finally {
+            TrustProxies::flushState();
+        }
     }
 }
