@@ -21,6 +21,7 @@ use App\Support\Security\ProgressiveDelay;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 
 final class LoginController extends Controller
 {
@@ -64,18 +65,31 @@ final class LoginController extends Controller
             ->first();
 
         /*
-         * Wrong passwords for one account from anywhere (review L3). Past a
-         * free allowance each further try waits a little longer, up to a
-         * minute - slow for guessing, never a lock-out. Keyed the same way
-         * whether or not the account exists, so the wait says nothing about
-         * who has one. Addresses this account signed in from before skip it.
+         * Attempts on one account from addresses it has never signed in from
+         * (review L3, PR #53 review finding 1). Two limits, both claimed
+         * before the password is checked so parallel guesses cannot all get
+         * through on one slot:
+         *  - past a free allowance each further try waits a little longer,
+         *    up to a minute;
+         *  - a hard ceiling of 50 an hour per account, whatever the network
+         *    (the per-account cap of audit G-144).
+         * Addresses this account signed in from before skip both, so a
+         * stranger spending them never keeps the owner out on their usual
+         * network. Keyed the same way whether or not the account exists, so
+         * neither says who has one.
          */
         $subject = $user !== null ? 'user:'.$user->id : 'login:'.$identifier;
-        $delay = self::failureDelay($subject);
 
-        if (! KnownAddresses::knows($subject, $request->ip()) && ($wait = $delay->retryAfter()) > 0) {
-            return ApiResponse::error(ErrorCode::RateLimited, ['retry_after_seconds' => $wait], __('Too many attempts. Please wait and try again.'))
-                ->header('Retry-After', (string) $wait);
+        if (! KnownAddresses::knows($subject, $request->ip())) {
+            $ceiling = 'login-account:'.$subject;
+            $wait = RateLimiter::hit($ceiling, 3600) > self::UNKNOWN_ADDRESS_ATTEMPTS_PER_HOUR
+                ? max(1, RateLimiter::availableIn($ceiling))
+                : self::failureDelay($subject)->attempt();
+
+            if ($wait > 0) {
+                return ApiResponse::error(ErrorCode::RateLimited, ['retry_after_seconds' => $wait], __('Too many attempts. Please wait and try again.'))
+                    ->header('Retry-After', (string) $wait);
+            }
         }
 
         // One branch for "no such account" and "wrong password", so response
@@ -85,8 +99,6 @@ final class LoginController extends Controller
         $matches = Hash::check($credentials['password'], $user === null ? self::dummyHash() : (string) $user->getAuthPassword());
 
         if (! $user || ! $matches) {
-            $delay->record();
-
             if ($user) {
                 // Never the password itself. Lets an operator see guessing.
                 $this->audit->record('auth.login.failed', $user, $user);
@@ -240,8 +252,11 @@ final class LoginController extends Controller
         };
     }
 
-    /** Wrong passwords free per hour per account before the wait starts. */
+    /** Attempts free per hour per account, from unknown addresses, before the wait starts. */
     private const FREE_FAILURES_PER_HOUR = 20;
+
+    /** The hard ceiling per account per hour from unknown addresses. */
+    private const UNKNOWN_ADDRESS_ATTEMPTS_PER_HOUR = 50;
 
     private static function failureDelay(string $subject): ProgressiveDelay
     {

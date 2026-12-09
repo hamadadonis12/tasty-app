@@ -531,7 +531,11 @@ class AppServiceProvider extends ServiceProvider
          * many numbers.
          */
         RateLimiter::for('otp-verify', fn (Request $request) => [
-            Limit::perMinute(10)->by('phone:'.self::phoneKey($request)),
+            // Per number and address (PR #53 review, finding 2): keyed on the
+            // number alone, a stranger sending ten codes a minute kept its
+            // owner from entering theirs. Guessing at one number is bounded
+            // by the code's own five tries and the daily ceiling on codes.
+            Limit::perMinute(10)->by('phone:'.self::phoneKey($request).'|'.$request->ip()),
             Limit::perMinute(30)->by('ip:'.$request->ip()),
         ]);
 

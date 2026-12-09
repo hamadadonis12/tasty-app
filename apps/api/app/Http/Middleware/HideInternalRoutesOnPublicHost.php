@@ -29,12 +29,41 @@ final class HideInternalRoutesOnPublicHost
 
     public function handle(Request $request, Closure $next): Response
     {
-        $public = mb_strtolower(trim((string) config('app.public_api_host')));
+        $public = self::normalise((string) config('app.public_api_host'));
 
-        if ($public !== '' && mb_strtolower($request->getHost()) === $public && $request->is(...self::INTERNAL)) {
+        if ($public !== '' && $request->is(...self::INTERNAL) && $this->namesPublicHost($request, $public)) {
             return ApiResponse::error(ErrorCode::NotFound);
         }
 
         return $next($request);
+    }
+
+    /**
+     * Fail closed (PR #53 review, finding 5): the paths are refused when the
+     * Host header names the public host, or when the host the request
+     * resolves to does (X-Forwarded-Host from a trusted proxy), each written
+     * one way - "API.Example.com.:443" is api.example.com. A forwarded host
+     * can therefore never open them for a request that reached the public
+     * host, nor a trailing dot slip past.
+     */
+    private function namesPublicHost(Request $request, string $public): bool
+    {
+        return self::normalise((string) $request->headers->get('host')) === $public
+            || self::normalise($request->getHost()) === $public;
+    }
+
+    /** Lower case, no port, no trailing dot. */
+    private static function normalise(string $host): string
+    {
+        $host = mb_strtolower(trim($host));
+
+        if (str_starts_with($host, '[')) {
+            // An IPv6 literal, possibly with a port: [::1]:8080.
+            $end = strpos($host, ']');
+
+            return $end === false ? $host : substr($host, 0, $end + 1);
+        }
+
+        return rtrim((string) preg_replace('/:\d*$/', '', $host), '.');
     }
 }

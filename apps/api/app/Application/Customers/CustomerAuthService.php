@@ -348,6 +348,9 @@ final class CustomerAuthService
     /** How long a replaced token keeps working (see refreshToken). */
     public const REFRESH_GRACE_MINUTES = 5;
 
+    /** Two swaps of one token this close together are one app asking twice (see refreshToken). */
+    public const RETRY_WINDOW_SECONDS = 60;
+
     /**
      * Swap the token a phone is using for a new one, so a customer who uses
      * the app stays signed in.
@@ -368,38 +371,45 @@ final class CustomerAuthService
     public function refreshToken(User $user, PersonalAccessToken $current): array
     {
         /*
-         * Reuse detection (review L9). A token already swapped is swapped
-         * again in two honest cases - the reply was lost, or the app asked
-         * twice at once - and then its successor has never been used: the
-         * successor is replaced, so there is still only one. If the successor
-         * has been used, two holders have the same token, one of them not the
-         * customer: every sign-in of that device ends and both must sign in
-         * again with a code.
+         * Reuse detection (review L9). A token already swapped can be swapped
+         * again honestly in two ways, and neither may sign the customer out
+         * (PR #53 review, finding 4):
+         *  - the app asked twice at once (two screens, a quick switch back
+         *    to the app): within RETRY_WINDOW_SECONDS of the first swap,
+         *    another successor is issued and the earlier ones are kept, even
+         *    if one is already in use - whichever reply the app stores works;
+         *  - the reply was lost: later on, if no successor has been used, the
+         *    unused ones are replaced by a new one.
+         * After the window, a swap of a token whose successor has been used
+         * means two holders, one of them not the customer: every sign-in of
+         * that device ends and is audited.
          */
         $outcome = DB::transaction(function () use ($user, $current): array {
             /** @var PersonalAccessToken|null $locked */
             $locked = $user->tokens()->whereKey($current->getKey())->lockForUpdate()->first();
 
             if ($locked === null) {
-                return ['reused' => true];
-            }
-
-            if ($locked->getAttribute('rotated_at') !== null) {
-                $successor = $user->tokens()->whereKey($locked->getAttribute('replaced_by_id'))->first();
-
-                if ($successor !== null && $successor->getAttribute('last_used_at') !== null) {
-                    $user->tokens()->where('name', (string) $locked->getAttribute('name'))->delete();
-
-                    return ['reused' => true];
-                }
-
-                $successor?->delete();
+                // Deleted meanwhile (signed out, or its device's sign-ins ended).
+                return ['outcome' => 'gone'];
             }
 
             $name = (string) $locked->getAttribute('name');
+            $successors = $user->tokens()->where('name', $name)->where('id', '>', $locked->getKey());
+            $rotatedAt = $locked->getAttribute('rotated_at');
 
-            // Any other token of this device is an older branch: it goes.
-            $user->tokens()->where('name', $name)->whereKeyNot($locked->getKey())->delete();
+            if ($rotatedAt === null) {
+                // Any other token of this device is an older branch: it goes.
+                $user->tokens()->where('name', $name)->whereKeyNot($locked->getKey())->delete();
+            } elseif (now()->subSeconds(self::RETRY_WINDOW_SECONDS)->lt($rotatedAt)) {
+                // Asked twice at once: keep every successor.
+            } elseif ((clone $successors)->whereNotNull('last_used_at')->exists()) {
+                $user->tokens()->where('name', $name)->delete();
+
+                return ['outcome' => 'reused'];
+            } else {
+                // A lost reply: its unused successors go, a new one comes.
+                (clone $successors)->delete();
+            }
 
             $new = $user->createToken($name);
 
@@ -408,18 +418,21 @@ final class CustomerAuthService
 
             $locked->forceFill([
                 'expires_at' => $expires === null || $grace->lt($expires) ? $grace : $expires,
-                'rotated_at' => now(),
+                // The first swap's time is kept, so the retry window does not slide.
+                'rotated_at' => $rotatedAt ?? now(),
                 'replaced_by_id' => $new->accessToken->getKey(),
             ])->save();
 
             self::keepNewestTokens($user);
 
-            return ['reused' => false, 'token' => $new->plainTextToken];
+            return ['outcome' => 'issued', 'token' => $new->plainTextToken];
         });
 
-        if ($outcome['reused']) {
+        if ($outcome['outcome'] === 'reused') {
             app(AuditLogger::class)->record('customer.token_reuse_detected', $user, $user, 'refresh_token_reused');
+        }
 
+        if ($outcome['outcome'] !== 'issued') {
             throw DomainException::of(ErrorCode::Unauthenticated, message: __('Your session has ended. Please sign in again.'));
         }
 

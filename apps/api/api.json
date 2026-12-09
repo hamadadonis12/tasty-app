@@ -65,7 +65,18 @@
                                                                         "type": "string"
                                                                     },
                                                                     "email": {
-                                                                        "type": "string"
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ],
+                                                                        "description": "Null for an address nobody can receive mail at (a driver's or\na customer's placeholder)."
+                                                                    },
+                                                                    "contact_email": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ],
+                                                                        "description": "For a driver, the email given when applying. Never verified."
                                                                     },
                                                                     "phone": {
                                                                         "type": [
@@ -108,6 +119,7 @@
                                                                     "id",
                                                                     "name",
                                                                     "email",
+                                                                    "contact_email",
                                                                     "phone",
                                                                     "role",
                                                                     "suspended",
@@ -229,7 +241,18 @@
                                                                     "type": "string"
                                                                 },
                                                                 "email": {
-                                                                    "type": "string"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "Null for an address nobody can receive mail at (a driver's or\na customer's placeholder)."
+                                                                },
+                                                                "contact_email": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "For a driver, the email given when applying. Never verified."
                                                                 },
                                                                 "phone": {
                                                                     "type": [
@@ -272,6 +295,7 @@
                                                                 "id",
                                                                 "name",
                                                                 "email",
+                                                                "contact_email",
                                                                 "phone",
                                                                 "role",
                                                                 "suspended",
@@ -414,7 +438,18 @@
                                                                     "type": "string"
                                                                 },
                                                                 "email": {
-                                                                    "type": "string"
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "Null for an address nobody can receive mail at (a driver's or\na customer's placeholder)."
+                                                                },
+                                                                "contact_email": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "For a driver, the email given when applying. Never verified."
                                                                 },
                                                                 "phone": {
                                                                     "type": [
@@ -457,6 +492,7 @@
                                                                 "id",
                                                                 "name",
                                                                 "email",
+                                                                "contact_email",
                                                                 "phone",
                                                                 "role",
                                                                 "suspended",

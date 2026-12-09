@@ -4545,7 +4545,13 @@ export interface operations {
                         data: string | {
                             id: string | null;
                             name: string;
-                            email: string;
+                            /**
+                             * @description Null for an address nobody can receive mail at (a driver's or
+                             *     a customer's placeholder).
+                             */
+                            email: string | null;
+                            /** @description For a driver, the email given when applying. Never verified. */
+                            contact_email: string | null;
                             phone: string | null;
                             /** @enum {string|null} */
                             role: "tastylife_admin" | "restaurant_owner" | "restaurant_staff" | "driver" | "customer" | null;
@@ -4606,7 +4612,13 @@ export interface operations {
                         data: string | {
                             id: string | null;
                             name: string;
-                            email: string;
+                            /**
+                             * @description Null for an address nobody can receive mail at (a driver's or
+                             *     a customer's placeholder).
+                             */
+                            email: string | null;
+                            /** @description For a driver, the email given when applying. Never verified. */
+                            contact_email: string | null;
                             phone: string | null;
                             /** @enum {string|null} */
                             role: "tastylife_admin" | "restaurant_owner" | "restaurant_staff" | "driver" | "customer" | null;
@@ -4686,7 +4698,13 @@ export interface operations {
                         data: string | {
                             id: string | null;
                             name: string;
-                            email: string;
+                            /**
+                             * @description Null for an address nobody can receive mail at (a driver's or
+                             *     a customer's placeholder).
+                             */
+                            email: string | null;
+                            /** @description For a driver, the email given when applying. Never verified. */
+                            contact_email: string | null;
                             phone: string | null;
                             /** @enum {string|null} */
                             role: "tastylife_admin" | "restaurant_owner" | "restaurant_staff" | "driver" | "customer" | null;

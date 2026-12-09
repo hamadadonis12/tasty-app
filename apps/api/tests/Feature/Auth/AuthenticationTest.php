@@ -212,11 +212,15 @@ final class AuthenticationTest extends TestCase
         // The owner signed in from home last week.
         $try('198.51.100.7', 'password')->assertOk();
 
-        foreach (range(1, 20) as $n) {
+        // Every try from an address not yet known counts, the owner's first
+        // sign-in included: 19 more fill the free allowance of 20.
+        foreach (range(1, 19) as $n) {
             $try("10.0.{$n}.1", 'guess')->assertStatus(401);
         }
 
-        // Past the free allowance a stranger must wait, briefly.
+        // Past the free allowance one more try gets the next slot; a second
+        // one at the same moment must wait, briefly.
+        $try('10.0.98.1', 'guess')->assertStatus(401);
         $wait = $try('10.0.99.1', 'guess')->assertStatus(429)->json('error.details.retry_after_seconds');
         $this->assertGreaterThan(0, $wait);
         $this->assertLessThanOrEqual(60, $wait);
@@ -229,6 +233,33 @@ final class AuthenticationTest extends TestCase
         $this->travel(61)->seconds();
         $this->forgetAuthenticatedUser();
         $try('192.0.2.50', 'password')->assertOk();
+    }
+
+    #[Test]
+    public function strangers_get_at_most_fifty_tries_an_hour_at_one_account(): void
+    {
+        // PR #53 review, finding 1: the hard per-account ceiling is back for
+        // addresses the account has never signed in from.
+        User::factory()->driver()->create(['phone' => '+243891234567']);
+        $try = fn (string $ip, string $password) => $this->withServerVariables(['REMOTE_ADDR' => $ip])
+            ->postJson('/api/v1/auth/login', ['identifier' => '0891234567', 'password' => $password, 'device_name' => 'x']);
+
+        // The owner, at home: their first sign-in there is one of the 50.
+        $try('198.51.100.7', 'password')->assertOk();
+
+        foreach (range(1, 49) as $n) {
+            $this->travel(61)->seconds(); // past any progressive wait
+            $try("10.{$n}.0.1", 'guess')->assertStatus(401);
+        }
+
+        $this->travel(61)->seconds();
+        $try('10.200.0.1', 'guess')->assertStatus(429);
+        // Even the right password from a stranger's address waits for the hour.
+        $try('10.201.0.1', 'password')->assertStatus(429);
+
+        // The owner at home is not affected.
+        $this->forgetAuthenticatedUser();
+        $try('198.51.100.7', 'password')->assertOk();
     }
 
     #[Test]

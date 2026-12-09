@@ -13,12 +13,12 @@ use App\Domain\Shared\Exceptions\DomainException;
 use App\Jobs\SendOtpSms;
 use App\Models\OtpCode;
 use App\Support\Security\KnownAddresses;
-use App\Support\Security\ProgressiveDelay;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 
 /**
  * Issuing and checking one-time codes.
@@ -78,60 +78,74 @@ final class OtpService
         }
 
         /*
-         * The number's ceiling across every address, the bill's guard when
-         * addresses change. It used to stop at 30 a day, and anyone could use
-         * those up so the owner got no code until tomorrow (review L3). Past
-         * the allowance it now slows down - two minutes, then four, up to
-         * fifteen between codes - instead of stopping. An address that has
-         * signed in with this number before is not held back by it.
+         * The number's ceiling, the bill's guard when addresses change: 30
+         * codes a day to addresses that have never signed in with this
+         * number. Hard, so guessing stays bounded at 30 codes x 5 tries a
+         * day (PR #53 review, finding 3). An address that has signed in with
+         * the number before is not counted, so a stranger using the 30 up
+         * never keeps the owner from getting a code on their usual network
+         * (review L3).
+         *
+         * Claimed before the code is made, atomically, and handed back if no
+         * code goes out (cooldown, lock). The wait given to a stranger is
+         * coarse - whole hours - so it cannot be used to time requests to the
+         * moment a slot opens (finding 2).
          */
-        $ceiling = $this->ceilingFor($phone, $purpose);
+        $ceiling = KnownAddresses::knows('otp:'.$phone->e164, $ip) ? null : $this->ceilingKey($phone, $purpose);
 
-        if (! KnownAddresses::knows('otp:'.$phone->e164, $ip) && ($wait = $ceiling->retryAfter()) > 0) {
+        if ($ceiling !== null && RateLimiter::hit($ceiling, 86400) > (int) config('otp.daily_per_phone_all_addresses')) {
+            RateLimiter::decrement($ceiling);
+
             throw DomainException::of(ErrorCode::RateLimited, [
-                'retry_after_seconds' => $wait,
+                'retry_after_seconds' => 3600 * max(1, (int) ceil(RateLimiter::availableIn($ceiling) / 3600)),
             ], __('Please wait a moment before asking for another code.'));
         }
 
-        [$record, $code] = DB::transaction(function () use ($phone, $purpose, $pendingRegistrationId, $ip): array {
-            $existing = $this->liveCodeFor($phone, $purpose);
+        try {
+            [$record, $code] = DB::transaction(function () use ($phone, $purpose, $pendingRegistrationId, $ip): array {
+                $existing = $this->liveCodeFor($phone, $purpose);
 
-            /*
-             * Resend cooldown.
-             *
-             * Without it, "resend" is a free SMS button: expensive, and an
-             * easy way to make someone's phone unusable.
-             */
-            if ($existing !== null) {
-                $cooldown = (int) config('otp.resend_cooldown_seconds');
-                $elapsed = $existing->created_at->diffInSeconds(now());
+                /*
+                 * Resend cooldown.
+                 *
+                 * Without it, "resend" is a free SMS button: expensive, and an
+                 * easy way to make someone's phone unusable.
+                 */
+                if ($existing !== null) {
+                    $cooldown = (int) config('otp.resend_cooldown_seconds');
+                    $elapsed = $existing->created_at->diffInSeconds(now());
 
-                if ($elapsed < $cooldown) {
-                    throw DomainException::of(ErrorCode::RateLimited, [
-                        'retry_after_seconds' => (int) ceil($cooldown - $elapsed),
-                    ], __('Please wait a moment before asking for another code.'));
+                    if ($elapsed < $cooldown) {
+                        throw DomainException::of(ErrorCode::RateLimited, [
+                            'retry_after_seconds' => (int) ceil($cooldown - $elapsed),
+                        ], __('Please wait a moment before asking for another code.'));
+                    }
+
+                    // A new code replaces the old one rather than joining it, so
+                    // only ever one is guessable at a time.
+                    $existing->forceFill(['consumed_at' => now()])->save();
                 }
 
-                // A new code replaces the old one rather than joining it, so
-                // only ever one is guessable at a time.
-                $existing->forceFill(['consumed_at' => now()])->save();
+                $code = $this->generateCode();
+
+                $record = OtpCode::create([
+                    'phone' => $phone->e164,
+                    'purpose' => $purpose,
+                    'code_hash' => Hash::make($code),
+                    'expires_at' => now()->addSeconds((int) config('otp.ttl_seconds')),
+                    'pending_registration_id' => $pendingRegistrationId,
+                    'ip_address' => $ip,
+                ]);
+
+                return [$record, $code];
+            });
+        } catch (\Throwable $e) {
+            if ($ceiling !== null) {
+                RateLimiter::decrement($ceiling);
             }
 
-            $code = $this->generateCode();
-
-            $record = OtpCode::create([
-                'phone' => $phone->e164,
-                'purpose' => $purpose,
-                'code_hash' => Hash::make($code),
-                'expires_at' => now()->addSeconds((int) config('otp.ttl_seconds')),
-                'pending_registration_id' => $pendingRegistrationId,
-                'ip_address' => $ip,
-            ]);
-
-            return [$record, $code];
-        });
-
-        $ceiling->record();
+            throw $e;
+        }
 
         /*
          * A stand-in code nobody receives (review L7). Driver password reset
@@ -346,15 +360,9 @@ final class OtpService
         return 'otp-lock:'.hash('sha256', $phone->e164.'|'.$purpose->value.'|'.$ip);
     }
 
-    private function ceilingFor(PhoneNumber $phone, OtpPurpose $purpose): ProgressiveDelay
+    private function ceilingKey(PhoneNumber $phone, OtpPurpose $purpose): string
     {
-        return new ProgressiveDelay(
-            'otp-sent:'.$phone->e164.'|'.$purpose->value,
-            free: (int) config('otp.daily_per_phone_all_addresses'),
-            windowSeconds: 86400,
-            baseSeconds: (int) config('otp.over_allowance_base_seconds'),
-            maxSeconds: (int) config('otp.over_allowance_max_seconds'),
-        );
+        return 'otp-sent-unknown:'.hash('sha256', $phone->e164.'|'.$purpose->value);
     }
 
     private function liveCodeFor(PhoneNumber $phone, OtpPurpose $purpose): ?OtpCode

@@ -148,53 +148,71 @@ final class AuthAbuseLimitsTest extends TestCase
     }
 
     #[Test]
-    public function past_its_daily_allowance_a_number_is_slowed_down_not_stopped(): void
+    public function a_number_still_has_a_hard_ceiling_across_unknown_addresses(): void
     {
-        // Review L3: a hard ceiling of 30 a day let anyone spend the owner's
-        // codes for the day. Past the allowance the codes are spaced out.
-        config(['otp.daily_per_phone' => 10, 'otp.daily_per_phone_all_addresses' => 2,
-            'otp.over_allowance_base_seconds' => 120, 'otp.over_allowance_max_seconds' => 900]);
+        // PR #53 review, finding 3: past the ceiling codes stop, so guessing
+        // stays bounded. The wait given is coarse, whole hours.
+        config(['otp.daily_per_phone' => 10, 'otp.daily_per_phone_all_addresses' => 2]);
 
-        $request = function (string $ip, int $minutesLater): int {
-            Carbon::setTestNow(now()->addMinutes($minutesLater));
+        $codes = [];
+        foreach (['203.0.113.1', '203.0.113.2', '203.0.113.3'] as $ip) {
+            Carbon::setTestNow(now()->addMinutes(5));
+            $codes[] = $this->withServerVariables(['REMOTE_ADDR' => $ip])
+                ->postJson('/api/v1/customer/auth/login/request', ['phone' => '+243850000001']);
+        }
 
-            return $this->withServerVariables(['REMOTE_ADDR' => $ip])
-                ->postJson('/api/v1/customer/auth/login/request', ['phone' => '+243850000001'])->status();
-        };
+        $this->assertSame([200, 200, 429], array_map(fn ($r) => $r->status(), $codes));
+        $this->assertSame(0, $codes[2]->json('error.details.retry_after_seconds') % 3600);
 
-        $this->assertSame(200, $request('203.0.113.1', 5));
-        $this->assertSame(200, $request('203.0.113.2', 5));
-        // Third: two minutes after the second is enough.
-        $this->assertSame(200, $request('203.0.113.3', 3));
-        // Fourth: now four minutes are needed, three is too soon...
-        $this->assertSame(429, $request('203.0.113.4', 3));
-        // ...and it goes through once they have passed.
-        $this->assertSame(200, $request('203.0.113.5', 2));
+        // Still refused an hour later from yet another address.
+        Carbon::setTestNow(now()->addHour());
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.4'])
+            ->postJson('/api/v1/customer/auth/login/request', ['phone' => '+243850000001'])->assertStatus(429);
     }
 
     #[Test]
-    public function the_slow_down_never_waits_longer_than_the_maximum(): void
+    public function a_refused_request_does_not_use_up_the_ceiling(): void
     {
-        config(['otp.daily_per_phone_all_addresses' => 1, 'otp.over_allowance_base_seconds' => 120, 'otp.over_allowance_max_seconds' => 900]);
+        config(['otp.daily_per_phone_all_addresses' => 2]);
         $phone = PhoneNumber::parse('+243850000001');
 
-        foreach (range(1, 8) as $n) {
-            Carbon::setTestNow(now()->addSeconds(901));
-            $this->otp->issue($phone, OtpPurpose::Login, ip: "203.0.113.{$n}");
+        $this->otp->issue($phone, OtpPurpose::Login, ip: '203.0.113.1');
+        try {
+            // Inside the resend cooldown: no code goes out.
+            $this->otp->issue($phone, OtpPurpose::Login, ip: '203.0.113.2');
+        } catch (DomainException) {
         }
 
-        try {
-            $this->otp->issue($phone, OtpPurpose::Login, ip: '203.0.113.99');
-            $this->fail('Asking again at once should have to wait.');
-        } catch (DomainException $e) {
-            $this->assertLessThanOrEqual(900, $e->details['retry_after_seconds']);
+        Carbon::setTestNow(now()->addMinutes(2));
+        $this->assertNotNull($this->otp->issue($phone, OtpPurpose::Login, ip: '203.0.113.3')['code']);
+    }
+
+    #[Test]
+    public function a_stranger_entering_codes_does_not_keep_the_owner_from_entering_theirs(): void
+    {
+        // PR #53 review, finding 2: the per-minute verify limit was the
+        // number's alone.
+        $code = $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.7'])
+            ->postJson('/api/v1/customer/auth/login/request', ['phone' => '+243850000001'])->assertOk()->json('data.code');
+
+        // Ten requests a minute that use up the limit without touching the
+        // code itself (no code given: refused after the limiter counts it).
+        foreach (range(1, 10) as $_) {
+            $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.9'])
+                ->postJson('/api/v1/customer/auth/login/verify', ['phone' => '+243850000001', 'device_name' => 'x'])->assertStatus(422);
         }
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.9'])
+            ->postJson('/api/v1/customer/auth/login/verify', ['phone' => '+243850000001', 'device_name' => 'x'])->assertStatus(429);
+
+        $owner = $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.7'])
+            ->postJson('/api/v1/customer/auth/login/verify', ['phone' => '+243850000001', 'code' => $code, 'device_name' => 'phone']);
+        $this->assertNotSame(429, $owner->status(), (string) $owner->getContent());
     }
 
     #[Test]
     public function an_address_that_signed_in_with_the_number_is_not_slowed_down(): void
     {
-        config(['otp.daily_per_phone_all_addresses' => 1, 'otp.over_allowance_base_seconds' => 600]);
+        config(['otp.daily_per_phone_all_addresses' => 1]);
         $phone = PhoneNumber::parse('+243850000001');
 
         // The owner signed in from home before.
