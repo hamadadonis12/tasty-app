@@ -26,9 +26,15 @@ return [
      * Goodwill points support may give a customer (tracker G-129). A point
      * is worth one franc when spent, so the defaults are about 50 000 CDF in
      * one gift and 100 000 CDF a month for one customer.
+     *
+     * And at most so many by one administrator in any 24 hours, to all
+     * customers together (PR #60 review, NF-167): one account - mistaken,
+     * careless or taken over - cannot hand out points without limit across
+     * many customers. The default is six of the largest gifts a day.
      */
     'goodwill' => [
         'max_points_per_grant' => (int) env('GOODWILL_MAX_POINTS_PER_GRANT', 50000),
         'max_points_per_30_days' => (int) env('GOODWILL_MAX_POINTS_PER_30_DAYS', 100000),
+        'max_points_per_admin_per_day' => (int) env('GOODWILL_MAX_POINTS_PER_ADMIN_PER_DAY', 300000),
     ],
 ];

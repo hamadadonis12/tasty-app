@@ -231,6 +231,45 @@ final class CustomerLookupTest extends TestCase
     }
 
     #[Test]
+    public function one_administrator_can_give_only_so_many_points_a_day_to_everyone_together(): void
+    {
+        // PR #60 review, NF-167.
+        config([
+            'growth.goodwill.max_points_per_grant' => 1000,
+            'growth.goodwill.max_points_per_30_days' => 100000,
+            'growth.goodwill.max_points_per_admin_per_day' => 1500,
+        ]);
+        [$a, $b, $c] = [$this->customer(), $this->customer(), $this->customer()];
+
+        $this->give($a, 1000)->assertCreated();
+        $this->give($b, 500)->assertCreated();
+        $this->give($c, 1)
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'VALIDATION_FAILED')
+            ->assertJsonPath('error.details.limit', 'per_administrator')
+            ->assertJsonPath('error.details.points.0', 'You can give 0 more goodwill points in the next 24 hours (at most 1500 a day for one administrator). Ask another administrator if more is needed.');
+
+        // The refusal is on the trail; the points are not in the ledger.
+        $refused = AuditLog::where('action', 'customer.goodwill_refused')->sole();
+        $this->assertSame($this->admin->id, (int) $refused->actor_id);
+        $this->assertSame('per_administrator', $refused->after['limit']);
+        $this->assertSame(1500, $refused->after['given_last_24_hours']);
+        $this->assertSame(0, LoyaltyEntry::where('customer_id', $c->id)->count());
+
+        // Another administrator has their own allowance.
+        $other = User::factory()->admin()->create();
+        $this->forgetAuthenticatedUser();
+        $this->actingAs($other)->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson("/api/v1/admin/customers/{$c->public_id}/goodwill", ['points' => 300, 'reason' => 'Order arrived an hour late'])
+            ->assertCreated();
+
+        // A day later the first one's is back.
+        $this->forgetAuthenticatedUser();
+        $this->travel(25)->hours();
+        $this->give($c, 1000)->assertCreated();
+    }
+
+    #[Test]
     public function an_erased_account_gets_no_points(): void
     {
         $customer = Customer::factory()->create(['user_id' => null]);
