@@ -414,7 +414,7 @@
   "proof.leftAtDoor": "Left at the door",
   "proof.takenAt": "Taken {when}",
   "proof.alt": "The driver’s photo of the delivery",
-  "proof.linkExpires": "Private link, works until {when}. Reload the page for a new one.",
+  "proof.viewRecorded": "Each time this photo is opened, it is recorded in the audit log.",
   "proof.removed": "Deleted {when} under the retention rules.",
   "orders.scheduledFor": "Wanted for",
   "orders.releasedAt": "Sent to the kitchen",

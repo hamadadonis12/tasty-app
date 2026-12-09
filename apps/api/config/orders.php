@@ -110,6 +110,9 @@ return [
         'dispatch_buffer_minutes' => (int) env('ORDER_SCHEDULING_DISPATCH_BUFFER_MINUTES', 10),
         // Scheduled orders one customer may have waiting at once.
         'max_waiting_per_customer' => (int) env('ORDER_SCHEDULING_MAX_WAITING', 3),
+        // Orders one branch takes for the same slot, so a popular time does
+        // not send a kitchen a rush all at once (0: no limit).
+        'max_per_slot' => (int) env('ORDER_SCHEDULING_MAX_PER_SLOT', 5),
         'late_release_cancel_minutes' => (int) env('ORDER_SCHEDULING_LATE_CANCEL_MINUTES', 60),
     ],
 

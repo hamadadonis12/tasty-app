@@ -130,7 +130,7 @@ export default async function DeliveryPage({
       </Card>
 
       <Card title={t("proof.title")}>
-        <DeliveryProof proof={delivery.proof} t={t} locale={locale} />
+        <DeliveryProof deliveryId={delivery.id} proof={delivery.proof} t={t} locale={locale} />
       </Card>
 
       {delivery.help_requested_at && (

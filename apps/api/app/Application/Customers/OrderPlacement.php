@@ -129,7 +129,7 @@ final class OrderPlacement
              */
             if ($quoteId !== null && in_array($e->errorCode, [ErrorCode::QuoteExpired, ErrorCode::MenuChanged], true)) {
                 throw DomainException::of($e->errorCode, $e->details + [
-                    'quote' => $this->freshQuote($customer, $branch, $address, $lines, $pickup),
+                    'quote' => $this->freshQuote($customer, $branch, $address, $lines, $pickup, $scheduledFor),
                 ], $e->getMessage());
             }
 
@@ -233,7 +233,7 @@ final class OrderPlacement
 
             if ($scheduledFor !== null) {
                 $travelMinutes = $this->scheduling->travelMinutes($branch, $this->dropoffCell($address), $pickup);
-                $scheduledFor = $this->scheduling->assertBookable($branch, $scheduledFor, $travelMinutes);
+                $scheduledFor = $this->scheduling->assertBookable($branch, $scheduledFor, $travelMinutes, lockSlot: true);
                 $kitchenAt = $scheduledFor->subMinutes($branch->effectivePreparationMinutes() + $travelMinutes);
             }
 
@@ -700,15 +700,28 @@ final class OrderPlacement
      * @param  array<int, array<string, mixed>>  $lines
      * @return array<string, mixed>|null
      */
-    private function freshQuote(Customer $customer, Branch $branch, ?CustomerAddress $address, array $lines, bool $pickup): ?array
+    private function freshQuote(Customer $customer, Branch $branch, ?CustomerAddress $address, array $lines, bool $pickup, ?CarbonImmutable $scheduledFor = null): ?array
     {
         try {
+            /*
+             * An order for later is priced for when the kitchen would get it
+             * (G-124), as at placement: priced "now", a breakfast booked at
+             * night would come back as closed or unavailable.
+             */
+            $kitchenAt = null;
+            if ($scheduledFor !== null) {
+                $travel = $this->scheduling->travelMinutes($branch, $this->dropoffCell($address), $pickup);
+                $slot = $this->scheduling->assertBookable($branch, $scheduledFor, $travel);
+                $kitchenAt = $slot->subMinutes($branch->effectivePreparationMinutes() + $travel);
+            }
+
             $validated = $this->cart->validate(
                 $branch->fresh(['restaurant']),
                 $lines,
                 $address === null ? null : (float) $address->lat,
                 $address === null ? null : (float) $address->lng,
                 fulfilment: $pickup ? CartValidator::PICKUP : CartValidator::DELIVERY,
+                kitchenAt: $kitchenAt,
             );
         } catch (DomainException) {
             // The basket cannot be priced at all now; the refusal says why

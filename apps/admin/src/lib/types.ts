@@ -73,10 +73,17 @@ export type DeliveryEvent = {
  * one here would make every console session a way to collect somebody else's
  * order.
  */
-/** The driver's photo of the hand-over (feature #41), by a link that expires in minutes. */
+/**
+ * The driver's photo of the hand-over (feature #41). The console opens it
+ * through its own authenticated route (/delivery-proof/{delivery}); the API
+ * sends it no link.
+ */
 export type DeliveryProof = {
   taken_at: string | null;
   left_at_door: boolean;
+  /** Still kept; false once deleted under the retention rules. */
+  has_photo?: boolean;
+  /** Always null for the console. */
   photo_url: string | null;
   photo_expires_at: string | null;
   /** Deleted after the retention period. */

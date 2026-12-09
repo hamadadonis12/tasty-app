@@ -84,7 +84,11 @@ class ActiveDelivery {
     this.unreachableAfter,
     this.tipCentimes = 0,
     this.proof = ProofState.none,
+    this.currency = 'CDF',
   });
+
+  /// The order's currency: the cash to collect and the tip are in it.
+  final String currency;
 
   /// The customer's tip, all of it the driver's (tracker #54). Part of
   /// [cashToCollectCentimes] when it is collected at the door.
@@ -183,6 +187,7 @@ class ActiveDelivery {
       canReportFailure: failure['can_report'] as bool? ?? false,
       unreachableAfter: DateTime.tryParse(failure['unreachable_after'] as String? ?? ''),
       tipCentimes: (order['tip_centimes'] as num?)?.toInt() ?? 0,
+      currency: order['currency'] as String? ?? 'CDF',
       proof: json['proof'] is Map<String, dynamic>
           ? ProofState.fromJson(json['proof'] as Map<String, dynamic>)
           : ProofState.none,

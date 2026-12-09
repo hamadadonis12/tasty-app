@@ -288,9 +288,10 @@ class _DropoffCard extends StatelessWidget {
             key: const Key('cash-to-collect'),
             icon: Icons.payments_outlined,
             label: l.cashToCollect,
+            // In the order's own currency, tip included (tracker #54).
             value: delivery.tipCentimes > 0
-                ? '${formatCdf(delivery.cashToCollectCentimes)} (${l.tipInCashToCollect(formatCdf(delivery.tipCentimes))})'
-                : formatCdf(delivery.cashToCollectCentimes),
+                ? '${formatMoney(delivery.cashToCollectCentimes, delivery.currency)} (${l.tipInCashToCollect(formatMoney(delivery.tipCentimes, delivery.currency))})'
+                : formatMoney(delivery.cashToCollectCentimes, delivery.currency),
           ),
         // The customer's tip, all of it the driver's (tracker #54); in the
         // cash above when it is collected at the door.
@@ -299,7 +300,7 @@ class _DropoffCard extends StatelessWidget {
             key: const Key('tip-from-customer'),
             icon: Icons.volunteer_activism_outlined,
             label: l.tipFromCustomer,
-            value: formatCdf(delivery.tipCentimes),
+            value: formatMoney(delivery.tipCentimes, delivery.currency),
           ),
         DriverDetailRow(icon: Icons.place_outlined, label: l.address, value: dropoff.address ?? ''),
         // Shown once number masking gives a number to call (DA-06).

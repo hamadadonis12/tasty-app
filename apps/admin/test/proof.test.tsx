@@ -33,8 +33,6 @@ afterEach(async () => {
   view = null;
 });
 
-const signed = "https://api.example.test/api/v1/files/delivery-proofs/dl-1?expires=1&signature=abc";
-
 const dispute = {
   id: "dp-1",
   order_id: "o-1",
@@ -72,8 +70,10 @@ describe("proof of delivery on a dispute (feature #41)", () => {
                     proof: {
                       taken_at: "2026-12-03T17:40:00+00:00",
                       left_at_door: true,
-                      photo_url: signed,
-                      photo_expires_at: "2026-12-03T17:45:00+00:00",
+                      has_photo: true,
+                      // The API gives the console no link (review A1).
+                      photo_url: null,
+                      photo_expires_at: null,
                       removed_at: null,
                     },
                   },
@@ -88,7 +88,8 @@ describe("proof of delivery on a dispute (feature #41)", () => {
     assert.deepEqual(apiCalls.map((c) => c.path), ["/admin/disputes/dp-1", "/admin/orders/o-1"]);
     assert.match(view.text(), /Proof of delivery/);
     assert.match(view.text(), /Left at the door/);
-    assert.equal(view.get("img").getAttribute("src"), signed);
+    // Through the console's own authenticated route, never a host-bound link.
+    assert.equal(view.get("img").getAttribute("src"), "/delivery-proof/dl-1");
   });
 
   it("still shows the dispute when the order cannot be read", async () => {
@@ -105,14 +106,40 @@ describe("the proof component", () => {
   it("says when a photo was deleted under the retention rules", async () => {
     view = await render(
       <DeliveryProof
+        deliveryId="dl-1"
         t={translatorFor("en")}
         locale="en"
-        proof={{ taken_at: "2026-09-01T10:00:00+00:00", left_at_door: false, photo_url: null, photo_expires_at: null, removed_at: "2026-12-01T03:30:00+00:00" }}
+        proof={{ taken_at: "2026-09-01T10:00:00+00:00", left_at_door: false, has_photo: false, photo_url: null, photo_expires_at: null, removed_at: "2026-12-01T03:30:00+00:00" }}
       />,
     );
 
     assert.match(view.text(), /Deleted .* under the retention rules/);
     assert.equal(view.container.querySelector("img"), null);
+  });
+});
+
+describe("the console's proof-photo route (review A1)", () => {
+  it("fetches the photo with the administrator's session, from the audited admin endpoint", async () => {
+    const { GET } = await import("../src/app/delivery-proof/[delivery]/route.ts");
+    apiAnswers(() => ({ body: { data: null } }));
+
+    const id = "11111111-1111-1111-1111-111111111111";
+    const response = await GET({} as never, { params: Promise.resolve({ delivery: id }) });
+
+    assert.equal(response.status, 200);
+    assert.equal(apiCalls.at(-1)?.path, `/admin/deliveries/${id}/proof-photo`);
+    assert.match(response.headers.get("Cache-Control") ?? "", /no-store/);
+  });
+
+  it("refuses anything but a delivery id, and anyone without a session", async () => {
+    const { GET } = await import("../src/app/delivery-proof/[delivery]/route.ts");
+
+    assert.equal((await GET({} as never, { params: Promise.resolve({ delivery: "../admin" }) })).status, 404);
+    cookieJar.delete("tastylife_admin_session");
+    assert.equal(
+      (await GET({} as never, { params: Promise.resolve({ delivery: "11111111-1111-1111-1111-111111111111" }) })).status,
+      404,
+    );
   });
 });
 

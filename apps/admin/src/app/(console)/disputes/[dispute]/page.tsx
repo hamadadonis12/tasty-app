@@ -67,7 +67,7 @@ export default async function DisputePage({ params }: { params: Promise<{ disput
       {proofs.length > 0 && (
         <Card title={t("proof.title")}>
           {proofs.map((p) => (
-            <DeliveryProof key={p.id} proof={p.proof} t={t} locale={locale} />
+            <DeliveryProof key={p.id} deliveryId={p.id} proof={p.proof} t={t} locale={locale} />
           ))}
         </Card>
       )}

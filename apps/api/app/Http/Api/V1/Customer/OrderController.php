@@ -339,20 +339,33 @@ final class OrderController extends Controller
         return ApiResponse::data($orders);
     }
 
-    /** The one order still on its way, if there is one. */
+    /**
+     * The order on its way, if there is one, and any other.
+     *
+     * Usually one. An order for later released while another is on its way
+     * makes two (G-124): the one that most recently went to its restaurant
+     * is `data`, and `meta.also_active` lists the others, so the app can
+     * point to them instead of hiding them.
+     */
     public function active(Request $request): JsonResponse
     {
-        // An order for later is not on its way until it is released (G-124);
-        // it is in the history with its time.
-        $order = Order::where('customer_id', $this->customer($request)->id)
+        $orders = Order::where('customer_id', $this->customer($request)->id)
             ->whereNotIn('status', ['delivered', 'cancelled', OrderStatus::Scheduled->value])
             ->with(['items.modifiers', 'branch.restaurant'])
-            ->orderByDesc('placed_at')
-            ->first();
+            ->orderByRaw('coalesce(released_at, placed_at) desc')
+            ->orderByDesc('id')
+            ->limit(5)
+            ->get();
+        $order = $orders->first();
 
         // Null rather than 404: "you have nothing in flight" is a normal
         // answer to this question, not a missing resource.
-        return ApiResponse::data($order === null ? null : CustomerOrderResource::make($order));
+        return ApiResponse::data($order === null ? null : CustomerOrderResource::make($order), meta: [
+            'also_active' => $orders->slice(1)->map(fn (Order $o): array => [
+                'id' => $o->public_id,
+                'reference' => $o->reference,
+            ])->values()->all(),
+        ]);
     }
 
     public function show(Request $request, string $order): JsonResponse

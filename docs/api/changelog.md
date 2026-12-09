@@ -28,6 +28,13 @@ Added (no client changes needed; older apps keep working):
   error `PROOF_PHOTO_REQUIRED`; an altered or expired signed link answers
   `FORBIDDEN`.
 
+Review fixes (same release): slots take at most `ORDER_SCHEDULING_MAX_PER_SLOT`
+orders per branch (default 5; a full slot is not offered, and placing into it
+is refused with `SLOT_UNAVAILABLE`, reason `full`). `GET /customer/orders/active`
+adds `meta.also_active` (other orders on their way). Admin delivery and order
+answers give the proof photo as `has_photo` with no link; the console opens
+it through `GET /admin/deliveries/{delivery}/proof-photo`, audited per view.
+
 Changed: none of the above changes an existing field's meaning, except that
 the order statuses gain `scheduled`. A client that does not know it shows
 the order as not yet started.

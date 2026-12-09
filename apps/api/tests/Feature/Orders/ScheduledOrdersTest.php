@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Orders;
 
+use App\Application\Customers\QuoteBook;
 use App\Application\Orders\OrderScheduling;
 use App\Domain\Accounts\Role;
 use App\Domain\Orders\OrderStatus;
@@ -410,5 +411,88 @@ final class ScheduledOrdersTest extends TestCase
 
         $this->assertSame('2026-12-03T16:30:00+00:00', app(OrderScheduling::class)->releaseAt($order)?->toIso8601String());
         $this->assertInstanceOf(CarbonImmutable::class, app(OrderScheduling::class)->releaseAt($order));
+    }
+
+    // --- Review fixes (PR #52 review A2, A5, A6, A10) --------------------------
+
+    #[Test]
+    public function a_slot_takes_only_so_many_orders_and_a_full_slot_is_not_offered(): void
+    {
+        config(['orders.scheduling.max_per_slot' => 1]);
+
+        $this->place(['scheduled_for' => '2026-12-03T17:00:00+00:00'])->assertCreated();
+        $this->assertNotContains('2026-12-03T17:00:00+00:00', array_column($this->slotsResponse()['days'][0]['slots'], 'starts_at'));
+
+        $this->place(['scheduled_for' => '2026-12-03T17:00:00+00:00'])->assertStatus(409)
+            ->assertJsonPath('error.code', 'SLOT_UNAVAILABLE')
+            ->assertJsonPath('error.details.reason', 'full');
+        $this->assertSame(1, Order::query()->count());
+
+        // A cancelled order frees its place.
+        Order::query()->sole()->forceFill(['status' => OrderStatus::Cancelled])->save();
+        $this->assertContains('2026-12-03T17:00:00+00:00', array_column($this->slotsResponse()['days'][0]['slots'], 'starts_at'));
+    }
+
+    #[Test]
+    public function a_released_order_is_not_flagged_as_waiting_since_it_was_booked(): void
+    {
+        $this->place(['scheduled_for' => '2026-12-03T17:00:00+00:00'])->assertCreated();
+
+        Carbon::setTestNow(Carbon::parse('2026-12-03 16:30:00', 'UTC'));
+        $this->release();
+
+        $this->forgetAuthenticatedUser();
+        $alerts = (array) $this->actingAs($this->owner)
+            ->getJson("/api/v1/owner/branches/{$this->branch->public_id}/dashboard")
+            ->assertOk()->json('data.alerts');
+        $this->assertNotContains('unaccepted_orders', array_column($alerts, 'type'));
+    }
+
+    #[Test]
+    public function a_released_order_and_one_already_on_its_way_are_both_named(): void
+    {
+        $this->place(['scheduled_for' => '2026-12-03T17:00:00+00:00'])->assertCreated();
+        $later = Order::query()->sole();
+
+        Carbon::setTestNow(Carbon::parse('2026-12-03 16:20:00', 'UTC'));
+        $now = $this->place()->assertCreated()->json('data.id');
+
+        Carbon::setTestNow(Carbon::parse('2026-12-03 16:30:00', 'UTC'));
+        $this->release();
+
+        $this->forgetAuthenticatedUser();
+        $this->actingAs($this->customerUser())->getJson('/api/v1/customer/orders/active')->assertOk()
+            // The one that most recently went to its kitchen, and the other.
+            ->assertJsonPath('data.id', $later->public_id)
+            ->assertJsonPath('meta.also_active.0.id', $now);
+    }
+
+    #[Test]
+    public function a_new_price_for_an_order_for_later_is_for_the_slot_not_for_now(): void
+    {
+        // 06:00 local, closed until 08:00: priced "now", nothing could be quoted.
+        Carbon::setTestNow(Carbon::parse('2026-12-03 05:00:00', 'UTC'));
+        $this->forgetAuthenticatedUser();
+        $quote = $this->actingAs($this->customerUser())->postJson('/api/v1/customer/cart/validate', [
+            'branch_id' => $this->branch->public_id,
+            'address_id' => $this->address->public_id,
+            'lines' => [['item_id' => $this->burger->public_id, 'quantity' => 1]],
+            'scheduled_for' => '2026-12-03T09:00:00+00:00',
+        ])->assertOk()->json('data');
+
+        Carbon::setTestNow(now()->addMinutes(QuoteBook::lockMinutes() + 1));
+        $this->forgetAuthenticatedUser();
+        $this->actingAs($this->customerUser())
+            ->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson('/api/v1/customer/orders', [
+                'branch_id' => $this->branch->public_id,
+                'address_id' => $this->address->public_id,
+                'lines' => [['item_id' => $this->burger->public_id, 'quantity' => 1]],
+                'quote_id' => $quote['quote']['id'],
+                'client_total_centimes' => $quote['total_centimes'],
+                'scheduled_for' => '2026-12-03T09:00:00+00:00',
+            ])->assertStatus(409)
+            ->assertJsonPath('error.code', 'QUOTE_EXPIRED')
+            ->assertJsonStructure(['error' => ['details' => ['quote' => ['id', 'total_centimes']]]]);
     }
 }

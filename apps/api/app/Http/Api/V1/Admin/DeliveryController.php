@@ -6,6 +6,7 @@ namespace App\Http\Api\V1\Admin;
 
 use App\Application\Audit\AuditLogger;
 use App\Application\Deliveries\AdminDeliverySearch;
+use App\Application\Deliveries\DeliveryProofs;
 use App\Application\Deliveries\DeliveryStateMachine;
 use App\Application\Dispatch\DispatchService;
 use App\Application\Handover\HandoverService;
@@ -22,6 +23,7 @@ use App\Models\DispatchOffer;
 use App\Support\SystemText;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
 final class DeliveryController extends Controller
 {
@@ -105,22 +107,35 @@ final class DeliveryController extends Controller
                 'attempts_remaining' => $model->handoverCode?->attemptsRemaining(),
             ],
 
-            // The driver's photo of the hand-over (feature #41), by a link
-            // that works for a few minutes. Looking is on the record.
-            'proof' => $this->proof($request, $model),
+            // The driver's photo of the hand-over (feature #41): whether
+            // there is one. The photo itself comes from proofPhoto() below.
+            'proof' => DeliveryProofPresenter::make($model, signedLink: false),
         ]);
     }
 
-    /** @return array<string, mixed>|null */
-    private function proof(Request $request, Delivery $model): ?array
+    /**
+     * The hand-over photo itself (feature #41), for the console's own
+     * authenticated route, like failed-delivery evidence. Every view is on
+     * the record.
+     */
+    public function proofPhoto(Request $request, string $delivery): Response
     {
-        $proof = DeliveryProofPresenter::make($model);
+        $this->requirePermission($request, Permission::AdminDeliveryView);
 
-        if ($proof !== null && $proof['photo_url'] !== null) {
-            app(AuditLogger::class)->record('delivery.proof_photo_viewed', $model, $request->user());
+        $model = $this->find($delivery);
+
+        if ($model->getAttribute('proof_photo_path') === null) {
+            throw DomainException::of(ErrorCode::NotFound);
         }
 
-        return $proof;
+        app(AuditLogger::class)->record('delivery.proof_photo_viewed', $model, $request->user());
+
+        return new Response(app(DeliveryProofs::class)->bytes($model), 200, [
+            'Content-Type' => 'image/jpeg',
+            'Content-Disposition' => 'inline; filename="delivery.jpg"',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function cancel(Request $request, string $delivery): JsonResponse

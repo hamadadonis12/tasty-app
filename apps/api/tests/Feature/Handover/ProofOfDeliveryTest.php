@@ -344,12 +344,28 @@ final class ProofOfDeliveryTest extends TestCase
         $this->forgetAuthenticatedUser();
         $proof = $this->actingAs($admin)->getJson("/api/v1/admin/deliveries/{$delivery->public_id}")->assertOk()->json('data.proof');
         $this->assertFalse($proof['left_at_door']);
-        $this->assertNotNull($proof['photo_url']);
-        $this->assertTrue(AuditLog::query()->where('action', 'delivery.proof_photo_viewed')->exists());
+        $this->assertTrue($proof['has_photo']);
+        // No link signed for whatever host the console's server called
+        // (review A1): the console fetches it through the audited route.
+        $this->assertNull($proof['photo_url']);
+        $this->assertFalse(AuditLog::query()->where('action', 'delivery.proof_photo_viewed')->exists());
 
-        // The order page (and from it the dispute pages) shows it too.
+        // The order page (and from it the dispute pages) says so too, and
+        // hands out no link either (review A4).
         $this->actingAs($admin)->getJson("/api/v1/admin/orders/{$order->public_id}")->assertOk()
-            ->assertJsonPath('data.deliveries.0.proof.left_at_door', false);
+            ->assertJsonPath('data.deliveries.0.proof.has_photo', true)
+            ->assertJsonPath('data.deliveries.0.proof.photo_url', null);
+
+        // Opening the photo is permitted, private and on the record.
+        $photo = $this->actingAs($admin)->get("/api/v1/admin/deliveries/{$delivery->public_id}/proof-photo")
+            ->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->assertSame("\xFF\xD8", substr((string) $photo->getContent(), 0, 2));
+        $this->assertStringContainsString('no-store', (string) $photo->headers->get('Cache-Control'));
+        $this->assertSame(1, AuditLog::query()->where('action', 'delivery.proof_photo_viewed')->count());
+
+        // Not for a customer or a driver.
+        $this->forgetAuthenticatedUser();
+        $this->actingAs($this->customerUser())->getJson("/api/v1/admin/deliveries/{$delivery->public_id}/proof-photo")->assertForbidden();
     }
 
     #[Test]
@@ -401,5 +417,46 @@ final class ProofOfDeliveryTest extends TestCase
         $this->assertNotNull($delivery->proof_photo_removed_at);
         $this->assertNotNull($delivery->proof_photo_taken_at);
         $this->assertSame([], Storage::disk('documents')->allFiles());
+    }
+
+    #[Test]
+    public function a_huge_photo_is_refused_from_its_header_before_it_is_decoded(): void
+    {
+        $this->place()->assertCreated();
+        $delivery = $this->atTheDoor(Order::query()->sole());
+
+        // A tiny PNG whose header claims 5000 x 4000 (20 MP): refused on the
+        // header alone, never decoded (review A3).
+        $image = imagecreatetruecolor(10, 10);
+        ob_start();
+        imagepng($image);
+        $png = (string) ob_get_clean();
+        $png = substr($png, 0, 16).pack('NN', 5000, 4000).substr($png, 24);
+        $path = tempnam(sys_get_temp_dir(), 'huge').'.png';
+        file_put_contents($path, $png);
+
+        $this->upload($delivery, new UploadedFile($path, 'huge.png', 'image/png', null, true))
+            ->assertStatus(422)->assertJsonPath('error.details.photo.0', 'That photograph is too large. Use one under 16 megapixels.');
+        $this->assertNull($delivery->fresh()->proof_photo_path);
+    }
+
+    #[Test]
+    public function a_large_photo_is_kept_no_bigger_than_1600_pixels(): void
+    {
+        $this->place()->assertCreated();
+        $delivery = $this->atTheDoor(Order::query()->sole());
+
+        $image = imagecreatetruecolor(2400, 1800);
+        ob_start();
+        imagejpeg($image, null, 60);
+        $path = tempnam(sys_get_temp_dir(), 'big').'.jpg';
+        file_put_contents($path, (string) ob_get_clean());
+
+        $this->upload($delivery, new UploadedFile($path, 'big.jpg', 'image/jpeg', null, true))->assertCreated();
+
+        $kept = Crypt::decryptString((string) Storage::disk('documents')->get((string) $delivery->fresh()->proof_photo_path));
+        $size = getimagesizefromstring($kept);
+        $this->assertNotFalse($size);
+        $this->assertSame([1600, 1200], [$size[0], $size[1]]);
     }
 }

@@ -707,7 +707,12 @@ class ApiOrderingRepository with _Envelope implements OrderingRepository {
         final data = json['data'];
         // Null is the normal answer to "is anything on its way", not an error.
         if (data is! Map) return const Success<CustomerOrder?>(null);
-        return Success<CustomerOrder?>(CustomerOrder.fromJson(data.cast<String, dynamic>()));
+        // Other orders on their way travel in meta (G-124).
+        final meta = json['meta'] is Map ? (json['meta'] as Map).cast<String, dynamic>() : const <String, dynamic>{};
+        return Success<CustomerOrder?>(CustomerOrder.fromJson({
+          ...data.cast<String, dynamic>(),
+          'also_active': meta['also_active'],
+        }));
       },
       (failure) => Failure<CustomerOrder?>(failure),
     );

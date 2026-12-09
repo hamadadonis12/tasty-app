@@ -52,6 +52,18 @@ void main() {
       expect(delivery.tipCentimes, 100000);
     });
 
+    test('the tip and the cash are in the order\'s own currency', () {
+      final delivery = ActiveDelivery.fromJson({
+        'id': 'd-usd',
+        'stage': 'arrived',
+        'order': {'currency': 'USD', 'tip_centimes': 200, 'cash_to_collect_centimes': 1700},
+      });
+
+      expect(delivery.currency, 'USD');
+      expect(delivery.tipCentimes, 200);
+      expect(deliveryFixture(stage: 'arrived').currency, 'CDF');
+    });
+
     test('earnings carry tips per delivery and per currency', () {
       final summary = EarningsSummary.fromJson({
         'period': 'today',
