@@ -93,6 +93,9 @@ describe("a customer's page (G-129)", () => {
 
     assert.ok(apiCalls.some((c) => c.path.startsWith(`/admin/orders?customer_id=${CUSTOMER}`)));
     assert.match(view.text(), /Didier Mbuyi/);
+    // In full on their own page, saying that it is recorded (NF-169).
+    assert.match(view.text(), /\+243891234567/);
+    assert.match(view.text(), /recorded in the audit trail/);
     assert.match(view.text(), /Points they can spend/);
     assert.match(view.text(), /310/);
     assert.ok(view.get('a[href="/orders/o-1"]'));
@@ -164,15 +167,33 @@ describe("a customer's page (G-129)", () => {
     apiAnswers((call) =>
       call.path.startsWith("/auth/me")
         ? me(["admin.order.view", "admin.data.export"])
-        : page([{ id: CUSTOMER, name: "Didier Mbuyi", phone: "+243891234567", email: null, status: "suspended", joined_at: null }]),
+        : page([{ id: CUSTOMER, name: "Didier Mbuyi", phone: "••••••••4567", email: "d•••@example.cd", status: "suspended", joined_at: null }]),
     );
     view = await render(await CustomersPage({ searchParams: Promise.resolve({ q: "089 123 4567" }) }));
 
     assert.equal(apiCalls[0].path, "/admin/customers?per_page=25&page=1&q=089+123+4567");
     assert.ok(view.get(`a[href="/customers/${CUSTOMER}"]`));
     assert.match(view.text(), /Suspended/);
+    // The API shortens contact details in lists (NF-169); the page says where the full ones are.
+    assert.match(view.text(), /••••••••4567/);
+    assert.match(view.text(), /Open a customer to see them in full/);
     const download = view.get('form[action="/exports/customers"]');
     assert.ok(download.querySelector('input[name="q"][value="089 123 4567"]'));
+    // Contact details in the file are offered only to those allowed.
+    assert.equal(download.querySelector('input[name="contacts"]'), null);
+  });
+
+  it("offers phone numbers and emails in the download to an administrator allowed them (NF-169)", async () => {
+    apiAnswers((call) =>
+      call.path.startsWith("/auth/me")
+        ? me(["admin.order.view", "admin.data.export", "admin.customer.contact.export"])
+        : page([{ id: CUSTOMER, name: "Didier Mbuyi", phone: "••••••••4567", email: null, status: "active", joined_at: null }]),
+    );
+    view = await render(await CustomersPage({ searchParams: Promise.resolve({ q: "mbuyi" }) }));
+
+    const box = view.get('form[action="/exports/customers"] input[name="contacts"]') as HTMLInputElement;
+    assert.equal(box.type, "checkbox");
+    assert.equal(box.checked, false);
   });
 });
 
@@ -343,6 +364,12 @@ describe("downloading a list (G-129)", () => {
 
     assert.equal(response.status, 200);
     assert.equal(apiCalls[0].path, "/admin/exports/orders?status=delivered&from=2026-12-01&to=2026-12-08&separator=semicolon");
+
+    // Contact details only for the lists that have them (NF-169).
+    await exportRoute.GET(new NextRequest("http://localhost/exports/orders?from=2026-12-01&to=2026-12-08&contacts=1"), { params: Promise.resolve({ kind: "orders" }) });
+    await exportRoute.GET(new NextRequest("http://localhost/exports/drivers?contacts=1"), { params: Promise.resolve({ kind: "drivers" }) });
+    assert.equal(apiCalls[1].path, "/admin/exports/orders?from=2026-12-01&to=2026-12-08&contacts=1");
+    assert.equal(apiCalls[2].path, "/admin/exports/drivers");
     assert.equal(apiCalls[0].headers.authorization ?? apiCalls[0].headers.Authorization, "Bearer tok-1");
     assert.equal(response.headers.get("Cache-Control"), "no-store, private");
   });

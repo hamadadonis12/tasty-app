@@ -62,7 +62,10 @@ final class CustomerLookupTest extends TestCase
                 ->assertOk()
                 ->assertJsonCount(1, 'data')
                 ->assertJsonPath('data.0.id', $didier->public_id)
-                ->assertJsonPath('data.0.status', 'active');
+                ->assertJsonPath('data.0.status', 'active')
+                // A list shows only enough to tell people apart (NF-169).
+                ->assertJsonPath('data.0.phone', '••••••••4567')
+                ->assertJsonPath('data.0.email', 'd•••@example.cd');
         }
 
         // A wildcard is searched for literally.
@@ -99,6 +102,29 @@ final class CustomerLookupTest extends TestCase
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.status', 'suspended');
+    }
+
+    #[Test]
+    public function full_contact_details_are_on_the_customers_own_page_and_viewing_them_is_audited(): void
+    {
+        // PR #60 review, NF-169.
+        $didier = $this->customer(['name' => 'Didier Mbuyi', 'phone' => '+243891234567', 'email' => 'didier@example.cd']);
+
+        foreach (range(1, 3) as $_) {
+            $this->actingAs($this->admin)->getJson("/api/v1/admin/customers/{$didier->public_id}")
+                ->assertOk()
+                ->assertJsonPath('data.phone', '+243891234567')
+                ->assertJsonPath('data.email', 'didier@example.cd');
+        }
+
+        // Once per administrator and customer, not on every reload.
+        $viewed = AuditLog::where('action', 'customer.contact_viewed')->sole();
+        $this->assertSame($this->admin->id, (int) $viewed->actor_id);
+        $this->assertSame($didier->id, (int) $viewed->subject_id);
+
+        $this->travel(11)->minutes();
+        $this->actingAs($this->admin)->getJson("/api/v1/admin/customers/{$didier->public_id}")->assertOk();
+        $this->assertSame(2, AuditLog::where('action', 'customer.contact_viewed')->count());
     }
 
     #[Test]

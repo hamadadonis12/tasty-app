@@ -78,6 +78,7 @@ export default async function CustomerPage({
       </StatRow>
 
       <Card title={t("customers.details")}>
+        {(customer.phone !== null || customer.email !== null) && <p className="mb-2 text-xs text-black/65">{t("customers.contactAudited")}</p>}
         <dl className="grid gap-2 text-sm sm:grid-cols-2">
           <div>
             <dt className="text-black/60">{t("customers.phone")}</dt>

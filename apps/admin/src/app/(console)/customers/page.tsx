@@ -119,6 +119,7 @@ export default async function CustomersPage({
             ))}
           </Table>
         )}
+        {result !== null && result.items.length > 0 && <p className="mt-2 text-xs text-black/65">{t("customers.maskedHint")}</p>}
         {result !== null && (
           <Pager path="/customers" params={kept} page={page} perPage={result.perPage} total={result.total} shown={result.items.length} />
         )}

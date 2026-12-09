@@ -36,10 +36,17 @@ use InvalidArgumentException;
  *
  * Times are on the default city's clock, like the lists' day filters
  * (audit G-117); the column headings say so.
+ *
+ * Customers' phone numbers and emails (the orders and customers lists) are
+ * left out unless the download asks for them (`contacts`) and the reader
+ * may have them (NF-169; ExportController checks).
  */
 final class AdminExports
 {
     public const KINDS = ['orders', 'deliveries', 'drivers', 'restaurants', 'customers'];
+
+    /** Lists that can carry customers' phone numbers and emails. */
+    public const WITH_CUSTOMER_CONTACTS = ['orders', 'customers'];
 
     /** Lists that grow every day must be asked for a period, at most this long. */
     public const MAX_DAYS = 92;
@@ -84,7 +91,17 @@ final class AdminExports
             $own['to'] = ['required', 'date_format:Y-m-d', 'after_or_equal:from'];
         }
 
+        if (self::hasCustomerContacts($kind)) {
+            // Customers' phone numbers (and emails), only when asked for.
+            $own['contacts'] = ['nullable', 'boolean'];
+        }
+
         return $own + ['separator' => ['nullable', 'in:comma,semicolon']];
+    }
+
+    public static function hasCustomerContacts(string $kind): bool
+    {
+        return in_array($kind, self::WITH_CUSTOMER_CONTACTS, true);
     }
 
     public static function needsPeriod(string $kind): bool
@@ -105,18 +122,19 @@ final class AdminExports
     /**
      * Write the whole list.
      *
-     * @param  array<string, mixed>  $filters  validated against rules()
+     * @param  array<string, mixed>  $filters  validated against rules(), without `contacts` and `separator`
+     * @param  bool  $contacts  with customers' phone numbers and emails
      * @return int rows written
      */
-    public function write(string $kind, array $filters, CsvFile $file, ?string $connection = null): int
+    public function write(string $kind, array $filters, CsvFile $file, ?string $connection = null, bool $contacts = false): int
     {
-        $file->row($this->headings($kind));
+        $file->row($this->headings($kind, $contacts));
 
         $query = $this->query($kind, $filters, $connection);
         $rows = 0;
 
         foreach ($query->lazyById(self::BATCH, $query->getModel()->getQualifiedKeyName(), $query->getModel()->getKeyName()) as $model) {
-            $file->row($this->cells($kind, $model, $file));
+            $file->row($this->cells($kind, $model, $file, $contacts));
 
             if (++$rows % self::BATCH === 0) {
                 $file->flush();
@@ -142,14 +160,15 @@ final class AdminExports
     }
 
     /** @return list<string> */
-    private function headings(string $kind): array
+    private function headings(string $kind, bool $contacts): array
     {
         $at = fn (string $what): string => __(':what (:zone time)', ['what' => $what, 'zone' => $this->tz]);
 
         return match ($kind) {
             'orders' => [
                 __('Reference'), __('Status'), $at(__('Placed')), __('Restaurant'), __('Branch'), __('Customer'),
-                __('Customer phone'), __('Items'), __('Delivery or pickup'), __('Payment method'), __('Food'),
+                ...($contacts ? [__('Customer phone')] : []),
+                __('Items'), __('Delivery or pickup'), __('Payment method'), __('Food'),
                 __('Delivery fee'), __('Discount'), __('Tax'), __('Total'), __('Currency'), $at(__('Delivered')),
                 $at(__('Cancelled')), __('Why it was cancelled'),
             ],
@@ -167,7 +186,9 @@ final class AdminExports
                 __('Ratings'), __('Average rating'),
             ],
             'customers' => [
-                __('Name'), __('Phone'), __('Email'), __('Account'), __('Phone confirmed'), __('Wants offers'),
+                __('Name'),
+                ...($contacts ? [__('Phone'), __('Email')] : []),
+                __('Account'), __('Phone confirmed'), __('Wants offers'),
                 __('Orders'), $at(__('Joined')),
             ],
             default => throw new InvalidArgumentException("No such list: {$kind}"),
@@ -175,20 +196,20 @@ final class AdminExports
     }
 
     /** @return list<string|int|float|bool|null> */
-    private function cells(string $kind, Model $m, CsvFile $file): array
+    private function cells(string $kind, Model $m, CsvFile $file, bool $contacts): array
     {
         return match ($kind) {
-            'orders' => $this->orderCells($m, $file),
+            'orders' => $this->orderCells($m, $file, $contacts),
             'deliveries' => $this->deliveryCells($m, $file),
             'drivers' => $this->driverCells($m),
             'restaurants' => $this->restaurantCells($m),
-            'customers' => $this->customerCells($m),
+            'customers' => $this->customerCells($m, $contacts),
             default => throw new InvalidArgumentException("No such list: {$kind}"),
         };
     }
 
     /** @return list<string|int|float|bool|null> */
-    private function orderCells(Model $order, CsvFile $file): array
+    private function orderCells(Model $order, CsvFile $file, bool $contacts): array
     {
         assert($order instanceof Order);
         $branch = $order->getRelationValue('branch');
@@ -203,7 +224,7 @@ final class AdminExports
             $restaurant instanceof Model ? (string) $restaurant->getAttribute('name') : $order->getAttribute('restaurant_name'),
             $branch instanceof Model ? (string) $branch->getAttribute('name') : $order->getAttribute('branch_name'),
             $customer instanceof Model ? $customer->getAttribute('name') : null,
-            $customer instanceof Model ? $customer->getAttribute('phone') : null,
+            ...($contacts ? [$customer instanceof Model ? $customer->getAttribute('phone') : null] : []),
             (int) $order->getAttribute('items_count'),
             $order->getAttribute('fulfilment') === 'pickup' ? __('Pickup') : __('Delivery'),
             (string) $order->paymentMethod()->value,
@@ -295,17 +316,17 @@ final class AdminExports
     }
 
     /** @return list<string|int|float|bool|null> */
-    private function customerCells(Model $customer): array
+    private function customerCells(Model $customer, bool $contacts): array
     {
         assert($customer instanceof Customer);
         $user = $customer->getRelationValue('user');
 
         return [
             (string) $customer->getAttribute('name'),
-            $customer->getAttribute('phone'),
-            $customer->getAttribute('email'),
+            ...($contacts ? [$customer->getAttribute('phone'), $customer->getAttribute('email')] : []),
             match (true) {
-                $user === null => __('Deleted'),
+                // Deleted by the customer, not suspended by support (NF-166).
+                $user === null, $user->isDeleted() => __('Deleted'),
                 $user->isSuspended() => __('Suspended'),
                 default => __('Active'),
             },

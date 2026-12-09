@@ -14,6 +14,7 @@ use App\Models\LoyaltyEntry;
 use App\Models\Order;
 use App\Models\SupportCase;
 use App\Models\User;
+use App\Support\Security\ContactMask;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 /**
@@ -34,7 +35,14 @@ final class CustomerProfile
         private readonly LoyaltyTiers $tiers,
     ) {}
 
-    /** A row in the search results. @return array<string, mixed> */
+    /**
+     * A row in the search results. The phone number and email are masked
+     * (the last four digits; the first letter and the domain): a list shows
+     * many people at once, and support needs only enough to tell them apart
+     * (NF-169). The full details are on the customer's page.
+     *
+     * @return array<string, mixed>
+     */
     public static function row(Customer $customer): array
     {
         $user = $customer->getRelationValue('user');
@@ -42,8 +50,8 @@ final class CustomerProfile
         return [
             'id' => $customer->getAttribute('public_id'),
             'name' => $customer->getAttribute('name'),
-            'phone' => $customer->getAttribute('phone'),
-            'email' => $customer->getAttribute('email'),
+            'phone' => ContactMask::phone($customer->getAttribute('phone')),
+            'email' => ContactMask::email($customer->getAttribute('email')),
             'status' => self::status($user),
             'joined_at' => $customer->getAttribute('created_at')?->toIso8601String(),
         ];
@@ -69,7 +77,12 @@ final class CustomerProfile
                 'total_centimes' => (int) $r->getAttribute('total'),
             ])->values()->all();
 
-        return self::row($customer) + [
+        // The full phone number and email, on this one customer's page only;
+        // the controller puts the viewing on the audit trail (NF-169).
+        return array_replace(self::row($customer), [
+            'phone' => $customer->getAttribute('phone'),
+            'email' => $customer->getAttribute('email'),
+        ]) + [
             'first_name' => $customer->getAttribute('first_name'),
             'last_name' => $customer->getAttribute('last_name'),
             'phone_verified' => $customer->getAttribute('phone_verified_at') !== null,

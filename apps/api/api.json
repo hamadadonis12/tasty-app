@@ -7990,7 +7990,7 @@
         "/admin/customers": {
             "get": {
                 "operationId": "admin.customers.index",
-                "summary": "By phone (exact), name or email; newest customers first. `meta.total` is null",
+                "summary": "By phone (exact), name or email; newest customers first. `meta.total`\nis null. Phone numbers and emails are masked in the rows (NF-169)",
                 "tags": [
                     "Customer"
                 ],
@@ -8099,6 +8099,7 @@
         "/admin/customers/{customer}": {
             "get": {
                 "operationId": "admin.customers.show",
+                "summary": "One customer, with their full phone number and email. Viewing them is\non the audit trail (NF-169): once per administrator and customer every\nten minutes, not on every reload of the page",
                 "tags": [
                     "Customer"
                 ],

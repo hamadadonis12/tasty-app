@@ -794,7 +794,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** By phone (exact), name or email; newest customers first. `meta.total` is null */
+        /**
+         * By phone (exact), name or email; newest customers first. `meta.total`
+         *     is null. Phone numbers and emails are masked in the rows (NF-169)
+         */
         get: operations["admin.customers.index"];
         put?: never;
         post?: never;
@@ -811,6 +814,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * One customer, with their full phone number and email. Viewing them is
+         *     on the audit trail (NF-169): once per administrator and customer every
+         *     ten minutes, not on every reload of the page
+         */
         get: operations["admin.customers.show"];
         put?: never;
         post?: never;
