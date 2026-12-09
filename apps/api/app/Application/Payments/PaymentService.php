@@ -296,6 +296,23 @@ final class PaymentService
              */
             $mismatch = $to === PaymentStatus::Succeeded ? $this->mismatch($payment, $callback) : null;
 
+            /*
+             * A repeat success for a payment already paid in full (or paid and
+             * then refunded), whatever amount the repeat reports or leaves out,
+             * is the provider sending old news: recorded, and nothing more. The
+             * order was paid correctly the first time, so it is never flagged
+             * for a refund (tracker NF-152).
+             */
+            if ($mismatch !== null && in_array($payment->status, [PaymentStatus::Succeeded, PaymentStatus::Refunded], true)) {
+                Log::warning('A provider repeated a success that does not match a payment already settled. Recorded only.', [
+                    'payment' => $payment->public_id,
+                    'provider' => $provider,
+                ] + $mismatch);
+                $this->record($payment, $payment->status, $payment->status, 'provider', ['ignored_outcome' => 'succeeded'] + $mismatch, $callback['event_id']);
+
+                return $payment;
+            }
+
             if ($mismatch !== null) {
                 Log::critical('A provider reported a payment that does not match what was asked. Not marked paid; reconcile by hand.', [
                     'payment' => $payment->public_id,

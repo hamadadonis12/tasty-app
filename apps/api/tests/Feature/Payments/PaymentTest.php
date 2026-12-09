@@ -321,6 +321,27 @@ final class PaymentTest extends TestCase
     }
 
     #[Test]
+    public function nf152_a_repeated_success_that_reports_another_amount_never_flags_a_paid_order(): void
+    {
+        $this->pay()->assertCreated();
+        $this->providerSays(Payment::sole())->assertOk();
+
+        // The repeat leaves the amount out, then reports a different one.
+        $this->providerSays(Payment::sole(), paid: [])->assertOk();
+        $this->providerSays(Payment::sole(), paid: ['amount_centimes' => 1, 'currency' => 'USD'])->assertOk();
+
+        $payment = Payment::sole();
+        $this->assertSame(PaymentStatus::Succeeded, $payment->status);
+        $this->assertNull($payment->refund_required_at);
+        $this->assertSame('paid', $this->order->fresh()->paymentState());
+        // Both repeats are on the record, as ignored.
+        $this->assertSame(2, $payment->events()->where('details->ignored_outcome', 'succeeded')->count());
+
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin)->getJson('/api/v1/admin/payments?filter=refund_due')->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    #[Test]
     public function pr50_review_1_a_repeated_late_success_is_refunded_once(): void
     {
         $this->pay()->assertCreated();
