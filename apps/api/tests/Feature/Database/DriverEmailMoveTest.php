@@ -41,50 +41,65 @@ final class DriverEmailMoveTest extends TestCase
     public function a_driver_only_account_gives_up_its_typed_email_and_keeps_it_as_contact(): void
     {
         $this->seedRoles();
-        $driver = $this->driver('cfo@some-restaurant.test');
+        $driver = $this->driver('cfo@some-restaurant.cd');
 
         $this->migration()->up();
 
         $this->assertMatchesRegularExpression('/^driver-moved-[0-9a-f-]{36}@drivers\.tastylife\.invalid$/', $driver->fresh()->email);
-        $this->assertSame('cfo@some-restaurant.test', Driver::where('user_id', $driver->id)->value('contact_email'));
+        $this->assertSame('cfo@some-restaurant.cd', Driver::where('user_id', $driver->id)->value('contact_email'));
 
         // The address is free for an invitation now.
-        $this->assertFalse(User::where('email', 'cfo@some-restaurant.test')->exists());
+        $this->assertFalse(User::where('email', 'cfo@some-restaurant.cd')->exists());
     }
 
     #[Test]
     public function shared_accounts_and_placeholders_are_left_alone(): void
     {
         $this->seedRoles();
-        $owner = $this->driver('boss@burgerlab.test');
+        $owner = $this->driver('boss@burgerlab.cd');
         $owner->assignRole('restaurant_owner');
-        $member = $this->driver('cook@burgerlab.test');
+        $member = $this->driver('cook@burgerlab.cd');
         RestaurantUser::create(['restaurant_id' => Restaurant::factory()->create()->id, 'user_id' => $member->id, 'role' => 'staff']);
         $placeholder = $this->driver('driver-abc@drivers.tastylife.invalid');
 
         $this->migration()->up();
 
-        $this->assertSame('boss@burgerlab.test', $owner->fresh()->email);
-        $this->assertSame('cook@burgerlab.test', $member->fresh()->email);
+        $this->assertSame('boss@burgerlab.cd', $owner->fresh()->email);
+        $this->assertSame('cook@burgerlab.cd', $member->fresh()->email);
         $this->assertSame('driver-abc@drivers.tastylife.invalid', $placeholder->fresh()->email);
         $this->assertNull(Driver::where('user_id', $owner->id)->value('contact_email'));
+    }
+
+    #[Test]
+    public function demo_addresses_stay_so_the_demo_switch_off_still_finds_them(): void
+    {
+        $this->seedRoles();
+        $demo = $this->driver('jean-mukendi@drivers.tastylife.test');
+
+        $this->migration()->up();
+
+        $this->assertSame('jean-mukendi@drivers.tastylife.test', $demo->fresh()->email);
+        $this->assertNull(Driver::where('user_id', $demo->id)->value('contact_email'));
+
+        $this->artisan('demo:remove-accounts')->assertSuccessful();
+        $this->assertTrue($demo->fresh()->isSuspended());
     }
 
     #[Test]
     public function it_can_be_undone_unless_the_address_was_taken_since(): void
     {
         $this->seedRoles();
-        $kept = $this->driver('kept@example.test');
-        $taken = $this->driver('taken@example.test');
+        $kept = $this->driver('kept@example.cd');
+        $taken = $this->driver('taken@example.cd');
         // A driver who signed up after L6: placeholder plus contact email.
         $newer = $this->driver('driver-new@drivers.tastylife.invalid');
-        Driver::where('user_id', $newer->id)->update(['contact_email' => 'newer@example.test']);
+        Driver::where('user_id', $newer->id)->update(['contact_email' => 'newer@example.cd']);
 
         $this->migration()->up();
-        User::factory()->owner()->create(['email' => 'taken@example.test']);
+        User::factory()->owner()->create(['email' => 'taken@example.cd']);
         $this->migration()->down();
 
-        $this->assertSame('kept@example.test', $kept->fresh()->email);
+        $this->assertSame('kept@example.cd', $kept->fresh()->email);
         $this->assertStringStartsWith('driver-moved-', $taken->fresh()->email);
         $this->assertSame('driver-new@drivers.tastylife.invalid', $newer->fresh()->email);
     }
