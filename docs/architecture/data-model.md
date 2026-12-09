@@ -2128,7 +2128,7 @@ Partitioned by day; one partition per day plus a catch-all.
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `cash_held_minor` | bigint |  | `'0'::bigint` |
 
-- Rule: `CHECK (((kind)::text = ANY ((ARRAY['order'::character varying, 'delivery'::character varying, 'tip'::character varying, 'adjustment'::character varying])::text[])))`
+- Rule: `CHECK (((kind)::text = ANY ((ARRAY['order'::character varying, 'delivery'::character varying, 'tip'::character varying, 'adjustment'::character varying, 'cash'::character varying])::text[])))`
 - Link: `FOREIGN KEY (settlement_adjustment_id) REFERENCES settlement_adjustments(id) ON DELETE RESTRICT`
 - Link: `FOREIGN KEY (delivery_id) REFERENCES deliveries(id) ON DELETE RESTRICT`
 - Link: `FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE RESTRICT`
