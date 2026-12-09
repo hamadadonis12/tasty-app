@@ -6,6 +6,7 @@ import '../../domain/models/order_models.dart';
 import '../../features/checkout/idempotency_key.dart';
 import '../../features/session/customer_session.dart';
 import '../../l10n/tr.dart';
+import '../../state/app_state.dart';
 
 /// A tip for the driver after delivery (tracker #54).
 ///
@@ -48,7 +49,7 @@ class TipPayment extends ChangeNotifier {
     final problem = amountCentimes <= 0
         ? tr('Choose an amount.')
         : max > 0 && amountCentimes > max
-            ? tr('A tip can be at most {amount} FC.', {'amount': max ~/ 100})
+            ? tr('A tip can be at most {amount}.', {'amount': formatMoney(max, options?.currency ?? order.currency)})
             : number.isEmpty
                 ? tr('Enter the mobile-money number to pay from.')
                 : null;

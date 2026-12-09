@@ -225,6 +225,9 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
         children: [
           if (widget.justPlaced) _placed(context, order),
           _status(context, order),
+          // Another order on its way at the same time (G-124): an order
+          // for later released while this one was being delivered.
+          ..._alsoOnItsWay(context, order),
           const SizedBox(height: TastySpacing.gutterCard),
           CustomerMap(markers: _markers()),
           const SizedBox(height: TastySpacing.gutterCard),
@@ -246,6 +249,33 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
         ],
       ),
     );
+  }
+
+  /// The customer's other orders on their way, each a tap away (G-124).
+  List<Widget> _alsoOnItsWay(BuildContext context, CustomerOrder order) {
+    final active = CustomerServices.instance.session.activeOrder;
+    final others = <ActiveOrderRef>[
+      if (active != null && active.id != order.id) ActiveOrderRef(id: active.id, reference: active.reference),
+      ...?active?.alsoActive.where((other) => other.id != order.id),
+    ];
+
+    if (others.isEmpty) return const [];
+
+    return [
+      const SizedBox(height: TastySpacing.stackSm),
+      for (final other in others)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            key: Key('tracking-also-active-${other.id}'),
+            icon: const Icon(Icons.delivery_dining),
+            label: Text(tr('Order {reference} is on its way too', {'reference': other.reference})),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => LiveTrackingScreen(orderId: other.id)),
+            ),
+          ),
+        ),
+    ];
   }
 
   /// Markers, from backend coordinates only.

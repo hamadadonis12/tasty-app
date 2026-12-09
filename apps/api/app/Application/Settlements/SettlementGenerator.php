@@ -153,6 +153,11 @@ final class SettlementGenerator
             // A line per earning: the trip ("delivery") and a tip ("tip",
             // tracker #54), each settled once.
             ->whereNotExists(fn ($q) => $q->from('settlement_lines')->whereColumn('settlement_lines.delivery_id', 'driver_earnings.delivery_id')->whereColumn('settlement_lines.kind', 'driver_earnings.kind'))
+            // A tip the driver collected in cash at the door is already in
+            // their hand: never paid by a statement, so never read by one
+            // (it would otherwise be fetched again by every run, for ever).
+            ->where(fn ($q) => $q->where('driver_earnings.kind', '<>', DriverEarning::TIP)
+                ->orWhereRaw("coalesce((driver_earnings.breakdown->>'collected_in_cash')::boolean, false) = false"))
             ->select('driver_earnings.*')
             ->with('delivery.order:id,reference')
             ->orderBy('driver_earnings.earned_at')
@@ -163,10 +168,6 @@ final class SettlementGenerator
             ->where('created_at', '<', $end)
             ->whereHas('driver', fn ($q) => $q->where('city_id', $city->getKey()))
             ->get();
-
-        // A tip the driver collected in cash at the door is already in their
-        // hand: TastyLife never received it and never pays it again.
-        $earnings = $earnings->reject(fn (DriverEarning $e): bool => $e->getAttribute('kind') === DriverEarning::TIP && $e->collectedInCash());
 
         $groups = [];
         foreach ($earnings as $earning) {

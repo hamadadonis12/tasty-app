@@ -334,13 +334,15 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
     await _checkout.scheduleFor(chosen);
   }
 
-  /// A tip typed in francs, capped at what the API allows.
+  /// A tip typed in whole units of the order's currency, capped at what the
+  /// API allows.
   Future<void> _askTip(TipOptions options) async {
     final francs = await showDialog<int>(
       context: context,
       builder: (_) => _TipAmountDialog(
         initialFrancs: _checkout.tipCentimes ~/ 100,
-        maxLabel: _fc(options.maxCentimes),
+        maxLabel: formatMoney(options.maxCentimes, options.currency),
+        unit: options.currency == 'USD' ? r'$' : 'FC',
       ),
     );
 
@@ -589,13 +591,13 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                         for (final preset in options.presets)
                           ChoiceChip(
                             key: Key('tip-$preset'),
-                            label: Text(_fc(preset)),
+                            label: Text(formatMoney(preset, options.currency)),
                             selected: tip == preset,
                             onSelected: locked ? null : (_) => _checkout.setTip(preset),
                           ),
                         ChoiceChip(
                           key: const Key('tip-other'),
-                          label: Text(custom ? _fc(tip) : tr('Other')),
+                          label: Text(custom ? formatMoney(tip, options.currency) : tr('Other')),
                           selected: custom,
                           onSelected: locked ? null : (_) => _askTip(options),
                         ),
@@ -746,7 +748,7 @@ class _CheckoutPaymentScreenState extends State<CheckoutPaymentScreen> {
                           _SummaryRow(
                             key: const Key('checkout-tip'),
                             label: tr('Tip for your driver'),
-                            value: _fc(quote.tipCentimes),
+                            value: formatMoney(quote.tipCentimes, quote.tips?.currency ?? 'CDF'),
                           ),
                         const Divider(height: 16),
                         Row(
@@ -1293,13 +1295,17 @@ class _AddressCard extends StatelessWidget {
 
 /// The delivery-time card. Only ASAP exists, so it is always the selection
 /// and there is nothing to tap.
-/// The amount of a tip, typed in francs (tracker #54). Owns its text field,
-/// so the field outlives the dialog's closing animation.
+/// The amount of a tip, typed in whole units of the order's currency
+/// (tracker #54): francs, or dollars. Owns its text field, so the field
+/// outlives the dialog's closing animation.
 class _TipAmountDialog extends StatefulWidget {
-  const _TipAmountDialog({required this.initialFrancs, required this.maxLabel});
+  const _TipAmountDialog({required this.initialFrancs, required this.maxLabel, required this.unit});
 
   final int initialFrancs;
   final String maxLabel;
+
+  /// "FC" or "\$".
+  final String unit;
 
   @override
   State<_TipAmountDialog> createState() => _TipAmountDialogState();
@@ -1327,7 +1333,7 @@ class _TipAmountDialogState extends State<_TipAmountDialog> {
         keyboardType: TextInputType.number,
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
         decoration: InputDecoration(
-          suffixText: 'FC',
+          suffixText: widget.unit,
           helperText: tr('Up to {amount}', {'amount': widget.maxLabel}),
         ),
       ),

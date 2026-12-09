@@ -109,6 +109,22 @@ void main() {
       expect(order.proofPhotoUrl, contains('signature'));
     });
 
+    test('the active order names the other orders on their way, and carries its currency', () {
+      final order = CustomerOrder.fromJson(const {
+        'id': 'o-3',
+        'status': 'placed',
+        'currency': 'USD',
+        'also_active': [
+          {'id': 'o-4', 'reference': 'TL-4'},
+          {'id': '', 'reference': 'ignored'},
+        ],
+      });
+
+      expect(order.currency, 'USD');
+      expect(order.alsoActive.map((r) => r.reference), ['TL-4']);
+      expect(CustomerOrder.fromJson(const {'id': 'o-5'}).alsoActive, isEmpty);
+    });
+
     test('an order for later from an older API is recognised by its status', () {
       final order = CustomerOrder.fromJson(const {'id': 'o-2', 'status': 'scheduled'});
 

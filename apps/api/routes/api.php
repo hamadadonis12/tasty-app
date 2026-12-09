@@ -633,6 +633,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->whereUuid('failure')->name('delivery-failures.evidence');
 
         Route::get('deliveries', [AdminDeliveryController::class, 'index'])->middleware('read-replica')->name('deliveries.index');
+        // The driver's hand-over photo (feature #41), audited per view.
+        Route::get('deliveries/{delivery}/proof-photo', [AdminDeliveryController::class, 'proofPhoto'])
+            ->whereUuid('delivery')->name('deliveries.proof-photo');
         Route::get('deliveries/{delivery}', [AdminDeliveryController::class, 'show'])
             ->whereUuid('delivery')->name('deliveries.show');
         Route::post('deliveries/{delivery}/cancel', [AdminDeliveryController::class, 'cancel'])

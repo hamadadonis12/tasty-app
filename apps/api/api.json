@@ -8883,6 +8883,66 @@
                 }
             }
         },
+        "/admin/deliveries/{delivery}/proof-photo": {
+            "get": {
+                "operationId": "admin.deliveries.proof-photo",
+                "summary": "The hand-over photo itself (feature #41), for the console's own\nauthenticated route, like failed-delivery evidence. Every view is on\nthe record",
+                "tags": [
+                    "Delivery"
+                ],
+                "parameters": [
+                    {
+                        "name": "delivery",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "image/jpeg": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "inline; filename=\"delivery.jpg\""
+                                }
+                            },
+                            "Cache-Control": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "private, no-store"
+                                }
+                            },
+                            "X-Content-Type-Options": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "nosniff"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "UNAUTHENTICATED or SESSION_EXPIRED - sign in again."
+                    },
+                    "403": {
+                        "description": "FORBIDDEN - this account may not do this."
+                    },
+                    "404": {
+                        "description": "NOT_FOUND - nothing with that id, or not yours."
+                    }
+                }
+            }
+        },
         "/admin/deliveries/{delivery}": {
             "get": {
                 "operationId": "admin.deliveries.show",
@@ -14099,7 +14159,8 @@
                                                                                     "type": "boolean"
                                                                                 },
                                                                                 "can_leave_at_door": {
-                                                                                    "type": "boolean"
+                                                                                    "type": "boolean",
+                                                                                    "description": "The same cash rule as the hand-over (review F2, B5)."
                                                                                 }
                                                                             },
                                                                             "required": [
@@ -14781,7 +14842,8 @@
                                                                             "type": "boolean"
                                                                         },
                                                                         "can_leave_at_door": {
-                                                                            "type": "boolean"
+                                                                            "type": "boolean",
+                                                                            "description": "The same cash rule as the hand-over (review F2, B5)."
                                                                         }
                                                                     },
                                                                     "required": [
@@ -15291,7 +15353,8 @@
                                                                                     "type": "boolean"
                                                                                 },
                                                                                 "can_leave_at_door": {
-                                                                                    "type": "boolean"
+                                                                                    "type": "boolean",
+                                                                                    "description": "The same cash rule as the hand-over (review F2, B5)."
                                                                                 }
                                                                             },
                                                                             "required": [
@@ -15996,7 +16059,8 @@
                                                                             "type": "boolean"
                                                                         },
                                                                         "can_leave_at_door": {
-                                                                            "type": "boolean"
+                                                                            "type": "boolean",
+                                                                            "description": "The same cash rule as the hand-over (review F2, B5)."
                                                                         }
                                                                     },
                                                                     "required": [
@@ -16503,7 +16567,8 @@
                                                                                     "type": "boolean"
                                                                                 },
                                                                                 "can_leave_at_door": {
-                                                                                    "type": "boolean"
+                                                                                    "type": "boolean",
+                                                                                    "description": "The same cash rule as the hand-over (review F2, B5)."
                                                                                 }
                                                                             },
                                                                             "required": [
@@ -18367,7 +18432,8 @@
                                                                             "type": "boolean"
                                                                         },
                                                                         "can_leave_at_door": {
-                                                                            "type": "boolean"
+                                                                            "type": "boolean",
+                                                                            "description": "The same cash rule as the hand-over (review F2, B5)."
                                                                         }
                                                                     },
                                                                     "required": [
@@ -35677,7 +35743,8 @@
         "/customer/orders/active": {
             "get": {
                 "operationId": "customer.orders.active",
-                "summary": "The one order still on its way, if there is one",
+                "description": "Usually one. An order for later released while another is on its way\nmakes two (G-124): the one that most recently went to its restaurant\nis `data`, and `meta.also_active` lists the others, so the app can\npoint to them instead of hiding them.",
+                "summary": "The order on its way, if there is one, and any other",
                 "tags": [
                     "Order"
                 ],
@@ -38812,7 +38879,7 @@
                                                                                     "object",
                                                                                     "null"
                                                                                 ],
-                                                                                "description": "The hand-over photo, by a short-lived link (feature #41).",
+                                                                                "description": "The hand-over photo (feature #41): whether there is one; the\nconsole opens it through the audited proof-photo route.",
                                                                                 "properties": {
                                                                                     "taken_at": {
                                                                                         "type": [
@@ -38821,6 +38888,9 @@
                                                                                         ]
                                                                                     },
                                                                                     "left_at_door": {
+                                                                                        "type": "boolean"
+                                                                                    },
+                                                                                    "has_photo": {
                                                                                         "type": "boolean"
                                                                                     },
                                                                                     "photo_url": {
@@ -38845,6 +38915,7 @@
                                                                                 "required": [
                                                                                     "taken_at",
                                                                                     "left_at_door",
+                                                                                    "has_photo",
                                                                                     "photo_url",
                                                                                     "photo_expires_at",
                                                                                     "removed_at"

@@ -44,8 +44,12 @@ final class DeliveryProofs
 
     private const MAX_EDGE = 1600;
 
-    // Decoding holds two full copies in memory: 16 MP stays well inside the
-    // workers' 256 MB (review of PR #52). The driver app sends 1600 px.
+    /*
+     * About 16 megapixels (review of PR #52): any phone camera's own photo,
+     * and one decoded buffer of at most ~64 MB, inside the workers' 256 MB.
+     * Checked from the file header before anything is decoded; the driver
+     * app sends 1600 px already.
+     */
     private const MAX_PIXELS = 16_000_000;
 
     /**
@@ -152,7 +156,9 @@ final class DeliveryProofs
             ->whereNotNull('proof_photo_path')
             ->whereRaw('coalesce(delivered_at, cancelled_at, updated_at) < ?', [now()->subDays($days)])
             ->when($keepOrderIds !== [], fn ($q) => $q->whereNotIn('order_id', $keepOrderIds))
-            ->orderBy('id')
+            // By id, not by page: each row leaves the filter as it is
+            // handled, and offset paging would skip every other page.
+            ->lazyById(500)
             ->each(function (Delivery $delivery) use (&$removed): void {
                 $path = (string) $delivery->getAttribute('proof_photo_path');
                 Storage::disk('documents')->delete($path);
@@ -193,20 +199,21 @@ final class DeliveryProofs
             ]);
         }
 
-        $flat = imagecreatetruecolor(imagesx($image), imagesy($image));
+        /*
+         * Decoded once, then copied straight into a canvas of at most
+         * MAX_EDGE, white behind any transparency: one full-size buffer,
+         * never two.
+         */
+        $width = imagesx($image);
+        $height = imagesy($image);
+        $scale = min(1.0, self::MAX_EDGE / max($width, $height));
+        $targetWidth = max(1, (int) round($width * $scale));
+        $targetHeight = max(1, (int) round($height * $scale));
+
+        $flat = imagecreatetruecolor($targetWidth, $targetHeight);
         imagefill($flat, 0, 0, (int) imagecolorallocate($flat, 255, 255, 255));
-        imagecopy($flat, $image, 0, 0, 0, 0, imagesx($image), imagesy($image));
+        imagecopyresampled($flat, $image, 0, 0, 0, 0, $targetWidth, $targetHeight, $width, $height);
         imagedestroy($image);
-
-        $width = imagesx($flat);
-        $height = imagesy($flat);
-
-        if (max($width, $height) > self::MAX_EDGE) {
-            $scale = self::MAX_EDGE / max($width, $height);
-            $scaled = imagescale($flat, (int) round($width * $scale), (int) round($height * $scale));
-            imagedestroy($flat);
-            $flat = $scaled instanceof GdImage ? $scaled : imagecreatetruecolor(1, 1);
-        }
 
         ob_start();
         imagejpeg($flat, null, 82);

@@ -246,22 +246,33 @@ class Order extends Model
      */
     public function cashToCollect(): int
     {
+        return $this->paysInCash() ? (int) $this->getAttribute('total_centimes') : 0;
+    }
+
+    /**
+     * Paid in cash at the door: a cash order that nobody paid online. A
+     * tip paid after delivery is not how the order was paid (tracker #54),
+     * so only the order's own payments count.
+     */
+    public function paysInCash(): bool
+    {
         if ($this->paymentMethod()->isPrepaid()) {
-            return 0;
+            return false;
         }
 
-        // Read from the payments already loaded when a list was built with
-        // them (statements, reconciliation): one query for all, not one per
-        // order (PR #50 review).
+        // Only the order's own payments count; read from the payments already
+        // loaded when a list was built with them (statements, reconciliation):
+        // one query for all, not one per order (PR #50 review).
         $paidOnline = $this->relationLoaded('payments')
-            ? $this->getRelation('payments')->contains(fn (Payment $p): bool => $p->status === PaymentStatus::Succeeded && $p->refund_required_at === null)
+            ? $this->getRelation('payments')->contains(fn (Payment $p): bool => $p->purpose === Payment::FOR_ORDER && $p->status === PaymentStatus::Succeeded && $p->refund_required_at === null)
             : Payment::query()
                 ->where('order_id', $this->id)
+                ->where('purpose', Payment::FOR_ORDER)
                 ->where('status', PaymentStatus::Succeeded)
                 ->whereNull('refund_required_at')
                 ->exists();
 
-        return $paidOnline ? 0 : (int) $this->getAttribute('total_centimes');
+        return ! $paidOnline;
     }
 
     /**

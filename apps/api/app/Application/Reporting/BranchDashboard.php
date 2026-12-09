@@ -85,7 +85,8 @@ final class BranchDashboard
         $alerts = [];
 
         // Counted from when the restaurant could see it: a mobile-money order
-        // from when it was paid (tracker RM-21).
+        // from when it was paid (tracker RM-21), an order for later from when
+        // it was released to the kitchen (G-124).
         $stale = Order::whereIn('branch_id', $branchIds)
             ->visibleToRestaurant()
             ->where('status', OrderStatus::Placed)

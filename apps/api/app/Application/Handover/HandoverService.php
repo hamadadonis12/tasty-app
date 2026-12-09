@@ -146,8 +146,11 @@ final class HandoverService
              * earnings below mark it as already in their hand.
              */
             $order = Order::query()->whereKey($completed->order_id)->lockForUpdate()->first();
+            // What the driver holds for TastyLife is the order total only;
+            // what they took at the door also has the customer's tip, which
+            // is theirs (review of PR #52, B2).
             $cash = $order?->cashToCollect() ?? 0;
-            if ($order !== null && $order->getAttribute('cash_collected_at') === null && $cash > 0) {
+            if ($order !== null && $order->getAttribute('cash_collected_at') === null && self::cashDue($order) > 0) {
                 $order->forceFill([
                     'cash_collected_centimes' => self::cashDue($order),
                     'cash_collected_at' => now(),
@@ -202,8 +205,10 @@ final class HandoverService
 
             $order = Order::query()->whereKey($current->order_id)->lockForUpdate()->firstOrFail();
 
+            // Nothing may be left to collect, by the same cash rule as the
+            // hand-over (review F2, and B5 of the PR #52 review).
             if (! (bool) $order->getAttribute('leave_at_door')
-                || ($order->paymentState() === 'cash_on_delivery' && self::cashDue($order) > 0)
+                || self::cashDue($order) > 0
                 || $order->isAwaitingPayment()) {
                 throw DomainException::of(ErrorCode::InvalidStageTransition, [
                     'hint' => __('This order must be handed to the customer with their code.'),
@@ -256,15 +261,15 @@ final class HandoverService
      */
     public static function cashDue(Order $order): int
     {
-        // Nothing for a prepaid order or one paid online (review F2).
-        $cash = $order->cashToCollect();
-        if ($cash === 0) {
+        // Nothing for a prepaid order or one paid online (review F2). A cash
+        // order whose total points covered still owes its tip in cash.
+        if (! $order->paysInCash()) {
             return 0;
         }
 
         $tip = $order->getAttribute('tip_source') === 'checkout' ? (int) $order->getAttribute('tip_centimes') : 0;
 
-        return $cash + $tip;
+        return $order->cashToCollect() + $tip;
     }
 
     /**

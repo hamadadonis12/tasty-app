@@ -414,7 +414,7 @@
   "proof.leftAtDoor": "Laissée devant la porte",
   "proof.takenAt": "Prise le {when}",
   "proof.alt": "Photo de la livraison prise par le livreur",
-  "proof.linkExpires": "Lien privé, valable jusqu’au {when}. Rechargez la page pour en obtenir un nouveau.",
+  "proof.viewRecorded": "Chaque ouverture de cette photo est inscrite au journal d’audit.",
   "proof.removed": "Supprimée le {when} selon les règles de conservation.",
   "orders.scheduledFor": "Souhaitée pour",
   "orders.releasedAt": "Envoyée en cuisine",

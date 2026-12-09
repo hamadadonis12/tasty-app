@@ -46,7 +46,9 @@ final class CancelUnacceptedOrders extends Command
         Order::where('status', OrderStatus::Placed->value)
             ->visibleToRestaurant()
             ->whereRaw('coalesce(released_at, paid_at, placed_at) < ?', [$cutoff])
-            ->orderBy('id')
+            // By id: cancelled rows leave the filter, and offset paging
+            // would skip every other page.
+            ->lazyById(500)
             ->each(function (Order $order) use ($orders, &$cancelled, $stillUnaccepted): void {
                 try {
                     $orders->transition($order, OrderStatus::Cancelled, null, 'Not accepted by the restaurant in time', CancellationReason::NotAccepted, $stillUnaccepted);

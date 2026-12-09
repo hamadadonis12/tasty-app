@@ -567,5 +567,6 @@
     "That photograph is too large. Use one under 40 megapixels.": "Cette photo est trop grande. Utilisez-en une de moins de 40 mégapixels.",
     "Type at least 3 characters of a name, an email or a phone number.": "Tapez au moins 3 caractères d'un nom, d'un e-mail ou d'un numéro de téléphone.",
     "Carried to the next statement": "Reporté sur le prochain relevé",
-    "Returned from order :reference: an item was taken off": "Rendus sur la commande :reference : un article a été retiré"
+    "Returned from order :reference: an item was taken off": "Rendus sur la commande :reference : un article a été retiré",
+    "That time is fully booked. Choose another time.": "Cet horaire est complet. Choisissez une autre heure."
 }
