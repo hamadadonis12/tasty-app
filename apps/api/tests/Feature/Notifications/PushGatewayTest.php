@@ -296,6 +296,39 @@ final class PushGatewayTest extends TestCase
     }
 
     #[Test]
+    public function nf154_a_sender_that_breaks_in_a_quiet_spell_loses_no_token(): void
+    {
+        $user = User::factory()->create();
+        $handler = new PushResultHandler;
+
+        // No busy window has ever been judged: a few sends, all unregistered.
+        $quiet = $this->reportDead($handler, $user, 5, 'quiet');
+        $this->nextWindow();
+        $handler->settle();
+
+        $this->assertSame(5, $this->stillHaveTokens($quiet));
+        // Too little to raise the alarm on.
+        $this->assertFalse(PushResultHandler::suspect('fcm'));
+    }
+
+    #[Test]
+    public function nf154_after_a_healthy_busy_window_a_quiet_window_is_cleaned_as_usual(): void
+    {
+        $user = User::factory()->create();
+        $handler = new PushResultHandler;
+
+        $this->delivered($handler, 25);
+        $this->nextWindow();
+        $handler->settle();
+
+        $quiet = $this->reportDead($handler, $user, 3, 'quiet');
+        $this->nextWindow();
+        $handler->settle();
+
+        $this->assertSame(0, $this->stillHaveTokens($quiet));
+    }
+
+    #[Test]
     public function review_f9_a_working_sender_with_mostly_dead_tokens_is_still_cleaned(): void
     {
         $user = User::factory()->create();

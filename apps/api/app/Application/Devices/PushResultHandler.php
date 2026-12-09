@@ -140,7 +140,8 @@ final class PushResultHandler
 
     /**
      * healthy or suspect, updating the sender's standing. A window with too
-     * few results keeps the standing it had.
+     * few results keeps the standing it had, or, with none, is read on its
+     * own evidence.
      */
     private function judge(string $service, int $window): string
     {
@@ -149,7 +150,22 @@ final class PushResultHandler
         $dead = (int) Cache::get(self::key($service, 'unregistered', $window), 0);
 
         if ($all < (int) config('push.results.min_results', 20)) {
-            return self::suspect($service) ? 'suspect' : 'healthy';
+            if (self::suspect($service)) {
+                return 'suspect';
+            }
+
+            /*
+             * Too few results to judge (tracker NF-154). The latest busy window
+             * of the last day decides, if there is one. Otherwise a sender
+             * that broke during a quiet spell must still not forget every
+             * token reported meanwhile, so the window is read on its own
+             * evidence, erring towards keeping tokens: nothing delivered while
+             * half or more came back unregistered counts as broken, without
+             * raising the alarm on so little. A token kept by mistake is only
+             * reported dead again on the next send, and judged then.
+             */
+            return $this->latestBusyVerdict($service, $window)
+                ?? ($delivered === 0 && $dead * 2 >= $all ? 'suspect' : 'healthy');
         }
 
         $broken = $delivered <= $all * (float) config('push.results.suspect_delivered_share', 0.02) && $dead * 2 >= $all;
@@ -173,6 +189,28 @@ final class PushResultHandler
         ]);
 
         return 'suspect';
+    }
+
+    /** healthy or suspect from the most recent busy window before $window, within the day the counts are kept. */
+    private function latestBusyVerdict(string $service, int $window): ?string
+    {
+        $minimum = (int) config('push.results.min_results', 20);
+        $oldest = $window - intdiv(86400, self::windowSeconds());
+
+        for ($earlier = $window - 1; $earlier >= $oldest; $earlier--) {
+            $all = (int) Cache::get(self::key($service, 'all', $earlier), 0);
+
+            if ($all < $minimum) {
+                continue;
+            }
+
+            $delivered = (int) Cache::get(self::key($service, 'delivered', $earlier), 0);
+            $dead = (int) Cache::get(self::key($service, 'unregistered', $earlier), 0);
+
+            return $delivered <= $all * (float) config('push.results.suspect_delivered_share', 0.02) && $dead * 2 >= $all ? 'suspect' : 'healthy';
+        }
+
+        return null;
     }
 
     private function count(string $service, string $status): void
