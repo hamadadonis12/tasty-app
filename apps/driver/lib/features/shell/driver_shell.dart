@@ -36,14 +36,19 @@ class DriverShell extends StatelessWidget {
 
   Widget _signedIn(DriverSession session) {
     final delivery = session.delivery;
+    final offer = session.pendingOffer;
+
+    // A second order for the trip (grouped deliveries, G-124) is the one
+    // offer shown over a delivery: it lasts seconds and is about this trip.
+    if (delivery != null && !delivery.stage.isTerminal && offer != null && offer.isGrouped) {
+      return OfferScreen(offer: offer);
+    }
 
     // An active delivery outranks everything. A driver holding someone's
     // dinner should not be looking at an availability toggle.
     if (delivery != null && !delivery.stage.isTerminal) {
-      return DeliveryScreen(delivery: delivery);
+      return DeliveryScreen(delivery: delivery, alsoCarrying: session.activity?.alsoCarrying ?? const []);
     }
-
-    final offer = session.pendingOffer;
 
     if (offer != null && session.stage != DeliveryStage.offline) {
       return OfferScreen(offer: offer);

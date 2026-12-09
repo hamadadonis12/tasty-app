@@ -187,7 +187,7 @@ final class DeliveryController extends Controller
         $request->validate(['per_page' => ['nullable', 'integer', 'min:1', 'max:100']]);
 
         $offers = DispatchOffer::query()
-            ->with(['driver.user', 'delivery.order'])
+            ->with(['driver.user', 'delivery.order', 'groupedWith.order'])
             ->orderByDesc('id')
             ->paginate(min((int) $request->integer('per_page', 25), 100));
 
@@ -201,9 +201,20 @@ final class DeliveryController extends Controller
             'offered_at' => $o->offered_at->toIso8601String(),
             'expires_at' => $o->expires_at->toIso8601String(),
             'responded_at' => $o->responded_at?->toIso8601String(),
+            // Offered as a second order to a driver already on their way (G-124).
+            'grouped_with_reference' => self::groupedWithReference($o),
+            'group_extra_minutes' => $o->getAttribute('group_extra_minutes'),
         ]));
 
         return ApiResponse::paginated($offers);
+    }
+
+    /** The order a second-order offer joins (G-124). */
+    private static function groupedWithReference(DispatchOffer $offer): ?string
+    {
+        $host = $offer->getAttribute('grouped_with_delivery_id') === null ? null : $offer->getRelationValue('groupedWith');
+
+        return $host instanceof Delivery ? $host->orderReference() : null;
     }
 
     private function find(string $publicId): Delivery
@@ -242,6 +253,33 @@ final class DeliveryController extends Controller
             'help_requested_at' => $delivery->getAttribute('help_requested_at')?->toIso8601String(),
             'help_reason' => $delivery->getAttribute('help_reason'),
             'updated_at' => $delivery->updated_at->toIso8601String(),
+            // Carried together with other orders by the same driver (G-124).
+            'group' => $this->group($delivery),
+        ];
+    }
+
+    /**
+     * The other deliveries in this one's group, if it has one (G-124).
+     *
+     * @return array{id: string, deliveries: list<array{id: string, order_reference: ?string, stage: string}>}|null
+     */
+    private function group(Delivery $delivery): ?array
+    {
+        $group = $delivery->getAttribute('group_id');
+
+        if ($group === null) {
+            return null;
+        }
+
+        return [
+            'id' => (string) $group,
+            'deliveries' => Delivery::query()->where('group_id', $group)->whereKeyNot($delivery->getKey())
+                ->with('order:id,reference')->orderBy('id')->get()
+                ->map(fn (Delivery $other): array => [
+                    'id' => (string) $other->getAttribute('public_id'),
+                    'order_reference' => $other->orderReference(),
+                    'stage' => $other->stageValue()->value,
+                ])->values()->all(),
         ];
     }
 }

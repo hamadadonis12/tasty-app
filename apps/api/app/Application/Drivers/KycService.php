@@ -150,9 +150,8 @@ final class KycService
              * follow up by phone.
              */
             if (! $to->permitsWork()) {
-                $live = $driver->activeDelivery();
-
-                if ($live !== null) {
+                // Every delivery they hold: two when carried together (G-124).
+                foreach ($driver->liveDeliveries()->get() as $live) {
                     /** @var DeliveryStage $stage */
                     $stage = $live->stage;
 

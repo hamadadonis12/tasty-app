@@ -225,6 +225,8 @@ class DispatchOffer {
     this.dropoffEtaAt,
     this.orderReference,
     this.itemCount,
+    this.groupedWithReference,
+    this.groupExtraMinutes,
   });
 
   final String id;
@@ -250,9 +252,20 @@ class DispatchOffer {
   final String? orderReference;
   final int? itemCount;
 
+  /// A second order for a driver already on their way (tracker G-124): the
+  /// reference of the order it joins. Null for an ordinary offer.
+  final String? groupedWithReference;
+
+  /// How much longer, in minutes, that first customer waits.
+  final int? groupExtraMinutes;
+
+  /// Offered on top of a delivery the driver already holds.
+  bool get isGrouped => groupedWithReference != null;
+
   factory DispatchOffer.fromJson(Map<String, dynamic> json, {DateTime Function()? clock}) {
     final dropoff = json['dropoff'] as Map<String, dynamic>? ?? const {};
     final order = json['order'] as Map<String, dynamic>? ?? const {};
+    final grouped = json['grouped_with'] is Map ? (json['grouped_with'] as Map).cast<String, dynamic>() : null;
     final now = (clock ?? DateTime.now)().toUtc();
     final seconds = (json['seconds_remaining'] as num?)?.toInt();
 
@@ -270,6 +283,8 @@ class DispatchOffer {
       dropoffEtaAt: DateTime.tryParse(dropoff['eta_at'] as String? ?? ''),
       orderReference: order['reference'] as String?,
       itemCount: order['item_count'] as int?,
+      groupedWithReference: grouped == null ? null : (grouped['order_reference'] as String? ?? ''),
+      groupExtraMinutes: (grouped?['extra_minutes'] as num?)?.toInt(),
     );
   }
 

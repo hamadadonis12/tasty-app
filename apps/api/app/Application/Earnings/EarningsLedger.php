@@ -41,6 +41,7 @@ final class EarningsLedger
         // The configured base in the payout's own currency, converted at the
         // moment the payout was (G-175, NF-050).
         $base = $this->payouts->base($currency, $delivery->created_at);
+        $busyBonus = max(0, min($delivery->payout_centimes, (int) ($delivery->getAttribute('busy_bonus_centimes') ?? 0)));
 
         try {
             $earning = DriverEarning::create([
@@ -54,8 +55,10 @@ final class EarningsLedger
                 'currency' => $currency->value,
                 'breakdown' => [
                     // The same configured base dispatch priced it with (G-175).
-                    'base_centimes' => min($delivery->payout_centimes, $base),
-                    'distance_centimes' => max(0, $delivery->payout_centimes - $base),
+                    'base_centimes' => min($delivery->payout_centimes - $busyBonus, $base),
+                    'distance_centimes' => max(0, $delivery->payout_centimes - $busyBonus - $base),
+                    // The driver's part of the busy-time fee (tracker G-124).
+                    'busy_time_centimes' => $busyBonus,
                     'dropoff_grid_distance' => $delivery->dropoff_grid_distance,
                 ],
                 'earned_at' => now(),

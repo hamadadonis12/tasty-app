@@ -25,7 +25,7 @@ data lines and the controllers to these rules: see
 | **Identity** | `Accounts` | `users`, `personal_access_tokens`, `roles`, `permissions`, `model_has_roles`, `model_has_permissions`, `role_has_permissions`, `account_invitation_tokens`, `password_reset_tokens`, `sessions` |
 | **Customers** | `Customers` (except the files below), `Growth` | `customers`, `customer_addresses`, `customer_favourites`, `loyalty_entries`, `otp_codes`, `pending_registrations`, `loyalty_tiers`, `referral_codes`, `referrals`, `discount_codes`, `discount_redemptions` |
 | **Catalogue** | `Restaurants`, `Menus`, `Promotions`, `Ratings`, `Customers/CatalogueCache`, `Customers/ServiceabilityService` | `restaurant_cuisines`, `restaurant_tags`, `menu_availability_windows`, `menu_combos`, `menu_combo_items`, `menu_item_photos`, `order_ratings`, `restaurants`, `restaurant_users`, `restaurant_user_branches`, `branches`, `branch_hours`, `branch_closures`, `branch_menu_items`, `menu_categories`, `menu_items`, `menu_item_modifier_groups`, `menu_item_modifiers`, `delivery_zones`, `delivery_zone_cells`, `promotions`, `promotion_events`, `restaurant_applications`, `cuisines`, `tags` |
-| **Ordering** | `Orders`, `Pricing`, `Customers/OrderPlacement`, `Customers/CartValidator`, `Customers/QuoteBook` | `orders`, `order_items`, `order_item_modifiers`, `order_events`, `order_quotes`, `order_adjustments`, `delivery_fee_rules`, `tax_rates` |
+| **Ordering** | `Orders`, `Pricing`, `Customers/OrderPlacement`, `Customers/CartValidator`, `Customers/QuoteBook` | `orders`, `order_items`, `order_item_modifiers`, `order_events`, `order_quotes`, `order_adjustments`, `delivery_fee_rules`, `tax_rates`, `busy_fee_rules` |
 | **Payments** | `Payments`, `Settlements` | `payments`, `payment_events`, `commission_rules`, `settlement_statements`, `settlement_lines`, `settlement_adjustments`, `reconciliation_reports`, `reconciliation_mismatches`, `driver_cash_entries` |
 | **Fulfilment** | `Deliveries`, `Dispatch`, `Handover`, `Earnings` | `deliveries`, `delivery_events`, `dispatch_offers`, `dispatch_attempts`, `dispatch_attempt_rejections`, `handover_codes`, `handover_attempts`, `driver_earnings`, `delivery_failures` |
 | **Drivers** | `Drivers` | `drivers`, `driver_vehicles`, `driver_documents`, `driver_kyc_events`, `driver_locations`, `driver_location_history`, `driver_document_notices` |
@@ -33,7 +33,8 @@ data lines and the controllers to these rules: see
 | **Support** | `Support`, `Disputes` | `support_teams`, `support_team_members`, `support_sla_targets`, `support_cases`, `support_case_events`, `help_articles`, `disputes`, `dispute_events` |
 | **Risk** | `Risk` | `risk_flags` |
 | **Reporting** | `Reporting` | none: reads, from the replica where there is one |
-| **Platform** | `Audit`, `Events`, `Realtime`, `Features`, `Monitoring`, `Cities`, `Money`, `Settings` | `audit_logs`, `outbox_messages`, `realtime_events`, `feature_overrides`, `idempotency_keys`, `cities`, `districts`, `exchange_rates`, `platform_settings`, and the framework's own: `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `migrations` |
+| **Partners** | `Partners` | `partner_apps`, `partner_app_restaurants`, `partner_api_keys`, `partner_webhook_endpoints`, `partner_webhook_deliveries` |
+| **Platform** | `Audit`, `Events`, `Realtime`, `Features`, `Monitoring`, `Cities`, `Money`, `Settings` | `audit_logs`, `outbox_messages`, `realtime_events`, `feature_overrides`, `feature_city_overrides`, `idempotency_keys`, `cities`, `districts`, `exchange_rates`, `platform_settings`, and the framework's own: `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `migrations` |
 
 Three files sit in the `Customers` namespace but belong to Ordering or
 Catalogue (the test maps them by file). Moving them is a rename with no
@@ -60,6 +61,7 @@ A module may call its own code, the Platform, and:
 | Support | - |
 | Risk | - |
 | Reporting | everything, read-only |
+| Partners | Identity, Catalogue, Ordering - read-only: the partner API's orders and menus (G-126). Its webhooks read the outbox (Platform), never another module's code |
 
 Any module may use any module's **Domain value types** (`OrderStatus`,
 `DeliveryStage`, `PhoneNumber`...): they are the shared language, and the

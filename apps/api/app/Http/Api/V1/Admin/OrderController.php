@@ -178,6 +178,10 @@ final class OrderController extends Controller
             'subtotal_centimes' => $model->getAttribute('subtotal_centimes'),
             'delivery_fee_centimes' => $model->getAttribute('delivery_fee_centimes'),
             'small_order_fee_centimes' => (int) $model->getAttribute('small_order_fee_centimes'),
+            // The busy-time delivery fee and the driver's part of it (tracker G-124).
+            'busy_fee_centimes' => (int) $model->getAttribute('busy_fee_centimes'),
+            'busy_fee_driver_share_centimes' => (int) $model->getAttribute('busy_fee_driver_share_centimes'),
+            'busy_fee_rule_id' => $model->getAttribute('busy_fee_rule_id'),
             'tax' => OrderMoney::tax($model),
             'fulfilment' => $model->getAttribute('fulfilment') ?? 'delivery',
             // Items taken off after ordering, and refunds they owe (G-131).

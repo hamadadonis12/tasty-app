@@ -53,6 +53,15 @@ return [
     'quote_lock_minutes' => (int) env('ORDER_QUOTE_LOCK_MINUTES', 10),
 
     /*
+     * Busy-time delivery fee (tracker G-124, #59). The rules themselves are
+     * set by administrators; this is only how old a demand reading may be
+     * before it no longer counts (dispatch measures it every minute).
+     */
+    'busy_fee' => [
+        'demand_max_age_seconds' => (int) env('BUSY_FEE_DEMAND_MAX_AGE_SECONDS', 180),
+    ],
+
+    /*
      * Failed deliveries (audit G-131).
      *
      * A driver may report "customer not reachable" only after waiting this

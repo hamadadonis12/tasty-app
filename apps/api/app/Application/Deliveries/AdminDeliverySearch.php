@@ -26,6 +26,8 @@ final class AdminDeliverySearch
             'stage' => ['nullable', Rule::in(array_map(fn ($s) => $s->value, DeliveryStage::cases()))],
             'stuck' => ['nullable', 'boolean'],
             'needs_help' => ['nullable', 'boolean'],
+            // Only deliveries carried together with another (G-124).
+            'grouped' => ['nullable', 'boolean'],
             // Created on these days, on the default city's clock (G-117).
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
@@ -55,6 +57,7 @@ final class AdminDeliverySearch
             ->when(filter_var($filters['needs_help'] ?? false, FILTER_VALIDATE_BOOLEAN), fn ($q) => $q
                 ->whereNotNull('help_requested_at')
                 ->whereNotIn('stage', ['delivered', 'cancelled', 'reassigned']))
+            ->when(filter_var($filters['grouped'] ?? false, FILTER_VALIDATE_BOOLEAN), fn ($q) => $q->whereNotNull('group_id'))
             ->when(isset($filters['from']), fn ($q) => $q->where('created_at', '>=', Carbon::parse((string) $filters['from'], $tz)->startOfDay()->utc()))
             ->when(isset($filters['to']), fn ($q) => $q->where('created_at', '<', Carbon::parse((string) $filters['to'], $tz)->addDay()->startOfDay()->utc()));
     }

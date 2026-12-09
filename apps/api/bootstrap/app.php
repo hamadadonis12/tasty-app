@@ -7,6 +7,7 @@ use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Middleware\AssignRequestId;
+use App\Http\Middleware\AuthenticatePartner;
 use App\Http\Middleware\EnforcesIdempotency;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\HideInternalRoutesOnPublicHost;
@@ -129,6 +130,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'optional-customer' => ResolvesOptionalCustomer::class,
             // Reports, dashboards and admin lists read the replica (G-81).
             'read-replica' => UseReadReplica::class,
+            // The partner API's key and scope check (tracker G-126).
+            'partner' => AuthenticatePartner::class,
             'permission' => PermissionMiddleware::class,
             'role' => RoleMiddleware::class,
         ]);

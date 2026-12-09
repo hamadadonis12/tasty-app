@@ -56,6 +56,24 @@ export default async function FeaturesPage() {
                 </td>
                 <td className="py-2 pr-3">
                   <FeatureOverride feature={flag.name} current={flag.override} />
+                  {/* Per city (tracker G-124). */}
+                  {(flag.cities ?? []).length > 0 && (
+                    <details className="mt-3 text-sm">
+                      <summary className="cursor-pointer font-medium">{t("features.byCity")}</summary>
+                      <ul className="mt-2 space-y-3">
+                        {(flag.cities ?? []).map((city) => (
+                          <li key={city.id} className="space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-medium">{city.name}</span>
+                              <Pill tone={city.active ? "good" : "neutral"}>{city.active ? t("features.isOn") : t("features.isOff")}</Pill>
+                              {city.override !== null && <Pill tone="info">{t("features.citySwitch")}</Pill>}
+                            </div>
+                            <FeatureOverride feature={flag.name} current={city.override} city={city.id} />
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
                 </td>
               </tr>
             ))}

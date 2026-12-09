@@ -498,5 +498,6 @@
   "ticket.itemCount": "{count} item|{count} items",
   "ticket.printed": "Printed {time}",
   "ticket.autoPrint": "Print a kitchen ticket for each new accepted order",
-  "ticket.autoPrintHint": "Only on this computer, and only while the Orders page is open. Orders accepted before you switch it on are not printed. The browser asks before each print unless it is set up to print directly."
+  "ticket.autoPrintHint": "Only on this computer, and only while the Orders page is open. Orders accepted before you switch it on are not printed. The browser asks before each print unless it is set up to print directly.",
+  "order.busyFee": "Busy-time delivery fee"
 }

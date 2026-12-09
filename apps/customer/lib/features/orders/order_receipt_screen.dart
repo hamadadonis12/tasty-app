@@ -197,6 +197,9 @@ class _OrderReceiptScreenState extends State<OrderReceiptScreen> {
                       // A pickup has no delivery (audit G-131).
                       if (!order.isPickup)
                         _row(context, tr('Delivery'), _money(order.totals!.deliveryFeeCentimes)),
+                      // Busy-time delivery fee (tracker G-124).
+                      if (order.totals!.busyFeeCentimes > 0)
+                        _row(context, tr('Busy-time delivery fee'), _money(order.totals!.busyFeeCentimes)),
                       // Fee rules and tax (audit G-115).
                       if (order.totals!.smallOrderFeeCentimes > 0)
                         _row(context, tr('Small order fee'), _money(order.totals!.smallOrderFeeCentimes)),

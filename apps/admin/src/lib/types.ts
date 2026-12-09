@@ -52,6 +52,8 @@ export type DeliveryRow = {
   delivered_at: string | null;
   cancellation_reason: string | null;
   updated_at: string | null;
+  /** Carried together with other orders by the same driver (G-124). */
+  group?: { id: string; deliveries: { id: string; order_reference: string | null; stage: string }[] } | null;
 };
 
 export type DeliveryEvent = {
@@ -230,6 +232,9 @@ export type DispatchOffer = {
   offered_at: string | null;
   expires_at: string | null;
   responded_at: string | null;
+  /** Offered as a second order to a driver already on their way (G-124). */
+  grouped_with_reference?: string | null;
+  group_extra_minutes?: number | null;
 };
 
 export type AuditEntry = {
@@ -382,9 +387,39 @@ export type TaxRate = {
   updated_at: string | null;
 };
 
+/** Busy-time delivery fee rules (tracker G-124, #59). */
+export type BusyFeeRule = {
+  id: string;
+  name: string;
+  city: { id: string; name: string } | null;
+  /** 0 = Monday ... 6 = Sunday. */
+  days: number[] | null;
+  starts_at: string | null;
+  ends_at: string | null;
+  demand_ratio_basis_points: number | null;
+  demand_min_waiting: number;
+  surcharge_type: "fixed" | "percent";
+  surcharge_value: number;
+  max_surcharge_centimes: number | null;
+  currency: string;
+  driver_share_basis_points: number;
+  active: boolean;
+  updated_at: string | null;
+};
+
+export type PricingCity = {
+  id: string;
+  name: string;
+  timezone: string;
+  currency: string;
+  demand: { waiting: number; online: number; measured_at: string } | null;
+};
+
 export type Pricing = {
   fee_rules: FeeRule[];
   tax_rates: TaxRate[];
+  busy_fee_rules: BusyFeeRule[];
+  cities: PricingCity[];
   zones: { id: string; name: string; active: boolean }[];
   fallback: { base_fee_centimes: number; per_ring_centimes: number; max_fee_centimes: number };
 };
@@ -448,6 +483,10 @@ export type AdminOrderDetail = {
   subtotal_centimes: number;
   delivery_fee_centimes: number;
   small_order_fee_centimes: number;
+  /** Busy-time delivery fee and the driver's part of it (tracker G-124). */
+  busy_fee_centimes?: number;
+  busy_fee_driver_share_centimes?: number;
+  busy_fee_rule_id?: string | null;
   tax: OrderTax;
   fulfilment: "delivery" | "pickup";
   adjustments: OrderAdjustment[];
@@ -486,7 +525,14 @@ export type AdminOrderDetail = {
   leave_at_door?: boolean;
 };
 
-export type FeatureFlag = Corrected<ResponseItem<"admin.features.index">, { override: "on" | "off" | null }>;
+/** A feature switch, with its per-city switches (tracker G-124). */
+export type FeatureFlag = Corrected<
+  ResponseItem<"admin.features.index">,
+  {
+    override: "on" | "off" | null;
+    cities?: { id: string; name: string; override: "on" | "off" | null; active: boolean }[];
+  }
+>;
 
 export type PromotionPreview = ResponseData<"admin.promotions.preview">;
 export type PromotionPreviewRow = PromotionPreview["results"][number];
@@ -503,3 +549,62 @@ export type FieldChecks = [
   Assert<SameFields<AdminUser, ResponseData<"auth.me">["user"]>>,
 ];
 
+
+/** Partner apps, keys and webhooks (tracker G-126). */
+export type PartnerKey = {
+  id: string;
+  name: string;
+  prefix: string;
+  last_four: string;
+  active: boolean;
+  last_used_at: string | null;
+  expires_at: string | null;
+  revoked_at: string | null;
+  created_at: string | null;
+};
+
+export type PartnerWebhook = {
+  id: string;
+  url: string;
+  event_types: string[];
+  active: boolean;
+  consecutive_failures: number;
+  disabled_at: string | null;
+  disabled_reason: string | null;
+  last_success_at: string | null;
+  last_failure_at: string | null;
+};
+
+export type PartnerApp = {
+  id: string;
+  name: string;
+  description: string | null;
+  scopes: string[];
+  platform_wide: boolean;
+  active: boolean;
+  restaurants: { id: string; name: string }[];
+  keys: PartnerKey[];
+  webhooks: PartnerWebhook[];
+  created_at: string | null;
+};
+
+export type Partners = {
+  apps: PartnerApp[];
+  scopes: string[];
+  event_types: string[];
+  webhooks_enabled: boolean;
+};
+
+export type PartnerWebhookDelivery = {
+  id: string;
+  event_id: string;
+  event_type: string;
+  status: "pending" | "succeeded" | "failed" | "dead";
+  attempts: number;
+  next_attempt_at: string | null;
+  last_status_code: number | null;
+  last_error: string | null;
+  last_duration_ms: number | null;
+  delivered_at: string | null;
+  created_at: string | null;
+};

@@ -85,7 +85,7 @@ a candidate only when **all** hold:
 | KYC approved | `drivers.kyc_status = 'approved'` |
 | Online | `drivers.availability = 'online'` |
 | Location fresh | `driver_locations.recorded_at > now() - dispatch.location_ttl` (default 90 s) |
-| No active delivery | no `deliveries` row for the driver in a non-terminal stage |
+| No active delivery | no `deliveries` row for the driver in a non-terminal stage (grouped offers: see below) |
 | Allowed in the zone | branch's zone ∈ driver's permitted zones |
 | Vehicle eligible | `driver_vehicles.type` ∈ the order's `allowed_vehicle_types` |
 | Order ready | order is `ready` (dispatch starts when the kitchen marks it ready; there is no early-start window) |
@@ -162,6 +162,36 @@ Outcomes returned to the loser or the late caller:
 Idempotency is by `(offer_id, driver_id)`, not by request body: a retried
 accept from the winner returns the identical delivery payload and creates no
 second delivery, no second event and no second earnings row.
+
+## Grouped deliveries (tracker G-124)
+
+Off unless the `grouped-deliveries` feature is switched on for the branch's
+city (admin console, Features, per city). When a delivery is dispatched, or
+re-dispatched, `DeliveryGrouping` also looks for a driver who:
+
+- holds exactly one live delivery, not yet collected (`assigned`,
+  `toRestaurant`, `atRestaurant`) and not grouped already;
+- collects it from the same branch, or one at most
+  `dispatch.grouping.max_branch_rings` (default 1) away;
+- would take the second customer the same way: the two drop-offs, seen from
+  the second branch, at most `max_bearing_degrees` (default 45) apart;
+- would make the first customer wait at most `max_extra_minutes` (default 8)
+  longer: the detour driver -> first branch -> second branch -> first
+  customer against the direct leg, plus `handling_minutes` (default 2).
+
+That driver gets an offer naming the delivery it joins
+(`dispatch_offers.grouped_with_delivery_id`, `group_extra_minutes`), alongside
+the usual offers to free drivers; the first to accept wins. Acceptance locks
+the first delivery and checks again that it is still the driver's only one
+and not collected, or answers `OFFER_NO_LONGER_ELIGIBLE` (`group_not_possible`).
+
+Each order keeps its own delivery, hand-over code and tracking; the two share
+a `group_id`. The index that held one live delivery per driver is now
+`one_active_delivery_per_driver_slot` on `(driver_id, driver_slot)` with
+`driver_slot` 1 or 2: an ordinary assignment takes slot 1, a grouped one the
+free slot, so the database still refuses a double assignment and a third
+order. The driver app shows the delivery to act on now - anything still to
+collect first, then in the order taken - and lists the other.
 
 ## Tests this design owes
 

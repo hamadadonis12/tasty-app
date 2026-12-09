@@ -61,6 +61,16 @@ Every event shares the envelope in `envelope.v1.schema.json`:
   again; see docs/ops/runbooks.md), and later events for the same order go on
   without it. A consumer that needs a complete history reads the API.
 
+## Partner webhooks
+
+The same domain events, in the same envelope, are also sent to partner
+systems that asked for them (tracker G-126): a second reader of the outbox
+(`OutboxTap`, column `outbox_messages.webhooks_at`) writes one delivery per
+subscribed endpoint, limited to the partner's restaurants, and
+`php artisan partners:webhooks` sends them signed. With
+`PARTNER_WEBHOOKS_ENABLED` the outbox is written even without Kafka. The
+partners' documentation is [docs/api/partner.md](../api/partner.md).
+
 ## Push notifications
 
 The wire format between the API and `apps/push-notifications`.

@@ -998,5 +998,30 @@
                 "type": "String"
             }
         }
+    },
+    "alsoOnThisTrip": "Also on this trip",
+    "@alsoOnThisTrip": {
+        "description": "Also on this trip"
+    },
+    "groupedOffer": "A second order on your way: it joins {reference}. That customer waits about {minutes} min more.",
+    "@groupedOffer": {
+        "description": "A second order on your way: it joins {reference}. That customer waits about {minutes} min more.",
+        "placeholders": {
+            "reference": {
+                "type": "String"
+            },
+            "minutes": {
+                "type": "int"
+            }
+        }
+    },
+    "groupedOfferPlain": "A second order on your way: it joins {reference}.",
+    "@groupedOfferPlain": {
+        "description": "A second order on your way: it joins {reference}.",
+        "placeholders": {
+            "reference": {
+                "type": "String"
+            }
+        }
     }
 }

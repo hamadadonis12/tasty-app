@@ -103,6 +103,7 @@ const frenchStrings = <String, String>{
   'Your order is booked. The restaurant gets it in time for the hour you chose.': 'Votre commande est programmée. Le restaurant la reçoit à temps pour l\'heure choisie.',
   'Your order was cancelled.': 'Votre commande a été annulée.',
   '{day} at {time}': '{day} à {time}',
+  'Busy-time delivery fee': 'Frais de livraison aux heures de pointe',
   // Pickup, fees and tax, items taken off (audits G-115, G-131).
   'Pick up': 'À emporter',
   'You collect it at {restaurant}. No delivery fee.':

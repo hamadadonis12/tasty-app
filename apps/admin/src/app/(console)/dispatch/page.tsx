@@ -54,7 +54,14 @@ export default async function DispatchPage({ searchParams }: { searchParams: Pro
           >
             {offers.map((offer) => (
               <tr key={offer.id}>
-                <td className="py-2 pr-3 font-medium">{offer.order_reference ?? "—"}</td>
+                <td className="py-2 pr-3 font-medium">
+                  {offer.order_reference ?? "—"}
+                  {offer.grouped_with_reference ? (
+                    <span className="block text-xs font-normal text-black/65">
+                      {t("dispatch.groupedWith", { reference: offer.grouped_with_reference, minutes: offer.group_extra_minutes ?? 0 })}
+                    </span>
+                  ) : null}
+                </td>
                 <td className="py-2 pr-3">{offer.driver ?? "—"}</td>
                 <td className="py-2 pr-3 tabular-nums">{offer.rank}</td>
                 <td className="py-2 pr-3">

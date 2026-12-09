@@ -17,6 +17,14 @@ use Illuminate\Support\Facades\Schedule;
  */
 Schedule::command('dispatch:sweep')->everyMinute()->withoutOverlapping(5);
 
+// Orders waiting against drivers online, per city, for the busy-time
+// delivery fee (tracker G-124). A stopped scheduler lets the reading expire.
+Schedule::command('dispatch:measure-demand')->everyMinute()->withoutOverlapping(5);
+
+// Partner webhooks (tracker G-126): the partner-webhooks container sends them
+// within a second; this is the safety net where it does not run.
+Schedule::command('partners:webhooks --once')->everyMinute()->withoutOverlapping(5);
+
 // Drivers whose app went quiet stop showing as online (audit NF-044).
 Schedule::command('drivers:offline-when-silent')->everyFiveMinutes()->withoutOverlapping(10);
 

@@ -117,6 +117,12 @@ final class QuoteBook
             'subtotal_centimes' => (int) $validated['subtotal_centimes'],
             'delivery_fee_centimes' => (int) $validated['delivery_fee_centimes'],
             'small_order_fee_centimes' => (int) $validated['small_order_fee_centimes'],
+            // The busy-time fee the customer was shown (tracker G-124): held
+            // with the rest, even if the rush ends before they confirm.
+            'busy_fee_centimes' => (int) ($validated['busy_fee_centimes'] ?? 0),
+            'busy_fee_driver_share_centimes' => (int) ($validated['busy_fee_driver_share_centimes'] ?? 0),
+            'busy_fee_rule_id' => $validated['busy_fee_rule_id'] ?? null,
+            'busy_fee_reason' => $validated['busy_fee_reason'] ?? null,
             'tax' => $validated['tax'],
             'total_centimes' => (int) $validated['total_centimes'],
         ];

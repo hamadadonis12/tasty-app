@@ -771,4 +771,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String earningsTipEntry(String amount) {
     return '+ $amount tip';
   }
+
+  @override
+  String get alsoOnThisTrip => 'Also on this trip';
+
+  @override
+  String groupedOffer(String reference, int minutes) {
+    return 'A second order on your way: it joins $reference. That customer waits about $minutes min more.';
+  }
+
+  @override
+  String groupedOfferPlain(String reference) {
+    return 'A second order on your way: it joins $reference.';
+  }
 }

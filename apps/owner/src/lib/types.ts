@@ -118,6 +118,8 @@ export type OrderDetail = OrderSummary & {
   /** "pickup": the customer collects it at the counter (audit G-131). */
   fulfilment?: "delivery" | "pickup";
   small_order_fee_centimes?: number;
+  /** Busy-time delivery fee the customer paid (tracker G-124). */
+  busy_fee_centimes?: number;
   /** VAT kept with the order: added on top, or already in the prices (audit G-115). */
   tax?: OrderTax;
   /** What was taken off after the order was placed (audit G-131). */

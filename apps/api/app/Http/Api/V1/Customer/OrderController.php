@@ -135,6 +135,17 @@ final class OrderController extends Controller
             'delivery_fee_basis' => $result['delivery_fee_basis'],
             // Fee rules and tax (audit G-115). Zero when none are configured.
             'small_order_fee_centimes' => $result['small_order_fee_centimes'],
+            // The busy-time delivery fee (tracker G-124): its own line at
+            // checkout, 0 outside busy times. Part of total_centimes.
+            'busy_fee_centimes' => $result['busy_fee_centimes'],
+            'busy_fee' => $result['busy_fee_centimes'] > 0 ? [
+                'label' => __('Busy-time delivery fee'),
+                // "schedule": a set peak period; "demand": few drivers for the orders waiting.
+                'reason' => $result['busy_fee_reason'],
+            ] : null,
+            // Every fee on the bill as a labelled line, so an app can list
+            // them without knowing each one by name.
+            'fee_lines' => self::feeLines($result),
             'minimum_order_centimes' => $result['minimum_order_centimes'],
             'tax' => $result['tax'],
             'total_centimes' => $result['total_centimes'],
@@ -603,5 +614,30 @@ final class OrderController extends Controller
             'lines.*.modifier_ids.*' => ['uuid'],
             'lines.*.notes' => ['nullable', 'string', 'max:255'],
         ];
+    }
+
+    /**
+     * The fees on a priced cart, each with its label (tracker G-124).
+     *
+     * @param  array<string, mixed>  $result
+     * @return list<array{code: string, label: string, amount_centimes: int}>
+     */
+    private static function feeLines(array $result): array
+    {
+        $lines = [];
+
+        foreach ([
+            'delivery' => ['delivery_fee_centimes', __('Delivery fee')],
+            'busy_time' => ['busy_fee_centimes', __('Busy-time delivery fee')],
+            'small_order' => ['small_order_fee_centimes', __('Small order fee')],
+        ] as $code => [$key, $label]) {
+            $amount = (int) ($result[$key] ?? 0);
+
+            if ($amount > 0) {
+                $lines[] = ['code' => $code, 'label' => (string) $label, 'amount_centimes' => $amount];
+            }
+        }
+
+        return $lines;
     }
 }

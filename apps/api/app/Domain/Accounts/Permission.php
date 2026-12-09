@@ -88,6 +88,8 @@ enum Permission: string
     case AdminCustomerCredit = 'admin.customer.credit';
     case AdminDataExport = 'admin.data.export';
     case AdminBroadcastSend = 'admin.broadcast.send';
+    // Partner apps, API keys and webhooks (tracker G-126).
+    case AdminPartnerManage = 'admin.partner.manage';
 
     public function describe(): string
     {
@@ -133,6 +135,7 @@ enum Permission: string
             self::AdminCustomerCredit => __('Give customers goodwill points'),
             self::AdminDataExport => __('Download lists as spreadsheet files'),
             self::AdminBroadcastSend => __('Send messages to many customers or drivers'),
+            self::AdminPartnerManage => __('Manage partner apps, API keys and webhooks'),
         };
     }
 }

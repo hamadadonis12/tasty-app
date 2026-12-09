@@ -220,5 +220,8 @@
   "tipFromCustomer": "Pourboire du client (pour vous)",
   "tipInCashToCollect": "Dont un pourboire de {amount}",
   "earningsTips": "Pourboires",
-  "earningsTipEntry": "+ {amount} de pourboire"
+  "earningsTipEntry": "+ {amount} de pourboire",
+  "alsoOnThisTrip": "Aussi dans cette course",
+  "groupedOffer": "Une deuxième commande sur votre route : elle s’ajoute à {reference}. Ce client attend environ {minutes} min de plus.",
+  "groupedOfferPlain": "Une deuxième commande sur votre route : elle s’ajoute à {reference}."
 }

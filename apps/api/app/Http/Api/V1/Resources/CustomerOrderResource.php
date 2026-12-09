@@ -136,6 +136,8 @@ final class CustomerOrderResource
                 'loyalty_points_redeemed' => $order->loyalty_points_redeemed ?? 0,
                 // Fee rules and tax (audit G-115): shown on the receipt.
                 'small_order_fee_centimes' => (int) ($order->getAttribute('small_order_fee_centimes') ?? 0),
+                // The busy-time delivery fee (tracker G-124); 0 when none.
+                'busy_fee_centimes' => (int) ($order->getAttribute('busy_fee_centimes') ?? 0),
                 'tax' => OrderMoney::tax($order),
                 // Taken off after ordering (audit G-131).
                 'adjusted_centimes' => (int) ($order->getAttribute('adjusted_centimes') ?? 0),
