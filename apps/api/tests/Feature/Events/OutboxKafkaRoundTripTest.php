@@ -87,8 +87,13 @@ final class OutboxKafkaRoundTripTest extends TestCase
         $relay = new OutboxRelay(new KafkaEventPublisher(new KafkaProducer($this->brokers)));
         $published = 0;
         $waiting = OutboxMessage::query()->count();
-        for ($round = 0; $round < 10 && $published < $waiting; $round++) {
-            $published += $relay->relayOnce()['published'];
+        OutboxRelay::claimLeadership();
+        try {
+            for ($round = 0; $round < 10 && $published < $waiting; $round++) {
+                $published += $relay->relayOnce()['published'];
+            }
+        } finally {
+            OutboxRelay::releaseLeadership();
         }
         $this->assertGreaterThanOrEqual(3, $published);
         $this->assertSame(0, OutboxMessage::query()->where('status', OutboxMessage::PENDING)->count());

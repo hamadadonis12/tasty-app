@@ -64,10 +64,14 @@ final class OutboxTest extends TestCase
 
         $this->kafka = new RecordingEventPublisher;
         $this->app->instance(EventPublisher::class, $this->kafka);
+
+        // Only the relay holding the lock gets rows (PR #50 review 5).
+        OutboxRelay::claimLeadership();
     }
 
     protected function tearDown(): void
     {
+        DB::select('select pg_advisory_unlock_all()');
         Carbon::setTestNow();
         parent::tearDown();
     }
@@ -353,6 +357,7 @@ final class OutboxTest extends TestCase
     #[Test]
     public function review_f7_a_relay_that_lost_its_lock_takes_it_back_or_stands_down(): void
     {
+        DB::select('select pg_advisory_unlock_all()');
         try {
             $this->assertTrue(OutboxRelay::claimLeadership());
             $this->assertTrue(OutboxRelay::keepLeadership());
@@ -375,6 +380,7 @@ final class OutboxTest extends TestCase
     #[Test]
     public function review_f7_the_relay_stops_publishing_once_another_relay_holds_the_lock(): void
     {
+        DB::select('select pg_advisory_unlock_all()');
         $this->pending('order-a');
         $this->pending('order-a');
 
@@ -400,6 +406,24 @@ final class OutboxTest extends TestCase
 
         // The second event is left for the relay that holds the lock.
         $this->assertCount(1, $this->kafka->published);
+    }
+
+    #[Test]
+    public function pr50_review_5_a_session_without_the_lock_reads_no_rows_to_publish(): void
+    {
+        $this->pending('order-a');
+
+        // A silent reconnect: the new session does not hold the lock, and a
+        // standby has taken it.
+        OutboxRelay::releaseLeadership();
+        $this->standby()->select('select pg_try_advisory_lock(?)', [OutboxRelay::LOCK_KEY]);
+
+        try {
+            $this->assertSame(['published' => 0, 'failed' => 0, 'dead' => 0], app(OutboxRelay::class)->relayOnce());
+            $this->assertSame([], $this->kafka->published);
+        } finally {
+            $this->releaseStandby();
+        }
     }
 
     #[Test]
@@ -588,6 +612,7 @@ final class OutboxTest extends TestCase
     #[Test]
     public function only_one_relay_publishes_at_a_time(): void
     {
+        DB::select('select pg_advisory_unlock_all()');
         $c = config('database.connections.pgsql');
         $other = pg_connect(sprintf('host=%s port=%s dbname=%s user=%s password=%s', $c['host'], $c['port'], $c['database'], $c['username'], $c['password']), PGSQL_CONNECT_FORCE_NEW);
 

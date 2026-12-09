@@ -39,7 +39,8 @@ final class OutboxRelay
     public function __construct(private readonly EventPublisher $publisher) {}
 
     /**
-     * Publishes one round of waiting events.
+     * Publishes one round of waiting events. Only the session holding the
+     * relay lock (claimLeadership) gets any rows.
      *
      * @return array{published: int, failed: int, dead: int}
      */
@@ -57,6 +58,15 @@ final class OutboxRelay
             ->select('o.*')
             ->where('o.status', OutboxMessage::PENDING)
             ->where('o.available_at', '<=', now())
+            /*
+             * Only while this database session holds the relay lock, checked
+             * in the same statement that picks the rows (PR #50 review 5).
+             * A connection that dropped and was silently reopened between
+             * the round's leadership check and this select is a new session
+             * without the lock: it reads nothing, so it cannot publish a
+             * batch the new leader is publishing too.
+             */
+            ->whereRaw(self::HOLDS_LOCK_SQL, self::lockParts())
             ->whereNotExists(fn ($q) => $q->selectRaw('1')
                 ->from('outbox_messages as p')
                 ->where('p.status', OutboxMessage::PENDING)
@@ -183,13 +193,19 @@ final class OutboxRelay
      */
     public static function keepLeadership(): bool
     {
-        $held = (bool) DB::selectOne(
-            "select exists (select 1 from pg_locks where locktype = 'advisory' and granted and pid = pg_backend_pid()
-                and classid = ?::oid and objid = ?::oid and objsubid = 1) as held",
-            [(string) (self::LOCK_KEY >> 32), (string) (self::LOCK_KEY & 0xFFFFFFFF)],
-        )?->held;
+        $held = (bool) DB::selectOne('select '.self::HOLDS_LOCK_SQL.' as held', self::lockParts())?->held;
 
         return $held || self::claimLeadership();
+    }
+
+    /** True when this session holds the relay's advisory lock. */
+    private const HOLDS_LOCK_SQL = "exists (select 1 from pg_locks where locktype = 'advisory' and granted and pid = pg_backend_pid()
+        and classid = ?::oid and objid = ?::oid and objsubid = 1)";
+
+    /** @return array{0: string, 1: string} the lock key as pg_locks shows a bigint key: high and low halves */
+    private static function lockParts(): array
+    {
+        return [(string) (self::LOCK_KEY >> 32), (string) (self::LOCK_KEY & 0xFFFFFFFF)];
     }
 
     public static function releaseLeadership(): void
