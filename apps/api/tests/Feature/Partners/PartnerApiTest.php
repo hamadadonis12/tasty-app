@@ -114,7 +114,9 @@ final class PartnerApiTest extends TestCase
         [$app, $key] = $this->partner();
 
         $this->getJson('/api/v1/partner/orders')->assertUnauthorized()->assertJsonPath('error.code', 'UNAUTHENTICATED');
-        $this->asPartner(substr($key['key'], 0, -1).'x')->getJson('/api/v1/partner/orders')->assertUnauthorized();
+        // One character changed (never to the one already there, or it is the right key).
+        $wrong = substr($key['key'], 0, -1).(str_ends_with($key['key'], 'x') ? 'y' : 'x');
+        $this->asPartner($wrong)->getJson('/api/v1/partner/orders')->assertUnauthorized();
         $this->asPartner('tlp_nonsense')->getJson('/api/v1/partner/orders')->assertUnauthorized();
 
         $this->actingAs($this->admin)->postJson("/api/v1/admin/partners/{$app['id']}/keys/{$key['id']}/revoke")
