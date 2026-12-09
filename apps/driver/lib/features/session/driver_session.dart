@@ -998,6 +998,10 @@ class DriverSession extends ChangeNotifier {
       stageLabel: updated.stageLabel,
       delivery: updated,
       alsoCarrying: _activity?.alsoCarrying ?? const [],
+      // Still open to a second order until the food is collected: a step
+      // towards the restaurant must not stop the app asking for offers.
+      groupedOffersPossible: (_activity?.groupedOffersPossible ?? false) &&
+          const {DeliveryStage.assigned, DeliveryStage.toRestaurant, DeliveryStage.atRestaurant}.contains(updated.stage),
     );
   }
 

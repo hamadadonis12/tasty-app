@@ -1227,5 +1227,6 @@
   "partners.delivery.dead": "Abandonné",
   "ops.carriedForward": "Reporté",
   "ops.carriedForwardNote": "Ce partenaire devait de l’argent à TastyLife sur ce relevé. Le montant a été reporté sur son prochain relevé et déduit de ce paiement ; rien n’est payé ici.",
-  "ops.carriedFromLine": "Solde reporté du relevé {number}"
+  "ops.carriedFromLine": "Solde reporté du relevé {number}",
+  "partners.alreadyShown": "Déjà fait : il a été affiché en réponse au premier clic. Si personne ne l’a copié, remplacez-le."
 }

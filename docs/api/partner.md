@@ -133,8 +133,13 @@ The restaurants your key may read: `id`, `name`, `currency`.
 
 ### What is sent
 
-The same domain events TastyLife publishes internally, in the same envelope
-and format, described by the JSON Schemas in [`docs/events`](../events):
+The domain events TastyLife publishes internally, in the same envelope and
+format as the JSON Schemas in [`docs/events`](../events), less what
+identifies people or is internal: no `customer_id`, no driver pay
+(`payout_centimes`, `payout_currency`), `actor` gives only its `type`, and
+there is no `request_id`. All of them are about orders, so an endpoint can
+only subscribe to them when its app has the `orders:read` scope (an app that
+loses the scope stops receiving them):
 
 | Event type | When |
 |---|---|
@@ -156,7 +161,6 @@ Each is a `POST` to your address with a JSON body:
   "version": 1,
   "occurred_at": "2026-12-08T11:09:44.120Z",
   "aggregate": {"type": "order", "id": "0b9c..."},
-  "request_id": "5d1e...",
   "data": {"order_id": "0b9c...", "from": "accepted", "to": "preparing"}
 }
 ```
@@ -215,6 +219,11 @@ next attempt on.
 - Anything else - another status, a timeout, a refused connection - is tried
   again later, waiting longer each time: 30 s, 1 min, 2 min, 4 min ... up to
   6 hours between tries, **10 tries** in all. Redirects are not followed.
+- One delivery is sent at a time per worker and is never sent by two
+  workers at once. An address that fails is not tried again in the same
+  round, so one slow partner does not hold up the others.
+- When TastyLife switches a partner app off, nothing more is sent to it,
+  including retries of events already queued.
 - An endpoint that fails **20 tries in a row** is switched off; the console
   shows when and why. An administrator switches it back on, and can send any
   logged event again.
@@ -230,7 +239,9 @@ Webhook addresses must be `https://`, without a user name or password, and on
 the public internet. TastyLife resolves the host name and refuses it if any
 address it points at is private, loopback, link-local (including cloud
 metadata addresses), carrier-grade NAT, multicast or reserved, in IPv4 or
-IPv6. It then connects to the address it checked, so a name that changes its
+IPv6 (including IPv6 forms that carry an IPv4 address: IPv4-compatible,
+-mapped and -translated, NAT64, 6to4 and Teredo, and site-local). It then
+connects to the address it checked, never through a proxy, so a name that changes its
 answer between the check and the request cannot be used to reach TastyLife's
 own network. The check runs when the address is saved and again before every
 request.

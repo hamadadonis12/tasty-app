@@ -64,6 +64,11 @@ final class DomainEvents
             'currency' => (string) ($order->currency ?? 'CDF'),
             'subtotal_centimes' => (int) $order->subtotal_centimes,
             'delivery_fee_centimes' => (int) $order->delivery_fee_centimes,
+            // The other parts of the total, so a consumer can add it up (G-124).
+            'busy_fee_centimes' => (int) ($order->getAttribute('busy_fee_centimes') ?? 0),
+            'small_order_fee_centimes' => (int) ($order->getAttribute('small_order_fee_centimes') ?? 0),
+            'tax_centimes' => (int) ($order->getAttribute('tax_centimes') ?? 0),
+            'tax_inclusive' => (bool) $order->getAttribute('tax_inclusive'),
             'discount_centimes' => (int) $order->discount_centimes,
             'total_centimes' => (int) $order->total_centimes,
             // The driver's tip, apart from the total (tracker #54).

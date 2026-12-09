@@ -32,6 +32,10 @@ return [
         // Events read from the outbox, and deliveries sent, per round.
         'batch_size' => (int) env('PARTNER_WEBHOOK_BATCH_SIZE', 100),
 
+        // At most this many deliveries to one endpoint per round, and none
+        // more after a failure, so one slow partner cannot hold up the rest.
+        'per_endpoint_per_round' => (int) env('PARTNER_WEBHOOK_PER_ENDPOINT_PER_ROUND', 10),
+
         // How long the delivery log is kept.
         'keep_days' => (int) env('PARTNER_WEBHOOK_KEEP_DAYS', 30),
 

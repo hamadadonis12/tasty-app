@@ -105,6 +105,9 @@ final class PartnerController extends Controller
             isset($validated['expires_at']) ? Carbon::parse((string) $validated['expires_at']) : null,
         );
 
+        // Never kept for an idempotent replay: shown once, here.
+        $request->attributes->set('idempotency_redact', ['data.key']);
+
         return ApiResponse::data(self::key($issued['model']) + ['key' => $issued['key']], status: 201);
     }
 
@@ -115,6 +118,9 @@ final class PartnerController extends Controller
 
         $validated = $request->validate(['grace_hours' => ['nullable', 'integer', 'min:0', 'max:168']]);
         $issued = $this->apps->rotateKey($this->findKey($app, $key), $request->user(), (int) ($validated['grace_hours'] ?? 0));
+
+        // Never kept for an idempotent replay: shown once, here.
+        $request->attributes->set('idempotency_redact', ['data.key']);
 
         return ApiResponse::data(self::key($issued['model']) + ['key' => $issued['key']], status: 201);
     }
@@ -142,6 +148,8 @@ final class PartnerController extends Controller
 
         $added = $this->apps->addEndpoint($this->findApp($app), $validated['url'], array_values($validated['event_types']), $request->user());
 
+        $request->attributes->set('idempotency_redact', ['data.secret']);
+
         return ApiResponse::data(self::endpoint($added['model']) + ['secret' => $added['secret']], status: 201);
     }
 
@@ -166,6 +174,8 @@ final class PartnerController extends Controller
         $this->requirePermission($request, Permission::AdminPartnerManage);
 
         $rotated = $this->apps->rotateSecret($this->findEndpoint($app, $endpoint), $request->user());
+
+        $request->attributes->set('idempotency_redact', ['data.secret']);
 
         return ApiResponse::data(self::endpoint($rotated['model']) + ['secret' => $rotated['secret']]);
     }

@@ -107,13 +107,22 @@ final class PartnerApps
      */
     public function rotateKey(PartnerApiKey $old, User $by, int $graceHours = 0): array
     {
+        // A key that no longer works is replaced, never brought back for a
+        // grace period (review of PR #48).
+        if (! $old->isUsable()) {
+            $graceHours = 0;
+        }
+
         return DB::transaction(function () use ($old, $by, $graceHours): array {
             $app = PartnerApp::query()->findOrFail($old->partner_app_id);
-            $new = $this->issueKey($app, $old->name, $by, $old->expires_at);
+            // The new key keeps a planned expiry, not one already past.
+            $new = $this->issueKey($app, $old->name, $by, $old->expires_at?->isFuture() ? $old->expires_at : null);
 
+            // The grace period can shorten the old key's life, never lengthen it.
+            $graceEnds = now()->addHours($graceHours);
             $old->forceFill($graceHours > 0
-                ? ['expires_at' => now()->addHours($graceHours)]
-                : ['revoked_at' => now()])->save();
+                ? ['expires_at' => $old->expires_at !== null && $old->expires_at->lt($graceEnds) ? $old->expires_at : $graceEnds]
+                : ['revoked_at' => $old->revoked_at ?? now()])->save();
 
             $this->audit->record('partner.key.rotated', $app, $by, after: ['old' => $old->public_id, 'new' => $new['model']->public_id, 'grace_hours' => $graceHours]);
 
@@ -140,6 +149,7 @@ final class PartnerApps
      */
     public function addEndpoint(PartnerApp $app, string $url, array $eventTypes, User $by): array
     {
+        self::assertScopesAllow($app, $eventTypes);
         $this->urls->assertAcceptable($url);
         $secret = 'whsec_'.Str::random(40);
 
@@ -172,6 +182,7 @@ final class PartnerApps
         }
 
         if (isset($data['event_types'])) {
+            self::assertScopesAllow(PartnerApp::query()->findOrFail($endpoint->partner_app_id), $data['event_types']);
             $endpoint->event_types = array_values(array_unique($data['event_types']));
         }
 
@@ -219,6 +230,23 @@ final class PartnerApps
         $this->audit->record('partner.delivery.redelivered', null, $by, after: ['delivery' => $delivery->public_id]);
 
         return $delivery;
+    }
+
+    /**
+     * An endpoint may only ask for events its app's scopes cover: order,
+     * delivery and payment events need orders:read.
+     *
+     * @param  array<int, string>  $eventTypes
+     */
+    private static function assertScopesAllow(PartnerApp $app, array $eventTypes): void
+    {
+        foreach ($eventTypes as $type) {
+            if (! PartnerScopes::allowsEvent((array) $app->scopes, (string) $type)) {
+                throw DomainException::of(ErrorCode::ValidationFailed, [
+                    'event_types' => [__('This partner may not read orders, so it cannot receive order events. Give it the orders:read scope first.')],
+                ]);
+            }
+        }
     }
 
     /** @return list<array{id: string, name: string}> */

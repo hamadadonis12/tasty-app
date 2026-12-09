@@ -7,6 +7,7 @@ namespace App\Application\Partners;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Models\PartnerWebhookDelivery;
 use App\Models\PartnerWebhookEndpoint;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -34,15 +35,49 @@ final class WebhookSender
 
     public function __construct(private readonly WebhookUrlGuard $urls) {}
 
-    /** @return array{sent: int, failed: int} */
+    /**
+     * Sends what is due, one delivery at a time.
+     *
+     * Each delivery is claimed on its own (SKIP LOCKED, in a short
+     * transaction) with a lease long enough for that one request, so two
+     * workers - the partner-webhooks container and the scheduler's safety
+     * net - can never hold the same delivery at once, and nothing waits in a
+     * worker's memory while its lease runs out. The result is written only if
+     * the lease is still this worker's (a guarded update): a worker that lost
+     * its lease changes nothing.
+     *
+     * One slow or dead partner cannot hold up the others: each request has a
+     * short timeout, an endpoint gets at most `per_endpoint_per_round`
+     * deliveries a round, and after a failure it gets no more this round.
+     *
+     * @return array{sent: int, failed: int}
+     */
     public function sendDue(?int $limit = null): array
     {
         $limit ??= max(1, (int) config('partners.webhooks.batch_size', 100));
+        $perEndpoint = max(1, (int) config('partners.webhooks.per_endpoint_per_round', 10));
         $sent = 0;
         $failed = 0;
+        $used = [];
+        $resting = [];
 
-        foreach ($this->claim($limit) as $delivery) {
-            $this->send($delivery) ? $sent++ : $failed++;
+        while ($sent + $failed < $limit) {
+            $claimed = $this->claimOne(array_values(array_unique(array_merge($resting, array_keys(array_filter($used, fn (int $n): bool => $n >= $perEndpoint))))));
+
+            if ($claimed === null) {
+                break;
+            }
+
+            [$delivery, $lease] = $claimed;
+            $endpointId = $delivery->partner_webhook_endpoint_id;
+            $used[$endpointId] = ($used[$endpointId] ?? 0) + 1;
+
+            if ($this->send($delivery, $lease)) {
+                $sent++;
+            } else {
+                $failed++;
+                $resting[] = $endpointId;
+            }
         }
 
         return ['sent' => $sent, 'failed' => $failed];
@@ -54,36 +89,50 @@ final class WebhookSender
         return 't='.$timestamp.',v1='.hash_hmac('sha256', $timestamp.'.'.$body, $secret);
     }
 
-    /**
-     * Takes due deliveries and pushes their next try a little into the
-     * future, so a second worker - or this one, if it dies mid-request -
-     * does not send the same one at the same time.
-     *
-     * @return list<PartnerWebhookDelivery>
-     */
-    private function claim(int $limit): array
+    /** How long a claim lasts: one request, its connection and the name lookup, with room to spare. */
+    public static function leaseSeconds(): int
     {
-        return DB::transaction(function () use ($limit): array {
-            $due = PartnerWebhookDelivery::query()
+        return max(60, 4 * (int) config('partners.webhooks.timeout_seconds', 5) + 30);
+    }
+
+    /**
+     * Takes the oldest due delivery of an endpoint and app that are switched
+     * on (and not one of $skip), and leases it: its next try moves past the
+     * lease, which is also the token the result is saved against.
+     *
+     * @param  list<int>  $skip  endpoint ids
+     * @return array{0: PartnerWebhookDelivery, 1: Carbon}|null
+     */
+    private function claimOne(array $skip): ?array
+    {
+        return DB::transaction(function () use ($skip): ?array {
+            $delivery = PartnerWebhookDelivery::query()
                 ->whereIn('status', [PartnerWebhookDelivery::PENDING, PartnerWebhookDelivery::FAILED])
                 ->where('next_attempt_at', '<=', now())
-                ->whereHas('endpoint', fn ($q) => $q->where('active', true)->whereNull('disabled_at'))
+                ->whereHas('endpoint', fn ($q) => $q->where('active', true)->whereNull('disabled_at')
+                    // A switched-off partner app gets nothing more, queued or retried (review of PR #48).
+                    ->whereHas('app', fn ($a) => $a->where('active', true)))
+                ->when($skip !== [], fn ($q) => $q->whereNotIn('partner_webhook_endpoint_id', $skip))
                 ->orderBy('next_attempt_at')
                 ->orderBy('id')
-                ->limit($limit)
+                ->limit(1)
                 ->lock('for update skip locked')
-                ->get();
+                ->first();
 
-            if ($due->isNotEmpty()) {
-                PartnerWebhookDelivery::query()->whereKey($due->modelKeys())
-                    ->update(['next_attempt_at' => now()->addSeconds(max(30, 3 * (int) config('partners.webhooks.timeout_seconds', 5)))]);
+            if ($delivery === null) {
+                return null;
             }
 
-            return $due->all();
+            // Whole microseconds dropped, so the token compares equal once stored.
+            $lease = now()->addSeconds(self::leaseSeconds())->startOfSecond();
+            $delivery->forceFill(['next_attempt_at' => $lease])->save();
+
+            return [$delivery, $lease];
         });
     }
 
-    private function send(PartnerWebhookDelivery $delivery): bool
+    /** @param  Carbon  $lease */
+    private function send(PartnerWebhookDelivery $delivery, $lease): bool
     {
         $endpoint = PartnerWebhookEndpoint::query()->find($delivery->partner_webhook_endpoint_id);
 
@@ -101,6 +150,9 @@ final class WebhookSender
 
             $response = Http::withOptions([
                 'allow_redirects' => false,
+                // Never through a proxy: a proxy would resolve the name itself
+                // and the pinned address below would no longer apply.
+                'proxy' => '',
                 // Resolve, then connect: the request goes to the address that
                 // was checked, whatever the name answers a second time.
                 'curl' => [CURLOPT_RESOLVE => ["{$target['host']}:{$target['port']}:".(str_contains($target['ip'], ':') ? "[{$target['ip']}]" : $target['ip'])]],
@@ -126,55 +178,81 @@ final class WebhookSender
         }
 
         $duration = (int) round((hrtime(true) - $started) / 1_000_000);
+        $attempts = $delivery->attempts + 1;
+
+        // Saved only while the lease is still ours: same attempts, same token.
+        $mine = fn () => PartnerWebhookDelivery::query()
+            ->whereKey($delivery->id)
+            ->whereIn('status', [PartnerWebhookDelivery::PENDING, PartnerWebhookDelivery::FAILED])
+            ->where('attempts', $delivery->attempts)
+            ->where('next_attempt_at', $lease);
 
         if ($error === null) {
-            $delivery->forceFill([
+            $saved = $mine()->update([
                 'status' => PartnerWebhookDelivery::SUCCEEDED,
-                'attempts' => $delivery->attempts + 1,
+                'attempts' => $attempts,
                 'next_attempt_at' => null,
                 'last_status_code' => $status,
                 'last_error' => null,
                 'last_duration_ms' => $duration,
                 'delivered_at' => now(),
-            ])->save();
+                'updated_at' => now(),
+            ]);
 
-            $endpoint->forceFill(['consecutive_failures' => 0, 'last_success_at' => now()])->save();
+            if ($saved === 1) {
+                PartnerWebhookEndpoint::query()->whereKey($endpoint->id)
+                    ->update(['consecutive_failures' => 0, 'last_success_at' => now(), 'updated_at' => now()]);
+            }
 
             return true;
         }
 
-        $attempts = $delivery->attempts + 1;
         $dead = $attempts >= max(1, (int) config('partners.webhooks.max_attempts', 10));
         $wait = min(
             (int) config('partners.webhooks.retry_max_seconds', 21600),
             (int) config('partners.webhooks.retry_base_seconds', 30) * (2 ** min($attempts - 1, 16)),
         );
 
-        $delivery->forceFill([
+        $saved = $mine()->update([
             'status' => $dead ? PartnerWebhookDelivery::DEAD : PartnerWebhookDelivery::FAILED,
             'attempts' => $attempts,
             'next_attempt_at' => $dead ? null : now()->addSeconds($wait),
             'last_status_code' => $status,
             'last_error' => mb_substr($error, 0, 1000),
             'last_duration_ms' => $duration,
-        ])->save();
+            'updated_at' => now(),
+        ]);
 
-        $failures = $endpoint->consecutive_failures + 1;
-        $endpoint->forceFill(['consecutive_failures' => $failures, 'last_failure_at' => now()]);
+        // A try whose lease was lost was not ours to count.
+        if ($saved !== 1) {
+            return false;
+        }
 
-        if ($failures >= max(1, (int) config('partners.webhooks.disable_after_failures', 20)) && $endpoint->disabled_at === null) {
-            $endpoint->forceFill([
+        // Counted in the database, so two workers cannot lose a failure or count one twice.
+        PartnerWebhookEndpoint::query()->whereKey($endpoint->id)->update([
+            'consecutive_failures' => DB::raw('consecutive_failures + 1'),
+            'last_failure_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $threshold = max(1, (int) config('partners.webhooks.disable_after_failures', 20));
+        $failures = (int) PartnerWebhookEndpoint::query()->whereKey($endpoint->id)->value('consecutive_failures');
+
+        $switchedOff = PartnerWebhookEndpoint::query()->whereKey($endpoint->id)
+            ->whereNull('disabled_at')
+            ->where('consecutive_failures', '>=', $threshold)
+            ->update([
                 'disabled_at' => now(),
                 'disabled_reason' => __('Switched off after :count failed tries in a row. Last answer: :error', ['count' => $failures, 'error' => $error]),
+                'updated_at' => now(),
             ]);
 
+        if ($switchedOff === 1) {
             Log::warning('A partner webhook endpoint was switched off after repeated failures.', [
                 'endpoint' => $endpoint->public_id,
                 'failures' => $failures,
             ]);
         }
-
-        $endpoint->save();
 
         return false;
     }

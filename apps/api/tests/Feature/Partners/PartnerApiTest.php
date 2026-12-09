@@ -13,6 +13,7 @@ use App\Models\PartnerApiKey;
 use App\Models\Restaurant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -58,6 +59,7 @@ final class PartnerApiTest extends TestCase
                 'platform_wide' => $platformWide,
                 'restaurant_ids' => $platformWide ? [] : [$this->mine->public_id],
             ])->assertCreated()->json('data');
+        $this->flushHeaders();
 
         $key = $this->actingAs($this->admin)->postJson("/api/v1/admin/partners/{$app['id']}/keys", ['name' => 'Production'])
             ->assertCreated()->json('data');
@@ -153,6 +155,52 @@ final class PartnerApiTest extends TestCase
             ->assertCreated()->json('data');
         $this->asPartner($new['key'])->getJson('/api/v1/partner/orders')->assertOk();
         $this->asPartner($newer['key'])->getJson('/api/v1/partner/orders')->assertOk();
+    }
+
+    #[Test]
+    public function rotating_a_key_that_already_expired_does_not_bring_it_back(): void
+    {
+        // Review of PR #48: a grace period only ever shortens the old key's life.
+        [$app, $key] = $this->partner();
+        PartnerApiKey::query()->where('public_id', $key['id'])->update(['expires_at' => now()->subMonth()]);
+
+        $new = $this->actingAs($this->admin)->postJson("/api/v1/admin/partners/{$app['id']}/keys/{$key['id']}/rotate", ['grace_hours' => 24])
+            ->assertCreated()->json('data');
+
+        $this->asPartner($key['key'])->getJson('/api/v1/partner/orders')->assertUnauthorized();
+        $this->asPartner($new['key'])->getJson('/api/v1/partner/orders')->assertOk();
+        $this->assertTrue(PartnerApiKey::query()->where('public_id', $key['id'])->sole()->expires_at->isPast());
+    }
+
+    #[Test]
+    public function a_retried_key_request_makes_one_key_and_never_stores_it(): void
+    {
+        // Review of PR #48: partner POSTs are idempotent like the other admin
+        // writes, and the key shown once is not kept for the replay.
+        [$app] = $this->partner();
+        $retry = (string) Str::uuid();
+
+        $first = $this->actingAs($this->admin)->withHeader('Idempotency-Key', $retry)
+            ->postJson("/api/v1/admin/partners/{$app['id']}/keys", ['name' => 'Till'])->assertCreated()->json('data');
+        $this->flushHeaders();
+        $again = $this->actingAs($this->admin)->withHeader('Idempotency-Key', $retry)
+            ->postJson("/api/v1/admin/partners/{$app['id']}/keys", ['name' => 'Till'])->assertCreated()->json('data');
+
+        $this->assertSame(1, PartnerApiKey::query()->where('name', 'Till')->count());
+        $this->assertSame($first['id'], $again['id']);
+        $this->assertArrayNotHasKey('key', $again);
+        $this->assertStringNotContainsString($first['key'], (string) json_encode(DB::table('idempotency_keys')->get()));
+    }
+
+    #[Test]
+    public function an_order_of_a_closed_branch_reads_the_same_in_the_list_and_on_its_own(): void
+    {
+        // Review of PR #48: the list includes orders of a deleted branch; so does the lookup.
+        [, $key] = $this->partner();
+        $this->myOrder->branch()->first()?->delete();
+
+        $this->asPartner($key['key'])->getJson('/api/v1/partner/orders')->assertOk()->assertJsonPath('data.0.id', $this->myOrder->public_id);
+        $this->asPartner($key['key'])->getJson("/api/v1/partner/orders/{$this->myOrder->public_id}")->assertOk();
     }
 
     #[Test]

@@ -20944,7 +20944,10 @@ export interface operations {
     "admin.partners.keys.store": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 app: string;
             };
@@ -20997,13 +21000,23 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             422: components["responses"]["ValidationException"];
         };
     };
     "admin.partners.keys.rotate": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 app: string;
                 key: string;
@@ -21055,13 +21068,23 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             422: components["responses"]["ValidationException"];
         };
     };
     "admin.partners.keys.revoke": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 app: string;
                 key: string;
@@ -21118,12 +21141,22 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     "admin.partners.webhooks.store": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 app: string;
             };
@@ -21171,6 +21204,13 @@ export interface operations {
             };
             /** @description NOT_FOUND - nothing with that id, or not yours. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -21306,7 +21346,10 @@ export interface operations {
     "admin.partners.webhooks.rotate-secret": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 app: string;
                 endpoint: string;
@@ -21347,6 +21390,13 @@ export interface operations {
             };
             /** @description NOT_FOUND - nothing with that id, or not yours. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -21409,7 +21459,10 @@ export interface operations {
     "admin.partners.deliveries.redeliver": {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional. Makes this write safe to retry. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 delivery: string;
             };
@@ -21461,6 +21514,13 @@ export interface operations {
             };
             /** @description NOT_FOUND - nothing with that id, or not yours. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_KEY_REUSED - this key was already used for a different request. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

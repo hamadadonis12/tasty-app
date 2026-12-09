@@ -1227,5 +1227,6 @@
   "partners.delivery.dead": "Gave up",
   "ops.carriedForward": "Carried forward",
   "ops.carriedForwardNote": "This party owed TastyLife on this statement. The amount was carried to its next statement and is taken off that payout; nothing is paid here.",
-  "ops.carriedFromLine": "Balance carried from statement {number}"
+  "ops.carriedFromLine": "Balance carried from statement {number}",
+  "partners.alreadyShown": "Already done: it was shown in the answer to the first click. If nobody copied it, replace it."
 }

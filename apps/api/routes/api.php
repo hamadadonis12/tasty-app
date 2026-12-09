@@ -662,22 +662,22 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::get('partners', [AdminPartnerController::class, 'index'])->name('partners.index');
         Route::post('partners', [AdminPartnerController::class, 'store'])->middleware('idempotency')->name('partners.store');
         Route::patch('partners/{app}', [AdminPartnerController::class, 'update'])->whereUuid('app')->name('partners.update');
-        Route::post('partners/{app}/keys', [AdminPartnerController::class, 'issueKey'])->whereUuid('app')->name('partners.keys.store');
+        Route::post('partners/{app}/keys', [AdminPartnerController::class, 'issueKey'])->whereUuid('app')->middleware('idempotency')->name('partners.keys.store');
         Route::post('partners/{app}/keys/{key}/rotate', [AdminPartnerController::class, 'rotateKey'])
-            ->whereUuid('app')->whereUuid('key')->name('partners.keys.rotate');
+            ->whereUuid('app')->whereUuid('key')->middleware('idempotency')->name('partners.keys.rotate');
         Route::post('partners/{app}/keys/{key}/revoke', [AdminPartnerController::class, 'revokeKey'])
-            ->whereUuid('app')->whereUuid('key')->name('partners.keys.revoke');
-        Route::post('partners/{app}/webhooks', [AdminPartnerController::class, 'addEndpoint'])->whereUuid('app')->name('partners.webhooks.store');
+            ->whereUuid('app')->whereUuid('key')->middleware('idempotency')->name('partners.keys.revoke');
+        Route::post('partners/{app}/webhooks', [AdminPartnerController::class, 'addEndpoint'])->whereUuid('app')->middleware('idempotency')->name('partners.webhooks.store');
         Route::patch('partners/{app}/webhooks/{endpoint}', [AdminPartnerController::class, 'updateEndpoint'])
             ->whereUuid('app')->whereUuid('endpoint')->name('partners.webhooks.update');
         Route::post('partners/{app}/webhooks/{endpoint}/rotate-secret', [AdminPartnerController::class, 'rotateSecret'])
-            ->whereUuid('app')->whereUuid('endpoint')->name('partners.webhooks.rotate-secret');
+            ->whereUuid('app')->whereUuid('endpoint')->middleware('idempotency')->name('partners.webhooks.rotate-secret');
         Route::delete('partners/{app}/webhooks/{endpoint}', [AdminPartnerController::class, 'removeEndpoint'])
             ->whereUuid('app')->whereUuid('endpoint')->name('partners.webhooks.destroy');
         Route::get('partners/{app}/webhooks/{endpoint}/deliveries', [AdminPartnerController::class, 'deliveries'])
             ->whereUuid('app')->whereUuid('endpoint')->name('partners.webhooks.deliveries');
         Route::post('partner-webhook-deliveries/{delivery}/redeliver', [AdminPartnerController::class, 'redeliver'])
-            ->whereUuid('delivery')->name('partners.deliveries.redeliver');
+            ->whereUuid('delivery')->middleware('idempotency')->name('partners.deliveries.redeliver');
 
         Route::get('features', [AdminFeatureController::class, 'index'])->name('features.index');
         Route::put('features/{feature}', [AdminFeatureController::class, 'update'])
