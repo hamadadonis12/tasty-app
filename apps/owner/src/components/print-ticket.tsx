@@ -62,6 +62,28 @@ export function AutoPrintToggle({ branchId }: { branchId: string | null }) {
 
 type Candidate = { id: string; status: string; accepted_at?: string | null };
 
+/** Tries per order in this tab before giving up on it (the button still works). */
+const MAX_ATTEMPTS = 3;
+const attempts = new Map<string, number>();
+
+/**
+ * Print a frame that holds a kitchen ticket. False when the frame shows
+ * something else (an error page, a frame the browser refused) or printing
+ * threw: the order is then not recorded as printed.
+ */
+export function printFrame(frame: HTMLIFrameElement): boolean {
+  try {
+    const page = frame.contentDocument;
+    const win = frame.contentWindow;
+    if (page === null || win === null || page.querySelector(".kitchen-ticket") === null) return false;
+    win.focus();
+    win.print();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Prints each order accepted since automatic printing was switched on, once,
  * as the order list refreshes. One at a time, through a hidden frame holding
@@ -78,7 +100,9 @@ export function AutoPrintTickets({ orders, branchId }: { orders: Candidate[]; br
   useEffect(() => {
     if (since === null || busy.current) return;
 
-    const queue = orders.filter((o) => shouldAutoPrint(o, since) && !hasPrinted(o.id)).map((o) => o.id);
+    const queue = orders
+      .filter((o) => shouldAutoPrint(o, since) && !hasPrinted(o.id) && (attempts.get(o.id) ?? 0) < MAX_ATTEMPTS)
+      .map((o) => o.id);
     if (queue.length === 0) return;
 
     busy.current = true;
@@ -90,7 +114,7 @@ export function AutoPrintTickets({ orders, branchId }: { orders: Candidate[]; br
         return;
       }
 
-      markPrinted(id);
+      attempts.set(id, (attempts.get(id) ?? 0) + 1);
       const frame = document.createElement("iframe");
       frame.style.position = "fixed";
       frame.style.width = "0";
@@ -99,16 +123,15 @@ export function AutoPrintTickets({ orders, branchId }: { orders: Candidate[]; br
       frame.setAttribute("aria-hidden", "true");
       frame.src = `/ticket/${id}`;
       frame.onload = () => {
-        try {
-          frame.contentWindow?.focus();
-          frame.contentWindow?.print();
-        } finally {
-          // Give the print dialog its turn before the frame goes.
-          setTimeout(() => {
-            frame.remove();
-            next();
-          }, 1000);
-        }
+        // Recorded as printed only once print() has run on a page that
+        // really holds the ticket: a page that failed to load (an error, a
+        // refused frame) is tried again on a later refresh, a few times.
+        if (printFrame(frame)) markPrinted(id);
+        // Give the print dialog its turn before the frame goes.
+        setTimeout(() => {
+          frame.remove();
+          next();
+        }, 1000);
       };
       document.body.appendChild(frame);
     };

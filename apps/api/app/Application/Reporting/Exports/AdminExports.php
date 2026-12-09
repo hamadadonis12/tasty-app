@@ -215,8 +215,9 @@ final class AdminExports
             (string) ($order->getAttribute('currency') ?? 'CDF'),
             $this->time($order->getAttribute('delivered_at')),
             $this->time($order->getAttribute('cancelled_at')),
+            // The staff wording, as on the business figures page (review L3).
             $code !== null
-                ? (CancellationReason::tryFrom((string) $code) ?? CancellationReason::Operations)->message()
+                ? (CancellationReason::tryFrom((string) $code)?->label() ?? __('No reason recorded'))
                 : SystemText::render($order->getAttribute('cancellation_reason')),
         ];
     }

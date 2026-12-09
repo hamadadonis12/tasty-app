@@ -1116,6 +1116,8 @@
   "messages.status.sending": "Going out",
   "messages.status.sent": "Sent",
   "messages.status.failed": "Stopped: could not be sent",
+  "messages.resume": "Carry on sending",
+  "messages.resumed": "Sending again from the last person reached. Nobody gets it twice.",
   "pricing.busy.title": "Busy-time delivery fee",
   "pricing.busy.intro": "At set busy hours, or when too few drivers are online for the orders waiting, deliveries cost a little more. Customers see it as its own line, \"Busy-time delivery fee\", before they order, and the locked price keeps it. When several rules apply, the highest one is charged; they never add up.",
   "pricing.busy.demandNow": "now {waiting} orders waiting for a driver, {online} drivers online",

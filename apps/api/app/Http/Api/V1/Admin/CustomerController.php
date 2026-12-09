@@ -34,7 +34,7 @@ final class CustomerController extends Controller
         private readonly CustomerProfile $profiles,
     ) {}
 
-    /** By phone, name or email; newest customers first. */
+    /** By phone (exact), name or email; newest customers first. `meta.total` is null. */
     public function index(Request $request): JsonResponse
     {
         $this->requirePermission($request, Permission::AdminOrderView);
@@ -50,10 +50,12 @@ final class CustomerController extends Controller
             throw ValidationException::withMessages(['q' => [__('Type at least 3 characters of a name, an email or a phone number.')]]);
         }
 
+        // Simple pages (next / previous, no total): a total would read every
+        // matching customer a second time on each search (review M3).
         $page = $this->directory->query($filters)
             ->with('user')
             ->orderByDesc('id')
-            ->paginate(min((int) ($filters['per_page'] ?? 25), 100));
+            ->simplePaginate(min((int) ($filters['per_page'] ?? 25), 100));
 
         $page->setCollection($page->getCollection()->map(fn (Customer $c): array => CustomerProfile::row($c)));
 
@@ -64,7 +66,14 @@ final class CustomerController extends Controller
     {
         $this->requirePermission($request, Permission::AdminOrderView);
 
-        return ApiResponse::data($this->profiles->show($this->find($customer)));
+        // Disputes and support cases only for those who may open them (review L1).
+        $user = $request->user();
+
+        return ApiResponse::data($this->profiles->show(
+            $this->find($customer),
+            disputes: (bool) $user?->hasPermissionTo(Permission::AdminDisputeManage->value),
+            cases: (bool) $user?->hasPermissionTo(Permission::AdminSupportManage->value),
+        ));
     }
 
     /** Their points, entry by entry, with who gave what and why. */

@@ -213,35 +213,37 @@ export default async function CustomerPage({
         <Pager path={`/customers/${id}`} params={{ page: keep.page }} param="points_page" page={pointsPage} perPage={ledger.perPage} total={ledger.total} shown={ledger.items.length} />
       </Card>
 
-      <Card title={t("customers.problems")}>
-        {customer.disputes.length === 0 && customer.support_cases.length === 0 ? (
-          <Empty title={t("customers.noProblems")} />
-        ) : (
-          <ul className="divide-y divide-black/5 text-sm">
-            {customer.disputes.map((d) => (
-              <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <Link href={`/disputes/${d.id}`} className="underline">
-                  {t("customers.dispute", { order: d.order_reference ?? "—" })}
-                </Link>
-                <span className="text-black/60">
-                  {d.reason_code} · {d.status} · {shortDateTime(d.opened_at, locale)}
-                </span>
-              </li>
-            ))}
-            {customer.support_cases.map((c) => (
-              <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <Link href={`/support/${c.id}`} className="underline">
-                  {t("customers.case", { reference: c.reference })}
-                  {c.order_reference ? ` · ${c.order_reference}` : ""}
-                </Link>
-                <span className="text-black/60">
-                  {c.topic_code} · {c.priority} · {c.status} · {shortDateTime(c.opened_at, locale)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
+      {(customer.disputes !== null || customer.support_cases !== null) && (
+        <Card title={t("customers.problems")}>
+          {(customer.disputes ?? []).length === 0 && (customer.support_cases ?? []).length === 0 ? (
+            <Empty title={t("customers.noProblems")} />
+          ) : (
+            <ul className="divide-y divide-black/5 text-sm">
+              {(customer.disputes ?? []).map((d) => (
+                <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <Link href={`/disputes/${d.id}`} className="underline">
+                    {t("customers.dispute", { order: d.order_reference ?? "—" })}
+                  </Link>
+                  <span className="text-black/60">
+                    {d.reason_code} · {d.status} · {shortDateTime(d.opened_at, locale)}
+                  </span>
+                </li>
+              ))}
+              {(customer.support_cases ?? []).map((c) => (
+                <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <Link href={`/support/${c.id}`} className="underline">
+                    {t("customers.case", { reference: c.reference })}
+                    {c.order_reference ? ` · ${c.order_reference}` : ""}
+                  </Link>
+                  <span className="text-black/60">
+                    {c.topic_code} · {c.priority} · {c.status} · {shortDateTime(c.opened_at, locale)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
     </>
   );
 }

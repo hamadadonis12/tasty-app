@@ -1,4 +1,5 @@
 import { BroadcastComposer } from "@/components/broadcast-composer";
+import { ResumeBroadcast } from "@/components/resume-broadcast";
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
 import { Pager, pageParam } from "@/components/pager";
@@ -9,6 +10,11 @@ import type { BroadcastRow, CityOption } from "@/lib/support-types";
 export const dynamic = "force-dynamic";
 
 const STATUS_TONE = { queued: "info", sending: "info", sent: "good", failed: "bad" } as const;
+
+/** Still "going out" long after it started: its worker probably stopped. */
+function stalled(b: BroadcastRow): boolean {
+  return (b.status === "sending" || b.status === "queued") && b.created_at !== null && Date.now() - Date.parse(b.created_at) > 30 * 60 * 1000;
+}
 
 /**
  * Messages to many customers or drivers (tracker G-127, #51): write one,
@@ -79,6 +85,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
                 </td>
                 <td className="py-2 pr-3">
                   <Pill tone={STATUS_TONE[b.status]}>{t(`messages.status.${b.status}`)}</Pill>
+                  {(b.status === "failed" || stalled(b)) && <ResumeBroadcast broadcastId={b.id} />}
                 </td>
               </tr>
             ))}

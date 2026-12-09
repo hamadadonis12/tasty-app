@@ -1116,6 +1116,8 @@
   "messages.status.sending": "En cours d’envoi",
   "messages.status.sent": "Envoyé",
   "messages.status.failed": "Arrêté : n’a pas pu être envoyé",
+  "messages.resume": "Reprendre l’envoi",
+  "messages.resumed": "L’envoi reprend après la dernière personne atteinte. Personne ne le reçoit deux fois.",
   "pricing.busy.title": "Frais de livraison aux heures de pointe",
   "pricing.busy.intro": "Aux heures de pointe fixées, ou quand trop peu de livreurs sont en ligne pour les commandes en attente, la livraison coûte un peu plus. Le client le voit comme une ligne à part, « Frais de livraison aux heures de pointe », avant de commander, et le prix bloqué le garde. Si plusieurs règles s'appliquent, seule la plus élevée est facturée ; elles ne s'additionnent jamais.",
   "pricing.busy.demandNow": "en ce moment {waiting} commandes attendent un livreur, {online} livreurs en ligne",

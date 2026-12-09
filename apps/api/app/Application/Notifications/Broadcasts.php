@@ -130,6 +130,7 @@ final class Broadcasts
      */
     public function sendBatch(Broadcast $broadcast, PushGateway $gateway): bool
     {
+        // A failed message waits for someone to resume it.
         if (in_array($broadcast->getAttribute('status'), ['sent', 'failed'], true)) {
             return false;
         }
@@ -171,6 +172,33 @@ final class Broadcasts
         }
 
         return true;
+    }
+
+    /**
+     * Carry on with a message that stopped (review M1): from the last person
+     * it reached, so nobody gets it twice and nobody is left out.
+     */
+    public function resume(Broadcast $broadcast, User $actor): Broadcast
+    {
+        if ($broadcast->getAttribute('status') === 'sent') {
+            throw DomainException::of(ErrorCode::InvalidStageTransition, [
+                'hint' => __('This message has already gone to everyone.'),
+            ]);
+        }
+
+        $broadcast->forceFill(['status' => 'sending', 'finished_at' => null])->save();
+
+        $this->audit->record(
+            action: 'broadcast.resumed',
+            subject: $broadcast,
+            actor: $actor,
+            after: ['from_user' => (int) $broadcast->getAttribute('cursor_user_id'), 'recipients_so_far' => (int) $broadcast->getAttribute('recipients')],
+        );
+
+        $id = (int) $broadcast->getKey();
+        DB::afterCommit(fn () => SendBroadcastBatch::dispatch($id));
+
+        return $broadcast;
     }
 
     /** The batch kept failing: say so in the history instead of "sending" for ever. */

@@ -65,6 +65,7 @@ final class ListExportTest extends TestCase
         $this->assertSame('Reference', $rows[0][0]);
         $this->assertSame($delivered->reference, $rows[1][0]);
         $this->assertContains('11000.00', $rows[1], 'Amounts are plain numbers in the currency, not centimes.');
+        $this->assertSame($delivered->customer->phone, $rows[1][6], 'Phones without an apostrophe.');
 
         $audit = AuditLog::where('action', 'export.downloaded')->sole();
         $this->assertSame('orders', $audit->after['list']);
@@ -82,9 +83,25 @@ final class ListExportTest extends TestCase
 
         $this->assertSame('\'=HYPERLINK("http://evil.example","Click")', $rows[1][5]);
         $this->assertSame("'+1+1", CsvFile::neutralise('+1+1'));
+        // A phone number stays as it is (review L2); a plus with anything else does not.
+        $this->assertSame('+243891234567', CsvFile::neutralise('+243891234567'));
+        $this->assertSame("'+243891234567+1", CsvFile::neutralise('+243891234567+1'));
+        $this->assertSame("'+12", CsvFile::neutralise('+12'));
         $this->assertSame("'@SUM(A1)", CsvFile::neutralise('@SUM(A1)'));
         $this->assertSame("'  =1+1", CsvFile::neutralise('  =1+1'));
         $this->assertSame('Mbuyi Kabengélé', CsvFile::neutralise('Mbuyi Kabengélé'));
+    }
+
+    #[Test]
+    public function a_cancellation_is_explained_in_staff_words(): void
+    {
+        // Review L3: the same wording as the business figures page.
+        Order::factory()->create(['status' => OrderStatus::Cancelled, 'cancelled_at' => now(), 'cancellation_code' => 'no_driver']);
+        $today = now('Africa/Kinshasa')->toDateString();
+
+        $rows = $this->rows($this->download("orders?from={$today}&to={$today}")->streamedContent());
+
+        $this->assertSame('No driver was available', end($rows[1]));
     }
 
     #[Test]
