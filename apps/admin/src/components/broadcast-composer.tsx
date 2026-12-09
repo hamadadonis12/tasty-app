@@ -5,7 +5,7 @@ import { useActionState, useState } from "react";
 import { ConfirmSubmit } from "@/components/confirm-submit";
 import { useT } from "@/components/i18n-provider";
 import { previewBroadcast, sendBroadcast, type SupportResult } from "@/lib/support-actions";
-import { fillFormId } from "@/lib/form-id";
+import { FormIdInput } from "@/components/form-id-input";
 import type { CityOption } from "@/lib/support-types";
 
 const TITLE_MAX = 80;
@@ -37,7 +37,7 @@ export function BroadcastComposer({ cities }: { cities: CityOption[] }) {
 
   return (
     <form key={round} action={send} className="space-y-3 text-sm">
-      <input type="hidden" name="form_id" defaultValue="" ref={fillFormId} />
+      <FormIdInput />
 
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="block">

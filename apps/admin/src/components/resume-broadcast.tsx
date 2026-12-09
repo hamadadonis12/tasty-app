@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 
 import { useT } from "@/components/i18n-provider";
-import { fillFormId } from "@/lib/form-id";
+import { FormIdInput } from "@/components/form-id-input";
 import { resumeBroadcast } from "@/lib/support-actions";
 
 /**
@@ -17,7 +17,7 @@ export function ResumeBroadcast({ broadcastId }: { broadcastId: string }) {
   return (
     <form action={submit} className="mt-1 text-xs">
       <input type="hidden" name="broadcast" value={broadcastId} />
-      <input type="hidden" name="form_id" defaultValue="" ref={fillFormId} />
+      <FormIdInput />
       <button type="submit" disabled={pending} className="rounded-lg border border-black/20 bg-white px-2 py-1 font-medium">
         {pending ? t("messages.sending") : t("messages.resume")}
       </button>
