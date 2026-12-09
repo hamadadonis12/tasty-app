@@ -137,9 +137,10 @@ final class DriverDeliveryResource
                 'photo_taken' => $delivery->getAttribute('proof_photo_path') !== null,
                 'taken_at' => $delivery->getAttribute('proof_photo_taken_at')?->toIso8601String(),
                 'leave_at_door' => (bool) $order->getAttribute('leave_at_door'),
+                // The same cash rule as the hand-over (review F2, B5).
                 'can_leave_at_door' => (bool) $order->getAttribute('leave_at_door')
                     && ! self::placedOrder($order)->isAwaitingPayment()
-                    && (self::placedOrder($order)->paymentState() !== 'cash_on_delivery' || HandoverService::cashDue(self::placedOrder($order)) === 0),
+                    && HandoverService::cashDue(self::placedOrder($order)) === 0,
             ],
         ];
     }

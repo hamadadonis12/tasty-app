@@ -6,6 +6,7 @@ namespace Tests\Feature\Orders;
 
 use App\Application\Customers\QuoteBook;
 use App\Application\Orders\OrderScheduling;
+use App\Application\Orders\OrderStateMachine;
 use App\Domain\Accounts\Role;
 use App\Domain\Orders\OrderStatus;
 use App\Models\Branch;
@@ -494,5 +495,44 @@ final class ScheduledOrdersTest extends TestCase
             ])->assertStatus(409)
             ->assertJsonPath('error.code', 'QUOTE_EXPIRED')
             ->assertJsonStructure(['error' => ['details' => ['quote' => ['id', 'total_centimes']]]]);
+    }
+
+    // --- With the locked-row guards (PR #52 review B3, B4) ------------------
+
+    #[Test]
+    public function once_released_and_accepted_an_order_for_later_is_no_longer_the_customers_to_cancel(): void
+    {
+        $this->place(['scheduled_for' => '2026-12-03T17:00:00+00:00'])->assertCreated();
+        $order = Order::query()->sole();
+
+        Carbon::setTestNow(Carbon::parse('2026-12-03 16:30:00', 'UTC'));
+        $this->release();
+        app(OrderStateMachine::class)->transition($order->fresh(), OrderStatus::Accepted, $this->owner);
+
+        $this->forgetAuthenticatedUser();
+        $this->actingAs($this->customerUser())->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson("/api/v1/customer/orders/{$order->public_id}/cancel")->assertStatus(409)
+            ->assertJsonPath('error.details.hint', 'restaurant_already_accepted');
+        $this->assertSame(OrderStatus::Accepted, $order->fresh()->status);
+    }
+
+    #[Test]
+    public function a_paid_order_for_later_has_its_full_time_to_be_accepted_after_release(): void
+    {
+        // Paid by mobile money hours before its slot.
+        $this->place(['scheduled_for' => '2026-12-03T17:00:00+00:00', 'payment_method' => 'orange_money'])->assertCreated();
+        $order = Order::query()->sole();
+        $order->forceFill(['paid_at' => now()])->save();
+
+        Carbon::setTestNow(Carbon::parse('2026-12-03 16:30:00', 'UTC'));
+        $this->release();
+        Carbon::setTestNow(Carbon::parse('2026-12-03 16:31:00', 'UTC'));
+        $this->artisan('orders:cancel-unaccepted')->assertSuccessful();
+
+        $this->assertSame(OrderStatus::Placed, $order->fresh()->status);
+
+        Carbon::setTestNow(Carbon::parse('2026-12-03 16:30:00', 'UTC')->addMinutes((int) config('orders.accept_within_minutes') + 1));
+        $this->artisan('orders:cancel-unaccepted')->assertSuccessful();
+        $this->assertSame('not_accepted', $order->fresh()->cancellation_code);
     }
 }

@@ -864,6 +864,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/deliveries/{delivery}/proof-photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The hand-over photo itself (feature #41), for the console's own
+         *     authenticated route, like failed-delivery evidence. Every view is on
+         *     the record
+         */
+        get: operations["admin.deliveries.proof-photo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/deliveries/{delivery}": {
         parameters: {
             query?: never;
@@ -3072,7 +3093,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The one order still on its way, if there is one */
+        /**
+         * The order on its way, if there is one, and any other
+         * @description Usually one. An order for later released while another is on its way
+         *     makes two (G-124): the one that most recently went to its restaurant
+         *     is `data`, and `meta.also_active` lists the others, so the app can
+         *     point to them instead of hiding them.
+         */
         get: operations["customer.orders.active"];
         put?: never;
         post?: never;
@@ -4427,6 +4454,42 @@ export interface components {
             /** Format: date-time */
             cash_collected_at: string | null;
             cash_collected_by_driver_id: number | null;
+            small_order_fee_centimes: number;
+            tax_centimes: number;
+            tax_rate_basis_points: number | null;
+            tax_inclusive: boolean;
+            tax_label: string | null;
+            fulfilment: string;
+            quote_id: string | null;
+            /** Format: date-time */
+            delivery_failed_at: string | null;
+            adjusted_centimes: number;
+            discount_code_id: number | null;
+            code_discount_centimes: number;
+            /** Format: date-time */
+            risk_hold_at: string | null;
+            /** Format: date-time */
+            risk_released_at: string | null;
+            risk_released_by: number | null;
+            payment_method: components["schemas"]["OrderPaymentMethod"];
+            /** Format: date-time */
+            payment_due_at: string | null;
+            /** Format: date-time */
+            paid_at: string | null;
+            busy_fee_centimes: number;
+            busy_fee_driver_share_centimes: number;
+            busy_fee_rule_id: string | null;
+            /** Format: date-time */
+            scheduled_for: string | null;
+            /** Format: date-time */
+            released_at: string | null;
+            scheduled_travel_minutes: number | null;
+            cash_collected_by: string | null;
+            tip_centimes: number;
+            tip_source: string | null;
+            /** Format: date-time */
+            tip_added_at: string | null;
+            leave_at_door: boolean;
         };
         /**
          * OrderPaymentMethod
@@ -8299,6 +8362,51 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "admin.deliveries.proof-photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                delivery: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    "Content-Disposition"?: "inline; filename=\"delivery.jpg\"";
+                    "Cache-Control"?: "private, no-store";
+                    "X-Content-Type-Options"?: "nosniff";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description UNAUTHENTICATED or SESSION_EXPIRED - sign in again. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN - this account may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND - nothing with that id, or not yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     "admin.deliveries.show": {
         parameters: {
             query?: never;
@@ -10309,6 +10417,7 @@ export interface operations {
                                     photo_taken: boolean;
                                     taken_at: string | null;
                                     leave_at_door: boolean;
+                                    /** @description The same cash rule as the hand-over (review F2, B5). */
                                     can_leave_at_door: boolean;
                                 };
                             };
@@ -10525,6 +10634,7 @@ export interface operations {
                                 photo_taken: boolean;
                                 taken_at: string | null;
                                 leave_at_door: boolean;
+                                /** @description The same cash rule as the hand-over (review F2, B5). */
                                 can_leave_at_door: boolean;
                             };
                         };
@@ -10711,6 +10821,7 @@ export interface operations {
                                     photo_taken: boolean;
                                     taken_at: string | null;
                                     leave_at_door: boolean;
+                                    /** @description The same cash rule as the hand-over (review F2, B5). */
                                     can_leave_at_door: boolean;
                                 };
                             };
@@ -11001,6 +11112,7 @@ export interface operations {
                                 photo_taken: boolean;
                                 taken_at: string | null;
                                 leave_at_door: boolean;
+                                /** @description The same cash rule as the hand-over (review F2, B5). */
                                 can_leave_at_door: boolean;
                             };
                         };
@@ -11186,6 +11298,7 @@ export interface operations {
                                     photo_taken: boolean;
                                     taken_at: string | null;
                                     leave_at_door: boolean;
+                                    /** @description The same cash rule as the hand-over (review F2, B5). */
                                     can_leave_at_door: boolean;
                                 };
                             };
@@ -11952,6 +12065,7 @@ export interface operations {
                                 photo_taken: boolean;
                                 taken_at: string | null;
                                 leave_at_door: boolean;
+                                /** @description The same cash rule as the hand-over (review F2, B5). */
                                 can_leave_at_door: boolean;
                             };
                         };
@@ -20328,10 +20442,14 @@ export interface operations {
                                 stage: string;
                                 stage_label: string;
                                 driver: string | null;
-                                /** @description The hand-over photo, by a short-lived link (feature #41). */
+                                /**
+                                 * @description The hand-over photo (feature #41): whether there is one; the
+                                 *     console opens it through the audited proof-photo route.
+                                 */
                                 proof: {
                                     taken_at: string | null;
                                     left_at_door: boolean;
+                                    has_photo: boolean;
                                     photo_url: string | null;
                                     photo_expires_at: string | null;
                                     removed_at: string | null;

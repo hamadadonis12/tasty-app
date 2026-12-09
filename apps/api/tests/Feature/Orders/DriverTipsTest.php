@@ -25,6 +25,7 @@ use App\Models\Customer;
 use App\Models\CustomerAddress;
 use App\Models\Delivery;
 use App\Models\Driver;
+use App\Models\DriverCashEntry;
 use App\Models\DriverEarning;
 use App\Models\MenuCategory;
 use App\Models\MenuItem;
@@ -39,6 +40,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Events\CallQueuedListener;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -402,5 +404,57 @@ final class DriverTipsTest extends TestCase
 
         $this->assertSame(1, SettlementStatement::query()->where('party_type', 'driver')->count());
         $this->assertFalse(SettlementLine::query()->where('kind', 'tip')->exists());
+    }
+
+    // --- With the cash ledger and statements (PR #52 review B1, B2) ---------
+
+    #[Test]
+    public function statement_lines_may_be_cash_held_and_tips_alike(): void
+    {
+        $definition = (string) DB::selectOne("select pg_get_constraintdef(oid) as def from pg_constraint where conname = 'settlement_lines_kind_known'")->def;
+        foreach (['order', 'delivery', 'tip', 'adjustment', 'cash'] as $kind) {
+            $this->assertStringContainsString("'{$kind}'", $definition);
+        }
+
+        // One week with a tip paid online and cash held: both lines written.
+        $this->place(['tip_centimes' => self::TIP, 'payment_method' => 'mpesa'])->assertCreated();
+        $prepaid = Order::query()->sole();
+        $this->forgetAuthenticatedUser();
+        $this->actingAs($this->customerUser())->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson("/api/v1/customer/orders/{$prepaid->public_id}/payments", ['phone' => '0810001234'])->assertCreated();
+        $this->providerSays(Payment::query()->sole())->assertOk();
+        $this->deliver($prepaid->fresh());
+
+        $this->place()->assertCreated();
+        $this->deliver(Order::query()->latest('id')->first());
+
+        $this->settleLastWeek();
+        $kinds = SettlementLine::query()->pluck('kind')->all();
+        $this->assertContains('tip', $kinds);
+        $this->assertContains('cash', $kinds);
+    }
+
+    #[Test]
+    public function the_driver_holds_the_order_total_for_tastylife_and_keeps_the_cash_tip(): void
+    {
+        $this->place(['tip_centimes' => self::TIP])->assertCreated();
+        $order = Order::query()->sole();
+        $this->deliver($order);
+        $order = $order->fresh();
+
+        // Taken at the door: order and tip. Held for TastyLife: the order.
+        $this->assertSame($order->total_centimes + self::TIP, $order->cash_collected_centimes);
+        $this->assertSame([(int) $order->total_centimes], DriverCashEntry::query()->where('kind', 'collected')->pluck('amount_minor')->map(fn ($a): int => (int) $a)->all());
+
+        // The statement takes back at most the cash held - never the tip,
+        // which is not paid by the statement either.
+        $this->settleLastWeek();
+        $this->assertFalse(SettlementLine::query()->where('kind', 'tip')->exists());
+        $held = (int) DriverCashEntry::query()->sum('amount_minor');
+        $deducted = (int) SettlementLine::query()->where('kind', 'cash')->sum('cash_held_minor');
+        $this->assertSame((int) $order->total_centimes, $held + $deducted);
+
+        $report = app(Reconciliation::class)->run(City::query()->findOrFail($this->branch->city_id), CarbonImmutable::parse('2026-12-03', 'Africa/Kinshasa'));
+        $this->assertSame(0, $report->mismatch_count);
     }
 }

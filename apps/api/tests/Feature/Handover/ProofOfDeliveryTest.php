@@ -369,26 +369,36 @@ final class ProofOfDeliveryTest extends TestCase
     }
 
     #[Test]
-    public function the_admin_console_asking_over_the_internal_network_gets_a_link_a_browser_can_open(): void
+    public function a_photo_asked_for_over_the_internal_network_is_still_one_a_browser_can_open(): void
     {
         config(['app.url' => 'https://api.tastylife.test']);
-        $this->place()->assertCreated();
-        $order = Order::query()->sole();
+        $order = $this->paidOrderLeftAtTheDoor();
         $delivery = $this->atTheDoor($order);
         $this->upload($delivery)->assertCreated();
-        app(HandoverService::class)->verify($delivery, $this->driver, app(HandoverService::class)->issue($delivery));
-
-        // The console's server reaches the API as http://web:8080, not by
-        // its public address (review of PR #52).
-        $admin = User::factory()->admin()->create();
         $this->forgetAuthenticatedUser();
-        $url = (string) $this->actingAs($admin)->getJson("http://web:8080/api/v1/admin/deliveries/{$delivery->public_id}")
-            ->assertOk()->json('data.proof.photo_url');
+        $this->actingAs($this->driverUser())->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson("/api/v1/driver/delivery/{$delivery->public_id}/left-at-door")->assertOk();
 
+        // A customer link is signed on its path and put on the public
+        // address, whatever host the request came in on (review of PR #52).
+        $this->forgetAuthenticatedUser();
+        $url = (string) $this->actingAs($this->customerUser())
+            ->getJson("http://web:8080/api/v1/customer/orders/{$order->public_id}")
+            ->assertOk()->json('data.proof_of_delivery.photo_url');
         $this->assertStringStartsWith('https://api.tastylife.test/api/v1/files/delivery-proofs/', $url);
         $this->forgetAuthenticatedUser();
         $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/jpeg');
         $this->get($url.'x')->assertForbidden();
+
+        // The console's server reaches the API as http://web:8080: it gets
+        // no link at all, and fetches the photo with the operator's session
+        // through the audited route, which works from any host.
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin)->getJson("http://web:8080/api/v1/admin/deliveries/{$delivery->public_id}")
+            ->assertOk()->assertJsonPath('data.proof.photo_url', null)->assertJsonPath('data.proof.has_photo', true);
+        $this->actingAs($admin)->get("http://web:8080/api/v1/admin/deliveries/{$delivery->public_id}/proof-photo")
+            ->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->assertSame(1, AuditLog::query()->where('action', 'delivery.proof_photo_viewed')->count());
     }
 
     #[Test]
@@ -458,5 +468,30 @@ final class ProofOfDeliveryTest extends TestCase
         $size = getimagesizefromstring($kept);
         $this->assertNotFalse($size);
         $this->assertSame([1600, 1200], [$size[0], $size[1]]);
+    }
+
+    #[Test]
+    public function a_cash_order_with_an_online_attempt_still_waiting_is_not_left_at_the_door(): void
+    {
+        // The cash rule (review F2, B5 of the PR #52 review): a pending
+        // online attempt does not make a cash order paid.
+        $this->place()->assertCreated();
+        $order = Order::query()->sole();
+        $order->forceFill(['leave_at_door' => true])->save();
+        Payment::query()->create([
+            'order_id' => $order->id, 'customer_id' => $this->customer->id, 'provider' => 'simulated', 'method' => 'mpesa',
+            'payer_last4' => '1234', 'amount_centimes' => $order->total_centimes, 'currency' => 'CDF', 'status' => 'processing',
+        ]);
+        $delivery = $this->atTheDoor($order);
+        $this->upload($delivery)->assertCreated();
+
+        $this->forgetAuthenticatedUser();
+        $this->actingAs($this->driverUser())->getJson('/api/v1/driver/delivery/current')->assertOk()
+            ->assertJsonPath('data.delivery.proof.can_leave_at_door', false)
+            ->assertJsonPath('data.delivery.order.cash_to_collect_centimes', (int) $order->total_centimes);
+
+        $this->actingAs($this->driverUser())->withHeader('Idempotency-Key', (string) Str::uuid())
+            ->postJson("/api/v1/driver/delivery/{$delivery->public_id}/left-at-door")->assertStatus(409)
+            ->assertJsonPath('error.code', 'INVALID_STAGE_TRANSITION');
     }
 }

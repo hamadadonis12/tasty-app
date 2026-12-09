@@ -246,17 +246,26 @@ class Order extends Model
      */
     public function cashToCollect(): int
     {
+        return $this->paysInCash() ? (int) $this->getAttribute('total_centimes') : 0;
+    }
+
+    /**
+     * Paid in cash at the door: a cash order that nobody paid online. A
+     * tip paid after delivery is not how the order was paid (tracker #54),
+     * so only the order's own payments count.
+     */
+    public function paysInCash(): bool
+    {
         if ($this->paymentMethod()->isPrepaid()) {
-            return 0;
+            return false;
         }
 
-        $paidOnline = Payment::query()
+        return ! Payment::query()
             ->where('order_id', $this->id)
+            ->where('purpose', Payment::FOR_ORDER)
             ->where('status', PaymentStatus::Succeeded)
             ->whereNull('refund_required_at')
             ->exists();
-
-        return $paidOnline ? 0 : (int) $this->getAttribute('total_centimes');
     }
 
     /**
