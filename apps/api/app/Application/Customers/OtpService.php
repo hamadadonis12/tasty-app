@@ -12,7 +12,8 @@ use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Jobs\SendOtpSms;
 use App\Models\OtpCode;
-use App\Support\Security\KnownAddresses;
+use App\Support\Security\KnownSignIns;
+use App\Support\Security\Recognition;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -91,7 +92,7 @@ final class OtpService
          * coarse - whole hours - so it cannot be used to time requests to the
          * moment a slot opens (finding 2).
          */
-        $ceiling = KnownAddresses::knows('otp:'.$phone->e164, $ip) ? null : $this->ceilingKey($phone, $purpose);
+        $ceiling = KnownSignIns::recognise('otp:'.$phone->e164, $ip) === Recognition::Address ? null : $this->ceilingKey($phone, $purpose);
 
         if ($ceiling !== null && RateLimiter::hit($ceiling, 86400) > (int) config('otp.daily_per_phone_all_addresses')) {
             RateLimiter::decrement($ceiling);
@@ -296,7 +297,7 @@ final class OtpService
         });
 
         if ($outcome['ok'] === true) {
-            KnownAddresses::remember('otp:'.$phone->e164, $ip);
+            KnownSignIns::remember('otp:'.$phone->e164, $ip);
 
             return $outcome['record'];
         }

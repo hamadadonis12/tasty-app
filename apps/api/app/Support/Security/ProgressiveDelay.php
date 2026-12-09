@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Cache;
  * attempts exactly one gets each slot.
  *
  * Callers usually let addresses the person has used before skip it entirely
- * (KnownAddresses).
+ * (KnownSignIns, LoginLimits).
  */
 final class ProgressiveDelay
 {

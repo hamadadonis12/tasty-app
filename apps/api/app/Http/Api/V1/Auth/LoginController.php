@@ -16,12 +16,11 @@ use App\Http\Api\V1\Support\CurrentCredential;
 use App\Http\Controllers\Controller;
 use App\Models\Driver;
 use App\Models\User;
-use App\Support\Security\KnownAddresses;
-use App\Support\Security\ProgressiveDelay;
+use App\Support\Security\KnownSignIns;
+use App\Support\Security\LoginLimits;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\RateLimiter;
 
 final class LoginController extends Controller
 {
@@ -65,31 +64,18 @@ final class LoginController extends Controller
             ->first();
 
         /*
-         * Attempts on one account from addresses it has never signed in from
-         * (review L3, PR #53 review finding 1). Two limits, both claimed
-         * before the password is checked so parallel guesses cannot all get
-         * through on one slot:
-         *  - past a free allowance each further try waits a little longer,
-         *    up to a minute;
-         *  - a hard ceiling of 50 an hour per account, whatever the network
-         *    (the per-account cap of audit G-144).
-         * Addresses this account signed in from before skip both, so a
-         * stranger spending them never keeps the owner out on their usual
-         * network. Keyed the same way whether or not the account exists, so
-         * neither says who has one.
+         * The per-account limits (LoginLimits), claimed before the password
+         * is checked. A device or address this account signed in from before
+         * is held to less of them, so strangers spending them never keep the
+         * person out. Keyed the same way whether or not the account exists,
+         * so neither says who has one.
          */
         $subject = $user !== null ? 'user:'.$user->id : 'login:'.$identifier;
+        $wait = LoginLimits::claim($subject, $request->ip(), KnownSignIns::deviceOf($request));
 
-        if (! KnownAddresses::knows($subject, $request->ip())) {
-            $ceiling = 'login-account:'.$subject;
-            $wait = RateLimiter::hit($ceiling, 3600) > self::UNKNOWN_ADDRESS_ATTEMPTS_PER_HOUR
-                ? max(1, RateLimiter::availableIn($ceiling))
-                : self::failureDelay($subject)->attempt();
-
-            if ($wait > 0) {
-                return ApiResponse::error(ErrorCode::RateLimited, ['retry_after_seconds' => $wait], __('Too many attempts. Please wait and try again.'))
-                    ->header('Retry-After', (string) $wait);
-            }
+        if ($wait > 0) {
+            return ApiResponse::error(ErrorCode::RateLimited, ['retry_after_seconds' => $wait], __('Too many attempts. Please wait and try again.'))
+                ->header('Retry-After', (string) $wait);
         }
 
         // One branch for "no such account" and "wrong password", so response
@@ -151,7 +137,7 @@ final class LoginController extends Controller
     {
         $user->forceFill(['last_login_at' => now()])->save();
         $this->audit->record('auth.login', $user, $user);
-        KnownAddresses::remember('user:'.$user->id, $request->ip());
+        KnownSignIns::remember('user:'.$user->id, $request->ip(), KnownSignIns::deviceOf($request));
 
         $payload = ['user' => $this->profile($user)];
 
@@ -169,8 +155,10 @@ final class LoginController extends Controller
         $keep = $user->tokens()->orderByDesc('id')->limit(self::LIVE_TOKENS_PER_ACCOUNT)->pluck('id');
         $user->tokens()->whereNotIn('id', $keep)->delete();
 
-        // Only the driver app sends its phone; staff sign-ins have none.
-        if ($request->has('device') && Driver::where('user_id', $user->id)->exists()) {
+        // Only the driver app's phone is recorded. The portals send a device
+        // too, a browser ("web"), only so a sign-in there is recognised.
+        if ($request->has('device') && $request->input('device.platform') !== 'web'
+            && Driver::where('user_id', $user->id)->exists()) {
             app(DeviceRegistry::class)->recordFromRequest($request, $user, 'driver');
         }
 
@@ -250,17 +238,6 @@ final class LoginController extends Controller
             str_starts_with($deviceName, 'owner-portal') => now()->addHours(12),
             default => null,
         };
-    }
-
-    /** Attempts free per hour per account, from unknown addresses, before the wait starts. */
-    private const FREE_FAILURES_PER_HOUR = 20;
-
-    /** The hard ceiling per account per hour from unknown addresses. */
-    private const UNKNOWN_ADDRESS_ATTEMPTS_PER_HOUR = 50;
-
-    private static function failureDelay(string $subject): ProgressiveDelay
-    {
-        return new ProgressiveDelay('login-failures:'.$subject, self::FREE_FAILURES_PER_HOUR, 3600, baseSeconds: 2, maxSeconds: 60);
     }
 
     /** A real hash of a random value, made once per process. */
