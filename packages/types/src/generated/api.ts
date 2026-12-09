@@ -4605,6 +4605,8 @@ export interface operations {
                             role: "tastylife_admin" | "restaurant_owner" | "restaurant_staff" | "driver" | "customer" | null;
                             suspended: boolean;
                             suspended_reason: string | null;
+                            /** @description Deleted by its owner: shown as such, and no action applies. */
+                            deleted: boolean;
                             two_factor_enabled: boolean;
                             live_sessions: number;
                         }[];
@@ -4672,6 +4674,8 @@ export interface operations {
                             role: "tastylife_admin" | "restaurant_owner" | "restaurant_staff" | "driver" | "customer" | null;
                             suspended: boolean;
                             suspended_reason: string | null;
+                            /** @description Deleted by its owner: shown as such, and no action applies. */
+                            deleted: boolean;
                             two_factor_enabled: boolean;
                             live_sessions: number;
                         };
@@ -4758,6 +4762,8 @@ export interface operations {
                             role: "tastylife_admin" | "restaurant_owner" | "restaurant_staff" | "driver" | "customer" | null;
                             suspended: boolean;
                             suspended_reason: string | null;
+                            /** @description Deleted by its owner: shown as such, and no action applies. */
+                            deleted: boolean;
                             two_factor_enabled: boolean;
                             live_sessions: number;
                         };
@@ -8080,7 +8086,7 @@ export interface operations {
         parameters: {
             query?: {
                 q?: string | null;
-                status?: "active" | "suspended" | null;
+                status?: "active" | "suspended" | "deleted" | null;
                 from?: string | null;
                 to?: string | null;
                 per_page?: number | null;

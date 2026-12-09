@@ -23,7 +23,8 @@ use Illuminate\Support\Facades\DB;
  * The usual way to say sorry for a late or wrong order. Always with a reason,
  * always on the audit trail, capped per gift and per customer per thirty days
  * (config growth.goodwill), and safe to retry: the route requires an
- * Idempotency-Key, so a double click or a resent form gives once.
+ * Idempotency-Key, so a double click or a resent form gives once. Refused
+ * for a deleted account (ACCOUNT_DELETED; LoyaltyLedger::goodwill).
  */
 final class CustomerGoodwillController extends Controller
 {
@@ -45,14 +46,6 @@ final class CustomerGoodwillController extends Controller
 
         $model = Customer::query()->where('public_id', $customer)->with('user')
             ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
-
-        // An erased account cannot spend points; giving them would only
-        // inflate the ledger.
-        if ($model->getAttribute('user_id') === null) {
-            throw DomainException::of(ErrorCode::ValidationFailed, [
-                'customer' => [__('This account was deleted. Points cannot be given to it.')],
-            ]);
-        }
 
         $reason = trim($validated['reason']);
 

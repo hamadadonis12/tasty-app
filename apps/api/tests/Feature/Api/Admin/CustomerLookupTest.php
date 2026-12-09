@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Api\Admin;
 
 use App\Application\Cities\CityDirectory;
+use App\Application\Customers\AccountDeletion;
 use App\Application\Customers\CustomerDirectory;
 use App\Domain\Orders\OrderStatus;
 use App\Models\AuditLog;
@@ -234,7 +235,68 @@ final class CustomerLookupTest extends TestCase
     {
         $customer = Customer::factory()->create(['user_id' => null]);
 
-        $this->give($customer, 10)->assertStatus(422);
+        $this->give($customer, 10)->assertStatus(409)->assertJsonPath('error.code', 'ACCOUNT_DELETED');
+    }
+
+    #[Test]
+    public function a_deleted_account_is_shown_as_deleted_and_support_cannot_act_on_it(): void
+    {
+        // PR #60 review, NF-166: deleting used to look like a suspension,
+        // which support could undo or reward.
+        $customer = $this->customer(['name' => 'Didier Mbuyi']);
+        $suspended = $this->customer(['name' => 'Stopped']);
+        $suspended->user->suspend('Fraud', $this->admin);
+        $login = $customer->user;
+        app(AccountDeletion::class)->delete($customer, $login);
+
+        $this->assertTrue($login->fresh()->isDeleted());
+        $this->actingAs($this->admin)->getJson("/api/v1/admin/customers/{$customer->public_id}")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'deleted')
+            ->assertJsonPath('data.account.deleted', true);
+
+        // Listed apart from the accounts support suspended.
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/customers?status=deleted&q=deleted')
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $customer->public_id);
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/customers?status=suspended')
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $suspended->public_id);
+
+        // No points, no reinstating, no other account action.
+        $this->give($customer, 10)->assertStatus(409)->assertJsonPath('error.code', 'ACCOUNT_DELETED');
+        foreach (['reinstate', 'suspend', 'sign-out-everywhere', 'two-factor/reset'] as $action) {
+            $this->actingAs($this->admin)
+                ->postJson("/api/v1/admin/accounts/{$login->public_id}/{$action}", ['reason' => 'Customer called back'])
+                ->assertStatus(409)
+                ->assertJsonPath('error.code', 'ACCOUNT_DELETED');
+        }
+
+        $fresh = $login->fresh();
+        $this->assertTrue($fresh->isSuspended());
+        $this->assertSame('Account deleted by the customer', $fresh->suspended_reason);
+        $this->assertSame(0, LoyaltyEntry::where('customer_id', $customer->id)->count());
+        $this->assertSame(0, AuditLog::where('action', 'account.reinstated')->count());
+        $this->assertSame(1, AuditLog::where('action', 'customer.account_deleted')->count());
+
+        // The account search says so too.
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/accounts?search=deleted-')
+            ->assertOk()->assertJsonPath('data.0.deleted', true);
+    }
+
+    #[Test]
+    public function accounts_deleted_before_the_mark_existed_are_found_and_marked(): void
+    {
+        $customer = $this->customer();
+        $login = $customer->user;
+        app(AccountDeletion::class)->delete($customer, $login);
+        // As it was before 2026_12_09_210100: only suspended.
+        DB::table('users')->where('id', $login->id)->update(['account_deleted_at' => null]);
+        $stopped = $this->customer()->user;
+        $stopped->suspend('Fraud', $this->admin);
+
+        (require database_path('migrations/2026_12_09_210100_mark_deleted_accounts.php'))->up();
+
+        $this->assertTrue($login->fresh()->isDeleted());
+        $this->assertFalse($stopped->fresh()->isDeleted());
     }
 
     #[Test]

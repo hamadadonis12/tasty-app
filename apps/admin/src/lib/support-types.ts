@@ -25,6 +25,9 @@ export type CustomerProfile = CustomerRow & {
   phone_verified: boolean;
   account: {
     id: string;
+    /** Deleted by the customer: shown as such, and no account action applies (NF-166). */
+    deleted: boolean;
+    deleted_at: string | null;
     suspended: boolean;
     suspended_reason: string | null;
     suspended_at: string | null;

@@ -61,7 +61,7 @@ function profile(overrides: Record<string, unknown> = {}) {
     first_name: "Didier",
     last_name: "Mbuyi",
     phone_verified: true,
-    account: { id: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", suspended: false, suspended_reason: null, suspended_at: null, last_login_at: null },
+    account: { id: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", deleted: false, deleted_at: null, suspended: false, suspended_reason: null, suspended_at: null, last_login_at: null },
     saved_addresses: 2,
     notifications: { order_updates: true, offers: false },
     orders: { total: 3, delivered: 2, cancelled: 1, last_placed_at: "2026-12-01T09:00:00+00:00", spent: [{ currency: "CDF", orders: 2, total_centimes: 2200000 }] },
@@ -111,6 +111,34 @@ describe("a customer's page (G-129)", () => {
 
     assert.doesNotMatch(view.text(), /Give goodwill points/);
     assert.match(view.text(), /You do not have the right to suspend or reinstate accounts/);
+  });
+
+  it("shows a deleted account as deleted, with no account actions and no points to give (NF-166)", async () => {
+    apiAnswers((call) =>
+      call.path.startsWith(`/admin/customers/${CUSTOMER}`) && !call.path.includes("/loyalty")
+        ? {
+            body: {
+              data: profile({
+                name: "Deleted customer",
+                phone: null,
+                email: null,
+                status: "deleted",
+                account: {
+                  id: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", deleted: true, deleted_at: "2026-12-01T09:00:00+00:00", suspended: true,
+                  suspended_reason: "Account deleted by the customer", suspended_at: "2026-12-01T09:00:00+00:00", last_login_at: null,
+                },
+              }),
+            },
+          }
+        : customerApi(["admin.order.view", "admin.customer.credit", "admin.owner.manage"])(call),
+    );
+    view = await render(await CustomerPage({ params: Promise.resolve({ customer: CUSTOMER }), searchParams: Promise.resolve({}) }));
+
+    assert.match(view.text(), /Deleted/);
+    assert.match(view.text(), /deleted their account on/);
+    assert.doesNotMatch(view.text(), /Suspended since/);
+    assert.doesNotMatch(view.text(), /Give goodwill points/);
+    assert.equal(view.container.querySelector('input[name="user"]'), null);
   });
 
   it("leaves out disputes and support requests the API did not send (review L1)", async () => {

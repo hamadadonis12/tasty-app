@@ -12,7 +12,7 @@ import { statusTone, type CustomerRow } from "@/lib/support-types";
 
 export const dynamic = "force-dynamic";
 
-const STATUSES = ["active", "suspended"] as const;
+const STATUSES = ["active", "suspended", "deleted"] as const;
 
 /**
  * Find a customer (tracker G-129): by phone number as they say it, by name

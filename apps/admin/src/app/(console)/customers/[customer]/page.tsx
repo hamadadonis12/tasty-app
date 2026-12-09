@@ -55,6 +55,8 @@ export default async function CustomerPage({
   const permissions = (await currentUser())?.permissions ?? null;
   const may = (permission: string) => permissions === null || permissions.includes(permission);
   const goodwillLeft = Math.max(0, customer.loyalty.goodwill_max_per_30_days - customer.loyalty.goodwill_last_30_days);
+  // Deleted by the customer (NF-166): no account action and no points; the API refuses them too.
+  const deleted = customer.status === "deleted" || customer.account === null || customer.account.deleted;
   const keep = { page: query.page, points_page: query.points_page };
 
   return (
@@ -114,8 +116,12 @@ export default async function CustomerPage({
       </Card>
 
       <Card title={t("customers.account")}>
-        {customer.account === null ? (
-          <p className="text-sm text-black/65">{t("customers.accountDeleted")}</p>
+        {deleted || customer.account === null ? (
+          <p className="text-sm text-black/65">
+            {customer.account?.deleted_at
+              ? t("customers.accountDeletedOn", { date: shortDateTime(customer.account.deleted_at, locale) })
+              : t("customers.accountDeleted")}
+          </p>
         ) : (
           <>
             {customer.account.suspended && (
@@ -169,7 +175,7 @@ export default async function CustomerPage({
       </Card>
 
       <Card title={t("customers.points")}>
-        {may("admin.customer.credit") && customer.account !== null && (
+        {may("admin.customer.credit") && !deleted && (
           <div className="mb-4 rounded-xl bg-black/[0.03] p-3">
             <p className="mb-2 text-sm font-medium">{t("customers.goodwillTitle")}</p>
             <GoodwillForm customerId={customer.id} maxPerGrant={customer.loyalty.goodwill_max_per_grant} left={goodwillLeft} />

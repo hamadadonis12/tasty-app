@@ -237,9 +237,17 @@ final class LoyaltyLedger
      * complaint at once cannot both slip under the cap. The reason is kept
      * on the entry for staff; the customer sees "a gift from TastyLife"
      * (LoyaltyController), never the internal note.
+     *
+     * Refused for a deleted account (ACCOUNT_DELETED, NF-166): nobody can
+     * spend the points, so they would only inflate the ledger.
      */
     public function goodwill(Customer $customer, int $points, User $actor, string $reason): LoyaltyEntry
     {
+        $login = $customer->getAttribute('user_id') === null ? null : User::query()->find($customer->getAttribute('user_id'));
+        if (! $login instanceof User || $login->isDeleted()) {
+            throw DomainException::of(ErrorCode::AccountDeleted);
+        }
+
         $perGrant = (int) config('growth.goodwill.max_points_per_grant', 50000);
         $perMonth = (int) config('growth.goodwill.max_points_per_30_days', 100000);
 

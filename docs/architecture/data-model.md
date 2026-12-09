@@ -2364,6 +2364,7 @@ Partitioned by day; one partition per day plus a catch-all.
 | `two_factor_recovery_codes` | text | yes |  |
 | `two_factor_confirmed_at` | timestamp(0) with time zone | yes |  |
 | `two_factor_last_step` | bigint | yes |  |
+| `account_deleted_at` | timestamp(0) with time zone | yes |  |
 
 - Link: `FOREIGN KEY (suspended_by) REFERENCES users(id) ON DELETE SET NULL`
 - Unique: `UNIQUE (phone)`

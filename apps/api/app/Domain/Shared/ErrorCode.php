@@ -16,6 +16,9 @@ enum ErrorCode: string
     case Unauthenticated = 'UNAUTHENTICATED';
     case SessionExpired = 'SESSION_EXPIRED';
     case AccountSuspended = 'ACCOUNT_SUSPENDED';
+    // The customer deleted this account: support can no longer act on it
+    // (PR #60 review, NF-166).
+    case AccountDeleted = 'ACCOUNT_DELETED';
     case Forbidden = 'FORBIDDEN';
     case KycNotApproved = 'KYC_NOT_APPROVED';
     case TwoFactorRequired = 'TWO_FACTOR_REQUIRED';
@@ -119,7 +122,8 @@ enum ErrorCode: string
             self::StatementAlreadyPaid,
             self::SlotUnavailable,
             self::TipNotAllowed,
-            self::ProofPhotoRequired => 409,
+            self::ProofPhotoRequired,
+            self::AccountDeleted => 409,
             self::HandoverLocked => 423,
             self::RateLimited => 429,
             self::CsrfTokenMismatch => 419,
@@ -140,6 +144,7 @@ enum ErrorCode: string
             self::Unauthenticated => __('Please sign in to continue.'),
             self::SessionExpired => __('Your session has ended. Please sign in again.'),
             self::AccountSuspended => __('This account has been suspended. Contact TastyLife support.'),
+            self::AccountDeleted => __('This account was deleted by its owner. It cannot be reinstated or changed, and nothing can be given to it.'),
             self::Forbidden => __('You do not have access to this.'),
             self::KycNotApproved => __('Your account is still being verified.'),
             self::TwoFactorRequired => __('Turn on two-factor sign-in to use the admin console.'),

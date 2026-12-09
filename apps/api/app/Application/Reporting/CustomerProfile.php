@@ -77,6 +77,9 @@ final class CustomerProfile
                 // The login, for suspending or reinstating it through the
                 // account actions every other account uses (NF-006).
                 'id' => $user->getAttribute('public_id'),
+                // Deleted by the customer (NF-166): no account action applies.
+                'deleted' => $user->isDeleted(),
+                'deleted_at' => $user->getAttribute('account_deleted_at')?->toIso8601String(),
                 'suspended' => $user->isSuspended(),
                 'suspended_reason' => $user->getAttribute('suspended_reason'),
                 'suspended_at' => $user->getAttribute('suspended_at')?->toIso8601String(),
@@ -181,10 +184,13 @@ final class CustomerProfile
             ])->values()->all();
     }
 
-    /** active | suspended | deleted (no login left: the account was erased). */
+    /**
+     * active | suspended | deleted: the customer deleted their account (it is
+     * marked so, NF-166), or no login is left at all.
+     */
     private static function status(mixed $user): string
     {
-        if (! $user instanceof User) {
+        if (! $user instanceof User || $user->isDeleted()) {
             return 'deleted';
         }
 
