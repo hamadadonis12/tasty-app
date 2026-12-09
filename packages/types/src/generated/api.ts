@@ -4427,6 +4427,42 @@ export interface components {
             /** Format: date-time */
             cash_collected_at: string | null;
             cash_collected_by_driver_id: number | null;
+            small_order_fee_centimes: number;
+            tax_centimes: number;
+            tax_rate_basis_points: number | null;
+            tax_inclusive: boolean;
+            tax_label: string | null;
+            fulfilment: string;
+            quote_id: string | null;
+            /** Format: date-time */
+            delivery_failed_at: string | null;
+            adjusted_centimes: number;
+            discount_code_id: number | null;
+            code_discount_centimes: number;
+            /** Format: date-time */
+            risk_hold_at: string | null;
+            /** Format: date-time */
+            risk_released_at: string | null;
+            risk_released_by: number | null;
+            payment_method: components["schemas"]["OrderPaymentMethod"];
+            /** Format: date-time */
+            payment_due_at: string | null;
+            /** Format: date-time */
+            paid_at: string | null;
+            busy_fee_centimes: number;
+            busy_fee_driver_share_centimes: number;
+            busy_fee_rule_id: string | null;
+            /** Format: date-time */
+            scheduled_for: string | null;
+            /** Format: date-time */
+            released_at: string | null;
+            scheduled_travel_minutes: number | null;
+            cash_collected_by: string | null;
+            tip_centimes: number;
+            tip_source: string | null;
+            /** Format: date-time */
+            tip_added_at: string | null;
+            leave_at_door: boolean;
         };
         /**
          * OrderPaymentMethod
@@ -4509,7 +4545,13 @@ export interface operations {
                         data: string | {
                             id: string | null;
                             name: string;
-                            email: string;
+                            /**
+                             * @description Null for an address nobody can receive mail at (a driver's or
+                             *     a customer's placeholder).
+                             */
+                            email: string | null;
+                            /** @description For a driver, the email given when applying. Never verified. */
+                            contact_email: string | null;
                             phone: string | null;
                             /** @enum {string|null} */
                             role: "tastylife_admin" | "restaurant_owner" | "restaurant_staff" | "driver" | "customer" | null;
@@ -4570,7 +4612,13 @@ export interface operations {
                         data: string | {
                             id: string | null;
                             name: string;
-                            email: string;
+                            /**
+                             * @description Null for an address nobody can receive mail at (a driver's or
+                             *     a customer's placeholder).
+                             */
+                            email: string | null;
+                            /** @description For a driver, the email given when applying. Never verified. */
+                            contact_email: string | null;
                             phone: string | null;
                             /** @enum {string|null} */
                             role: "tastylife_admin" | "restaurant_owner" | "restaurant_staff" | "driver" | "customer" | null;
@@ -4650,7 +4698,13 @@ export interface operations {
                         data: string | {
                             id: string | null;
                             name: string;
-                            email: string;
+                            /**
+                             * @description Null for an address nobody can receive mail at (a driver's or
+                             *     a customer's placeholder).
+                             */
+                            email: string | null;
+                            /** @description For a driver, the email given when applying. Never verified. */
+                            contact_email: string | null;
                             phone: string | null;
                             /** @enum {string|null} */
                             role: "tastylife_admin" | "restaurant_owner" | "restaurant_staff" | "driver" | "customer" | null;
