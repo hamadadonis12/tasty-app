@@ -135,7 +135,8 @@ final class TokenRefreshTest extends TestCase
         $new = (string) $this->refresh($this->token)->assertOk()->json('data.token');
         $this->me($new)->assertOk(); // the real phone carries on with it
 
-        // Someone holding the old token tries to swap it too.
+        // Someone holding the old token tries to swap it too, later.
+        $this->travel(CustomerAuthService::RETRY_WINDOW_SECONDS + 1)->seconds();
         $this->refresh($this->token)->assertUnauthorized();
 
         $this->me($new)->assertUnauthorized();
@@ -145,14 +146,32 @@ final class TokenRefreshTest extends TestCase
     }
 
     #[Test]
-    public function a_lost_reply_can_be_retried_without_forking_the_sign_in(): void
+    public function two_refreshes_at_once_never_sign_the_customer_out(): void
     {
-        // The reply carrying the first new token never arrived.
+        // PR #53 review, finding 4: the second refresh deleted the first
+        // one's token, and a request already made with it looked like theft.
+        $first = (string) $this->refresh($this->token)->assertOk()->json('data.token');
+        $this->me($first)->assertOk(); // used before the second reply arrives
+        $second = (string) $this->refresh($this->token)->assertOk()->json('data.token');
+
+        // Whichever reply the app keeps works.
+        $this->me($first)->assertOk();
+        $this->me($second)->assertOk();
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'customer.token_reuse_detected']);
+    }
+
+    #[Test]
+    public function a_lost_reply_can_be_retried_later_without_forking_the_sign_in(): void
+    {
+        // The reply carrying the first new token never arrived; the app
+        // tries again a few minutes later, still inside the old token's grace.
         $lost = (string) $this->refresh($this->token)->assertOk()->json('data.token');
+        $this->travel(2)->minutes();
         $retried = (string) $this->refresh($this->token)->assertOk()->json('data.token');
 
         $this->me($retried)->assertOk();
         $this->me($lost)->assertUnauthorized();
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'customer.token_reuse_detected']);
     }
 
     #[Test]
