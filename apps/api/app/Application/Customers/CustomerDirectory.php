@@ -57,10 +57,13 @@ final class CustomerDirectory
                 }
             }
 
+            // Part of a number only from six digits: "243" is everyone.
+            $digits = (string) preg_replace('/\D/', '', $term);
+
             $query->where(fn ($q) => $q
                 ->where('name', 'ilike', $like)
                 ->orWhere('email', 'ilike', $like)
-                ->orWhere('phone', 'ilike', $like)
+                ->when(strlen($digits) >= 6, fn ($q) => $q->orWhere('phone', 'ilike', $like))
                 ->when($phone !== null, fn ($q) => $q->orWhere('phone', $phone)));
         }
 

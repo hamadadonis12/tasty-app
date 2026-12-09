@@ -128,12 +128,12 @@ describe("the kitchen ticket", () => {
 
 describe("printing accepted orders by themselves", () => {
   it("only prints orders accepted after it was switched on, and each only once", async () => {
-    tickets.writeAutoPrint(true, new Date("2026-12-08T09:00:00Z"));
+    tickets.writeAutoPrint(true, "b-gombe", new Date("2026-12-08T09:00:00Z"));
     const before = { id: "o-old", status: "accepted", accepted_at: "2026-12-08T08:59:00Z" };
     const after = { id: "o-new", status: "preparing", accepted_at: "2026-12-08T09:01:00Z" };
     const cancelled = { id: "o-gone", status: "cancelled", accepted_at: "2026-12-08T09:02:00Z" };
 
-    view = await render(<printing.AutoPrintTickets orders={[before, after, cancelled]} />);
+    view = await render(<printing.AutoPrintTickets branchId="b-gombe" orders={[before, after, cancelled]} />);
     await settle();
 
     const frames = [...document.querySelectorAll("iframe")].map((f) => f.getAttribute("src"));
@@ -143,15 +143,30 @@ describe("printing accepted orders by themselves", () => {
   });
 
   it("does nothing while switched off, and remembers the switch in this browser", async () => {
-    view = await render(<printing.AutoPrintTickets orders={[{ id: "o-1", status: "accepted", accepted_at: new Date().toISOString() }]} />);
+    view = await render(<printing.AutoPrintTickets branchId="b-gombe" orders={[{ id: "o-1", status: "accepted", accepted_at: new Date().toISOString() }]} />);
     await settle();
     assert.equal(document.querySelectorAll("iframe").length, 0);
 
     assert.equal(tickets.readAutoPrint(), null);
-    tickets.writeAutoPrint(true);
-    assert.notEqual(tickets.readAutoPrint(), null);
-    tickets.writeAutoPrint(false);
+    tickets.writeAutoPrint(true, "b-gombe");
+    assert.notEqual(tickets.autoPrintSince(tickets.readAutoPrint(), "b-gombe"), null);
+    tickets.writeAutoPrint(false, "b-gombe");
     assert.equal(tickets.readAutoPrint(), null);
+  });
+
+  it("prints for the branch it was switched on for, never for another or for all branches", async () => {
+    tickets.writeAutoPrint(true, "b-gombe", new Date("2026-12-08T09:00:00Z"));
+    const accepted = { id: "o-limete", status: "accepted", accepted_at: "2026-12-08T09:01:00Z" };
+
+    assert.equal(tickets.autoPrintSince(tickets.readAutoPrint(), "b-limete"), null);
+    assert.equal(tickets.autoPrintSince(tickets.readAutoPrint(), null), null);
+    view = await render(<printing.AutoPrintTickets branchId={null} orders={[accepted]} />);
+    await settle();
+    assert.equal(document.querySelectorAll("iframe").length, 0);
+
+    // A switch saved before it knew its branch counts as off.
+    window.localStorage.setItem("tastylife.autoPrintTickets", "2026-12-08T09:00:00.000Z");
+    assert.equal(tickets.autoPrintSince(tickets.readAutoPrint(), "b-gombe"), null);
   });
 
   it("keeps the printed list short", () => {

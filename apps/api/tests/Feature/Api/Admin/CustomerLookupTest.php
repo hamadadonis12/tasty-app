@@ -64,7 +64,23 @@ final class CustomerLookupTest extends TestCase
         }
 
         // A wildcard is searched for literally.
-        $this->actingAs($this->admin)->getJson('/api/v1/admin/customers?q=%25')->assertOk()->assertJsonCount(0, 'data');
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/customers?q='.urlencode('%%%'))->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    #[Test]
+    public function the_list_is_a_search_never_everyone_page_by_page(): void
+    {
+        $this->customer(['name' => 'Didier Mbuyi', 'phone' => '+243891234567']);
+        $this->customer(['name' => 'Grace Kabila', 'phone' => '+243811112222']);
+
+        // No search, or too short a one: refused, not every phone and email.
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/customers')->assertUnprocessable()->assertJsonValidationErrors('q');
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/customers?q=di')->assertUnprocessable();
+
+        // The country code matches every number: part of a number counts
+        // only from six digits.
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/customers?q=243')->assertOk()->assertJsonCount(0, 'data');
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/customers?q=891234')->assertOk()->assertJsonCount(1, 'data');
     }
 
     #[Test]

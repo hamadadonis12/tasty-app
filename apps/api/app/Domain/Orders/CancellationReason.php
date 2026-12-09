@@ -82,6 +82,7 @@ enum CancellationReason: string
             self::Operations => __('TastyLife staff cancelled it'),
             self::DeliveryFailed => __('The driver could not hand it over'),
             self::PaymentNotReceived => __('The mobile money payment did not arrive'),
+            self::ScheduleMissed => __('The order for later could not be sent to the restaurant in time'),
         };
     }
 }

@@ -3,7 +3,15 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 
 import { useT } from "./i18n-provider";
-import { hasPrinted, markPrinted, readAutoPrint, shouldAutoPrint, subscribeAutoPrint, writeAutoPrint } from "@/lib/ticket-printing";
+import {
+  autoPrintSince,
+  hasPrinted,
+  markPrinted,
+  readAutoPrint,
+  shouldAutoPrint,
+  subscribeAutoPrint,
+  writeAutoPrint,
+} from "@/lib/ticket-printing";
 
 /** "Print ticket" on an order's page: prints the kitchen ticket. */
 export function PrintTicketButton({ orderId }: { orderId: string }) {
@@ -25,23 +33,28 @@ export function PrintTicketButton({ orderId }: { orderId: string }) {
 
 /**
  * The switch for printing new accepted orders by themselves, kept in this
- * browser only: it is about the printer next to this screen.
+ * browser only: it is about the printer next to this screen. For one branch
+ * (branchId); with no single branch chosen it cannot be switched on.
  */
-export function AutoPrintToggle() {
+export function AutoPrintToggle({ branchId }: { branchId: string | null }) {
   const t = useT();
-  const since = useSyncExternalStore(subscribeAutoPrint, readAutoPrint, () => null);
+  const stored = useSyncExternalStore(subscribeAutoPrint, readAutoPrint, () => null);
+  const since = autoPrintSince(stored, branchId);
 
   return (
     <label className="flex min-h-11 items-center gap-2 text-sm print:hidden">
       <input
         type="checkbox"
         checked={since !== null}
-        onChange={(event) => writeAutoPrint(event.target.checked)}
+        disabled={!branchId}
+        onChange={(event) => writeAutoPrint(event.target.checked, branchId)}
         className="h-5 w-5"
       />
       <span>
         {t("ticket.autoPrint")}
-        <span className="block text-xs text-black/65">{t("ticket.autoPrintHint")}</span>
+        <span className="block text-xs text-black/65">
+          {branchId ? t("ticket.autoPrintHint") : t("ticket.autoPrintOneBranch")}
+        </span>
       </span>
     </label>
   );
@@ -57,8 +70,9 @@ type Candidate = { id: string; status: string; accepted_at?: string | null };
  * A browser asks before printing unless it is set up for a kiosk (Chrome's
  * --kiosk-printing); the toggle's hint says so.
  */
-export function AutoPrintTickets({ orders }: { orders: Candidate[] }) {
-  const since = useSyncExternalStore(subscribeAutoPrint, readAutoPrint, () => null);
+export function AutoPrintTickets({ orders, branchId }: { orders: Candidate[]; branchId: string | null }) {
+  const stored = useSyncExternalStore(subscribeAutoPrint, readAutoPrint, () => null);
+  const since = autoPrintSince(stored, branchId);
   const busy = useRef(false);
 
   useEffect(() => {

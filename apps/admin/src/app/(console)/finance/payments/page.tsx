@@ -75,7 +75,7 @@ export default async function PaymentsOwedBackPage({ searchParams }: { searchPar
                 <td className="py-2 pr-3">
                   {p.refunded_at ? (
                     <Pill tone="good">{t("ops.refunded")}</Pill>
-                  ) : p.refund_failure_reason ? (
+                  ) : p.refund_failure_reason && p.refund_failure_reason !== "provider_error_retrying" ? (
                     <Pill tone="warn">{t("ops.refundRefused", { reason: p.refund_failure_reason })}</Pill>
                   ) : (
                     <Pill tone="neutral">{t("ops.refundPending")}</Pill>

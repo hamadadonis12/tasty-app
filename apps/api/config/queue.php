@@ -3,6 +3,7 @@
 use App\Jobs\DispatchReadyOrder;
 use App\Jobs\SendOtpSms;
 use App\Jobs\SendPasswordReset;
+use App\Jobs\SendBroadcastBatch;
 use App\Jobs\SendPushNotification;
 use Illuminate\Contracts\Mail\Mailable;
 
@@ -161,6 +162,9 @@ return [
         DispatchReadyOrder::class => 'dispatch',
         SendOtpSms::class => 'sms',
         SendPushNotification::class => 'notifications',
+        // A message to many people goes out in batches; never in front of
+        // sign-in codes or driver offers (review of PR #51).
+        SendBroadcastBatch::class => 'notifications',
         SendPasswordReset::class => 'notifications',
         Mailable::class => 'notifications',
     ],

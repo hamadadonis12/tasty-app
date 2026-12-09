@@ -3,8 +3,10 @@
  *
  * Whether new accepted orders print by themselves is a choice about the
  * printer beside this screen, so it is kept here rather than on the
- * account. The value is the moment it was switched on: only orders accepted
- * after it print, so turning it on does not print the whole afternoon.
+ * account. The value is the moment it was switched on, and for which branch:
+ * only orders accepted after it print, so turning it on does not print the
+ * whole afternoon, and only that branch's, so choosing "All branches" never
+ * sends other kitchens' tickets to this printer (review of PR #51).
  * Printed order ids are remembered (the latest 300), so a ticket prints
  * once however often the list refreshes.
  */
@@ -24,15 +26,32 @@ function storage(): Storage | null {
   }
 }
 
-/** When automatic printing was switched on (ISO), or null when it is off. */
+/** The stored switch as text (read with autoPrintSince), or null when it is off. */
 export function readAutoPrint(): string | null {
   return storage()?.getItem(AUTO_KEY) ?? null;
 }
 
-export function writeAutoPrint(on: boolean, now: Date = new Date()): void {
+/**
+ * When printing was switched on for this branch (ISO), or null: off, on for
+ * another branch, or no single branch chosen.
+ */
+export function autoPrintSince(stored: string | null, branchId: string | null): string | null {
+  if (stored === null || !branchId) return null;
+  try {
+    const value: unknown = JSON.parse(stored);
+    if (typeof value !== "object" || value === null) return null;
+    const { since, branch } = value as { since?: unknown; branch?: unknown };
+    return typeof since === "string" && branch === branchId ? since : null;
+  } catch {
+    // An older switch kept no branch: treated as off until switched on again.
+    return null;
+  }
+}
+
+export function writeAutoPrint(on: boolean, branchId: string | null, now: Date = new Date()): void {
   const store = storage();
   if (store === null) return;
-  if (on) store.setItem(AUTO_KEY, now.toISOString());
+  if (on && branchId) store.setItem(AUTO_KEY, JSON.stringify({ since: now.toISOString(), branch: branchId }));
   else store.removeItem(AUTO_KEY);
   window.dispatchEvent(new Event(EVENT));
 }

@@ -353,6 +353,29 @@ final class ProofOfDeliveryTest extends TestCase
     }
 
     #[Test]
+    public function the_admin_console_asking_over_the_internal_network_gets_a_link_a_browser_can_open(): void
+    {
+        config(['app.url' => 'https://api.tastylife.test']);
+        $this->place()->assertCreated();
+        $order = Order::query()->sole();
+        $delivery = $this->atTheDoor($order);
+        $this->upload($delivery)->assertCreated();
+        app(HandoverService::class)->verify($delivery, $this->driver, app(HandoverService::class)->issue($delivery));
+
+        // The console's server reaches the API as http://web:8080, not by
+        // its public address (review of PR #52).
+        $admin = User::factory()->admin()->create();
+        $this->forgetAuthenticatedUser();
+        $url = (string) $this->actingAs($admin)->getJson("http://web:8080/api/v1/admin/deliveries/{$delivery->public_id}")
+            ->assertOk()->json('data.proof.photo_url');
+
+        $this->assertStringStartsWith('https://api.tastylife.test/api/v1/files/delivery-proofs/', $url);
+        $this->forgetAuthenticatedUser();
+        $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->get($url.'x')->assertForbidden();
+    }
+
+    #[Test]
     public function photos_are_deleted_after_the_retention_period_unless_a_dispute_is_open(): void
     {
         $this->place()->assertCreated();

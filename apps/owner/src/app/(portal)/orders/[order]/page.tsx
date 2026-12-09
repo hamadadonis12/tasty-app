@@ -260,7 +260,7 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
           </Card>
         )}
         <Card title={t("ticket.title")}>
-          <AutoPrintToggle />
+          <AutoPrintToggle branchId={order.branch?.id ?? null} />
         </Card>
       </div>
     </>

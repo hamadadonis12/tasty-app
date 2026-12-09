@@ -25,8 +25,10 @@ debug-signed "release".
 ## What the owner must provide
 
 GitHub > Settings > Environments > **mobile-release** (create it): add
-yourself as a **required reviewer**, limit **deployment tags** to
-`customer-v*` and `driver-v*`, and put the `ANDROID_KEY*` secrets there as
+yourself as a **required reviewer**, limit deployments to the **tags**
+`customer-v*` and `driver-v*` **and the branch `main`** (a run by hand starts
+from `main`; without it that run stops at the environment), and put the
+`ANDROID_KEY*` secrets there as
 environment secrets, so the signing key is only handed to a release someone
 approved. The other values can stay in Settings > Secrets and variables >
 Actions.

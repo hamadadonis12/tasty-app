@@ -15,6 +15,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Customer lookup for support (tracker G-129).
@@ -41,6 +42,13 @@ final class CustomerController extends Controller
         $filters = $request->validate(CustomerDirectory::rules() + [
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
+
+        // A search, or the short list of suspended accounts - never every
+        // customer's phone and email page by page (review of PR #51); whole
+        // lists are the audited download's job.
+        if (mb_strlen(trim((string) ($filters['q'] ?? ''))) < 3 && ($filters['status'] ?? null) !== 'suspended') {
+            throw ValidationException::withMessages(['q' => [__('Type at least 3 characters of a name, an email or a phone number.')]]);
+        }
 
         $page = $this->directory->query($filters)
             ->with('user')

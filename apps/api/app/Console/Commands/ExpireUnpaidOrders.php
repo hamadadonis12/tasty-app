@@ -45,7 +45,8 @@ final class ExpireUnpaidOrders extends Command
          * (paid_at); cancelling it then refunded money for food the customer
          * had just paid for.
          */
-        $stillUnpaid = fn (Order $current): bool => $current->status === OrderStatus::Placed
+        // An order for later waits for its payment like any other (G-124).
+        $stillUnpaid = fn (Order $current): bool => in_array($current->status, [OrderStatus::Placed, OrderStatus::Scheduled], true)
             && $current->isAwaitingPayment()
             && $current->getAttribute('payment_due_at')?->isPast() === true
             && ! $payments->inFlightFor($current);

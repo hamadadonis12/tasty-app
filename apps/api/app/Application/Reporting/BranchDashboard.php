@@ -89,7 +89,7 @@ final class BranchDashboard
         $stale = Order::whereIn('branch_id', $branchIds)
             ->visibleToRestaurant()
             ->where('status', OrderStatus::Placed)
-            ->whereRaw('coalesce(paid_at, placed_at) < ?', [now()->subMinutes(10)])
+            ->whereRaw('coalesce(released_at, paid_at, placed_at) < ?', [now()->subMinutes(10)])
             ->count();
 
         if ($stale > 0) {

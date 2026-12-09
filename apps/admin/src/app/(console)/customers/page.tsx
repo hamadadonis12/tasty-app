@@ -37,10 +37,12 @@ export default async function CustomersPage({
   const query = new URLSearchParams({ per_page: "25", page: String(page) });
   for (const [key, value] of Object.entries(kept)) if (value) query.set(key, value);
 
-  let result: Awaited<ReturnType<typeof apiPage<CustomerRow>>>;
+  // A search, or the suspended accounts: the API never lists everyone.
+  const searching = (kept.q?.length ?? 0) >= 3 || kept.status === "suspended";
+  let result: Awaited<ReturnType<typeof apiPage<CustomerRow>>> | null = null;
 
   try {
-    result = await apiPage<CustomerRow>(`/admin/customers?${query}`);
+    if (searching) result = await apiPage<CustomerRow>(`/admin/customers?${query}`);
   } catch (error) {
     return <LoadFailure what={t("customers.what")} detail={error instanceof ApiError ? error.message : t("src_page.unknown_error")} />;
   }
@@ -49,7 +51,7 @@ export default async function CustomersPage({
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">{t("customers.title")}</h1>
-        {result.total !== null && <p className="text-sm text-black/65">{t("manual.inTotal", { count: result.total })}</p>}
+        {result !== null && result.total !== null && <p className="text-sm text-black/65">{t("manual.inTotal", { count: result.total })}</p>}
       </div>
 
       <Card>
@@ -84,7 +86,9 @@ export default async function CustomersPage({
       </Card>
 
       <Card>
-        {result.items.length === 0 ? (
+        {result === null ? (
+          <Empty title={t("customers.searchFirst")} detail={t("customers.searchFirstDetail")} />
+        ) : result.items.length === 0 ? (
           <Empty title={t("customers.none")} detail={t("customers.noneDetail")} />
         ) : (
           <Table
@@ -115,7 +119,9 @@ export default async function CustomersPage({
             ))}
           </Table>
         )}
-        <Pager path="/customers" params={kept} page={page} perPage={result.perPage} total={result.total} shown={result.items.length} />
+        {result !== null && (
+          <Pager path="/customers" params={kept} page={page} perPage={result.perPage} total={result.total} shown={result.items.length} />
+        )}
       </Card>
     </>
   );

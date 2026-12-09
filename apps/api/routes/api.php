@@ -109,7 +109,7 @@ Route::post('auth/password/reset', [PasswordController::class, 'reset'])
  * stops working after config('handover.proof_photo.link_minutes').
  */
 Route::get('files/delivery-proofs/{delivery}', DeliveryProofPhotoController::class)
-    ->whereUuid('delivery')->middleware(['signed', 'throttle:discovery'])->name('files.delivery-proof');
+    ->whereUuid('delivery')->middleware(['signed:relative', 'throttle:discovery'])->name('files.delivery-proof');
 
 // A restaurant asking to join (audit G-120). Creates only an application.
 Route::post('restaurant-applications', [RestaurantApplicationController::class, 'store'])

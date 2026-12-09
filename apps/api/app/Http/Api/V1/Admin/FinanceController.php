@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Admin;
 
+use App\Application\Payments\PaymentService;
 use App\Application\Audit\AuditLogger;
 use App\Application\Settlements\Commission;
 use App\Application\Settlements\DriverCashLedger;
@@ -240,7 +241,10 @@ final class FinanceController extends Controller
             ->with('order:id,public_id,reference')
             ->when(($validated['filter'] ?? 'refund_due') === 'late_success', fn ($q) => $q->whereNotNull('late_succeeded_at'))
             ->when(($validated['filter'] ?? 'refund_due') === 'refund_due', fn ($q) => $q->whereNotNull('refund_required_at')->whereNull('refunded_at'))
-            ->when(($validated['filter'] ?? 'refund_due') === 'refund_failed', fn ($q) => $q->whereNotNull('refund_required_at')->whereNull('refunded_at')->whereNotNull('refund_failure_reason'))
+            // Not while the automatic refund is still being tried again: paid
+            // back by hand then, the next try would pay it a second time.
+            ->when(($validated['filter'] ?? 'refund_due') === 'refund_failed', fn ($q) => $q->whereNotNull('refund_required_at')->whereNull('refunded_at')
+                ->whereNotNull('refund_failure_reason')->where('refund_failure_reason', '!=', PaymentService::REFUND_RETRYING))
             ->orderByDesc('id')
             ->paginate(50);
 

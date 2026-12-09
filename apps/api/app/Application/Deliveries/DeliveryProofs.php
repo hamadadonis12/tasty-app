@@ -44,7 +44,9 @@ final class DeliveryProofs
 
     private const MAX_EDGE = 1600;
 
-    private const MAX_PIXELS = 40_000_000;
+    // Decoding holds two full copies in memory: 16 MP stays well inside the
+    // workers' 256 MB (review of PR #52). The driver app sends 1600 px.
+    private const MAX_PIXELS = 16_000_000;
 
     /**
      * Whether a hand-over with the customer's code needs a photo first: by
@@ -179,7 +181,7 @@ final class DeliveryProofs
 
         if ($size[0] * $size[1] > self::MAX_PIXELS) {
             throw DomainException::of(ErrorCode::ValidationFailed, [
-                'photo' => [__('That photograph is too large. Use one under 40 megapixels.')],
+                'photo' => [__('That photograph is too large. Use one under 16 megapixels.')],
             ]);
         }
 

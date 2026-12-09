@@ -984,6 +984,8 @@
   "customers.status.deleted": "Deleted",
   "customers.none": "No customer matches",
   "customers.noneDetail": "Try the phone number as the customer says it, or part of their name.",
+  "customers.searchFirst": "Search for a customer",
+  "customers.searchFirstDetail": "Type at least 3 characters of their name or email, or 6 digits of their phone number. Choose \"Suspended\" to list suspended accounts.",
   "customers.name": "Name",
   "customers.phone": "Phone",
   "customers.email": "Email",

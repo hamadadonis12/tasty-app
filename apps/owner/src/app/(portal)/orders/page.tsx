@@ -69,8 +69,12 @@ export default async function OrdersPage({
       {status === "live" && (
         <>
           {/* Kitchen tickets for orders accepted from now on, when switched on. */}
-          <AutoPrintToggle />
-          <AutoPrintTickets orders={orders.map((o) => ({ id: o.id, status: o.status, accepted_at: o.accepted_at ?? null }))} />
+          {/* One branch's printer: never under "All branches" (review of PR #51). */}
+          <AutoPrintToggle branchId={branch.isAll || branch.id === "" ? null : branch.id} />
+          <AutoPrintTickets
+            branchId={branch.isAll || branch.id === "" ? null : branch.id}
+            orders={orders.map((o) => ({ id: o.id, status: o.status, accepted_at: o.accepted_at ?? null }))}
+          />
         </>
       )}
 

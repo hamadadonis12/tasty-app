@@ -322,6 +322,9 @@ final class DeliveryStateMachine
                 'dropoff_grid_distance' => $delivery->dropoff_grid_distance,
                 'dropoff_eta_at' => $delivery->dropoff_eta_at,
                 'payout_centimes' => $delivery->payout_centimes,
+                // The busy-time part of it, so the earnings breakdown still
+                // shows it apart from base and distance (G-124).
+                'busy_bonus_centimes' => (int) ($delivery->getAttribute('busy_bonus_centimes') ?? 0),
                 // The same amount in the same currency: a dollar payout must
                 // not become a franc one when the order changes hands.
                 'payout_currency' => $delivery->getAttribute('payout_currency') ?? 'CDF',

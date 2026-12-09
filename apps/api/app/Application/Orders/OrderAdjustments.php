@@ -92,7 +92,10 @@ final class OrderAdjustments
             }
 
             $subtotal = max(0, (int) $order->subtotal_centimes - $amount);
-            $fees = (int) $order->delivery_fee_centimes + (int) $order->getAttribute('small_order_fee_centimes');
+            // Every fee the order was charged, as at checkout: the busy-time
+            // fee (G-124) stays charged and taxed like the others.
+            $fees = (int) $order->delivery_fee_centimes + (int) $order->getAttribute('small_order_fee_centimes')
+                + (int) $order->getAttribute('busy_fee_centimes');
             $tax = $this->taxFor($order, $subtotal, $fees);
             $inclusive = (bool) $order->getAttribute('tax_inclusive');
             // Points can pay for food, not for more food than is left.

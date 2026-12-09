@@ -44,6 +44,9 @@ use Throwable;
  */
 final class PaymentService
 {
+    /** A refund the provider could not be asked for, still being tried again. */
+    public const REFUND_RETRYING = 'provider_error_retrying';
+
     public function __construct(
         private readonly PaymentGateway $gateway,
         private readonly EventBus $events,
@@ -498,7 +501,10 @@ final class PaymentService
             Log::warning('A refund could not be asked of the provider; it will be tried again.', [
                 'payment' => $claimed->public_id, 'provider' => $this->gateway->name(), 'error' => $e->getMessage(),
             ]);
-            $this->refundNotMade($claimed, 'provider_error');
+            // Still being tried again (RefundPayment's backoff): not yet one
+            // for operations to settle by hand, or the customer could be paid
+            // back twice. refundGaveUp() marks it once the tries run out.
+            $this->refundNotMade($claimed, self::REFUND_RETRYING);
 
             throw $e;
         }
@@ -533,6 +539,27 @@ final class PaymentService
     }
 
     /** Release a refund claim that never reached the provider. */
+    /**
+     * The automatic refund tried for the last time and the provider never
+     * answered: now it is operations' to settle by hand (review of PR #50).
+     */
+    public function refundGaveUp(int $paymentId): void
+    {
+        DB::transaction(function () use ($paymentId): void {
+            $payment = Payment::whereKey($paymentId)->lockForUpdate()->first();
+
+            if ($payment === null
+                || $payment->refunded_at !== null
+                || $payment->refund_requested_at !== null
+                || $payment->getAttribute('refund_failure_reason') !== self::REFUND_RETRYING) {
+                return;
+            }
+
+            $payment->forceFill(['refund_failure_reason' => 'provider_error'])->save();
+            $this->record($payment, $payment->status, $payment->status, 'system', ['refund' => 'gave_up', 'reason' => 'provider_error']);
+        });
+    }
+
     private function refundNotMade(Payment $payment, string $reason): void
     {
         DB::transaction(function () use ($payment, $reason): void {

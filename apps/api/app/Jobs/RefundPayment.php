@@ -11,6 +11,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Throwable;
 
 /**
  * Give a cancelled order's money back through the provider (tracker RM-21).
@@ -45,5 +46,11 @@ final class RefundPayment implements ShouldQueue
         if ($payment !== null) {
             $payments->refund($payment);
         }
+    }
+
+    /** Every try failed: the refund is now for operations to settle by hand. */
+    public function failed(?Throwable $exception): void
+    {
+        app(PaymentService::class)->refundGaveUp($this->paymentId);
     }
 }

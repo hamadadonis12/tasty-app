@@ -235,7 +235,6 @@
     "Choose an option from :group.": "Choisissez une option dans :group.",
     "Choose at least :count options from :group.": "Choisissez au moins :count options dans :group.",
     "Choose at most :count options from :group.": "Choisissez au plus :count options dans :group.",
-    "That photograph is too large. Use one under 40 megapixels.": "Cette photo est trop grande. Utilisez-en une de moins de 40 mégapixels.",
     "You have sent many documents today. Try again tomorrow.": "Vous avez envoyé beaucoup de documents aujourd’hui. Réessayez demain.",
     "This document was replaced and its file removed.": "Ce document a été remplacé et son fichier supprimé.",
     "This promotion has ended and can no longer be changed. Create a new one.": "Cette promotion est terminée et ne peut plus être modifiée. Créez-en une nouvelle.",
@@ -561,5 +560,9 @@
     "A webhook address must start with https://.": "L'adresse d'un webhook doit commencer par https://.",
     "A webhook address may not contain a user name or password.": "L'adresse d'un webhook ne peut pas contenir de nom d'utilisateur ni de mot de passe.",
     "A webhook address must be on the public internet.": "L'adresse d'un webhook doit être sur l'internet public.",
-    "The webhook address could not be found. Check the host name.": "L'adresse du webhook est introuvable. Vérifiez le nom d'hôte."
+    "The webhook address could not be found. Check the host name.": "L'adresse du webhook est introuvable. Vérifiez le nom d'hôte.",
+    "The order for later could not be sent to the restaurant in time": "La commande programmée n'a pas pu être envoyée au restaurant à temps",
+    "That photograph is too large. Use one under 16 megapixels.": "Cette photo est trop grande. Utilisez-en une de moins de 16 mégapixels.",
+    "That photograph is too large. Use one under 40 megapixels.": "Cette photo est trop grande. Utilisez-en une de moins de 40 mégapixels.",
+    "Type at least 3 characters of a name, an email or a phone number.": "Tapez au moins 3 caractères d'un nom, d'un e-mail ou d'un numéro de téléphone."
 }
