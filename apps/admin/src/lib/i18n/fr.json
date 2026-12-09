@@ -1116,6 +1116,7 @@
   "messages.status.sending": "En cours d’envoi",
   "messages.status.sent": "Envoyé",
   "messages.status.failed": "Arrêté : n’a pas pu être envoyé",
+  "messages.stalled": "Aucun progrès depuis un moment : l’envoi s’est sans doute arrêté.",
   "messages.resume": "Reprendre l’envoi",
   "messages.resumed": "L’envoi reprend après la dernière personne atteinte. Personne ne le reçoit deux fois.",
   "pricing.busy.title": "Frais de livraison aux heures de pointe",

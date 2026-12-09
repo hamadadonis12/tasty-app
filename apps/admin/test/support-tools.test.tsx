@@ -235,6 +235,7 @@ describe("messages to many people (G-127, #51)", () => {
         : page([{
             id: "b-1", audience: "customers", kind: "offers", city: null, title_en: "Free delivery", body_en: "Today only.", title_fr: "Livraison offerte",
             body_fr: "Aujourd’hui seulement.", status: "failed", expected_recipients: 120, recipients: 118, phones: 90, sent_by: "Grace", created_at: null, finished_at: null,
+            progress_at: null, stalled: false,
           }]),
     );
     view = await render(await MessagesPage({ searchParams: Promise.resolve({}) }));
@@ -244,6 +245,28 @@ describe("messages to many people (G-127, #51)", () => {
     // A message that stopped can be carried on.
     assert.ok(view.byText("Carry on sending", "button"));
     assert.ok(view.get('select[name="city_id"] option[value="c-1"]'));
+  });
+
+  it("offers to carry on a message going out only when the API says it stalled (NF-165)", async () => {
+    const row = (id: string, stalled: boolean) => ({
+      id, audience: "customers", kind: "offers", city: null, title_en: `Message ${id}`, body_en: "Today only.", title_fr: `Message ${id}`,
+      body_fr: "Aujourd’hui seulement.", status: "sending", expected_recipients: 50000, recipients: 20000, phones: 15000, sent_by: "Grace",
+      // Started hours ago: a large message still making progress is not stalled.
+      created_at: "2026-12-09T06:00:00+00:00", finished_at: null, progress_at: "2026-12-09T09:58:00+00:00", stalled,
+    });
+    apiAnswers((call) => (call.path.startsWith("/customer/cities") ? { body: { data: [] } } : page([row("b-live", false)])));
+    view = await render(await MessagesPage({ searchParams: Promise.resolve({}) }));
+    assert.doesNotMatch(view.text(), /Carry on sending/);
+    assert.doesNotMatch(view.text(), /No progress for a while/);
+    await view.unmount();
+
+    resetNext();
+    cookieJar.set("tastylife_admin_session", { value: "tok-1" });
+    cookieJar.set("tastylife_lang", { value: "en" });
+    apiAnswers((call) => (call.path.startsWith("/customer/cities") ? { body: { data: [] } } : page([row("b-stuck", true)])));
+    view = await render(await MessagesPage({ searchParams: Promise.resolve({}) }));
+    assert.ok(view.byText("Carry on sending", "button"));
+    assert.match(view.text(), /No progress for a while/);
   });
 });
 

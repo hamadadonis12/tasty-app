@@ -21,6 +21,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
@@ -353,5 +354,98 @@ final class BroadcastTest extends TestCase
         $this->actingAs($this->admin)->withHeader('Idempotency-Key', 'resume-2')
             ->postJson("/api/v1/admin/broadcasts/{$broadcast->public_id}/resume")
             ->assertStatus(409);
+    }
+
+    #[Test]
+    public function a_message_still_making_progress_cannot_be_resumed_until_it_stalls(): void
+    {
+        // PR #60 review, NF-165: "stalled" is no progress for a while, not
+        // "started long ago", and is decided by the API.
+        config(['broadcasts.stalled_after_minutes' => 10]);
+        $this->customer();
+        $broadcast = Broadcast::create($this->message() + [
+            'status' => 'sending', 'expected_recipients' => 1, 'started_at' => now()->subHours(2), 'progress_at' => now()->subMinutes(2),
+        ]);
+
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/broadcasts')
+            ->assertOk()->assertJsonPath('data.0.stalled', false);
+        $this->actingAs($this->admin)->withHeader('Idempotency-Key', 'resume-early')
+            ->postJson("/api/v1/admin/broadcasts/{$broadcast->public_id}/resume")
+            ->assertStatus(409)->assertJsonPath('error.code', 'INVALID_STAGE_TRANSITION');
+        $this->assertSame(0, $broadcast->fresh()->generation);
+        $this->assertSame([], $this->gateway->published);
+
+        $this->travel(9)->minutes();
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/broadcasts')
+            ->assertOk()->assertJsonPath('data.0.stalled', true);
+        $this->actingAs($this->admin)->withHeader('Idempotency-Key', 'resume-stalled')
+            ->postJson("/api/v1/admin/broadcasts/{$broadcast->public_id}/resume")
+            ->assertStatus(202);
+
+        $this->assertSame(1, $broadcast->fresh()->generation);
+        $this->assertSame('sent', $broadcast->fresh()->status);
+        $audit = AuditLog::where('action', 'broadcast.resumed')->sole();
+        $this->assertSame(1, $audit->after['generation']);
+        $this->assertSame('sending', $audit->before['status']);
+    }
+
+    #[Test]
+    public function a_resumed_message_is_not_resumed_twice_in_a_row(): void
+    {
+        $this->customer();
+        $broadcast = Broadcast::create($this->message() + ['status' => 'failed', 'expected_recipients' => 1]);
+        // Its batches are queued, not run, so it is still going out.
+        Queue::fake();
+
+        $resume = fn (string $key) => $this->actingAs($this->admin)->withHeader('Idempotency-Key', $key)
+            ->postJson("/api/v1/admin/broadcasts/{$broadcast->public_id}/resume");
+        $resume('resume-a')->assertStatus(202);
+        $resume('resume-b')->assertStatus(409);
+
+        Queue::assertPushed(SendBroadcastBatch::class, 1);
+        Queue::assertPushed(SendBroadcastBatch::class, fn (SendBroadcastBatch $job) => $job->generation === 1);
+    }
+
+    #[Test]
+    public function an_old_chain_stops_and_its_failure_does_not_fail_the_resumed_message(): void
+    {
+        $this->customer();
+        // Resumed once: the live chain is generation 1.
+        $broadcast = Broadcast::create($this->message() + ['status' => 'sending', 'expected_recipients' => 1, 'generation' => 1, 'progress_at' => now()]);
+
+        $old = (new SendBroadcastBatch($broadcast->id, 0))->withFakeQueueInteractions();
+        $old->handle(app(Broadcasts::class), $this->gateway);
+        $this->assertSame([], $this->gateway->published, 'The old chain sends nothing more.');
+        $old->assertNotReleased();
+
+        $old->failed(new RuntimeException('Kafka is down.'));
+        $this->assertSame('sending', $broadcast->fresh()->status);
+
+        (new SendBroadcastBatch($broadcast->id, 1))->failed(new RuntimeException('Kafka is down.'));
+        $this->assertSame('failed', $broadcast->fresh()->status);
+    }
+
+    #[Test]
+    public function a_batch_cut_short_after_its_pushes_does_not_push_them_again(): void
+    {
+        // PR #60 review, NF-165: the cursor is saved after the pushes, so a
+        // crash in between sends the batch again; its people are not pushed
+        // to a second time.
+        $first = $this->customer();
+        $second = $this->customer();
+        $broadcast = Broadcast::create($this->message() + ['status' => 'queued', 'expected_recipients' => 2]);
+        $broadcasts = app(Broadcasts::class);
+
+        $broadcasts->sendBatch($broadcast, $this->gateway);
+        $this->assertCount(2, $this->gateway->published);
+        $this->assertSame(2, DB::table('user_notifications')->where('broadcast_id', $broadcast->id)->whereNotNull('pushed_at')->count());
+
+        // The worker died before the cursor was saved.
+        $broadcast->forceFill(['status' => 'sending', 'cursor_user_id' => 0, 'recipients' => 0, 'phones' => 0, 'finished_at' => null])->save();
+        $broadcasts->sendBatch($broadcast->fresh(), $this->gateway);
+
+        $this->assertSame(["user:{$first->user_id}", "user:{$second->user_id}"], array_column($this->gateway->published, 'key'));
+        $this->assertSame(2, DB::table('user_notifications')->where('broadcast_id', $broadcast->id)->count());
+        $this->assertSame('sent', $broadcast->fresh()->status);
     }
 }

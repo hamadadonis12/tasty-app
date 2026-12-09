@@ -566,8 +566,9 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Carry on with a message that stopped (failed, or still "sending" after
-         *     a crash), from the last person it reached (review M1)
+         * Carry on with a message that stopped (failed, or stalled: still
+         *     "sending" but no progress for a while), from the last person it
+         *     reached (review M1). A message still making progress is refused (409)
          */
         post: operations["admin.broadcasts.resume"];
         delete?: never;

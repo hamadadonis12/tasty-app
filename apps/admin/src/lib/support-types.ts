@@ -112,6 +112,10 @@ export type BroadcastRow = {
   sent_by: string | null;
   created_at: string | null;
   finished_at: string | null;
+  /** When a batch last moved it on. */
+  progress_at: string | null;
+  /** Still going out but no progress for a while: it may be resumed. */
+  stalled: boolean;
 };
 
 export type BroadcastPreview = { people: number; with_app: number; kind: "offers" | "service" };

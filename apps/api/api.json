@@ -5795,7 +5795,7 @@
         "/admin/broadcasts/{broadcast}/resume": {
             "post": {
                 "operationId": "admin.broadcasts.resume",
-                "summary": "Carry on with a message that stopped (failed, or still \"sending\" after\na crash), from the last person it reached (review M1)",
+                "summary": "Carry on with a message that stopped (failed, or stalled: still\n\"sending\" but no progress for a while), from the last person it\nreached (review M1). A message still making progress is refused (409)",
                 "tags": [
                     "Broadcast"
                 ],

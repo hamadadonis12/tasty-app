@@ -11,11 +11,6 @@ export const dynamic = "force-dynamic";
 
 const STATUS_TONE = { queued: "info", sending: "info", sent: "good", failed: "bad" } as const;
 
-/** Still "going out" long after it started: its worker probably stopped. */
-function stalled(b: BroadcastRow): boolean {
-  return (b.status === "sending" || b.status === "queued") && b.created_at !== null && Date.now() - Date.parse(b.created_at) > 30 * 60 * 1000;
-}
-
 /**
  * Messages to many customers or drivers (tracker G-127, #51): write one,
  * count who it reaches, send it, and see what was sent before and how far
@@ -85,7 +80,9 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
                 </td>
                 <td className="py-2 pr-3">
                   <Pill tone={STATUS_TONE[b.status]}>{t(`messages.status.${b.status}`)}</Pill>
-                  {(b.status === "failed" || stalled(b)) && <ResumeBroadcast broadcastId={b.id} />}
+                  {/* The API says whether it stalled: no progress for a while, not "started long ago" (NF-165). */}
+                  {b.stalled && <span className="mt-1 block text-xs text-black/65">{t("messages.stalled")}</span>}
+                  {(b.status === "failed" || b.stalled) && <ResumeBroadcast broadcastId={b.id} />}
                 </td>
               </tr>
             ))}

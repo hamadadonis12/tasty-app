@@ -1116,6 +1116,7 @@
   "messages.status.sending": "Going out",
   "messages.status.sent": "Sent",
   "messages.status.failed": "Stopped: could not be sent",
+  "messages.stalled": "No progress for a while: its sending probably stopped.",
   "messages.resume": "Carry on sending",
   "messages.resumed": "Sending again from the last person reached. Nobody gets it twice.",
   "pricing.busy.title": "Busy-time delivery fee",

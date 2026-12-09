@@ -31,7 +31,28 @@ final class Broadcast extends Model
             'phones' => 'integer',
             'batches_done' => 'integer',
             'cursor_user_id' => 'integer',
+            'generation' => 'integer',
+            'progress_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Still going out, yet no batch has moved it on for a while
+     * (config broadcasts.stalled_after_minutes): its chain of batches has
+     * probably stopped, and it may be resumed (PR #60 review, NF-165). A
+     * large message that is still making progress is not stalled, however
+     * long ago it started.
+     */
+    public function isStalled(): bool
+    {
+        if (! in_array($this->getAttribute('status'), ['queued', 'sending'], true)) {
+            return false;
+        }
+
+        $last = $this->getAttribute('progress_at') ?? $this->getAttribute('started_at') ?? $this->getAttribute('created_at');
+
+        return $last === null
+            || $last->lt(now()->subMinutes(max(1, (int) config('broadcasts.stalled_after_minutes', 10))));
     }
 
     public function city(): BelongsTo

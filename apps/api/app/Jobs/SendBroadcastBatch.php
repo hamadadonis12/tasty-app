@@ -31,6 +31,11 @@ use Throwable;
  * most $timeout seconds (shorter than the queue's retry_after), after which
  * the retried job carries on where the batch stopped. A message that still
  * fails is marked failed in the history and can be resumed from there.
+ *
+ * Each chain of batches carries the message's generation (PR #60 review,
+ * NF-165). Resuming starts the next one; a batch of an older chain - still
+ * queued, or waiting out a backoff - stops when it sees a newer generation,
+ * and its failure no longer marks the resumed message failed.
  */
 final class SendBroadcastBatch implements ShouldQueue
 {
@@ -45,7 +50,16 @@ final class SendBroadcastBatch implements ShouldQueue
     /** @var array<int, int> */
     public array $backoff = [10, 30, 60, 120];
 
-    public function __construct(public readonly int $broadcastId) {}
+    /**
+     * The chain this batch belongs to. A plain property with a default, so a
+     * batch queued before generations existed reads as the first chain.
+     */
+    public int $generation = 0;
+
+    public function __construct(public readonly int $broadcastId, int $generation = 0)
+    {
+        $this->generation = $generation;
+    }
 
     /** Retried until then, however often it waits for a lock. */
     public function retryUntil(): DateTimeInterface
@@ -78,13 +92,21 @@ final class SendBroadcastBatch implements ShouldQueue
         try {
             // Read again under the lock: another run may have moved the
             // cursor since, and a batch must never be sent twice.
-            $more = $broadcasts->sendBatch($broadcast->refresh(), $gateway);
+            $broadcast->refresh();
+
+            // Someone resumed the message since this chain began: the new
+            // chain carries on, this one stops here.
+            if ((int) $broadcast->getAttribute('generation') !== $this->generation) {
+                return;
+            }
+
+            $more = $broadcasts->sendBatch($broadcast, $gateway);
         } finally {
             $lock->release();
         }
 
         if ($more) {
-            self::dispatch($this->broadcastId)->delay(now()->addSeconds(max(0, (int) config('broadcasts.pause_seconds', 2))));
+            self::dispatch($this->broadcastId, $this->generation)->delay(now()->addSeconds(max(0, (int) config('broadcasts.pause_seconds', 2))));
         }
     }
 
@@ -93,7 +115,7 @@ final class SendBroadcastBatch implements ShouldQueue
         $broadcast = Broadcast::query()->find($this->broadcastId);
 
         if ($broadcast !== null) {
-            app(Broadcasts::class)->failed($broadcast);
+            app(Broadcasts::class)->failed($broadcast, $this->generation);
         }
     }
 }
