@@ -7,18 +7,25 @@ import { setPassword } from "@/lib/password";
 import { ErrorPanel } from "./ui";
 import { useT } from "@/components/i18n-provider";
 
+/**
+ * Takes the link's one-time token (and address) out of the address bar and
+ * the browser history as soon as the page has read them, which on a shared
+ * kitchen machine anyone can open (audit NF-133) - whether or not the link
+ * was complete. The token is then held only by the form's hidden field.
+ */
+export function ForgetLinkAddress() {
+  useEffect(() => {
+    if (window.location.search !== "") {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, []);
+
+  return null;
+}
+
 export function SetPasswordForm({ token, email }: { token: string; email: string }) {
   const t = useT();
   const [state, action, pending] = useActionState(setPassword, { error: null, done: null });
-
-  /*
-   * The link's token is now held by this form; take it out of the address
-   * bar and the browser history, which on a shared kitchen machine anyone
-   * can open (audit NF-133).
-   */
-  useEffect(() => {
-    window.history.replaceState(null, "", window.location.pathname);
-  }, []);
 
   if (state.done) {
     return (

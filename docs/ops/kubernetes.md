@@ -93,4 +93,7 @@ ingress controller and Prometheus, or turn them off with
 What the single server does in Caddy and the ingress does not do by itself:
 block `/api/v1/admin/*` and `/api/v1/system/metrics` from the internet, the
 per-address rate limits and the security headers. Put them in the ingress
-controller's configuration or a WAF in front before going live.
+controller's configuration or a WAF in front before going live. Meanwhile the
+API refuses the admin API and the metrics (404) to any request that does not
+name it by an internal name - the service name, a `*.svc.cluster.local` name
+or a pod address (`PUBLIC_API_HOST`, set from `hosts.api`, turns that on).

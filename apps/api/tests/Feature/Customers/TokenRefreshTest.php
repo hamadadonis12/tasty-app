@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Tests\Feature\Customers;
 
 use App\Application\Customers\CustomerAuthService;
+use App\Models\AuditLog;
 use App\Models\Customer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -154,10 +156,80 @@ final class TokenRefreshTest extends TestCase
         $this->me($first)->assertOk(); // used before the second reply arrives
         $second = (string) $this->refresh($this->token)->assertOk()->json('data.token');
 
-        // Whichever reply the app keeps works.
+        // Whichever reply the app keeps works: it is the same one.
+        $this->assertSame($first, $second);
+        $this->me($first)->assertOk();
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'customer.token_reuse_detected']);
+    }
+
+    #[Test]
+    public function repeats_within_the_window_mint_nothing_and_are_recorded(): void
+    {
+        // PR #60 review, finding 4: every repeat inside the window issued
+        // another 30-day token, as many as the old token's holder asked for.
+        $first = (string) $this->refresh($this->token)->assertOk()->json('data.token');
+
+        foreach (range(1, 5) as $_) {
+            $this->assertSame($first, (string) $this->refresh($this->token)->assertOk()->json('data.token'));
+        }
+
+        // The old token, in its grace minutes, and its one successor.
+        $this->assertSame(2, $this->customer->user->tokens()->count());
+        $this->assertSame(5, AuditLog::where('action', 'customer.token_refresh_repeated')->count());
+    }
+
+    #[Test]
+    public function replays_never_push_out_the_customers_other_phones(): void
+    {
+        // Nine other phones: ten sign-ins, the most a customer holds.
+        $auth = app(CustomerAuthService::class);
+        foreach (range(2, 10) as $n) {
+            $this->travel(2)->minutes();
+            $code = $auth->requestLoginCode('+243850000002')['code'];
+            $auth->verifyLoginCode('+243850000002', $code, "customer-app:install-{$n}");
+        }
+        $others = $this->customer->user->tokens()->where('name', '!=', 'customer-app:install-1')->pluck('id')->all();
+        $this->assertCount(9, $others);
+
+        $this->refresh($this->token)->assertOk();
+        foreach (range(1, 5) as $_) {
+            $this->refresh($this->token)->assertOk();
+        }
+        // A real swap later on does not either.
+        $this->travel(CustomerAuthService::RETRY_WINDOW_SECONDS + 1)->seconds();
+        $this->refresh($this->token)->assertOk();
+
+        $this->assertSame(9, $this->customer->user->tokens()->whereKey($others)->count());
+    }
+
+    #[Test]
+    public function a_successor_signed_out_meanwhile_is_not_brought_back(): void
+    {
+        $new = (string) $this->refresh($this->token)->assertOk()->json('data.token');
+        $this->app['auth']->forgetGuards();
+        $this->withToken($new)->postJson('/api/v1/customer/logout')->assertNoContent();
+
+        $this->refresh($this->token)->assertUnauthorized();
+    }
+
+    #[Test]
+    public function without_its_kept_copy_a_repeat_gets_one_more_successor_at_most(): void
+    {
+        // The copy lives in the cache, which a restart can empty.
+        $first = (string) $this->refresh($this->token)->assertOk()->json('data.token');
+        Cache::flush();
+
+        $second = (string) $this->refresh($this->token)->assertOk()->json('data.token');
+        $this->assertNotSame($first, $second);
+        Cache::flush();
+
+        $this->refresh($this->token)->assertUnauthorized();
+
+        // Refused, not ended: both replies still work.
         $this->me($first)->assertOk();
         $this->me($second)->assertOk();
         $this->assertDatabaseMissing('audit_logs', ['action' => 'customer.token_reuse_detected']);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'customer.token_refresh_repeated', 'reason' => 'refresh_token_refused']);
     }
 
     #[Test]

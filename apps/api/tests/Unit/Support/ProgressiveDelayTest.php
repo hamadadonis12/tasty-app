@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit\Support;
 
 use App\Support\Security\ProgressiveDelay;
+use Illuminate\Cache\ArrayStore;
+use Illuminate\Support\Facades\Cache;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -52,5 +54,39 @@ final class ProgressiveDelayTest extends TestCase
 
         $this->assertSame(60, max($waits));
         $this->assertLessThanOrEqual(60, min($waits));
+    }
+
+    #[Test]
+    public function a_count_restarted_between_add_and_increment_still_ends_with_its_window(): void
+    {
+        // PR #60 review: add() saw a count that expired before increment(),
+        // which restarted it with no expiry - the wait never reset again.
+        Cache::extend('expires-mid-call', fn () => Cache::repository(new class extends ArrayStore
+        {
+            private bool $raced = false;
+
+            public function get($key)
+            {
+                if (! $this->raced && str_ends_with((string) $key, ':count')) {
+                    // add() looks first: the count is still there for it,
+                    // and gone by the time increment() runs.
+                    $this->raced = true;
+
+                    return 1;
+                }
+
+                return parent::get($key);
+            }
+        }));
+        config(['cache.stores.expires-mid-call' => ['driver' => 'expires-mid-call']]);
+        Cache::setDefaultDriver('expires-mid-call');
+
+        foreach (range(1, 4) as $_) {
+            $this->delay()->attempt();
+        }
+
+        // A new window: the free allowance again, both at the same moment.
+        $this->travel(3601)->seconds();
+        $this->assertSame([0, 0], [$this->delay()->attempt(), $this->delay()->attempt()]);
     }
 }

@@ -93,6 +93,7 @@ header_has "staging is marked" '^x-tastylife-environment: STAGING' "${apih[@]}" 
 header_has "staging is not indexed" '^x-robots-tag: noindex' "${apih[@]}" "$base/api/v1/health"
 header_has "portal content policy" "^content-security-policy: default-src 'self'; script-src 'self'" -H 'Host: restaurant.test' "http://127.0.0.1:$port/login"
 header_has "portal not framed" '^x-frame-options: DENY' -H 'Host: restaurant.test' "http://127.0.0.1:$port/login"
+header_has "no path or query in a Referer" '^referrer-policy: strict-origin\s*$' -H 'Host: restaurant.test' "http://127.0.0.1:$port/set-password"
 
 echo "==> passes through"
 check "an API read reaches the API" 200 "${apih[@]}" "$base/api/v1/health"
@@ -101,6 +102,20 @@ check "a portal page reaches the portal" 200 -H 'Host: restaurant.test' "http://
 echo "==> hidden and refused"
 check "admin API hidden" 404 "${apih[@]}" "$base/api/v1/admin/orders"
 check "metrics hidden" 404 "${apih[@]}" "$base/api/v1/system/metrics"
+# However the path or the request line is written (tracker NF-163).
+check "admin API hidden, doubled slash" 404 "${apih[@]}" --path-as-is "$base//api/v1/admin/orders"
+check "admin API hidden, capitals" 404 "${apih[@]}" "$base/API/V1/Admin/orders"
+check "admin API hidden, escaped" 404 "${apih[@]}" "$base/api/v1/%61dmin/orders"
+# An absolute-form request line names the API while the Host header names a
+# portal: Caddy routes by the request line, so it must be refused, not sent on.
+got="$(curl -s -o /dev/null -w '%{http_code}' -A 'tastylife-test/1.0' -H 'Host: restaurant.test' \
+    --request-target 'http://api.test/api/v1/admin/orders' "$base/")"
+if [ "$got" = 404 ] || [ "$got" = 400 ]; then
+    echo "  ok   admin API hidden, absolute request line ($got)"
+else
+    echo "  FAIL admin API hidden, absolute request line: got $got"
+    failures=$((failures + 1))
+fi
 check "scanner path" 404 "${apih[@]}" "$base/.env"
 check "wp-login" 404 "${apih[@]}" "$base/wp-login.php"
 check "attack tool user agent" 403 -A 'sqlmap/1.7' "${apih[@]}" "$base/api/v1/health"
@@ -134,9 +149,13 @@ echo "==> logs"
 # review L1); the rest of the address is kept.
 curl -s -o /dev/null -A 'tastylife-test/1.0' -H 'Host: restaurant.test' \
     "$base/set-password?token=SECRET-TOKEN-1234&email=owner%40example.test&step=2" || true
+# A script the page loads, with the page's address as its Referer (NF-162).
+curl -s -o /dev/null -A 'tastylife-test/1.0' -H 'Host: restaurant.test' \
+    -H 'Referer: http://restaurant.test/set-password?token=SECRET-REFERER-5678&email=owner%40example.test' \
+    "$base/_next/static/chunks/app.js" || true
 sleep 1
 access_log="$(docker logs "$name" 2>&1)"
-if grep -q 'SECRET-TOKEN-1234\|owner%40example.test\|owner@example.test' <<<"$access_log"; then
+if grep -q 'SECRET-TOKEN-1234\|SECRET-REFERER-5678\|owner%40example.test\|owner@example.test' <<<"$access_log"; then
     echo "  FAIL the access log holds a one-time token or e-mail"
     failures=$((failures + 1))
 elif grep -q 'set-password' <<<"$access_log"; then

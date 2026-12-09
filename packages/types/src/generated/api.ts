@@ -5585,6 +5585,17 @@ export interface operations {
             content: {
                 "application/json": {
                     phone: string;
+                    device?: {
+                        install_id?: string;
+                        /** @enum {string} */
+                        platform?: "ios" | "android" | "huawei" | "web";
+                        push_token?: string | null;
+                        /** @enum {string|null} */
+                        push_service?: "fcm" | "hms" | null;
+                        model?: string | null;
+                        os_version?: string | null;
+                        app_version?: string | null;
+                    };
                 };
             };
         };

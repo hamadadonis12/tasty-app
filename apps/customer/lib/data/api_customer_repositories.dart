@@ -76,10 +76,24 @@ class ApiAuthRepository with _Envelope implements AuthRepository {
     }
   }
 
+  /// Which phone asks for a sign-in code: its install id and system only,
+  /// no push token. A phone that signed in with the number before still gets
+  /// a code when strangers have used up the number's allowance (API: PR #60
+  /// review). Left out if it cannot be read.
+  Future<Map<String, dynamic>?> _askingPhone() async {
+    try {
+      final me = await _devices?.identity();
+      return me == null ? null : {'install_id': me.installId, 'platform': me.platform};
+    } catch (_) {
+      return null;
+    }
+  }
+
   @override
   Future<Result<OtpChallenge>> requestLoginCode(String phone) async {
+    final device = await _askingPhone();
     return map(
-      await _client.post('/customer/auth/login/request', body: {'phone': phone}),
+      await _client.post('/customer/auth/login/request', body: {'phone': phone, 'device': ?device}),
       OtpChallenge.fromJson,
     );
   }

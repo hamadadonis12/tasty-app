@@ -17,7 +17,15 @@ export const SECURITY_HEADERS: HeaderRule[] = [
       { key: "X-Frame-Options", value: "DENY" },
       { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; form-action 'self'" },
       { key: "X-Content-Type-Options", value: "nosniff" },
-      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      /*
+       * Never the path or query (tracker NF-162): links in invitation and
+       * reset e-mails carry a one-time token in the address, and the
+       * set-password page's own scripts and styles sent it on as the Referer,
+       * into the access log. Not "no-referrer": that also blanks the Origin
+       * of the portal's own form posts, which Next.js then refuses as a
+       * cross-site Server Action.
+       */
+      { key: "Referrer-Policy", value: "strict-origin" },
       { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
       { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
     ],

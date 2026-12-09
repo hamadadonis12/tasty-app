@@ -34,8 +34,10 @@ x-api-env: &api-env
   # Old keys still readable during an APP_KEY rotation (docs/ops/secrets.md).
   APP_PREVIOUS_KEYS: ${APP_PREVIOUS_KEYS:-}
   APP_URL: https://${API_HOST}
-  # Admin API and metrics 404 on this host; off unless set (Caddy blocks them already).
-  PUBLIC_API_HOST: ${PUBLIC_API_HOST:-}
+  # Admin API and metrics 404 unless asked for by an internal name ("web"), a
+  # second guard behind Caddy's (tracker NF-163). On by default, from
+  # API_HOST; PUBLIC_API_HOST= (empty) in deploy/.env turns it off.
+  PUBLIC_API_HOST: ${PUBLIC_API_HOST-${API_HOST}}
   LOG_CHANNEL: json
   LOG_LEVEL: info
   DB_CONNECTION: pgsql
