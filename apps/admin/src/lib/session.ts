@@ -22,6 +22,34 @@ export type SignInState = { error: string | null; needsCode?: boolean };
 /** Holds the two-factor challenge between the password and the code. */
 const CHALLENGE_COOKIE = "tastylife_admin_2fa";
 
+/*
+ * This browser, as the API recognises a device (tracker NF-150): a random id
+ * kept for a year in an httpOnly cookie that only the sign-in page receives,
+ * and sent with every sign-in. Once someone has signed in here, strangers'
+ * failed tries at their account - even from the same carrier network - no
+ * longer keep this browser waiting or locked out. It identifies the browser,
+ * not the person, so signing out keeps it.
+ */
+const BROWSER_COOKIE = "tastylife_admin_browser";
+
+async function thisBrowser(): Promise<{ install_id: string; platform: "web" }> {
+  const store = await cookies();
+  let id = store.get(BROWSER_COOKIE)?.value ?? "";
+
+  if (!/^[A-Za-z0-9_-]{8,64}$/.test(id)) {
+    id = randomUUID();
+    store.set(BROWSER_COOKIE, id, {
+      httpOnly: true,
+      sameSite: "strict",
+      path: "/login",
+      secure: process.env.NODE_ENV === "production",
+      maxAge: 60 * 60 * 24 * 365,
+    });
+  }
+
+  return { install_id: id, platform: "web" };
+}
+
 export async function signIn(_state: SignInState, formData: FormData): Promise<SignInState> {
   const identifier = String(formData.get("identifier") ?? "").trim();
   const password = String(formData.get("password") ?? "");
@@ -39,7 +67,7 @@ export async function signIn(_state: SignInState, formData: FormData): Promise<S
         method: "POST",
         // One name per sign-in, so signing in on a second browser does not
         // end the first session (audit AP-04).
-        body: { identifier, password, device_name: `admin-console:${randomUUID()}` },
+        body: { identifier, password, device_name: `admin-console:${randomUUID()}`, device: await thisBrowser() },
         token: "",
       },
     );
@@ -96,7 +124,7 @@ export async function answerTwoFactor(_state: SignInState, formData: FormData): 
   try {
     const result = await api<{ token: string }>("/auth/login/two-factor", {
       method: "POST",
-      body: { challenge, code },
+      body: { challenge, code, device: await thisBrowser() },
       token: "",
     });
     token = result.token;

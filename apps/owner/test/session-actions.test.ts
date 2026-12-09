@@ -18,6 +18,7 @@ before(async () => {
 
 const SESSION = "tastylife_owner_session";
 const CHALLENGE = "tastylife_owner_2fa";
+const BROWSER = "tastylife_owner_browser";
 
 function form(fields: Record<string, string>): FormData {
   const data = new FormData();
@@ -44,13 +45,39 @@ describe("signing in with a password", () => {
     const call = apiCalls[0];
     assert.equal(call.method, "POST");
     assert.equal(call.path, "/auth/login");
-    assert.deepEqual(Object.keys(call.body as object).sort(), ["device_name", "identifier", "password"]);
+    assert.deepEqual(Object.keys(call.body as object).sort(), ["device", "device_name", "identifier", "password"]);
     // One name per browser, so a second browser does not end the first (OP-03).
     assert.match((call.body as { device_name: string }).device_name, /^owner-portal:[0-9a-f-]{36}$/);
     assert.equal(call.headers.authorization, undefined);
 
     assert.equal(cookieJar.get(SESSION)?.value, "tok-1");
     assert.equal(cookieJar.get(SESSION)?.options?.httpOnly, true);
+  });
+
+  it("sends this browser's own id, the same one each time (NF-150)", async () => {
+    apiAnswers(() => apiError(401, "UNAUTHENTICATED", "Those details do not match our records."));
+
+    await signIn({ error: null }, form({ identifier: "didier@example.cd", password: "nope" }));
+    await signIn({ error: null }, form({ identifier: "didier@example.cd", password: "pw" }));
+
+    const [first, second] = apiCalls.map((call) => (call.body as { device: { install_id: string; platform: string } }).device);
+    assert.match(first.install_id, /^[0-9a-f-]{36}$/);
+    assert.deepEqual(second, first);
+    assert.equal(first.platform, "web");
+    // Only the sign-in page receives it, never a script; it outlives a session.
+    assert.equal(cookieJar.get(BROWSER)?.value, first.install_id);
+    assert.equal(cookieJar.get(BROWSER)?.options?.httpOnly, true);
+    assert.equal(cookieJar.get(BROWSER)?.options?.path, "/login");
+    assert.equal(cookieJar.get(BROWSER)?.options?.maxAge, 60 * 60 * 24 * 365);
+  });
+
+  it("replaces a browser id that is not one the API would accept", async () => {
+    cookieJar.set(BROWSER, { value: "x" });
+    apiAnswers(() => apiError(401, "UNAUTHENTICATED", "Those details do not match our records."));
+
+    await signIn({ error: null }, form({ identifier: "didier@example.cd", password: "nope" }));
+
+    assert.match((apiCalls[0].body as { device: { install_id: string } }).device.install_id, /^[0-9a-f-]{36}$/);
   });
 
   it("shows the API's own sentence for a wrong password", async () => {
@@ -85,7 +112,7 @@ describe("two-step sign-in (OP-10)", () => {
     const to = await redirectOf(() => answerTwoFactor({ error: null, needsCode: true }, form({ code: " 123456 " })));
 
     assert.equal(to, "/");
-    assert.deepEqual(apiCalls[0].body, { challenge: "ch-1", code: "123456" });
+    assert.deepEqual(apiCalls[0].body, { challenge: "ch-1", code: "123456", device: { install_id: cookieJar.get(BROWSER)?.value, platform: "web" } });
     assert.equal(apiCalls[0].path, "/auth/login/two-factor");
     assert.equal(cookieJar.get(SESSION)?.value, "tok-2");
     assert.equal(cookieJar.has(CHALLENGE), false);

@@ -57,6 +57,11 @@ and server actions. It expires after four hours rather than the owner portal's
 twelve: this token can suspend a restaurant and cancel a delivery already on
 the road, and an unattended machine should stop being signed in sooner.
 
+Each sign-in also sends this browser's own random id, kept for a year in an
+httpOnly cookie that only `/login` receives (`tastylife_admin_browser`). Once someone
+has signed in from this browser, the API holds it to none of the per-account
+limits that strangers' failed tries can use up (tracker NF-150).
+
 Every destructive action takes a mandatory reason and is recorded against the
 administrator's name. The buttons offered are only the transitions the backend
 will accept — `src/lib/rules.ts` holds those rules, and its tests are what keeps

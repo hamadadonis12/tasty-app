@@ -19,6 +19,7 @@ before(async () => {
 
 const SESSION = "tastylife_admin_session";
 const CHALLENGE = "tastylife_admin_2fa";
+const BROWSER = "tastylife_admin_browser";
 
 function form(fields: Record<string, string>): FormData {
   const data = new FormData();
@@ -42,6 +43,12 @@ describe("signing in (AP-04, two-step)", () => {
 
     assert.equal(to, "/");
     assert.match((last().body as { device_name: string }).device_name, /^admin-console:[0-9a-f-]{36}$/);
+    // This browser's own id, kept for the sign-in page only (NF-150).
+    const device = (last().body as { device: { install_id: string; platform: string } }).device;
+    assert.deepEqual(device, { install_id: cookieJar.get(BROWSER)?.value, platform: "web" });
+    assert.match(device.install_id, /^[0-9a-f-]{36}$/);
+    assert.equal(cookieJar.get(BROWSER)?.options?.httpOnly, true);
+    assert.equal(cookieJar.get(BROWSER)?.options?.path, "/login");
     assert.equal(cookieJar.get(SESSION)?.value, "tok-1");
     assert.equal(cookieJar.get(SESSION)?.options?.httpOnly, true);
     // Four hours: this console can suspend restaurants.
@@ -69,7 +76,7 @@ describe("signing in (AP-04, two-step)", () => {
 
     apiAnswers(() => ({ body: { data: { token: "tok-2" } } }));
     assert.equal(await redirectOf(() => session.answerTwoFactor({ error: null, needsCode: true }, form({ code: "123456" }))), "/");
-    assert.deepEqual(last().body, { challenge: "ch-1", code: "123456" });
+    assert.deepEqual(last().body, { challenge: "ch-1", code: "123456", device: { install_id: cookieJar.get(BROWSER)?.value, platform: "web" } });
     assert.equal(cookieJar.get(SESSION)?.value, "tok-2");
     assert.equal(cookieJar.has(CHALLENGE), false);
   });
