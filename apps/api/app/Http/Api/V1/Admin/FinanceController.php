@@ -293,6 +293,29 @@ final class FinanceController extends Controller
         return ApiResponse::paginated($rows);
     }
 
+    /**
+     * The customer was paid back outside TastyLife (from the provider's
+     * dashboard): recorded so no automatic refund pays them again (NF-151).
+     */
+    public function refundedByHand(Request $request, string $payment, PaymentService $payments): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminFinanceManage);
+        $validated = $request->validate([
+            'reference' => ['required', 'string', 'max:120'],
+            'note' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $model = Payment::where('public_id', $payment)->first() ?? throw DomainException::of(ErrorCode::NotFound);
+        $settled = $payments->refundedByHand($model, $request->user(), $validated['reference'], $validated['note'] ?? null);
+
+        return ApiResponse::data([
+            'id' => (string) $settled->getAttribute('public_id'),
+            'status' => $settled->status->value,
+            'refund_reference' => $settled->getAttribute('refund_reference'),
+            'refunded_at' => $settled->refunded_at?->toIso8601String(),
+        ]);
+    }
+
     // --- Drivers' cash (review F4) --------------------------------------------
 
     /** What a driver holds in cash for TastyLife, and its history. */

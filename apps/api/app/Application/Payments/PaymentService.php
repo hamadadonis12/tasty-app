@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Payments;
 
+use App\Application\Audit\AuditLogger;
 use App\Application\Events\DomainEvents;
 use App\Application\Orders\OrderPayments;
 use App\Application\Orders\OrderTips;
@@ -20,6 +21,7 @@ use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\PaymentEvent;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -579,6 +581,49 @@ final class PaymentService
 
             $payment->forceFill(['refund_failure_reason' => 'provider_error'])->save();
             $this->record($payment, $payment->status, $payment->status, 'system', ['refund' => 'gave_up', 'reason' => 'provider_error']);
+        });
+    }
+
+    /**
+     * Operations paid the customer back outside TastyLife - from the
+     * provider's dashboard after it refused or never answered (tracker
+     * NF-151). Recorded under the payment's lock as requested and made, so
+     * the automatic refund, should it run again, does nothing: the customer
+     * is never paid back twice. Refused while a refund is with the provider
+     * or already made, and for a payment nothing is owed on.
+     */
+    public function refundedByHand(Payment $payment, User $admin, string $reference, ?string $note): Payment
+    {
+        return DB::transaction(function () use ($payment, $admin, $reference, $note): Payment {
+            $locked = Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
+
+            if (! $locked->isRefundable()
+                || $locked->refund_required_at === null
+                || $locked->refund_requested_at !== null
+                || $locked->refunded_at !== null) {
+                throw DomainException::of(ErrorCode::RefundNotSettleable);
+            }
+
+            $from = $locked->status->value;
+            $locked->forceFill(['refund_requested_at' => now()])->save();
+            $moved = $this->move($locked, PaymentStatus::Refunded, 'admin', [
+                'reason' => 'refunded_by_hand',
+                'reference' => $reference,
+                'by' => $admin->public_id ?? $admin->id,
+            ], [
+                'refund_reference' => 'manual:'.$reference,
+                'refund_failure_reason' => null,
+                'refunded_at' => now(),
+            ]);
+
+            app(AuditLogger::class)->record('payment.refunded_by_hand', $moved, $admin, $note, ['status' => $from], [
+                'status' => PaymentStatus::Refunded->value,
+                'reference' => $reference,
+                'amount_minor' => (int) $moved->amount_centimes,
+                'currency' => (string) $moved->currency,
+            ]);
+
+            return $moved;
         });
     }
 

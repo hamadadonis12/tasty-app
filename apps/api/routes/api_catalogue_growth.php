@@ -115,6 +115,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::post('adjustments', [AdminFinanceController::class, 'storeAdjustment'])->middleware('idempotency')->name('adjustments.store');
         // Payments owed back: late successes, refunds due or refused (review F11).
         Route::get('payments', [AdminFinanceController::class, 'payments'])->name('payments.index');
+        // Paid back outside TastyLife, so no automatic refund pays it again (NF-151).
+        Route::post('payments/{payment}/refunded-by-hand', [AdminFinanceController::class, 'refundedByHand'])
+            ->whereUuid('payment')->middleware('idempotency')->name('payments.refunded-by-hand');
         // The cash a driver holds for TastyLife, and hand-ins (review F4).
         Route::get('drivers/{driver}/cash', [AdminFinanceController::class, 'driverCash'])->whereUuid('driver')->name('drivers.cash');
         Route::post('drivers/{driver}/cash/hand-ins', [AdminFinanceController::class, 'storeCashHandIn'])

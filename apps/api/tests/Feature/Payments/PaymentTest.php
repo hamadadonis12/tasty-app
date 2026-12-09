@@ -13,6 +13,7 @@ use App\Infrastructure\Payments\SimulatedPaymentGateway;
 use App\Infrastructure\Payments\UnconfiguredPaymentGateway;
 use App\Infrastructure\Payments\WebhookSignature;
 use App\Jobs\RefundPayment;
+use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\Order;
@@ -431,6 +432,59 @@ final class PaymentTest extends TestCase
         $this->assertSame('provider_error', $payment->fresh()->refund_failure_reason);
         $this->actingAs($admin)->getJson('/api/v1/admin/payments?filter=refund_failed')
             ->assertOk()->assertJsonCount(1, 'data');
+    }
+
+    #[Test]
+    public function nf151_a_refund_paid_back_by_hand_is_recorded_and_never_made_again(): void
+    {
+        $this->pay()->assertCreated();
+        $this->providerSays(Payment::sole())->assertOk();
+        $payment = Payment::sole();
+        $payment->forceFill(['refund_required_at' => now(), 'refund_failure_reason' => 'provider_error'])->save();
+        $admin = User::factory()->admin()->create();
+        $url = "/api/v1/admin/payments/{$payment->public_id}/refunded-by-hand";
+
+        // A reference is required.
+        $this->actingAs($admin)->postJson($url, [], ['Idempotency-Key' => 'h-0'])->assertStatus(422);
+
+        $this->actingAs($admin)->postJson($url, ['reference' => 'MPESA-REV-123', 'note' => 'From the provider dashboard'], ['Idempotency-Key' => 'h-1'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'refunded')
+            ->assertJsonPath('data.refund_reference', 'manual:MPESA-REV-123');
+
+        $payment = $payment->fresh();
+        $this->assertNotNull($payment->refunded_at);
+        $this->assertNotNull($payment->refund_requested_at);
+        $this->assertSame(1, AuditLog::where('action', 'payment.refunded_by_hand')->count());
+        $this->actingAs($admin)->getJson('/api/v1/admin/payments?filter=refund_failed')->assertOk()->assertJsonCount(0, 'data');
+
+        // A later automatic refund does nothing: the gateway is never asked.
+        $this->mock(PaymentGateway::class, fn ($mock) => $mock->shouldNotReceive('refund'));
+        app(PaymentService::class)->refund($payment);
+        $this->assertSame(PaymentStatus::Refunded, $payment->fresh()->status);
+
+        // Marking it again is refused.
+        $this->actingAs($admin)->postJson($url, ['reference' => 'again'], ['Idempotency-Key' => 'h-2'])
+            ->assertStatus(409)->assertJsonPath('error.code', 'REFUND_NOT_SETTLEABLE');
+    }
+
+    #[Test]
+    public function nf151_a_refund_still_with_the_provider_cannot_be_marked_paid_by_hand(): void
+    {
+        $this->pay()->assertCreated();
+        $this->providerSays(Payment::sole())->assertOk();
+        $payment = Payment::sole();
+        // Asked of the provider, answer still to come.
+        $payment->forceFill(['refund_required_at' => now(), 'refund_requested_at' => now()])->save();
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)->postJson("/api/v1/admin/payments/{$payment->public_id}/refunded-by-hand", ['reference' => 'X'], ['Idempotency-Key' => 'h-3'])
+            ->assertStatus(409);
+        $this->assertNull($payment->fresh()->refunded_at);
+
+        // Nobody without the finance permission may do it.
+        $this->actingAs(User::factory()->create())->postJson("/api/v1/admin/payments/{$payment->public_id}/refunded-by-hand", ['reference' => 'X'], ['Idempotency-Key' => 'h-4'])
+            ->assertForbidden();
     }
 
     #[Test]

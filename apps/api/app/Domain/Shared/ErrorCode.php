@@ -66,6 +66,8 @@ enum ErrorCode: string
     case RatingNotAllowed = 'RATING_NOT_ALLOWED';
     case DisputeNotAllowed = 'DISPUTE_NOT_ALLOWED';
     case StatementAlreadyPaid = 'STATEMENT_ALREADY_PAID';
+    // A refund marked as paid back by hand while still owed and idle (NF-151).
+    case RefundNotSettleable = 'REFUND_NOT_SETTLEABLE';
     // Orders for later (G-124), tips (#54), proof of delivery (#41).
     case SlotUnavailable = 'SLOT_UNAVAILABLE';
     case TipNotAllowed = 'TIP_NOT_ALLOWED';
@@ -117,6 +119,7 @@ enum ErrorCode: string
             self::RatingNotAllowed,
             self::DisputeNotAllowed,
             self::StatementAlreadyPaid,
+            self::RefundNotSettleable,
             self::SlotUnavailable,
             self::TipNotAllowed,
             self::ProofPhotoRequired => 409,
@@ -182,6 +185,7 @@ enum ErrorCode: string
             self::RatingNotAllowed => __('This order cannot be rated.'),
             self::DisputeNotAllowed => __('A dispute cannot be opened on this order.'),
             self::StatementAlreadyPaid => __('This statement has already been marked as paid.'),
+            self::RefundNotSettleable => __('This refund is being made or is already settled. Wait for it, or check the payment.'),
             self::SlotUnavailable => __('That time is not available. Choose another time.'),
             self::TipNotAllowed => __('A tip cannot be added to this order.'),
             self::ProofPhotoRequired => __('Take a photo of the delivery before finishing it.'),
