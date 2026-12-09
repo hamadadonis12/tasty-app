@@ -518,7 +518,9 @@ class AppServiceProvider extends ServiceProvider
              * up the real person's allowance for the day, across sign-in,
              * sign-up and driver sign-up at once. The wider per-number ceiling
              * that caps the bill from a script hopping addresses is in
-             * OtpService: it slows down rather than locks (review L3).
+             * OtpService: a few codes every few hours, which never counts the
+             * phone or address that signed in with the number (review L3,
+             * PR #60 review).
              */
             Limit::perDay((int) config('otp.daily_per_phone'))
                 ->by('phone-day:'.self::phoneKey($request).'|'.$request->ip().'|'.$request->path()),
