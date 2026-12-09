@@ -11,6 +11,7 @@ use App\Models\PartnerApp;
 use App\Models\PartnerWebhookDelivery;
 use App\Models\PartnerWebhookEndpoint;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /**
@@ -26,12 +27,34 @@ final class WebhookFanout
 {
     public function __construct(private readonly OutboxTap $tap) {}
 
-    /** @return int events read */
+    /**
+     * Events older than `max_event_age_minutes` are read and marked, not
+     * sent (NF-158): switching webhooks on, or a worker that was down for
+     * long, does not send partners a backlog of days-old events. Partners
+     * catch up from the API.
+     *
+     * @return int events read
+     */
     public function run(?int $limit = null): int
     {
         $limit ??= max(1, (int) config('partners.webhooks.batch_size', 100));
+        $oldest = now()->subMinutes(max(1, (int) config('partners.webhooks.max_event_age_minutes', 60)));
 
-        return $this->tap->take($limit, function (Collection $rows): void {
+        return $this->tap->take($limit, function (Collection $rows) use ($oldest): void {
+            $stale = $rows->filter(fn (OutboxMessage $row): bool => $row->getAttribute('created_at')?->lt($oldest) ?? false);
+            $rows = $rows->diff($stale);
+
+            if ($stale->isNotEmpty()) {
+                Log::info('Partner webhooks: events too old to send were skipped.', [
+                    'skipped' => $stale->count(),
+                    'max_event_age_minutes' => (int) config('partners.webhooks.max_event_age_minutes', 60),
+                ]);
+            }
+
+            if ($rows->isEmpty()) {
+                return;
+            }
+
             $endpoints = PartnerWebhookEndpoint::query()
                 ->where('active', true)
                 ->whereNull('disabled_at')
@@ -77,6 +100,8 @@ final class WebhookFanout
                     PartnerWebhookDelivery::query()->insertOrIgnore([
                         'public_id' => (string) Str::uuid(),
                         'partner_webhook_endpoint_id' => $endpoint->id,
+                        // Checked again before every try (WebhookSender).
+                        'restaurant_id' => $restaurantId,
                         'event_id' => (string) $row->getAttribute('event_id'),
                         'event_type' => $type,
                         'payload' => json_encode(PartnerScopes::partnerView($row->payload), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),

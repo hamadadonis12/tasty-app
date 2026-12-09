@@ -244,6 +244,32 @@ final class PartnerApiTest extends TestCase
     }
 
     #[Test]
+    public function knowing_a_keys_prefix_does_not_use_up_its_partners_limit(): void
+    {
+        // NF-161: the limit was counted by the key's public prefix before
+        // the key was checked, so anyone who saw the prefix could use it up.
+        config(['partners.api.per_minute' => 3, 'partners.api.failed_per_minute' => 4]);
+        [, $key] = $this->partner();
+        $forged = Str::beforeLast($key['key'], '_').'_'.Str::random(40);
+        $from = fn (string $ip): self => $this->withServerVariables(['REMOTE_ADDR' => $ip]);
+
+        foreach (range(1, 4) as $try) {
+            $from('203.0.113.9')->asPartner($forged)->getJson('/api/v1/partner/orders')->assertUnauthorized();
+        }
+
+        // Refused keys are limited per address: that address is stopped, whatever key it tries.
+        $from('203.0.113.9')->asPartner($forged)->getJson('/api/v1/partner/orders')->assertStatus(429);
+        $from('203.0.113.9')->asPartner('tlp_zzzzzzzzzzzz_'.Str::random(40))->getJson('/api/v1/partner/orders')->assertStatus(429);
+
+        // The partner still has its whole budget, counted only for its verified key.
+        foreach (range(1, 3) as $call) {
+            $from('198.51.100.7')->asPartner($key['key'])->getJson('/api/v1/partner/orders')
+                ->assertOk()->assertHeader('X-RateLimit-Limit', '3')->assertHeader('X-RateLimit-Remaining', (string) (3 - $call));
+        }
+        $from('198.51.100.7')->asPartner($key['key'])->getJson('/api/v1/partner/orders')->assertStatus(429);
+    }
+
+    #[Test]
     public function only_administrators_with_the_permission_manage_partners_and_choices_are_checked(): void
     {
         $this->actingAs(User::factory()->owner()->create())->getJson('/api/v1/admin/partners')->assertForbidden();

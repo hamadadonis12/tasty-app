@@ -15,6 +15,7 @@ use Illuminate\Support\Str;
  * @property int $id
  * @property string $public_id
  * @property int $partner_webhook_endpoint_id
+ * @property ?int $restaurant_id the restaurant the event is about (no foreign key: another module's)
  * @property string $event_id
  * @property string $event_type
  * @property array<string, mixed> $payload
@@ -48,6 +49,7 @@ class PartnerWebhookDelivery extends Model
         return [
             'payload' => 'array',
             'attempts' => 'integer',
+            'restaurant_id' => 'integer',
             'next_attempt_at' => 'datetime',
             'last_status_code' => 'integer',
             'last_duration_ms' => 'integer',

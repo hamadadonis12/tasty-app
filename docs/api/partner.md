@@ -60,8 +60,12 @@ are ISO 8601 with an offset.
 
 **Rate limit.** 120 requests a minute per key (the operator can change it),
 with `X-RateLimit-Limit`, `X-RateLimit-Remaining` and, when refused,
-`Retry-After` headers. Use webhooks to learn about changes, and the API to
-fetch details or to catch up; do not poll every second.
+`Retry-After` headers. Only requests made with the key itself count against
+it. Requests whose key is refused (`401`) are limited per network address,
+30 a minute: an address that keeps sending wrong, revoked or expired keys is
+answered `429` for a minute, whatever key it sends. Use webhooks to learn
+about changes, and the API to fetch details or to catch up; do not poll
+every second.
 
 ### `GET /partner/orders`
 
@@ -133,41 +137,51 @@ The restaurants your key may read: `id`, `name`, `currency`.
 
 ### What is sent
 
-The domain events TastyLife publishes internally, in the same envelope and
-format as the JSON Schemas in [`docs/events`](../events), less what
-identifies people or is internal: no `customer_id`, no driver pay
-(`payout_centimes`, `payout_currency`), `actor` gives only its `type`, and
-there is no `request_id`. All of them are about orders, so an endpoint can
-only subscribe to them when its app has the `orders:read` scope (an app that
-loses the scope stops receiving them):
+A partner's view of the events TastyLife records about orders. Each body is
+described by a JSON Schema in [`docs/api/partner-events`](partner-events),
+named by its `schema` field: `partner.order.placed.v1` is
+`partner-events/partner.order.placed.v1.schema.json`, and
+`partner.envelope.v1.schema.json` describes what every body shares.
 
-| Event type | When |
-|---|---|
-| `order.placed` | A customer placed an order |
-| `order.status_changed` | Accepted, preparing, ready, dispatched, picked up, delivered or cancelled |
-| `delivery.created` | A delivery was opened (first dispatch or a reassignment) |
-| `delivery.assigned` | A driver took the delivery |
-| `delivery.stage_changed` | Every delivery stage, including cancelled and reassigned |
-| `payment.status_changed` | A payment started or changed status |
+Partners get less than TastyLife's internal events (`docs/events`, which are
+not a partner contract): no `request_id`, nothing that identifies a person -
+no customer id, no driver id, and of the `actor` who made a change only its
+`type` (`user`, `system`, `driver`, `admin`), never who - and nothing about
+the driver's pay. Only the fields the partner schemas list are sent.
+
+All of them are about orders, so an endpoint can only subscribe to them when
+its app has the `orders:read` scope (an app that loses the scope stops
+receiving them, including what was already queued):
+
+| Event type | `schema` | When | `data` |
+|---|---|---|---|
+| `order.placed` | `partner.order.placed.v1` | A customer placed an order | `order_id`, `reference`, `branch_id`, `restaurant_id`, `currency`, the amounts (`subtotal_centimes`, `delivery_fee_centimes`, `busy_fee_centimes`, `small_order_fee_centimes`, `tax_centimes`, `tax_inclusive`, `discount_centimes`, `total_centimes`, `tip_centimes`), `items`, `placed_at`, `scheduled_for` |
+| `order.status_changed` | `partner.order.status_changed.v1` | Accepted, preparing, ready, dispatched, picked up, delivered or cancelled | `order_id`, `reference`, `branch_id`, `from`, `to`, `cancellation_code`, `actor.type` |
+| `delivery.created` | `partner.delivery.created.v1` | A delivery was opened (first dispatch or a reassignment) | `delivery_id`, `order_id`, `stage` |
+| `delivery.assigned` | `partner.delivery.assigned.v1` | A driver took the delivery (which driver is not sent) | `delivery_id`, `order_id` |
+| `delivery.stage_changed` | `partner.delivery.stage_changed.v1` | Every delivery stage, including cancelled and reassigned | `delivery_id`, `order_id`, `from`, `to`, `actor.type` |
+| `payment.status_changed` | `partner.payment.status_changed.v1` | A payment started or changed status | `payment_id`, `order_id`, `from`, `to`, `provider`, `method`, `amount_centimes`, `currency`, `purpose` |
 
 Each is a `POST` to your address with a JSON body:
 
 ```json
 {
-  "schema": "order.status_changed.v1",
+  "schema": "partner.order.status_changed.v1",
   "envelope": 1,
   "id": "a6f0...",
   "type": "order.status_changed",
   "version": 1,
   "occurred_at": "2026-12-08T11:09:44.120Z",
   "aggregate": {"type": "order", "id": "0b9c..."},
-  "data": {"order_id": "0b9c...", "from": "accepted", "to": "preparing"}
+  "data": {"order_id": "0b9c...", "reference": "TL-7K2Q9D", "branch_id": "a81d...",
+           "from": "accepted", "to": "preparing", "cancellation_code": null,
+           "actor": {"type": "user"}}
 }
 ```
 
 Read `schema` first and ignore schemas you do not know: new event types and
-new optional fields in `data` can appear without notice; anything else is a
-new version (`...v2`).
+new optional fields in `data` can appear without notice (they are added to
+the schemas first); anything else is a new version (`...v2`).
 
 ### Headers
 
@@ -219,14 +233,22 @@ next attempt on.
 - Anything else - another status, a timeout, a refused connection - is tried
   again later, waiting longer each time: 30 s, 1 min, 2 min, 4 min ... up to
   6 hours between tries, **10 tries** in all. Redirects are not followed.
-- One delivery is sent at a time per worker and is never sent by two
-  workers at once. An address that fails is not tried again in the same
-  round, so one slow partner does not hold up the others.
+- Several partners are sent to at once, but one address never gets two
+  requests at once, and a delivery is never sent by two workers at once. An
+  address that fails is not tried again in the same round, so one slow
+  partner does not hold up the others.
 - When TastyLife switches a partner app off, nothing more is sent to it,
   including retries of events already queued.
+- When TastyLife takes a scope or a restaurant away from your app, events
+  already queued or waiting to be retried that the app may no longer
+  receive are not sent: the delivery log shows them as given up, with why.
+  The scope and the restaurant are checked again before every try.
 - An endpoint that fails **20 tries in a row** is switched off; the console
   shows when and why. An administrator switches it back on, and can send any
   logged event again.
+- An event is sent within seconds of happening. After a long interruption
+  on TastyLife's side, events more than an hour old are not sent at all:
+  catch up with `GET /partner/orders?updated_since=...`.
 - Delivery is **at least once**, and usually in order for one order. Use the
   event `id` to ignore repeats and `occurred_at` to ignore an older state
   arriving after a newer one; fetch the order from the API when in doubt.
@@ -251,12 +273,21 @@ request.
 - `PARTNER_WEBHOOKS_ENABLED=true` turns sending on. It also turns on the
   domain-event outbox where Kafka is not configured (`events.outbox.enabled`).
   Without it, endpoints can be set up and nothing is sent.
+- Events older than `PARTNER_WEBHOOK_MAX_EVENT_AGE_MINUTES` (60) when the
+  sender reads them are marked read and not sent: switching webhooks on, or a
+  sender that was down for long, does not send partners a backlog of old
+  events. While webhooks are on, the outbox keeps an event until the sender
+  has read it, however long ago Kafka took it.
 - `php artisan partners:webhooks` sends them; it runs as the
   `partner-webhooks` service in `deploy/compose.yml`, and once a minute from
   the scheduler as a safety net. Several copies are safe.
 - Settings in `config/partners.php`: timeout, tries, waits, the failure count
-  that switches an endpoint off, the API rate limit, and how long the log is
-  kept.
+  that switches an endpoint off, how many endpoints are sent to at once
+  (`PARTNER_WEBHOOK_CONCURRENCY`, 8), the API rate limit, and how long the
+  log is kept. A round sends at most `PARTNER_WEBHOOK_BATCH_SIZE` (100)
+  deliveries, in waves of one per endpoint that each last at most the
+  timeout; the scheduler's once-a-minute round runs in the background, so it
+  never holds up the other scheduled tasks.
 - The permission `admin.partner.manage` (administrators have it) opens the
   console's Partners page. Every change - apps, keys, endpoints, secrets,
   resends - is in the audit log; keys and secrets never are.

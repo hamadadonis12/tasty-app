@@ -86,6 +86,7 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\NotPwnedVerifier;
 use Illuminate\Validation\Rules\Password;
 use Laravel\Sanctum\Sanctum;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -630,10 +631,32 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('handover-issue', fn (Request $request) => Limit::perMinute(5)
             ->by($request->user()?->id ?: $request->ip()));
 
-        // The partner API, per key (tracker G-126). The key's public prefix
-        // is enough to count by; an unknown key is refused before it counts.
-        RateLimiter::for('partner', fn (Request $request) => Limit::perMinute(max(1, (int) config('partners.api.per_minute', 120)))
-            ->by('partner:'.self::partnerPrefix($request)));
+        /*
+         * The partner API (tracker G-126). This runs before the key is
+         * checked, so each limit counts after the answer (NF-161):
+         *
+         * - requests whose key was refused, per address: guessing keys, or
+         *   calling with another partner's key prefix, is stopped here;
+         * - the partner's own budget, per key: counted only for requests
+         *   whose key was verified, so knowing a key's public prefix is not
+         *   enough to use up that partner's limit.
+         */
+        RateLimiter::for('partner', function (Request $request): array {
+            $limits = [
+                Limit::perMinute(max(1, (int) config('partners.api.failed_per_minute', 30)))
+                    ->by('partner-refused:'.$request->ip())
+                    ->after(fn (SymfonyResponse $response): bool => $response->getStatusCode() === 401),
+            ];
+            $prefix = self::partnerPrefix($request);
+
+            if ($prefix !== null) {
+                $limits[] = Limit::perMinute(max(1, (int) config('partners.api.per_minute', 120)))
+                    ->by('partner:'.$prefix)
+                    ->after(fn (SymfonyResponse $response): bool => $response->getStatusCode() !== 401);
+            }
+
+            return $limits;
+        });
 
         // Every API request, per account or per IP for guests. Configurable so
         // a staging target can be load-tested from one machine.
@@ -642,11 +665,11 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /** The public prefix of a partner key, from either header the partner API accepts. */
-    private static function partnerPrefix(Request $request): string
+    private static function partnerPrefix(Request $request): ?string
     {
         $token = (string) ($request->bearerToken() ?? $request->header('X-Api-Key', ''));
 
-        return preg_match('/^tlp_([a-z0-9]{8,16})_/', $token, $m) === 1 ? $m[1] : 'ip:'.$request->ip();
+        return preg_match('/^tlp_([a-z0-9]{8,16})_/', $token, $m) === 1 ? $m[1] : null;
     }
 
     private static function kafkaConfigured(): bool

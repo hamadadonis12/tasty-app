@@ -1,6 +1,6 @@
 "use server";
 
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 import { revalidatePath } from "next/cache";
 
@@ -19,9 +19,21 @@ export type PartnerResult = { ok: boolean; message: string };
 
 const text = (form: FormData, name: string): string => String(form.get(name) ?? "").trim();
 
-function keyFor(path: string, body: unknown): string {
-  const window = Math.floor(Date.now() / 120_000);
-  return createHash("sha256").update(`${path}|${JSON.stringify(body)}|${window}`).digest("hex").slice(0, 64);
+/**
+ * The duplicate-protection key for one administrator action (review of PR #60).
+ *
+ * The form sends an id for the action (`form_id`, from DecisionForm): a
+ * double click or a resent form repeats it, so the API acts once and the
+ * console says the secret was shown the first time. The next action - a
+ * second rotation, a second resend, made on purpose - has a new id, so it is
+ * a new request. (The key used to come from a two-minute window: such a
+ * second action was answered from the first, did nothing, and the console
+ * said it was done.) Without an id, every call is a new request.
+ */
+function keyFor(form: FormData, path: string, body: unknown): string {
+  const sent = text(form, "form_id");
+  const action = /^[A-Za-z0-9-]{8,64}$/.test(sent) ? sent : randomUUID();
+  return createHash("sha256").update(`${path}|${JSON.stringify(body)}|${action}`).digest("hex").slice(0, 64);
 }
 
 async function failure(error: unknown): Promise<PartnerResult> {
@@ -70,7 +82,7 @@ export async function savePartnerApp(_state: PartnerResult | null, form: FormDat
     await api(id === "" ? "/admin/partners" : `/admin/partners/${id}`, {
       method: id === "" ? "POST" : "PATCH",
       body,
-      ...(id === "" ? { idempotencyKey: keyFor("partners", body) } : {}),
+      ...(id === "" ? { idempotencyKey: keyFor(form, "partners", body) } : {}),
     });
   } catch (error) {
     return await failure(error);
@@ -90,7 +102,7 @@ export async function issuePartnerKey(_state: PartnerResult | null, form: FormDa
       method: "POST",
       body,
       // A double click makes one key (review of PR #48).
-      idempotencyKey: keyFor(`partners/${app}/keys`, body),
+      idempotencyKey: keyFor(form, `partners/${app}/keys`, body),
     });
     revalidatePath("/partners");
     return shownOnce(key.key, "key");
@@ -113,13 +125,13 @@ export async function changePartnerKey(_state: PartnerResult | null, form: FormD
       const rotated = await api<{ key?: string }>(`/admin/partners/${app}/keys/${key}/rotate`, {
         method: "POST",
         body,
-        idempotencyKey: keyFor(`partners/${app}/keys/${key}/rotate`, body),
+        idempotencyKey: keyFor(form, `partners/${app}/keys/${key}/rotate`, body),
       });
       revalidatePath("/partners");
       return shownOnce(rotated.key, "key");
     }
 
-    await api(`/admin/partners/${app}/keys/${key}/revoke`, { method: "POST", idempotencyKey: keyFor(`partners/${app}/keys/${key}/revoke`, null) });
+    await api(`/admin/partners/${app}/keys/${key}/revoke`, { method: "POST", idempotencyKey: keyFor(form, `partners/${app}/keys/${key}/revoke`, null) });
   } catch (error) {
     return await failure(error);
   }
@@ -141,7 +153,7 @@ export async function addPartnerWebhook(_state: PartnerResult | null, form: Form
     const added = await api<{ secret?: string }>(`/admin/partners/${app}/webhooks`, {
       method: "POST",
       body,
-      idempotencyKey: keyFor(`partners/${app}/webhooks`, body),
+      idempotencyKey: keyFor(form, `partners/${app}/webhooks`, body),
     });
     revalidatePath("/partners");
     return shownOnce(added.secret, "secret");
@@ -158,7 +170,7 @@ export async function changePartnerWebhook(_state: PartnerResult | null, form: F
 
   try {
     if (action === "rotate") {
-      const rotated = await api<{ secret?: string }>(`${base}/rotate-secret`, { method: "POST", idempotencyKey: keyFor(`${base}/rotate-secret`, null) });
+      const rotated = await api<{ secret?: string }>(`${base}/rotate-secret`, { method: "POST", idempotencyKey: keyFor(form, `${base}/rotate-secret`, null) });
       revalidatePath("/partners");
       return shownOnce(rotated.secret, "secret");
     }
@@ -186,7 +198,7 @@ export async function redeliverWebhook(_state: PartnerResult | null, form: FormD
 
   try {
     const path = `/admin/partner-webhook-deliveries/${text(form, "delivery")}/redeliver`;
-    await api(path, { method: "POST", idempotencyKey: keyFor(path, null) });
+    await api(path, { method: "POST", idempotencyKey: keyFor(form, path, null) });
   } catch (error) {
     return await failure(error);
   }
