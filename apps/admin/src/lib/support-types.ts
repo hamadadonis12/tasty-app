@@ -25,6 +25,9 @@ export type CustomerProfile = CustomerRow & {
   phone_verified: boolean;
   account: {
     id: string;
+    /** Deleted by the customer: shown as such, and no account action applies (NF-166). */
+    deleted: boolean;
+    deleted_at: string | null;
     suspended: boolean;
     suspended_reason: string | null;
     suspended_at: string | null;
@@ -72,6 +75,8 @@ export type LedgerEntry = {
   reason: string;
   points: number;
   note: string | null;
+  /** A note the system wrote, as a code the console words. */
+  note_code: "item_taken_off" | null;
   order_id: string | null;
   order_reference: string | null;
   by: string | null;
@@ -112,6 +117,10 @@ export type BroadcastRow = {
   sent_by: string | null;
   created_at: string | null;
   finished_at: string | null;
+  /** When a batch last moved it on. */
+  progress_at: string | null;
+  /** Still going out but no progress for a while: it may be resumed. */
+  stalled: boolean;
 };
 
 export type BroadcastPreview = { people: number; with_app: number; kind: "offers" | "service" };

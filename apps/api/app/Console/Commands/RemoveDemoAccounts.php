@@ -20,6 +20,11 @@ use Illuminate\Support\Str;
  * read the docs can open. This suspends them, ends their sessions and
  * replaces their password with a random one. Nothing is deleted, so orders
  * and the audit trail they appear in stay intact.
+ *
+ * Demo drivers are found by their contact email too: a driver whose sign-in
+ * email was turned into a placeholder still has the ".test" address there
+ * (PR #60 review), and they share the demo password and published phone
+ * numbers like every other demo account.
  */
 final class RemoveDemoAccounts extends Command
 {
@@ -30,7 +35,11 @@ final class RemoveDemoAccounts extends Command
     public function handle(AuditLogger $audit): int
     {
         $accounts = User::query()
-            ->where('email', 'like', '%.test')
+            ->where(fn ($q) => $q
+                ->whereRaw("lower(email) like '%.test'")
+                ->orWhereIn('id', DB::table('drivers')
+                    ->select('user_id')
+                    ->whereRaw("lower(contact_email) like '%.test'")))
             ->whereNull('suspended_at')
             ->orderBy('id')
             ->get();

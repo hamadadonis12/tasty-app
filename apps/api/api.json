@@ -107,6 +107,10 @@
                                                                             "null"
                                                                         ]
                                                                     },
+                                                                    "deleted": {
+                                                                        "type": "boolean",
+                                                                        "description": "Deleted by its owner: shown as such, and no action applies."
+                                                                    },
                                                                     "two_factor_enabled": {
                                                                         "type": "boolean"
                                                                     },
@@ -124,6 +128,7 @@
                                                                     "role",
                                                                     "suspended",
                                                                     "suspended_reason",
+                                                                    "deleted",
                                                                     "two_factor_enabled",
                                                                     "live_sessions"
                                                                 ]
@@ -283,6 +288,10 @@
                                                                         "null"
                                                                     ]
                                                                 },
+                                                                "deleted": {
+                                                                    "type": "boolean",
+                                                                    "description": "Deleted by its owner: shown as such, and no action applies."
+                                                                },
                                                                 "two_factor_enabled": {
                                                                     "type": "boolean"
                                                                 },
@@ -300,6 +309,7 @@
                                                                 "role",
                                                                 "suspended",
                                                                 "suspended_reason",
+                                                                "deleted",
                                                                 "two_factor_enabled",
                                                                 "live_sessions"
                                                             ]
@@ -480,6 +490,10 @@
                                                                         "null"
                                                                     ]
                                                                 },
+                                                                "deleted": {
+                                                                    "type": "boolean",
+                                                                    "description": "Deleted by its owner: shown as such, and no action applies."
+                                                                },
                                                                 "two_factor_enabled": {
                                                                     "type": "boolean"
                                                                 },
@@ -497,6 +511,7 @@
                                                                 "role",
                                                                 "suspended",
                                                                 "suspended_reason",
+                                                                "deleted",
                                                                 "two_factor_enabled",
                                                                 "live_sessions"
                                                             ]
@@ -5795,7 +5810,7 @@
         "/admin/broadcasts/{broadcast}/resume": {
             "post": {
                 "operationId": "admin.broadcasts.resume",
-                "summary": "Carry on with a message that stopped (failed, or still \"sending\" after\na crash), from the last person it reached (review M1)",
+                "summary": "Carry on with a message that stopped (failed, or stalled: still\n\"sending\" but no progress for a while), from the last person it\nreached (review M1). A message still making progress is refused (409)",
                 "tags": [
                     "Broadcast"
                 ],
@@ -7975,7 +7990,7 @@
         "/admin/customers": {
             "get": {
                 "operationId": "admin.customers.index",
-                "summary": "By phone (exact), name or email; newest customers first. `meta.total` is null",
+                "summary": "By phone (exact), name or email; newest customers first. `meta.total`\nis null. Phone numbers and emails are masked in the rows (NF-169)",
                 "tags": [
                     "Customer"
                 ],
@@ -8002,6 +8017,7 @@
                             "enum": [
                                 "active",
                                 "suspended",
+                                "deleted",
                                 null
                             ]
                         }
@@ -8083,6 +8099,7 @@
         "/admin/customers/{customer}": {
             "get": {
                 "operationId": "admin.customers.show",
+                "summary": "One customer, with their full phone number and email. Viewing them is\non the audit trail (NF-169): once per administrator and customer every\nten minutes, not on every reload of the page",
                 "tags": [
                     "Customer"
                 ],

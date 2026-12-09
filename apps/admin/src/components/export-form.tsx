@@ -1,5 +1,5 @@
 import { getLocale, getT } from "@/lib/i18n/server";
-import { EXPORT_MAX_DAYS, lastThirtyDays, needsPeriod, type ExportKind } from "@/lib/exports";
+import { CONTACT_EXPORT_PERMISSION, EXPORT_MAX_DAYS, hasCustomerContacts, lastThirtyDays, needsPeriod, type ExportKind } from "@/lib/exports";
 
 /**
  * "Download as a spreadsheet" under a list (tracker G-129).
@@ -8,7 +8,8 @@ import { EXPORT_MAX_DAYS, lastThirtyDays, needsPeriod, type ExportKind } from "@
  * on screen. Orders and deliveries ask for a period (at most 92 days).
  * French spreadsheets get semicolons and decimal commas, which is what
  * French Excel opens directly. Shown only to administrators who may
- * download lists; the API checks again.
+ * download lists; the API checks again. Customers' phone numbers and emails
+ * are in the file only when ticked, offered to those allowed (NF-169).
  */
 export async function ExportForm({
   kind,
@@ -25,6 +26,7 @@ export async function ExportForm({
   const locale = await getLocale();
   const period = needsPeriod(kind);
   const fallback = lastThirtyDays();
+  const contacts = hasCustomerContacts(kind) && (permissions === null || permissions.includes(CONTACT_EXPORT_PERMISSION));
 
   return (
     <form method="get" action={`/exports/${kind}`} className="flex flex-wrap items-end gap-2 border-t border-black/10 pt-3 text-sm">
@@ -43,6 +45,12 @@ export async function ExportForm({
             <input type="date" name="to" required defaultValue={filters.to ?? fallback.to} className="mt-1 block rounded-lg border border-black/15 px-3 py-1.5" />
           </label>
         </>
+      )}
+      {contacts && (
+        <label className="flex items-center gap-2 py-1.5">
+          <input type="checkbox" name="contacts" value="1" />
+          <span>{t("exports.withContacts")}</span>
+        </label>
       )}
       <button type="submit" className="rounded-lg border border-black/20 bg-white px-3 py-1.5 font-medium">
         {t("exports.download")}

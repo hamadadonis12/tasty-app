@@ -566,8 +566,9 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Carry on with a message that stopped (failed, or still "sending" after
-         *     a crash), from the last person it reached (review M1)
+         * Carry on with a message that stopped (failed, or stalled: still
+         *     "sending" but no progress for a while), from the last person it
+         *     reached (review M1). A message still making progress is refused (409)
          */
         post: operations["admin.broadcasts.resume"];
         delete?: never;
@@ -793,7 +794,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** By phone (exact), name or email; newest customers first. `meta.total` is null */
+        /**
+         * By phone (exact), name or email; newest customers first. `meta.total`
+         *     is null. Phone numbers and emails are masked in the rows (NF-169)
+         */
         get: operations["admin.customers.index"];
         put?: never;
         post?: never;
@@ -810,6 +814,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * One customer, with their full phone number and email. Viewing them is
+         *     on the audit trail (NF-169): once per administrator and customer every
+         *     ten minutes, not on every reload of the page
+         */
         get: operations["admin.customers.show"];
         put?: never;
         post?: never;
@@ -4624,6 +4633,8 @@ export interface operations {
                             role: "tastylife_admin" | "restaurant_owner" | "restaurant_staff" | "driver" | "customer" | null;
                             suspended: boolean;
                             suspended_reason: string | null;
+                            /** @description Deleted by its owner: shown as such, and no action applies. */
+                            deleted: boolean;
                             two_factor_enabled: boolean;
                             live_sessions: number;
                         }[];
@@ -4691,6 +4702,8 @@ export interface operations {
                             role: "tastylife_admin" | "restaurant_owner" | "restaurant_staff" | "driver" | "customer" | null;
                             suspended: boolean;
                             suspended_reason: string | null;
+                            /** @description Deleted by its owner: shown as such, and no action applies. */
+                            deleted: boolean;
                             two_factor_enabled: boolean;
                             live_sessions: number;
                         };
@@ -4777,6 +4790,8 @@ export interface operations {
                             role: "tastylife_admin" | "restaurant_owner" | "restaurant_staff" | "driver" | "customer" | null;
                             suspended: boolean;
                             suspended_reason: string | null;
+                            /** @description Deleted by its owner: shown as such, and no action applies. */
+                            deleted: boolean;
                             two_factor_enabled: boolean;
                             live_sessions: number;
                         };
@@ -8099,7 +8114,7 @@ export interface operations {
         parameters: {
             query?: {
                 q?: string | null;
-                status?: "active" | "suspended" | null;
+                status?: "active" | "suspended" | "deleted" | null;
                 from?: string | null;
                 to?: string | null;
                 per_page?: number | null;

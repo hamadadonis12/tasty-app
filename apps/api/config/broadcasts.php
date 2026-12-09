@@ -17,6 +17,11 @@ return [
     // any 24 hours, by all administrators together.
     'daily_limit' => (int) env('BROADCAST_DAILY_LIMIT', 3),
 
+    // A message still going out that no batch has moved on for this long has
+    // stalled: its batches probably stopped, and it may be resumed from the
+    // console. Longer than a batch and its retries take (about 4 minutes).
+    'stalled_after_minutes' => (int) env('BROADCAST_STALLED_AFTER_MINUTES', 10),
+
     // A message still undelivered after this is stale; the push service drops it.
     'push_ttl_hours' => (int) env('BROADCAST_PUSH_TTL_HOURS', 24),
 

@@ -14,6 +14,7 @@ use App\Models\LoyaltyEntry;
 use App\Models\Order;
 use App\Models\SupportCase;
 use App\Models\User;
+use App\Support\Security\ContactMask;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 /**
@@ -34,7 +35,14 @@ final class CustomerProfile
         private readonly LoyaltyTiers $tiers,
     ) {}
 
-    /** A row in the search results. @return array<string, mixed> */
+    /**
+     * A row in the search results. The phone number and email are masked
+     * (the last four digits; the first letter and the domain): a list shows
+     * many people at once, and support needs only enough to tell them apart
+     * (NF-169). The full details are on the customer's page.
+     *
+     * @return array<string, mixed>
+     */
     public static function row(Customer $customer): array
     {
         $user = $customer->getRelationValue('user');
@@ -42,8 +50,8 @@ final class CustomerProfile
         return [
             'id' => $customer->getAttribute('public_id'),
             'name' => $customer->getAttribute('name'),
-            'phone' => $customer->getAttribute('phone'),
-            'email' => $customer->getAttribute('email'),
+            'phone' => ContactMask::phone($customer->getAttribute('phone')),
+            'email' => ContactMask::email($customer->getAttribute('email')),
             'status' => self::status($user),
             'joined_at' => $customer->getAttribute('created_at')?->toIso8601String(),
         ];
@@ -69,7 +77,12 @@ final class CustomerProfile
                 'total_centimes' => (int) $r->getAttribute('total'),
             ])->values()->all();
 
-        return self::row($customer) + [
+        // The full phone number and email, on this one customer's page only;
+        // the controller puts the viewing on the audit trail (NF-169).
+        return array_replace(self::row($customer), [
+            'phone' => $customer->getAttribute('phone'),
+            'email' => $customer->getAttribute('email'),
+        ]) + [
             'first_name' => $customer->getAttribute('first_name'),
             'last_name' => $customer->getAttribute('last_name'),
             'phone_verified' => $customer->getAttribute('phone_verified_at') !== null,
@@ -77,6 +90,9 @@ final class CustomerProfile
                 // The login, for suspending or reinstating it through the
                 // account actions every other account uses (NF-006).
                 'id' => $user->getAttribute('public_id'),
+                // Deleted by the customer (NF-166): no account action applies.
+                'deleted' => $user->isDeleted(),
+                'deleted_at' => $user->getAttribute('account_deleted_at')?->toIso8601String(),
                 'suspended' => $user->isSuspended(),
                 'suspended_reason' => $user->getAttribute('suspended_reason'),
                 'suspended_at' => $user->getAttribute('suspended_at')?->toIso8601String(),
@@ -127,8 +143,18 @@ final class CustomerProfile
             'id' => $e->getAttribute('public_id'),
             'reason' => $e->getAttribute('reason'),
             'points' => (int) $e->getAttribute('points'),
-            // Staff see the note as written, including a goodwill reason.
-            'note' => $e->getAttribute('note'),
+            // Staff see the note as written, including a goodwill reason -
+            // except a note the system wrote as a code, which is given as
+            // note_code for the console to word (PR #60 review).
+            'note' => self::noteCode($e) === null ? $e->getAttribute('note') : null,
+            /**
+             * A note written by the system, as a code: `item_taken_off` (points
+             * given back because an item was taken off the order). Null for a
+             * note a person wrote.
+             *
+             * @var 'item_taken_off'|null
+             */
+            'note_code' => self::noteCode($e),
             'order_id' => $e->getRelationValue('order')?->getAttribute('public_id'),
             'order_reference' => $e->getRelationValue('order')?->getAttribute('reference'),
             'by' => $actors[(int) $e->getAttribute('actor_id')] ?? null,
@@ -136,6 +162,12 @@ final class CustomerProfile
         ]));
 
         return $page;
+    }
+
+    /** The code of a note the system wrote, or null for one a person wrote. */
+    private static function noteCode(LoyaltyEntry $entry): ?string
+    {
+        return $entry->getAttribute('note') === LoyaltyLedger::PARTIAL_RETURN_NOTE ? LoyaltyLedger::PARTIAL_RETURN_NOTE : null;
     }
 
     /** @return list<array<string, mixed>> */
@@ -181,10 +213,13 @@ final class CustomerProfile
             ])->values()->all();
     }
 
-    /** active | suspended | deleted (no login left: the account was erased). */
+    /**
+     * active | suspended | deleted: the customer deleted their account (it is
+     * marked so, NF-166), or no login is left at all.
+     */
     private static function status(mixed $user): string
     {
-        if (! $user instanceof User) {
+        if (! $user instanceof User || $user->isDeleted()) {
             return 'deleted';
         }
 

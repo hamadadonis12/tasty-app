@@ -245,6 +245,12 @@ final class AccountController extends Controller
             throw DomainException::of(ErrorCode::Forbidden, message: __('You cannot do this to your own account.'));
         }
 
+        // Its owner deleted it: nothing more is done to it (NF-166). It is
+        // already suspended, signed out and anonymised.
+        if ($target->isDeleted()) {
+            throw DomainException::of(ErrorCode::AccountDeleted);
+        }
+
         return $target;
     }
 
@@ -267,6 +273,8 @@ final class AccountController extends Controller
             'role' => $user->primaryRole()?->value,
             'suspended' => $user->isSuspended(),
             'suspended_reason' => $user->suspended_reason,
+            // Deleted by its owner: shown as such, and no action applies.
+            'deleted' => $user->isDeleted(),
             'two_factor_enabled' => $user->hasTwoFactor(),
             'live_sessions' => $user->tokens()->count(),
         ];

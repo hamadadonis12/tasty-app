@@ -18,8 +18,11 @@ use Illuminate\Support\Facades\DB;
  * Drivers sign in by phone, so nobody loses a way in.
  *
  * Skipped: accounts that are also an administrator, owner or staff member, or
- * belong to a restaurant (they sign in by email), and addresses that are
- * already placeholders.
+ * belong to a restaurant (they sign in by email), addresses that are already
+ * placeholders, and demo addresses under the reserved ".test" domain. No real
+ * person can hold a ".test" address, so it blocks nobody, and it is what
+ * demo:remove-accounts looks for: moving it would hide the demo drivers -
+ * shared password, published phone numbers - from that command.
  *
  * Reversible: the "driver-moved-" form marks exactly the accounts changed
  * here. down() gives each its address back, unless someone else has taken
@@ -36,6 +39,7 @@ return new class extends Migration
                 join drivers d on d.user_id = u.id
                 where u.email not like '%.invalid'
                   and u.email not like '%@customers.tastylife.local'
+                  and lower(u.email) not like '%.test'
                   and not exists (
                       select 1 from model_has_roles mr
                       join roles r on r.id = mr.role_id

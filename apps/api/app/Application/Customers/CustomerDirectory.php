@@ -27,8 +27,9 @@ final class CustomerDirectory
     {
         return [
             'q' => ['nullable', 'string', 'max:120'],
-            // active | suspended (the login is stopped)
-            'status' => ['nullable', 'string', 'in:active,suspended'],
+            // active | suspended (the login is stopped by support) | deleted
+            // (the customer deleted their account, NF-166)
+            'status' => ['nullable', 'string', 'in:active,suspended,deleted'],
             // Joined on these days, on the default city's clock (G-117).
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
@@ -102,9 +103,11 @@ final class CustomerDirectory
         }
 
         if (($filters['status'] ?? null) === 'suspended') {
-            $query->whereHas('user', fn ($u) => $u->whereNotNull('suspended_at'));
+            $query->whereHas('user', fn ($u) => $u->whereNotNull('suspended_at')->whereNull('account_deleted_at'));
         } elseif (($filters['status'] ?? null) === 'active') {
             $query->whereHas('user', fn ($u) => $u->whereNull('suspended_at'));
+        } elseif (($filters['status'] ?? null) === 'deleted') {
+            $query->where(fn ($q) => $q->whereDoesntHave('user')->orWhereHas('user', fn ($u) => $u->whereNotNull('account_deleted_at')));
         }
 
         $tz = $this->cities->timezone(null);

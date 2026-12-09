@@ -67,11 +67,20 @@ export default async function AccountsPage({ searchParams }: { searchParams: Pro
                           : (account.phone ?? "—"))}
                     </span>
                     {account.role && <Pill>{codeLabel(t, "role", account.role)}</Pill>}
-                    {account.suspended && <Pill tone="bad">{t("accounts.suspended")}</Pill>}
+                    {account.deleted ? (
+                      <Pill>{t("accounts.deleted")}</Pill>
+                    ) : (
+                      account.suspended && <Pill tone="bad">{t("accounts.suspended")}</Pill>
+                    )}
                     {account.two_factor_enabled && <Pill tone="good">2FA</Pill>}
                     <span className="text-xs text-black/65">{t("accounts.sessions", { count: account.live_sessions })}</span>
                   </div>
-                  {account.id !== user?.id && <AccountActions userId={account.id} suspended={account.suspended} />}
+                  {/* A deleted account takes no action (NF-166); the API refuses them too. */}
+                  {account.deleted ? (
+                    <p className="mt-1 text-xs text-black/65">{t("accounts.deletedDetail")}</p>
+                  ) : (
+                    account.id !== user?.id && <AccountActions userId={account.id} suspended={account.suspended} />
+                  )}
                 </li>
               ))}
             </ul>

@@ -241,6 +241,8 @@ It is not a language preference of the person (tracker N-10, rule in
 | `finished_at` | timestamp(0) with time zone | yes |  |
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
+| `generation` | integer |  | `0` |
+| `progress_at` | timestamp(0) with time zone | yes |  |
 
 - Rule: `CHECK (((audience)::text = ANY ((ARRAY['customers'::character varying, 'drivers'::character varying])::text[])))`
 - Rule: `CHECK (((kind)::text = ANY ((ARRAY['offers'::character varying, 'service'::character varying])::text[])))`
@@ -2334,6 +2336,7 @@ Partitioned by day; one partition per day plus a catch-all.
 | `read_at` | timestamp(0) with time zone | yes |  |
 | `created_at` | timestamp(0) with time zone |  | `CURRENT_TIMESTAMP` |
 | `broadcast_id` | bigint | yes |  |
+| `pushed_at` | timestamp(0) with time zone | yes |  |
 
 - Link: `FOREIGN KEY (broadcast_id) REFERENCES broadcasts(id) ON DELETE CASCADE`
 - Link: `FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE`
@@ -2362,6 +2365,7 @@ Partitioned by day; one partition per day plus a catch-all.
 | `two_factor_recovery_codes` | text | yes |  |
 | `two_factor_confirmed_at` | timestamp(0) with time zone | yes |  |
 | `two_factor_last_step` | bigint | yes |  |
+| `account_deleted_at` | timestamp(0) with time zone | yes |  |
 
 - Link: `FOREIGN KEY (suspended_by) REFERENCES users(id) ON DELETE SET NULL`
 - Unique: `UNIQUE (phone)`

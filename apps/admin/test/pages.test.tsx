@@ -212,7 +212,7 @@ describe("account search (PR #53 review, finding 7)", () => {
       call.path.startsWith("/admin/accounts")
         ? { body: { data: [{
             id: "u-1", name: "Patrick Mbuyi", email: null, contact_email: "patrick@example.test", phone: "+243850000042",
-            role: "driver", suspended: false, suspended_reason: null, two_factor_enabled: false, live_sessions: 1,
+            role: "driver", suspended: false, suspended_reason: null, deleted: false, two_factor_enabled: false, live_sessions: 1,
           }] } }
         : { body: { data: { user: { id: "admin-1", name: "Ops", permissions: [] } } } },
     );
@@ -220,5 +220,21 @@ describe("account search (PR #53 review, finding 7)", () => {
 
     assert.match(view.text(), /patrick@example\.test \(unverified\)/);
     assert.doesNotMatch(view.text(), /\.invalid/);
+  });
+
+  it("shows an account its owner deleted as deleted, with no actions (NF-166)", async () => {
+    apiAnswers((call) =>
+      call.path.startsWith("/admin/accounts")
+        ? { body: { data: [{
+            id: "u-2", name: "Deleted customer", email: null, contact_email: null, phone: null, role: "customer",
+            suspended: true, suspended_reason: "Account deleted by the customer", deleted: true, two_factor_enabled: false, live_sessions: 0,
+          }] } }
+        : { body: { data: { user: { id: "admin-1", name: "Ops", permissions: [] } } } },
+    );
+    view = await render(await AccountsPage({ searchParams: Promise.resolve({ q: "deleted" }) }));
+
+    assert.match(view.text(), /Deleted by its owner/);
+    assert.doesNotMatch(view.text(), /Suspended/);
+    assert.doesNotMatch(view.text(), /Reinstate/);
   });
 });

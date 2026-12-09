@@ -65,11 +65,43 @@ final class ListExportTest extends TestCase
         $this->assertSame('Reference', $rows[0][0]);
         $this->assertSame($delivered->reference, $rows[1][0]);
         $this->assertContains('11000.00', $rows[1], 'Amounts are plain numbers in the currency, not centimes.');
-        $this->assertSame($delivered->customer->phone, $rows[1][6], 'Phones without an apostrophe.');
+        // No phone numbers unless asked for (NF-169).
+        $this->assertNotContains('Customer phone', $rows[0]);
+        $this->assertNotContains($delivered->customer->phone, $rows[1]);
 
         $audit = AuditLog::where('action', 'export.downloaded')->sole();
         $this->assertSame('orders', $audit->after['list']);
         $this->assertSame('delivered', $audit->after['filters']['status']);
+        $this->assertFalse($audit->after['with_contacts']);
+    }
+
+    #[Test]
+    public function customer_phones_and_emails_come_out_only_when_asked_for_by_someone_allowed(): void
+    {
+        // PR #60 review, NF-169.
+        $today = now('Africa/Kinshasa')->toDateString();
+        $order = Order::factory()->create();
+        $phone = $order->customer->phone;
+        Customer::whereKey($order->customer_id)->update(['email' => 'didier@example.cd', 'name' => 'Didier Mbuyi']);
+
+        $rows = $this->rows($this->download("orders?from={$today}&to={$today}&contacts=1")->assertOk()->streamedContent());
+        $this->assertSame('Customer phone', $rows[0][6]);
+        $this->assertSame($phone, $rows[1][6], 'Phones without an apostrophe.');
+        $this->assertTrue(AuditLog::where('action', 'export.downloaded')->latest('id')->first()->after['with_contacts']);
+
+        $rows = $this->rows($this->download('customers?q=didier&contacts=1')->assertOk()->streamedContent());
+        $this->assertSame(['Name', 'Phone', 'Email'], array_slice($rows[0], 0, 3));
+        $this->assertSame('didier@example.cd', $rows[1][2]);
+        $rows = $this->rows($this->download('customers?q=didier')->assertOk()->streamedContent());
+        $this->assertNotContains('didier@example.cd', $rows[1]);
+        $this->assertNotContains('Email', $rows[0]);
+
+        // Orders and downloads, given one by one, do not bring phone numbers.
+        $viewer = User::factory()->create();
+        $viewer->givePermissionTo(['admin.order.view', 'admin.data.export']);
+        $this->forgetAuthenticatedUser();
+        $this->actingAs($viewer)->get("/api/v1/admin/exports/orders?from={$today}&to={$today}&contacts=1")->assertForbidden();
+        $this->actingAs($viewer)->get("/api/v1/admin/exports/orders?from={$today}&to={$today}")->assertOk();
     }
 
     #[Test]

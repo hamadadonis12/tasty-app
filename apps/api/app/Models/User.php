@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Domain\Accounts\Role;
+use App\Domain\Shared\ErrorCode;
+use App\Domain\Shared\Exceptions\DomainException;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -46,6 +48,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'suspended_at' => 'datetime',
+            'account_deleted_at' => 'datetime',
             'last_login_at' => 'datetime',
             'two_factor_secret' => 'encrypted',
             'two_factor_recovery_codes' => 'encrypted:array',
@@ -61,6 +64,16 @@ class User extends Authenticatable
     public function isSuspended(): bool
     {
         return $this->suspended_at !== null;
+    }
+
+    /**
+     * Deleted by its owner (AccountDeletion): anonymised and suspended for
+     * good. Not the same as suspended - support may not reinstate it, change
+     * it or give it anything (PR #60 review, NF-166).
+     */
+    public function isDeleted(): bool
+    {
+        return $this->account_deleted_at !== null;
     }
 
     public function primaryRole(): ?Role
@@ -100,6 +113,11 @@ class User extends Authenticatable
 
     public function reinstate(): void
     {
+        // A deleted account stays stopped, whoever asks.
+        if ($this->isDeleted()) {
+            throw DomainException::of(ErrorCode::AccountDeleted);
+        }
+
         $this->forceFill([
             'suspended_at' => null,
             'suspended_reason' => null,

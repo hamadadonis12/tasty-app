@@ -231,15 +231,26 @@ final class LoyaltyLedger
      * Points given by support to make up for something that went wrong
      * (tracker G-129).
      *
-     * Capped twice: a single gift, and everything one customer received this
-     * way in the last thirty days. The customer row is locked while the
-     * thirty-day total is read, so two administrators answering the same
-     * complaint at once cannot both slip under the cap. The reason is kept
+     * Capped three times: a single gift, everything one customer received
+     * this way in the last thirty days, and everything one administrator
+     * gave this way in the last 24 hours (NF-167). The customer row, and the
+     * administrator's own lock, are held while the totals are read, so two
+     * gifts at once cannot both slip under a cap. A gift refused by the
+     * administrator's cap says so in the error (details.limit), for the
+     * audit trail. The reason is kept
      * on the entry for staff; the customer sees "a gift from TastyLife"
      * (LoyaltyController), never the internal note.
+     *
+     * Refused for a deleted account (ACCOUNT_DELETED, NF-166): nobody can
+     * spend the points, so they would only inflate the ledger.
      */
     public function goodwill(Customer $customer, int $points, User $actor, string $reason): LoyaltyEntry
     {
+        $login = $customer->getAttribute('user_id') === null ? null : User::query()->find($customer->getAttribute('user_id'));
+        if (! $login instanceof User || $login->isDeleted()) {
+            throw DomainException::of(ErrorCode::AccountDeleted);
+        }
+
         $perGrant = (int) config('growth.goodwill.max_points_per_grant', 50000);
         $perMonth = (int) config('growth.goodwill.max_points_per_30_days', 100000);
 
@@ -249,8 +260,29 @@ final class LoyaltyLedger
             ]);
         }
 
-        return DB::transaction(function () use ($customer, $points, $actor, $reason, $perMonth): LoyaltyEntry {
+        $perAdmin = (int) config('growth.goodwill.max_points_per_admin_per_day', 300000);
+
+        return DB::transaction(function () use ($customer, $points, $actor, $reason, $perMonth, $perAdmin): LoyaltyEntry {
             DB::table('customers')->where('id', $customer->id)->lockForUpdate()->first();
+            // Always after the customer's lock, so two gifts never wait on
+            // each other in opposite orders.
+            DB::select('select pg_advisory_xact_lock(hashtext(?))', ['goodwill-admin:'.$actor->id]);
+
+            $byAdmin = (int) LoyaltyEntry::where('actor_id', $actor->id)
+                ->where('reason', 'goodwill')
+                ->where('occurred_at', '>=', now()->subDay())
+                ->sum('points');
+
+            if ($byAdmin + $points > $perAdmin) {
+                throw DomainException::of(ErrorCode::ValidationFailed, [
+                    'points' => [__('You can give :left more goodwill points in the next 24 hours (at most :max a day for one administrator). Ask another administrator if more is needed.', [
+                        'left' => max(0, $perAdmin - $byAdmin),
+                        'max' => $perAdmin,
+                    ])],
+                    'limit' => 'per_administrator',
+                    'given_last_24_hours' => $byAdmin,
+                ]);
+            }
 
             $given = (int) LoyaltyEntry::where('customer_id', $customer->id)
                 ->where('reason', 'goodwill')

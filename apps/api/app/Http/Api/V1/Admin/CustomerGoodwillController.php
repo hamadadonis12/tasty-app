@@ -21,9 +21,10 @@ use Illuminate\Support\Facades\DB;
  * Goodwill points for a customer, from support (tracker G-129).
  *
  * The usual way to say sorry for a late or wrong order. Always with a reason,
- * always on the audit trail, capped per gift and per customer per thirty days
- * (config growth.goodwill), and safe to retry: the route requires an
- * Idempotency-Key, so a double click or a resent form gives once.
+ * always on the audit trail, capped per gift, per customer per thirty days
+ * and per administrator per day (config growth.goodwill), and safe to retry: the route requires an
+ * Idempotency-Key, so a double click or a resent form gives once. Refused
+ * for a deleted account (ACCOUNT_DELETED; LoyaltyLedger::goodwill).
  */
 final class CustomerGoodwillController extends Controller
 {
@@ -46,29 +47,42 @@ final class CustomerGoodwillController extends Controller
         $model = Customer::query()->where('public_id', $customer)->with('user')
             ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
 
-        // An erased account cannot spend points; giving them would only
-        // inflate the ledger.
-        if ($model->getAttribute('user_id') === null) {
-            throw DomainException::of(ErrorCode::ValidationFailed, [
-                'customer' => [__('This account was deleted. Points cannot be given to it.')],
-            ]);
-        }
-
         $reason = trim($validated['reason']);
 
-        $entry = DB::transaction(function () use ($model, $validated, $reason, $request) {
-            $entry = $this->loyalty->goodwill($model, (int) $validated['points'], $request->user(), $reason);
+        try {
+            $entry = DB::transaction(function () use ($model, $validated, $reason, $request) {
+                $entry = $this->loyalty->goodwill($model, (int) $validated['points'], $request->user(), $reason);
 
-            $this->audit->record(
-                action: 'customer.goodwill_points_given',
-                subject: $model,
-                actor: $request->user(),
-                reason: $reason,
-                after: ['points' => (int) $validated['points'], 'entry' => $entry->getAttribute('public_id')],
-            );
+                $this->audit->record(
+                    action: 'customer.goodwill_points_given',
+                    subject: $model,
+                    actor: $request->user(),
+                    reason: $reason,
+                    after: ['points' => (int) $validated['points'], 'entry' => $entry->getAttribute('public_id')],
+                );
 
-            return $entry;
-        });
+                return $entry;
+            });
+        } catch (DomainException $e) {
+            // An administrator reaching their own daily limit is worth a
+            // look (NF-167): kept on the trail, outside the refused gift's
+            // rolled-back transaction.
+            if (($e->details['limit'] ?? null) === 'per_administrator') {
+                $this->audit->record(
+                    action: 'customer.goodwill_refused',
+                    subject: $model,
+                    actor: $request->user(),
+                    reason: $reason,
+                    after: [
+                        'points' => (int) $validated['points'],
+                        'limit' => 'per_administrator',
+                        'given_last_24_hours' => (int) ($e->details['given_last_24_hours'] ?? 0),
+                    ],
+                );
+            }
+
+            throw $e;
+        }
 
         return ApiResponse::data([
             'id' => $entry->getAttribute('public_id'),
