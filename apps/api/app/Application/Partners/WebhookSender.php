@@ -119,10 +119,16 @@ final class WebhookSender
         return 't='.$timestamp.',v1='.hash_hmac('sha256', $timestamp.'.'.$body, $secret);
     }
 
-    /** How long a claim lasts: one request, its connection and the name lookup, with room to spare. */
+    /**
+     * How long a claim lasts: its wave - the name lookups of every endpoint
+     * in it, then one request each, at once - with room to spare.
+     */
     public static function leaseSeconds(): int
     {
-        return max(60, 4 * (int) config('partners.webhooks.timeout_seconds', 5) + 30);
+        $timeout = max(1, (int) config('partners.webhooks.timeout_seconds', 5));
+        $parallel = max(1, (int) config('partners.webhooks.concurrency', 8));
+
+        return max(60, (4 + $parallel) * $timeout + 30);
     }
 
     /** What claimOne answers for a delivery it set aside instead of leasing. */
