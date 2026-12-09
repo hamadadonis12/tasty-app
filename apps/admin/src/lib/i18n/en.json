@@ -1040,6 +1040,7 @@
   "customers.reason.bonus": "Bonus",
   "customers.reason.referral": "Invited a friend",
   "customers.reason.goodwill": "Goodwill gift from support",
+  "customers.noteCode.item_taken_off": "Returned: an item was taken off the order",
   "customers.problems": "Disputes and support requests",
   "customers.noProblems": "No disputes or support requests",
   "customers.dispute": "Dispute about order {order}",

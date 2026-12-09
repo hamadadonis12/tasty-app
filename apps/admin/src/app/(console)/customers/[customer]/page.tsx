@@ -199,7 +199,8 @@ export default async function CustomerPage({
               <tr key={entry.id} className="align-top">
                 <td className="py-2 pr-3 text-black/60">{shortDateTime(entry.occurred_at, locale)}</td>
                 <td className="py-2 pr-3">
-                  {t(`customers.reason.${entry.reason}` as MessageKey)}
+                  {/* A partial give-back is a "reversed" entry, but the order was not cancelled. */}
+                  {entry.note_code === "item_taken_off" ? t("customers.noteCode.item_taken_off") : t(`customers.reason.${entry.reason}` as MessageKey)}
                   {entry.order_reference && entry.order_id && (
                     <Link href={`/orders/${entry.order_id}`} className="ml-1 underline">
                       {entry.order_reference}

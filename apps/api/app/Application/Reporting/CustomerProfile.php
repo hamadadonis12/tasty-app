@@ -143,8 +143,18 @@ final class CustomerProfile
             'id' => $e->getAttribute('public_id'),
             'reason' => $e->getAttribute('reason'),
             'points' => (int) $e->getAttribute('points'),
-            // Staff see the note as written, including a goodwill reason.
-            'note' => $e->getAttribute('note'),
+            // Staff see the note as written, including a goodwill reason -
+            // except a note the system wrote as a code, which is given as
+            // note_code for the console to word (PR #60 review).
+            'note' => self::noteCode($e) === null ? $e->getAttribute('note') : null,
+            /**
+             * A note written by the system, as a code: `item_taken_off` (points
+             * given back because an item was taken off the order). Null for a
+             * note a person wrote.
+             *
+             * @var 'item_taken_off'|null
+             */
+            'note_code' => self::noteCode($e),
             'order_id' => $e->getRelationValue('order')?->getAttribute('public_id'),
             'order_reference' => $e->getRelationValue('order')?->getAttribute('reference'),
             'by' => $actors[(int) $e->getAttribute('actor_id')] ?? null,
@@ -152,6 +162,12 @@ final class CustomerProfile
         ]));
 
         return $page;
+    }
+
+    /** The code of a note the system wrote, or null for one a person wrote. */
+    private static function noteCode(LoyaltyEntry $entry): ?string
+    {
+        return $entry->getAttribute('note') === LoyaltyLedger::PARTIAL_RETURN_NOTE ? LoyaltyLedger::PARTIAL_RETURN_NOTE : null;
     }
 
     /** @return list<array<string, mixed>> */

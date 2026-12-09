@@ -75,6 +75,8 @@ export type LedgerEntry = {
   reason: string;
   points: number;
   note: string | null;
+  /** A note the system wrote, as a code the console words. */
+  note_code: "item_taken_off" | null;
   order_id: string | null;
   order_reference: string | null;
   by: string | null;

@@ -76,7 +76,10 @@ function customerApi(permissions: string[]) {
   return (call: ApiCall) => {
     if (call.path.startsWith("/auth/me")) return me(permissions);
     if (call.path.startsWith(`/admin/customers/${CUSTOMER}/loyalty`)) {
-      return page([{ id: "l-1", reason: "goodwill", points: 500, note: "Late order", order_id: null, order_reference: null, by: "Grace", occurred_at: null }]);
+      return page([
+        { id: "l-1", reason: "goodwill", points: 500, note: "Late order", note_code: null, order_id: null, order_reference: null, by: "Grace", occurred_at: null },
+        { id: "l-2", reason: "reversed", points: 40, note: null, note_code: "item_taken_off", order_id: "o-1", order_reference: "TL-77", by: null, occurred_at: null },
+      ]);
     }
     if (call.path.startsWith(`/admin/customers/${CUSTOMER}`)) return { body: { data: profile() } };
     if (call.path.startsWith("/admin/orders")) {
@@ -101,6 +104,10 @@ describe("a customer's page (G-129)", () => {
     assert.ok(view.get('a[href="/orders/o-1"]'));
     assert.match(view.text(), /Goodwill gift from support/);
     assert.match(view.text(), /by Grace/);
+    // A note the system wrote is worded, never shown as its code (PR #60 review).
+    assert.match(view.text(), /Returned: an item was taken off the order/);
+    assert.doesNotMatch(view.text(), /item_taken_off/);
+    assert.doesNotMatch(view.text(), /Returned from a cancelled order/);
     assert.ok(view.get('a[href="/disputes/d-1"]'));
     assert.ok(view.get('a[href="/support/c-1"]'));
     // Both actions are there for someone allowed to use them.

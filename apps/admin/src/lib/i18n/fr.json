@@ -1040,6 +1040,7 @@
   "customers.reason.bonus": "Bonus",
   "customers.reason.referral": "Parrainage d’un ami",
   "customers.reason.goodwill": "Geste commercial du support",
+  "customers.noteCode.item_taken_off": "Rendus : un article a été retiré de la commande",
   "customers.problems": "Litiges et demandes d’assistance",
   "customers.noProblems": "Aucun litige ni demande d’assistance",
   "customers.dispute": "Litige sur la commande {order}",

@@ -7,6 +7,7 @@ namespace Tests\Feature\Api\Admin;
 use App\Application\Cities\CityDirectory;
 use App\Application\Customers\AccountDeletion;
 use App\Application\Customers\CustomerDirectory;
+use App\Application\Customers\LoyaltyLedger;
 use App\Domain\Orders\OrderStatus;
 use App\Models\AuditLog;
 use App\Models\Customer;
@@ -222,6 +223,24 @@ final class CustomerLookupTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.0.note', 'A gift from TastyLife')
             ->assertJsonMissing(['note' => 'Order arrived an hour late']);
+    }
+
+    #[Test]
+    public function a_note_the_system_wrote_is_given_as_a_code_not_as_raw_text(): void
+    {
+        // PR #60 review: the page showed "item_taken_off".
+        $customer = $this->customer();
+        $order = Order::factory()->create(['customer_id' => $customer->id]);
+        LoyaltyEntry::create(['customer_id' => $customer->id, 'reason' => 'reversed', 'points' => 40, 'order_id' => $order->id,
+            'note' => LoyaltyLedger::PARTIAL_RETURN_NOTE, 'occurred_at' => now()->subMinute()]);
+        LoyaltyEntry::create(['customer_id' => $customer->id, 'reason' => 'adjustment', 'points' => 5, 'note' => 'Typed by support', 'occurred_at' => now()]);
+
+        $this->actingAs($this->admin)->getJson("/api/v1/admin/customers/{$customer->public_id}/loyalty")
+            ->assertOk()
+            ->assertJsonPath('data.0.note', 'Typed by support')
+            ->assertJsonPath('data.0.note_code', null)
+            ->assertJsonPath('data.1.note', null)
+            ->assertJsonPath('data.1.note_code', 'item_taken_off');
     }
 
     #[Test]
