@@ -89,12 +89,26 @@ void main() {
     expect((body['device'] as Map)['platform'], 'huawei');
   });
 
+  test('asking for a sign-in code names the phone, without its push token', () async {
+    final repo = ApiAuthRepository(client: client, tokens: tokens, devices: devices());
+
+    await repo.requestLoginCode('+243850000011');
+
+    final body = jsonDecode(sent.single.body) as Map<String, dynamic>;
+    expect(sent.single.url.path, '/api/v1/customer/auth/login/request');
+    expect(body, {
+      'phone': '+243850000011',
+      'device': {'install_id': 'test-install', 'platform': 'huawei'},
+    });
+  });
+
   test('without a registrar the request is as before', () async {
     final repo = ApiAuthRepository(client: client, tokens: tokens);
 
     await repo.verifyLoginCode(phone: '+243850000011', code: '123456', deviceName: 'customer-app');
+    await repo.requestLoginCode('+243850000011');
 
-    expect((jsonDecode(sent.single.body) as Map).containsKey('device'), isFalse);
+    expect(sent.map((r) => (jsonDecode(r.body) as Map).containsKey('device')), [false, false]);
   });
 
   test('signing out releases this phone before the token is dropped', () async {

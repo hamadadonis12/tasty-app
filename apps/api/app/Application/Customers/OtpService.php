@@ -51,6 +51,7 @@ final class OtpService
         ?int $pendingRegistrationId = null,
         ?string $ip = null,
         bool $send = true,
+        ?string $device = null,
     ): array {
         // Codes cost money to send. Only countries TastyLife operates in are
         // served, so a script cannot run up an SMS bill to premium foreign
@@ -79,22 +80,34 @@ final class OtpService
         }
 
         /*
-         * The number's ceiling, the bill's guard when addresses change: 30
-         * codes a day to addresses that have never signed in with this
-         * number. Hard, so guessing stays bounded at 30 codes x 5 tries a
-         * day (PR #53 review, finding 3). An address that has signed in with
-         * the number before is not counted, so a stranger using the 30 up
-         * never keeps the owner from getting a code on their usual network
-         * (review L3).
+         * The number's ceiling, the bill's guard when addresses change: a few
+         * codes per number and kind of code to phones and addresses that have
+         * never signed in with it - 8 every 6 hours by default. Hard, so
+         * guessing stays bounded (PR #53 review, finding 3). The phone and
+         * the exact address that signed in with the number before are not
+         * counted, so a stranger using it up never keeps the owner from
+         * getting a code there (review L3, PR #60 review, finding 3).
+         *
+         * The trade-off (PR #60 review): it used to be 30 a day. Thirty
+         * requests from three addresses then kept every new phone from
+         * getting a code for that number for up to a day. Now the strangers'
+         * allowance is smaller and renews every few hours: about the same
+         * bill at most (32 a day), but a stranger who stops can hold a new
+         * phone back for 6 hours at most, and only one that has never signed
+         * in with the number - the customer's own phone, which the app names
+         * by its install id, always gets its code. Holding a new phone back
+         * for longer would need someone to keep sending requests, paid for
+         * by TastyLife up to that bound.
          *
          * Claimed before the code is made, atomically, and handed back if no
          * code goes out (cooldown, lock). The wait given to a stranger is
          * coarse - whole hours - so it cannot be used to time requests to the
          * moment a slot opens (finding 2).
          */
-        $ceiling = KnownSignIns::recognise('otp:'.$phone->e164, $ip) === Recognition::Address ? null : $this->ceilingKey($phone, $purpose);
+        $known = KnownSignIns::recognise('otp:'.$phone->e164, $ip, $device ?? KnownSignIns::deviceOf(request()));
+        $ceiling = in_array($known, [Recognition::Device, Recognition::Address], true) ? null : $this->ceilingKey($phone, $purpose);
 
-        if ($ceiling !== null && RateLimiter::hit($ceiling, 86400) > (int) config('otp.daily_per_phone_all_addresses')) {
+        if ($ceiling !== null && RateLimiter::hit($ceiling, 3600 * (int) config('otp.unknown_window_hours')) > (int) config('otp.unknown_per_phone')) {
             RateLimiter::decrement($ceiling);
 
             throw DomainException::of(ErrorCode::RateLimited, [
@@ -233,7 +246,7 @@ final class OtpService
      * @return OtpCode the consumed record, so a caller can read its
      *                 pending_registration_id
      */
-    public function verify(PhoneNumber $phone, OtpPurpose $purpose, string $submitted, ?string $ip = null): OtpCode
+    public function verify(PhoneNumber $phone, OtpPurpose $purpose, string $submitted, ?string $ip = null, ?string $device = null): OtpCode
     {
         $ip = $this->requester($ip);
 
@@ -297,7 +310,8 @@ final class OtpService
         });
 
         if ($outcome['ok'] === true) {
-            KnownSignIns::remember('otp:'.$phone->e164, $ip);
+            // The phone too: the apps send its install id with the code.
+            KnownSignIns::remember('otp:'.$phone->e164, $ip, $device ?? KnownSignIns::deviceOf(request()));
 
             return $outcome['record'];
         }

@@ -41,11 +41,11 @@ final class CustomerAuthService
      * shape is the same either way, and a number with no account simply never
      * receives a usable code.
      */
-    public function requestLoginCode(string $phoneInput, ?string $ip = null): array
+    public function requestLoginCode(string $phoneInput, ?string $ip = null, ?string $device = null): array
     {
         $phone = PhoneNumber::parse($phoneInput);
 
-        $result = $this->otp->issue($phone, OtpPurpose::Login, ip: $ip);
+        $result = $this->otp->issue($phone, OtpPurpose::Login, ip: $ip, device: $device);
 
         return $result + ['phone' => $phone->masked()];
     }

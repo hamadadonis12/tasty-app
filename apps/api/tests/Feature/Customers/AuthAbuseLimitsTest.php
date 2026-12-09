@@ -152,7 +152,7 @@ final class AuthAbuseLimitsTest extends TestCase
     {
         // PR #53 review, finding 3: past the ceiling codes stop, so guessing
         // stays bounded. The wait given is coarse, whole hours.
-        config(['otp.daily_per_phone' => 10, 'otp.daily_per_phone_all_addresses' => 2]);
+        config(['otp.daily_per_phone' => 10, 'otp.unknown_per_phone' => 2]);
 
         $codes = [];
         foreach (['203.0.113.1', '203.0.113.2', '203.0.113.3'] as $ip) {
@@ -171,9 +171,71 @@ final class AuthAbuseLimitsTest extends TestCase
     }
 
     #[Test]
+    public function strangers_using_up_a_number_hold_a_new_phone_back_hours_not_a_day(): void
+    {
+        // PR #60 review, finding 3: 30 requests from three addresses kept
+        // every new phone from getting a code for that number for a day.
+        $this->assertSame(8, (int) config('otp.unknown_per_phone'));
+        $this->assertSame(6, (int) config('otp.unknown_window_hours'));
+        $ask = fn (string $ip) => $this->withServerVariables(['REMOTE_ADDR' => $ip])
+            ->postJson('/api/v1/customer/auth/login/request', ['phone' => '+243850000001']);
+
+        foreach (range(1, 8) as $n) {
+            Carbon::setTestNow(now()->addMinutes(2));
+            $ask('203.0.113.'.$n)->assertOk();
+        }
+        Carbon::setTestNow(now()->addMinutes(2));
+        $refused = $ask('203.0.113.9')->assertStatus(429);
+        $this->assertLessThanOrEqual(6 * 3600, $refused->json('error.details.retry_after_seconds'));
+
+        // Six hours on, a phone that has never used the number gets a code.
+        Carbon::setTestNow(now()->addHours(6));
+        $ask('198.51.100.20')->assertOk();
+    }
+
+    #[Test]
+    public function the_customers_own_phone_gets_its_code_whatever_strangers_did(): void
+    {
+        // PR #60 review, finding 3: the app names the phone asking by its
+        // install id, so a new address after a carrier change still counts
+        // as the customer's.
+        config(['otp.unknown_per_phone' => 2]);
+        $phone = ['install_id' => 'customer-phone-01', 'platform' => 'android'];
+        Customer::create([
+            'first_name' => 'Grace', 'last_name' => 'Mbuyi', 'name' => 'Grace Mbuyi',
+            'phone' => '+243850000001', 'phone_verified_at' => now(),
+        ]);
+
+        // Grace signed in on her phone last month.
+        $code = $this->withServerVariables(['REMOTE_ADDR' => '41.243.7.10'])
+            ->postJson('/api/v1/customer/auth/login/request', ['phone' => '+243850000001', 'device' => $phone])
+            ->assertOk()->json('data.code');
+        $this->withServerVariables(['REMOTE_ADDR' => '41.243.7.10'])
+            ->postJson('/api/v1/customer/auth/login/verify', ['phone' => '+243850000001', 'code' => $code, 'device_name' => 'customer-app', 'device' => $phone])
+            ->assertOk();
+
+        // Strangers use the number's allowance up, one claiming a phone.
+        foreach (['203.0.113.1', '203.0.113.2', '203.0.113.3'] as $ip) {
+            Carbon::setTestNow(now()->addMinutes(2));
+            $this->withServerVariables(['REMOTE_ADDR' => $ip])->postJson('/api/v1/customer/auth/login/request', [
+                'phone' => '+243850000001', 'device' => ['install_id' => 'someone-else-01', 'platform' => 'android'],
+            ]);
+        }
+        Carbon::setTestNow(now()->addMinutes(2));
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.4'])
+            ->postJson('/api/v1/customer/auth/login/request', ['phone' => '+243850000001'])->assertStatus(429);
+
+        // Her phone, on an address it has never had, still gets a code.
+        Carbon::setTestNow(now()->addMinutes(2));
+        $this->withServerVariables(['REMOTE_ADDR' => '102.68.1.1'])
+            ->postJson('/api/v1/customer/auth/login/request', ['phone' => '+243850000001', 'device' => $phone])
+            ->assertOk();
+    }
+
+    #[Test]
     public function a_refused_request_does_not_use_up_the_ceiling(): void
     {
-        config(['otp.daily_per_phone_all_addresses' => 2]);
+        config(['otp.unknown_per_phone' => 2]);
         $phone = PhoneNumber::parse('+243850000001');
 
         $this->otp->issue($phone, OtpPurpose::Login, ip: '203.0.113.1');
@@ -212,7 +274,7 @@ final class AuthAbuseLimitsTest extends TestCase
     #[Test]
     public function an_address_that_signed_in_with_the_number_is_not_slowed_down(): void
     {
-        config(['otp.daily_per_phone_all_addresses' => 1]);
+        config(['otp.unknown_per_phone' => 1]);
         $phone = PhoneNumber::parse('+243850000001');
 
         // The owner signed in from home before.

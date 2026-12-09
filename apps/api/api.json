@@ -2200,6 +2200,65 @@
                                     "phone": {
                                         "type": "string",
                                         "maxLength": 24
+                                    },
+                                    "device": {
+                                        "type": "object",
+                                        "properties": {
+                                            "install_id": {
+                                                "type": "string",
+                                                "pattern": "^[A-Za-z0-9_-]+$",
+                                                "minLength": 8,
+                                                "maxLength": 64
+                                            },
+                                            "platform": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "ios",
+                                                    "android",
+                                                    "huawei",
+                                                    "web"
+                                                ]
+                                            },
+                                            "push_token": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "maxLength": 512
+                                            },
+                                            "push_service": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "enum": [
+                                                    "fcm",
+                                                    "hms",
+                                                    null
+                                                ]
+                                            },
+                                            "model": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "maxLength": 80
+                                            },
+                                            "os_version": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "maxLength": 40
+                                            },
+                                            "app_version": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "maxLength": 20
+                                            }
+                                        }
                                     }
                                 },
                                 "required": [

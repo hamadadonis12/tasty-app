@@ -40,12 +40,16 @@ return [
     // Per number, per address, per kind of code (audit NF-001).
     'daily_per_phone' => (int) env('OTP_DAILY_PER_PHONE', 10),
     /*
-     * Per number, to addresses that have never signed in with it: the bill's
-     * ceiling when addresses change, and the bound on guessing (30 codes x 5
-     * tries). Addresses that have signed in with the number are not counted
-     * (review L3), so a stranger using it up does not keep the owner out.
+     * Per number and kind of code, to phones and addresses that have never
+     * signed in with it: the bill's ceiling when addresses change, and the
+     * bound on guessing (8 codes x 5 tries every 6 hours). The phone and the
+     * address that signed in with the number are not counted (review L3), so
+     * a stranger using it up does not keep the owner out; and it renews every
+     * few hours rather than daily (PR #60 review), so it cannot keep a new
+     * phone from getting a code for a whole day. See OtpService::issue().
      */
-    'daily_per_phone_all_addresses' => (int) env('OTP_DAILY_PER_PHONE_ALL_ADDRESSES', 30),
+    'unknown_per_phone' => (int) env('OTP_UNKNOWN_PER_PHONE', 8),
+    'unknown_window_hours' => max(1, (int) env('OTP_UNKNOWN_WINDOW_HOURS', 6)),
     'daily_per_ip' => (int) env('OTP_DAILY_PER_IP', 200),
 
     /*
