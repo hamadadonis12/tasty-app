@@ -42,6 +42,15 @@ void main() {
       expect(kotlin, contains('Intent(context, OfferActivity::class.java)'));
     });
 
+    test('a newer offer replaces the one on the lock screen, with its own timer (NF-164)', () {
+      expect(manifest, matches(RegExp(r'android:name="\.OfferActivity"[^>]*android:launchMode="singleTop"')));
+      final offerActivity = File('android/app/src/main/kotlin/com/tastylife/driver/OfferActivity.kt').readAsStringSync();
+      final onNewIntent = RegExp(r'override fun onNewIntent\(intent: Intent\) \{[\s\S]*?setIntent\(intent\)[\s\S]*?show\(\)');
+      expect(offerActivity, matches(onNewIntent));
+      // The old offer's timer is dropped before the new one is set.
+      expect(offerActivity, matches(RegExp(r'handler\.removeCallbacksAndMessages\(null\)\s+val ttlSeconds')));
+    });
+
     test('hears offer pushes with the app closed, the way Firebase does', () {
       final receiver = RegExp(
         r'<receiver\s+android:name="\.OfferPushReceiver"\s+android:exported="true"\s+'
