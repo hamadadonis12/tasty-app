@@ -16,7 +16,7 @@ trap 'rm -rf "$work"' EXIT
 
 fill() {
     sed -e 's/^APP_KEY=$/APP_KEY=base64:dGVzdA==/' \
-        -e 's/^\(DB_PASSWORD\|APP_DB_PASSWORD\|REDIS_PASSWORD\|REVERB_APP_KEY\|REVERB_APP_SECRET\|DEMO_PASSWORD\|METRICS_TOKEN\)=$/\1=test-value/' \
+        -e 's/^\(DB_PASSWORD\|APP_DB_PASSWORD\|REDIS_PASSWORD\|REVERB_APP_KEY\|REVERB_APP_SECRET\|DEMO_PASSWORD\|METRICS_TOKEN\|GRAFANA_ADMIN_PASSWORD\)=$/\1=test-value/' \
         "$1" > "$2"
 }
 fill "$root/.env.example" "$work/production.env"

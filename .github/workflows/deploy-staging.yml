@@ -6,7 +6,8 @@ name: Deploy staging
 # replaces the services one at a time and rolls back on its own if the
 # release is unhealthy.
 #
-# Skipped cleanly - green, with a notice - until the staging secrets exist:
+# Skipped cleanly - green, with a notice - until the staging secrets exist
+# (environment secrets of the staging environment, limited to main):
 #   STAGING_SSH_HOST         the server's address
 #   STAGING_SSH_KEY          private key; its public half is the
 #                            tastylife_ci_deploy_key in the Ansible inventory
@@ -44,6 +45,11 @@ jobs:
   configured:
     name: Staging configured?
     runs-on: ubuntu-latest
+    # The SSH secrets live in the staging environment, which only main may
+    # use (Settings > Environments > staging > Deployment branches: main).
+    # Kept out of repository secrets, where any branch's workflow could read
+    # them (security review H1).
+    environment: staging
     outputs:
       ready: ${{ steps.check.outputs.ready }}
     steps:

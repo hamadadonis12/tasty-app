@@ -44,9 +44,6 @@ object OfferAlerts {
     const val OFFERS_CHANNEL = "delivery_offers"
     const val UPDATES_CHANNEL = "driver_updates"
 
-    /** On the intent that opens the app from an offer. */
-    const val EXTRA_OFFER = "com.tastylife.driver.OFFER"
-
     private const val OFFER_TYPE = "offer.created"
 
     /** One offer at a time: a newer one replaces the older. */
@@ -119,9 +116,13 @@ object OfferAlerts {
         if (!notificationsAllowed(context)) return
         createChannels(context)
 
-        val open = Intent(context, MainActivity::class.java).apply {
+        // OfferActivity, not the app: only it may show over the lock screen,
+        // and it asks for the phone's code before the app opens.
+        val open = Intent(context, OfferActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            putExtra(EXTRA_OFFER, true)
+            putExtra(OfferActivity.EXTRA_TITLE, title)
+            putExtra(OfferActivity.EXTRA_BODY, body)
+            if (ttlSeconds != null) putExtra(OfferActivity.EXTRA_TTL_SECONDS, ttlSeconds)
         }
         val pending = PendingIntent.getActivity(
             context,

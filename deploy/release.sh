@@ -64,8 +64,17 @@ mkdir -p deploy/secrets && chmod 700 deploy/secrets
 find deploy/secrets -type f ! -perm 600 -exec chmod 600 {} +
 
 # The admin console should only open from known addresses (audit NF-140).
+# Production refuses to release without a decision (security review M1): set
+# the office/VPN ranges, or "0.0.0.0/0 ::/0" to open it on purpose.
 if [ -z "$(tl_setting ADMIN_ALLOWED_IPS)" ]; then
+    if [ "$TL_ENV" = production ]; then
+        echo "ADMIN_ALLOWED_IPS is not set. Set the addresses allowed to open the admin console" >&2
+        echo "(e.g. \"41.243.12.0/24 10.8.0.0/16\"), or \"0.0.0.0/0 ::/0\" to leave it open on purpose." >&2
+        exit 1
+    fi
     echo "WARNING: ADMIN_ALLOWED_IPS is not set - the admin console is open to the whole internet."
+elif [[ " $(tl_setting ADMIN_ALLOWED_IPS) " == *" 0.0.0.0/0 "* ]]; then
+    echo "WARNING: ADMIN_ALLOWED_IPS lets every address open the admin console."
 fi
 
 # Generated once and kept in the plain settings file, so nobody has to

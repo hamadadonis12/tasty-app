@@ -86,12 +86,19 @@ would drop those addresses: carry the blocks over first.
 
    The repository is private: add a **read-only deploy key** for the server
    in GitHub (Settings > Deploy keys) and configure it for root.
-4. In GitHub (Settings > Secrets and variables > Actions):
-   - secrets `STAGING_SSH_HOST`, `STAGING_SSH_KEY` (the private half of
+4. In GitHub (Settings > Environments > `staging`): set **Deployment
+   branches** to `main` only, then add as **environment** secrets (not
+   repository secrets, which every branch's workflow can read):
+   - `STAGING_SSH_HOST`, `STAGING_SSH_KEY` (the private half of
      `staging-ci`), `STAGING_SSH_KNOWN_HOSTS` (`ssh-keyscan <host>`);
+   and in Settings > Secrets and variables > Actions:
    - variables `STAGING_API_URL` (`https://api.staging.<domain>/api/v1`) and
      `STAGING_URL` (the restaurant portal's address, shown on the deploy).
 5. Push to `main`, or run "Deploy staging" by hand.
+
+The server side refuses any commit that is not on `main` as well
+(`deploy/ci-release.sh`, tested by `deploy/tests/ci-release-test.sh`): the
+key can reach a server that also runs production.
 
 Until the three secrets exist, the workflow finishes green with a notice
 saying staging is not set up.

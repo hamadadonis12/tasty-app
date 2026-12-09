@@ -12,8 +12,8 @@ metadata:
     {{- with $.Values.ingress.annotations }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
-    {{- if and (eq $site "admin") $.Values.ingress.adminAllowedSourceRanges }}
-    nginx.ingress.kubernetes.io/whitelist-source-range: {{ $.Values.ingress.adminAllowedSourceRanges | quote }}
+    {{- if eq $site "admin" }}
+    nginx.ingress.kubernetes.io/whitelist-source-range: {{ required "ingress.adminAllowedSourceRanges is required: the addresses allowed to open the admin console (\"0.0.0.0/0\" to open it on purpose)" $.Values.ingress.adminAllowedSourceRanges | quote }}
     {{- end }}
     {{- if eq $site "api" }}
     nginx.ingress.kubernetes.io/proxy-body-size: 10m

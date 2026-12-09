@@ -29,6 +29,19 @@ void main() {
       expect(manifest, contains('<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>'));
     });
 
+    test('only the offer screen shows over the lock screen, and only the app opens it (security review M4)', () {
+      final offerScreen = RegExp(r'<activity\s+android:name="\.OfferActivity"\s+android:exported="false"');
+      expect(manifest, matches(offerScreen));
+
+      final mainActivity = File('android/app/src/main/kotlin/com/tastylife/driver/MainActivity.kt').readAsStringSync();
+      expect(mainActivity, isNot(contains('setShowWhenLocked')));
+      expect(mainActivity, isNot(contains('FLAG_SHOW_WHEN_LOCKED')));
+
+      final offerActivity = File('android/app/src/main/kotlin/com/tastylife/driver/OfferActivity.kt').readAsStringSync();
+      expect(offerActivity, contains('requestDismissKeyguard'));
+      expect(kotlin, contains('Intent(context, OfferActivity::class.java)'));
+    });
+
     test('hears offer pushes with the app closed, the way Firebase does', () {
       final receiver = RegExp(
         r'<receiver\s+android:name="\.OfferPushReceiver"\s+android:exported="true"\s+'
@@ -51,7 +64,7 @@ void main() {
     test('the channel names are in English and French', () {
       for (final folder in ['values', 'values-fr', 'values-ln']) {
         final strings = File('android/app/src/main/res/$folder/strings.xml').readAsStringSync();
-        for (final name in ['offers_channel_name', 'offers_channel_description', 'updates_channel_name', 'offer_fallback_title']) {
+        for (final name in ['offers_channel_name', 'offers_channel_description', 'updates_channel_name', 'offer_fallback_title', 'offer_unlock_to_answer']) {
           expect(strings, contains('name="$name"'), reason: '$folder: $name');
         }
       }

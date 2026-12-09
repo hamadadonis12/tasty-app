@@ -1,11 +1,9 @@
 package com.tastylife.driver
 
 import android.Manifest
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.view.WindowManager
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.huawei.hms.aaid.HmsInstanceId
@@ -22,13 +20,6 @@ class MainActivity : FlutterActivity() {
         // Before any offer arrives, so Huawei's Push Kit and Firebase find
         // the channels they are told to use (OfferAlerts.kt).
         OfferAlerts.createChannels(this)
-        showOverLockScreenFor(intent)
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        showOverLockScreenFor(intent)
     }
 
     override fun onResume() {
@@ -43,34 +34,9 @@ class MainActivity : FlutterActivity() {
         super.onPause()
     }
 
-    override fun onStop() {
-        super.onStop()
-        // Over the lock screen for that one offer only: the next time the
-        // phone is locked, it asks for the code as usual.
-        showOverLockScreen(false)
-    }
-
-    /**
-     * Opened from an offer's full-screen notification on a locked phone: the
-     * offer shows over the lock screen and the screen turns on, so the driver
-     * can answer in time.
-     */
-    private fun showOverLockScreenFor(intent: Intent?) {
-        if (intent == null || !intent.getBooleanExtra(OfferAlerts.EXTRA_OFFER, false)) return
-        intent.removeExtra(OfferAlerts.EXTRA_OFFER)
-        showOverLockScreen(true)
-    }
-
-    private fun showOverLockScreen(on: Boolean) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-            setShowWhenLocked(on)
-            setTurnScreenOn(on)
-        } else {
-            @Suppress("DEPRECATION")
-            val flags = WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
-            if (on) window.addFlags(flags) else window.clearFlags(flags)
-        }
-    }
+    // The app itself never shows over the lock screen (security review M4):
+    // an offer on a locked phone opens OfferActivity, which asks for the
+    // phone's code before this screen appears.
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
