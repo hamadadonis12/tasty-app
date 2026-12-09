@@ -7,6 +7,8 @@ namespace Tests\Feature\Api\Driver;
 use App\Application\Deliveries\DeliveryStateMachine;
 use App\Application\Dispatch\DispatchService;
 use App\Application\Dispatch\OfferAcceptance;
+use App\Application\Earnings\EarningsLedger;
+use App\Application\Handover\HandoverService;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Models\AuditLog;
 use App\Models\Branch;
@@ -19,6 +21,7 @@ use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\SettlementAdjustment;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -215,16 +218,62 @@ final class DriverEndpointTest extends TestCase
     }
 
     #[Test]
-    public function a_location_dated_into_the_future_is_clamped_to_now(): void
+    public function a_location_slightly_in_the_future_is_clamped_to_now(): void
     {
         $this->asDriver()->postJson('/api/v1/driver/location', [
             'lat' => -4.3167, 'lng' => 15.3000,
-            'recorded_at' => now()->addHours(6)->toIso8601String(),
-        ])->assertOk();
+            'recorded_at' => now()->addSeconds(60)->toIso8601String(),
+        ])->assertOk()->assertJsonPath('data.accepted', true);
 
         // Otherwise a device could keep itself permanently "fresh" and stay
         // dispatchable long after its real position went stale.
-        $this->assertTrue($this->driver->fresh()->currentLocation->recorded_at->lte(now()->addMinute()));
+        $this->assertTrue($this->driver->fresh()->currentLocation->recorded_at->lte(now()->addSecond()));
+    }
+
+    #[Test]
+    public function a_location_far_in_the_future_is_refused_and_not_kept(): void
+    {
+        // Audit G-151.
+        $before = DB::table('driver_location_history')->count();
+        $position = $this->driver->fresh()->currentLocation;
+
+        $this->asDriver()->postJson('/api/v1/driver/location', [
+            'lat' => -4.3167, 'lng' => 15.3000,
+            'recorded_at' => now()->addHours(6)->toIso8601String(),
+        ])->assertOk()
+            ->assertJsonPath('data.accepted', false)
+            ->assertJsonPath('data.rejected_because', 'from_the_future');
+
+        $this->assertEquals($position?->recorded_at, $this->driver->fresh()->currentLocation?->recorded_at);
+        $this->assertSame($before, DB::table('driver_location_history')->count());
+    }
+
+    #[Test]
+    public function a_mocked_vague_or_empty_first_fix_does_not_place_the_driver(): void
+    {
+        // Audit G-151: these needed an earlier position to be caught before.
+        $this->driver->forceFill(['current_location_id' => null])->save();
+        DB::table('driver_locations')->where('driver_id', $this->driver->id)->delete();
+        foreach ([
+            'mocked_location' => ['lat' => -4.3167, 'lng' => 15.3000, 'is_mocked' => true],
+            'too_inaccurate' => ['lat' => -4.3167, 'lng' => 15.3000, 'accuracy_m' => 2000],
+            'no_position' => ['lat' => 0, 'lng' => 0],
+        ] as $reason => $fix) {
+            $this->asDriver()->postJson('/api/v1/driver/location', $fix)
+                ->assertOk()
+                ->assertJsonPath('data.accepted', false)
+                ->assertJsonPath('data.rejected_because', $reason);
+        }
+
+        $this->assertNull($this->driver->fresh()->current_location_id);
+
+        $this->asDriver()->postJson('/api/v1/driver/location', ['lat' => -4.3167, 'lng' => 15.3000, 'accuracy_m' => 15, 'is_mocked' => false])
+            ->assertOk()->assertJsonPath('data.accepted', true);
+
+        // A mocked fix later on does not move them either.
+        $this->asDriver()->postJson('/api/v1/driver/location', ['lat' => -4.3200, 'lng' => 15.3000, 'is_mocked' => true])
+            ->assertOk()->assertJsonPath('data.rejected_because', 'mocked_location');
+        $this->assertEqualsWithDelta(-4.3167, (float) $this->driver->fresh()->currentLocation->lat, 0.0001);
     }
 
     #[Test]
@@ -607,6 +656,75 @@ final class DriverEndpointTest extends TestCase
     }
 
     #[Test]
+    public function earnings_are_totalled_per_currency_with_each_delivery_and_adjustment(): void
+    {
+        // RM-49. Francs and dollars used to be added into one figure labelled
+        // francs, and bonuses or penalties were missing altogether.
+        Carbon::setTestNow(Carbon::parse('2026-12-04 12:00:00', 'UTC'));
+
+        $this->deliveredFor(250000);
+        $this->deliveredFor(300000);
+        $this->deliveredFor(500, 'USD');
+
+        $this->adjustmentFor($this->driver, 100000, 'bonus');
+        $this->adjustmentFor($this->driver, -20000, 'penalty');
+        // Someone else's, and one from before the period: neither counts.
+        $this->adjustmentFor(Driver::factory()->readyInGombe()->create(), 900000, 'bonus');
+        Carbon::setTestNow(Carbon::parse('2026-12-02 12:00:00', 'UTC'));
+        $this->adjustmentFor($this->driver, 700000, 'correction');
+        Carbon::setTestNow(Carbon::parse('2026-12-04 12:00:00', 'UTC'));
+
+        $response = $this->asDriver()->getJson('/api/v1/driver/earnings?period=today', ['Accept-Language' => 'en'])
+            ->assertOk()
+            ->assertJsonPath('data.currency', 'CDF')
+            ->assertJsonPath('data.total_centimes', 630000)
+            ->assertJsonPath('data.delivery_count', 3)
+            ->assertJsonPath('data.totals.0.currency', 'CDF')
+            ->assertJsonPath('data.totals.0.earned_centimes', 550000)
+            ->assertJsonPath('data.totals.0.adjustments_centimes', 80000)
+            ->assertJsonPath('data.totals.0.delivery_count', 2)
+            ->assertJsonPath('data.totals.1.currency', 'USD')
+            ->assertJsonPath('data.totals.1.total_centimes', 500)
+            ->assertJsonCount(2, 'data.totals')
+            ->assertJsonCount(3, 'data.entries')
+            ->assertJsonCount(2, 'data.adjustments');
+
+        $entry = collect($response->json('data.entries'))->firstWhere('amount_centimes', 300000);
+        $this->assertSame('CDF', $entry['currency']);
+        $this->assertNotNull($entry['reference']);
+        $this->assertSame($this->branch->restaurant->name, $entry['restaurant']);
+        $base = (int) config('dispatch.payout.base_centimes');
+        $this->assertSame($base, $entry['breakdown']['base_centimes']);
+        $this->assertSame(300000 - $base, $entry['breakdown']['distance_centimes']);
+
+        $this->assertEqualsCanonicalizing(['Bonus', 'Penalty'], array_column($response->json('data.adjustments'), 'reason_label'));
+
+        // In the language the request asks for.
+        $french = $this->asDriver()->getJson('/api/v1/driver/earnings?period=today', ['Accept-Language' => 'fr'])->json('data.adjustments');
+        $this->assertEqualsCanonicalizing(['Prime', 'Pénalité'], array_column($french, 'reason_label'));
+
+        // The delivery history says which currency each payout is in.
+        $this->assertEqualsCanonicalizing(
+            ['CDF', 'CDF', 'USD'],
+            array_column($this->asDriver()->getJson('/api/v1/driver/deliveries')->json('data'), 'payout_currency'),
+        );
+
+        Carbon::setTestNow();
+    }
+
+    #[Test]
+    public function an_empty_period_is_zero_francs_not_an_error(): void
+    {
+        $this->asDriver()->getJson('/api/v1/driver/earnings?period=week')
+            ->assertOk()
+            ->assertJsonPath('data.currency', 'CDF')
+            ->assertJsonPath('data.total_centimes', 0)
+            ->assertJsonPath('data.totals.0.total_centimes', 0)
+            ->assertJsonPath('data.entries', [])
+            ->assertJsonPath('data.adjustments', []);
+    }
+
+    #[Test]
     public function the_history_is_paginated_with_the_standard_meta(): void
     {
         $this->asDriver()->getJson('/api/v1/driver/deliveries?per_page=5')
@@ -671,6 +789,136 @@ final class DriverEndpointTest extends TestCase
         // Not for ever: after a quarter of an hour it is no longer news.
         $this->travel(16)->minutes();
         $this->asDriver()->getJson('/api/v1/driver/delivery/current')->assertJsonPath('data.ended', null);
+    }
+
+    // --- Actions the app sends after being offline (audit DA-17) ------------
+
+    #[Test]
+    public function a_handover_code_sent_twice_with_its_key_completes_the_delivery_once(): void
+    {
+        [$delivery, $code] = $this->arrivedDelivery();
+        $path = "/api/v1/driver/delivery/{$delivery->public_id}/handover";
+        $headers = ['Idempotency-Key' => 'handover-queued-1'];
+
+        $first = $this->asDriver()->postJson($path, ['code' => $code], $headers)->assertOk();
+        $second = $this->asDriver()->postJson($path, ['code' => $code], $headers)
+            ->assertOk()->assertHeader('Idempotent-Replay', 'true');
+
+        $this->assertSame('delivered', $first->json('data.delivery.stage'));
+        $this->assertEquals($first->json('data'), $second->json('data'));
+        $this->assertSame(1, DriverEarning::where('delivery_id', $delivery->id)->count());
+        $this->assertSame(1, $delivery->events()->where('to_stage', 'delivered')->count());
+    }
+
+    #[Test]
+    public function a_wrong_code_sent_again_with_the_same_key_still_counts_as_a_try(): void
+    {
+        [$delivery, $code] = $this->arrivedDelivery();
+        $wrong = $code === '0000' ? '1111' : '0000';
+        $path = "/api/v1/driver/delivery/{$delivery->public_id}/handover";
+        $headers = ['Idempotency-Key' => 'handover-queued-wrong'];
+        $max = (int) config('handover.max_attempts');
+
+        /*
+         * A refusal is never stored against the key, so sending it again is
+         * a real second try, not a replay of the first answer - otherwise a
+         * key would be a way round the attempt limit.
+         */
+        $this->asDriver()->postJson($path, ['code' => $wrong], $headers)
+            ->assertJsonPath('error.code', 'HANDOVER_CODE_INVALID')
+            ->assertJsonPath('error.details.attempts_remaining', $max - 1)
+            ->assertHeaderMissing('Idempotent-Replay');
+
+        $this->asDriver()->postJson($path, ['code' => $wrong], $headers)
+            ->assertJsonPath('error.code', 'HANDOVER_CODE_INVALID')
+            ->assertJsonPath('error.details.attempts_remaining', $max - 2);
+
+        // And the right code, under the same key, is then accepted.
+        $this->asDriver()->postJson($path, ['code' => $code], ['Idempotency-Key' => 'handover-queued-right'])
+            ->assertOk()->assertJsonPath('data.delivery.stage', 'delivered');
+    }
+
+    #[Test]
+    public function a_help_request_sent_twice_with_its_key_alerts_operations_once(): void
+    {
+        $delivery = $this->assignedDelivery();
+        $path = "/api/v1/driver/delivery/{$delivery->public_id}/help";
+        $headers = ['Idempotency-Key' => 'help-queued-1'];
+
+        $this->asDriver()->postJson($path, ['reason' => 'No answer at the gate'], $headers)->assertOk();
+        $this->asDriver()->postJson($path, ['reason' => 'No answer at the gate'], $headers)
+            ->assertOk()->assertHeader('Idempotent-Replay', 'true');
+
+        $this->assertSame(1, AuditLog::where('action', 'delivery.help_requested')->count());
+    }
+
+    #[Test]
+    public function queued_stage_changes_sent_in_order_with_their_keys_move_the_delivery_once_each(): void
+    {
+        $delivery = $this->assignedDelivery();
+        $path = "/api/v1/driver/delivery/{$delivery->public_id}/advance";
+
+        // What the app sends when the signal returns: each step with the key
+        // it was given when tapped, and the whole queue again if the first
+        // answers were lost.
+        foreach ([1, 2] as $round) {
+            foreach (['toRestaurant', 'atRestaurant', 'pickedUp'] as $stage) {
+                $this->asDriver()->postJson($path, ['to_stage' => $stage], ['Idempotency-Key' => "queued-{$stage}"])
+                    ->assertOk()->assertJsonPath('data.stage', $stage);
+            }
+        }
+
+        $this->assertSame(DeliveryStage::PickedUp, $delivery->fresh()->stage);
+        foreach (['toRestaurant', 'atRestaurant', 'pickedUp'] as $stage) {
+            $this->assertSame(1, $delivery->events()->where('to_stage', $stage)->count(), $stage);
+        }
+    }
+
+    /** @return array{0: Delivery, 1: string} a delivery at the customer's door, and its code */
+    private function arrivedDelivery(): array
+    {
+        $delivery = $this->assignedDelivery();
+        $stages = app(DeliveryStateMachine::class);
+
+        foreach ([
+            DeliveryStage::ToRestaurant, DeliveryStage::AtRestaurant, DeliveryStage::PickedUp,
+            DeliveryStage::ToCustomer, DeliveryStage::Arrived,
+        ] as $stage) {
+            $delivery = $stages->advance($delivery, $stage, $this->driver);
+        }
+
+        return [$delivery, app(HandoverService::class)->issue($delivery)];
+    }
+
+    /** A delivery this driver completed, with its earning recorded. */
+    private function deliveredFor(int $payout, string $currency = 'CDF'): Delivery
+    {
+        $order = Order::factory()->ready()->create(['branch_id' => $this->branch->id]);
+        $delivery = Delivery::create([
+            'order_id' => $order->id,
+            'driver_id' => $this->driver->id,
+            'stage' => 'delivered',
+            'delivered_at' => now(),
+            'branch_h3' => $this->branch->h3_cell,
+            'customer_h3' => $order->address->h3_cell,
+            'payout_centimes' => $payout,
+            'payout_currency' => $currency,
+        ]);
+        app(EarningsLedger::class)->recordFor($delivery);
+
+        return $delivery;
+    }
+
+    private function adjustmentFor(Driver $driver, int $amount, string $reason): void
+    {
+        SettlementAdjustment::create([
+            'party_type' => 'driver',
+            'driver_id' => $driver->id,
+            'currency' => 'CDF',
+            'amount_minor' => $amount,
+            'reason_code' => $reason,
+            'note' => 'Recorded by finance',
+        ]);
     }
 
     private function assignedDelivery(): Delivery

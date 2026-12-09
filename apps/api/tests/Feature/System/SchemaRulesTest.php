@@ -203,21 +203,26 @@ final class SchemaRulesTest extends TestCase
     {
         $partitions = app(LocationPartitions::class);
 
-        Carbon::setTestNow(Carbon::parse('2026-11-01 12:00:00', 'UTC'));
+        // Years ahead of the real date: the migrations already made the
+        // partitions around today, so a fixed date in the recent past stopped
+        // seeing its partition "created" once the calendar reached it.
+        $start = Carbon::now('UTC')->addYears(3)->startOfMonth()->setTime(12, 0);
+        Carbon::setTestNow($start);
         $partitions->maintain();
 
         $driver = Driver::factory()->create();
         DB::table('driver_location_history')->insert([
             'driver_id' => $driver->id, 'lat' => -4.3, 'lng' => 15.3, 'h3_cell' => '88838e32c9fffff',
-            'recorded_at' => '2026-11-01 08:00:00+00', 'created_at' => now(),
+            'recorded_at' => $start->copy()->setTime(8, 0)->toDateTimeString().'+00', 'created_at' => now(),
         ]);
 
         // Thirty-five days on, that day's partition is gone - and its row with it.
-        Carbon::setTestNow(Carbon::parse('2026-12-06 12:00:00', 'UTC'));
+        $later = $start->copy()->addDays(35);
+        Carbon::setTestNow($later);
         $result = $partitions->maintain();
 
-        $this->assertContains('driver_location_history_20261101', $result['dropped']);
-        $this->assertContains('driver_location_history_20261209', $result['created']);
+        $this->assertContains('driver_location_history_'.$start->format('Ymd'), $result['dropped']);
+        $this->assertContains('driver_location_history_'.$later->copy()->addDays(3)->format('Ymd'), $result['created']);
         $this->assertSame(0, DB::table('driver_location_history')->count());
     }
 
@@ -233,5 +238,17 @@ final class SchemaRulesTest extends TestCase
         ]);
 
         $this->assertSame(1, DB::table('driver_location_history_default')->count());
+    }
+
+    #[Test]
+    public function migrations_write_their_allowed_values_out_rather_than_reading_todays_code(): void
+    {
+        // Audit NF-061: a migration that reads an enum gives a fresh database
+        // different rules from an upgraded one once the enum changes.
+        foreach (glob(database_path('migrations/*.php')) ?: [] as $file) {
+            $code = (string) file_get_contents($file);
+
+            $this->assertDoesNotMatchRegularExpression('/use App\\\\(Domain|Models)\\\\|::cases\(\)/', $code, basename($file).' reads application code for its values.');
+        }
     }
 }

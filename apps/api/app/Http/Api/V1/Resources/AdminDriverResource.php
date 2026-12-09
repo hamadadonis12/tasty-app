@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Api\V1\Resources;
 
 use App\Domain\Accounts\Permission;
+use App\Models\DeviceToken;
 use App\Models\Driver;
 use App\Models\User;
 
@@ -26,6 +27,13 @@ final class AdminDriverResource
             'id' => $driver->public_id,
             'name' => $driver->user->name,
             'phone' => $driver->user->phone,
+            /**
+             * The email given when applying. Never verified: contact details,
+             * not a sign-in (review L6).
+             *
+             * @var string|null
+             */
+            'contact_email' => $driver->getAttribute('contact_email'),
             'managed_by' => $driver->managed_by,
             'kyc_status' => $driver->kyc_status->value,
             'kyc_reason' => $driver->kyc_reason,
@@ -82,6 +90,26 @@ final class AdminDriverResource
         ])->values()->all();
 
         /*
+         * The phones the driver uses the app on, newest first: which system,
+         * whether offers can be pushed to it, and whether it is the phone
+         * they signed up on. Never the push token itself.
+         */
+        $payload['devices'] = DeviceToken::where('user_id', $driver->user_id)
+            ->where('app', 'driver')
+            ->orderByDesc('last_seen_at')
+            ->get()
+            ->map(fn (DeviceToken $d): array => [
+                'platform' => $d->getAttribute('platform'),
+                'model' => $d->getAttribute('model'),
+                'os_version' => $d->getAttribute('os_version'),
+                'app_version' => $d->getAttribute('app_version'),
+                'push' => $d->getAttribute('token') !== null,
+                'push_service' => $d->getAttribute('push_service'),
+                'signed_up_on' => (bool) $d->getAttribute('registered_at_signup'),
+                'last_seen_at' => $d->getAttribute('last_seen_at')?->toIso8601String(),
+            ])->values()->all();
+
+        /*
          * Documents only for a holder of drivers.kyc.review.
          *
          * A dispatcher watching the live board holds admin.driver.view and
@@ -94,6 +122,8 @@ final class AdminDriverResource
                 'type' => $d->type,
                 'status' => $d->status,
                 'reviewed_at' => $d->reviewed_at?->toIso8601String(),
+                // When it runs out (audit G-121).
+                'expires_on' => $d->getAttribute('expires_on')?->format('Y-m-d'),
                 // A reference for the reviewer to open, not the file itself.
                 'reference' => $d->public_id,
             ])->values()->all();

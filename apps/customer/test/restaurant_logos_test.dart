@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:customer/models/restaurant.dart';
 import 'package:customer/screens/customer/immersive_home_screen.dart';
-import 'package:customer/screens/customer/splash_screen_2.dart';
+import 'package:customer/screens/customer/splash_screen_1.dart';
 import 'package:customer/widgets/tasty_brand_logos.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -133,14 +133,14 @@ void main() {
       expect(image.fit, BoxFit.contain);
     });
 
-    testWidgets('the welcome screen renders the official TastyLife logo', (
+    testWidgets('the splash screen renders the official TastyLife logo', (
       tester,
     ) async {
       await tester.binding.setSurfaceSize(const Size(390, 844));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
       await withFakeNetworkImages(() async {
-        await tester.pumpWidget(const MaterialApp(home: SplashScreen2()));
+        await tester.pumpWidget(const MaterialApp(home: SplashScreen1()));
         await tester.pump();
       });
 
@@ -175,7 +175,7 @@ void main() {
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await withFakeNetworkImages(() async {
         await tester.pumpWidget(
-          const MaterialApp(home: ImmersiveHomeScreen(hideBottomNav: true)),
+          const MaterialApp(home: ImmersiveHomeScreen()),
         );
         await tester.pump();
         // The scroll position is driven directly rather than by gesture:

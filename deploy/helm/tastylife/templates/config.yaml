@@ -1,0 +1,61 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "tastylife.fullname" . }}-config
+  labels:
+    {{- include "tastylife.labels" . | nindent 4 }}
+  # Created before the migration job (itself a pre-install hook) needs it.
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "-5"
+    helm.sh/hook-delete-policy: before-hook-creation
+data:
+  {{- range $key, $value := .Values.config }}
+  {{ $key }}: {{ $value | quote }}
+  {{- end }}
+  {{- /*
+    No Caddy in front on Kubernetes: the API itself answers 404 to the admin
+    API and the metrics when a request names the public host. The portals and
+    Prometheus use the service name. Set config.PUBLIC_API_HOST to "" to
+    turn it off, or to another name to override.
+  */}}
+  {{- if not (hasKey .Values.config "PUBLIC_API_HOST") }}
+  PUBLIC_API_HOST: {{ .Values.hosts.api | quote }}
+  {{- end }}
+---
+# nginx in the API pod: static files directly, PHP to php-fpm next to it.
+# (The image's own configuration finds PHP through Docker's DNS, which a
+# Kubernetes pod does not have.)
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "tastylife.fullname" . }}-nginx
+  labels:
+    {{- include "tastylife.labels" . | nindent 4 }}
+data:
+  default.conf: |
+    server {
+        listen 8080;
+        server_name _;
+        root /app/public;
+        index index.php;
+        client_max_body_size 10m;
+        server_tokens off;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy no-referrer always;
+
+        location / {
+            try_files $uri /index.php?$query_string;
+        }
+
+        location ~ \.php$ {
+            fastcgi_pass 127.0.0.1:9000;
+            fastcgi_param SCRIPT_FILENAME /app/public/index.php;
+            include fastcgi_params;
+            fastcgi_read_timeout 30s;
+        }
+
+        location ~ /\. {
+            deny all;
+        }
+    }

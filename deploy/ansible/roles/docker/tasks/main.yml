@@ -1,0 +1,50 @@
+---
+# Docker Engine and the compose plugin from Docker's own repository.
+
+- name: Docker's package repository, with its signing key
+  ansible.builtin.deb822_repository:
+    name: docker
+    types: [deb]
+    uris: https://download.docker.com/linux/ubuntu
+    suites: ["{{ ansible_facts['distribution_release'] }}"]
+    components: [stable]
+    architectures: ["{{ 'arm64' if ansible_facts['architecture'] == 'aarch64' else 'amd64' }}"]
+    signed_by: https://download.docker.com/linux/ubuntu/gpg
+    state: present
+
+- name: Docker Engine and compose
+  ansible.builtin.apt:
+    name:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-buildx-plugin
+      - docker-compose-plugin
+    state: present
+    update_cache: true
+
+- name: Docker daemon settings
+  ansible.builtin.template:
+    src: daemon.json.j2
+    dest: /etc/docker/daemon.json
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart docker
+
+- name: Docker running
+  ansible.builtin.systemd_service:
+    name: docker
+    enabled: true
+    state: started
+
+# Unused images and build cache, weekly, so releases cannot fill the disk.
+- name: Weekly clean-up of unused images
+  ansible.builtin.cron:
+    name: tastylife docker prune
+    cron_file: tastylife-docker-prune
+    user: root
+    weekday: "0"
+    hour: "5"
+    minute: "15"
+    job: docker image prune -af --filter until=336h >/dev/null 2>&1; docker builder prune -af --filter until=336h >/dev/null 2>&1

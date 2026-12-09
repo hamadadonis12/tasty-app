@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The brand orange behind the small notification icon. -->
+    <color name="notification_accent">#FF9930</color>
+</resources>

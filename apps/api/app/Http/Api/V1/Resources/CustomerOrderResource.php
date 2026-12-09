@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Resources;
 
+use App\Application\Deliveries\FailedDeliveries;
+use App\Application\Orders\OrderTips;
 use App\Domain\Orders\CancellationReason;
+use App\Domain\Orders\OrderStatus;
 use App\Domain\Providers\PhoneMasker;
 use App\Models\Delivery;
+use App\Models\DeliveryFailure;
 use App\Models\Order;
 
 /**
@@ -41,8 +45,62 @@ final class CustomerOrderResource
             'currency' => $order->currency ?? 'CDF',
             'placed_at' => $order->placed_at?->toIso8601String(),
             'delivered_at' => $order->delivered_at?->toIso8601String(),
-            'is_active' => ! $order->status->isTerminal(),
+            // On its way. An order for later is not, until it is released.
+            'is_active' => ! $order->status->isTerminal() && ! $order->isScheduled(),
+            // Ordered for later (G-124): the slot chosen, and whether it is
+            // still waiting to go to the restaurant. Free to cancel until then.
+            'scheduled_for' => $order->getAttribute('scheduled_for')?->toIso8601String(),
+            'is_scheduled' => $order->isScheduled(),
+            'released_at' => $order->getAttribute('released_at')?->toIso8601String(),
+            'can_cancel' => in_array($order->status, [OrderStatus::Scheduled, OrderStatus::Placed], true),
+            // The driver's tip (tracker #54) and what the customer pays in
+            // all: the order total and a tip chosen at checkout.
+            'tip_centimes' => (int) ($order->getAttribute('tip_centimes') ?? 0),
+            'amount_due_centimes' => OrderTips::amountDue($order),
+            // Collected at the counter, or delivered (audit G-131).
+            'fulfilment' => $order->getAttribute('fulfilment') ?? 'delivery',
+            // How it is paid (tracker CA-14). A mobile-money order waits for
+            // its payment until payment_due_at; the restaurant sees it only
+            // once it is paid (tracker RM-21).
+            'payment_method' => $order->paymentMethod()->value,
+            'awaiting_payment' => $order->isAwaitingPayment(),
+            'payment_due_at' => $order->getAttribute('payment_due_at')?->toIso8601String(),
+            'paid_at' => $order->getAttribute('paid_at')?->toIso8601String(),
         ];
+    }
+
+    /**
+     * A failed delivery, as the customer is told about it (audit G-131).
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function deliveryFailure(Order $order): ?array
+    {
+        if ($order->getAttribute('delivery_failed_at') === null) {
+            return null;
+        }
+
+        $failure = DeliveryFailure::query()->where('order_id', $order->getKey())->latest('id')->first();
+
+        return $failure === null ? null : [
+            'reason' => $failure->reason,
+            'message' => FailedDeliveries::customerMessage($failure->reason),
+            'reported_at' => $failure->reported_at->toIso8601String(),
+            // open while operations decide; then the order is cancelled.
+            'status' => $failure->status,
+        ];
+    }
+
+    /** @return array<string, mixed>|null */
+    private static function proofOfDelivery(Order $order): ?array
+    {
+        $delivered = Delivery::query()
+            ->where('order_id', $order->getKey())
+            ->where('left_at_door', true)
+            ->latest('id')
+            ->first();
+
+        return $delivered === null ? null : DeliveryProofPresenter::make($delivered);
     }
 
     /** The full receipt. */
@@ -57,6 +115,10 @@ final class CustomerOrderResource
                 'unit_price_centimes' => $item->unit_price_centimes,
                 'line_total_centimes' => $item->line_total_centimes,
                 'notes' => $item->notes,
+                // A combo's dishes, as they were when ordered (audit G-125).
+                'components' => array_map(fn (array $c): array => [
+                    'item_id' => $c['item_id'] ?? null, 'name' => $c['name'] ?? '', 'quantity' => (int) ($c['quantity'] ?? 1),
+                ], is_array($item->getAttribute('components')) ? $item->getAttribute('components') : []),
                 'modifiers' => $item->modifiers->map(fn ($modifier): array => [
                     'name' => $modifier->name,
                     'price_delta_centimes' => $modifier->price_delta_centimes,
@@ -69,11 +131,40 @@ final class CustomerOrderResource
                 // Named so no client can present it as a road-distance fare.
                 'delivery_fee_basis' => 'h3_grid_rings_demo_placeholder',
                 'discount_centimes' => $order->discount_centimes ?? 0,
+                // The discount-code part of the discount (audit G-127).
+                'code_discount_centimes' => (int) ($order->code_discount_centimes ?? 0),
                 'loyalty_points_redeemed' => $order->loyalty_points_redeemed ?? 0,
+                // Fee rules and tax (audit G-115): shown on the receipt.
+                'small_order_fee_centimes' => (int) ($order->getAttribute('small_order_fee_centimes') ?? 0),
+                // The busy-time delivery fee (tracker G-124); 0 when none.
+                'busy_fee_centimes' => (int) ($order->getAttribute('busy_fee_centimes') ?? 0),
+                'tax' => OrderMoney::tax($order),
+                // Taken off after ordering (audit G-131).
+                'adjusted_centimes' => (int) ($order->getAttribute('adjusted_centimes') ?? 0),
                 'total_centimes' => $order->total_centimes,
 
                 'currency' => $order->currency ?? 'CDF',
             ],
+
+            'adjustments' => OrderMoney::adjustments($order),
+            'delivery_failure' => self::deliveryFailure($order),
+
+            /*
+             * The tip (tracker #54): how it was given, and until when one
+             * may still be added after delivery, with the choices offered.
+             */
+            'tip' => [
+                'amount_centimes' => (int) ($order->getAttribute('tip_centimes') ?? 0),
+                'source' => $order->getAttribute('tip_source'),
+                'can_add_until' => OrderTips::canTipUntil($order)?->toIso8601String(),
+                'options' => OrderTips::options((string) ($order->currency ?? 'CDF')),
+            ],
+
+            // Asked to be left at the door at checkout (feature #41), and the
+            // photo the driver took when they did, shown to the customer only
+            // for an order left at the door.
+            'leave_at_door' => (bool) $order->getAttribute('leave_at_door'),
+            'proof_of_delivery' => self::proofOfDelivery($order),
 
             'cancelled_at' => $order->cancelled_at?->toIso8601String(),
             // Translated from a fixed list; a restaurant's own words are
@@ -101,14 +192,20 @@ final class CustomerOrderResource
                 'id' => $order->public_id,
                 'reference' => $order->reference,
                 'status' => $order->status->value,
-                'is_active' => ! $order->status->isTerminal(),
+                'is_active' => ! $order->status->isTerminal() && ! $order->isScheduled(),
+                'scheduled_for' => $order->getAttribute('scheduled_for')?->toIso8601String(),
                 'placed_at' => $order->placed_at?->toIso8601String(),
                 'delivered_at' => $order->delivered_at?->toIso8601String(),
+                'fulfilment' => $order->getAttribute('fulfilment') ?? 'delivery',
             ],
+
+            'delivery_failure' => self::deliveryFailure($order),
 
             'pickup' => [
                 'restaurant' => $order->restaurant_name ?? $branch?->restaurant?->name,
                 'branch' => $branch?->name,
+                // Where to collect a pickup order (G-131).
+                'address' => $branch?->getAttribute('address'),
                 // A restaurant's own address is public information.
                 'lat' => $branch === null ? null : (float) $branch->lat,
                 'lng' => $branch === null ? null : (float) $branch->lng,

@@ -1,0 +1,75 @@
+# The scheduler starts the every-minute jobs: exactly one, and the old one
+# stops before the new one starts (Recreate), so no job runs twice.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "tastylife.fullname" . }}-scheduler
+  labels:
+    {{- include "tastylife.labels" . | nindent 4 }}
+    app.kubernetes.io/component: scheduler
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "tastylife.selector" (dict "root" . "component" "scheduler") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "tastylife.selector" (dict "root" . "component" "scheduler") | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/config.yaml") . | sha256sum }}
+    spec:
+      {{- include "tastylife.pullSecrets" . | nindent 6 }}
+      {{- include "tastylife.podSecurity" 33 | nindent 6 }}
+      containers:
+        - name: scheduler
+          image: {{ include "tastylife.image" (dict "root" . "name" "tastylife-api") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["php", "artisan", "schedule:work"]
+          {{- include "tastylife.apiEnv" . | nindent 10 }}
+          {{- include "tastylife.containerSecurity" . | nindent 10 }}
+          livenessProbe:
+            exec:
+              command: ["php", "artisan", "ops:service-check", "scheduler"]
+            initialDelaySeconds: 180
+            periodSeconds: 60
+            timeoutSeconds: 20
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.scheduler.resources | nindent 12 }}
+---
+# Reads what the push service reports and forgets dead phone tokens.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "tastylife.fullname" . }}-push-results
+  labels:
+    {{- include "tastylife.labels" . | nindent 4 }}
+    app.kubernetes.io/component: push-results
+spec:
+  replicas: {{ .Values.pushResults.replicas }}
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      {{- include "tastylife.selector" (dict "root" . "component" "push-results") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "tastylife.selector" (dict "root" . "component" "push-results") | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/config.yaml") . | sha256sum }}
+    spec:
+      {{- include "tastylife.pullSecrets" . | nindent 6 }}
+      {{- include "tastylife.podSecurity" 33 | nindent 6 }}
+      containers:
+        - name: push-results
+          image: {{ include "tastylife.image" (dict "root" . "name" "tastylife-api") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["php", "artisan", "push:results"]
+          {{- include "tastylife.apiEnv" . | nindent 10 }}
+          {{- include "tastylife.containerSecurity" . | nindent 10 }}
+          resources:
+            {{- toYaml .Values.pushResults.resources | nindent 12 }}

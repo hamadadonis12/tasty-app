@@ -1,18 +1,26 @@
+import 'dart:async';
+
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
     show LiquidGlassWidgets;
 
+import 'package:tastylife_push/tastylife_push.dart' show CrashReporter;
+
 import 'api/app_config.dart';
+import 'api/app_version.dart';
 import 'features/session/customer_services.dart';
 import 'features/session/customer_session.dart';
+import 'services/crash_reporting.dart';
 import 'services/live_order_notification.dart';
+import 'services/order_link.dart';
+import 'services/store_link.dart';
 import 'l10n/tr.dart';
 import 'state/app_state.dart';
 import 'state/basket_store.dart';
 import 'state/cart_controller.dart';
+import 'widgets/listenable_selector.dart';
 import 'screens/customer/home_shell.dart';
-import 'features/tracking/live_tracking_screen.dart';
 import 'screens/customer/splash_screen_1.dart';
 
 /// Production entry point for the TastyLife customer app.
@@ -22,10 +30,18 @@ import 'screens/customer/splash_screen_1.dart';
 /// login, address - is gone. Somebody who has just installed a food app wants
 /// to see food, and an account is only needed at the point where an order is
 /// actually placed.
-///
-/// The standalone gallery lives at `lib/gallery_app.dart`.
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Crashes to Sentry, only when the build has --dart-define=SENTRY_DSN
+  // (audits CA-41, RM-46).
+  CrashReporter.install(
+    dsn: const String.fromEnvironment('SENTRY_DSN'),
+    release: 'customer@$appVersion',
+    environment: const String.fromEnvironment('APP_ENVIRONMENT', defaultValue: 'production'),
+  );
+  // And to Firebase Crashlytics, from release builds with Firebase settings
+  // only (RM-42).
+  await CrashReporting.start();
   final problem = AppConfig.releaseProblem(AppConfig.fromEnvironment().apiBaseUrl);
   if (problem != null) {
     runApp(MaterialApp(home: Scaffold(body: Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(problem))))));
@@ -43,14 +59,38 @@ void main() async {
   await LiveOrderNotification.instance.init(
     onTap: (payload) {
       if (payload != LiveOrderNotification.trackPayload) return;
-      rootNavigatorKey.currentState?.push(
-        MaterialPageRoute(builder: (_) => const LiveTrackingScreen()),
-      );
+      // Kept until Home is on screen when the tap launched the app.
+      OrderLink.instance.open(null);
     },
   );
+  _listenForPush();
   // wrap() installs accessibility bridging (Reduce Motion / Transparency) and
   // global glass theming around the whole app.
   runApp(LiquidGlassWidgets.wrap(child: const CustomerApp()));
+}
+
+/// Push notifications (Firebase, Huawei Push Kit). With the app closed the
+/// phone shows them itself; while it is open, the message is shown in the
+/// app and the active order refreshed at once rather than at the next poll.
+/// A tapped notification about an order opens that order's tracker - once
+/// Home is on screen, when the tap is what launched the app (RM-42).
+void _listenForPush() {
+  final devices = CustomerServices.instance.devices;
+  if (devices == null) return;
+
+  devices.notices.listen((notice) {
+    unawaited(CustomerServices.instance.session.refreshActiveOrder());
+    final text = notice.body ?? notice.title;
+    if (text != null && text.isNotEmpty) {
+      rootMessengerKey.currentState?.showSnackBar(SnackBar(content: Text(text)));
+    }
+  });
+
+  devices.opened.listen((notice) {
+    unawaited(CustomerServices.instance.session.refreshActiveOrder());
+    final orderId = notice.data['order_id'];
+    if (orderId != null && orderId.isNotEmpty) OrderLink.instance.open(orderId);
+  });
 }
 
 /// Lets the lock-screen notification tap handler push a route without a
@@ -60,11 +100,6 @@ final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
 /// Lets a message that is not about any one screen - "your account is
 /// suspended" - be shown wherever the customer is.
 final GlobalKey<ScaffoldMessengerState> rootMessengerKey = GlobalKey<ScaffoldMessengerState>();
-
-/// Bumped by "Reset demo" in Settings. [CustomerBootstrap] is keyed on it, so
-/// a reset replays the launch - splash, session restore, Home - rather than
-/// dropping the viewer back on Home with cleared data.
-final ValueNotifier<int> demoRestartSignal = ValueNotifier<int>(0);
 
 class CustomerApp extends StatefulWidget {
   const CustomerApp({super.key});
@@ -130,11 +165,13 @@ class _CustomerAppState extends State<CustomerApp> {
 
   @override
   Widget build(BuildContext context) {
-    // Rebuild the whole app when the customer changes the theme preference in
-    // Appearance settings, so light/dark/system switches take effect live.
-    return ListenableBuilder(
+    // The app is rebuilt for a theme or language change only (audit CA-39).
+    // AppState also passes on every session change - a discovery answer, a
+    // location fix - and each of those used to rebuild everything.
+    return ListenableSelector<(ThemeMode, String)>(
       listenable: AppState.instance,
-      builder: (context, _) => MaterialApp(
+      select: () => (AppState.instance.themeMode, AppLocale.active),
+      builder: (context, _, _) => MaterialApp(
         title: 'TastyLife',
         navigatorKey: rootNavigatorKey,
         scaffoldMessengerKey: rootMessengerKey,
@@ -145,12 +182,7 @@ class _CustomerAppState extends State<CustomerApp> {
         locale: AppLocale.locale,
         supportedLocales: AppLocale.supported,
         localizationsDelegates: AppLocale.delegates,
-        home: ValueListenableBuilder<int>(
-          valueListenable: demoRestartSignal,
-          builder: (context, generation, _) => CustomerBootstrap(
-            key: ValueKey(generation),
-          ),
-        ),
+        home: const CustomerBootstrap(),
       ),
     );
   }
@@ -222,7 +254,8 @@ class _CustomerBootstrapState extends State<CustomerBootstrap> {
   }
 }
 
-/// This version is no longer served (audit G-116).
+/// This version is no longer served (audit G-116). Nothing else is reachable;
+/// the button opens the store page when this phone has one (RM-42).
 class _UpdateRequired extends StatelessWidget {
   const _UpdateRequired({super.key});
 
@@ -245,6 +278,14 @@ class _UpdateRequired extends StatelessWidget {
                 tr('This version of TastyLife is no longer supported. Install the latest version from the store to keep ordering.'),
                 textAlign: TextAlign.center,
               ),
+              if (StoreLink.available) ...[
+                const SizedBox(height: 24),
+                FilledButton(
+                  key: const Key('update-open-store'),
+                  onPressed: StoreLink.open,
+                  child: Text(tr('Update')),
+                ),
+              ],
             ],
           ),
         ),

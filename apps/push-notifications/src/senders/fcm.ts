@@ -1,0 +1,178 @@
+import { createSign } from 'node:crypto';
+import { isDeliveryOffer, safeFetch, secondsLeft, type Fetch, type PushMessage, type SendOutcome, type Sender } from './types.ts';
+
+/**
+ * Firebase Cloud Messaging, HTTP v1. Sends to iPhones (through Apple's
+ * service, configured in the Firebase project) and Android phones with
+ * Google services.
+ *
+ * Signs in as a Google service account: a JWT signed with the account's key
+ * is exchanged for an access token, kept until shortly before it expires.
+ */
+export interface ServiceAccount {
+  project_id: string;
+  client_email: string;
+  private_key: string;
+  token_uri?: string;
+}
+
+const SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
+
+export class FcmSender implements Sender {
+  readonly name = 'fcm';
+  private accessToken: { value: string; expiresAt: number } | null = null;
+
+  private readonly account: ServiceAccount;
+  private readonly fetchImpl: Fetch;
+  private readonly now: () => number;
+
+  constructor(account: ServiceAccount, fetchImpl: Fetch = fetch, now: () => number = Date.now) {
+    this.account = account;
+    this.fetchImpl = fetchImpl;
+    this.now = now;
+  }
+
+  static isServiceAccount(value: unknown): value is ServiceAccount {
+    const v = value as Record<string, unknown> | null;
+    return !!v && typeof v.project_id === 'string' && typeof v.client_email === 'string' && typeof v.private_key === 'string';
+  }
+
+  async send(push: PushMessage): Promise<SendOutcome> {
+    let token: string;
+    try {
+      token = await this.token();
+    } catch (e) {
+      return { status: 'retry', error: `Google sign-in: ${(e as Error).message}` };
+    }
+
+    const res = await safeFetch(
+      this.fetchImpl,
+      `https://fcm.googleapis.com/v1/projects/${this.account.project_id}/messages:send`,
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: this.message(push) }),
+      },
+      10_000,
+    );
+
+    if ('networkError' in res) return { status: 'retry', error: res.networkError };
+
+    if (res.ok) {
+      const json = (await res.json().catch(() => ({}))) as { name?: string };
+      return { status: 'delivered', reference: json.name ?? null };
+    }
+
+    const json = (await res.json().catch(() => ({}))) as {
+      error?: { status?: string; message?: string; details?: Array<{ '@type'?: string; errorCode?: string }> };
+    };
+    const fcmCode = json.error?.details?.find((d) => d['@type']?.endsWith('FcmError'))?.errorCode ?? '';
+    const error = `HTTP ${res.status} ${fcmCode || json.error?.status || ''} ${json.error?.message ?? ''}`.trim();
+
+    // The token does not belong to the Firebase project this service signs
+    // in to. With a correct setup that does not happen; it is what every
+    // send says when FCM_CREDENTIALS points at the wrong project. Reporting
+    // it as "unregistered" made the API forget every phone's token (review
+    // F9), so it is a failure to fix in the configuration, not a dead token.
+    if (fcmCode === 'SENDER_ID_MISMATCH') {
+      return { status: 'failed', error: `sender_id_mismatch: check FCM_CREDENTIALS (${error})` };
+    }
+    // The token is gone.
+    if (res.status === 404 || fcmCode === 'UNREGISTERED') {
+      return { status: 'unregistered', error };
+    }
+    // A token that is not a token at all will never work either.
+    if (res.status === 400 && /registration token/i.test(json.error?.message ?? '')) {
+      return { status: 'unregistered', error };
+    }
+    if (res.status === 401) {
+      this.accessToken = null;
+      return { status: 'retry', error };
+    }
+    if (res.status === 429 || res.status >= 500 || fcmCode === 'UNAVAILABLE' || fcmCode === 'INTERNAL' || fcmCode === 'QUOTA_EXCEEDED') {
+      return { status: 'retry', error };
+    }
+    return { status: 'failed', error };
+  }
+
+  /**
+   * The FCM message for one phone.
+   *
+   * A delivery offer (RM-47) is sent so that it cannot be missed:
+   * - Android gets data only, at high priority, with the title and body in
+   *   the data. The Driver app builds the notification itself
+   *   (OfferAlerts.kt) on its offers channel: it rings until answered and
+   *   opens full screen where Android allows, which a notification Firebase
+   *   displays cannot do.
+   * - iPhones get a time-sensitive alert with sound, which comes through a
+   *   Focus mode.
+   * Both expire with the offer: an offer arriving after it has gone is noise.
+   */
+  private message({ delivery, data, expiresAt }: PushMessage): Record<string, unknown> {
+    if (!isDeliveryOffer(data)) {
+      return {
+        token: delivery.token,
+        notification: { title: delivery.title, body: delivery.body },
+        data,
+        android: { priority: 'high', notification: { sound: 'default' } },
+        apns: { headers: { 'apns-priority': '10' }, payload: { aps: { sound: 'default' } } },
+      };
+    }
+
+    const ttl = secondsLeft(expiresAt, this.now());
+
+    return {
+      token: delivery.token,
+      data: { ...data, title: delivery.title, body: delivery.body, ...(ttl === null ? {} : { ttl_seconds: String(ttl) }) },
+      android: { priority: 'high', ...(ttl === null ? {} : { ttl: `${ttl}s` }) },
+      apns: {
+        headers: {
+          'apns-priority': '10',
+          'apns-push-type': 'alert',
+          ...(ttl === null ? {} : { 'apns-expiration': String(Math.floor(this.now() / 1000) + ttl) }),
+        },
+        payload: {
+          aps: {
+            alert: { title: delivery.title, body: delivery.body },
+            sound: 'default',
+            'interruption-level': 'time-sensitive',
+          },
+        },
+      },
+    };
+  }
+
+  private async token(): Promise<string> {
+    if (this.accessToken && this.accessToken.expiresAt > this.now() + 60_000) return this.accessToken.value;
+
+    const tokenUri = this.account.token_uri ?? 'https://oauth2.googleapis.com/token';
+    const res = await this.fetchImpl(tokenUri, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+        assertion: this.assertion(tokenUri),
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    const json = (await res.json().catch(() => ({}))) as { access_token?: string; expires_in?: number };
+    if (!res.ok || typeof json.access_token !== 'string') throw new Error(`HTTP ${res.status}`);
+
+    this.accessToken = { value: json.access_token, expiresAt: this.now() + (json.expires_in ?? 3600) * 1000 };
+    return json.access_token;
+  }
+
+  private assertion(audience: string): string {
+    const now = Math.floor(this.now() / 1000);
+    const encode = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
+    const unsigned = `${encode({ alg: 'RS256', typ: 'JWT' })}.${encode({
+      iss: this.account.client_email,
+      scope: SCOPE,
+      aud: audience,
+      iat: now,
+      exp: now + 3600,
+    })}`;
+    const signature = createSign('RSA-SHA256').update(unsigned).sign(this.account.private_key).toString('base64url');
+    return `${unsigned}.${signature}`;
+  }
+}

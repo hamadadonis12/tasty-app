@@ -39,7 +39,17 @@ dependencies:
     sdk: flutter
   design_tokens:
     path: ../../packages/design-tokens
-  cupertino_icons: ^1.0.8
+  # The phone's identity at sign-up/sign-in, and push notifications
+  # (Firebase, Huawei Push Kit).
+  tastylife_push:
+    path: ../../packages/tastylife_push
+  # Crash reports from release builds to Firebase Crashlytics, beside Sentry
+  # (RM-42). Off in debug and tests, and when the build has no Firebase
+  # settings; see lib/services/crash_reporting.dart. firebase_core is the
+  # same range tastylife_push uses.
+  firebase_core: ">=5.1.0 <6.0.0"
+  firebase_crashlytics: ">=6.1.0 <7.0.0"
+  cupertino_icons: ^2.0.0
   pdf: ^3.12.0
   printing: ^5.14.3
   speech_to_text: ^7.4.0

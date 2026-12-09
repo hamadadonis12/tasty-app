@@ -400,10 +400,16 @@ final class OwnerEndpointTest extends TestCase
 
         // Not offered by validation at all - a branch able to set these could
         // close out food that never left the counter.
-        foreach (['dispatched', 'picked_up', 'delivered'] as $forbidden) {
+        foreach (['dispatched', 'picked_up'] as $forbidden) {
             $this->asOwner()->postJson("/api/v1/owner/orders/{$order->public_id}/stage", ['to_status' => $forbidden])
                 ->assertStatus(422);
         }
+
+        // "Delivered" is accepted by validation only because a pickup order
+        // is collected at the counter (audit G-131); for a delivery the state
+        // machine still refuses it.
+        $this->asOwner()->postJson("/api/v1/owner/orders/{$order->public_id}/stage", ['to_status' => 'delivered'])
+            ->assertStatus(409)->assertJsonPath('error.code', 'INVALID_STAGE_TRANSITION');
 
         $this->assertSame(OrderStatus::Ready, $order->fresh()->status);
     }

@@ -6,10 +6,23 @@ namespace App\Providers;
 
 use App\Application\Customers\CatalogueCache;
 use App\Application\Customers\OtpService;
+use App\Application\Devices\PushResultHandler;
+use App\Application\Notifications\BroadcastAudience;
+use App\Application\Payments\PaymentOptions;
+use App\Application\Reporting\BroadcastRecipients;
+use App\Application\Settlements\DriverAdjustmentLedger;
+use App\Application\Settlements\DriverCashLedger;
+use App\Domain\Accounts\LoginIdentifier;
 use App\Domain\Customers\PhoneNumber;
+use App\Domain\Deliveries\DriverAdjustments;
+use App\Domain\Deliveries\DriverCash;
+use App\Domain\Orders\PaymentMethodAvailability;
 use App\Domain\Payments\PaymentGateway;
+use App\Domain\Providers\EventPublisher;
 use App\Domain\Providers\H3Index;
+use App\Domain\Providers\HostResolver;
 use App\Domain\Providers\PhoneMasker;
+use App\Domain\Providers\PushGateway;
 use App\Domain\Providers\PushSender;
 use App\Domain\Providers\RealtimeTransport;
 use App\Domain\Providers\RouteEstimator;
@@ -17,10 +30,16 @@ use App\Domain\Providers\SmsSender;
 use App\Infrastructure\Dispatch\FfiH3Index;
 use App\Infrastructure\Dispatch\H3GridRouteEstimator;
 use App\Infrastructure\Dispatch\UnavailableH3Index;
+use App\Infrastructure\Kafka\KafkaEventPublisher;
+use App\Infrastructure\Kafka\KafkaProducer;
+use App\Infrastructure\Kafka\UnconfiguredEventPublisher;
+use App\Infrastructure\Partners\DnsHostResolver;
 use App\Infrastructure\Payments\SimulatedPaymentGateway;
 use App\Infrastructure\Payments\UnconfiguredPaymentGateway;
 use App\Infrastructure\Providers\NullPhoneMasker;
+use App\Infrastructure\Push\DirectPushGateway;
 use App\Infrastructure\Push\FcmPushSender;
+use App\Infrastructure\Push\KafkaPushGateway;
 use App\Infrastructure\Push\LoggingPushSender;
 use App\Infrastructure\Realtime\RedisRealtimeTransport;
 use App\Infrastructure\Realtime\ReverbRealtimeTransport;
@@ -38,8 +57,10 @@ use App\Models\MenuCategory;
 use App\Models\MenuItem;
 use App\Models\MenuItemModifier;
 use App\Models\MenuItemModifierGroup;
+use App\Models\PersonalAccessToken;
 use App\Models\Promotion;
 use App\Models\Restaurant;
+use App\Support\Tracing\Trace;
 use Dedoc\Scramble\Scramble;
 use Dedoc\Scramble\Support\Generator\OpenApi;
 use Dedoc\Scramble\Support\Generator\Operation;
@@ -54,18 +75,27 @@ use Illuminate\Contracts\Validation\UncompromisedVerifier;
 use Illuminate\Database\Events\ConnectionEstablished;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Request;
+use Illuminate\Log\Context\Repository;
 use Illuminate\Routing\Route;
+use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\NotPwnedVerifier;
 use Illuminate\Validation\Rules\Password;
+use Laravel\Sanctum\Sanctum;
 
 class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        // Who a message to many people reaches (G-127, #51): Notifications
+        // asks through its own port; Reporting, which may read customers and
+        // drivers, answers. See BroadcastAudience.
+        $this->app->bind(BroadcastAudience::class, BroadcastRecipients::class);
+
         /*
          * Lingala and Kikongo fall back to French, not English. See the class.
          *
@@ -77,6 +107,9 @@ class AppServiceProvider extends ServiceProvider
             $app['files'],
             [base_path('vendor/laravel/framework/src/Illuminate/Translation/lang'), $app['path.lang']],
         ));
+
+        // Partner webhooks resolve a host once and connect to the checked address (G-126).
+        $this->app->singleton(HostResolver::class, DnsHostResolver::class);
 
         $this->app->singleton(H3Index::class, function (): H3Index {
             $h3 = new FfiH3Index(
@@ -125,11 +158,58 @@ class AppServiceProvider extends ServiceProvider
             return new UnconfiguredPaymentGateway;
         });
 
+        /*
+         * Questions one module asks and another answers, where the asker may
+         * not call the answerer (docs/architecture/service-boundaries.md):
+         * placement asks Payments whether a way to pay can be taken, and the
+         * driver earnings screen asks Payments for the driver's adjustments.
+         */
+        $this->app->bind(PaymentMethodAvailability::class, PaymentOptions::class);
+        $this->app->bind(DriverAdjustments::class, DriverAdjustmentLedger::class);
+        // The cash a driver holds: Fulfilment records and shows it, Payments
+        // keeps the ledger (review F4).
+        $this->app->bind(DriverCash::class, DriverCashLedger::class);
+
         $this->app->singleton(PushSender::class, function (): PushSender {
             $fcm = FcmPushSender::fromConfig();
 
             return $fcm->isConfigured() ? $fcm : new LoggingPushSender;
         });
+
+        /*
+         * Where notifications go: Kafka and the Push Notification Service
+         * when KAFKA_BROKERS is set, otherwise straight from the API.
+         */
+        $this->app->singleton(PushGateway::class, function ($app): PushGateway {
+            if (self::kafkaConfigured()) {
+                return new KafkaPushGateway(
+                    $app->make(KafkaProducer::class),
+                    (string) config('services.kafka.notifications_topic'),
+                );
+            }
+
+            return new DirectPushGateway($app->make(PushSender::class), $app->make(PushResultHandler::class));
+        });
+
+        /*
+         * One Kafka producer per process, shared by push notifications and
+         * the outbox relay. Used only when KAFKA_BROKERS is set.
+         */
+        $this->app->singleton(KafkaProducer::class, fn (): KafkaProducer => new KafkaProducer(
+            (array) config('services.kafka.brokers', []),
+            (string) config('services.kafka.client_id'),
+            (int) config('services.kafka.timeout_ms'),
+            (string) config('services.kafka.library'),
+        ));
+
+        /*
+         * Where the outbox relay publishes domain events (audit G-87). The
+         * relay does not run without KAFKA_BROKERS; the refusal only says so
+         * if something calls it anyway.
+         */
+        $this->app->singleton(EventPublisher::class, fn ($app): EventPublisher => self::kafkaConfigured()
+            ? new KafkaEventPublisher($app->make(KafkaProducer::class))
+            : new UnconfiguredEventPublisher);
 
         /*
          * Redis pub/sub for latency; the durable realtime_events rows are
@@ -144,13 +224,15 @@ class AppServiceProvider extends ServiceProvider
         /*
          * SMS, chosen by environment rather than by configuration.
          *
-         * Local and testing get LoggingSmsSender, which reports
+         * Local, testing and staging get LoggingSmsSender, which reports
          * delivered: false so nothing claims a message was sent that never
          * was. Anywhere else gets UnconfiguredSmsSender, which throws.
+         * Staging holds demo data only and has no SMS provider; without this
+         * nobody could sign in to it with a phone number at all.
          *
-         * The simulated sender is unreachable outside local and testing by
-         * construction - not by a flag, because a flag is exactly what gets
-         * copied between environments by accident. A production deployment
+         * The simulated sender is unreachable in production by construction -
+         * not by a flag, because a flag is exactly what gets copied between
+         * environments by accident. A production deployment
          * with no real provider therefore refuses to issue codes at all,
          * which is loud and recoverable; the alternative is issuing codes
          * nobody receives, which is neither.
@@ -172,7 +254,7 @@ class AppServiceProvider extends ServiceProvider
             // Demo sign-in (config/otp.php) has no way to deliver a code and
             // does not need one; it is the one other place a code may go
             // unsent without that being a fault.
-            if (app()->environment(['local', 'testing']) || OtpService::demoModeAllowed()) {
+            if (app()->environment(['local', 'testing', 'staging']) || OtpService::demoModeAllowed()) {
                 return new LoggingSmsSender;
             }
 
@@ -186,11 +268,32 @@ class AppServiceProvider extends ServiceProvider
         // production server, even with --force: each drops every table.
         DB::prohibitDestructiveCommands($this->app->isProduction());
 
+        // Sign-in tokens come from the cache on most requests (audit G-90).
+        Sanctum::usePersonalAccessTokenModel(PersonalAccessToken::class);
+
+        // A queued job's error reports carry the id of the request that
+        // queued it, like its log lines do (audits G-73, G-23).
+        Context::hydrated(fn (Repository $context) => Trace::restored($context));
+
         $this->limitQueryTime();
+        $this->routeJobsToTheirQueues();
         $this->configurePasswordRules();
         $this->invalidateCatalogueOnChange();
         $this->configureRateLimiting();
         $this->configureApiDocumentation();
+    }
+
+    /**
+     * Each job on its own queue (audit NF-070); see config/queue.php.
+     */
+    private function routeJobsToTheirQueues(): void
+    {
+        /** @var array<class-string, string> $routes */
+        $routes = (array) config('queue.routes', []);
+
+        if ($routes !== []) {
+            Queue::route($routes);
+        }
     }
 
     /**
@@ -378,12 +481,20 @@ class AppServiceProvider extends ServiceProvider
          * own account by submitting bad passwords for their phone number.
          */
         RateLimiter::for('login', fn (Request $request) => [
-            Limit::perMinute(5)->by(self::text($request, 'identifier').'|'.$request->ip()),
+            // Keyed on the account as the controller finds it, not the text
+            // as typed (audit M1): "089 123 4567" and "+243891234567" are one
+            // account and now share one counter.
+            Limit::perMinute(5)->by('login:'.self::loginKey($request).'|'.$request->ip()),
             Limit::perMinute(20)->by($request->ip()),
-            // Per account across every address, so guessing spread over many
-            // addresses is still slowed down (audit G-144). Generous enough
-            // that a person mistyping is never affected.
-            Limit::perHour(50)->by('login-account:'.mb_strtolower(trim(self::text($request, 'identifier')))),
+            /*
+             * Per account and network (a /24, or a /48 for IPv6). It used to
+             * be per account alone, 50 an hour from anywhere (audit G-144),
+             * and anyone could spend that for the real person and lock them
+             * out (review L3). Guessing spread over many networks is slowed
+             * by LoginController's per-account progressive delay instead,
+             * which only ever makes a person wait, never locks them out.
+             */
+            Limit::perHour(30)->by('login-network:'.self::loginKey($request).'|'.self::network((string) $request->ip())),
         ]);
 
         /*
@@ -405,13 +516,12 @@ class AppServiceProvider extends ServiceProvider
              * Per number *and address*, and per kind of code (audit NF-001).
              * Keyed on the number alone, about ten requests from anyone used
              * up the real person's allowance for the day, across sign-in,
-             * sign-up and driver sign-up at once. A wider per-number ceiling
-             * still caps the bill from a script hopping addresses.
+             * sign-up and driver sign-up at once. The wider per-number ceiling
+             * that caps the bill from a script hopping addresses is in
+             * OtpService: it slows down rather than locks (review L3).
              */
             Limit::perDay((int) config('otp.daily_per_phone'))
                 ->by('phone-day:'.self::phoneKey($request).'|'.$request->ip().'|'.$request->path()),
-            Limit::perDay((int) config('otp.daily_per_phone_all_addresses'))
-                ->by('phone-day-all:'.self::phoneKey($request).'|'.$request->path()),
             Limit::perDay((int) config('otp.daily_per_ip'))->by('ip-day:'.$request->ip()),
         ]);
 
@@ -452,7 +562,29 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(20)->by('ip:'.$request->ip()),
         ]);
 
+        /*
+         * Checking the account's password from inside a session (turning
+         * two-factor on or off). Without its own limit, a stolen token could
+         * test about 170,000 passwords a day against its own account under
+         * the general limit (review L2). Five a minute and twenty an hour
+         * are plenty for someone mistyping.
+         */
+        RateLimiter::for('password-check', fn (Request $request) => [
+            Limit::perMinute(5)->by('password-check:'.($request->user()?->id ?: $request->ip())),
+            Limit::perHour(20)->by('password-check-hour:'.($request->user()?->id ?: $request->ip())),
+        ]);
+
         // Uploads and irreversible account actions, per signed-in person.
+        // Downloading whole lists (G-129): a handful a minute is plenty for a
+        // person, and stops a script pulling every customer in a loop.
+        RateLimiter::for('exports', fn (Request $request) => Limit::perMinute(5)
+            ->by('user:'.($request->user()?->id ?: $request->ip())));
+
+        // Messages to many people (G-127, #51), on top of the daily limit
+        // per audience: a few per administrator per hour.
+        RateLimiter::for('broadcasts', fn (Request $request) => Limit::perHour(5)
+            ->by('user:'.($request->user()?->id ?: $request->ip())));
+
         RateLimiter::for('account-actions', fn (Request $request) => Limit::perMinute(10)
             ->by('user:'.($request->user()?->id ?: $request->ip())));
 
@@ -494,10 +626,28 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('handover-issue', fn (Request $request) => Limit::perMinute(5)
             ->by($request->user()?->id ?: $request->ip()));
 
+        // The partner API, per key (tracker G-126). The key's public prefix
+        // is enough to count by; an unknown key is refused before it counts.
+        RateLimiter::for('partner', fn (Request $request) => Limit::perMinute(max(1, (int) config('partners.api.per_minute', 120)))
+            ->by('partner:'.self::partnerPrefix($request)));
+
         // Every API request, per account or per IP for guests. Configurable so
         // a staging target can be load-tested from one machine.
         RateLimiter::for('api', fn (Request $request) => Limit::perMinute((int) config('services.rate_limits.api_per_minute'))
             ->by(self::who($request)));
+    }
+
+    /** The public prefix of a partner key, from either header the partner API accepts. */
+    private static function partnerPrefix(Request $request): string
+    {
+        $token = (string) ($request->bearerToken() ?? $request->header('X-Api-Key', ''));
+
+        return preg_match('/^tlp_([a-z0-9]{8,16})_/', $token, $m) === 1 ? $m[1] : 'ip:'.$request->ip();
+    }
+
+    private static function kafkaConfigured(): bool
+    {
+        return (array) config('services.kafka.brokers', []) !== [];
     }
 
     /**
@@ -538,6 +688,24 @@ class AppServiceProvider extends ServiceProvider
         } catch (\Throwable) {
             return 'raw:'.$raw;
         }
+    }
+
+    /** The /24 (IPv4) or /48 (IPv6) an address belongs to. */
+    private static function network(string $ip): string
+    {
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            return implode('.', array_slice(explode('.', $ip), 0, 3)).'.0/24';
+        }
+
+        $packed = @inet_pton($ip);
+
+        return $packed === false ? $ip : bin2hex(substr($packed, 0, 6)).'::/48';
+    }
+
+    /** The account a sign-in is about, written the way LoginController matches it. */
+    private static function loginKey(Request $request): string
+    {
+        return LoginIdentifier::normalise(self::text($request, 'identifier'));
     }
 
     /**

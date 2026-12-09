@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Api\V1\Owner;
 
 use App\Application\Audit\AuditLogger;
+use App\Application\Orders\OrderAdjustments;
 use App\Application\Orders\OrderStateMachine;
 use App\Application\Restaurants\RestaurantAccess;
 use App\Domain\Accounts\Permission;
@@ -16,6 +17,7 @@ use App\Http\Api\V1\Resources\OwnerOrderResource;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Models\OrderAdjustment;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -48,6 +50,8 @@ final class OrderController extends Controller
             // OP-07): filtering one page of 25 in the portal lost older live
             // orders.
             'live' => ['nullable', 'boolean'],
+            // Orders for later not yet released (G-124), soonest first.
+            'scheduled' => ['nullable', 'boolean'],
             'page' => ['nullable', 'integer', 'min:1'],
         ]);
 
@@ -63,9 +67,15 @@ final class OrderController extends Controller
 
         $orders = Order::query()
             ->whereIn('branch_id', $branchIds)
+            // Not the restaurant's until its mobile-money payment is
+            // confirmed (tracker RM-21).
+            ->visibleToRestaurant()
             ->when(isset($validated['status']), fn ($q) => $q->where('status', $validated['status']))
-            ->when($request->boolean('live'), fn ($q) => $q->whereNotIn('status', [OrderStatus::Delivered->value, OrderStatus::Cancelled->value]))
-            ->with(['items', 'customer', 'address', 'deliveries.driver.user', 'deliveries.driver.activeVehicle'])
+            // Live is what the kitchen works on now: an order for later is
+            // listed apart until it is released (G-124).
+            ->when($request->boolean('live'), fn ($q) => $q->whereNotIn('status', [OrderStatus::Delivered->value, OrderStatus::Cancelled->value, OrderStatus::Scheduled->value]))
+            ->when($request->boolean('scheduled'), fn ($q) => $q->where('status', OrderStatus::Scheduled->value)->orderBy('scheduled_for'))
+            ->with(['items', 'customer', 'address', 'branch', 'deliveries.driver.user', 'deliveries.driver.activeVehicle'])
             ->orderBy($column, str_starts_with($sort, '-') ? 'desc' : 'asc')
             ->paginate(min((int) ($validated['per_page'] ?? 25), 100));
 
@@ -91,9 +101,12 @@ final class OrderController extends Controller
                 // Only the three the kitchen owns. Dispatched, picked up and
                 // delivered are not offered here at all, because a branch able
                 // to set them could close out food that never left the counter.
+                // Delivered only means "collected at the counter", and only
+                // for a pickup order (audit G-131); the state machine refuses
+                // it for a delivery.
                 array_map(fn ($s) => $s->value, array_filter(
                     OrderStatus::cases(),
-                    fn (OrderStatus $s): bool => $s->isKitchenOwned() || $s === OrderStatus::Cancelled,
+                    fn (OrderStatus $s): bool => $s->isKitchenOwned() || $s === OrderStatus::Cancelled || $s === OrderStatus::Delivered,
                 ))
             )],
             'reason' => ['nullable', 'string', 'max:500'],
@@ -112,16 +125,24 @@ final class OrderController extends Controller
 
             // Once the driver has the food, the kitchen cannot call it back;
             // that is an operations decision (audit OP-02 / G-133).
-            if ($model->status === OrderStatus::PickedUp) {
-                throw DomainException::of(ErrorCode::InvalidStageTransition, [
-                    'from' => $model->status->value,
-                    'to' => OrderStatus::Cancelled->value,
-                    'hint' => __('The driver already has this order. Contact TastyLife support to cancel it.'),
-                ]);
-            }
+            $notWithDriver = function (Order $current): bool {
+                if ($current->status === OrderStatus::PickedUp) {
+                    throw DomainException::of(ErrorCode::InvalidStageTransition, [
+                        'from' => $current->status->value,
+                        'to' => OrderStatus::Cancelled->value,
+                        'hint' => __('The driver already has this order. Contact TastyLife support to cancel it.'),
+                    ]);
+                }
 
-            $updated = DB::transaction(function () use ($model, $target, $request, $reason, $code): Order {
-                $updated = $this->orders->transition($model, $target, $this->user($request), $reason, $code);
+                return true;
+            };
+
+            $notWithDriver($model);
+
+            $updated = DB::transaction(function () use ($model, $target, $request, $reason, $code, $notWithDriver): Order {
+                // Checked again on the locked order: the driver may confirm
+                // pickup between the read above and the lock (review F3).
+                $updated = $this->orders->transition($model, $target, $this->user($request), $reason, $code, $notWithDriver);
 
                 // Every cancellation by a restaurant is on the record.
                 $this->audit->record(
@@ -152,9 +173,43 @@ final class OrderController extends Controller
      * that does not exist. The ability is checked second and answered with
      * forbidden: by then the caller can already see the branch.
      */
+    /**
+     * Take an item off an accepted order (audit G-131): the kitchen ran out
+     * after accepting. The totals are recomputed, the customer is told, and
+     * any refund owed is recorded.
+     */
+    public function adjust(Request $request, string $order): JsonResponse
+    {
+        $validated = $request->validate([
+            'order_item_id' => ['required', 'uuid'],
+            'quantity' => ['required', 'integer', 'min:1', 'max:50'],
+            'reason' => ['required', Rule::in(OrderAdjustment::REASONS)],
+            'note' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $model = $this->orderFor($request, $order, 'stageOrders');
+
+        app(OrderAdjustments::class)->takeOff(
+            $model,
+            $validated['order_item_id'],
+            (int) $validated['quantity'],
+            $validated['reason'],
+            $validated['note'] ?? null,
+            $this->user($request),
+        );
+
+        return ApiResponse::data(OwnerOrderResource::make(
+            $this->orderFor($request, $order, 'viewOrders'),
+            detailed: true,
+        ), status: 201);
+    }
+
     private function orderFor(Request $request, string $publicId, string $ability): Order
     {
+        // An order still waiting for its payment is answered like one that
+        // does not exist (tracker RM-21): nothing to see, nothing to start.
         $order = Order::where('public_id', $publicId)
+            ->visibleToRestaurant()
             ->with(['items.modifiers', 'customer', 'address', 'branch', 'deliveries.driver.user', 'deliveries.driver.activeVehicle'])
             ->first();
 

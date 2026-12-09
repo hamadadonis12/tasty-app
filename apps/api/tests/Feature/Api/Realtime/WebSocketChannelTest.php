@@ -86,6 +86,38 @@ final class WebSocketChannelTest extends TestCase
     }
 
     #[Test]
+    public function staff_moved_off_a_branch_cannot_subscribe_to_it_at_once(): void
+    {
+        // Review L11: who may join was remembered for a minute.
+        $other = Branch::factory()->create(['restaurant_id' => $this->branch->restaurant_id]);
+        $staff = User::factory()->staff()->create();
+        $membership = RestaurantUser::create(['restaurant_id' => $this->branch->restaurant_id, 'user_id' => $staff->id, 'role' => 'staff']);
+        $membership->branches()->attach([$this->branch->id, $other->id]);
+
+        $this->authorise($staff, "private-branch.{$other->id}")->assertOk();
+
+        $this->forgetAuthenticatedUser();
+        $this->actingAs($this->owner)->patchJson("/api/v1/owner/restaurants/{$this->branch->restaurant->public_id}/staff/{$staff->public_id}", [
+            'branch_ids' => [$this->branch->public_id],
+        ])->assertOk();
+
+        $this->forgetAuthenticatedUser();
+        $this->authorise($staff, "private-branch.{$other->id}")->assertStatus(403);
+        $this->authorise($staff, "private-branch.{$this->branch->id}")->assertOk();
+
+        // And removed from the restaurant altogether.
+        $membership->delete();
+        $this->authorise($staff, "private-branch.{$this->branch->id}")->assertStatus(403);
+    }
+
+    #[Test]
+    public function clients_cannot_send_events_to_each_other(): void
+    {
+        // Review L11: "members" let any subscriber whisper to the channel.
+        $this->assertSame('none', config('reverb.apps.apps.0.accept_client_events_from'));
+    }
+
+    #[Test]
     public function a_driver_may_join_their_own_channel_and_not_anothers(): void
     {
         $mine = Driver::factory()->create();
@@ -102,6 +134,29 @@ final class WebSocketChannelTest extends TestCase
 
         $this->assertContains("private-branch.{$this->branch->id}", $channels);
         $this->assertContains("private-user.{$this->owner->id}", $channels);
+    }
+
+    #[Test]
+    public function the_feed_says_where_the_socket_is_so_clients_can_listen(): void
+    {
+        // Audit G-20: nothing connected, because nothing was told where to.
+        $this->actingAs($this->owner)->getJson('/api/v1/events')
+            ->assertOk()
+            ->assertJsonPath('data.socket.key', 'test-key')
+            ->assertJsonPath('data.socket.path', '/app/test-key')
+            ->assertJsonPath('data.socket.url', null)
+            ->assertJsonPath('data.socket.protocol', 7);
+
+        config(['realtime.public_socket_url' => 'wss://live.tastylife.test/']);
+        $this->forgetAuthenticatedUser();
+
+        $this->actingAs($this->owner)->getJson('/api/v1/events')
+            ->assertJsonPath('data.socket.url', 'wss://live.tastylife.test/app/test-key');
+
+        // Polling only: no socket offered.
+        config(['realtime.transport' => 'redis']);
+        $this->forgetAuthenticatedUser();
+        $this->actingAs($this->owner)->getJson('/api/v1/events')->assertJsonPath('data.socket', null);
     }
 
     #[Test]

@@ -5,20 +5,25 @@ import { useActionState } from "react";
 import { setFeatureOverride } from "@/lib/actions";
 import { useT } from "@/components/i18n-provider";
 
-/** On for everyone, off for everyone, or back to the gradual rollout. */
-export function FeatureOverride({ feature, current }: { feature: string; current: "on" | "off" | null }) {
+/**
+ * On for everyone, off for everyone, or back to the gradual rollout. With a
+ * city (tracker G-124): on or off in that city, or back to the setting for
+ * everyone.
+ */
+export function FeatureOverride({ feature, current, city }: { feature: string; current: "on" | "off" | null; city?: string }) {
   const t = useT();
   const [state, submit, pending] = useActionState(setFeatureOverride, null);
 
   return (
     <form action={submit} className="space-y-2 text-sm">
       <input type="hidden" name="feature" value={feature} />
+      {city !== undefined && <input type="hidden" name="city" value={city} />}
       <label className="block">
         <span className="sr-only">{t("features.setting")}</span>
         <select name="override" defaultValue={current ?? ""} className="rounded-lg border border-black/20 px-2 py-1">
-          <option value="">{t("features.followRollout")}</option>
-          <option value="on">{t("features.onForAll")}</option>
-          <option value="off">{t("features.offForAll")}</option>
+          <option value="">{city === undefined ? t("features.followRollout") : t("features.followEveryone")}</option>
+          <option value="on">{city === undefined ? t("features.onForAll") : t("features.onInCity")}</option>
+          <option value="off">{city === undefined ? t("features.offForAll") : t("features.offInCity")}</option>
         </select>
       </label>
       <label className="block">

@@ -7,15 +7,19 @@ use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Middleware\AssignRequestId;
+use App\Http\Middleware\AuthenticatePartner;
 use App\Http\Middleware\EnforcesIdempotency;
 use App\Http\Middleware\EnsureAccountIsActive;
+use App\Http\Middleware\HideInternalRoutesOnPublicHost;
 use App\Http\Middleware\MarkDeprecated;
 use App\Http\Middleware\RecordRequestMetrics;
+use App\Http\Middleware\RememberPhoneLanguage;
 use App\Http\Middleware\RequireFeature;
 use App\Http\Middleware\RequireTwoFactorForAdmins;
 use App\Http\Middleware\ResolvesDriver;
 use App\Http\Middleware\ResolvesOptionalCustomer;
 use App\Http\Middleware\SetLocale;
+use App\Http\Middleware\UseReadReplica;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -24,10 +28,10 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Exceptions\PostTooLargeException;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Exceptions\InvalidSignatureException;
 use Illuminate\Session\TokenMismatchException;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
-use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 use Sentry\Laravel\Integration;
 use Spatie\Permission\Exceptions\UnauthorizedException;
 use Spatie\Permission\Middleware\PermissionMiddleware;
@@ -53,9 +57,17 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->api(prepend: [
             RecordRequestMetrics::class,
             AssignRequestId::class,
+            HideInternalRoutesOnPublicHost::class,
             SetLocale::class,
-            EnsureFrontendRequestsAreStateful::class,
+            // No EnsureFrontendRequestsAreStateful (review M2): the API never
+            // starts a cookie session, so every credential is a token that
+            // "sign out everywhere" can delete. The portals and apps all sign
+            // in with device_name and send a bearer token.
         ]);
+
+        // Each phone's push language follows the language its app asks in
+        // (tracker N-10). Acts after the route, once the caller is known.
+        $middleware->api(append: [RememberPhoneLanguage::class]);
 
         /*
          * The balancer's own address is not the client's.
@@ -116,6 +128,10 @@ return Application::configure(basePath: dirname(__DIR__))
             // Honours a bearer token on an endpoint that does not require
             // one, so a guest route can still answer a signed-in customer.
             'optional-customer' => ResolvesOptionalCustomer::class,
+            // Reports, dashboards and admin lists read the replica (G-81).
+            'read-replica' => UseReadReplica::class,
+            // The partner API's key and scope check (tracker G-126).
+            'partner' => AuthenticatePartner::class,
             'permission' => PermissionMiddleware::class,
             'role' => RoleMiddleware::class,
         ]);
@@ -173,7 +189,9 @@ return Application::configure(basePath: dirname(__DIR__))
                  * 500. It went unnoticed only because, until the owner
                  * endpoints started using their policies, nothing called one.
                  */
-                $e instanceof AccessDeniedHttpException => ApiResponse::error(
+                $e instanceof AccessDeniedHttpException,
+                // A signed link that was altered or has expired (feature #41).
+                $e instanceof InvalidSignatureException => ApiResponse::error(
                     ErrorCode::Forbidden
                 ),
 

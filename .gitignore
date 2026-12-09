@@ -39,7 +39,6 @@ vendor/
 # App-specific build files
 apps/customer/build/
 apps/driver/build/
-apps/restaurant/build/
 apps/admin/.next/
 apps/admin/out/
 apps/api/vendor/
@@ -65,31 +64,6 @@ apps/api/node_modules/
 **/windows/flutter/
 **/linux/flutter/
 
-# Mac/Linux build files
-**/build/
-**/.dart_tool/
-**/.flutter-plugins
-**/.flutter-plugins-dependencies
-
-# App-specific build files
-apps/customer/build/
-apps/driver/build/
-apps/restaurant/build/
-apps/admin/.next/
-apps/admin/out/
-apps/api/vendor/
-apps/api/node_modules/
-
-# Mac / iOS
-**/*.xcworkspace/
-**/*.xcodeproj/
-**/Pods/
-**/.symlinks/
-
-# Windows
-**/windows/flutter/ephemeral/
-.gstack/
-
 # Local agent settings — never commit
 .claude/settings.local.json
 apps/api/.env
@@ -99,10 +73,21 @@ apps/api/.phpunit.cache/
 .gstack/
 *.pid
 out*.txt
+# Screenshots from local runs (audit G-33).
+.tmp-screens/
 
 # Server secrets for deploy/compose.yml
 deploy/.env
+# Provider key files (Firebase service account), mounted into the push service.
+deploy/secrets/
 
 # Which release is live on the server (deploy/release.sh)
 deploy/.release-current
 deploy/.release-previous
+# Staging's settings, release records, and the real server inventory
+# (audits G-62, G-63, G-65). The SOPS-encrypted forms (*.sops) may be kept.
+deploy/.env.staging
+deploy/.state/
+# Other sites on the same server, kept by Caddy across releases (deploy/Caddyfile).
+deploy/caddy/sites/*.caddy
+deploy/ansible/inventory.yml

@@ -49,6 +49,9 @@ final class RealtimeEventTest extends TestCase
         parent::setUp();
         $this->seedRoles();
         Carbon::setTestNow(Carbon::parse('2026-09-21 09:00:00', 'UTC'));
+        // The clock stands still here, so nothing would ever settle; the
+        // settling window has its own tests (audit G-140).
+        config(['realtime.poll_settle_seconds' => 0]);
 
         $this->burgerLab = Restaurant::factory()->create(['name' => 'Burger Lab']);
         $this->gombe = Branch::factory()->create(['restaurant_id' => $this->burgerLab->id, 'name' => 'Gombe']);

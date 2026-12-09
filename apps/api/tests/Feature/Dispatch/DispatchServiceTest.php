@@ -9,12 +9,14 @@ use App\Application\Dispatch\DriverEligibility;
 use App\Application\Dispatch\OfferAcceptance;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Jobs\SendPushNotification;
 use App\Models\Branch;
 use App\Models\DispatchAttempt;
 use App\Models\DispatchOffer;
 use App\Models\Driver;
 use App\Models\Order;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -73,6 +75,21 @@ final class DispatchServiceTest extends TestCase
         $expected = (int) config('dispatch.offer_ttl_seconds');
         $this->assertEqualsWithDelta($expected, $offer->secondsRemaining(), 2);
         $this->assertTrue($offer->expires_at->isFuture());
+    }
+
+    #[Test]
+    public function the_offer_push_runs_out_when_the_offer_does(): void
+    {
+        // RM-47: a phone back in signal after the deadline is not rung.
+        Queue::fake();
+        Driver::factory()->readyInGombe()->create();
+
+        $delivery = $this->dispatch->dispatch($this->order());
+        $offer = DispatchOffer::where('delivery_id', $delivery->id)->sole();
+
+        Queue::assertPushed(SendPushNotification::class, fn (SendPushNotification $job): bool => $job->app === 'driver'
+            && $job->data['type'] === 'offer.created'
+            && $job->expiresAt === $offer->expires_at->toIso8601String());
     }
 
     #[Test]

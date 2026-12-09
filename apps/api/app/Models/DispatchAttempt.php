@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Domain\Deliveries\DeliveryStage;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -16,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class DispatchAttempt extends Model
 {
     use HasFactory;
+    use MassPrunable;
 
     protected $guarded = [];
 
@@ -36,5 +40,16 @@ class DispatchAttempt extends Model
     public function rejections(): HasMany
     {
         return $this->hasMany(DispatchAttemptRejection::class);
+    }
+
+    /**
+     * Dispatch runs for finished deliveries, after the retention period
+     * (audit NF-058). Their rejections go with them (cascade).
+     */
+    public function prunable(): Builder
+    {
+        return static::query()
+            ->where('occurred_at', '<', now()->subDays((int) config('retention.dispatch_attempts_days')))
+            ->whereHas('delivery', fn (Builder $d) => $d->whereIn('stage', DeliveryStage::terminalValues()));
     }
 }

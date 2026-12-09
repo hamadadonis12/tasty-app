@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.tastylife.cd/events/push.notification.v1.schema.json",
+  "title": "Push notification, version 1",
+  "description": "Topic push.notifications, written by the API (SendPushNotification), read by apps/push-notifications. One notification for one person, already rendered per phone in the language that phone uses. Keyed \"user:<id>\".",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "app": {
+      "type": "string",
+      "enum": [
+        "customer",
+        "driver"
+      ]
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "After this the notification is stale and is not sent."
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "Delivered to the app with the notification. Strings only: both providers carry data as strings."
+    },
+    "deliveries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "device_id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The API's id for this phone."
+          },
+          "service": {
+            "type": "string",
+            "enum": [
+              "fcm",
+              "hms"
+            ]
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "ios",
+              "android",
+              "huawei",
+              "web"
+            ]
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "device_id",
+          "service",
+          "platform",
+          "token",
+          "title",
+          "body"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schema",
+    "id",
+    "app",
+    "created_at",
+    "expires_at",
+    "data",
+    "deliveries"
+  ],
+  "additionalProperties": false
+}

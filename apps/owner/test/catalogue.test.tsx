@@ -1,0 +1,197 @@
+/** @jsxRuntime automatic @jsxImportSource react */
+import assert from "node:assert/strict";
+import { afterEach, before, beforeEach, describe, it } from "node:test";
+
+import { apiAnswers, apiCalls, apiError, cookieJar, resetNext, revalidated, type ApiCall } from "./support/next.ts";
+import { render, type Rendered } from "./support/dom.tsx";
+
+/**
+ * The listing, menu extras and payments pages and their actions (G-111,
+ * G-125, G-110, G-123), rendered from what the API answers.
+ */
+let ListingPage: typeof import("../src/app/(portal)/listing/page.tsx").default;
+let ExtrasPage: typeof import("../src/app/(portal)/menu-extras/page.tsx").default;
+let MoneyPage: typeof import("../src/app/(portal)/money/page.tsx").default;
+let actions: typeof import("../src/lib/catalogue-actions.ts");
+
+before(async () => {
+  ListingPage = (await import("../src/app/(portal)/listing/page.tsx")).default;
+  ExtrasPage = (await import("../src/app/(portal)/menu-extras/page.tsx")).default;
+  MoneyPage = (await import("../src/app/(portal)/money/page.tsx")).default;
+  actions = await import("../src/lib/catalogue-actions.ts");
+});
+
+const RESTAURANT = "11111111-1111-1111-1111-111111111111";
+const BRANCH = "22222222-2222-2222-2222-222222222222";
+const DISH = "33333333-3333-3333-3333-333333333333";
+const FRIES = "44444444-4444-4444-4444-444444444444";
+
+let view: Rendered | null = null;
+
+beforeEach(() => {
+  resetNext();
+  cookieJar.set("tastylife_owner_session", { value: "tok-1" });
+  cookieJar.set("tastylife_lang", { value: "en" });
+});
+
+afterEach(async () => {
+  await view?.unmount();
+  view = null;
+});
+
+const restaurants = [{ id: RESTAURANT, name: "Burger Lab", status: "active", branches: [{ id: BRANCH, name: "Gombe" }] }];
+
+function answer(routes: Record<string, unknown>): void {
+  apiAnswers((call: ApiCall) => {
+    if (call.path === "/owner/restaurants") return { body: { data: restaurants } };
+    for (const [prefix, data] of Object.entries(routes)) {
+      if (call.path.startsWith(prefix)) return { body: { data, meta: {} } };
+    }
+    return { body: { data: null } };
+  });
+}
+
+const form = (fields: Record<string, string | string[]>): FormData => {
+  const data = new FormData();
+  for (const [k, v] of Object.entries(fields)) for (const one of [v].flat()) data.append(k, one);
+  return data;
+};
+
+describe("the listing (G-111)", () => {
+  it("shows the cuisines and tags to choose from, the districts, and reviews with an honest average", async () => {
+    answer({
+      [`/owner/restaurants/${RESTAURANT}/profile`]: {
+        id: RESTAURANT, city: { name: "Kinshasa", currency: "CDF" }, currency: "CDF", limits: { cuisines: 3, tags: 6 },
+        cuisines: [{ code: "grill", name: "Grill", selected: true }, { code: "pizza", name: "Pizza", selected: false }],
+        tags: [{ code: "late-night", name: "Late night", selected: false }],
+        districts: [{ id: "d-1", name: "Gombe" }],
+        branches: [{ id: BRANCH, name: "Gombe", district_id: "d-1", currency: "CDF" }],
+        rating: { average: null, count: 0 },
+      },
+      [`/owner/restaurants/${RESTAURANT}/ratings`]: [],
+    });
+
+    view = await render(await ListingPage());
+
+    assert.match(view.text(), /Cuisines \(up to 3\)/);
+    assert.equal((view.get('input[value="grill"]') as HTMLInputElement).checked, true);
+    assert.equal((view.get('input[value="pizza"]') as HTMLInputElement).checked, false);
+    assert.match(view.text(), /No ratings yet/);
+    assert.doesNotMatch(view.text(), /undefined|NaN/);
+  });
+
+  it("saves the ticked codes", async () => {
+    const result = await actions.saveListing(null, form({ restaurant: RESTAURANT, cuisines: ["grill", "pizza"], tags: [] }));
+
+    assert.equal(result.ok, true);
+    assert.equal(apiCalls[0].method, "PUT");
+    assert.deepEqual(apiCalls[0].body, { cuisines: ["grill", "pizza"], tags: [] });
+    assert.ok(revalidated.includes("/listing"));
+  });
+});
+
+describe("menu extras (G-125)", () => {
+  it("shows combos at their bundle price in the menu's currency, and each dish's marks", async () => {
+    answer({
+      [`/owner/branches/${BRANCH}/menu/combos`]: [
+        { id: "c-1", name: "Lunch deal", description: null, price_centimes: 1000000, active: true, position: 0,
+          items: [{ item_id: DISH, name: "Lab Classic", quantity: 1 }, { item_id: FRIES, name: "Fries", quantity: 2 }] },
+      ],
+      [`/owner/branches/${BRANCH}/menu`]: {
+        branch: { id: BRANCH, name: "Gombe", currency: "CDF" },
+        categories: [{ id: "cat-1", name: "Burgers", serving_times: [{ weekday: 0, starts_at: "07:00", ends_at: "11:00" }], items: [
+          { id: DISH, name: "Lab Classic", allergens: [{ code: "gluten", label: "Gluten" }], dietary: [], photos: [], own_serving_times: [] },
+        ] }],
+      },
+    });
+
+    view = await render(await ExtrasPage());
+
+    assert.match(view.text(), /Lunch deal · 10 000 FC/);
+    assert.match(view.text(), /Lab Classic \+ 2 × Fries/);
+    assert.equal((view.get('input[name="allergens"][value="gluten"]') as HTMLInputElement).checked, true);
+    // Monday is ticked for the category.
+    assert.equal((view.get('input[name="days"][value="0"]') as HTMLInputElement).checked, true);
+  });
+
+  it("refuses a combo with one dish or a price that is not a number before calling the API", async () => {
+    assert.equal((await actions.saveCombo(null, form({ branch: BRANCH, name: "Solo", price: "100", items: [DISH] }))).ok, false);
+    assert.equal((await actions.saveCombo(null, form({ branch: BRANCH, name: "Deal", price: "abc", items: [DISH, FRIES] }))).ok, false);
+    assert.equal(apiCalls.length, 0);
+
+    await actions.saveCombo(null, form({ branch: BRANCH, name: "Deal", price: "9 500,50", items: [DISH, FRIES] }));
+    assert.equal(apiCalls[0].path, `/owner/branches/${BRANCH}/menu/combos`);
+    assert.equal((apiCalls[0].body as { price_centimes: number }).price_centimes, 950050);
+  });
+
+  it("sends serving times for the ticked days, and none for all day", async () => {
+    await actions.saveServingTimes(null, form({ branch: BRANCH, target: "categories", id: DISH, days: ["0", "4"], starts_at: "07:00", ends_at: "10:30" }));
+    assert.deepEqual(apiCalls[0].body, { windows: [
+      { weekday: 0, starts_at: "07:00", ends_at: "10:30" },
+      { weekday: 4, starts_at: "07:00", ends_at: "10:30" },
+    ] });
+
+    await actions.saveServingTimes(null, form({ branch: BRANCH, target: "items", id: DISH, starts_at: "07:00", ends_at: "10:30" }));
+    assert.deepEqual(apiCalls[1].body, { windows: [] });
+
+    const backwards = await actions.saveServingTimes(null, form({ branch: BRANCH, target: "items", id: DISH, days: ["1"], starts_at: "11:00", ends_at: "10:00" }));
+    assert.equal(backwards.ok, false);
+    assert.equal(apiCalls.length, 2);
+  });
+});
+
+describe("payments (G-110, G-123)", () => {
+  it("lists statements with their downloads and the commission in force", async () => {
+    answer({
+      [`/owner/restaurants/${RESTAURANT}/statements`]: [{
+        id: "s-1", number: "SR-20261124-ABC123", currency: "CDF", period_start: "2026-11-23T23:00:00+00:00",
+        period_end: "2026-11-30T23:00:00+00:00", line_count: 2, gross_minor: 3000000, commission_minor: 550000,
+        adjustments_minor: -100000, net_minor: 2350000, status: "paid", paid_at: "2026-12-02T10:00:00+00:00", payment_reference: "BANK-77",
+      }],
+      [`/owner/restaurants/${RESTAURANT}/commission`]: {
+        current: { id: "r-1", percent_bps: 1500, fixed_minor: 50000, currency: "CDF", effective_from: "2026-11-01T00:00:00+00:00", effective_to: null, note: null },
+        history: [],
+      },
+      [`/owner/restaurants/${RESTAURANT}/disputes`]: [],
+    });
+
+    view = await render(await MoneyPage());
+
+    assert.match(view.text(), /SR-20261124-ABC123/);
+    assert.match(view.text(), /23 500 FC to pay/);
+    assert.match(view.text(), /BANK-77/);
+    assert.match(view.text(), /15% of the food total plus 500 FC per order/);
+    assert.ok(view.get('a[href="/statements/s-1/pdf"]'));
+  });
+
+  it("review F1: a week of cash pickups shows what the restaurant owes TastyLife", async () => {
+    answer({
+      [`/owner/restaurants/${RESTAURANT}/statements`]: [{
+        id: "s-2", number: "SR-20261124-CASH01", currency: "CDF", period_start: "2026-11-23T23:00:00+00:00",
+        period_end: "2026-11-30T23:00:00+00:00", line_count: 1, gross_minor: 1000000, commission_minor: 100000,
+        adjustments_minor: 0, cash_held_minor: 1000000, net_minor: -100000, balance: "owed_by_party",
+        status: "issued", paid_at: null, payment_reference: null,
+      }],
+      [`/owner/restaurants/${RESTAURANT}/commission`]: { current: null, history: [] },
+      [`/owner/restaurants/${RESTAURANT}/disputes`]: [],
+    });
+
+    view = await render(await MoneyPage());
+
+    assert.match(view.text(), /cash you took at the counter 10 000 FC/);
+    assert.match(view.text(), /1 000 FC owed to TastyLife/);
+    assert.match(view.text(), /Waiting for your payment/);
+    assert.doesNotMatch(view.text(), /-1 000 FC to pay/);
+  });
+
+  it("opens a dispute on an order with a key, and passes on a refusal", async () => {
+    const order = "55555555-5555-5555-5555-555555555555";
+    await actions.openDispute(null, form({ order, reason_code: "commission_incorrect", description: "Wrong rate" }));
+    assert.deepEqual(apiCalls[0].body, { reason_code: "commission_incorrect", description: "Wrong rate" });
+    assert.ok(apiCalls[0].headers["Idempotency-Key"] ?? apiCalls[0].headers["idempotency-key"]);
+
+    apiAnswers(() => apiError(409, "DISPUTE_NOT_ALLOWED", "There is already an open dispute on this order."));
+    const refused = await actions.openDispute(null, form({ order, reason_code: "other" }));
+    assert.deepEqual(refused, { ok: false, message: "There is already an open dispute on this order." });
+  });
+});

@@ -6,9 +6,11 @@ import 'package:flutter/services.dart';
 
 import '../../api/api_error.dart';
 import '../../domain/repositories/customer_repositories.dart';
+import '../../screens/customer/privacy_policy_screen.dart';
 import '../session/customer_services.dart';
 import '../session/customer_session.dart';
 import 'phone_number.dart';
+import 'sign_in_progress.dart';
 import '../../l10n/tr.dart';
 
 /// Where the customer is in the sign-in flow.
@@ -21,22 +23,29 @@ enum _Step { choose, signInPhone, signInCode, signUpDetails, signUpCode, signUpA
 /// still be there whether this succeeds, fails or is dismissed. Nothing here
 /// rebuilds the app root; a sign-in that costs somebody their basket is a
 /// sign-in they do not complete.
-Future<bool> showAuthGate(BuildContext context, {CustomerSession? session}) async {
+Future<bool> showAuthGate(
+  BuildContext context, {
+  CustomerSession? session,
+  SignInProgressStore? progress,
+}) async {
   final result = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    builder: (_) => AuthGateSheet(session: session),
+    builder: (_) => AuthGateSheet(session: session, progress: progress),
   );
 
   return result ?? false;
 }
 
 class AuthGateSheet extends StatefulWidget {
-  const AuthGateSheet({super.key, this.session});
+  const AuthGateSheet({super.key, this.session, this.progress});
 
   final CustomerSession? session;
+
+  /// Where a half-finished sign-in is kept (audit CA-20).
+  final SignInProgressStore? progress;
 
   @override
   State<AuthGateSheet> createState() => _AuthGateSheetState();
@@ -46,6 +55,7 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
   late final CustomerSession _session = widget.session ?? CustomerServices.instance.session;
   late final bool _mayShowSimulatedCode =
       (CustomerServices.instance.config).showSimulatedOtp;
+  late final SignInProgressStore _progress = widget.progress ?? SignInProgressStore.instance;
 
   _Step _step = _Step.choose;
   bool _busy = false;
@@ -69,6 +79,43 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
   OtpChallenge? _challenge;
   Timer? _resendTimer;
   int _resendIn = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _resume();
+  }
+
+  /// Back on "Enter your code" for the same number, when Android closed the
+  /// app while the customer was reading the text message (audit CA-20).
+  Future<void> _resume() async {
+    final kept = await _progress.read();
+    if (!mounted || kept == null || _step != _Step.choose) return;
+
+    _phone.text = kept.phone;
+    _challenge = kept.challenge;
+    _startResendCountdown(kept.challenge);
+    setState(() => _step = kept.signUp ? _Step.signUpCode : _Step.signInCode);
+  }
+
+  /// Remember the step the customer is on until the code is used.
+  void _keep(OtpChallenge challenge, {required bool signUp}) {
+    unawaited(_progress.save(SignInProgress(
+      signUp: signUp,
+      phone: _phone.text.trim(),
+      registrationId: challenge.registrationId,
+      expiresAt: challenge.expiresAt,
+      resendAfter: challenge.resendAfter,
+      simulated: challenge.simulated,
+      savedAt: _progress.now(),
+    )));
+  }
+
+  /// The sheet is finished with, one way or the other.
+  void _close(bool signedIn) {
+    unawaited(_progress.clear());
+    Navigator.of(context).pop(signedIn);
+  }
 
   @override
   void dispose() {
@@ -114,9 +161,19 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
   }
 
   void _fail(ApiFailure failure, {String? field}) {
-    setState(
-      () => _error = failure.firstErrorFor(field ?? '') ?? failure.firstFieldError ?? failure.message,
-    );
+    var message = failure.firstErrorFor(field ?? '') ?? failure.firstFieldError ?? failure.message;
+
+    // The server's own words, and how long to wait when it said (RM-41):
+    // "please wait" alone left people tapping again straight away.
+    final wait = failure.code == ApiErrorCode.rateLimited ? failure.retryAfterSeconds : null;
+    if (wait != null && wait > 0) {
+      final when = wait < 60
+          ? tr('You can try again in {seconds} s.', {'seconds': wait})
+          : tr('You can try again in {minutes} min.', {'minutes': (wait / 60).ceil()});
+      message = '$message $when';
+    }
+
+    setState(() => _error = message);
   }
 
   // --- Steps ------------------------------------------------------------------
@@ -136,6 +193,7 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
             _challenge = challenge;
             _code.clear();
             _startResendCountdown(challenge);
+            _keep(challenge, signUp: false);
             setState(() => _step = _Step.signInCode);
           },
           (failure) {
@@ -160,12 +218,13 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
         final result = await _session.verifyLoginCode(phone: phone.e164, code: _code.text.trim());
 
         result.fold(
-          (_) => Navigator.of(context).pop(true),
+          (_) => _close(true),
           (failure) {
             // The code was right and the number has no account yet: the API
             // only says so here, after the code (audit CA-07). Registration,
             // not a dead end.
             if (failure.hint == 'no_account') {
+              unawaited(_progress.clear());
               setState(() {
                 _error = null;
                 _code.clear();
@@ -236,6 +295,7 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
             _challenge = challenge;
             _code.clear();
             _startResendCountdown(challenge);
+            _keep(challenge, signUp: true);
             setState(() => _step = _Step.signUpCode);
           },
           _fail,
@@ -253,6 +313,9 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
 
         result.fold(
           (_) {
+            // The code is used; there is nothing to come back to.
+            unawaited(_progress.clear());
+
             // Somebody who registered without an address still needs one
             // before an order can go anywhere.
             if (_session.addresses.isEmpty) {
@@ -266,6 +329,7 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
             // The number already has an account; the API says so only now,
             // to whoever holds the phone (audit G-143). Sign in instead.
             if (failure.hint == 'use_login') {
+              unawaited(_progress.clear());
               setState(() {
                 _error = failure.firstFieldError ?? failure.message;
                 _code.clear();
@@ -384,7 +448,7 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
             const SizedBox(height: TastySpacing.stackSm),
             TextButton(
               key: const Key('auth-gate-close'),
-              onPressed: () => Navigator.of(context).pop(false),
+              onPressed: () => _close(false),
               child: Text(tr('Not now')),
             ),
           ],
@@ -425,6 +489,17 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
               contentPadding: EdgeInsets.zero,
               title: Text(tr('I accept the terms of use and the privacy policy')),
             ),
+            // Readable before agreeing, without losing what was typed (RM-42).
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                key: const Key('auth-read-privacy'),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const PrivacyPolicyScreen()),
+                ),
+                child: Text(tr('Read the privacy policy')),
+              ),
+            ),
             const SizedBox(height: TastySpacing.stackSm),
             _primary(tr('Send code'), _requestSignUpCode),
             _switchTo(tr('Already have an account?'), tr('Sign in'), _Step.signInPhone),
@@ -457,7 +532,7 @@ class _AuthGateSheetState extends State<AuthGateSheet> {
       ),
       TextButton(
         key: const Key('auth-gate-close'),
-        onPressed: () => Navigator.of(context).pop(false),
+        onPressed: () => _close(false),
         child: Text(tr('Not now')),
       ),
     ];

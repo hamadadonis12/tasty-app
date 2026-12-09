@@ -1,0 +1,229 @@
+# Phone app releases and crash reports (audits G-80, CA-41, RM-42, RM-46)
+
+## Releasing
+
+```bash
+git tag customer-v1.4.0 && git push origin customer-v1.4.0
+git tag driver-v1.2.0   && git push origin driver-v1.2.0
+```
+
+`.github/workflows/mobile-release.yml` then builds, for that app:
+
+- a **signed APK** (direct installs, Huawei AppGallery) and a **signed App
+  Bundle** (Google Play), version name from the tag, build number = 1000 +
+  the workflow's run number (always higher than the last upload);
+- checks the APK is signed with the upload key, not the debug key;
+- keeps both, with their SHA-256 checksums, as a run artifact (90 days) and
+  attaches them to the GitHub release of the tag.
+
+It can also be run by hand (Actions > Mobile release > Run workflow) with an
+app and a version.
+
+Without the signing secrets it stops with a notice; it never produces a
+debug-signed "release".
+
+## What the owner must provide
+
+GitHub > Settings > Environments > **mobile-release** (create it): add
+yourself as a **required reviewer**, limit deployments to the **tags**
+`customer-v*` and `driver-v*` **and the branch `main`** (a run by hand starts
+from `main`; without it that run stops at the environment), and put the
+`ANDROID_KEY*` secrets there as
+environment secrets, so the signing key is only handed to a release someone
+approved. The other values can stay in Settings > Secrets and variables >
+Actions.
+
+| Name | Kind | What |
+|---|---|---|
+| `ANDROID_KEYSTORE_BASE64` | secret | The **upload key** keystore, `base64 -w0 upload.jks`. Create once: `keytool -genkey -v -keystore upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload`. Keep the file and its passwords in the password manager: losing it means asking Google to reset the upload key |
+| `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | secrets | Its passwords and alias |
+| `CUSTOMER_API_BASE_URL`, `DRIVER_API_BASE_URL` | variables | `https://<API_HOST>/api/v1` (a release build refuses anything not HTTPS) |
+| `CUSTOMER_SENTRY_DSN`, `DRIVER_SENTRY_DSN` | secrets | One Sentry project per app (below) |
+| `FIREBASE_PROJECT_ID`, `FIREBASE_MESSAGING_SENDER_ID` | variables | Firebase console > Project settings |
+| `FIREBASE_ANDROID_API_KEY` | secret | Same place |
+| `FIREBASE_CUSTOMER_ANDROID_APP_ID`, `FIREBASE_DRIVER_ANDROID_APP_ID` | variables | The Android app ids registered in Firebase |
+| `HMS_CUSTOMER_APP_ID`, `HMS_DRIVER_APP_ID` | variables | AppGallery Connect |
+| `GOOGLE_MAPS_API_KEY` | secret | Customer app maps; restrict it to the app's package and signing certificate |
+| `SUPPORT_PHONE` | variable | The number the apps' Help screens call |
+| `APP_STORE_ID` | variable | The customer app's number in App Store Connect (`https://apps.apple.com/app/id<number>`), passed as `--dart-define=APP_STORE_ID=...` to the iPhone build. Without it an iPhone told to update has no button to the App Store; Android needs nothing (Google Play by `com.tastylife.customer`) |
+
+Also, for the stores: a Google Play developer account (with Play App
+Signing turned on), a Huawei AppGallery developer account, the privacy
+policy URL, store listings and screenshots.
+
+## The Android upload key
+
+One key per app is not needed: the customer and driver apps can share one
+upload key. Create it **once**, on a trusted machine, never inside the
+repository:
+
+```bash
+keytool -genkey -v -keystore ~/tastylife-upload.jks \
+  -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+```
+
+keytool asks for a store password, a key password and a name; keep all three
+and the `.jks` file in the password manager. Losing the key means asking
+Google (and Huawei) to reset the upload key, which takes days.
+
+To build a signed release on a laptop, create `apps/driver/android/key.properties`
+(and the same in `apps/customer/android/` for the customer app):
+
+```properties
+storeFile=/Users/you/tastylife-upload.jks
+storePassword=...
+keyAlias=upload
+keyPassword=...
+```
+
+`storeFile` is an absolute path, or a path relative to `android/app/`.
+`android/app/build.gradle.kts` signs release builds with it when the file
+exists. Without it a release build stops ("android/key.properties is
+missing"), rather than quietly signing with the public debug key; for a
+local test build only, add `-PallowDebugSigning` (such a build is refused by
+the stores). `key.properties`, `*.jks` and `*.keystore` are git-ignored, and
+`apps/driver/test/store_assets_test.dart` fails if that ever changes.
+
+Check which key signed an APK:
+
+```bash
+keytool -printcert -jarfile build/app/outputs/flutter-apk/app-release.apk
+```
+
+CI does the same from the `ANDROID_KEYSTORE_*` secrets above.
+
+## Release-readiness of the apps
+
+| | Customer | Driver |
+|---|---|---|
+| Android application id | `com.tastylife.customer` (final - never change after the first upload) | `com.tastylife.driver` |
+| Android name | TastyLife | TastyLife Driver |
+| iOS name | TastyLife (fixed in this change; was "Customer") | TastyLife Driver (was "Driver") |
+| Launcher icon | Generated by `flutter_launcher_icons` - check it is the final brand artwork | Generated by `flutter_launcher_icons` (Android and iPhone) from `assets/icon/`: the customer app's TastyLife mark on white instead of orange, so the two apps look different. Replace with designer artwork when there is some, then `dart run flutter_launcher_icons`. It writes the iPhone icons, then stops at the missing Xcode project (expected); delete the `Icon-App-50x50`, `-57x57` and `-72x72` files it adds, which the asset catalogue does not list |
+| Forced update | Yes: at launch the app asks `/app/version`; below `CUSTOMER_APP_MINIMUM_VERSION` it shows only "Please update", with a button to the store | Yes, the same with `DRIVER_APP_MINIMUM_VERSION` |
+| Suggested update | Yes: below `CUSTOMER_APP_LATEST_VERSION` a banner above the tabs offers Update or Later (back on the next launch) | No |
+| Crash reports | Yes: Sentry with a DSN, and Firebase Crashlytics in release builds with the Firebase settings (below) | Yes, Sentry with a DSN |
+
+### Delivery offers on a locked phone (RM-47)
+
+The Driver app shows a new offer itself on Android: a "Delivery offers"
+notification channel at high importance, a sound that repeats until the
+driver looks, a long vibration, and full screen over the lock screen. The
+app declares `USE_FULL_SCREEN_INTENT`. Google Play asks about it in the
+Play Console (App content > Full-screen intent): answer that it is used for
+time-critical delivery requests. On Android 14 and later Play does not grant
+it by default to apps that are not calling or alarm apps; the dashboard then
+shows a card that opens the setting for the driver, and until it is allowed
+an offer is an ordinary heads-up notification with the same sound.
+
+The minimum versions are now passed to the API by `deploy/compose.yml`
+(they were in the API's configuration but never reached the containers).
+Raise a minimum only once the new version is live in **both** stores; raise
+`CUSTOMER_APP_LATEST_VERSION` when a release is live to suggest it.
+
+## iPhone
+
+Not built by CI yet, for two reasons the owner must resolve:
+
+1. **The Xcode project is not in the repository** (`ios/Runner.xcodeproj` is
+   git-ignored), so nothing can build an iPhone app from a clean checkout.
+   Remove that line from `.gitignore` and commit the project from the Mac
+   that has it, with the bundle ids `com.tastylife.customer` and
+   `com.tastylife.driver`.
+2. **Apple secrets**: an Apple Developer account (99 USD/year); a
+   distribution certificate as `APPLE_CERTIFICATE_P12_BASE64` and
+   `APPLE_CERTIFICATE_PASSWORD`; a provisioning profile per app
+   (`APPLE_PROVISIONING_PROFILE_BASE64`, or App Store Connect API keys
+   `APP_STORE_CONNECT_KEY_ID`, `..._ISSUER_ID`, `..._KEY_BASE64` for automatic
+   signing); the APNs key uploaded in Firebase; the Firebase iOS settings
+   (`FIREBASE_IOS_API_KEY`, `FIREBASE_IOS_APP_ID`, `FIREBASE_IOS_BUNDLE_ID`).
+
+Both apps need **iOS 15 or later**: Firebase's Swift packages
+(firebase_messaging 17) refuse a lower target, and the archive stops with
+"requires minimum platform version 15.0". Set `IPHONEOS_DEPLOYMENT_TARGET =
+15.0` in each `Runner.xcodeproj` (and `platform :ios, '15.0'` in the
+Customer app's Podfile) before committing the projects.
+
+For the Driver app, also add in Xcode: Signing & Capabilities > + Push
+Notifications, + Background Modes > Remote notifications, and + **Time
+Sensitive Notifications** (entitlement
+`com.apple.developer.usernotifications.time-sensitive`). Delivery offers are
+sent as time-sensitive alerts so they come through a Focus mode; without the
+capability iOS delivers them as ordinary alerts.
+
+The workflow's `ios` job checks both and says which is missing. With both
+in place it moves to a `macos-latest` runner: install the certificate into
+a temporary keychain, the profile into `~/Library/MobileDevice/Provisioning
+Profiles`, then `flutter build ipa --release --export-options-plist=...` and
+upload the `.ipa` with `xcrun altool` or the App Store Connect API.
+
+## Crash reports
+
+Both apps report uncaught Flutter and Dart errors to Sentry when built with
+`--dart-define=SENTRY_DSN=<dsn>` (the release workflow passes
+`CUSTOMER_SENTRY_DSN` / `DRIVER_SENTRY_DSN`). Without a DSN nothing is sent
+and nothing changes.
+
+Each report carries the release (`customer@1.4.0`), the environment
+(`APP_ENVIRONMENT`, `production` by default), the error and its stack, and
+the phone's system name. Nothing about the person: no user id, phone number,
+address or request.
+
+It is implemented in `packages/tastylife_push` (`CrashReporter`), speaking
+Sentry's own protocol over HTTPS, rather than with the `sentry_flutter`
+package: that package could not be added and its lock files resolved while
+this was built (no access to pub.dev, and CI unavailable). Switching later
+is one file in each app's `main.dart`. What `sentry_flutter` adds on top:
+**native crashes** (a fault in Kotlin, Swift or a plugin's native code),
+breadcrumbs, and app-start performance. Add it when CI is back:
+
+```yaml
+# apps/customer/pubspec.yaml and apps/driver/pubspec.yaml
+  sentry_flutter: ^9.0.0
+```
+
+then `flutter pub get`, commit both `pubspec.lock` files, and replace
+`CrashReporter.install(...)` with `SentryFlutter.init((o) => o..dsn = dsn
+..release = ... ..environment = ...)` around `runApp`.
+
+Create the Sentry projects at sentry.io (one per app, platform "Flutter"),
+and set an alert rule "a new issue is seen" to the team channel.
+
+### Firebase Crashlytics (customer app, RM-42)
+
+The customer app also reports to Firebase Crashlytics (free, part of the
+Firebase project push already uses). It adds what the Sentry reporter cannot
+see: **native crashes** (Kotlin, Swift, a plugin's native code) and the
+crash-free numbers in the Firebase console.
+
+It starts only in a **release build** that has the Firebase settings for its
+platform, the same `--dart-define`s push uses (`FIREBASE_PROJECT_ID`,
+`FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_ANDROID_API_KEY`,
+`FIREBASE_ANDROID_APP_ID`, and for iPhones `FIREBASE_IOS_API_KEY`,
+`FIREBASE_IOS_APP_ID`, `FIREBASE_IOS_BUNDLE_ID`). Debug runs, tests and
+builds without those settings send nothing: collection is off in
+`AndroidManifest.xml` (`firebase_crashlytics_collection_enabled`) and
+`Info.plist` (`FirebaseCrashlyticsCollectionEnabled`), and
+`lib/services/crash_reporting.dart` turns it on only under those conditions.
+No `google-services.json` or `GoogleService-Info.plist` is needed. No user id
+is set: a report carries the error, the app version, the phone model and
+system and Crashlytics' random installation id, as the privacy policy says.
+
+To see reports: Firebase console > Crashlytics, pick the customer app and
+"Enable Crashlytics" once. Then, for readable stack traces:
+
+- **Android**: the Crashlytics Gradle plugin is not applied (it expects the
+  Firebase files this project does not commit), so
+  `res/values/crashlytics.xml` sets `com.crashlytics.RequireBuildId` to
+  false; without it the SDK would refuse to start and take the app with it.
+  Dart stacks read fine. Kotlin/Java frames in a release build are shrunk by
+  R8; to read them, apply `com.google.firebase.crashlytics` (with
+  `com.google.gms.google-services` and the app's `google-services.json`) in
+  `android/app/build.gradle.kts` and remove `crashlytics.xml`, or upload
+  `build/app/outputs/mapping/release/mapping.txt` with the Firebase CLI.
+- **iPhone**: upload the dSYMs of each App Store build, either with the
+  Crashlytics "Run Script" build phase in Xcode
+  (`"${PODS_ROOT}/FirebaseCrashlytics/run"`, or the Swift package's `run`
+  script) or with `firebase crashlytics:symbols:upload` from the archive.
+  `pod install` on the Mac adds the FirebaseCrashlytics pod to
+  `ios/Podfile.lock`; commit it with the Xcode project.

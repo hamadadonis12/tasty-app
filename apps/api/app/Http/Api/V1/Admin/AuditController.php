@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Admin;
 
+use App\Application\Cities\CityDirectory;
 use App\Domain\Accounts\Permission;
 use App\Http\Api\V1\Concerns\RequiresPermission;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Support\SystemText;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -58,7 +60,7 @@ final class AuditController extends Controller
             // this restaurant" needs the restaurant's name.
             'subject_id' => $subjects[$log->subject_type.'#'.$log->subject_id]['id'] ?? null,
             'subject_label' => $subjects[$log->subject_type.'#'.$log->subject_id]['label'] ?? null,
-            'reason' => $log->reason,
+            'reason' => SystemText::render($log->reason),
             'before' => $log->before,
             'after' => $log->after,
             'ip_address' => $log->ip_address,
@@ -70,7 +72,8 @@ final class AuditController extends Controller
 
     private static function dayStart(string $date): Carbon
     {
-        return Carbon::parse(substr($date, 0, 10), 'Africa/Kinshasa')->startOfDay()->utc();
+        // The default city's day (audit G-117).
+        return Carbon::parse(substr($date, 0, 10), app(CityDirectory::class)->timezone(null))->startOfDay()->utc();
     }
 
     /**

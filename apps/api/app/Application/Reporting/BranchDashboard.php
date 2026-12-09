@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Reporting;
 
+use App\Application\Cities\CityDirectory;
 use App\Domain\Orders\OrderStatus;
 use App\Models\Branch;
 use App\Models\Order;
@@ -34,10 +35,11 @@ final class BranchDashboard
          * Midnight UTC is one in the morning in Kinshasa, so an order delivered
          * at half past midnight local time was counted as yesterday's revenue
          * on a report that says "today". For the combined view the first
-         * branch's zone is used: every branch here shares Africa/Kinshasa, and
-         * mixing zones in one "today" has no single right answer anyway.
+         * branch's zone is used: mixing zones in one "today" has no single
+         * right answer. A branch with no zone of its own keeps its city's.
          */
-        $zone = $branches->first()?->timezone ?? config('app.business_timezone', 'Africa/Kinshasa');
+        $first = $branches->first();
+        $zone = (string) ($first?->timezone ?: app(CityDirectory::class)->timezone($first === null ? null : (int) $first->city_id));
         $today = now($zone)->startOfDay()->utc();
 
         $delivered = Order::whereIn('branch_id', $branchIds)
@@ -45,9 +47,12 @@ final class BranchDashboard
             ->where('delivered_at', '>=', $today);
 
         return [
-            'live_orders' => Order::whereIn('branch_id', $branchIds)->whereIn('status', self::LIVE_STATUSES)->count(),
+            // An order still waiting for its mobile-money payment is not the
+            // restaurant's yet (tracker RM-21).
+            'live_orders' => Order::whereIn('branch_id', $branchIds)->visibleToRestaurant()->whereIn('status', self::LIVE_STATUSES)->count(),
             'orders_by_status' => Order::query()
                 ->whereIn('branch_id', $branchIds)
+                ->visibleToRestaurant()
                 ->selectRaw('status, count(*) as total')
                 ->groupBy('status')
                 ->pluck('total', 'status'),
@@ -79,9 +84,12 @@ final class BranchDashboard
     {
         $alerts = [];
 
+        // Counted from when the restaurant could see it: a mobile-money order
+        // from when it was paid (tracker RM-21).
         $stale = Order::whereIn('branch_id', $branchIds)
+            ->visibleToRestaurant()
             ->where('status', OrderStatus::Placed)
-            ->where('placed_at', '<', now()->subMinutes(10))
+            ->whereRaw('coalesce(released_at, paid_at, placed_at) < ?', [now()->subMinutes(10)])
             ->count();
 
         if ($stale > 0) {

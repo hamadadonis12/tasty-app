@@ -8,22 +8,39 @@ import 'package:image_picker/image_picker.dart';
 import '../../state/app_state.dart';
 import '../../l10n/tr.dart';
 
-/// Avatar shown wherever the profile photo appears. Prefers a locally picked
-/// photo (file), then a chosen/curated network avatar.
+/// The profile picture: a photo the customer picked on this phone, or their
+/// initials (audit CA-31).
+///
+/// There used to be a stock photograph of a stranger here, shown to every
+/// customer - and to guests - as though it were them.
 class ProfileAvatar extends StatelessWidget {
   const ProfileAvatar({super.key, this.radius = 36});
   final double radius;
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return ListenableBuilder(
       listenable: AppState.instance,
       builder: (context, _) {
         final s = AppState.instance;
-        final ImageProvider image = s.avatarFilePath != null
-            ? FileImage(File(s.avatarFilePath!))
-            : NetworkImage(s.avatarUrl) as ImageProvider;
-        return CircleAvatar(radius: radius, backgroundImage: image);
+        final path = s.avatarFilePath;
+        if (path != null) {
+          return CircleAvatar(radius: radius, backgroundImage: FileImage(File(path)));
+        }
+        final initials = s.initials;
+        return CircleAvatar(
+          key: const Key('profile-avatar-initials'),
+          radius: radius,
+          backgroundColor: scheme.primaryContainer,
+          foregroundColor: scheme.onPrimaryContainer,
+          child: initials.isEmpty
+              ? Icon(Icons.person_outline, size: radius)
+              : Text(
+                  initials,
+                  style: TextStyle(fontSize: radius * 0.7, fontWeight: FontWeight.w700),
+                ),
+        );
       },
     );
   }
@@ -70,7 +87,7 @@ Future<void> _pickPhoto(BuildContext sheetCtx, ImageSource source) async {
 }
 
 /// Opens the profile-photo picker. Lets the customer take a photo, choose one
-/// from their gallery, pick a curated avatar, or remove their current photo.
+/// from their gallery, or remove their current photo.
 Future<void> showProfilePhotoPicker(BuildContext context) async {
   HapticFeedback.lightImpact();
   await showModalBottomSheet<void>(
@@ -129,52 +146,12 @@ Future<void> showProfilePhotoPicker(BuildContext context) async {
                 ],
               ),
 
-              const SizedBox(height: TastySpacing.sectionGap),
-              Text(
-                tr('Or pick an avatar'),
-                style: text.labelLarge?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
               const SizedBox(height: TastySpacing.stackMd),
-              Wrap(
-                spacing: 14,
-                runSpacing: 14,
-                children: [
-                  for (final url in AppState.avatarChoices)
-                    InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        AppState.instance.setAvatarUrl(url);
-                        Navigator.of(sheetCtx).pop();
-                      },
-                      child: ListenableBuilder(
-                        listenable: AppState.instance,
-                        builder: (context, _) {
-                          final selected =
-                              AppState.instance.avatarUrl == url &&
-                              AppState.instance.avatarFilePath == null;
-                          return Container(
-                            padding: const EdgeInsets.all(2),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: selected
-                                    ? scheme.primary
-                                    : Colors.transparent,
-                                width: 2.5,
-                              ),
-                            ),
-                            child: CircleAvatar(
-                              radius: 30,
-                              backgroundImage: NetworkImage(url),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                ],
+              // Said plainly: the account has no photo, so this one stays
+              // on this phone.
+              Text(
+                tr('Your photo stays on this phone. It is not added to your account.'),
+                style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
               ),
 
               // ── Remove a locally uploaded photo ──
@@ -189,9 +166,7 @@ Future<void> showProfilePhotoPicker(BuildContext context) async {
                     child: TextButton.icon(
                       onPressed: () {
                         HapticFeedback.selectionClick();
-                        AppState.instance.setAvatarUrl(
-                          AppState.avatarChoices.first,
-                        );
+                        AppState.instance.clearAvatar();
                         Navigator.of(sheetCtx).pop();
                       },
                       icon: Icon(Icons.delete_outline, color: scheme.error),

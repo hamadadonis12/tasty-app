@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Domain\Deliveries\DeliveryStage;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
@@ -12,6 +15,7 @@ use Illuminate\Support\Str;
 class DispatchOffer extends Model
 {
     use HasFactory;
+    use MassPrunable;
 
     protected $guarded = [];
 
@@ -28,6 +32,7 @@ class DispatchOffer extends Model
             'responded_at' => 'datetime',
             'rank' => 'integer',
             'score' => 'float',
+            'group_extra_minutes' => 'integer',
         ];
     }
 
@@ -39,6 +44,12 @@ class DispatchOffer extends Model
     public function driver(): BelongsTo
     {
         return $this->belongsTo(Driver::class);
+    }
+
+    /** The driver's delivery this order would be added to (grouped deliveries, G-124). */
+    public function groupedWith(): BelongsTo
+    {
+        return $this->belongsTo(Delivery::class, 'grouped_with_delivery_id');
     }
 
     public function isExpired(): bool
@@ -61,5 +72,17 @@ class DispatchOffer extends Model
     public function secondsRemaining(): int
     {
         return max(0, (int) now()->diffInSeconds($this->expires_at, false));
+    }
+
+    /**
+     * Answered, lapsed or withdrawn offers on finished deliveries, after the
+     * retention period (audit NF-058). An open offer is never removed.
+     */
+    public function prunable(): Builder
+    {
+        return static::query()
+            ->where('status', '!=', 'offered')
+            ->where('offered_at', '<', now()->subDays((int) config('retention.dispatch_offers_days')))
+            ->whereHas('delivery', fn (Builder $d) => $d->whereIn('stage', DeliveryStage::terminalValues()));
     }
 }

@@ -1,0 +1,58 @@
+# Business figures for the dashboards and alerts (audit RM-35), read every
+# 30 seconds by the monitoring account, which can read only these tables.
+# Each column below becomes a metric named tastylife_business_<column>.
+tastylife_business:
+  query: |
+    select
+      (select count(*) from orders where placed_at > now() - interval '1 hour') as orders_last_hour,
+      (select count(*) from orders where placed_at > now() - interval '7 days') as orders_last_week,
+      (select count(*) from orders where delivered_at > now() - interval '1 hour') as deliveries_last_hour,
+      (select count(*) from orders where cancelled_at > now() - interval '1 hour') as cancellations_last_hour,
+      (select coalesce(avg(extract(epoch from delivered_at - placed_at)) / 60, 0)
+         from orders where delivered_at > now() - interval '1 hour' and placed_at is not null) as delivery_minutes_avg_last_hour,
+      (select coalesce(percentile_cont(0.9) within group (order by extract(epoch from delivered_at - placed_at)) / 60, 0)
+         from orders where delivered_at > now() - interval '1 hour' and placed_at is not null) as delivery_minutes_most_last_hour,
+      (select coalesce(avg(extract(epoch from d.picked_up_at - d.assigned_at)) / 60, 0)
+         from deliveries d where d.picked_up_at > now() - interval '1 hour' and d.assigned_at is not null) as pickup_minutes_avg_last_hour,
+      (select count(*) from payments where created_at > now() - interval '1 hour') as payments_last_hour,
+      (select count(*) from payments where created_at > now() - interval '1 hour' and status = 'failed') as payments_failed_last_hour,
+      (select count(*) from drivers where availability = 'online') as drivers_online,
+      (select count(*) from deliveries where assigned_at is not null and delivered_at is null and cancelled_at is null) as deliveries_in_progress,
+      (select count(*) from orders where status in ('placed', 'accepted', 'preparing', 'ready')) as orders_open
+  metrics:
+    - orders_last_hour:
+        usage: GAUGE
+        description: Orders placed in the last hour.
+    - orders_last_week:
+        usage: GAUGE
+        description: Orders placed in the last 7 days.
+    - deliveries_last_hour:
+        usage: GAUGE
+        description: Orders delivered in the last hour.
+    - cancellations_last_hour:
+        usage: GAUGE
+        description: Orders cancelled in the last hour.
+    - delivery_minutes_avg_last_hour:
+        usage: GAUGE
+        description: Average minutes from order to door, for orders delivered in the last hour.
+    - delivery_minutes_most_last_hour:
+        usage: GAUGE
+        description: Minutes within which 9 in 10 of the last hour's deliveries arrived.
+    - pickup_minutes_avg_last_hour:
+        usage: GAUGE
+        description: Average minutes from a driver accepting to picking up, last hour.
+    - payments_last_hour:
+        usage: GAUGE
+        description: Payments started in the last hour.
+    - payments_failed_last_hour:
+        usage: GAUGE
+        description: Payments that failed in the last hour.
+    - drivers_online:
+        usage: GAUGE
+        description: Drivers marked online now.
+    - deliveries_in_progress:
+        usage: GAUGE
+        description: Deliveries with a driver, not yet delivered or cancelled.
+    - orders_open:
+        usage: GAUGE
+        description: Orders placed and not yet with a driver.

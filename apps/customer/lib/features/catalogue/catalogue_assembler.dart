@@ -12,10 +12,10 @@ import '../../l10n/tr.dart';
 /// backend's - so a cart built on these carries UUIDs the database recognises
 /// rather than names that happen to match today.
 ///
-/// What is still local, and is presentation only: the bundled photography, the
-/// logo, and the cuisine/district/rating/tags the demo storefronts carry.
-/// Nothing in that list can change what a customer is charged, and each piece
-/// is looked up by a stable key rather than by a display name.
+/// Cuisines, tags, district and ratings come from the backend too (audit
+/// G-111); the demo storefronts' made-up values are no longer used. What is
+/// still local is presentation only - the bundled photography and the logo -
+/// looked up by a stable key rather than by a display name.
 class CatalogueAssembler {
   const CatalogueAssembler._();
 
@@ -36,22 +36,32 @@ class CatalogueAssembler {
       orderable: source.orderable,
       promoted: source.promoted,
 
-      // Presentation, from the bundled demo catalogue.
-      cuisine: local?.cuisine ?? '',
-      district: source.branchName,
+      // What the restaurant chose from TastyLife's lists, in the customer's
+      // language (audit G-111).
+      cuisine: source.cuisines.map((c) => c.name).join(', '),
+      // The branch's district when the restaurant set one; its name otherwise.
+      district: source.district ?? source.branchName,
       heroImage: local?.heroImage ?? '',
-      // No rating or review count: the API has neither, and the bundled
-      // demo figures would be presented as what customers thought.
-      rating: 0,
-      reviewCount: 0,
-      tags: local?.tags ?? const [],
+      // Customers' own ratings. Zero (no stars shown) until somebody rates.
+      rating: source.ratingAverage ?? 0.0,
+      reviewCount: source.ratingCount,
+      // Lower-case codes and names, for the category and search filters.
+      tags: [
+        for (final entry in [...source.cuisines, ...source.tags]) ...[
+          entry.code.toLowerCase(),
+          entry.name.toLowerCase(),
+        ],
+      ],
+      currency: source.currency,
+      combos: menu?.combos ?? const [],
       // No price tier: the API has none, and the bundled "$" / "$$" marks
       // read as US dollars in a franc market.
       priceLevel: '',
 
-      // The backend's estimate when it gave one; the delivery fee is quoted
-      // at checkout and deliberately not guessed here.
-      etaMinutes: source.etaMinutes ?? local?.etaMinutes ?? 0,
+      // The backend's estimate, or none (audit N-08): the bundled catalogue's
+      // minutes were made up. The delivery fee is quoted at checkout and
+      // deliberately not guessed here either.
+      etaMinutes: source.etaMinutes ?? 0,
       deliveryFee: 0,
 
       menu: menu == null ? const [] : items(menu, assetKey),
@@ -71,6 +81,23 @@ class CatalogueAssembler {
     return result;
   }
 
+  /// "Mon, Tue 07:00–11:00", or null for a dish served whenever the branch is
+  /// open (audit G-125).
+  static String? servingNote(List<ServingTime> times) {
+    if (times.isEmpty) return null;
+
+    final days = [tr('Mon'), tr('Tue'), tr('Wed'), tr('Thu'), tr('Fri'), tr('Sat'), tr('Sun')];
+    final byRange = <String, List<int>>{};
+    for (final t in times) {
+      byRange.putIfAbsent('${t.startsAt}–${t.endsAt}', () => <int>[]).add(t.weekday);
+    }
+
+    return byRange.entries.map((e) {
+      final list = (e.value.toSet().toList()..sort()).where((d) => d >= 0 && d < 7).map((d) => days[d]);
+      return '${list.join(', ')} ${e.key}';
+    }).join(' · ');
+  }
+
   static MenuItem menuItem(MenuItemDto item, String categoryName, String restaurantAssetKey) {
     final local = _localItem(item.assetKey, restaurantAssetKey);
 
@@ -80,7 +107,9 @@ class CatalogueAssembler {
       id: item.id,
       assetKey: item.assetKey,
       name: item.name,
-      description: item.description ?? local?.description ?? '',
+      // The restaurant's own words only (audit N-08). The bundled catalogue's
+      // descriptions were written for a demo, not by the kitchen.
+      description: item.description ?? '',
       priceCentimes: item.priceCentimes,
       // Shown while browsing; the server prices the order.
       price: item.priceCentimes / 100,
@@ -93,8 +122,12 @@ class CatalogueAssembler {
       available: item.available,
       availabilityNote: item.available ? null : _availabilityNote(item),
       category: categoryName,
-      badge: local?.badge,
-      featured: local?.featured ?? false,
+      allergens: item.allergens,
+      dietary: item.dietary,
+      gallery: item.photoUrls,
+      servingNote: servingNote(item.servingTimes),
+      // No badge: "#1 THIS MONTH" and "HOUSE FAVOURITE" were claims about
+      // sales nobody had measured (audit N-08).
       modifiers: item.modifierGroups.map(_group).toList(growable: false),
     );
   }

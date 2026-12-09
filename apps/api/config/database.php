@@ -128,6 +128,26 @@ return [
             'timezone' => env('DB_TIMEZONE', 'UTC'),
         ],
 
+        /*
+         * The read replica (audit G-81): reports, dashboards and the admin
+         * lists read here (UseReadReplica). Unset DB_READ_HOST and they read
+         * the main database. Everything else defaults to the main one.
+         */
+        'pgsql_read' => [
+            'driver' => 'pgsql',
+            'host' => env('DB_READ_HOST'),
+            'port' => env('DB_READ_PORT', env('DB_PORT', '5432')),
+            'database' => env('DB_READ_DATABASE', env('DB_DATABASE', 'laravel')),
+            'username' => env('DB_READ_USERNAME', env('DB_USERNAME', 'root')),
+            'password' => env('DB_READ_PASSWORD', env('DB_PASSWORD', '')),
+            'charset' => env('DB_CHARSET', 'utf8'),
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'search_path' => 'public',
+            'sslmode' => env('DB_SSLMODE', 'prefer'),
+            'timezone' => env('DB_TIMEZONE', 'UTC'),
+        ],
+
         'sqlsrv' => [
             'driver' => 'sqlsrv',
             'url' => env('DB_URL'),

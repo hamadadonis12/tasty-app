@@ -1,0 +1,207 @@
+name: Mobile release
+
+# Signed store builds of the phone apps (audits G-80, RM-42, CA-41).
+#
+#   git tag customer-v1.4.0 && git push origin customer-v1.4.0   -> Customer app
+#   git tag driver-v1.2.0   && git push origin driver-v1.2.0     -> Driver app
+#
+# The version name comes from the tag; the build number is this workflow's
+# run number, so every upload to a store is higher than the last. The signed
+# APK (for direct installs and Huawei AppGallery) and AAB (Google Play) are
+# kept as artifacts and attached to a GitHub release for the tag.
+#
+# Without the signing secrets the build is skipped with a notice - it never
+# produces a debug-signed "release". What to set up: docs/ops/mobile-release.md.
+
+on:
+  push:
+    tags: ['customer-v*', 'driver-v*']
+  workflow_dispatch:
+    inputs:
+      app:
+        description: customer or driver
+        required: true
+        type: choice
+        options: [customer, driver]
+      version:
+        description: Version name, e.g. 1.4.0
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mobile-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  android:
+    name: Android release (${{ github.event.inputs.app || (startsWith(github.ref_name, 'customer-') && 'customer' || 'driver') }})
+    runs-on: ubuntu-latest
+    # The signing key lives in this environment's secrets; the environment
+    # needs a reviewer's approval and accepts only the release tags
+    # (Settings > Environments > mobile-release; security review L5).
+    environment: mobile-release
+    env:
+      APP: ${{ github.event.inputs.app || (startsWith(github.ref_name, 'customer-') && 'customer' || 'driver') }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Version and signing secrets
+        id: setup
+        env:
+          TAG: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+          HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' }}
+        run: |
+          set -euo pipefail
+          version="${INPUT_VERSION:-${TAG#*-v}}"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::The version '$version' is not of the form 1.2.3 (tag customer-v1.2.3 or driver-v1.2.3)."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "build=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_OUTPUT"
+          if [ "$HAS_KEYSTORE" != "true" ]; then
+            echo "::notice::No Android signing secrets (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD): release build skipped. See docs/ops/mobile-release.md."
+            echo "sign=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "sign=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        if: steps.setup.outputs.sign == 'true'
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        if: steps.setup.outputs.sign == 'true'
+        with:
+          flutter-version: '3.44.7'
+          channel: stable
+
+      - name: Upload key (from secrets, never committed)
+        if: steps.setup.outputs.sign == 'true'
+        working-directory: apps/${{ env.APP }}/android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/upload.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+          } > key.properties
+
+      # Build settings for the app (API address, Firebase, Huawei, Sentry),
+      # from repository variables and secrets. Empty ones are left out, and
+      # the app turns that feature off.
+      - name: Build settings
+        if: steps.setup.outputs.sign == 'true'
+        env:
+          VERSION: ${{ steps.setup.outputs.version }}
+          API_BASE_URL: ${{ env.APP == 'customer' && vars.CUSTOMER_API_BASE_URL || vars.DRIVER_API_BASE_URL }}
+          SENTRY_DSN: ${{ env.APP == 'customer' && secrets.CUSTOMER_SENTRY_DSN || secrets.DRIVER_SENTRY_DSN }}
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          FIREBASE_MESSAGING_SENDER_ID: ${{ vars.FIREBASE_MESSAGING_SENDER_ID }}
+          FIREBASE_ANDROID_API_KEY: ${{ secrets.FIREBASE_ANDROID_API_KEY }}
+          FIREBASE_ANDROID_APP_ID: ${{ env.APP == 'customer' && vars.FIREBASE_CUSTOMER_ANDROID_APP_ID || vars.FIREBASE_DRIVER_ANDROID_APP_ID }}
+          HMS_APP_ID: ${{ env.APP == 'customer' && vars.HMS_CUSTOMER_APP_ID || vars.HMS_DRIVER_APP_ID }}
+          SUPPORT_PHONE: ${{ vars.SUPPORT_PHONE }}
+          GOOGLE_MAPS_CONFIGURED: ${{ secrets.GOOGLE_MAPS_API_KEY != '' && 'true' || '' }}
+        run: |
+          set -euo pipefail
+          if [ -z "$API_BASE_URL" ]; then
+            echo "::error::Set the repository variable ${APP^^}_API_BASE_URL (https://api.<your domain>/api/v1)."
+            exit 1
+          fi
+          python3 - <<'PY'
+          import json, os
+          names = ["API_BASE_URL", "SENTRY_DSN", "FIREBASE_PROJECT_ID", "FIREBASE_MESSAGING_SENDER_ID",
+                   "FIREBASE_ANDROID_API_KEY", "FIREBASE_ANDROID_APP_ID", "HMS_APP_ID", "SUPPORT_PHONE",
+                   "GOOGLE_MAPS_CONFIGURED"]
+          defines = {n: os.environ[n] for n in names if os.environ.get(n)}
+          defines["APP_VERSION"] = os.environ["VERSION"]
+          defines["APP_ENVIRONMENT"] = "production"
+          path = os.path.join(os.environ["RUNNER_TEMP"], "defines.json")
+          with open(path, "w") as f:
+              json.dump(defines, f)
+          print("Build settings:", ", ".join(sorted(defines)))
+          PY
+
+      - name: Build the signed APK and App Bundle
+        if: steps.setup.outputs.sign == 'true'
+        working-directory: apps/${{ env.APP }}
+        env:
+          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+          VERSION: ${{ steps.setup.outputs.version }}
+          BUILD: ${{ steps.setup.outputs.build }}
+        run: |
+          set -euo pipefail
+          flutter pub get
+          flutter build apk --release --build-name "$VERSION" --build-number "$BUILD" --dart-define-from-file "$RUNNER_TEMP/defines.json"
+          flutter build appbundle --release --build-name "$VERSION" --build-number "$BUILD" --dart-define-from-file "$RUNNER_TEMP/defines.json"
+          mkdir -p "$RUNNER_TEMP/out"
+          cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/out/tastylife-$APP-$VERSION.apk"
+          cp build/app/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/out/tastylife-$APP-$VERSION.aab"
+          (cd "$RUNNER_TEMP/out" && sha256sum ./* > SHA256SUMS)
+
+      - name: The build is signed with the upload key, not the debug key
+        if: steps.setup.outputs.sign == 'true'
+        env:
+          VERSION: ${{ steps.setup.outputs.version }}
+        run: |
+          set -euo pipefail
+          apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -1)"
+          "$apksigner" verify --print-certs "$RUNNER_TEMP/out/tastylife-$APP-$VERSION.apk" | tee "$RUNNER_TEMP/certs.txt"
+          if grep -qi 'CN=Android Debug' "$RUNNER_TEMP/certs.txt"; then
+            echo "::error::The APK is signed with the debug key."
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: steps.setup.outputs.sign == 'true'
+        with:
+          name: ${{ env.APP }}-android-${{ steps.setup.outputs.version }}
+          path: ${{ runner.temp }}/out/*
+          retention-days: 90
+
+      - name: Attach to the GitHub release for the tag
+        if: steps.setup.outputs.sign == 'true' && startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          files: ${{ runner.temp }}/out/*
+          generate_release_notes: true
+
+      - name: Remove the key material
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks" "apps/$APP/android/key.properties" "$RUNNER_TEMP/defines.json"
+
+  # iPhone builds need a Mac, an Apple Developer account and the Xcode
+  # project, which is not in this repository yet (ios/Runner.xcodeproj is
+  # git-ignored). Until both exist this job says so and stops; the steps to
+  # add are in docs/ops/mobile-release.md.
+  ios:
+    name: iOS release (needs Apple secrets)
+    runs-on: ubuntu-latest
+    env:
+      APP: ${{ github.event.inputs.app || (startsWith(github.ref_name, 'customer-') && 'customer' || 'driver') }}
+      HAS_APPLE: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 != '' && secrets.APPLE_PROVISIONING_PROFILE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Ready for an iPhone build?
+        run: |
+          if [ ! -f "apps/$APP/ios/Runner.xcodeproj/project.pbxproj" ]; then
+            echo "::notice::apps/$APP/ios/Runner.xcodeproj is not in the repository; no iOS build. See docs/ops/mobile-release.md."
+          elif [ "$HAS_APPLE" != "true" ]; then
+            echo "::notice::No Apple signing secrets; no iOS build. See docs/ops/mobile-release.md."
+          else
+            echo "::warning::The Xcode project and Apple secrets exist: switch this job to macos-latest and enable the build steps in docs/ops/mobile-release.md."
+          fi

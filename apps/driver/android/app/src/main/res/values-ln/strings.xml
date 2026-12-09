@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Lingala falls back to French until it has its own words, as the app
+         itself does (l10n.yaml), rather than to English. -->
+    <string name="offers_channel_name">Offres de livraison</string>
+    <string name="offers_channel_description">Nouvelles offres de livraison. Sonne jusqu’à votre réponse ou la fin de l’offre.</string>
+    <string name="updates_channel_name">Suivi des livraisons</string>
+    <string name="updates_channel_description">Livraisons annulées, documents à renouveler et autres nouvelles.</string>
+    <string name="offer_fallback_title">Nouvelle offre de livraison</string>
+    <string name="offer_fallback_body">Ouvrez l’application pour répondre avant qu’elle expire.</string>
+    <string name="offer_unlock_to_answer">Déverrouiller pour répondre</string>
+</resources>

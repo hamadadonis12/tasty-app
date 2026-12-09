@@ -6,7 +6,9 @@ namespace App\Http\Api\V1\Admin;
 
 use App\Application\Accounts\PasswordSetup;
 use App\Application\Audit\AuditLogger;
+use App\Application\Restaurants\AdminRestaurantSearch;
 use App\Application\Restaurants\BranchSchedule;
+use App\Application\Restaurants\RestaurantOnboarding;
 use App\Domain\Accounts\Permission;
 use App\Domain\Accounts\Role;
 use App\Domain\Restaurants\RestaurantStatus;
@@ -37,15 +39,12 @@ final class RestaurantController extends Controller
     {
         $this->requirePermission($request, Permission::AdminRestaurantManage);
 
-        $validated = $request->validate([
-            'status' => ['nullable', Rule::in(array_map(fn ($s) => $s->value, RestaurantStatus::cases()))],
-            'search' => ['nullable', 'string', 'max:120'],
+        $validated = $request->validate(AdminRestaurantSearch::rules() + [
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
-        $restaurants = Restaurant::query()
-            ->when(isset($validated['status']), fn ($q) => $q->where('status', $validated['status']))
-            ->when(isset($validated['search']), fn ($q) => $q->where('name', 'ilike', '%'.$validated['search'].'%'))
+        // Shared with the restaurants download (G-129).
+        $restaurants = app(AdminRestaurantSearch::class)->query($validated)
             ->with(['branches', 'members.user'])
             ->orderBy('name')
             ->paginate(min((int) ($validated['per_page'] ?? 25), 100));
@@ -93,7 +92,36 @@ final class RestaurantController extends Controller
             ]);
         }
 
-        $before = $model->status;
+        $before = $model->getAttribute('status');
+        assert($before instanceof RestaurantStatus);
+
+        // Only the moves that make sense (audit G-176). Asking for the status
+        // it already has is not an error and changes nothing.
+        if ($before !== $target && ! $before->canMoveTo($target)) {
+            throw DomainException::of(ErrorCode::InvalidStageTransition, [
+                'from' => $before->value,
+                'to' => $target->value,
+                'allowed' => array_map(fn (RestaurantStatus $s): string => $s->value, $before->allowedNext()),
+            ]);
+        }
+
+        if ($before === $target) {
+            return ApiResponse::data($this->payload($model, detailed: true));
+        }
+
+        // A new restaurant opens only once its setup is complete (G-120):
+        // switching on a restaurant with no branch, hours or menu would list
+        // a shop nobody can order from.
+        if ($before === RestaurantStatus::Pending && $target === RestaurantStatus::Active) {
+            $checklist = app(RestaurantOnboarding::class)->checklist($model);
+
+            if (! $checklist['ready']) {
+                throw DomainException::of(ErrorCode::ValidationFailed, [
+                    'status' => [__('This restaurant has not finished its setup yet.')],
+                    'missing' => collect($checklist['steps'])->where('done', false)->pluck('key')->values()->all(),
+                ]);
+            }
+        }
 
         DB::transaction(function () use ($model, $target, $reason, $request, $before): void {
             $model->forceFill([
@@ -186,6 +214,13 @@ final class RestaurantController extends Controller
             'status_reason' => $restaurant->status_reason,
             'is_orderable' => $restaurant->isOrderable(),
             'branch_count' => $restaurant->branches->count(),
+            // Where the status may go next (G-176), so the console offers
+            // only those.
+            'allowed_statuses' => $restaurant->getAttribute('status') instanceof RestaurantStatus
+                ? array_map(fn (RestaurantStatus $s): string => $s->value, $restaurant->getAttribute('status')->allowedNext())
+                : [],
+            // The owner asked to go live (G-120).
+            'setup_submitted_at' => $restaurant->getAttribute('setup_submitted_at')?->toIso8601String(),
         ];
 
         if (! $detailed) {
@@ -193,6 +228,7 @@ final class RestaurantController extends Controller
         }
 
         return $payload + [
+            'setup' => app(RestaurantOnboarding::class)->checklist($restaurant),
             'branches' => $restaurant->branches->map(fn ($b): array => [
                 'id' => $b->public_id,
                 'name' => $b->name,

@@ -18,8 +18,13 @@ const NAV = [
   { href: "/orders", label: "nav.orders", needs: ["owner.order.view"] },
   { href: "/menu", label: "nav.menu", needs: ["owner.menu.manage", "owner.inventory.manage"] },
   { href: "/hours", label: "nav.hours", needs: ["owner.hours.manage"] },
+  { href: "/menu-extras", label: "nav.menuExtras", needs: ["owner.menu.manage"] },
+  { href: "/listing", label: "nav.listing", needs: ["owner.menu.manage"] },
   { href: "/reports", label: "nav.reports", needs: ["owner.report.view"] },
+  { href: "/money", label: "nav.money", needs: ["owner.finance.view"] },
   { href: "/staff", label: "nav.staff", needs: ["owner.staff.manage"] },
+  // Profile, branches and going live (audit G-120). Owners only.
+  { href: "/setup", label: "nav.setup", needs: ["owner.staff.manage"] },
 ] as const;
 
 /**
@@ -62,7 +67,7 @@ export default async function PortalLayout({ children }: { children: React.React
 
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-10 border-b border-black/10 bg-paper/95 backdrop-blur">
+      <header className="sticky top-0 z-10 border-b border-black/10 bg-paper/95 backdrop-blur print:hidden">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3">
           <Link href="/" className="text-lg font-semibold">
             TastyLife <span className="font-normal text-black/65">{t("login.portal")}</span>
@@ -93,7 +98,7 @@ export default async function PortalLayout({ children }: { children: React.React
         <LiveOrderAlerts />
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-4 px-4 py-5">{children}</main>
+      <main className="mx-auto max-w-6xl space-y-4 px-4 py-5 print:max-w-none print:p-0">{children}</main>
     </div>
   );
 }

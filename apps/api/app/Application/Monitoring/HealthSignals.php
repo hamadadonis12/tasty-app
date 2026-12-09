@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Application\Monitoring;
 
+use App\Application\Events\OutboxRelay;
 use App\Domain\Orders\OrderStatus;
 use App\Models\Order;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Redis;
 
 /**
  * The numbers an on-call person needs, in one place.
@@ -16,16 +18,20 @@ use Illuminate\Support\Facades\DB;
  */
 final class HealthSignals
 {
-    public function __construct(private readonly RequestMetrics $requests) {}
+    public function __construct(
+        private readonly RequestMetrics $requests,
+        private readonly QueueBacklog $backlog,
+    ) {}
 
     /**
-     * @return array{window_minutes: int, requests: int, server_errors: int, slow: int, error_rate: float, slow_rate: float, stranded_orders: int, failed_jobs: int, queued_jobs: int}
+     * @return array{window_minutes: int, requests: int, server_errors: int, slow: int, error_rate: float, slow_rate: float, stranded_orders: int, failed_jobs: int, queued_jobs: int, queues: array<string, array{waiting: int|null, delayed: int|null, running: int|null, oldest_wait_seconds: int|null}>, redis_memory: array{used_bytes: int, max_bytes: int}|null, outbox: array{pending: int, oldest_pending_seconds: int, dead: int}}
      */
     public function read(): array
     {
         $window = (int) config('monitoring.window_minutes');
         $traffic = $this->requests->window($window);
         $total = max($traffic['requests'], 1);
+        $queues = $this->backlog->read();
 
         return [
             'window_minutes' => $window,
@@ -34,8 +40,43 @@ final class HealthSignals
             'slow_rate' => round($traffic['slow'] / $total, 4),
             'stranded_orders' => $this->strandedOrders(),
             'failed_jobs' => (int) DB::table('failed_jobs')->where('failed_at', '>=', now()->subMinutes($window))->count(),
-            'queued_jobs' => $this->queuedJobs(),
+            // Every job waiting to run, on every queue (audit NF-068).
+            'queued_jobs' => array_sum(array_map(fn (array $q): int => (int) $q['waiting'], $queues)),
+            'queues' => $queues,
+            'redis_memory' => $this->redisMemory(),
+            // Domain events waiting for the relay, and those set aside as
+            // dead (audit G-87): the relay's own health, seen from outside.
+            'outbox' => OutboxRelay::backlog(),
         ];
+    }
+
+    /**
+     * Redis's memory use against its cap (audit NF-083). The live Redis
+     * refuses writes rather than drop queued jobs when full, so this is what
+     * warns before it gets there. Null when Redis is not in use or cannot be
+     * read; a Redis with no cap reports max_bytes 0.
+     *
+     * @return array{used_bytes: int, max_bytes: int}|null
+     */
+    private function redisMemory(): ?array
+    {
+        if (! in_array('redis', [config('queue.default'), config('cache.default'), config('session.driver')], true)) {
+            return null;
+        }
+
+        try {
+            /** @var array<string, mixed> $info */
+            $info = (array) Redis::connection()->command('info', ['memory']);
+        } catch (\Throwable) {
+            return null;
+        }
+
+        // predis groups the answer by section; phpredis does not.
+        $memory = isset($info['Memory']) && is_array($info['Memory']) ? $info['Memory'] : $info;
+
+        return isset($memory['used_memory'])
+            ? ['used_bytes' => (int) $memory['used_memory'], 'max_bytes' => (int) ($memory['maxmemory'] ?? 0)]
+            : null;
     }
 
     /**
@@ -64,14 +105,5 @@ final class HealthSignals
                     ->whereIn('status', [OrderStatus::Dispatched->value, OrderStatus::PickedUp->value])
                     ->whereHas('delivery', fn ($d) => $waiting($d)->where('created_at', '<=', $threshold))))
             ->count();
-    }
-
-    private function queuedJobs(): int
-    {
-        // Only the database queue can be counted this way; Redis queues are
-        // visible through Horizon or redis-cli instead.
-        return config('queue.default') === 'database'
-            ? (int) DB::table('jobs')->count()
-            : 0;
     }
 }

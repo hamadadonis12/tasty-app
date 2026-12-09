@@ -132,6 +132,6 @@ final class DispatchRanker
             ? 0.0
             : (float) $order->accepted_at->diffInMinutes(now());
 
-        return max(0.0, (float) $branch->preparation_minutes - $elapsed);
+        return max(0.0, (float) $branch->effectivePreparationMinutes() - $elapsed);
     }
 }

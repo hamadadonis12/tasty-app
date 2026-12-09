@@ -132,7 +132,7 @@ class _FindMyCravingScreenState extends State<FindMyCravingScreen> {
             children: [
               for (final m in _moods)
                 FilterChip(
-                  label: Text('${m.$1} ${m.$2}'),
+                  label: Text('${m.$1} ${tr(m.$2)}'),
                   selected: _selected.contains(m.$2),
                   onSelected: (v) {
                     HapticFeedback.selectionClick();

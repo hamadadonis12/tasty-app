@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Tests\Feature\Payments;
 
 use App\Application\Orders\OrderStateMachine;
+use App\Application\Payments\PaymentService;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Payments\PaymentGateway;
 use App\Domain\Payments\PaymentStatus;
 use App\Infrastructure\Payments\SimulatedPaymentGateway;
 use App\Infrastructure\Payments\UnconfiguredPaymentGateway;
 use App\Infrastructure\Payments\WebhookSignature;
+use App\Jobs\RefundPayment;
 use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\Order;
@@ -21,6 +23,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\Test;
+use RuntimeException;
 use Tests\TestCase;
 
 /**
@@ -49,6 +52,8 @@ final class PaymentTest extends TestCase
             'branch_id' => Branch::factory()->create()->id,
             'status' => OrderStatus::Placed,
             'total_centimes' => 1_250_000,
+            // Paid by mobile money: a cash order is never paid here (review F2).
+            'payment_method' => 'orange_money',
         ]);
     }
 
@@ -62,13 +67,14 @@ final class PaymentTest extends TestCase
             ]);
     }
 
-    private function providerSays(Payment $payment, string $outcome = 'succeeded', ?string $signature = null, ?string $eventId = null)
+    /** @param  array<string, mixed>  $paid  what the provider reports was paid */
+    private function providerSays(Payment $payment, string $outcome = 'succeeded', ?string $signature = null, ?string $eventId = null, ?array $paid = null)
     {
         $body = json_encode([
             'event_id' => $eventId ?? (string) Str::uuid(),
             'reference' => $payment->provider_reference,
             'outcome' => $outcome,
-        ]);
+        ] + ($paid ?? ['amount_centimes' => $payment->amount_centimes, 'currency' => $payment->currency]));
 
         return $this->call('POST', '/api/v1/payments/webhooks/simulated', [], [], [], [
             'CONTENT_TYPE' => 'application/json',
@@ -199,7 +205,10 @@ final class PaymentTest extends TestCase
 
         $this->providerSays($payment, 'succeeded')->assertOk();
 
-        $this->assertSame('failed', $payment->fresh()->status->value);
+        // The money moved: it is refunded through the provider (review F11),
+        // and a person is still told.
+        $this->assertSame('refunded', $payment->fresh()->status->value);
+        $this->assertNotNull($payment->fresh()->late_succeeded_at);
         Log::shouldHaveReceived('critical')->once();
     }
 
@@ -276,7 +285,7 @@ final class PaymentTest extends TestCase
     }
 
     #[Test]
-    public function cancelling_a_paid_order_flags_the_money_to_be_given_back(): void
+    public function cancelling_a_paid_order_flags_the_money_and_gives_it_back(): void
     {
         $this->pay()->assertCreated();
         $this->providerSays(Payment::sole())->assertOk();
@@ -285,9 +294,108 @@ final class PaymentTest extends TestCase
         app(OrderStateMachine::class)
             ->transition($this->order->fresh(), OrderStatus::Cancelled, reason: 'test');
 
-        // Audit NF-022: owed back, and visible as such.
+        // Audit NF-022: owed back, and visible as such. Tracker RM-21: the
+        // refund is then made through the gateway (the simulated one here).
         $this->assertNotNull(Payment::sole()->refund_required_at);
-        $this->assertSame('refund_required', $this->order->fresh()->paymentState());
+        $this->assertNotNull(Payment::sole()->refunded_at);
+        $this->assertSame('refunded', $this->order->fresh()->paymentState());
+    }
+
+    #[Test]
+    public function review_f11_a_success_after_the_order_was_cancelled_is_refunded_automatically(): void
+    {
+        $this->pay()->assertCreated();
+        app(OrderStateMachine::class)->transition($this->order->fresh(), OrderStatus::Cancelled, reason: 'test');
+        $this->assertSame(PaymentStatus::Cancelled, Payment::sole()->status);
+
+        // The customer approved on their phone anyway: the money moved.
+        $this->providerSays(Payment::sole())->assertOk();
+
+        $payment = Payment::sole();
+        $this->assertNotNull($payment->late_succeeded_at);
+        $this->assertSame(PaymentStatus::Refunded, $payment->status);
+        $this->assertNotNull($payment->refunded_at);
+        $this->assertStringStartsWith('SIM-RF-', (string) $payment->refund_reference);
+        // The order stays cancelled.
+        $this->assertSame(OrderStatus::Cancelled, $this->order->fresh()->status);
+    }
+
+    #[Test]
+    public function review_f11_a_success_after_the_payment_timed_out_is_refunded_and_listed_for_operations(): void
+    {
+        $this->pay()->assertCreated();
+        $this->travel((int) config('payments.processing_timeout_minutes') + 1)->minutes();
+        $this->artisan('payments:expire-stuck')->assertSuccessful();
+        $this->assertSame(PaymentStatus::Cancelled, Payment::sole()->status);
+
+        $this->providerSays(Payment::sole())->assertOk();
+        $this->assertSame(PaymentStatus::Refunded, Payment::sole()->status);
+
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin)->getJson('/api/v1/admin/payments?filter=late_success')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.order_reference', $this->order->reference)
+            ->assertJsonPath('data.0.status', 'refunded');
+    }
+
+    #[Test]
+    public function a_refund_the_provider_did_not_answer_is_tried_again_before_operations_settle_it(): void
+    {
+        $this->pay()->assertCreated();
+        $this->providerSays(Payment::sole())->assertOk();
+        $payment = Payment::sole();
+        $payment->forceFill(['refund_required_at' => now()])->save();
+
+        $this->mock(PaymentGateway::class, function ($mock): void {
+            $mock->shouldReceive('refund')->andThrow(new RuntimeException('provider timed out'));
+            $mock->shouldReceive('name')->andReturn('simulated');
+        });
+
+        try {
+            app(PaymentService::class)->refund($payment);
+            $this->fail('The provider error must reach the job, so the refund is tried again.');
+        } catch (RuntimeException) {
+        }
+
+        $payment = $payment->fresh();
+        $this->assertNull($payment->refund_requested_at);
+        $this->assertSame(PaymentService::REFUND_RETRYING, $payment->refund_failure_reason);
+
+        // Still being tried: not on the list operations settle by hand, or
+        // the customer could be paid back twice.
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin)->getJson('/api/v1/admin/payments?filter=refund_failed')
+            ->assertOk()->assertJsonCount(0, 'data');
+
+        // The last try failed too: now it is for operations.
+        (new RefundPayment($payment->id))->failed(new RuntimeException('provider timed out'));
+
+        $this->assertSame('provider_error', $payment->fresh()->refund_failure_reason);
+        $this->actingAs($admin)->getJson('/api/v1/admin/payments?filter=refund_failed')
+            ->assertOk()->assertJsonCount(1, 'data');
+    }
+
+    #[Test]
+    public function review_f11_with_no_provider_to_refund_through_the_payment_stays_listed_as_due(): void
+    {
+        $this->pay()->assertCreated();
+        app(OrderStateMachine::class)->transition($this->order->fresh(), OrderStatus::Cancelled, reason: 'test');
+        $payment = Payment::sole();
+
+        // The provider's callback lands, but no gateway is connected to
+        // refund through any more.
+        $this->app->instance(PaymentGateway::class, new UnconfiguredPaymentGateway);
+        $payment->forceFill(['late_succeeded_at' => now(), 'refund_required_at' => now()])->save();
+        app(PaymentService::class)->refund($payment);
+
+        $payment = $payment->fresh();
+        $this->assertSame(PaymentStatus::Cancelled, $payment->status);
+        $this->assertNotNull($payment->refund_failure_reason);
+
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin)->getJson('/api/v1/admin/payments?filter=refund_failed')
+            ->assertOk()->assertJsonCount(1, 'data');
     }
 
     #[Test]
@@ -297,5 +405,71 @@ final class PaymentTest extends TestCase
 
         // Audit NF-023.
         $this->pay()->assertStatus(409)->assertJsonPath('error.code', 'PAYMENT_NOT_POSSIBLE');
+    }
+
+    // --- Audit NF-024: what the provider says was paid -------------------------
+
+    #[Test]
+    public function a_partial_payment_is_never_marked_paid(): void
+    {
+        $this->pay()->assertCreated();
+        $payment = Payment::sole();
+
+        $this->providerSays($payment, paid: ['amount_centimes' => 500_000, 'currency' => 'CDF'])->assertOk();
+
+        $payment = $payment->fresh();
+        $this->assertSame(PaymentStatus::Failed, $payment->status);
+        $this->assertSame('amount_mismatch', $payment->failure_reason);
+        $this->assertNotNull($payment->refund_required_at, 'The money that did move is flagged to be returned.');
+        $this->assertNotSame('paid', $this->order->fresh()->paymentState());
+        $this->assertSame(500_000, $payment->events()->latest('id')->first()?->details['reported_amount_centimes']);
+    }
+
+    #[Test]
+    public function a_payment_in_another_currency_is_never_marked_paid(): void
+    {
+        $this->pay()->assertCreated();
+        $payment = Payment::sole();
+
+        $this->providerSays($payment, paid: ['amount_centimes' => $payment->amount_centimes, 'currency' => 'USD'])->assertOk();
+
+        $this->assertSame('currency_mismatch', $payment->fresh()->failure_reason);
+        $this->assertSame(PaymentStatus::Failed, $payment->fresh()->status);
+    }
+
+    #[Test]
+    public function a_success_that_does_not_say_how_much_is_never_marked_paid(): void
+    {
+        $this->pay()->assertCreated();
+        $payment = Payment::sole();
+
+        $this->providerSays($payment, paid: [])->assertOk();
+
+        $this->assertSame('amount_not_reported', $payment->fresh()->failure_reason);
+    }
+
+    #[Test]
+    public function a_failure_needs_no_amount(): void
+    {
+        $this->pay()->assertCreated();
+        $payment = Payment::sole();
+
+        $this->providerSays($payment, 'failed', paid: [])->assertOk();
+
+        $payment = $payment->fresh();
+        $this->assertSame(PaymentStatus::Failed, $payment->status);
+        $this->assertNull($payment->refund_required_at);
+    }
+
+    #[Test]
+    public function the_full_amount_in_the_right_currency_is_paid(): void
+    {
+        $this->pay()->assertCreated();
+        $payment = Payment::sole();
+
+        $this->providerSays($payment, paid: ['amount_centimes' => $payment->amount_centimes, 'currency' => strtolower((string) $payment->currency)])->assertOk();
+
+        $this->assertSame(PaymentStatus::Succeeded, $payment->fresh()->status);
+        $this->assertSame('paid', $this->order->fresh()->paymentState());
     }
 }

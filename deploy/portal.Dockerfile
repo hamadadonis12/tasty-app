@@ -7,6 +7,8 @@
 # workspace. Each portal uses Next.js standalone output (see next.config.ts), so
 # the runtime image holds only `node server.js` and the files it traced.
 
+# The same major version as .nvmrc, CI and the packages' "engines" (tracker
+# NF-073). scripts/ci/check-node-version.mjs fails the build if they drift.
 ARG NODE_VERSION=24
 
 FROM node:${NODE_VERSION}-bookworm-slim AS build

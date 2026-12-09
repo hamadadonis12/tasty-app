@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Application\Payments;
 
+use App\Application\Events\DomainEvents;
+use App\Application\Orders\OrderPayments;
+use App\Application\Orders\OrderTips;
 use App\Application\Realtime\EventBus;
 use App\Domain\Customers\PhoneNumber;
 use App\Domain\Orders\OrderStatus;
@@ -12,6 +15,7 @@ use App\Domain\Payments\PaymentMethod;
 use App\Domain\Payments\PaymentStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Jobs\RefundPayment;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Payment;
@@ -32,27 +36,80 @@ use Throwable;
  * holding a row lock would block every other request for that order, and if
  * the call fails after the payment row was written, the row is moved to
  * failed rather than left pending for ever.
+ *
+ * One payment request per order (tracker RM-21): a partial unique index
+ * allows one live payment per order, a second tap returns the payment that
+ * is already waiting, and the route requires an Idempotency-Key. A cancelled
+ * order that was paid gets exactly one refund through the gateway.
  */
 final class PaymentService
 {
+    /** A refund the provider could not be asked for, still being tried again. */
+    public const REFUND_RETRYING = 'provider_error_retrying';
+
     public function __construct(
         private readonly PaymentGateway $gateway,
         private readonly EventBus $events,
+        private readonly DomainEvents $domainEvents,
     ) {}
 
-    public function start(Order $order, Customer $customer, PaymentMethod $method, string $payerPhone): Payment
+    /**
+     * Ask the provider to charge the customer's phone for an order.
+     *
+     * $method may be left out: an order paid by mobile money is charged on
+     * the network chosen at checkout (tracker CA-14), and a different one is
+     * refused rather than quietly used. A cash order is refused (review F2).
+     */
+    public function start(Order $order, Customer $customer, ?PaymentMethod $method, string $payerPhone): Payment
     {
         $payer = PhoneNumber::parse($payerPhone);
+        $chosen = $order->paymentMethod()->mobileMoney();
+
+        /*
+         * Only an order placed to be paid by mobile money is paid here
+         * (review F2). A cash order used to accept any network at any time,
+         * even at the door: while that payment was pending the driver was
+         * told there was nothing to collect, and the handover recorded no
+         * cash, so a declined PIN left a delivered order nobody paid for.
+         */
+        if ($chosen === null) {
+            throw DomainException::of(ErrorCode::PaymentNotPossible, ['hint' => 'cash_order'], __('This order is paid in cash on delivery.'));
+        }
+
+        if ($method !== null && $method !== $chosen) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'method' => [__('This order is paid with :method, as chosen at checkout.', ['method' => $order->paymentMethod()->label()])],
+            ]);
+        }
+
+        $method ??= $chosen;
 
         [$payment, $created] = DB::transaction(function () use ($order, $customer, $method, $payer): array {
             $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            // Checked again on the locked row, should the way to pay ever change.
+            if (! $order->paymentMethod()->isPrepaid()) {
+                throw DomainException::of(ErrorCode::PaymentNotPossible, ['hint' => 'cash_order'], __('This order is paid in cash on delivery.'));
+            }
 
             // Nothing to pay for once the order is over (audit NF-023).
             if (in_array($order->status, [OrderStatus::Cancelled, OrderStatus::Delivered], true)) {
                 throw DomainException::of(ErrorCode::PaymentNotPossible);
             }
 
+            // Points or a code covered all of it, and no tip was chosen:
+            // there is nothing to charge.
+            if (OrderTips::amountDue($order) <= 0) {
+                throw DomainException::of(ErrorCode::PaymentNotPossible, ['hint' => 'nothing_to_pay'], __('There is nothing to pay for this order.'));
+            }
+
+            // The time to pay ran out; orders:expire-unpaid cancels it.
+            if ($order->isAwaitingPayment() && $order->getAttribute('payment_due_at')?->isPast()) {
+                throw DomainException::of(ErrorCode::PaymentNotPossible, ['hint' => 'payment_expired'], __('The time to pay for this order has run out.'));
+            }
+
             $live = Payment::where('order_id', $order->id)
+                ->where('purpose', Payment::FOR_ORDER)
                 ->whereIn('status', [PaymentStatus::Pending, PaymentStatus::Processing, PaymentStatus::Succeeded])
                 ->first();
 
@@ -72,7 +129,10 @@ final class PaymentService
                 'provider' => $this->gateway->name(),
                 'method' => $method,
                 'payer_last4' => substr($payer->e164, -4),
-                'amount_centimes' => $order->total_centimes,
+                // The order and a tip chosen at checkout, in one payment
+                // (tracker #54).
+                'amount_centimes' => OrderTips::amountDue($order),
+                'purpose' => Payment::FOR_ORDER,
                 'currency' => $order->currency ?? 'CDF',
                 'status' => PaymentStatus::Pending,
             ]);
@@ -90,6 +150,66 @@ final class PaymentService
             return $payment;
         }
 
+        return $this->ask($payment, $payer);
+    }
+
+    /**
+     * A tip for the driver, after delivery (tracker #54).
+     *
+     * The driver has left, so a tip added now is paid by mobile money as a
+     * payment of its own (purpose "tip"), on any available network. It is
+     * written on the order, and becomes the driver's, only when the provider
+     * confirms it. One live tip payment per order: a second tap returns it.
+     */
+    public function startTip(Order $order, Customer $customer, PaymentMethod $method, string $payerPhone, int $amount): Payment
+    {
+        $payer = PhoneNumber::parse($payerPhone);
+
+        [$payment, $created] = DB::transaction(function () use ($order, $customer, $method, $payer, $amount): array {
+            $order = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            $live = Payment::where('order_id', $order->id)
+                ->where('purpose', Payment::FOR_TIP)
+                ->whereIn('status', [PaymentStatus::Pending, PaymentStatus::Processing, PaymentStatus::Succeeded])
+                ->first();
+
+            if ($live?->status === PaymentStatus::Succeeded) {
+                throw DomainException::of(ErrorCode::TipNotAllowed, ['reason' => 'already_tipped'], __('You already tipped the driver for this order.'));
+            }
+
+            if ($live !== null) {
+                return [$live, false];
+            }
+
+            app(OrderTips::class)->assertCanTipAfterDelivery($order, $amount);
+
+            $payment = Payment::create([
+                'order_id' => $order->id,
+                'customer_id' => $customer->id,
+                'provider' => $this->gateway->name(),
+                'method' => $method,
+                'payer_last4' => substr($payer->e164, -4),
+                'amount_centimes' => $amount,
+                'currency' => $order->currency ?? 'CDF',
+                'status' => PaymentStatus::Pending,
+                'purpose' => Payment::FOR_TIP,
+            ]);
+
+            $this->record($payment, null, PaymentStatus::Pending, 'customer', ['purpose' => Payment::FOR_TIP]);
+
+            return [$payment, true];
+        });
+
+        if (! $created) {
+            return $payment;
+        }
+
+        return $this->ask($payment, $payer);
+    }
+
+    /** Ask the provider to charge the phone for a payment just written. */
+    private function ask(Payment $payment, PhoneNumber $payer): Payment
+    {
         try {
             $result = $this->gateway->initiate($payment, $payer->e164);
         } catch (DomainException $e) {
@@ -135,10 +255,21 @@ final class PaymentService
         }
 
         return DB::transaction(function () use ($provider, $callback): Payment {
-            $payment = Payment::where('provider', $provider)
+            $found = Payment::where('provider', $provider)
                 ->where('provider_reference', $callback['reference'])
-                ->lockForUpdate()
-                ->first();
+                ->first(['id', 'order_id']);
+
+            /*
+             * The order first, then the payment (docs/architecture/
+             * locking.md): a success may release the order to its kitchen,
+             * and a cancellation takes the order and then its payments. In
+             * the other order the two deadlocked.
+             */
+            if ($found !== null) {
+                Order::query()->whereKey($found->order_id)->lockForUpdate()->first(['id']);
+            }
+
+            $payment = $found === null ? null : Payment::query()->whereKey($found->id)->lockForUpdate()->first();
 
             if ($payment === null) {
                 throw DomainException::of(ErrorCode::NotFound);
@@ -148,7 +279,41 @@ final class PaymentService
                 return $payment;
             }
 
+            // The end of a refund the provider took time over (tracker RM-21).
+            if ($callback['outcome'] === 'refunded') {
+                return $this->applyRefundCallback($payment, $callback);
+            }
+
             $to = $callback['outcome'] === 'succeeded' ? PaymentStatus::Succeeded : PaymentStatus::Failed;
+
+            /*
+             * A success is only a success for the full amount in the right
+             * currency (audit NF-024). A partial payment, one in another
+             * currency, or a callback that does not say, is never marked
+             * paid: the payment fails so the customer can pay again, the
+             * money that did move is flagged to be returned, and operations
+             * is told. This holds for every gateway, whatever its adapter.
+             */
+            $mismatch = $to === PaymentStatus::Succeeded ? $this->mismatch($payment, $callback) : null;
+
+            if ($mismatch !== null) {
+                Log::critical('A provider reported a payment that does not match what was asked. Not marked paid; reconcile by hand.', [
+                    'payment' => $payment->public_id,
+                    'provider' => $provider,
+                ] + $mismatch);
+
+                $payment->forceFill(['refund_required_at' => now()])->save();
+
+                if (! $payment->status->canTransitionTo(PaymentStatus::Failed)) {
+                    $this->record($payment, $payment->status, $payment->status, 'provider', ['ignored_outcome' => 'succeeded'] + $mismatch, $callback['event_id']);
+
+                    return $payment;
+                }
+
+                return $this->move($payment, PaymentStatus::Failed, 'provider', $mismatch, [
+                    'failure_reason' => $mismatch['reason'],
+                ], $callback['event_id']);
+            }
 
             if (! $payment->status->canTransitionTo($to)) {
                 $this->record($payment, $payment->status, $payment->status, 'provider', [
@@ -157,51 +322,265 @@ final class PaymentService
                 ], $callback['event_id']);
 
                 if ($to === PaymentStatus::Succeeded) {
-                    Log::critical('A provider reported success for a payment that had already ended. Reconcile by hand.', [
+                    Log::critical('A provider reported success for a payment that had already ended. Refunding it.', [
                         'payment' => $payment->public_id,
                         'status' => $payment->status->value,
                         'provider' => $provider,
                     ]);
 
-                    // Money moved for a payment we gave up on: it is owed
-                    // back, and flagged where operations will see it.
-                    $payment->forceFill(['refund_required_at' => now()])->save();
+                    /*
+                     * Money moved for a payment we gave up on (the order
+                     * expired or was cancelled meanwhile). It is owed back:
+                     * flagged, listed for operations (admin payments,
+                     * filter late_success), and refunded through the
+                     * provider once this commits (review F11). A refunded
+                     * payment's success is not applied twice.
+                     */
+                    if (in_array($payment->status, [PaymentStatus::Cancelled, PaymentStatus::Failed], true)) {
+                        $payment->forceFill(['refund_required_at' => $payment->refund_required_at ?? now(), 'late_succeeded_at' => now()])->save();
+                        RefundPayment::dispatch((int) $payment->id);
+                    } else {
+                        $payment->forceFill(['refund_required_at' => $payment->refund_required_at ?? now()])->save();
+                    }
                 }
 
                 return $payment;
             }
 
-            return $this->move($payment, $to, 'provider', ['reason' => $callback['reason']], [
+            $payment = $this->move($payment, $to, 'provider', ['reason' => $callback['reason']], [
                 'failure_reason' => $to === PaymentStatus::Failed ? $callback['reason'] : null,
                 'succeeded_at' => $to === PaymentStatus::Succeeded ? now() : null,
             ], $callback['event_id']);
+
+            // Paid: an order held for its payment goes to its restaurant now
+            // (tracker RM-21), in the same transaction as the payment. A tip
+            // paid after delivery goes on the order, for the driver (#54).
+            if ($to === PaymentStatus::Succeeded && $payment->getAttribute('purpose') === Payment::FOR_TIP) {
+                app(OrderTips::class)->paidAfterDelivery(Order::query()->findOrFail($payment->order_id), (int) $payment->amount_centimes);
+            } elseif ($to === PaymentStatus::Succeeded) {
+                app(OrderPayments::class)->paid(Order::query()->findOrFail($payment->order_id));
+            }
+
+            return $payment;
         });
+    }
+
+    /**
+     * A provider reports that a refund it accepted earlier is done.
+     *
+     * Only the full amount, in the payment's currency, completes it; anything
+     * else is recorded and left flagged for a person, like a mismatched
+     * payment (audit NF-024).
+     *
+     * @param  array{event_id: string, reference: string, outcome: string, reason: ?string, amount_centimes: ?int, currency: ?string}  $callback
+     */
+    private function applyRefundCallback(Payment $payment, array $callback): Payment
+    {
+        $mismatch = $this->mismatch($payment, $callback);
+
+        if ($mismatch !== null || ! $payment->isRefundable()) {
+            $this->record($payment, $payment->status, $payment->status, 'provider', [
+                'ignored_outcome' => 'refunded',
+            ] + ($mismatch ?? ['reason' => 'not_refundable']), $callback['event_id']);
+
+            if ($mismatch !== null) {
+                Log::critical('A provider reported a refund that does not match the payment. Reconcile by hand.', [
+                    'payment' => $payment->public_id,
+                ] + $mismatch);
+            }
+
+            return $payment;
+        }
+
+        return $this->move($payment, PaymentStatus::Refunded, 'provider', ['reason' => 'refund_completed'], [
+            'refunded_at' => now(),
+        ], $callback['event_id']);
+    }
+
+    /**
+     * Why a reported success does not match the payment, or null when it does.
+     *
+     * @param  array{amount_centimes: ?int, currency: ?string}  $callback
+     * @return array{reason: string, expected_amount_centimes: int, reported_amount_centimes: ?int, expected_currency: string, reported_currency: ?string}|null
+     */
+    private function mismatch(Payment $payment, array $callback): ?array
+    {
+        $expectedAmount = (int) $payment->amount_centimes;
+        $expectedCurrency = strtoupper((string) $payment->currency);
+        $amount = $callback['amount_centimes'];
+        $currency = $callback['currency'] === null ? null : strtoupper($callback['currency']);
+
+        $reason = match (true) {
+            $amount === null || $currency === null => 'amount_not_reported',
+            $currency !== $expectedCurrency => 'currency_mismatch',
+            $amount !== $expectedAmount => 'amount_mismatch',
+            default => null,
+        };
+
+        return $reason === null ? null : [
+            'reason' => $reason,
+            'expected_amount_centimes' => $expectedAmount,
+            'reported_amount_centimes' => $amount,
+            'expected_currency' => $expectedCurrency,
+            'reported_currency' => $currency,
+        ];
     }
 
     /**
      * The order was cancelled: settle what was paid or being paid (audit NF-022).
      *
      * A payment still waiting is cancelled, so a late approval is not
-     * applied. A payment that succeeded is flagged for a refund - the
-     * provider's refund call is not connected yet, so operations settles it
-     * from the flagged list rather than the money staying with us silently.
+     * applied. A payment that succeeded is flagged as owed back and refunded
+     * through the gateway once the cancellation has committed (tracker
+     * RM-21). If the provider refuses or none is connected, the flag stays
+     * and operations settles it from the flagged list.
      */
     public function orderCancelled(Order $order): void
     {
         $payments = Payment::where('order_id', $order->id)
             ->whereIn('status', [PaymentStatus::Pending, PaymentStatus::Processing, PaymentStatus::Succeeded])
+            ->lockForUpdate()
             ->get();
 
         foreach ($payments as $payment) {
             if ($payment->status === PaymentStatus::Succeeded) {
-                $payment->forceFill(['refund_required_at' => now()])->save();
-                $this->record($payment, PaymentStatus::Succeeded, PaymentStatus::Succeeded, 'system', ['refund_required' => 'order_cancelled']);
+                if ($payment->refund_required_at === null) {
+                    $payment->forceFill(['refund_required_at' => now()])->save();
+                    $this->record($payment, PaymentStatus::Succeeded, PaymentStatus::Succeeded, 'system', ['refund_required' => 'order_cancelled']);
+                }
+
+                RefundPayment::dispatch((int) $payment->id);
 
                 continue;
             }
 
             $this->move($payment, PaymentStatus::Cancelled, 'system', ['reason' => 'order_cancelled']);
         }
+    }
+
+    /**
+     * Give a succeeded payment's money back, once (tracker RM-21), or one
+     * whose success came after it was given up on (review F11).
+     *
+     * The refund is claimed under the payment's lock before the provider is
+     * called, so two runs never both ask; the provider is called outside any
+     * transaction, with an idempotency key that is the same for every attempt
+     * at this refund. A provider error releases the claim so the queued job
+     * can try again; a refusal is recorded and left for operations.
+     */
+    public function refund(Payment $payment): Payment
+    {
+        $claimed = DB::transaction(function () use ($payment): ?Payment {
+            $payment = Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
+
+            if (! $payment->isRefundable()
+                || $payment->refund_required_at === null
+                || $payment->refund_requested_at !== null) {
+                return null;
+            }
+
+            $payment->forceFill(['refund_requested_at' => now(), 'refund_failure_reason' => null])->save();
+            $this->record($payment, $payment->status, $payment->status, 'system', ['refund' => 'requested']);
+
+            return $payment;
+        });
+
+        if ($claimed === null) {
+            return $payment->fresh() ?? $payment;
+        }
+
+        try {
+            $result = $this->gateway->refund($claimed, 'refund-'.$claimed->public_id);
+        } catch (DomainException $e) {
+            // No provider connected: nothing to retry. The payment stays
+            // flagged as owed back, for operations.
+            $this->refundNotMade($claimed, $e->errorCode->value);
+
+            return $claimed->fresh() ?? $claimed;
+        } catch (Throwable $e) {
+            Log::warning('A refund could not be asked of the provider; it will be tried again.', [
+                'payment' => $claimed->public_id, 'provider' => $this->gateway->name(), 'error' => $e->getMessage(),
+            ]);
+            // Still being tried again (RefundPayment's backoff): not yet one
+            // for operations to settle by hand, or the customer could be paid
+            // back twice. refundGaveUp() marks it once the tries run out.
+            $this->refundNotMade($claimed, self::REFUND_RETRYING);
+
+            throw $e;
+        }
+
+        if ($result['status'] === 'succeeded') {
+            return $this->move($claimed, PaymentStatus::Refunded, 'gateway', ['reason' => $claimed->late_succeeded_at !== null ? 'late_success' : 'order_cancelled'], [
+                'refund_reference' => $result['reference'],
+                'refunded_at' => now(),
+            ]);
+        }
+
+        // Accepted and still going: the provider's "refunded" callback ends
+        // it. Refused: recorded, and the flag stays for operations.
+        $refused = $result['status'] !== 'pending';
+
+        if ($refused) {
+            Log::error('A provider refused a refund. Settle it by hand.', ['payment' => $claimed->public_id, 'reason' => $result['failure_reason']]);
+        }
+
+        return DB::transaction(function () use ($claimed, $result, $refused): Payment {
+            $claimed->forceFill([
+                'refund_reference' => $result['reference'],
+                'refund_failure_reason' => $refused ? ($result['failure_reason'] ?? 'refused') : null,
+            ])->save();
+            $this->record($claimed, $claimed->status, $claimed->status, 'gateway', [
+                'refund' => $refused ? 'refused' : 'pending',
+                'reason' => $result['failure_reason'],
+            ]);
+
+            return $claimed;
+        });
+    }
+
+    /**
+     * The automatic refund tried for the last time and the provider never
+     * answered: now it is operations' to settle by hand (review of PR #50).
+     */
+    public function refundGaveUp(int $paymentId): void
+    {
+        DB::transaction(function () use ($paymentId): void {
+            $payment = Payment::whereKey($paymentId)->lockForUpdate()->first();
+
+            if ($payment === null
+                || $payment->refunded_at !== null
+                || $payment->refund_requested_at !== null
+                || $payment->getAttribute('refund_failure_reason') !== self::REFUND_RETRYING) {
+                return;
+            }
+
+            $payment->forceFill(['refund_failure_reason' => 'provider_error'])->save();
+            $this->record($payment, $payment->status, $payment->status, 'system', ['refund' => 'gave_up', 'reason' => 'provider_error']);
+        });
+    }
+
+    /** Release a refund claim that never reached the provider. */
+    private function refundNotMade(Payment $payment, string $reason): void
+    {
+        DB::transaction(function () use ($payment, $reason): void {
+            $payment->forceFill(['refund_requested_at' => null, 'refund_failure_reason' => $reason])->save();
+            $this->record($payment, $payment->status, $payment->status, 'gateway', ['refund' => 'not_made', 'reason' => $reason]);
+        });
+    }
+
+    /**
+     * Whether a payment for this order is still being approved and has not
+     * yet run past the provider's time (audit NF-021). The unpaid-order
+     * expiry waits for it rather than cancelling under a customer who is
+     * typing their PIN.
+     */
+    public function inFlightFor(Order $order): bool
+    {
+        return Payment::where('order_id', $order->id)
+            ->where('purpose', Payment::FOR_ORDER)
+            ->whereIn('status', [PaymentStatus::Pending, PaymentStatus::Processing])
+            ->where('updated_at', '>=', now()->subMinutes((int) config('payments.processing_timeout_minutes')))
+            ->exists();
     }
 
     /**
@@ -232,6 +611,12 @@ final class PaymentService
     private function move(Payment $payment, PaymentStatus $to, string $source, array $details = [], array $attributes = [], ?string $eventId = null): Payment
     {
         return DB::transaction(function () use ($payment, $to, $source, $details, $attributes, $eventId): Payment {
+            // The order first, then the payment (docs/architecture/
+            // locking.md), on every path: the payment's event takes the
+            // order's lock to keep the order's events in order (review F8),
+            // and taking it after the payment's could deadlock with a
+            // cancellation, which takes the order and then its payments.
+            Order::query()->whereKey($payment->order_id)->lockForUpdate()->first(['id']);
             $payment = Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
             $from = $payment->status;
 
@@ -264,5 +649,11 @@ final class PaymentService
             'details' => array_filter($details, fn ($v) => $v !== null) ?: null,
             'created_at' => now(),
         ]);
+
+        // Every status a payment takes, for other systems (audit G-87). Only
+        // real moves: a duplicate callback that changes nothing is not one.
+        if ($from !== $to) {
+            $this->domainEvents->paymentStatusChanged($payment, $from?->value, $to->value);
+        }
     }
 }

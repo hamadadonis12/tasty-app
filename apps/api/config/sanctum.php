@@ -18,12 +18,25 @@ return [
     |
     */
 
-    'stateful' => explode(',', env('SANCTUM_STATEFUL_DOMAINS', sprintf(
-        '%s%s',
-        'localhost,localhost:3000,127.0.0.1,127.0.0.1:8000,::1',
-        Sanctum::currentApplicationUrlWithPort(),
-        // Sanctum::currentRequestHost(),
-    ))),
+    /*
+     * SANCTUM_STATEFUL_DOMAINS when set. Otherwise the hosts of the two
+     * portal addresses (OWNER_PORTAL_URL, ADMIN_PORTAL_URL), plus localhost
+     * outside production (audit NF-078). A production server whose list
+     * still names localhost fails ops:check-origins and its containers do
+     * not start.
+     */
+    'stateful' => array_values(array_unique(array_filter(array_map('trim', explode(',', (string) env(
+        'SANCTUM_STATEFUL_DOMAINS',
+        implode(',', array_merge(
+            array_map(
+                fn (string $url): string => (string) parse_url($url, PHP_URL_HOST).(parse_url($url, PHP_URL_PORT) ? ':'.parse_url($url, PHP_URL_PORT) : ''),
+                [(string) env('OWNER_PORTAL_URL', 'http://127.0.0.1:3001'), (string) env('ADMIN_PORTAL_URL', 'http://127.0.0.1:3002')],
+            ),
+            env('APP_ENV', 'production') === 'production'
+                ? []
+                : ['localhost', 'localhost:3001', 'localhost:3002', '127.0.0.1', '127.0.0.1:8000', '::1'.Sanctum::currentApplicationUrlWithPort()],
+        )),
+    )))))),
 
     /*
     |--------------------------------------------------------------------------
@@ -59,6 +72,15 @@ return [
      * daily by sanctum:prune-expired.
      */
     'expiration' => env('SANCTUM_TOKEN_EXPIRATION', 60 * 24 * 30),
+
+    /*
+     * How long a token row is kept in the cache instead of being read from
+     * the database on every request (audit G-90). Signing out, revoking,
+     * suspending and changing a password forget it at once, so this only
+     * bounds how long an unchanged token is trusted from the cache. 0 reads
+     * the database every time.
+     */
+    'token_cache_seconds' => (int) env('SANCTUM_TOKEN_CACHE_SECONDS', 60),
 
     /*
     |--------------------------------------------------------------------------

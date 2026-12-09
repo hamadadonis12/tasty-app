@@ -1,6 +1,8 @@
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
+import '../../widgets/basket_guard.dart';
+import '../../widgets/dish_details.dart';
 import '../../widgets/tasty_food_image.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
@@ -15,11 +17,10 @@ import '../../l10n/tr.dart';
 /// `customize_your_order` — bottom-sheet-style product detail.
 ///
 /// Now driven by a passed-in [MenuItem] so tapping "Plateau mix shawarma" actually
-/// shows Plateau mix shawarma (not the Swiss Mushroom Burger). Falls back to
-/// the demo burger when constructed without arguments (gallery mode).
+/// shows Plateau mix shawarma (not the Swiss Mushroom Burger).
 class CustomizeOrderScreen extends StatefulWidget {
-  const CustomizeOrderScreen({super.key, this.item, this.restaurantName, this.restaurant});
-  final MenuItem? item;
+  const CustomizeOrderScreen({super.key, required this.item, this.restaurantName, this.restaurant});
+  final MenuItem item;
   final String? restaurantName;
 
   /// Where the item comes from: one basket holds one restaurant, and a
@@ -62,42 +63,13 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
   Future<bool> _bindCartToRestaurant() async {
     final r = widget.restaurant;
     if (r == null) return true;
-
-    final cart = CartController.instance;
-    if (cart.setRestaurant(id: r.id, name: r.name, branchId: r.branchId, assetKey: r.assetKey)) {
-      return true;
-    }
-
-    final replace = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(tr('Start a new basket?')),
-        content: Text(tr('Your basket has items from {restaurant}. One order comes from one restaurant.', {
-          'restaurant': cart.restaurantName ?? tr('another restaurant'),
-        })),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Keep my basket'))),
-          FilledButton(
-            key: const Key('replace-basket'),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(tr('Start new basket')),
-          ),
-        ],
-      ),
-    );
-    if (replace != true) return false;
-
-    cart.clear();
-    return cart.setRestaurant(id: r.id, name: r.name, branchId: r.branchId, assetKey: r.assetKey);
+    return bindBasketTo(context, r);
   }
 
   @override
   void initState() {
     super.initState();
-    // Gallery default: a representative customizable item.
-    // Gallery default: the signature item of the first catalogue restaurant,
-    // so this cannot break when the catalogue changes.
-    _item = widget.item ?? RestaurantCatalog.all.first.menu.first;
+    _item = widget.item;
     // A required single choice starts on its first option; an optional one
     // starts empty (audit CA-15) - it used to tick, and charge, the first
     // option without the customer choosing it.
@@ -350,6 +322,9 @@ class _CustomizeOrderScreenState extends State<CustomizeOrderScreen> {
                         color: scheme.onSurfaceVariant,
                       ),
                     ),
+                    // Serving times, allergens, dietary marks and extra
+                    // photos (audit G-125).
+                    DishDetails(item: _item),
                     if (_item.modifiers.isEmpty) ...[
                       const SizedBox(height: TastySpacing.sectionGap),
                       Container(

@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace App\Application\Handover;
 
 use App\Application\Audit\AuditLogger;
+use App\Application\Deliveries\DeliveryProofs;
 use App\Application\Deliveries\DeliveryStateMachine;
 use App\Application\Earnings\EarningsLedger;
+use App\Application\Risk\RiskRules;
 use App\Domain\Deliveries\DeliveryStage;
+use App\Domain\Deliveries\DriverCash;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Models\Delivery;
@@ -15,6 +18,7 @@ use App\Models\Driver;
 use App\Models\HandoverAttempt;
 use App\Models\HandoverCode;
 use App\Models\Order;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
@@ -39,6 +43,7 @@ final class HandoverService
         private readonly DeliveryStateMachine $stages,
         private readonly EarningsLedger $earnings,
         private readonly AuditLogger $audit,
+        private readonly DeliveryProofs $proofs,
     ) {}
 
     /**
@@ -88,6 +93,10 @@ final class HandoverService
      */
     public function verify(Delivery $delivery, Driver $driver, string $submitted): Delivery
     {
+        // A photo first, where one is required (feature #41): checked before
+        // the code, so a missing photo never spends one of the attempts.
+        $this->requirePhoto($delivery, $driver);
+
         $outcome = DB::transaction(fn (): array => $this->evaluate($delivery, $driver, $submitted));
 
         if ($outcome['result'] !== 'success') {
@@ -98,8 +107,13 @@ final class HandoverService
                     action: 'handover.locked',
                     subject: $delivery,
                     actor: $driver->user,
-                    reason: 'Maximum failed handover attempts reached',
+                    reason: 'handover_locked_max_attempts',
                 );
+            }
+
+            // Many wrong codes across deliveries is someone guessing (G-118).
+            if ($outcome['code'] === ErrorCode::HandoverCodeInvalid || $outcome['code'] === ErrorCode::HandoverLocked) {
+                app(RiskRules::class)->handoverFailed($driver);
             }
 
             throw DomainException::of($outcome['code'], $outcome['details']);
@@ -121,25 +135,136 @@ final class HandoverService
 
             $completed = $this->stages->completeAfterHandover($current, $driver);
 
-            // Guarded by a unique index on delivery_id, so a retried
-            // completion cannot pay twice.
-            $this->earnings->recordFor($completed);
-
             /*
              * An unpaid order was paid in cash at the door (audit G-109):
-             * recorded against the driver who collected it, once.
+             * recorded against the driver who collected it, once. Decided
+             * from the way to pay and a succeeded payment, never a pending
+             * one, so a cash order is never closed with nothing recorded
+             * (review F2). A tip the customer chose at checkout was collected
+             * with it (tracker #54); it is the driver's, so it is in what was
+             * collected but not in the cash held for TastyLife, and the
+             * earnings below mark it as already in their hand.
              */
             $order = Order::query()->whereKey($completed->order_id)->lockForUpdate()->first();
-            if ($order !== null && $order->getAttribute('cash_collected_at') === null && $order->paymentState() === 'cash_on_delivery') {
+            $cash = $order?->cashToCollect() ?? 0;
+            if ($order !== null && $order->getAttribute('cash_collected_at') === null && $cash > 0) {
                 $order->forceFill([
-                    'cash_collected_centimes' => $order->total_centimes,
+                    'cash_collected_centimes' => self::cashDue($order),
                     'cash_collected_at' => now(),
                     'cash_collected_by_driver_id' => $driver->id,
+                    'cash_collected_by' => 'driver',
                 ])->save();
+
+                // The driver now holds it for TastyLife, until it is handed
+                // in or set against their statement (review F4).
+                app(DriverCash::class)->collected($driver->id, (int) $order->id, $cash, (string) ($order->getAttribute('currency') ?? 'CDF'));
             }
+
+            // Guarded by a unique index on (delivery_id, kind), so a retried
+            // completion cannot pay twice. Pays the trip and any tip.
+            $this->earnings->recordFor($completed->setRelation('order', $order));
 
             return $completed->fresh();
         });
+    }
+
+    /**
+     * Leave the order at the door, as the customer asked (feature #41).
+     *
+     * The one completion without the customer's code, so it is narrow: the
+     * customer asked for it at checkout, there is nothing left to pay (cash
+     * must be handed over), the driver is at the address, and a photo of
+     * the order at the door has been uploaded. The customer sees the photo
+     * on their order. Audited.
+     */
+    public function leaveAtDoor(Delivery $delivery, Driver $driver): Delivery
+    {
+        return DB::transaction(function () use ($delivery, $driver): Delivery {
+            $current = Delivery::query()->whereKey($delivery->id)->lockForUpdate()->firstOrFail();
+
+            if ($current->driver_id !== $driver->id) {
+                throw DomainException::of(ErrorCode::NotFound);
+            }
+
+            $stage = $current->getAttribute('stage');
+
+            if ($stage === DeliveryStage::Delivered) {
+                return $current;
+            }
+
+            if (! $stage instanceof DeliveryStage || ! in_array($stage, [DeliveryStage::Arrived, DeliveryStage::Handover], true)) {
+                throw DomainException::of(ErrorCode::InvalidStageTransition, [
+                    'from' => $stage instanceof DeliveryStage ? $stage->value : (string) $stage,
+                    'to' => DeliveryStage::Delivered->value,
+                    'hint' => __('Tell TastyLife you have arrived before leaving the order at the door.'),
+                ]);
+            }
+
+            $order = Order::query()->whereKey($current->order_id)->lockForUpdate()->firstOrFail();
+
+            if (! (bool) $order->getAttribute('leave_at_door')
+                || ($order->paymentState() === 'cash_on_delivery' && self::cashDue($order) > 0)
+                || $order->isAwaitingPayment()) {
+                throw DomainException::of(ErrorCode::InvalidStageTransition, [
+                    'hint' => __('This order must be handed to the customer with their code.'),
+                ]);
+            }
+
+            if (! $this->proofs->hasPhoto($current)) {
+                throw DomainException::of(ErrorCode::ProofPhotoRequired, [
+                    'hint' => 'left_at_door',
+                ], __('Take a photo of the order at the door first.'));
+            }
+
+            if ($stage === DeliveryStage::Arrived) {
+                $this->stages->advance($current, DeliveryStage::Handover, $driver);
+            }
+
+            $completed = $this->stages->completeAfterHandover($current->fresh() ?? $current, $driver);
+            $completed->forceFill(['left_at_door' => true])->save();
+
+            $this->earnings->recordFor($completed->setRelation('order', $order));
+
+            $login = $driver->getRelationValue('user') ?? $driver->user()->first();
+            $this->audit->record(
+                action: 'delivery.left_at_door',
+                subject: $completed,
+                actor: $login instanceof User ? $login : null,
+            );
+
+            return $completed->fresh() ?? $completed;
+        });
+    }
+
+    private function requirePhoto(Delivery $delivery, Driver $driver): void
+    {
+        $current = $delivery->fresh() ?? $delivery;
+
+        if ($current->driver_id !== $driver->id || $current->getAttribute('stage') === DeliveryStage::Delivered) {
+            return;
+        }
+
+        if ($this->proofs->isRequired($current) && ! $this->proofs->hasPhoto($current)) {
+            throw DomainException::of(ErrorCode::ProofPhotoRequired, ['hint' => 'proof_photo_required']);
+        }
+    }
+
+    /**
+     * The cash a driver takes at the door for an order not paid online: its
+     * total and the tip chosen at checkout (tracker #54). Kept here, not
+     * asked of Ordering, because the handover is Fulfilment's.
+     */
+    public static function cashDue(Order $order): int
+    {
+        // Nothing for a prepaid order or one paid online (review F2).
+        $cash = $order->cashToCollect();
+        if ($cash === 0) {
+            return 0;
+        }
+
+        $tip = $order->getAttribute('tip_source') === 'checkout' ? (int) $order->getAttribute('tip_centimes') : 0;
+
+        return $cash + $tip;
     }
 
     /**

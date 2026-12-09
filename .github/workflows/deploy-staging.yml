@@ -1,0 +1,124 @@
+name: Deploy staging
+
+# main goes to the staging server by itself (audit G-62): the images for the
+# commit are published (images.yml), then the staging server is asked over
+# SSH to release that commit (deploy/ci-release.sh), which runs migrations,
+# replaces the services one at a time and rolls back on its own if the
+# release is unhealthy.
+#
+# Skipped cleanly - green, with a notice - until the staging secrets exist
+# (environment secrets of the staging environment, limited to main):
+#   STAGING_SSH_HOST         the server's address
+#   STAGING_SSH_KEY          private key; its public half is the
+#                            tastylife_ci_deploy_key in the Ansible inventory
+#   STAGING_SSH_KNOWN_HOSTS  the server's line from `ssh-keyscan <host>`
+# and optionally the variable STAGING_API_URL (https://api.staging.../api/v1)
+# for a check after the release. See docs/ops/staging.md.
+#
+# The repository variable STAGING_BUILDS_ON_SERVER=true skips publishing
+# images: the staging server builds the commit itself (its settings have no
+# IMAGE_PREFIX). That is how staging runs beside production on one machine.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/api/**'
+      - 'apps/admin/**'
+      - 'apps/owner/**'
+      - 'apps/push-notifications/**'
+      - 'packages/types/**'
+      - 'deploy/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/deploy-staging.yml'
+      - '.github/workflows/images.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  configured:
+    name: Staging configured?
+    runs-on: ubuntu-latest
+    # The SSH secrets live in the staging environment, which only main may
+    # use (Settings > Environments > staging > Deployment branches: main).
+    # Kept out of repository secrets, where any branch's workflow could read
+    # them (security review H1).
+    environment: staging
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - id: check
+        env:
+          HOST: ${{ secrets.STAGING_SSH_HOST }}
+          KEY: ${{ secrets.STAGING_SSH_KEY }}
+          KNOWN: ${{ secrets.STAGING_SSH_KNOWN_HOSTS }}
+        run: |
+          if [ -n "$HOST" ] && [ -n "$KEY" ] && [ -n "$KNOWN" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Staging is not set up (STAGING_SSH_HOST, STAGING_SSH_KEY, STAGING_SSH_KNOWN_HOSTS); nothing deployed. See docs/ops/staging.md."
+          fi
+
+  images:
+    needs: configured
+    if: needs.configured.outputs.ready == 'true' && vars.STAGING_BUILDS_ON_SERVER != 'true'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/images.yml
+
+  deploy:
+    name: Release on staging
+    needs: [configured, images]
+    # After the images, or without them when the server builds its own.
+    if: ${{ !cancelled() && needs.configured.outputs.ready == 'true' && (needs.images.result == 'success' || (needs.images.result == 'skipped' && vars.STAGING_BUILDS_ON_SERVER == 'true')) }}
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: ${{ vars.STAGING_URL }}
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Release this commit on the staging server
+        env:
+          HOST: ${{ secrets.STAGING_SSH_HOST }}
+          KEY: ${{ secrets.STAGING_SSH_KEY }}
+          KNOWN: ${{ secrets.STAGING_SSH_KNOWN_HOSTS }}
+          # Lets the server pull this run's images; it expires with the job.
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/staging
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+          # The key may only run deploy/ci-release.sh with this commit id.
+          printf '%s' "$REGISTRY_TOKEN" | ssh -i ~/.ssh/staging -o BatchMode=yes -o ServerAliveInterval=30 \
+            "deploy@$HOST" "$GITHUB_SHA"
+
+      - name: Staging answers
+        if: vars.STAGING_API_URL != ''
+        env:
+          URL: ${{ vars.STAGING_API_URL }}
+        run: |
+          for _ in $(seq 1 20); do
+            if curl -fsS "$URL/health" | tee /tmp/health.json | grep -q '"version":"sha-'"${GITHUB_SHA:0:12}"'"'; then
+              cat /tmp/health.json; exit 0
+            fi
+            sleep 6
+          done
+          echo "::error::Staging does not report release sha-${GITHUB_SHA:0:12}."
+          cat /tmp/health.json || true
+          exit 1
+
+      - name: Forget the key
+        if: always()
+        run: rm -f ~/.ssh/staging

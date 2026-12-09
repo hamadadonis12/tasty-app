@@ -71,6 +71,258 @@ const frenchStrings = <String, String>{
   'Check your connection and try again.':
       'Vérifiez votre connexion et réessayez.',
   'Try again': 'Réessayer',
+  'A gift from TastyLife': 'Un cadeau de TastyLife',
+  'A tip can be at most {amount} FC.': 'Un pourboire peut être au plus de {amount} FC.',
+  'Add tip': 'Ajouter le pourboire',
+  'All of it goes to your driver.': 'Tout revient à votre livreur.',
+  'Cancel this order': 'Annuler cette commande',
+  'Change': 'Modifier',
+  'Check your phone to approve the payment': 'Validez le paiement sur votre téléphone',
+  'Choose a time': 'Choisir une heure',
+  'Choose an amount.': 'Choisissez un montant.',
+  'For {time}': 'Pour {time}',
+  'It has not gone to the restaurant yet, so nothing is charged. A payment already made is refunded.': 'Elle n\'a pas encore été envoyée au restaurant : rien n\'est facturé. Un paiement déjà effectué est remboursé.',
+  'Keep it': 'La garder',
+  'Leave it at the door': 'La laisser devant la porte',
+  'Left at your door': 'Laissée devant votre porte',
+  'No tip': 'Pas de pourboire',
+  'Open the order again to see the photo.': 'Rouvrez la commande pour voir la photo.',
+  'Schedule for later': 'Programmer pour plus tard',
+  'Scheduled': 'Programmée',
+  'Thank you. All of your tip goes to your driver.': 'Merci. Tout votre pourboire revient à votre livreur.',
+  'That time is not available. Choose another time.': 'Cet horaire n\'est pas disponible. Choisissez une autre heure.',
+  'The payment did not go through. Try again.': 'Le paiement n\'a pas abouti. Réessayez.',
+  'Tip for your driver': 'Pourboire pour votre livreur',
+  'Tip your driver': 'Donner un pourboire au livreur',
+  'Tipping after delivery needs mobile money, which is not available right now.': 'Un pourboire après la livraison se paie par mobile money, qui n\'est pas disponible pour le moment.',
+  'Today': 'Aujourd\'hui',
+  'Tomorrow': 'Demain',
+  'Up to {amount}': 'Jusqu\'à {amount}',
+  'You can cancel at no cost until it goes to the restaurant.': 'Vous pouvez annuler sans frais jusqu\'à son envoi au restaurant.',
+  'Your driver takes a photo of it at your door, and you see the photo here.': 'Votre livreur la prend en photo devant votre porte, et vous voyez la photo ici.',
+  'Your order is booked. The restaurant gets it in time for the hour you chose.': 'Votre commande est programmée. Le restaurant la reçoit à temps pour l\'heure choisie.',
+  'Your order was cancelled.': 'Votre commande a été annulée.',
+  '{day} at {time}': '{day} à {time}',
+  'Busy-time delivery fee': 'Frais de livraison aux heures de pointe',
+  // Pickup, fees and tax, items taken off (audits G-115, G-131).
+  'Pick up': 'À emporter',
+  'You collect it at {restaurant}. No delivery fee.':
+      'Vous la retirez chez {restaurant}. Pas de frais de livraison.',
+  'the restaurant': 'le restaurant',
+  'Small order fee': 'Frais de petite commande',
+  '{label} included': '{label} incluse',
+  'Tax': 'Taxe',
+  'Taken off: {quantity}× {item}': 'Retiré : {quantity}× {item}',
+  'Taken off: {quantity}× {item} (refund due)':
+      'Retiré : {quantity}× {item} (remboursement dû)',
+  'Collected at the restaurant': 'Retirée au restaurant',
+  // Ratings, help, referrals, menu details (G-111, G-129, G-127, G-125).
+  'A problem with payment':
+      'Un problème de paiement',
+  'Add':
+      'Ajouter',
+  'Anything to add? (optional)':
+      'Autre chose à ajouter ? (facultatif)',
+  'Code added. Your friend is rewarded after your first delivered order.':
+      'Code ajouté. Votre ami sera récompensé après votre première commande livrée.',
+  'Code copied':
+      'Code copié',
+  'Contains':
+      'Contient',
+  'Mon':
+      'Lun',
+  'Tue':
+      'Mar',
+  'Wed':
+      'Mer',
+  'Thu':
+      'Jeu',
+  'Fri':
+      'Ven',
+  'Sat':
+      'Sam',
+  'Sun':
+      'Dim',
+  'How was your order?':
+      'Comment était votre commande ?',
+  'Invite a friend':
+      'Invitez un ami',
+  'Meal deals':
+      'Menus combinés',
+  'My order is late':
+      'Ma commande est en retard',
+  'Photo of {dish}':
+      'Photo de {dish}',
+  'Send rating':
+      'Envoyer la note',
+  'Sending…':
+      'Envoi…',
+  'Served {times}':
+      'Servi {times}',
+  'Something is wrong with my order':
+      'Il y a un problème avec ma commande',
+  'Support has your request ({reference}) and will contact you.':
+      'L\'assistance a reçu votre demande ({reference}) et vous contactera.',
+  'The driver (optional)':
+      'Le livreur (facultatif)',
+  'The restaurant':
+      'Le restaurant',
+  'Were you invited?':
+      'Avez-vous été invité ?',
+  'You get {points} points when a friend you invited receives their first order.':
+      'Vous recevez {points} points quand un ami que vous avez invité reçoit sa première commande.',
+  'You rated this order {score} out of 5. Thank you.':
+      'Vous avez noté cette commande {score} sur 5. Merci.',
+  'Your friend\'s code':
+      'Le code de votre ami',
+  '{count} out of 5':
+      '{count} sur 5',
+  '{invited} invited · {rewarded} rewarded':
+      '{invited} invités · {rewarded} récompensés',
+  '{points} more points to reach {tier}':
+      'Encore {points} points pour atteindre {tier}',
+  '{tier} member':
+      'Membre {tier}',
+  '1 item':
+      '1 article',
+  'Map showing {places}':
+      'Carte montrant : {places}',
+  'Last update unavailable · reconnecting':
+      'Dernière mise à jour indisponible · reconnexion',
+  'Last update {time} · reconnecting':
+      'Dernière mise à jour {time} · reconnexion',
+  'Updated just now':
+      'Mis à jour à l\'instant',
+  'Updated {time}':
+      'Mis à jour {time}',
+  'Home @address':
+      'Domicile',
+  'EARLIER':
+      'PLUS ANCIENNES',
+  'TODAY':
+      'AUJOURD\'HUI',
+  'ABOUT':
+      'À PROPOS',
+  'ACCOUNT':
+      'COMPTE',
+  'NOTIFICATIONS':
+      'NOTIFICATIONS',
+  'PREFERENCES':
+      'PRÉFÉRENCES',
+  'Cart, 1 item':
+      'Panier, 1 article',
+  'Cart, {count} items':
+      'Panier, {count} articles',
+  'Spicy':
+      'Épicé',
+  'Healthy':
+      'Sain',
+  'Comfort':
+      'Réconfortant',
+  'Cheap':
+      'Petit prix',
+  'Cheap eats':
+      'Petits prix',
+  'Date night':
+      'Soirée en amoureux',
+  'Café':
+      'Café',
+  'Cafés':
+      'Cafés',
+  'Italian':
+      'Italien',
+  'Local DRC':
+      'Cuisine congolaise',
+  'Asian':
+      'Asiatique',
+  'Late night':
+      'Tard le soir',
+  'Late Night':
+      'Tard le soir',
+  'Burgers':
+      'Burgers',
+  'Shawarma':
+      'Shawarma',
+  'Congolese':
+      'Congolais',
+  'Pizza':
+      'Pizza',
+  'Desserts':
+      'Desserts',
+  'Salads':
+      'Salades',
+  'Crêpes':
+      'Crêpes',
+  'Choose on the map':
+      'Choisir sur la carte',
+  'We are not in this area yet. Try another location, or check back soon.':
+      'Nous ne sommes pas encore dans ce quartier. Essayez un autre lieu ou revenez bientôt.',
+  'We need your location to show who delivers nearby. You can allow it, or choose on the map instead.':
+      'Nous avons besoin de votre position pour montrer qui livre près de chez vous. Autorisez-la, ou choisissez plutôt sur la carte.',
+  'Location is turned off for TastyLife. Turn it on in Settings, or choose on the map instead.':
+      'La localisation est désactivée pour TastyLife. Activez-la dans les Réglages, ou choisissez plutôt sur la carte.',
+  'Location services are switched off on this device. Turn them on, or choose on the map instead.':
+      'Les services de localisation sont désactivés sur cet appareil. Activez-les, ou choisissez plutôt sur la carte.',
+  'We could not get a fix. Try again, or choose on the map instead.':
+      'Nous n\'avons pas pu vous localiser. Réessayez, ou choisissez plutôt sur la carte.',
+  'We could not place you precisely enough to deliver to. Choose on the map instead.':
+      'Nous n\'avons pas pu vous situer assez précisément pour livrer. Choisissez plutôt sur la carte.',
+  'Use your location or one of your saved addresses instead.':
+      'Utilisez plutôt votre position ou une de vos adresses enregistrées.',
+  'Current location':
+      'Position actuelle',
+  'Using your phone’s location':
+      'Selon la position de votre téléphone',
+  'Test location (Gombe, Kinshasa)':
+      'Position de test (Gombe, Kinshasa)',
+  'Simulated for testing, not your phone’s location':
+      'Simulée pour les tests, pas la position de votre téléphone',
+  'Address deleted.':
+      'Adresse supprimée.',
+  'Address saved':
+      'Adresse enregistrée',
+  'Blue gate, ask for the concierge':
+      'Portail bleu, demandez le concierge',
+  'Default address':
+      'Adresse par défaut',
+  'Deliver here':
+      'Livrer ici',
+  'Delivery location':
+      'Lieu de livraison',
+  'Directions for the driver (optional)':
+      'Indications pour le livreur (facultatif)',
+  'Make default':
+      'Définir par défaut',
+  'Move the map to put the pin on your door, or use your location.':
+      'Déplacez la carte pour placer le repère sur votre porte, ou utilisez votre position.',
+  'Move the map to put the pin on your door.':
+      'Déplacez la carte pour placer le repère sur votre porte.',
+  'Pinned location':
+      'Lieu choisi sur la carte',
+  'Save to my addresses':
+      'Enregistrer dans mes adresses',
+  'Sign in at checkout to keep this address for next time.':
+      'Connectez-vous au paiement pour garder cette adresse la prochaine fois.',
+  'Street, building or landmark':
+      'Rue, immeuble ou point de repère',
+  'Street, building or landmark (optional)':
+      'Rue, immeuble ou point de repère (facultatif)',
+  'The pin marks where the driver will come. Move the map to adjust it.':
+      'Le repère indique où viendra le livreur. Déplacez la carte pour l\'ajuster.',
+  'We could not read your location. Move the map to put the pin on your door instead.':
+      'Nous n\'avons pas pu lire votre position. Déplacez plutôt la carte pour placer le repère sur votre porte.',
+  'default':
+      'par défaut',
+  'editing':
+      'en modification',
+  '{label} is now your default address.':
+      '{label} est maintenant votre adresse par défaut.',
+  '{label}, {line}, delivering here':
+      '{label}, {line}, livraison ici',
+  'Time shown at checkout':
+      'Délai indiqué au paiement',
+  'Your photo stays on this phone. It is not added to your account.':
+      'Votre photo reste sur ce téléphone. Elle n\'est pas ajoutée à votre compte.',
   'Enter the code we sent': 'Saisissez le code envoyé',
   'Code': 'Code',
   'Show everyone on the map': 'Montrer tout le monde sur la carte',
@@ -565,8 +817,6 @@ const frenchStrings = <String, String>{
       'Ouvrez Commandes et touchez la commande en cours. Son statut se met à jour en direct, au fil des étapes du restaurant et du livreur.',
   'Once a driver has collected your order, tracking shows "Show my code". Read the code out to the driver at your door. Asking for a new one stops the old one working.':
       'Quand un livreur a récupéré votre commande, le suivi affiche « Afficher mon code ». Lisez ce code au livreur à votre porte. En demander un nouveau désactive l\'ancien.',
-  'M-Pesa, Orange Money and Airtel Money are offered at checkout. Payment is in demo mode for now: nothing is charged.':
-      'M-Pesa, Orange Money et Airtel Money sont proposés au paiement. Le paiement est en mode démo pour l\'instant : rien n\'est débité.',
   '{count} places': '{count} adresses',
   '{greeting}, {name}': '{greeting}, {name}',
   'Choose delivery location': 'Choisir le lieu de livraison',
@@ -577,6 +827,35 @@ const frenchStrings = <String, String>{
       'Aucun fournisseur SMS n\'est configuré : aucun SMS n\'est envoyé. Le code est réel et vérifié par le serveur ; il ne s\'affiche à l\'écran que dans les versions locales.',
   'Demo payment — nothing is charged.':
       'Paiement de démonstration — rien n\'est débité.',
+  // Paying at checkout: the ways to pay, points and a discount code
+  // (tracker CA-14, RM-21, audit G-127).
+  'Cash': 'Espèces',
+  'Pay in cash when you get your order': 'Payez en espèces à la réception de votre commande',
+  'Pay now from your phone': 'Payez maintenant depuis votre téléphone',
+  'Use my points': 'Utiliser mes points',
+  '{points} points available, worth {amount}': '{points} points disponibles, soit {amount}',
+  '{points} points take {amount} off': '{points} points déduisent {amount}',
+  'Discount code': 'Code de réduction',
+  '{code} applied: {amount} off': '{code} appliqué : {amount} de réduction',
+  'This discount code cannot be used.': 'Ce code de réduction ne peut pas être utilisé.',
+  'Remove': 'Retirer',
+  'Discount ({code})': 'Réduction ({code})',
+  'Points ({points})': 'Points ({points})',
+  'Pay {amount} with {method} to send your order to the restaurant.':
+      'Payez {amount} avec {method} pour envoyer votre commande au restaurant.',
+  'Your order is kept for {minutes} minutes while you pay.':
+      'Votre commande est gardée {minutes} minutes le temps de payer.',
+  'Mobile-money number': 'Numéro mobile money',
+  'Enter the mobile-money number to pay from.': 'Saisissez le numéro mobile money qui paie.',
+  'Approve the payment on your phone.': 'Validez le paiement sur votre téléphone.',
+  'Pay {amount}': 'Payer {amount}',
+  'The payment did not go through. Try again, or cancel the order.':
+      'Le paiement n\'a pas abouti. Réessayez ou annulez la commande.',
+  'No answer about the payment yet. Check your phone, then try again.':
+      'Pas encore de réponse pour le paiement. Vérifiez votre téléphone, puis réessayez.',
+  'Your order was cancelled. Nothing was charged.': 'Votre commande a été annulée. Rien n\'a été débité.',
+  'You can always pay the driver in cash. M-Pesa, Orange Money and Airtel Money are offered at checkout when they are available; a mobile-money order goes to the restaurant once it is paid.':
+      'Vous pouvez toujours payer le livreur en espèces. M-Pesa, Orange Money et Airtel Money sont proposés au paiement quand ils sont disponibles ; une commande payée par mobile money part au restaurant une fois payée.',
   'Payment selection is a demo control. No money changes hands, and no card or mobile-money account is stored.':
       'Le choix du paiement est une commande de démonstration. Aucun argent ne circule, et aucune carte ni compte mobile money n\'est enregistré.',
   'Your code comes from the server and changes each time you ask for a new one. Read it to your driver — their app never receives it.':
@@ -672,10 +951,72 @@ const frenchStrings = <String, String>{
       'En vigueur le 2 décembre 2026 · Version 2026-12',
   'By using TastyLife you agree to order food through our marketplace for personal use. Orders are prepared by independent restaurants and delivered by TastyLife drivers. The price, the delivery fee and the total are shown before you confirm.':
       'En utilisant TastyLife, vous acceptez de commander des repas via notre plateforme pour un usage personnel. Les commandes sont préparées par des restaurants indépendants et livrées par des livreurs TastyLife. Le prix, les frais de livraison et le total sont affichés avant votre confirmation.',
-  'We keep your name, phone number, email, saved addresses, orders and points to run the service. Your location is read when you ask the app to find you, to show the restaurants that can deliver to you and to save an address. The microphone is used only for voice search when you tap it, and the camera or photos only when you choose a profile picture; the picture stays on your phone. We do not sell your personal data. In Account you can download everything we hold about you or delete your account at any time.':
-      'Nous conservons votre nom, numéro de téléphone, email, adresses enregistrées, commandes et points pour faire fonctionner le service. Votre position est lue quand vous demandez à l’application de vous localiser, pour afficher les restaurants qui livrent chez vous et enregistrer une adresse. Le micro sert uniquement à la recherche vocale quand vous l’activez, et l’appareil photo ou les photos uniquement quand vous choisissez une photo de profil ; la photo reste sur votre téléphone. Nous ne vendons pas vos données. Dans Compte, vous pouvez télécharger toutes vos données ou supprimer votre compte à tout moment.',
   'Today you pay the driver in cash when your order arrives; the driver is shown the amount to collect. Mobile money (M-Pesa, Orange Money, Airtel Money) will be offered in the app when it is available. If an order is cancelled before it reaches you, you do not pay for it. Problems with an order are reviewed by our support team.':
       'Aujourd’hui, vous payez le livreur en espèces à la livraison ; le montant à encaisser lui est indiqué. Le mobile money (M-Pesa, Orange Money, Airtel Money) sera proposé dans l’application dès qu’il sera disponible. Une commande annulée avant de vous parvenir n’est pas payée. Les problèmes de commande sont examinés par notre équipe support.',
   'Drivers and restaurants follow our standards for hygiene, safety and respectful conduct. Report any concern by phone or email from Help & Support and our Kinshasa operations team will follow up.':
       'Les livreurs et les restaurants respectent nos règles d’hygiène, de sécurité et de respect. Signalez tout problème par téléphone ou email depuis Aide et support et notre équipe à Kinshasa assurera le suivi.',
+  'Not available to order':
+      'Indisponible à la commande',
+  '{item} added to your basket':
+      '{item} ajouté à votre panier',
+  'You can try again in {seconds} s.':
+      'Vous pourrez réessayer dans {seconds} s.',
+  'You can try again in {minutes} min.':
+      'Vous pourrez réessayer dans {minutes} min.',
+  'Privacy policy':
+      'Politique de confidentialité',
+  'Last updated 5 December 2026':
+      'Dernière mise à jour : 5 décembre 2026',
+  'Who we are':
+      'Qui nous sommes',
+  'TastyLife is run by {controller}, {address}. This policy explains what the TastyLife app and service keep about you, why, who sees it and what you can do about it. For any question about your data, write to {email} or use Help & Support in the app.':
+      'TastyLife est exploité par {controller}, {address}. Cette politique explique ce que l’application et le service TastyLife conservent sur vous, pourquoi, qui y a accès et ce que vous pouvez faire. Pour toute question sur vos données, écrivez à {email} ou passez par Aide et support dans l’application.',
+  'What we collect':
+      'Ce que nous collectons',
+  'Your account: your first and last name, mobile number and email address. Your saved addresses: the street or landmark, commune, building, floor, delivery instructions and the point on the map. Your orders: what you ordered and from which restaurant, where it was delivered, the amounts, how you paid and, for mobile money, the last four digits of the number that paid; also your loyalty points, favourite restaurants, the ratings you give and the help requests you send. Your phone: a random identifier for this installation of the app, the phone model, its system and app versions, and the notification token that Firebase or Huawei gives the app.':
+      'Votre compte : vos prénom et nom, votre numéro de mobile et votre adresse email. Vos adresses enregistrées : la rue ou le point de repère, la commune, l’immeuble, l’étage, les instructions de livraison et le point sur la carte. Vos commandes : ce que vous avez commandé et dans quel restaurant, où la commande a été livrée, les montants, le moyen de paiement et, pour le mobile money, les quatre derniers chiffres du numéro qui a payé ; ainsi que vos points de fidélité, vos restaurants favoris, les notes que vous donnez et les demandes d’aide que vous envoyez. Votre téléphone : un identifiant aléatoire pour cette installation de l’application, le modèle du téléphone, les versions du système et de l’application, et le jeton de notification que Firebase ou Huawei attribue à l’application.',
+  'Your location':
+      'Votre position',
+  'The app reads your phone\'s location only while you use it, when you ask it to find you or when you place a pin on the map. It is used to show the restaurants that can deliver to you and to set your delivery address. While you browse, the point is sent rounded to about 100 metres; the exact point is sent only with an address you save or an order you place. The app does not follow your location in the background, and you can always type an address instead.':
+      'L’application lit la position de votre téléphone uniquement pendant que vous l’utilisez, quand vous lui demandez de vous localiser ou quand vous placez un repère sur la carte. Elle sert à afficher les restaurants qui peuvent vous livrer et à définir votre adresse de livraison. Pendant que vous parcourez les restaurants, le point est envoyé arrondi à environ 100 mètres ; le point exact n’est envoyé qu’avec une adresse que vous enregistrez ou une commande que vous passez. L’application ne suit pas votre position en arrière-plan, et vous pouvez toujours saisir une adresse à la place.',
+  'Other permissions':
+      'Autres autorisations',
+  'Notifications: to tell you about your order, and about offers only if you turn them on in Settings. Microphone: only for voice search, when you tap the microphone; your phone\'s own speech recognition, which may be provided by Apple or Google, turns it into text. Camera and photos: only when you choose a profile picture, which stays on your phone. The language you choose is sent with each request so that we answer in it; it is not stored with your account.':
+      'Notifications : pour vous informer de votre commande, et des offres uniquement si vous les activez dans Paramètres. Micro : uniquement pour la recherche vocale, quand vous touchez le micro ; la reconnaissance vocale de votre téléphone, qui peut être fournie par Apple ou Google, la transforme en texte. Appareil photo et photos : uniquement quand vous choisissez une photo de profil, qui reste sur votre téléphone. La langue que vous choisissez est envoyée avec chaque requête pour que nous vous répondions dans cette langue ; elle n’est pas enregistrée avec votre compte.',
+  'Why we use it':
+      'Pourquoi nous les utilisons',
+  'To create your account and sign you in with a code sent by SMS; to show what can be delivered where you are; to pass your order to the restaurant and the driver; to tell you how your order is going; to give you your points and receipts; to answer your help requests; and to keep the service safe and working, which includes finding and fixing crashes.':
+      'Pour créer votre compte et vous connecter avec un code envoyé par SMS ; pour afficher ce qui peut être livré là où vous êtes ; pour transmettre votre commande au restaurant et au livreur ; pour vous informer de l’avancement de votre commande ; pour vous attribuer vos points et vos reçus ; pour répondre à vos demandes d’aide ; et pour assurer la sécurité et le bon fonctionnement du service, ce qui comprend la détection et la correction des plantages.',
+  'Who sees it':
+      'Qui y a accès',
+  'The restaurant you order from sees your name and your order. The driver who carries it sees your name, the delivery address and instructions, the point on the map and a masked phone number, only until the order is delivered. TastyLife staff see your data only when their work needs it, for example to answer a help request. We do not sell your personal data and we do not use it for advertising.':
+      'Le restaurant auprès duquel vous commandez voit votre nom et votre commande. Le livreur qui l’apporte voit votre nom, l’adresse et les instructions de livraison, le point sur la carte et un numéro de téléphone masqué, uniquement jusqu’à la livraison. L’équipe TastyLife n’accède à vos données que lorsque son travail l’exige, par exemple pour répondre à une demande d’aide. Nous ne vendons pas vos données personnelles et ne les utilisons pas pour de la publicité.',
+  'Services that work for us':
+      'Les services qui travaillent pour nous',
+  'Our servers and backups; an SMS provider that delivers sign-in codes; Google Firebase Cloud Messaging or Huawei Push Kit, which deliver notifications; Google Maps, which draws the maps; the mobile money operator you choose (M-Pesa, Orange Money or Airtel Money) when you pay that way; and crash reporting (Sentry and Firebase Crashlytics), which receives the error, the app version, the phone model and system and a random installation identifier, never your name, number, addresses or orders.':
+      'Nos serveurs et nos sauvegardes ; un fournisseur SMS qui envoie les codes de connexion ; Google Firebase Cloud Messaging ou Huawei Push Kit, qui envoient les notifications ; Google Maps, qui affiche les cartes ; l’opérateur de mobile money que vous choisissez (M-Pesa, Orange Money ou Airtel Money) quand vous payez ainsi ; et le signalement des plantages (Sentry et Firebase Crashlytics), qui reçoit l’erreur, la version de l’application, le modèle et le système du téléphone et un identifiant d’installation aléatoire, jamais votre nom, votre numéro, vos adresses ni vos commandes.',
+  'How long we keep it':
+      'Combien de temps nous les conservons',
+  'Your account, addresses and favourites: until you delete your account. Sign-in codes: one day. A sign-up you did not finish: two days. Your phone\'s notification token: until you sign out or delete your account. Orders: kept for the restaurants\' and drivers\' accounts and for tax; when you delete your account they stay without your name, number, email or address, only the area of town. The IP address recorded with sign-ins and account changes: 90 days. Server logs: about 30 days. Encrypted backups: up to 35 days.':
+      'Votre compte, vos adresses et vos favoris : jusqu’à la suppression de votre compte. Les codes de connexion : un jour. Une inscription non terminée : deux jours. Le jeton de notification de votre téléphone : jusqu’à votre déconnexion ou la suppression de votre compte. Les commandes : conservées pour la comptabilité des restaurants et des livreurs et pour les impôts ; quand vous supprimez votre compte, elles sont gardées sans votre nom, numéro, email ni adresse, seulement le quartier. L’adresse IP enregistrée lors des connexions et des modifications du compte : 90 jours. Les journaux des serveurs : environ 30 jours. Les sauvegardes chiffrées : jusqu’à 35 jours.',
+  'Your choices and rights':
+      'Vos choix et vos droits',
+  'In Account you can see and correct your details, download everything we hold about you, and delete your account. Deleting is confirmed with a code sent to your phone, cannot be undone, and is refused only while an order is on its way. You can turn notifications off in Settings or in your phone\'s settings, and refuse location. For anything else, or to complain, write to {email}. You may also contact the data protection authority where you live.':
+      'Dans Compte, vous pouvez consulter et corriger vos informations, télécharger toutes les données que nous détenons sur vous et supprimer votre compte. La suppression est confirmée par un code envoyé sur votre téléphone, est définitive, et n’est refusée que pendant qu’une commande est en cours de livraison. Vous pouvez désactiver les notifications dans Paramètres ou dans les réglages de votre téléphone, et refuser la localisation. Pour toute autre demande, ou pour une réclamation, écrivez à {email}. Vous pouvez aussi contacter l’autorité de protection des données de votre pays.',
+  'Security':
+      'Sécurité',
+  'Your sign-in is kept in your phone\'s secure storage and works only on that phone; it ends by itself if the app is not used for 30 days. Everything the app sends travels over HTTPS. Backups are encrypted before they leave our server.':
+      'Votre connexion est conservée dans le stockage sécurisé de votre téléphone et ne fonctionne que sur ce téléphone ; elle prend fin d’elle-même si l’application n’est pas utilisée pendant 30 jours. Tout ce que l’application envoie passe par HTTPS. Les sauvegardes sont chiffrées avant de quitter notre serveur.',
+  'Changes':
+      'Modifications',
+  'When this policy changes, the new version is shown in the app with a new date at the top.':
+      'Quand cette politique change, la nouvelle version est affichée dans l’application avec une nouvelle date en haut.',
+  'Read the privacy policy':
+      'Lire la politique de confidentialité',
+  'A new version of TastyLife is available.':
+      'Une nouvelle version de TastyLife est disponible.',
+  'Later':
+      'Plus tard',
+  'Update':
+      'Mettre à jour',
 };

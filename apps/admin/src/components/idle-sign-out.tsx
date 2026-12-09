@@ -22,7 +22,11 @@ export function IdleSignOut() {
     const reset = () => {
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
-        router.push("/signout?reason=expired");
+        // A POST from this page: a GET to /signout ends a session only
+        // with the server's proof (security review L3).
+        void fetch("/signout?reason=expired", { method: "POST", credentials: "same-origin" })
+          .catch(() => undefined)
+          .finally(() => router.push("/login?session=expired"));
       }, IDLE_MINUTES * 60_000);
     };
 

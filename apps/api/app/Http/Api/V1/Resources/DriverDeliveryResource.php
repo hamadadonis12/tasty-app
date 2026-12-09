@@ -4,10 +4,16 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Resources;
 
+use App\Application\Deliveries\DeliveryProofs;
+use App\Application\Handover\HandoverService;
+use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Providers\PhoneMasker;
 use App\Models\Delivery;
+use App\Models\DeliveryEvent;
+use App\Models\DeliveryFailure;
 use App\Models\Order;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
 /**
  * The delivery as its assigned driver sees it.
@@ -37,7 +43,13 @@ final class DriverDeliveryResource
             'primary_action' => $stage->primaryAction(),
             'next_stage' => $stage->allowedNext()[0]->value ?? null,
 
+            // The failed-delivery report (audit G-131): open once the food is
+            // collected; "customer not reachable" only from this time on.
+            'failure' => self::failureWindow($delivery),
+
             'payout_centimes' => $delivery->payout_centimes,
+            // What the payout is in: the order's currency (audit NF-050).
+            'payout_currency' => (string) ($delivery->getAttribute('payout_currency') ?? 'CDF'),
             'pickup_eta_at' => $delivery->pickup_eta_at?->toIso8601String(),
             'dropoff_eta_at' => $delivery->dropoff_eta_at?->toIso8601String(),
 
@@ -83,11 +95,19 @@ final class DriverDeliveryResource
                 /*
                  * What to collect at the door (audit G-109). Zero when the
                  * customer already paid by mobile money; the driver used to
-                 * be told nothing either way.
+                 * be told nothing either way. From the way to pay and a
+                 * payment that succeeded, never a pending one (review F2).
                  */
-                'cash_to_collect_centimes' => self::placedOrder($order)->paymentState() === 'cash_on_delivery'
-                    ? (int) $order->getAttribute('total_centimes')
-                    : 0,
+                // Cash orders only, never one paid online (review F2), with
+                // the checkout tip on top (tracker #54).
+                'cash_to_collect_centimes' => HandoverService::cashDue(self::placedOrder($order)),
+                /*
+                 * The customer's tip, all of it the driver's (tracker #54).
+                 * Shown once the driver has the job, never on an offer, so
+                 * a tip cannot decide which orders get carried. Part of the
+                 * cash above when it is collected at the door.
+                 */
+                'tip_centimes' => (int) ($order->getAttribute('tip_centimes') ?? 0),
                 'currency' => $order->getAttribute('currency') ?? 'CDF',
                 'items' => $order->items->map(fn ($item): array => [
                     'name' => $item->name,
@@ -103,6 +123,23 @@ final class DriverDeliveryResource
                 'attempts_remaining' => $delivery->handoverCode?->attemptsRemaining()
                     ?? (int) config('handover.max_attempts'),
                 'locked' => (bool) $delivery->handoverCode?->isLocked(),
+            ],
+
+            /*
+             * Proof of delivery (feature #41): whether a photo is needed
+             * before the code, whether one was taken, and whether the
+             * customer asked for the order to be left at the door - which
+             * the driver may then do with a photo instead of the code, when
+             * there is nothing left to collect.
+             */
+            'proof' => [
+                'photo_required' => app(DeliveryProofs::class)->isRequired($delivery),
+                'photo_taken' => $delivery->getAttribute('proof_photo_path') !== null,
+                'taken_at' => $delivery->getAttribute('proof_photo_taken_at')?->toIso8601String(),
+                'leave_at_door' => (bool) $order->getAttribute('leave_at_door'),
+                'can_leave_at_door' => (bool) $order->getAttribute('leave_at_door')
+                    && ! self::placedOrder($order)->isAwaitingPayment()
+                    && (self::placedOrder($order)->paymentState() !== 'cash_on_delivery' || HandoverService::cashDue(self::placedOrder($order)) === 0),
             ],
         ];
     }
@@ -131,6 +168,29 @@ final class DriverDeliveryResource
         return $masker->isConfigured()
             ? ['available' => true, 'method' => $masker->name()]
             : ['available' => false, 'reason' => 'masking_not_configured'];
+    }
+
+    /**
+     * @return array{can_report: bool, unreachable_after: ?string, reasons: array<int, string>}
+     */
+    private static function failureWindow(Delivery $delivery): array
+    {
+        $stage = $delivery->getAttribute('stage');
+        $canReport = (bool) ($stage instanceof DeliveryStage
+            && in_array($stage->value, ['pickedUp', 'toCustomer', 'arrived', 'handover'], true));
+        $arrivedAt = $canReport
+            ? DeliveryEvent::query()->where('delivery_id', $delivery->id)->where('to_stage', 'arrived')->max('occurred_at')
+            : null;
+
+        return [
+            'can_report' => $canReport,
+            'unreachable_after' => $arrivedAt === null
+                ? null
+                : Carbon::parse($arrivedAt)
+                    ->addMinutes((int) config('orders.failed_delivery_wait_minutes', 10))
+                    ->toIso8601String(),
+            'reasons' => DeliveryFailure::REASONS,
+        ];
     }
 
     private static function placedOrder(Model $order): Order

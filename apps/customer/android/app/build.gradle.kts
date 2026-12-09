@@ -34,6 +34,8 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // Required by flutter_local_notifications (the lock-screen order card).
+        isCoreLibraryDesugaringEnabled = true
     }
 
     kotlinOptions {
@@ -60,7 +62,8 @@ android {
      * Without that file a release build falls back to the debug key so
      * `flutter run --release` still works on a laptop, and says so.
      */
-    val keyProperties = java.util.Properties()
+    // `java` inside android {} is the Java extension, not the package.
+    val keyProperties = Properties()
     val keyFile = rootProject.file("key.properties")
     if (keyFile.exists()) {
         keyFile.inputStream().use { keyProperties.load(it) }
@@ -91,4 +94,30 @@ android {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // Huawei Push Kit, for Huawei phones without Google services
+    // (HuaweiPush.kt). Firebase comes in through the Flutter plugin.
+    implementation("com.huawei.hms:push:6.12.0.300")
+    implementation("androidx.core:core-ktx:1.13.1")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+}
+
+// A release build without the upload key stops instead of quietly signing
+// with the debug key, whose private half is public: anyone could then ship
+// an "update" to phones that installed it (security review L2). Building one
+// on purpose, for a local test only: flutter build apk --release
+// -PallowDebugSigning (Gradle property). Debug builds are unaffected.
+val releaseKeyMissing = !rootProject.file("key.properties").exists()
+val debugSigningAllowed = project.hasProperty("allowDebugSigning")
+tasks.configureEach {
+    if ((name == "packageRelease" || name == "signReleaseBundle") && releaseKeyMissing && !debugSigningAllowed) {
+        doFirst {
+            throw GradleException(
+                "android/key.properties is missing: a release build would be signed with the public debug key. " +
+                    "Add the upload key (docs/ops/mobile-release.md) or pass -PallowDebugSigning for a local test build.",
+            )
+        }
+    }
 }

@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'checkout_models.dart';
+
 /// One line the app wants priced or ordered.
 ///
 /// Carries identifiers and quantities only. Nothing about money travels in
@@ -12,15 +14,36 @@ class CartLineRequest {
     required this.quantity,
     this.modifierIds = const [],
     this.notes,
-  });
+  }) : comboId = null;
 
+  /// A meal deal, charged at its bundle price (audit G-125).
+  ///
+  /// Sent as `combo_id` with no `item_id` and no options: the server's
+  /// ComboPricer looks up the dishes in it and checks each one is available.
+  const CartLineRequest.combo({
+    required String this.comboId,
+    required this.quantity,
+    this.notes,
+  })  : itemId = '',
+        modifierIds = const [];
+
+  /// The dish ordered. Empty for a combo line.
   final String itemId;
+
+  /// The combo ordered, or null for a dish.
+  final String? comboId;
+
   final int quantity;
   final List<String> modifierIds;
   final String? notes;
 
+  bool get isCombo => comboId != null;
+
+  /// What this line orders, telling a dish from a combo with the same id.
+  String get identity => isCombo ? 'combo:$comboId' : itemId;
+
   Map<String, dynamic> toJson() => {
-        'item_id': itemId,
+        if (isCombo) 'combo_id': comboId else 'item_id': itemId,
         'quantity': quantity,
         if (modifierIds.isNotEmpty) 'modifier_ids': modifierIds,
         if (notes != null && notes!.trim().isNotEmpty) 'notes': notes!.trim(),
@@ -83,10 +106,55 @@ class CartValidation {
     required this.changes,
     required this.orderable,
     required this.deliveryFeeBasis,
+    this.smallOrderFeeCentimes = 0,
+    this.busyFeeCentimes = 0,
+    this.taxCentimes = 0,
+    this.taxLabel,
+    this.taxInclusive = false,
+    this.quoteId,
+    this.quoteExpiresAt,
+    this.fulfilment = 'delivery',
+    this.discount,
+    this.loyalty,
+    this.payableTotalCentimes,
+    this.tipCentimes = 0,
+    this.tips,
+    this.schedule,
   });
 
   factory CartValidation.fromJson(Map<String, dynamic> json) {
+    final tax = json['tax'] is Map ? (json['tax'] as Map).cast<String, dynamic>() : const <String, dynamic>{};
+    final quote = json['quote'] is Map ? (json['quote'] as Map).cast<String, dynamic>() : const <String, dynamic>{};
+
     return CartValidation(
+      // A discount code and points, as the API priced them (tracker CA-14,
+      // audit G-127), and what is left to pay after them.
+      discount: json['discount'] is Map
+          ? DiscountPreview.fromJson((json['discount'] as Map).cast<String, dynamic>())
+          : null,
+      loyalty: json['loyalty'] is Map
+          ? LoyaltyPreview.fromJson((json['loyalty'] as Map).cast<String, dynamic>())
+          : null,
+      payableTotalCentimes: json['payable_total_centimes'] as int?,
+      // The driver's tip, in the amount to pay, and the choices offered
+      // (tracker #54).
+      tipCentimes: json['tip_centimes'] as int? ?? 0,
+      tips: json['tips'] is Map ? TipOptions.fromJson((json['tips'] as Map).cast<String, dynamic>()) : null,
+      // Whether the time chosen for later can still be booked (G-124).
+      schedule: json['schedule'] is Map
+          ? ScheduleCheck.fromJson((json['schedule'] as Map).cast<String, dynamic>())
+          : null,
+      // Fees and tax from the rules administrators set (audit G-115).
+      smallOrderFeeCentimes: json['small_order_fee_centimes'] as int? ?? 0,
+      // The busy-time delivery fee (tracker G-124); 0 outside busy times.
+      busyFeeCentimes: json['busy_fee_centimes'] as int? ?? 0,
+      taxCentimes: tax['tax_centimes'] as int? ?? 0,
+      taxLabel: tax['label'] as String?,
+      taxInclusive: tax['inclusive'] as bool? ?? false,
+      // The price, held for a few minutes under this id (audit G-119).
+      quoteId: quote['id'] as String?,
+      quoteExpiresAt: DateTime.tryParse(quote['expires_at'] as String? ?? ''),
+      fulfilment: json['fulfilment'] as String? ?? 'delivery',
       branchId: json['branch_id'] as String? ?? '',
       lines: ((json['lines'] as List?) ?? const [])
           .whereType<Map>()
@@ -112,6 +180,60 @@ class CartValidation {
   final String deliveryFeeBasis;
   final List<CartChange> changes;
   final bool orderable;
+
+  /// A fee for a small order, when the zone's rule sets one.
+  final int smallOrderFeeCentimes;
+
+  /// Extra on the delivery fee at busy times (tracker G-124). Already in
+  /// [totalCentimes]; shown as its own line so the customer sees it.
+  final int busyFeeCentimes;
+
+  /// VAT: added to the total, or already in the prices when [taxInclusive].
+  final int taxCentimes;
+  final String? taxLabel;
+  final bool taxInclusive;
+
+  /// The locked price: placing the order with this id before
+  /// [quoteExpiresAt] charges exactly these amounts.
+  final String? quoteId;
+  final DateTime? quoteExpiresAt;
+
+  /// 'delivery', or 'pickup' when the customer collects it (audit G-131).
+  final String fulfilment;
+
+  /// The discount code sent with this cart, accepted or with the reason it
+  /// was not. Null when no code was sent.
+  final DiscountPreview? discount;
+
+  /// The customer's points and what the chosen ones take off. Null for a
+  /// guest who asked for none.
+  final LoyaltyPreview? loyalty;
+
+  /// What the customer pays after a valid code and points, and with the
+  /// tip. Sent back when the order is placed; the server refuses any other
+  /// amount.
+  final int? payableTotalCentimes;
+
+  /// The tip for the driver included in [payableTotalCentimes] (#54).
+  final int tipCentimes;
+
+  /// What a tip may be for this cart; null from an API without tips.
+  final TipOptions? tips;
+
+  /// The answer about the time chosen for later, or null for "now".
+  final ScheduleCheck? schedule;
+
+  /// The amount to pay: [payableTotalCentimes], or the total from an API
+  /// that does not send it.
+  int get payableCentimes => payableTotalCentimes ?? totalCentimes;
+
+  /// The part of the total a valid code takes off.
+  int get codeDiscountCentimes => discount?.valid == true ? discount!.amountCentimes : 0;
+
+  /// The part of the total the points take off.
+  int get pointsDiscountCentimes => loyalty?.valid == true ? loyalty!.discountCentimes : 0;
+
+  bool get isPickup => fulfilment == 'pickup';
 
   /// True when the fee came from the H3 ring placeholder rather than a real
   /// routing provider, so the UI can say so instead of implying a fare.
@@ -189,10 +311,52 @@ class CustomerOrder {
     this.totals,
     this.address,
     this.cancellationReason,
+    this.fulfilment = 'delivery',
+    this.adjustments = const [],
+    this.deliveryFailureMessage,
+    this.scheduledFor,
+    this.isScheduled = false,
+    this.canCancel,
+    this.tipCentimes = 0,
+    this.amountDueCentimes,
+    this.tipCanAddUntil,
+    this.tipOptions,
+    this.leaveAtDoor = false,
+    this.proofPhotoUrl,
+    this.leftAtDoor = false,
   });
 
   factory CustomerOrder.fromJson(Map<String, dynamic> json) {
+    final failure = json['delivery_failure'] is Map
+        ? (json['delivery_failure'] as Map).cast<String, dynamic>()
+        : null;
+    final tip = json['tip'] is Map ? (json['tip'] as Map).cast<String, dynamic>() : null;
+    final proof = json['proof_of_delivery'] is Map
+        ? (json['proof_of_delivery'] as Map).cast<String, dynamic>()
+        : null;
+
     return CustomerOrder(
+      // Ordered for later (G-124).
+      scheduledFor: _parseDate(json['scheduled_for']),
+      isScheduled: json['is_scheduled'] as bool? ?? json['status'] == 'scheduled',
+      canCancel: json['can_cancel'] as bool?,
+      // The driver's tip and what is paid in all (tracker #54).
+      tipCentimes: json['tip_centimes'] as int? ?? 0,
+      amountDueCentimes: json['amount_due_centimes'] as int?,
+      tipCanAddUntil: _parseDate(tip?['can_add_until']),
+      tipOptions: tip?['options'] is Map
+          ? TipOptions.fromJson((tip!['options'] as Map).cast<String, dynamic>())
+          : null,
+      // Left at the door, with the driver's photo (feature #41).
+      leaveAtDoor: json['leave_at_door'] as bool? ?? false,
+      proofPhotoUrl: proof?['photo_url'] as String?,
+      leftAtDoor: proof?['left_at_door'] as bool? ?? false,
+      fulfilment: json['fulfilment'] as String? ?? 'delivery',
+      adjustments: ((json['adjustments'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => OrderAdjustment.fromJson(e.cast<String, dynamic>()))
+          .toList(growable: false),
+      deliveryFailureMessage: failure?['message'] as String?,
       id: json['id'] as String? ?? '',
       reference: json['reference'] as String? ?? '',
       status: json['status'] as String? ?? '',
@@ -238,7 +402,87 @@ class CustomerOrder {
   final OrderTotals? totals;
   final List<OrderLine> items;
 
+  /// 'delivery', or 'pickup' when the customer collects it (audit G-131).
+  final String fulfilment;
+
+  /// Items the restaurant took off after the order was placed (audit G-131).
+  final List<OrderAdjustment> adjustments;
+
+  /// Why the driver could not hand it over, in the reader's language, while
+  /// that is being dealt with (audit G-131).
+  final String? deliveryFailureMessage;
+
+  /// The time chosen for an order for later (G-124), or null for "now".
+  final DateTime? scheduledFor;
+
+  /// Ordered for later and not yet sent to the restaurant.
+  final bool isScheduled;
+
+  /// The API's word on whether the customer may still cancel; null from an
+  /// API that does not say.
+  final bool? canCancel;
+
+  /// The driver's tip (#54): not part of [totalCentimes].
+  final int tipCentimes;
+
+  /// What the customer pays in all: the total and a tip chosen at checkout.
+  final int? amountDueCentimes;
+
+  /// Until when a tip may still be added after delivery; null when it may not.
+  final DateTime? tipCanAddUntil;
+
+  /// What a tip may be for this order.
+  final TipOptions? tipOptions;
+
+  /// Asked at checkout to be left at the door (#41).
+  final bool leaveAtDoor;
+
+  /// The driver's photo of the order at the door: a private link that works
+  /// for a few minutes. Only for an order left at the door.
+  final String? proofPhotoUrl;
+
+  /// The driver left the order at the door.
+  final bool leftAtDoor;
+
+  bool get isPickup => fulfilment == 'pickup';
+
   String? get addressLine => address?['address'] as String?;
+
+  /// What is paid for the order: [amountDueCentimes], or the total from an
+  /// API that does not send it.
+  int get amountDue => amountDueCentimes ?? totalCentimes;
+
+  /// Whether the customer can tip the driver now, after delivery.
+  bool canTipAt(DateTime now) =>
+      tipCentimes == 0 &&
+      tipCanAddUntil != null &&
+      now.isBefore(tipCanAddUntil!) &&
+      (tipOptions?.offered ?? false);
+}
+
+/// Something taken off an order after it was placed (audit G-131).
+@immutable
+class OrderAdjustment {
+  const OrderAdjustment({
+    required this.item,
+    required this.quantity,
+    required this.amountCentimes,
+    this.refundDue = false,
+  });
+
+  factory OrderAdjustment.fromJson(Map<String, dynamic> json) => OrderAdjustment(
+        item: json['item'] as String? ?? '',
+        quantity: json['quantity'] as int? ?? 0,
+        amountCentimes: json['amount_centimes'] as int? ?? 0,
+        refundDue: json['refund_status'] == 'due',
+      );
+
+  final String item;
+  final int quantity;
+  final int amountCentimes;
+
+  /// Paid online: this is owed back. Otherwise the customer pays less.
+  final bool refundDue;
 }
 
 @immutable
@@ -250,16 +494,44 @@ class OrderTotals {
     required this.loyaltyPointsRedeemed,
     required this.totalCentimes,
     required this.deliveryFeeBasis,
+    this.smallOrderFeeCentimes = 0,
+    this.busyFeeCentimes = 0,
+    this.taxCentimes = 0,
+    this.taxLabel,
+    this.taxInclusive = false,
+    this.adjustedCentimes = 0,
   });
 
-  factory OrderTotals.fromJson(Map<String, dynamic> json) => OrderTotals(
-        subtotalCentimes: json['subtotal_centimes'] as int? ?? 0,
-        deliveryFeeCentimes: json['delivery_fee_centimes'] as int? ?? 0,
-        discountCentimes: json['discount_centimes'] as int? ?? 0,
-        loyaltyPointsRedeemed: json['loyalty_points_redeemed'] as int? ?? 0,
-        totalCentimes: json['total_centimes'] as int? ?? 0,
-        deliveryFeeBasis: json['delivery_fee_basis'] as String? ?? '',
-      );
+  factory OrderTotals.fromJson(Map<String, dynamic> json) {
+    final tax = json['tax'] is Map ? (json['tax'] as Map).cast<String, dynamic>() : const <String, dynamic>{};
+
+    return OrderTotals(
+      subtotalCentimes: json['subtotal_centimes'] as int? ?? 0,
+      deliveryFeeCentimes: json['delivery_fee_centimes'] as int? ?? 0,
+      discountCentimes: json['discount_centimes'] as int? ?? 0,
+      loyaltyPointsRedeemed: json['loyalty_points_redeemed'] as int? ?? 0,
+      totalCentimes: json['total_centimes'] as int? ?? 0,
+      deliveryFeeBasis: json['delivery_fee_basis'] as String? ?? '',
+      smallOrderFeeCentimes: json['small_order_fee_centimes'] as int? ?? 0,
+      busyFeeCentimes: json['busy_fee_centimes'] as int? ?? 0,
+      taxCentimes: tax['tax_centimes'] as int? ?? 0,
+      taxLabel: tax['label'] as String?,
+      taxInclusive: tax['inclusive'] as bool? ?? false,
+      adjustedCentimes: json['adjusted_centimes'] as int? ?? 0,
+    );
+  }
+
+  /// Fee rules and tax kept with the order (audit G-115).
+  final int smallOrderFeeCentimes;
+
+  /// The busy-time delivery fee paid (tracker G-124).
+  final int busyFeeCentimes;
+  final int taxCentimes;
+  final String? taxLabel;
+  final bool taxInclusive;
+
+  /// What came off after ordering because an item ran out (audit G-131).
+  final int adjustedCentimes;
 
   final int subtotalCentimes;
   final int deliveryFeeCentimes;

@@ -15,6 +15,8 @@ const LABELS: Record<string, MessageKey> = {
   accepted: "stage.accepted",
   preparing: "stage.preparing",
   ready: "stage.ready",
+  // Offered only for a pickup order: the customer collected it (G-131).
+  delivered: "stage.collected",
   cancelled: "stage.cancelled",
 };
 

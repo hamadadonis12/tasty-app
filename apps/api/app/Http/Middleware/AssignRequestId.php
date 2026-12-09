@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Support\Tracing\Trace;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -24,13 +24,14 @@ final class AssignRequestId
          *
          * Accepted as-is, it went straight into log lines and response
          * headers - a place to smuggle newlines into logs, or kilobytes of
-         * text into every line written for that request.
+         * text into every line written for that request. The same goes for a
+         * W3C traceparent: a valid one joins the caller's trace (audit G-73),
+         * anything else starts a new one.
          */
-        $offered = (string) $request->header('X-Request-Id', '');
-
-        $id = preg_match('/^[A-Za-z0-9-]{1,64}$/', $offered) === 1
-            ? $offered
-            : (string) Str::uuid();
+        $id = Trace::begin(
+            (string) $request->header('X-Request-Id', ''),
+            (string) $request->header('traceparent', ''),
+        );
         $request->attributes->set('request_id', $id);
 
         /*
@@ -38,7 +39,9 @@ final class AssignRequestId
          *
          * Before, only the unhandled-exception line did - so a warning about
          * a failed realtime push, or an audit write, could not be tied back to
-         * the request a user reported.
+         * the request a user reported. Trace::begin() puts it in Laravel's
+         * Context too, which is what carries it into queued jobs, Kafka
+         * message headers and Sentry reports.
          */
         Log::shareContext(['request_id' => $id]);
 

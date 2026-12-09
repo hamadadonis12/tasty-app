@@ -11,6 +11,8 @@ use App\Models\Delivery;
 use App\Models\Driver;
 use App\Models\Order;
 use App\Models\RealtimeEvent;
+use App\Support\Resilience\CircuitOpenException;
+use App\Support\Resilience\Resilience;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -48,7 +50,33 @@ final class EventBus
     public function __construct(
         private readonly RealtimeTransport $transport,
         private readonly PushNotifier $push,
+        private readonly Resilience $resilience,
     ) {}
+
+    /**
+     * A message for one person: in their inbox and as a push (audit G-121,
+     * G-131).
+     *
+     * Modules send notifications through here, the platform's feed, rather
+     * than calling the notifications module themselves (service boundaries).
+     * $message is [title, body] as translation keys marked with
+     * translatable(); they are translated into the person's language when
+     * sent.
+     *
+     * @param  array{0: string, 1: string}  $message
+     * @param  array<string, string>  $replace
+     * @param  array<string, string>  $data  must include 'type'
+     */
+    public function notify(int $userId, string $app, array $message, array $replace = [], array $data = [], bool $inbox = true): void
+    {
+        $this->push->notify($userId, $app, $message, $replace, $data, $inbox);
+    }
+
+    /** Marks a notification text for translation (lang/fr.json); returns it unchanged. */
+    public static function translatable(string $key): string
+    {
+        return $key;
+    }
 
     /**
      * @param  array<int, array{0: string, 1: int}>  $audiences  [type, id] pairs
@@ -92,7 +120,15 @@ final class EventBus
              */
             DB::afterCommit(function () use ($audienceType, $audienceId, $type, $payload, $eventId): void {
                 try {
-                    $this->transport->publish("{$audienceType}.{$audienceId}", $type, $payload + ['event_id' => $eventId]);
+                    /*
+                     * Behind the "realtime" circuit breaker (audit G-96). With
+                     * Reverb down, every push used to wait out its timeout -
+                     * once per audience, inside the request. Once the breaker
+                     * opens they are skipped at once; clients poll meanwhile.
+                     */
+                    $this->resilience->guard('realtime', fn () => $this->transport->publish("{$audienceType}.{$audienceId}", $type, $payload + ['event_id' => $eventId]));
+                } catch (CircuitOpenException) {
+                    // Already reported when it opened; not once per event.
                 } catch (Throwable $e) {
                     Log::warning('Realtime push failed; the event is still durable and pollable.', [
                         'type' => $type,
@@ -162,6 +198,13 @@ final class EventBus
             ['customer', $order->customer_id],
         ];
 
+        // An order still waiting for its mobile-money payment is the
+        // customer's alone (tracker RM-21): its restaurant hears of it once
+        // the payment is confirmed, as a new order.
+        if ($order->isAwaitingPayment()) {
+            $audiences = [['customer', $order->customer_id]];
+        }
+
         if ($order->delivery?->driver_id !== null) {
             $audiences[] = ['driver', $order->delivery->driver_id];
         }
@@ -174,6 +217,29 @@ final class EventBus
         ], $audiences);
 
         $this->push->orderChanged($order, $to);
+    }
+
+    /**
+     * Something about an order changed without its status moving: an item
+     * taken off, a delivery that failed, a hold released (audit G-131). Every
+     * screen showing it refetches; no push is sent from here - the caller
+     * decides whether the change is worth waking someone for.
+     */
+    public function orderUpdated(Order $order, string $change): void
+    {
+        $audiences = [
+            ['branch', $order->branch_id],
+            ['restaurant', (int) $order->getRelationValue('branch')?->getAttribute('restaurant_id')],
+            ['customer', $order->customer_id],
+        ];
+
+        $this->publish(self::ORDER_CHANGED, [
+            'order_id' => $order->public_id,
+            'reference' => $order->reference,
+            'from' => $order->status->value,
+            'to' => $order->status->value,
+            'change' => $change,
+        ], $audiences);
     }
 
     public function restaurantAvailabilityChanged(Branch $branch): void

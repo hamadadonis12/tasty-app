@@ -1,0 +1,237 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Api\Admin;
+
+use App\Application\Cities\CityDirectory;
+use App\Domain\Orders\OrderStatus;
+use App\Models\AuditLog;
+use App\Models\Customer;
+use App\Models\CustomerAddress;
+use App\Models\LoyaltyEntry;
+use App\Models\Order;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
+
+/**
+ * Customer lookup and goodwill points (tracker G-129).
+ */
+final class CustomerLookupTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $admin;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seedRoles();
+        $this->admin = User::factory()->admin()->create(['name' => 'Grace Ops']);
+    }
+
+    private function customer(array $attributes = []): Customer
+    {
+        $user = User::factory()->create(['phone' => $attributes['phone'] ?? null]);
+
+        return Customer::factory()->create($attributes + ['user_id' => $user->id]);
+    }
+
+    private function give(Customer $customer, int $points, string $reason = 'Order arrived an hour late', ?string $key = null)
+    {
+        return $this->actingAs($this->admin)
+            ->withHeader('Idempotency-Key', $key ?? (string) Str::uuid())
+            ->postJson("/api/v1/admin/customers/{$customer->public_id}/goodwill", ['points' => $points, 'reason' => $reason]);
+    }
+
+    #[Test]
+    public function support_finds_a_customer_by_phone_as_people_say_it_by_name_and_by_email(): void
+    {
+        $didier = $this->customer(['name' => 'Didier Mbuyi', 'phone' => '+243891234567', 'email' => 'didier@example.cd']);
+        $this->customer(['name' => 'Someone Else']);
+
+        foreach (['089 123 4567', 'mbuyi', 'DIDIER@example'] as $q) {
+            $this->actingAs($this->admin)
+                ->getJson('/api/v1/admin/customers?q='.urlencode($q))
+                ->assertOk()
+                ->assertJsonCount(1, 'data')
+                ->assertJsonPath('data.0.id', $didier->public_id)
+                ->assertJsonPath('data.0.status', 'active');
+        }
+
+        // A wildcard is searched for literally.
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/customers?q='.urlencode('%%%'))->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    #[Test]
+    public function the_list_is_a_search_never_everyone_page_by_page(): void
+    {
+        $this->customer(['name' => 'Didier Mbuyi', 'phone' => '+243891234567']);
+        $this->customer(['name' => 'Grace Kabila', 'phone' => '+243811112222']);
+
+        // No search, or too short a one: refused, not every phone and email.
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/customers')->assertUnprocessable()
+            ->assertJsonPath('error.details.q.0', 'Type at least 3 characters of a name, an email or a phone number.');
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/customers?q=di')->assertUnprocessable();
+
+        // The country code matches every number: part of a number counts
+        // only from six digits.
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/customers?q=243')->assertOk()->assertJsonCount(0, 'data');
+        $this->actingAs($this->admin)->getJson('/api/v1/admin/customers?q=891234')->assertOk()->assertJsonCount(1, 'data');
+    }
+
+    #[Test]
+    public function suspended_customers_can_be_listed_apart(): void
+    {
+        $stopped = $this->customer(['name' => 'Stopped']);
+        $stopped->user->suspend('Fraud', $this->admin);
+        $this->customer(['name' => 'Fine']);
+
+        $this->actingAs($this->admin)
+            ->getJson('/api/v1/admin/customers?status=suspended')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.status', 'suspended');
+    }
+
+    #[Test]
+    public function the_customer_page_has_everything_support_needs(): void
+    {
+        $customer = $this->customer(['name' => 'Didier Mbuyi', 'notify_offers' => true]);
+        CustomerAddress::factory()->count(2)->create(['customer_id' => $customer->id]);
+        $delivered = Order::factory()->create(['customer_id' => $customer->id, 'status' => OrderStatus::Delivered, 'delivered_at' => now()]);
+        Order::factory()->create(['customer_id' => $customer->id, 'status' => OrderStatus::Cancelled, 'cancelled_at' => now()]);
+        Order::factory()->create();
+        LoyaltyEntry::create(['customer_id' => $customer->id, 'reason' => 'earned', 'points' => 110, 'order_id' => $delivered->id, 'occurred_at' => now()]);
+
+        DB::table('disputes')->insert([
+            'public_id' => (string) Str::uuid(), 'order_id' => $delivered->id, 'opened_by_party' => 'customer',
+            'reason_code' => 'missing_items', 'status' => 'open', 'currency' => 'CDF', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('support_cases')->insert([
+            'public_id' => (string) Str::uuid(), 'reference' => 'SC-1001', 'source' => 'customer', 'topic_code' => 'late',
+            'priority' => 'normal', 'status' => 'open', 'requester_id' => $customer->user_id,
+            'city_id' => app(CityDirectory::class)->defaultId(), 'opened_at' => now(), 'respond_by' => now()->addHour(),
+            'resolve_by' => now()->addDay(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->actingAs($this->admin)
+            ->getJson("/api/v1/admin/customers/{$customer->public_id}")
+            ->assertOk()
+            ->assertJsonPath('data.name', 'Didier Mbuyi')
+            ->assertJsonPath('data.account.id', $customer->user->public_id)
+            ->assertJsonPath('data.account.suspended', false)
+            ->assertJsonPath('data.saved_addresses', 2)
+            ->assertJsonPath('data.notifications.offers', true)
+            ->assertJsonPath('data.orders.total', 2)
+            ->assertJsonPath('data.orders.delivered', 1)
+            ->assertJsonPath('data.orders.cancelled', 1)
+            ->assertJsonPath('data.orders.spent.0.total_centimes', 1100000)
+            ->assertJsonPath('data.loyalty.balance', 110)
+            ->assertJsonPath('data.disputes.0.reason_code', 'missing_items')
+            ->assertJsonPath('data.support_cases.0.reference', 'SC-1001');
+
+        // Their orders, through the orders list the page links from.
+        $this->actingAs($this->admin)
+            ->getJson("/api/v1/admin/orders?customer_id={$customer->public_id}")
+            ->assertOk()
+            ->assertJsonCount(2, 'data');
+    }
+
+    #[Test]
+    public function only_administrators_who_may_see_orders_can_look_customers_up(): void
+    {
+        $customer = $this->customer();
+        $owner = User::factory()->owner()->create();
+
+        $this->actingAs($owner)->getJson('/api/v1/admin/customers')->assertForbidden();
+        $this->actingAs($owner)->getJson("/api/v1/admin/customers/{$customer->public_id}")->assertForbidden();
+        $this->actingAs($owner)->withHeader('Idempotency-Key', 'k1')
+            ->postJson("/api/v1/admin/customers/{$customer->public_id}/goodwill", ['points' => 10, 'reason' => 'Late order'])
+            ->assertForbidden();
+        $this->assertSame(0, LoyaltyEntry::count());
+    }
+
+    #[Test]
+    public function goodwill_points_are_given_once_with_a_reason_on_the_record(): void
+    {
+        $customer = $this->customer();
+
+        $this->give($customer, 500, 'Order arrived an hour late', 'same-key')
+            ->assertCreated()
+            ->assertJsonPath('data.points', 500)
+            ->assertJsonPath('data.balance', 500);
+
+        // The same request again (a double click) gives nothing more.
+        $this->give($customer, 500, 'Order arrived an hour late', 'same-key')->assertCreated();
+
+        $this->assertSame(1, LoyaltyEntry::where('reason', 'goodwill')->count());
+        $entry = LoyaltyEntry::firstOrFail();
+        $this->assertSame($this->admin->id, (int) $entry->actor_id);
+
+        $audit = AuditLog::where('action', 'customer.goodwill_points_given')->sole();
+        $this->assertSame('Order arrived an hour late', $audit->reason);
+        $this->assertSame(500, $audit->after['points']);
+
+        // Staff see who gave it and why.
+        $this->actingAs($this->admin)
+            ->getJson("/api/v1/admin/customers/{$customer->public_id}/loyalty")
+            ->assertOk()
+            ->assertJsonPath('data.0.reason', 'goodwill')
+            ->assertJsonPath('data.0.note', 'Order arrived an hour late')
+            ->assertJsonPath('data.0.by', 'Grace Ops');
+
+        // The customer sees a gift, never support's internal note.
+        $this->forgetAuthenticatedUser();
+        $this->actingAs($customer->user)
+            ->withHeader('Accept-Language', 'en')
+            ->getJson('/api/v1/customer/loyalty/ledger')
+            ->assertOk()
+            ->assertJsonPath('data.0.note', 'A gift from TastyLife')
+            ->assertJsonMissing(['note' => 'Order arrived an hour late']);
+    }
+
+    #[Test]
+    public function goodwill_needs_a_retry_key_and_a_reason(): void
+    {
+        $customer = $this->customer();
+
+        $this->actingAs($this->admin)
+            ->postJson("/api/v1/admin/customers/{$customer->public_id}/goodwill", ['points' => 10, 'reason' => 'Late order'])
+            ->assertStatus(422);
+
+        $this->give($customer, 10, '')->assertStatus(422);
+        $this->give($customer, 0)->assertStatus(422);
+        $this->assertSame(0, LoyaltyEntry::count());
+    }
+
+    #[Test]
+    public function goodwill_is_capped_per_gift_and_per_thirty_days(): void
+    {
+        config(['growth.goodwill.max_points_per_grant' => 1000, 'growth.goodwill.max_points_per_30_days' => 1500]);
+        $customer = $this->customer();
+
+        $this->give($customer, 1001)->assertStatus(422)->assertJsonPath('error.details.points.0', 'Give between 1 and 1000 points at a time.');
+        $this->give($customer, 1000)->assertCreated();
+        $this->give($customer, 600)->assertStatus(422);
+        $this->give($customer, 500)->assertCreated();
+
+        // A month later the allowance is back.
+        $this->travel(31)->days();
+        $this->give($customer, 1000)->assertCreated();
+
+        $this->assertSame(2500, (int) LoyaltyEntry::where('customer_id', $customer->id)->sum('points'));
+    }
+
+    #[Test]
+    public function an_erased_account_gets_no_points(): void
+    {
+        $customer = Customer::factory()->create(['user_id' => null]);
+
+        $this->give($customer, 10)->assertStatus(422);
+    }
+}

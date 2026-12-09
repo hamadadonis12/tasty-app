@@ -9,23 +9,42 @@ use App\Application\Customers\AccountDeletion;
 use App\Application\Customers\CustomerAuthService;
 use App\Application\Customers\LoyaltyLedger;
 use App\Application\Customers\OtpService;
+use App\Application\Devices\DeviceRegistry;
 use App\Domain\Customers\OtpPurpose;
 use App\Domain\Customers\PhoneNumber;
+use App\Domain\Shared\ErrorCode;
+use App\Domain\Shared\Exceptions\DomainException;
 use App\Http\Api\V1\Resources\CustomerResource;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Api\V1\Support\CurrentCredential;
 use App\Http\Controllers\Controller;
+use App\Models\Customer;
 use App\Models\LoyaltyEntry;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
+use Laravel\Sanctum\PersonalAccessToken;
 
 final class AuthController extends Controller
 {
     use ResolvesCustomer;
 
-    public function __construct(private readonly CustomerAuthService $auth) {}
+    public function __construct(
+        private readonly CustomerAuthService $auth,
+        private readonly DeviceRegistry $devices,
+    ) {}
+
+    /** Every sign-up and sign-in records the phone it came from. */
+    private function recordDevice(Request $request, Customer $customer, bool $atSignup = false): void
+    {
+        $user = $customer->getRelationValue('user') ?? $customer->user()->first();
+
+        if ($user instanceof User) {
+            $this->devices->recordFromRequest($request, $user, 'customer', $atSignup);
+        }
+    }
 
     public function requestLoginCode(Request $request): JsonResponse
     {
@@ -44,6 +63,8 @@ final class AuthController extends Controller
             'phone' => ['required', 'string', 'max:24'],
             'code' => ['required', 'string', 'max:12'],
             'device_name' => ['required', 'string', 'max:120'],
+            // The phone signing in: install id, system, push token (optional).
+            ...DeviceRegistry::rules(),
         ]);
 
         $result = $this->auth->verifyLoginCode(
@@ -51,6 +72,8 @@ final class AuthController extends Controller
             $validated['code'],
             $validated['device_name'],
         );
+
+        $this->recordDevice($request, $result['customer']);
 
         return ApiResponse::data([
             'customer' => CustomerResource::make($result['customer']),
@@ -103,6 +126,8 @@ final class AuthController extends Controller
             // this person typed, so a stranger restarting the sign-up for
             // the same number cannot have it create *their* account (G-168).
             'registration_id' => ['required', 'uuid'],
+            // The phone signing up: install id, system, push token (optional).
+            ...DeviceRegistry::rules(),
         ]);
 
         $result = $this->auth->verifySignup(
@@ -111,6 +136,8 @@ final class AuthController extends Controller
             $validated['device_name'],
             $validated['registration_id'],
         );
+
+        $this->recordDevice($request, $result['customer'], atSignup: true);
 
         return ApiResponse::data([
             'customer' => CustomerResource::make($result['customer']),
@@ -154,7 +181,10 @@ final class AuthController extends Controller
         $validated = $request->validate([
             'first_name' => ['sometimes', 'string', 'min:1', 'max:80'],
             'last_name' => ['sometimes', 'nullable', 'string', 'max:80'],
-            'email' => ['sometimes', 'nullable', 'email', 'max:190', Rule::unique('customers', 'email')->ignore($customer->id)],
+            // Not unique (review L8): "already taken" told any customer
+            // whether an address belonged to someone else. It is contact
+            // details only; nobody signs in or is found by it.
+            'email' => ['sometimes', 'nullable', 'email', 'max:190'],
         ]);
 
         $before = $customer->only(array_keys($validated));
@@ -177,6 +207,38 @@ final class AuthController extends Controller
         CurrentCredential::revoke($request);
 
         return ApiResponse::noContent();
+    }
+
+    /**
+     * Stay signed in: swap this phone's token for a new one.
+     *
+     * The app calls this every few days while it is used. The new token lasts
+     * thirty days from now; the old one keeps working for five minutes, so a
+     * reply lost on a bad connection does not sign the customer out. Only a
+     * token can be refreshed - a browser session cookie is refused.
+     */
+    public function refresh(Request $request): JsonResponse
+    {
+        $this->customer($request);
+
+        $user = $request->user();
+        $token = $user?->currentAccessToken();
+
+        if (! $user instanceof User || ! $token instanceof PersonalAccessToken) {
+            throw DomainException::of(ErrorCode::Forbidden, message: __('Only an app sign-in can be refreshed.'));
+        }
+
+        $issued = $this->auth->refreshToken($user, $token);
+
+        return ApiResponse::data([
+            'token' => $issued['token'],
+            /**
+             * When the new token ends (ISO 8601), or null if tokens never do.
+             *
+             * @var string|null
+             */
+            'expires_at' => $issued['expires_at'],
+        ]);
     }
 
     /**

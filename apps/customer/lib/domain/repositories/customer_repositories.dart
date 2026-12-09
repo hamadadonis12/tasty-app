@@ -1,6 +1,7 @@
 import '../../api/result.dart';
 import '../models/notification_models.dart';
 import '../models/catalogue_models.dart';
+import '../models/checkout_models.dart';
 import '../models/customer_models.dart';
 import '../models/order_models.dart';
 
@@ -169,6 +170,14 @@ abstract class AuthRepository {
   /// good. This is the only thing that decides whether a launch is a guest.
   Future<Result<RestoredSession>> restore();
 
+  /// Swap the stored token for a new one when it is old enough (RM-41).
+  ///
+  /// A token ends thirty days after it was issued; a customer who keeps using
+  /// the app gets a new one every few days and is never signed out for it.
+  /// True when the token was replaced. A failure leaves the old token in
+  /// place, still working.
+  Future<Result<bool>> refreshTokenIfDue();
+
   Future<Result<void>> logout();
 
   /// Send a code to the account's phone to confirm a deletion (audit
@@ -221,14 +230,26 @@ abstract class AuthRepository {
   Future<Result<void>> deleteAddress(String addressId);
 }
 
+/// What the server says about this version of the app (GET /app/version).
+enum AppUpdate {
+  /// Current, or no answer.
+  none,
+
+  /// Below the recommended version: suggest the store, let them carry on.
+  available,
+
+  /// Below the minimum version: nothing but "please update".
+  required,
+}
+
 /// Where we deliver, and what is on the menu there.
 ///
 /// Every answer comes from the backend for a specific coordinate. The app
 /// never decides that a restaurant can reach somebody.
 abstract class DiscoveryRepository {
-  /// Whether this version of the app must be updated first (audit G-116).
-  /// A failure here never blocks the customer.
-  Future<Result<bool>> updateRequired(String version);
+  /// Whether this version of the app must be updated first (audit G-116), or
+  /// may be (RM-42). A failure here never blocks the customer.
+  Future<Result<AppUpdate>> versionCheck(String version);
 
   Future<Result<Serviceability>> serviceability({required double lat, required double lng});
 
@@ -262,7 +283,42 @@ abstract class OrderingRepository {
     double? lng,
     String? addressId,
     int? clientSubtotalCentimes,
+    // 'delivery', or 'pickup' when the customer collects it (audit G-131).
+    String fulfilment = 'delivery',
+    // Points to spend and a discount code: the answer says what they take
+    // off, or why not (tracker CA-14, audit G-127).
+    int loyaltyPoints = 0,
+    String? discountCode,
+    // A time for later (G-124): the cart is checked for when the kitchen
+    // would get it, and the answer says whether the time can be booked.
+    String? scheduledFor,
+    // The driver's tip, added to the amount to pay (tracker #54).
+    int tipCentimes = 0,
   });
+
+  /// The times this branch can take an order for later (G-124). Open to
+  /// guests, like the cart.
+  Future<Result<DeliverySlots>> deliverySlots({
+    required String branchId,
+    String fulfilment = 'delivery',
+    String? addressId,
+    double? lat,
+    double? lng,
+  });
+
+  /// Tip the driver after delivery (tracker #54), paid by mobile money on
+  /// [method]. The same [idempotencyKey] returns the same payment.
+  Future<Result<PaymentAttempt>> tipAfterDelivery(
+    String orderId, {
+    required int amountCentimes,
+    required String method,
+    required String phone,
+    required String idempotencyKey,
+  });
+
+  /// The ways to pay at checkout, and whether payments are simulated
+  /// (tracker CA-14). Open to guests.
+  Future<Result<PaymentOptions>> paymentOptions();
 
   /// Places the order. [idempotencyKey] is the caller's, deliberately: the
   /// same key has to survive a retry, and only the caller knows whether this
@@ -276,7 +332,36 @@ abstract class OrderingRepository {
     String? deliveryInstructions,
     int? clientSubtotalCentimes,
     int? clientTotalCentimes,
+    // The locked price from validateCart (audit G-119); the server charges
+    // exactly it, or refuses with the reason and a new price.
+    String? quoteId,
+    // For a pickup the address is not sent (audit G-131).
+    String fulfilment = 'delivery',
+    // cash, mpesa, orange_money or airtel_money (tracker CA-14).
+    String paymentMethod = 'cash',
+    // A code the cart answer accepted (audit G-127).
+    String? discountCode,
+    // What the customer was shown to pay after the code and points; the
+    // server refuses any other amount (tracker RM-22).
+    int? clientPayableCentimes,
+    // One of the times from deliverySlots, or null for now (G-124).
+    String? scheduledFor,
+    // The driver's tip (tracker #54).
+    int tipCentimes = 0,
+    // Leave it at the door; only for an order paid online (feature #41).
+    bool leaveAtDoor = false,
   });
+
+  /// Ask the customer's phone to pay for a mobile-money order. One payment
+  /// per order: the same [idempotencyKey] returns the same payment.
+  Future<Result<PaymentAttempt>> startPayment(
+    String orderId, {
+    required String phone,
+    required String idempotencyKey,
+  });
+
+  /// A payment as it stands, to watch for the provider's answer.
+  Future<Result<PaymentAttempt>> payment(String paymentId);
 
   Future<Result<Paged<CustomerOrder>>> history({int page = 1, int perPage = 20});
 

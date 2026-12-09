@@ -24,6 +24,8 @@ enum Permission: string
     case OwnerHoursManage = 'owner.hours.manage';
     case OwnerStaffManage = 'owner.staff.manage';
     case OwnerReportView = 'owner.report.view';
+    // Settlement statements, commission and disputes (audit G-110, G-123).
+    case OwnerFinanceView = 'owner.finance.view';
 
     // --- Driver-facing -----------------------------------------------------
     case DriverSelfManage = 'driver.self.manage';
@@ -66,6 +68,29 @@ enum Permission: string
     case AdminEarningsView = 'admin.earnings.view';
     case AdminFeatureManage = 'admin.feature.manage';
 
+    // Delivery fees and tax rates (audit G-115).
+    case AdminPricingManage = 'admin.pricing.manage';
+
+    // Fraud and risk flags and their thresholds (audit G-118).
+    case AdminRiskManage = 'admin.risk.manage';
+    // Catalogue, growth, money and support (audit G-111, G-117, G-122,
+    // G-110, G-123, G-127, G-129).
+    case AdminCityManage = 'admin.city.manage';
+    case AdminCatalogueManage = 'admin.catalogue.manage';
+    case AdminFinanceManage = 'admin.finance.manage';
+    case AdminDisputeManage = 'admin.dispute.manage';
+    case AdminGrowthManage = 'admin.growth.manage';
+    case AdminSupportManage = 'admin.support.manage';
+
+    // Support tools (tracker G-129, G-127/#51). Each is a bigger step than
+    // looking: giving a customer points, taking whole lists away as files,
+    // and writing to thousands of phones at once.
+    case AdminCustomerCredit = 'admin.customer.credit';
+    case AdminDataExport = 'admin.data.export';
+    case AdminBroadcastSend = 'admin.broadcast.send';
+    // Partner apps, API keys and webhooks (tracker G-126).
+    case AdminPartnerManage = 'admin.partner.manage';
+
     public function describe(): string
     {
         return match ($this) {
@@ -78,6 +103,7 @@ enum Permission: string
             self::OwnerHoursManage => 'Manage opening hours and temporary closures',
             self::OwnerStaffManage => 'Manage restaurant staff and their permissions',
             self::OwnerReportView => __('View branch and aggregate reports'),
+            self::OwnerFinanceView => __('View settlement statements and disputes'),
             self::DriverSelfManage => 'Manage own availability, delivery and earnings',
             self::CustomerSelfManage => 'Manage own profile, addresses, orders and rewards',
             self::AdminDashboardView => __('View operational dashboards'),
@@ -98,6 +124,18 @@ enum Permission: string
             self::AdminReportView => __('View operational and financial reporting'),
             self::AdminEarningsView => __('View the driver earnings ledger'),
             self::AdminFeatureManage => __('Switch features on or off for everyone'),
+            self::AdminPricingManage => __('Set delivery fees and tax rates'),
+            self::AdminRiskManage => __('Review risk flags and set their thresholds'),
+            self::AdminCityManage => __('Manage cities, districts and exchange rates'),
+            self::AdminCatalogueManage => __('Manage cuisines and tags and moderate ratings'),
+            self::AdminFinanceManage => __('Manage commission, settlements and reconciliation'),
+            self::AdminDisputeManage => __('Investigate and resolve disputes'),
+            self::AdminGrowthManage => __('Manage discount codes, referrals and loyalty tiers'),
+            self::AdminSupportManage => __('Manage support cases, teams and help articles'),
+            self::AdminCustomerCredit => __('Give customers goodwill points'),
+            self::AdminDataExport => __('Download lists as spreadsheet files'),
+            self::AdminBroadcastSend => __('Send messages to many customers or drivers'),
+            self::AdminPartnerManage => __('Manage partner apps, API keys and webhooks'),
         };
     }
 }

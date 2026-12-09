@@ -125,6 +125,13 @@ class _DriverDocumentsScreenState extends State<DriverDocumentsScreen> {
             Text(_label(l, type), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
             Text(status),
+            // When it runs out (audit G-121), so the renewal is sent in time.
+            if (latest?.expiresOn != null)
+              Text(
+                l.documentExpires(latest!.expiresOn!),
+                key: Key('document-$type-expires'),
+                style: const TextStyle(color: TastyColors.brandMute),
+              ),
             if (latest?.reviewNote != null && latest!.reviewNote!.isNotEmpty)
               Text(latest.reviewNote!, style: const TextStyle(color: TastyColors.brandMute)),
             const SizedBox(height: 8),

@@ -15,6 +15,7 @@ export async function Pager({
   perPage,
   total,
   shown,
+  param = "page",
 }: {
   path: string;
   params: Record<string, string | undefined>;
@@ -22,6 +23,8 @@ export async function Pager({
   perPage: number;
   total: number | null;
   shown: number;
+  /** The address-bar name of the page number, for a page with two lists. */
+  param?: string;
 }) {
   const t = await getT();
   const last = total === null ? null : Math.max(1, Math.ceil(total / perPage));
@@ -34,7 +37,7 @@ export async function Pager({
     for (const [key, value] of Object.entries(params)) {
       if (value) query.set(key, value);
     }
-    query.set("page", String(target));
+    query.set(param, String(target));
     return `${path}?${query}`;
   };
 

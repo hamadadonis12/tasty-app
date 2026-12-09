@@ -2,6 +2,8 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        // Huawei Push Kit (com.huawei.hms:push).
+        maven { url = uri("https://developer.huawei.com/repo/") }
     }
 }
 

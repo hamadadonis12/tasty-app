@@ -1,0 +1,178 @@
+/** @jsxRuntime automatic @jsxImportSource react */
+import assert from "node:assert/strict";
+import { afterEach, before, beforeEach, describe, it } from "node:test";
+
+import { apiAnswers, cookieJar, resetNext } from "./support/next.ts";
+import { render, settle, type Rendered } from "./support/dom.tsx";
+import type { OrderDetail } from "../src/lib/types.ts";
+
+/**
+ * The printed kitchen ticket and automatic printing of accepted orders.
+ */
+let KitchenTicket: typeof import("../src/components/kitchen-ticket.tsx").KitchenTicket;
+let printing: typeof import("../src/components/print-ticket.tsx");
+let tickets: typeof import("../src/lib/ticket-printing.ts");
+let OrderPage: typeof import("../src/app/(portal)/orders/[order]/page.tsx").default;
+let translatorFor: typeof import("../src/lib/i18n/translate.ts").translatorFor;
+
+before(async () => {
+  ({ KitchenTicket } = await import("../src/components/kitchen-ticket.tsx"));
+  printing = await import("../src/components/print-ticket.tsx");
+  tickets = await import("../src/lib/ticket-printing.ts");
+  OrderPage = (await import("../src/app/(portal)/orders/[order]/page.tsx")).default;
+  ({ translatorFor } = await import("../src/lib/i18n/translate.ts"));
+});
+
+let view: Rendered | null = null;
+
+beforeEach(() => {
+  resetNext();
+  cookieJar.set("tastylife_owner_session", { value: "tok-1" });
+  cookieJar.set("tastylife_lang", { value: "en" });
+  window.localStorage.clear();
+  document.querySelectorAll("iframe").forEach((frame) => frame.remove());
+});
+
+afterEach(async () => {
+  await view?.unmount();
+  view = null;
+});
+
+const ORDER = "11111111-2222-3333-4444-555555555555";
+
+function order(overrides: Partial<OrderDetail> = {}): OrderDetail {
+  return {
+    id: ORDER,
+    reference: "TL-4821",
+    status: "accepted",
+    status_label: "Accepted",
+    placed_at: "2026-12-08T09:05:00+00:00",
+    accepted_at: "2026-12-08T09:06:00+00:00",
+    ready_at: null,
+    delivered_at: null,
+    total_centimes: 2500000,
+    currency: "CDF",
+    item_count: 3,
+    customer_name: "Didier M.",
+    available_stages: ["preparing", "cancelled"],
+    driver: null,
+    restaurant_name: "Chez Mama",
+    branch_name: "Gombe",
+    fulfilment: "pickup",
+    items: [
+      {
+        name: "Poulet mayo",
+        quantity: 2,
+        unit_price_centimes: 800000,
+        line_total_centimes: 1600000,
+        notes: "No onions please",
+        modifiers: [{ name: "Extra pili-pili", price_delta_centimes: 50000 }],
+      },
+      {
+        name: "Family combo",
+        quantity: 1,
+        unit_price_centimes: 900000,
+        line_total_centimes: 900000,
+        notes: null,
+        modifiers: [],
+        components: [
+          { item_id: null, name: "Fries", quantity: 2 },
+          { item_id: null, name: "Fanta", quantity: 1 },
+        ],
+      },
+    ],
+    subtotal_centimes: 2500000,
+    delivery_fee_centimes: 0,
+    cancellation_reason: null,
+    cancellation_code: null,
+    cancellation_message: null,
+    delivery_area: null,
+    ...overrides,
+  };
+}
+
+describe("the kitchen ticket", () => {
+  it("shows what the kitchen needs: number, pickup or delivery, time, dishes with options, combo contents and notes", async () => {
+    view = await render(<KitchenTicket order={order()} t={translatorFor("en")} locale="en" />);
+    const text = view.text();
+
+    assert.match(text, /TL-4821/);
+    assert.match(text, /Pickup at the counter/);
+    assert.match(text, /Chez Mama/);
+    // 09:05 UTC is 10:05 in Kinshasa.
+    assert.match(text, /Ordered .*10:05/);
+    assert.match(text, /2 × Poulet mayo/);
+    assert.match(text, /\+ Extra pili-pili/);
+    assert.match(text, /Note: No onions please/);
+    assert.match(text, /– 2 × Fries/);
+    assert.match(text, /– Fanta/);
+    assert.match(text, /3 items/);
+    // No prices on a kitchen ticket.
+    assert.doesNotMatch(text, /CDF|FC|16 000/);
+  });
+
+  it("says delivery for an order a driver takes", async () => {
+    view = await render(<KitchenTicket order={order({ fulfilment: "delivery" })} t={translatorFor("fr")} locale="fr" />, "fr");
+    assert.match(view.text(), /Livraison/);
+  });
+
+  it("is on the order's page, hidden until printed, with a Print ticket button", async () => {
+    apiAnswers(() => ({ body: { data: order() } }));
+    view = await render(await OrderPage({ params: Promise.resolve({ order: ORDER }) }));
+
+    const ticket = view.get(".kitchen-ticket");
+    assert.ok(ticket.closest(".print\\:block"));
+    assert.ok(view.byText("Print ticket", "button"));
+  });
+});
+
+describe("printing accepted orders by themselves", () => {
+  it("only prints orders accepted after it was switched on, and each only once", async () => {
+    tickets.writeAutoPrint(true, "b-gombe", new Date("2026-12-08T09:00:00Z"));
+    const before = { id: "o-old", status: "accepted", accepted_at: "2026-12-08T08:59:00Z" };
+    const after = { id: "o-new", status: "preparing", accepted_at: "2026-12-08T09:01:00Z" };
+    const cancelled = { id: "o-gone", status: "cancelled", accepted_at: "2026-12-08T09:02:00Z" };
+
+    view = await render(<printing.AutoPrintTickets branchId="b-gombe" orders={[before, after, cancelled]} />);
+    await settle();
+
+    const frames = [...document.querySelectorAll("iframe")].map((f) => f.getAttribute("src"));
+    assert.deepEqual(frames, ["/ticket/o-new"]);
+    assert.equal(tickets.hasPrinted("o-new"), true);
+    assert.equal(tickets.hasPrinted("o-old"), false);
+  });
+
+  it("does nothing while switched off, and remembers the switch in this browser", async () => {
+    view = await render(<printing.AutoPrintTickets branchId="b-gombe" orders={[{ id: "o-1", status: "accepted", accepted_at: new Date().toISOString() }]} />);
+    await settle();
+    assert.equal(document.querySelectorAll("iframe").length, 0);
+
+    assert.equal(tickets.readAutoPrint(), null);
+    tickets.writeAutoPrint(true, "b-gombe");
+    assert.notEqual(tickets.autoPrintSince(tickets.readAutoPrint(), "b-gombe"), null);
+    tickets.writeAutoPrint(false, "b-gombe");
+    assert.equal(tickets.readAutoPrint(), null);
+  });
+
+  it("prints for the branch it was switched on for, never for another or for all branches", async () => {
+    tickets.writeAutoPrint(true, "b-gombe", new Date("2026-12-08T09:00:00Z"));
+    const accepted = { id: "o-limete", status: "accepted", accepted_at: "2026-12-08T09:01:00Z" };
+
+    assert.equal(tickets.autoPrintSince(tickets.readAutoPrint(), "b-limete"), null);
+    assert.equal(tickets.autoPrintSince(tickets.readAutoPrint(), null), null);
+    view = await render(<printing.AutoPrintTickets branchId={null} orders={[accepted]} />);
+    await settle();
+    assert.equal(document.querySelectorAll("iframe").length, 0);
+
+    // A switch saved before it knew its branch counts as off.
+    window.localStorage.setItem("tastylife.autoPrintTickets", "2026-12-08T09:00:00.000Z");
+    assert.equal(tickets.autoPrintSince(tickets.readAutoPrint(), "b-gombe"), null);
+  });
+
+  it("keeps the printed list short", () => {
+    for (let i = 0; i < 320; i++) tickets.markPrinted(`o-${i}`);
+    assert.equal(tickets.hasPrinted("o-0"), false);
+    assert.equal(tickets.hasPrinted("o-319"), true);
+    assert.equal(tickets.shouldAutoPrint({ status: "accepted", accepted_at: null }, "2026-12-08T09:00:00Z"), false);
+  });
+});

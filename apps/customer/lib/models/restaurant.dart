@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
 
+import '../domain/models/catalogue_models.dart';
 import '../widgets/tasty_brand_logos.dart';
 import '../widgets/tasty_food_image.dart';
 import 'menu_item.dart';
+import '../l10n/tr.dart';
 
 /// A storefront the customer can browse. Used by search, categories, and
 /// restaurant detail so a single source of seed data drives the whole flow.
@@ -28,6 +30,8 @@ class Restaurant {
     this.isOpen = true,
     this.orderable = true,
     this.promoted = false,
+    this.combos = const [],
+    this.currency = 'CDF',
   });
 
   /// The storefront's official logo asset.
@@ -77,6 +81,12 @@ class Restaurant {
   /// Lowercased category tags used for category / search filtering.
   final List<String> tags;
 
+  /// Meal deals sold at one bundle price (audit G-125).
+  final List<ComboDto> combos;
+
+  /// The currency this branch's prices are in (audit G-40).
+  final String currency;
+
   /// Order subtotal (in USD) above which delivery is free for this restaurant.
   final double freeDeliveryMinimum;
 
@@ -84,7 +94,10 @@ class Restaurant {
   /// has no ratings. Screens then show no stars rather than a number.
   bool get hasRating => rating > 0;
 
-  String get etaRange => '$etaMinutes–${etaMinutes + 10} min';
+  /// Nothing invented when the backend gave no estimate (audit N-08):
+  /// checkout shows the branch's own figure.
+  String get etaRange =>
+      etaMinutes > 0 ? '$etaMinutes–${etaMinutes + 10} min' : tr('Time shown at checkout');
 }
 
 /// Seed catalogue used across home, search, categories, and the restaurant

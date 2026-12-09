@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Restaurants;
 
+use App\Application\Cities\CityDirectory;
 use App\Models\Branch;
 use Carbon\CarbonImmutable;
 
@@ -85,6 +86,30 @@ final class BranchSchedule
     }
 
     /**
+     * The open windows that overlap [from, to), clipped to it, in order.
+     *
+     * For orders for later (tracker G-124): the slots a customer may choose
+     * are built from these, so they follow the weekly hours, split services
+     * and closures exactly as "open now" does.
+     *
+     * @return list<array{0: CarbonImmutable, 1: CarbonImmutable}>
+     */
+    public function openWindows(Branch $branch, CarbonImmutable $from, CarbonImmutable $to): array
+    {
+        $windows = [];
+
+        foreach ($this->openIntervals($branch, $from) as [$start, $end]) {
+            if ($end->lte($from) || $start->gte($to)) {
+                continue;
+            }
+
+            $windows[] = [$start->max($from), $end->min($to)];
+        }
+
+        return $windows;
+    }
+
+    /**
      * Trading windows with closures subtracted, in order.
      *
      * @return array<int, array{0: CarbonImmutable, 1: CarbonImmutable}>
@@ -138,7 +163,7 @@ final class BranchSchedule
             return [];
         }
 
-        $timezone = $branch->timezone ?: 'Africa/Kinshasa';
+        $timezone = $branch->timezone ?: app(CityDirectory::class)->timezone((int) $branch->city_id);
         $windows = [];
 
         // Starts a day early so a window that opened last night and runs past

@@ -66,6 +66,9 @@ return [
      */
     'location_max_accuracy_m' => (int) env('DISPATCH_LOCATION_MAX_ACCURACY_M', 300),
     'location_max_speed_kmh' => (float) env('DISPATCH_LOCATION_MAX_SPEED_KMH', 150),
+    // A fix dated further ahead than this is refused and not kept; a phone
+    // clock a little fast is pulled back to now instead.
+    'location_future_tolerance_seconds' => (int) env('DISPATCH_LOCATION_FUTURE_TOLERANCE_SECONDS', 120),
 
     /*
      * Where a driver has to be to say "at the restaurant", "picked up" or
@@ -172,4 +175,36 @@ return [
      * cancelled, and the customer is told why (audit G-134). 0 turns it off.
      */
     'starved_cancel_after_minutes' => (int) env('DISPATCH_STARVED_CANCEL_AFTER_MINUTES', 45),
+
+    /*
+     * Documents that expire and that a driver needs to work (audit G-121).
+     * When the approved one runs out the driver is taken out of dispatch
+     * until a renewal is approved.
+     */
+    'expiring_documents' => ['licence', 'insurance'],
+
+    /*
+     * What a driver is paid for a delivery (audit G-175): a flat base, so a
+     * short hop is still worth taking, plus an amount per hexagon ring of the
+     * drop-off leg. One place, read by dispatch and by the earnings ledger.
+     */
+    'payout' => [
+        'base_centimes' => (int) env('DISPATCH_PAYOUT_BASE_CENTIMES', 150000),
+        'per_ring_centimes' => (int) env('DISPATCH_PAYOUT_PER_RING_CENTIMES', 40000),
+    ],
+    /*
+     * Grouped deliveries (tracker G-124, #59), switched on per city in the
+     * console (feature "grouped-deliveries"). A driver who has not yet
+     * collected an order may be offered a second one from the same branch,
+     * or one at most `max_branch_rings` away, going the same way, when the
+     * first customer waits at most `max_extra_minutes` longer for it.
+     */
+    'grouping' => [
+        'max_extra_minutes' => (int) env('DISPATCH_GROUP_MAX_EXTRA_MINUTES', 8),
+        'max_branch_rings' => (int) env('DISPATCH_GROUP_MAX_BRANCH_RINGS', 1),
+        // The two drop-offs, seen from the second branch, at most this far apart in direction.
+        'max_bearing_degrees' => (int) env('DISPATCH_GROUP_MAX_BEARING_DEGREES', 45),
+        // Time at the second restaurant and the first door, on top of travel.
+        'handling_minutes' => (int) env('DISPATCH_GROUP_HANDLING_MINUTES', 2),
+    ],
 ];

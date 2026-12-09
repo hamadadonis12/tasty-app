@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../domain/models/delivery_models.dart';
 import '../../domain/models/driver_models.dart';
+import '../../domain/models/pending_action.dart';
 import '../../services/navigation_handoff.dart';
 import '../../services/realtime_synchroniser.dart';
 import '../../ui/driver_ui.dart';
@@ -22,9 +23,13 @@ class DeliveryScreen extends StatelessWidget {
     super.key,
     required this.delivery,
     this.navigation = const NavigationHandoff(),
+    this.alsoCarrying = const [],
   });
 
   final ActiveDelivery delivery;
+
+  /// The other orders on this trip (grouped deliveries, tracker G-124).
+  final List<CarriedDelivery> alsoCarrying;
 
   /// Injectable so a test can check which coordinates are handed over without
   /// a platform channel to open them with.
@@ -77,8 +82,38 @@ class DeliveryScreen extends StatelessWidget {
                       const SizedBox(height: 14),
                     ],
 
+                    // What was tapped with no signal, waiting to be sent (DA-17).
+                    if (session.pendingActionsFor(delivery.id).isNotEmpty) ...[
+                      _PendingActionsCard(session: session, actions: session.pendingActionsFor(delivery.id)),
+                      const SizedBox(height: 14),
+                    ],
+
                     _StageHeader(delivery: delivery),
                     const SizedBox(height: 18),
+
+                    // Carrying more than one order (G-124): the others, each
+                    // with its own code, shown when their turn comes.
+                    if (alsoCarrying.isNotEmpty) ...[
+                      KeyedSubtree(
+                        key: const Key('also-carrying'),
+                        child: _Card(
+                        title: l.alsoOnThisTrip,
+                        children: [
+                          for (final other in alsoCarrying)
+                            DriverDetailRow(
+                              icon: Icons.layers_outlined,
+                              label: other.orderReference ?? l.delivery,
+                              value: [
+                                other.stageLabel,
+                                if ((other.restaurant ?? '').isNotEmpty) other.restaurant!,
+                                if ((other.dropoffArea ?? '').isNotEmpty) other.dropoffArea!,
+                              ].join(' · '),
+                            ),
+                        ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                    ],
 
                     _Card(
                       title: l.pickUp,
@@ -253,7 +288,18 @@ class _DropoffCard extends StatelessWidget {
             key: const Key('cash-to-collect'),
             icon: Icons.payments_outlined,
             label: l.cashToCollect,
-            value: formatCdf(delivery.cashToCollectCentimes),
+            value: delivery.tipCentimes > 0
+                ? '${formatCdf(delivery.cashToCollectCentimes)} (${l.tipInCashToCollect(formatCdf(delivery.tipCentimes))})'
+                : formatCdf(delivery.cashToCollectCentimes),
+          ),
+        // The customer's tip, all of it the driver's (tracker #54); in the
+        // cash above when it is collected at the door.
+        if (delivery.tipCentimes > 0)
+          DriverDetailRow(
+            key: const Key('tip-from-customer'),
+            icon: Icons.volunteer_activism_outlined,
+            label: l.tipFromCustomer,
+            value: formatCdf(delivery.tipCentimes),
           ),
         DriverDetailRow(icon: Icons.place_outlined, label: l.address, value: dropoff.address ?? ''),
         // Shown once number masking gives a number to call (DA-06).
@@ -301,7 +347,22 @@ class _StageAction extends StatelessWidget {
 
     Widget? action;
 
-    if (stage == DeliveryStage.arrived || stage == DeliveryStage.handover) {
+    /*
+     * Something is waiting for a signal (audit DA-17). The stage shown is
+     * still the server's, so its button would repeat what is already
+     * waiting. The one step the app can offer is the customer's code after a
+     * waiting "arrived": at the door, the code is what comes next, and it
+     * waits in line behind the arrival.
+     */
+    final waiting = session.pendingActionsFor(delivery.id);
+    final codeWaiting = waiting.any((a) => a.kind == PendingActionKind.handover);
+    final advances = waiting.where((a) => a.kind == PendingActionKind.advance).toList();
+    final expected = advances.isEmpty ? stage : (advances.last.toStage ?? stage);
+    final atDoor = expected == DeliveryStage.arrived || expected == DeliveryStage.handover;
+
+    if (codeWaiting || (advances.isNotEmpty && !atDoor)) {
+      action = null;
+    } else if (atDoor) {
       action = DriverPrimaryAction(
         key: const Key('delivery-handover'),
         label: l.enterCustomerCode,
@@ -438,6 +499,70 @@ class _NavigateAction extends StatelessWidget {
           result.outcome == NavigationHandoffOutcome.noDestination
               ? l.noMapLocation
               : l.mapsCouldNotOpen,
+        ),
+      ),
+    );
+  }
+}
+
+/// Actions taken with no signal, in the order they will be sent (DA-17).
+class _PendingActionsCard extends StatelessWidget {
+  const _PendingActionsCard({required this.session, required this.actions});
+
+  final DriverSession session;
+  final List<PendingAction> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+
+    String describe(PendingAction action) => switch (action.kind) {
+      PendingActionKind.advance => action.label ?? l.pendingStage,
+      PendingActionKind.handover => l.pendingHandover,
+      PendingActionKind.help => l.pendingHelp,
+    };
+
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        key: const Key('delivery-pending'),
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: TastyColors.surfaceContainerLowest,
+          borderRadius: TastyRadii.cardRadius,
+          border: Border.all(color: TastyColors.brandLine),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.cloud_upload_outlined, size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    session.isSendingPending ? l.pendingSending : l.pendingTitle,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            for (final (index, action) in actions.indexed)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text('${index + 1}. ${describe(action)}'),
+              ),
+            const SizedBox(height: 6),
+            Text(l.pendingExplain, style: TextStyle(fontSize: 13, color: TastyColors.brandMute, height: 1.4)),
+            const SizedBox(height: 10),
+            DriverSecondaryAction(
+              key: const Key('delivery-pending-retry'),
+              label: l.pendingSendNow,
+              onPressed: session.isSendingPending ? null : () => session.sendPendingActions(),
+            ),
+          ],
         ),
       ),
     );

@@ -4,12 +4,17 @@ declare(strict_types=1);
 
 namespace App\Application\Customers;
 
+use App\Application\Growth\LoyaltyTiers;
+use App\Application\Money\ExchangeRates;
+use App\Domain\Shared\Currency;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Domain\Shared\Money;
 use App\Models\Customer;
 use App\Models\LoyaltyEntry;
 use App\Models\Order;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -48,7 +53,21 @@ final class LoyaltyLedger
             return null;
         }
 
-        $points = intdiv($order->total_centimes, 100 * 100) * self::POINTS_PER_HUNDRED_CDF;
+        /*
+         * Earned on the food, not on the delivery fee, the small-order fee or
+         * tax (audit G-174): points reward what was bought from the
+         * restaurant, less every discount (points and codes alike).
+         *
+         * Then valued in francs (audit G-122): a dollar order is converted
+         * at the administrators' rate first, rather than its cents being
+         * counted as centimes. A tier raises the earning (audit G-127).
+         */
+        $food = max(0, (int) $order->subtotal_centimes - (int) $order->discount_centimes);
+        $francs = $this->francValue($food, (string) ($order->currency ?? 'CDF'), $order->delivered_at ?? now());
+        $base = intdiv($francs, 100 * 100) * self::POINTS_PER_HUNDRED_CDF;
+        $customer = Customer::find($order->customer_id);
+        $multiplier = $customer === null ? 100 : app(LoyaltyTiers::class)->tierFor($customer)['earn_multiplier_percent'];
+        $points = intdiv($base * $multiplier, 100);
 
         if ($points <= 0) {
             return null;
@@ -70,7 +89,9 @@ final class LoyaltyLedger
                 'reason' => 'earned',
                 'points' => $points,
                 'order_id' => $order->id,
-                'note' => 'Delivered order '.$order->reference,
+                // No sentence stored: the ledger says why from the reason
+                // and the order, in the reader's language (audit NF-054).
+                'note' => null,
                 'occurred_at' => now(),
             ]));
         } catch (QueryException $e) {
@@ -131,7 +152,7 @@ final class LoyaltyLedger
                 'reason' => 'redeemed',
                 'points' => -$points,
                 'order_id' => $order?->id,
-                'note' => $order === null ? null : 'Redeemed against '.$order->reference,
+                'note' => null,
                 'occurred_at' => now(),
             ]);
         });
@@ -142,11 +163,13 @@ final class LoyaltyLedger
      */
     public function reverse(Order $order, ?string $note = null): ?LoyaltyEntry
     {
+        // Net of anything already given back for this order (an item taken
+        // off, review F6), so a later cancellation never returns it twice.
         $spent = (int) LoyaltyEntry::where('order_id', $order->id)
-            ->where('reason', 'redeemed')
+            ->whereIn('reason', ['redeemed', 'reversed'])
             ->sum('points');
 
-        if ($spent === 0) {
+        if ($spent >= 0) {
             return null;
         }
 
@@ -156,7 +179,33 @@ final class LoyaltyLedger
             // $spent is negative, so this returns them.
             'points' => abs($spent),
             'order_id' => $order->id,
-            'note' => $note ?? 'Reversed for '.$order->reference,
+            'note' => $note,
+            'occurred_at' => now(),
+        ]);
+    }
+
+    /**
+     * Give back part of the points spent on an order whose discount shrank
+     * (an item was taken off, review F6). Never more than is still spent on
+     * the order.
+     */
+    public function returnPart(Order $order, int $points, ?string $note = null): ?LoyaltyEntry
+    {
+        $stillSpent = -(int) LoyaltyEntry::where('order_id', $order->id)
+            ->whereIn('reason', ['redeemed', 'reversed'])
+            ->sum('points');
+        $points = min($points, $stillSpent);
+
+        if ($points <= 0) {
+            return null;
+        }
+
+        return LoyaltyEntry::create([
+            'customer_id' => $order->customer_id,
+            'reason' => 'reversed',
+            'points' => $points,
+            'order_id' => $order->id,
+            'note' => $note,
             'occurred_at' => now(),
         ]);
     }
@@ -172,6 +221,127 @@ final class LoyaltyLedger
             'note' => $note,
             'occurred_at' => now(),
         ]);
+    }
+
+    /**
+     * Points given by support to make up for something that went wrong
+     * (tracker G-129).
+     *
+     * Capped twice: a single gift, and everything one customer received this
+     * way in the last thirty days. The customer row is locked while the
+     * thirty-day total is read, so two administrators answering the same
+     * complaint at once cannot both slip under the cap. The reason is kept
+     * on the entry for staff; the customer sees "a gift from TastyLife"
+     * (LoyaltyController), never the internal note.
+     */
+    public function goodwill(Customer $customer, int $points, User $actor, string $reason): LoyaltyEntry
+    {
+        $perGrant = (int) config('growth.goodwill.max_points_per_grant', 50000);
+        $perMonth = (int) config('growth.goodwill.max_points_per_30_days', 100000);
+
+        if ($points < 1 || $points > $perGrant) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'points' => [__('Give between 1 and :max points at a time.', ['max' => $perGrant])],
+            ]);
+        }
+
+        return DB::transaction(function () use ($customer, $points, $actor, $reason, $perMonth): LoyaltyEntry {
+            DB::table('customers')->where('id', $customer->id)->lockForUpdate()->first();
+
+            $given = (int) LoyaltyEntry::where('customer_id', $customer->id)
+                ->where('reason', 'goodwill')
+                ->where('occurred_at', '>=', now()->subDays(30))
+                ->sum('points');
+
+            if ($given + $points > $perMonth) {
+                throw DomainException::of(ErrorCode::ValidationFailed, [
+                    'points' => [__('This customer can receive :left more goodwill points in the next thirty days (at most :max in thirty days).', [
+                        'left' => max(0, $perMonth - $given),
+                        'max' => $perMonth,
+                    ])],
+                ]);
+            }
+
+            return LoyaltyEntry::create([
+                'customer_id' => $customer->id,
+                'reason' => 'goodwill',
+                'points' => $points,
+                'actor_id' => $actor->id,
+                'note' => mb_substr($reason, 0, 255),
+                'occurred_at' => now(),
+            ]);
+        });
+    }
+
+    /**
+     * What points are worth in an order's currency (audit G-122). A point
+     * is worth a fixed amount of francs; in dollars it is converted at the
+     * administrators' rate.
+     */
+    public function valueIn(int $points, Currency $currency): int
+    {
+        $francs = $this->centimesFor($points);
+
+        return $currency === Currency::CDF
+            ? $francs
+            : app(ExchangeRates::class)->convert(Money::of($francs, Currency::CDF), $currency)->minor;
+    }
+
+    /**
+     * What spending these points takes off an order, and how many it uses.
+     *
+     * The discount never goes past $ceilingMinor (the food left after any
+     * discount code), and only the points that discount needs are spent:
+     * asking for more than the food is worth does not take the rest (audit
+     * G-142). Checkout shows this before the order is placed and placement
+     * charges exactly the same, so the two can never disagree (tracker
+     * CA-14).
+     *
+     * @return array{points: int, discount_minor: int}
+     */
+    public function discountFor(int $requestedPoints, int $ceilingMinor, Currency $currency): array
+    {
+        if ($requestedPoints <= 0 || $ceilingMinor <= 0) {
+            return ['points' => 0, 'discount_minor' => 0];
+        }
+
+        $discount = min($this->valueIn($requestedPoints, $currency), $ceilingMinor);
+        $points = $this->pointsWorth($discount, $currency);
+
+        return ['points' => $points, 'discount_minor' => $this->valueIn($points, $currency)];
+    }
+
+    /** The whole points a discount of this size, in this currency, uses. */
+    public function pointsWorth(int $minor, Currency $currency): int
+    {
+        if ($currency === Currency::CDF) {
+            return $this->pointsFor($minor);
+        }
+
+        $points = $this->pointsFor(
+            app(ExchangeRates::class)->convert(Money::of(max(0, $minor), $currency), Currency::CDF)->minor,
+        );
+
+        // Rounding through the rate must never let the points buy more than
+        // the discount they were asked for.
+        while ($points > 0 && $this->valueIn($points, $currency) > $minor) {
+            $points--;
+        }
+
+        return $points;
+    }
+
+    private function francValue(int $minor, string $currency, \DateTimeInterface $at): int
+    {
+        if ($currency === Currency::CDF->value) {
+            return $minor;
+        }
+
+        $rates = app(ExchangeRates::class);
+        $rate = $rates->rateFor(Currency::from($currency), Currency::CDF, CarbonImmutable::instance($at));
+
+        // No rate entered: nothing is earned rather than a made-up amount.
+        return $rate === null ? 0 : $rates->convert(Money::of($minor, $currency), Currency::CDF, CarbonImmutable::instance($at))->minor;
     }
 
     public function centimesFor(int $points): int

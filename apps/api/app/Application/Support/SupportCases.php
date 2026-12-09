@@ -1,0 +1,231 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\Support;
+
+use App\Application\Audit\AuditLogger;
+use App\Application\Cities\CityDirectory;
+use App\Domain\Shared\ErrorCode;
+use App\Domain\Shared\Exceptions\DomainException;
+use App\Models\Branch;
+use App\Models\Delivery;
+use App\Models\Dispute;
+use App\Models\Order;
+use App\Models\SupportCase;
+use App\Models\SupportCaseEvent;
+use App\Models\SupportSlaTarget;
+use App\Models\SupportTeam;
+use App\Models\User;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * Support cases with response and resolution targets (audit G-129).
+ *
+ * Every request for help becomes a case: a driver stuck at a door, a customer
+ * with a problem on an order, a dispute. A case is routed to a team, may be
+ * assigned to one person, and carries the times by which it must be answered
+ * and resolved, from the targets for its priority. A scheduled job flags the
+ * ones that missed; the flag stays even after the case is closed, because a
+ * target that was missed was missed.
+ */
+final class SupportCases
+{
+    public const TOPICS = ['driver_stuck', 'order_late', 'order_wrong', 'payment', 'account', 'dispute', 'other'];
+
+    public const PRIORITIES = ['urgent', 'high', 'normal', 'low'];
+
+    /** Used when the targets table is empty, so a case can always open. */
+    private const FALLBACK_TARGETS = [
+        'urgent' => [5, 60], 'high' => [15, 240], 'normal' => [60, 1440], 'low' => [240, 4320],
+    ];
+
+    public function __construct(private readonly AuditLogger $audit) {}
+
+    /**
+     * @param  array{order?: ?Order, delivery?: ?Delivery, dispute?: ?Dispute}  $about
+     */
+    public function open(string $source, string $topic, string $priority, ?User $requester, ?string $message, string $teamCode, array $about = []): SupportCase
+    {
+        $order = $about['order'] ?? null;
+        $delivery = $about['delivery'] ?? null;
+        $dispute = $about['dispute'] ?? null;
+
+        $cityId = ($order === null ? null : Branch::withTrashed()->whereKey($order->branch_id)->value('city_id'))
+            ?? app(CityDirectory::class)->defaultId();
+        [$respond, $resolve] = $this->targets($priority);
+        $opened = now();
+
+        return DB::transaction(function () use ($source, $topic, $priority, $requester, $message, $teamCode, $order, $delivery, $dispute, $cityId, $respond, $resolve, $opened): SupportCase {
+            $team = SupportTeam::where('code', $teamCode)->where('active', true)->first();
+
+            $case = SupportCase::create([
+                'reference' => 'SC-'.strtoupper(Str::random(8)),
+                'source' => $source,
+                'topic_code' => $topic,
+                'message' => $message === null || trim($message) === '' ? null : trim($message),
+                'priority' => $priority,
+                'status' => 'open',
+                'support_team_id' => $team?->getKey(),
+                'requester_id' => $requester?->id,
+                'city_id' => $cityId,
+                'order_id' => $order?->id,
+                'delivery_id' => $delivery?->id,
+                'dispute_id' => $dispute?->getKey(),
+                'opened_at' => $opened,
+                'respond_by' => $opened->copy()->addMinutes($respond),
+                'resolve_by' => $opened->copy()->addMinutes($resolve),
+            ]);
+
+            $this->event($case, 'opened', $requester, null);
+
+            return $case;
+        });
+    }
+
+    /**
+     * A driver's help request on a delivery. Sent again, it is the same case.
+     */
+    public function openForDriverHelp(Delivery $delivery, User $driverUser, string $reason): SupportCase
+    {
+        $existing = SupportCase::where('delivery_id', $delivery->id)->where('source', 'driver_help')->where('status', '!=', 'resolved')->first();
+        if ($existing !== null) {
+            return $existing;
+        }
+
+        try {
+            return $this->open('driver_help', 'driver_stuck', 'urgent', $driverUser, $reason, 'operations', [
+                'delivery' => $delivery,
+                'order' => $delivery->order instanceof Order ? $delivery->order : null,
+            ]);
+        } catch (QueryException $e) {
+            if (($e->errorInfo[0] ?? null) === '23505') {
+                return SupportCase::where('delivery_id', $delivery->id)->where('source', 'driver_help')->where('status', '!=', 'resolved')->firstOrFail();
+            }
+
+            throw $e;
+        }
+    }
+
+    public function openForDispute(Dispute $dispute, Order $order, User $opener): SupportCase
+    {
+        $team = $dispute->getAttribute('opened_by_party') === 'restaurant' ? 'restaurant-success' : 'customer-care';
+
+        return $this->open('dispute', 'dispute', 'normal', $opener, null, $team, ['order' => $order, 'dispute' => $dispute]);
+    }
+
+    public function resolveForDispute(Dispute $dispute, User $actor): void
+    {
+        SupportCase::where('dispute_id', $dispute->getKey())->where('status', '!=', 'resolved')->get()
+            ->each(fn (SupportCase $case) => $this->resolve($case, $actor, 'dispute_closed'));
+    }
+
+    public function assign(SupportCase $case, ?SupportTeam $team, ?User $assignee, User $actor): SupportCase
+    {
+        if ($assignee !== null && $team !== null && ! $team->members()->whereKey($assignee->id)->exists()) {
+            throw DomainException::of(ErrorCode::ValidationFailed, ['assignee_id' => [__('That person is not in the chosen team.')]]);
+        }
+
+        return DB::transaction(function () use ($case, $team, $assignee, $actor): SupportCase {
+            $before = ['team' => $case->getAttribute('support_team_id'), 'assigned_to' => $case->getAttribute('assigned_to')];
+            $case->forceFill([
+                'support_team_id' => $team?->getKey() ?? $case->getAttribute('support_team_id'),
+                'assigned_to' => $assignee?->id,
+            ])->save();
+            $this->event($case, 'assigned', $actor, null);
+            $this->audit->record('support.case_assigned', $case, $actor, null, $before, [
+                'team' => $case->getAttribute('support_team_id'), 'assigned_to' => $case->getAttribute('assigned_to'),
+            ]);
+
+            return $case;
+        });
+    }
+
+    /** The first answer: stops the response clock. */
+    public function acknowledge(SupportCase $case, User $actor, ?string $note): SupportCase
+    {
+        if ($case->getAttribute('status') !== 'open') {
+            throw DomainException::of(ErrorCode::InvalidStageTransition, ['from' => $case->getAttribute('status'), 'to' => 'acknowledged']);
+        }
+
+        return DB::transaction(function () use ($case, $actor, $note): SupportCase {
+            $case->forceFill(['status' => 'acknowledged', 'first_response_at' => now()])->save();
+            $this->event($case, 'acknowledged', $actor, $note);
+
+            return $case;
+        });
+    }
+
+    public function resolve(SupportCase $case, User $actor, string $code, ?string $note = null): SupportCase
+    {
+        if ($case->getAttribute('status') === 'resolved') {
+            throw DomainException::of(ErrorCode::InvalidStageTransition, ['from' => 'resolved', 'to' => 'resolved']);
+        }
+
+        return DB::transaction(function () use ($case, $actor, $code, $note): SupportCase {
+            $case->forceFill([
+                'status' => 'resolved',
+                'resolution_code' => $code,
+                'resolved_at' => now(),
+                'first_response_at' => $case->getAttribute('first_response_at') ?? now(),
+            ])->save();
+            $this->event($case, 'resolved', $actor, $note);
+
+            return $case;
+        });
+    }
+
+    public function note(SupportCase $case, User $actor, string $note): SupportCaseEvent
+    {
+        return $this->event($case, 'note', $actor, $note);
+    }
+
+    /**
+     * Flag every case that has missed a target. Run by the scheduler.
+     *
+     * @return array{response: int, resolution: int}
+     */
+    public function flagBreaches(): array
+    {
+        $now = now();
+
+        $response = SupportCase::whereNull('response_breached_at')
+            ->where('respond_by', '<', $now)
+            ->where(fn ($q) => $q->whereNull('first_response_at')->orWhereColumn('first_response_at', '>', 'respond_by'))
+            ->update(['response_breached_at' => $now, 'updated_at' => $now]);
+
+        $resolution = SupportCase::whereNull('resolution_breached_at')
+            ->where('resolve_by', '<', $now)
+            ->where(fn ($q) => $q->whereNull('resolved_at')->orWhereColumn('resolved_at', '>', 'resolve_by'))
+            ->update(['resolution_breached_at' => $now, 'updated_at' => $now]);
+
+        return ['response' => $response, 'resolution' => $resolution];
+    }
+
+    /**
+     * @return array{0: int, 1: int} minutes to respond, minutes to resolve
+     */
+    private function targets(string $priority): array
+    {
+        $row = SupportSlaTarget::where('priority', $priority)->first();
+
+        if ($row === null) {
+            return self::FALLBACK_TARGETS[$priority] ?? self::FALLBACK_TARGETS['normal'];
+        }
+
+        return [(int) $row->getAttribute('response_minutes'), (int) $row->getAttribute('resolution_minutes')];
+    }
+
+    private function event(SupportCase $case, string $action, ?User $actor, ?string $note): SupportCaseEvent
+    {
+        return SupportCaseEvent::create([
+            'support_case_id' => $case->getKey(),
+            'action' => $action,
+            'actor_id' => $actor?->id,
+            'note' => $note === null || trim($note) === '' ? null : trim($note),
+            'occurred_at' => now(),
+        ]);
+    }
+}

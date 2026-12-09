@@ -32,7 +32,44 @@ final class PushNotifier
 
     public function orderChanged(Order $order, string $to): void
     {
-        $message = match ($to) {
+        // A pickup order's "ready" is the moment to come to the counter, and
+        // its "delivered" is the customer collecting it (audit G-131).
+        $pickup = $order->getAttribute('fulfilment') === 'pickup';
+
+        $message = match (true) {
+            $pickup && $to === OrderStatus::Ready->value => [self::translatable('Ready to collect'), self::translatable('Order :reference is ready at :restaurant. Show the reference at the counter.')],
+            $pickup && $to === OrderStatus::Delivered->value => [self::translatable('Collected'), self::translatable('You collected order :reference. Enjoy your meal!')],
+            default => $this->orderMessage($to),
+        };
+
+        $this->sendOrderMessage($order, $to, $message);
+    }
+
+    /**
+     * Tell a person something, in their inbox and (unless they opted out of
+     * order updates) on their locked phone.
+     *
+     * For events outside the order lifecycle: an item taken off an order, a
+     * failed delivery, a driver document about to expire (audit G-121,
+     * G-131). Title and body are translation keys rendered per device.
+     *
+     * @param  array{0: string, 1: string}  $message
+     * @param  array<string, string>  $replace
+     * @param  array<string, string>  $data  must include 'type'
+     */
+    public function notify(int $userId, string $app, array $message, array $replace, array $data, bool $inbox = true): void
+    {
+        if ($inbox) {
+            $this->keep($userId, $message, $replace, $data);
+        }
+
+        $this->queue($userId, $app, $message, $replace, $data);
+    }
+
+    /** @return array{0: string, 1: string}|null */
+    private function orderMessage(string $to): ?array
+    {
+        return match ($to) {
             OrderStatus::Accepted->value => [self::translatable('Order accepted'), self::translatable(':restaurant has accepted order :reference.')],
             OrderStatus::Preparing->value => [self::translatable('Being prepared'), self::translatable(':restaurant is preparing your order.')],
             OrderStatus::PickedUp->value => [self::translatable('On the way to you'), self::translatable('Order :reference has left the restaurant.')],
@@ -40,7 +77,13 @@ final class PushNotifier
             OrderStatus::Cancelled->value => [self::translatable('Order cancelled'), self::translatable('Order :reference was cancelled.')],
             default => null,
         };
+    }
 
+    /**
+     * @param  array{0: string, 1: string}|null  $message
+     */
+    private function sendOrderMessage(Order $order, string $to, ?array $message): void
+    {
         $customer = $order->customer;
         $userId = $customer?->user_id;
 
@@ -64,12 +107,19 @@ final class PushNotifier
 
     public function offerCreated(Driver $driver, Delivery $delivery): void
     {
+        /*
+         * Expires with the offer (RM-47). A phone that only comes back into
+         * signal after the offer has gone is not woken for it, and the push
+         * service and the providers drop it at that moment.
+         */
+        $expiresAt = $delivery->offers()->where('driver_id', $driver->id)->latest('id')->first()?->getAttribute('expires_at');
+
         $this->queue($driver->user_id, 'driver', [
             self::translatable('New delivery offer'),
             self::translatable('A delivery from :restaurant is waiting for you. Answer before it expires.'),
         ], [
             'restaurant' => $delivery->order->branch->restaurant->name,
-        ], ['type' => 'offer.created', 'delivery_id' => $delivery->public_id]);
+        ], ['type' => 'offer.created', 'delivery_id' => $delivery->public_id], $expiresAt?->toIso8601String());
     }
 
     /**
@@ -108,13 +158,14 @@ final class PushNotifier
      * @param  array{0: string, 1: string}  $message
      * @param  array<string, string>  $replace
      * @param  array<string, string>  $data
+     * @param  string|null  $expiresAt  when the news is stale; the push default without
      */
-    private function queue(int $userId, string $app, array $message, array $replace, array $data): void
+    private function queue(int $userId, string $app, array $message, array $replace, array $data, ?string $expiresAt = null): void
     {
         if (! $this->flags->active('push-notifications', User::find($userId))) {
             return;
         }
 
-        DB::afterCommit(fn () => SendPushNotification::dispatch($userId, $app, $message[0], $message[1], $replace, $data));
+        DB::afterCommit(fn () => SendPushNotification::dispatch($userId, $app, $message[0], $message[1], $replace, $data, null, $expiresAt));
     }
 }

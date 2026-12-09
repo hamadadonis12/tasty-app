@@ -10,13 +10,13 @@ import 'package:flutter_test/flutter_test.dart';
 /// timer. A customer could be told their food was two minutes away while it
 /// sat on a counter, and the "order" existed nowhere but their phone.
 ///
-/// All of it is the backend's now. The simulation still exists, in one file,
-/// under lib/gallery, so the design of those states can be reviewed - and this
-/// test is what stops it being wired back into a screen a customer reaches.
+/// All of it is the backend's now, and the simulation - with the developer
+/// gallery that drove it - has been deleted (audit CA-30). This test is what
+/// stops it coming back.
 void main() {
   /// Everything a customer can actually get to.
   List<File> productionSources() {
-    final roots = ['lib/screens/customer', 'lib/features', 'lib/widgets', 'lib/state'];
+    final roots = ['lib'];
     final files = <File>[];
 
     for (final root in roots) {
@@ -27,9 +27,6 @@ void main() {
         if (entity is File && entity.path.endsWith('.dart')) files.add(entity);
       }
     }
-
-    // main.dart is reachable by definition.
-    files.add(File('lib/main.dart'));
 
     return files;
   }
@@ -62,10 +59,6 @@ void main() {
     final offences = <String>[];
 
     for (final file in productionSources()) {
-      // The cart controller still holds the simulation for the gallery to
-      // drive; what matters is that no screen calls into it.
-      if (file.path.endsWith('lib/state/cart_controller.dart')) continue;
-
       final contents = file.readAsStringSync();
 
       for (final entry in forbidden.entries) {
@@ -78,16 +71,22 @@ void main() {
     expect(offences, isEmpty, reason: offences.join('\n'));
   });
 
-  test('the simulated tracker lives only in the gallery', () {
-    final simulated = File('lib/gallery/showcase/simulated_order_tracking_screen.dart');
+  test('the simulated screens and the gallery are gone', () {
+    for (final path in [
+      'lib/gallery',
+      'lib/gallery_app.dart',
+      'lib/owner',
+      'lib/screens/admin',
+      'lib/screens/driver',
+      'lib/screens/restaurant',
+    ]) {
+      expect(
+        FileSystemEntity.typeSync(path),
+        FileSystemEntityType.notFound,
+        reason: '$path is demo code no customer can reach',
+      );
+    }
 
-    expect(
-      simulated.existsSync(),
-      isTrue,
-      reason: 'the simulated tracker should be kept for the gallery, not deleted',
-    );
-
-    // And nothing a customer reaches imports it.
     for (final file in productionSources()) {
       expect(
         file.readAsStringSync(),
@@ -125,8 +124,13 @@ void main() {
   });
 
   test('the real tracking screen is what production navigates to', () {
+    // A tapped notification goes through OrderLink, which Home answers with
+    // the tracker (RM-42); main.dart no longer opens a screen itself.
+    final main = File('lib/main.dart').readAsStringSync();
+    expect(main, contains('OrderLink.instance.open'));
+    expect(main, isNot(contains('LiveOrderTrackingScreen')));
+
     for (final path in [
-      'lib/main.dart',
       'lib/screens/customer/home_shell.dart',
       'lib/screens/customer/checkout_payment_screen.dart',
     ]) {

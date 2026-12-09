@@ -1,0 +1,75 @@
+---
+# The application's folders, tools, backup schedule and log rotation.
+# The code itself arrives by deploy/release.sh (docs/ops/deploys.md), not here.
+
+- name: Application folder
+  ansible.builtin.file:
+    path: "{{ tastylife_root }}"
+    state: directory
+    owner: root
+    group: tastylife
+    mode: "0750"
+
+- name: Private folders (settings, provider keys)
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  loop:
+    - "{{ tastylife_root }}/deploy"
+    - "{{ tastylife_root }}/deploy/secrets"
+    - /root/.config/sops/age
+
+- name: Backup and metrics folders
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: /var/backups/tastylife, mode: "0700" }
+    - { path: "/var/backups/tastylife-staging", mode: "0700" }
+    - { path: /var/lib/tastylife/metrics, mode: "0755" }
+
+- name: SOPS, for encrypted settings files (docs/ops/secrets.md)
+  vars:
+    tastylife_sops_arch: "{{ 'arm64' if ansible_facts['architecture'] == 'aarch64' else 'amd64' }}"
+    tastylife_sops_base: "https://github.com/getsops/sops/releases/download/v{{ tastylife_sops_version }}"
+  ansible.builtin.get_url:
+    url: "{{ tastylife_sops_base }}/sops-v{{ tastylife_sops_version }}.linux.{{ tastylife_sops_arch }}"
+    dest: /usr/local/bin/sops
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Nightly backup
+  ansible.builtin.cron:
+    name: tastylife backup
+    cron_file: tastylife-backup
+    user: root
+    hour: "{{ tastylife_backup_hour if tastylife_env == 'production' else (tastylife_backup_hour | int + 1) }}"
+    minute: "{{ tastylife_backup_minute }}"
+    job: >-
+      TASTYLIFE_ENV={{ tastylife_env }} {{ tastylife_root }}/deploy/backup.sh
+      >> /var/log/tastylife-backup.log 2>&1
+
+- name: Rotation of the backup log
+  ansible.builtin.template:
+    src: logrotate.j2
+    dest: /etc/logrotate.d/tastylife
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: The everyday command, for everyone on the team
+  ansible.builtin.copy:
+    dest: /etc/profile.d/tastylife.sh
+    content: |
+      # Managed by Ansible. `tl ps`, `tl logs -f app` (deploy/tl).
+      alias tl='sudo TASTYLIFE_ENV={{ tastylife_env }} {{ tastylife_root }}/deploy/tl'
+    owner: root
+    group: root
+    mode: "0644"

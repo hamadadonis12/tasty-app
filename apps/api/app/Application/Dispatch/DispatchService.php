@@ -4,10 +4,16 @@ declare(strict_types=1);
 
 namespace App\Application\Dispatch;
 
+use App\Application\Earnings\PayoutRates;
+use App\Application\Events\DomainEvents;
+use App\Application\Money\ExchangeRates;
 use App\Application\Realtime\EventBus;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Providers\H3Index;
 use App\Domain\Providers\RouteEstimator;
+use App\Domain\Shared\Currency;
+use App\Domain\Shared\Exceptions\DomainException;
+use App\Domain\Shared\Money;
 use App\Models\Delivery;
 use App\Models\DispatchAttempt;
 use App\Models\DispatchAttemptRejection;
@@ -35,6 +41,7 @@ final class DispatchService
         private readonly DispatchRanker $ranker,
         private readonly RouteEstimator $routes,
         private readonly EventBus $events,
+        private readonly PayoutRates $payouts,
     ) {}
 
     /**
@@ -97,6 +104,10 @@ final class DispatchService
             ]);
         }
 
+        // A driver already heading to this branch may take it too (G-124),
+        // alongside the free drivers asked below: the first to accept wins.
+        $this->offerGrouped($delivery);
+
         if ($candidates->isEmpty()) {
             return $delivery->fresh();
         }
@@ -158,6 +169,26 @@ final class DispatchService
         return null;
     }
 
+    /**
+     * Offer this delivery to the driver it fits best as a second order
+     * (grouped deliveries, tracker G-124), when the city has them switched on.
+     */
+    public function offerGrouped(Delivery $delivery): ?DispatchOffer
+    {
+        $best = app(DeliveryGrouping::class)->bestHost($delivery);
+
+        if ($best === null) {
+            return null;
+        }
+
+        return $this->offerToDriver($delivery, [
+            'driver' => $best['driver'],
+            'score' => null,
+            'grouped_with' => $best['host'],
+            'extra_minutes' => $best['extra_minutes'],
+        ], 0);
+    }
+
     private function offerToDriver(Delivery $delivery, array $entry, int $index): ?DispatchOffer
     {
         $driver = $entry['driver'];
@@ -200,6 +231,9 @@ final class DispatchService
                      */
                     'expires_at' => now()->addSeconds((int) config('dispatch.offer_ttl_seconds')),
                     'offered_at' => now(),
+                    // A second order for a driver already on their way (G-124).
+                    'grouped_with_delivery_id' => isset($entry['grouped_with']) ? $entry['grouped_with']->getKey() : null,
+                    'group_extra_minutes' => $entry['extra_minutes'] ?? null,
                 ]);
             });
         } catch (UniqueConstraintViolationException) {
@@ -290,12 +324,18 @@ final class DispatchService
         $branch = $order->branch;
 
         $candidates = $this->candidatesFor($order, $branch);
+        $grouped = $this->offerGrouped($delivery);
 
         if ($candidates->isEmpty()) {
-            return null;
+            return $grouped;
         }
 
-        return $this->offerTo($delivery, $this->ranker->rank($candidates, $order, $branch));
+        /*
+         * As many drivers as a first dispatch asks (audit G-175): re-dispatch
+         * used to ask exactly one, whatever dispatch.broadcast_count said, so
+         * a declined order crawled through drivers one at a time.
+         */
+        return $this->offerToTop($delivery, $this->ranker->rank($candidates, $order, $branch))[0] ?? $grouped;
     }
 
     /** @return Collection<int, Driver> */
@@ -379,18 +419,40 @@ final class DispatchService
         $pickupToDropoff = $this->h3->gridDistance($branch->h3_cell, $customerCell);
         $dropoff = $this->routes->estimate($branch->h3_cell, $customerCell);
 
+        /*
+         * Paid in the order's currency (audit NF-050): the franc rates
+         * converted at today's exchange rate, or francs when no rate has been
+         * entered. The amount and its currency are kept together.
+         */
+        $payout = $this->payouts->forDistance(
+            $pickupToDropoff,
+            Currency::tryFrom((string) ($order->getAttribute('currency') ?? '')) ?? Currency::CDF,
+            now(),
+        );
+
+        $busyBonus = $this->busyBonus($order, $payout->currency);
+
         try {
             // Its own savepoint, so a lost race does not poison an outer
             // transaction.
-            return DB::transaction(fn (): Delivery => Delivery::create([
-                'order_id' => $order->id,
-                'stage' => DeliveryStage::OfferPending,
-                'branch_h3' => $branch->h3_cell,
-                'customer_h3' => $customerCell,
-                'dropoff_grid_distance' => $pickupToDropoff,
-                'dropoff_eta_at' => now()->addMinutes((int) ceil((float) $dropoff['minutes'])),
-                'payout_centimes' => $this->payoutFor($pickupToDropoff),
-            ]));
+            return DB::transaction(function () use ($order, $branch, $customerCell, $pickupToDropoff, $dropoff, $payout, $busyBonus): Delivery {
+                $delivery = Delivery::create([
+                    'order_id' => $order->id,
+                    'stage' => DeliveryStage::OfferPending,
+                    'branch_h3' => $branch->h3_cell,
+                    'customer_h3' => $customerCell,
+                    'dropoff_grid_distance' => $pickupToDropoff,
+                    'dropoff_eta_at' => now()->addMinutes((int) ceil((float) $dropoff['minutes'])),
+                    'payout_centimes' => $payout->minor + $busyBonus,
+                    'payout_currency' => $payout->currency->value,
+                    'busy_bonus_centimes' => $busyBonus,
+                ]);
+
+                // In the same savepoint: a lost race takes its event with it.
+                app(DomainEvents::class)->deliveryCreated($delivery);
+
+                return $delivery;
+            });
         } catch (UniqueConstraintViolationException $e) {
             /*
              * Admin dispatch and the background job ran at the same moment
@@ -414,14 +476,32 @@ final class DispatchService
     }
 
     /**
-     * Payout scales with the dropoff leg - the distance the driver actually
-     * carries the food - plus a flat base so a short hop is still worth taking.
+     * The driver's part of the busy-time fee the customer paid (tracker
+     * G-124), in the payout's currency.
+     *
+     * The order keeps the share in its own currency. A payout that stayed in
+     * francs for want of an exchange rate gets the share converted; with no
+     * rate either way the bonus is left out rather than paid in the wrong
+     * money, and the order still shows what was owed.
      */
-    private function payoutFor(int $gridDistance): int
+    private function busyBonus(Order $order, Currency $payoutCurrency): int
     {
-        $base = 150000;      // 1,500 CDF
-        $perRing = 40000;    //   400 CDF
+        $share = (int) ($order->getAttribute('busy_fee_driver_share_centimes') ?? 0);
 
-        return $base + ($gridDistance * $perRing);
+        if ($share <= 0) {
+            return 0;
+        }
+
+        $orderCurrency = Currency::tryFrom((string) ($order->getAttribute('currency') ?? '')) ?? Currency::CDF;
+
+        if ($orderCurrency === $payoutCurrency) {
+            return $share;
+        }
+
+        try {
+            return app(ExchangeRates::class)->convert(Money::of($share, $orderCurrency), $payoutCurrency)->minor;
+        } catch (DomainException) {
+            return 0;
+        }
     }
 }

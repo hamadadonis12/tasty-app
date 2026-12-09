@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Customers;
 
+use App\Application\Audit\AuditLogger;
 use App\Domain\Accounts\Role;
 use App\Domain\Customers\OtpPurpose;
 use App\Domain\Customers\PhoneNumber;
@@ -16,6 +17,7 @@ use App\Models\PendingRegistration;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Laravel\Sanctum\PersonalAccessToken;
 
 /**
  * Customer sign-in and registration.
@@ -179,11 +181,8 @@ final class CustomerAuthService
                 ]);
             }
 
-            if (Customer::whereRaw('lower(email) = ?', [mb_strtolower((string) $pending->email)])->exists()) {
-                throw DomainException::of(ErrorCode::ValidationFailed, [
-                    'email' => [__('This email is already in use.')],
-                ]);
-            }
+            // An email someone else gave is no reason to refuse (review L8):
+            // it is contact details, never verified and not unique.
 
             $customer = Customer::create([
                 'first_name' => $pending->first_name,
@@ -327,6 +326,110 @@ final class CustomerAuthService
         // One live token per device, so a lost handset cannot keep working.
         $user->tokens()->where('name', $deviceName)->delete();
 
-        return $user->createToken($deviceName)->plainTextToken;
+        $plain = $user->createToken($deviceName)->plainTextToken;
+
+        if ($user instanceof User) {
+            self::keepNewestTokens($user);
+        }
+
+        return $plain;
+    }
+
+    /** How many sign-ins one customer may hold at once (review L9). */
+    public const LIVE_TOKENS_PER_CUSTOMER = 10;
+
+    /** Retire all but the newest few tokens, so sign-ins cannot pile up. */
+    private static function keepNewestTokens(User $user): void
+    {
+        $keep = $user->tokens()->orderByDesc('id')->limit(self::LIVE_TOKENS_PER_CUSTOMER)->pluck('id');
+        $user->tokens()->whereNotIn('id', $keep)->delete();
+    }
+
+    /** How long a replaced token keeps working (see refreshToken). */
+    public const REFRESH_GRACE_MINUTES = 5;
+
+    /**
+     * Swap the token a phone is using for a new one, so a customer who uses
+     * the app stays signed in.
+     *
+     * Tokens end thirty days after they were issued (config/sanctum.php). The
+     * app asks for a new one every few days; the new token starts its own
+     * thirty days and keeps the device name, so the next sign-in on that phone
+     * still replaces it. A phone nobody opens for thirty days is still signed
+     * out.
+     *
+     * The old token is not deleted but given a few minutes to live. A reply
+     * lost on a bad connection would otherwise leave the phone holding a token
+     * that no longer works; this way it still has a working one and simply
+     * asks again next time.
+     *
+     * @return array{token: string, expires_at: string|null}
+     */
+    public function refreshToken(User $user, PersonalAccessToken $current): array
+    {
+        /*
+         * Reuse detection (review L9). A token already swapped is swapped
+         * again in two honest cases - the reply was lost, or the app asked
+         * twice at once - and then its successor has never been used: the
+         * successor is replaced, so there is still only one. If the successor
+         * has been used, two holders have the same token, one of them not the
+         * customer: every sign-in of that device ends and both must sign in
+         * again with a code.
+         */
+        $outcome = DB::transaction(function () use ($user, $current): array {
+            /** @var PersonalAccessToken|null $locked */
+            $locked = $user->tokens()->whereKey($current->getKey())->lockForUpdate()->first();
+
+            if ($locked === null) {
+                return ['reused' => true];
+            }
+
+            if ($locked->getAttribute('rotated_at') !== null) {
+                $successor = $user->tokens()->whereKey($locked->getAttribute('replaced_by_id'))->first();
+
+                if ($successor !== null && $successor->getAttribute('last_used_at') !== null) {
+                    $user->tokens()->where('name', (string) $locked->getAttribute('name'))->delete();
+
+                    return ['reused' => true];
+                }
+
+                $successor?->delete();
+            }
+
+            $name = (string) $locked->getAttribute('name');
+
+            // Any other token of this device is an older branch: it goes.
+            $user->tokens()->where('name', $name)->whereKeyNot($locked->getKey())->delete();
+
+            $new = $user->createToken($name);
+
+            $grace = now()->addMinutes(self::REFRESH_GRACE_MINUTES);
+            $expires = $locked->getAttribute('expires_at');
+
+            $locked->forceFill([
+                'expires_at' => $expires === null || $grace->lt($expires) ? $grace : $expires,
+                'rotated_at' => now(),
+                'replaced_by_id' => $new->accessToken->getKey(),
+            ])->save();
+
+            self::keepNewestTokens($user);
+
+            return ['reused' => false, 'token' => $new->plainTextToken];
+        });
+
+        if ($outcome['reused']) {
+            app(AuditLogger::class)->record('customer.token_reuse_detected', $user, $user, 'refresh_token_reused');
+
+            throw DomainException::of(ErrorCode::Unauthenticated, message: __('Your session has ended. Please sign in again.'));
+        }
+
+        $token = (string) $outcome['token'];
+
+        $minutes = (int) config('sanctum.expiration', 0);
+
+        return [
+            'token' => $token,
+            'expires_at' => $minutes > 0 ? now()->addMinutes($minutes)->toIso8601String() : null,
+        ];
     }
 }

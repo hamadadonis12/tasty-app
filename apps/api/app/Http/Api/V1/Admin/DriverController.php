@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Admin;
 
+use App\Application\Drivers\AdminDriverSearch;
+use App\Application\Drivers\DocumentExpiry;
 use App\Application\Drivers\DriverDocuments;
 use App\Application\Drivers\KycService;
 use App\Domain\Accounts\Permission;
@@ -16,6 +18,7 @@ use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Driver;
 use App\Models\DriverDocument;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -31,21 +34,12 @@ final class DriverController extends Controller
     {
         $this->requirePermission($request, Permission::AdminDriverView);
 
-        $validated = $request->validate([
-            'kyc_status' => ['nullable', Rule::in(array_map(fn ($s) => $s->value, KycStatus::cases()))],
-            'availability' => ['nullable', Rule::in(['online', 'offline'])],
-            'search' => ['nullable', 'string', 'max:120'],
+        $validated = $request->validate(AdminDriverSearch::rules() + [
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
-        $drivers = Driver::query()
-            ->when(isset($validated['kyc_status']), fn ($q) => $q->where('kyc_status', $validated['kyc_status']))
-            ->when(isset($validated['availability']), fn ($q) => $q->where('availability', $validated['availability']))
-            ->when(isset($validated['search']), fn ($q) => $q->whereHas(
-                'user',
-                fn ($u) => $u->where('name', 'ilike', '%'.$validated['search'].'%')
-                    ->orWhere('phone', 'ilike', '%'.$validated['search'].'%')
-            ))
+        // Shared with the drivers download (G-129).
+        $drivers = app(AdminDriverSearch::class)->query($validated)
             ->with(['user', 'activeVehicle', 'currentLocation', 'currentDelivery.order'])
             ->orderBy('id')
             ->paginate(min((int) ($validated['per_page'] ?? 25), 100));
@@ -119,5 +113,85 @@ final class DriverController extends Controller
             ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
 
         return $documents->open($model, $request->user());
+    }
+
+    /**
+     * Approve or reject one document, with its expiry date (audit G-121):
+     * a renewal from an approved driver, or a corrected date.
+     */
+    public function reviewDocument(Request $request, string $driver, string $document, DriverDocuments $documents): JsonResponse
+    {
+        // Judging papers needs both: seeing them, and deciding on them.
+        $this->requirePermission($request, Permission::AdminDriverKycReview);
+        $this->requirePermission($request, Permission::AdminDriverKycDecide);
+
+        $validated = $request->validate([
+            'decision' => ['required', Rule::in(['approved', 'rejected'])],
+            'expires_on' => ['nullable', 'date_format:Y-m-d'],
+            'note' => ['required_if:decision,rejected', 'nullable', 'string', 'max:255'],
+        ]);
+
+        $model = DriverDocument::where('public_id', $document)
+            ->whereHas('driver', fn ($q) => $q->where('public_id', $driver))
+            ->firstOr(fn () => throw DomainException::of(ErrorCode::NotFound));
+
+        $reviewed = $documents->review($model, $validated['decision'], $validated['expires_on'] ?? null, $validated['note'] ?? null, $request->user());
+
+        return ApiResponse::data([
+            'id' => $reviewed->public_id,
+            'type' => $reviewed->type,
+            'status' => $reviewed->status,
+            'expires_on' => $reviewed->getAttribute('expires_on')?->format('Y-m-d'),
+        ]);
+    }
+
+    /**
+     * Documents that expire soon or have expired (audit G-121): the list an
+     * operator works from to chase renewals before drivers fall off the road.
+     */
+    public function expiringDocuments(Request $request): JsonResponse
+    {
+        $this->requirePermission($request, Permission::AdminDriverView);
+
+        $validated = $request->validate([
+            'within_days' => ['nullable', 'integer', 'min:0', 'max:365'],
+        ]);
+
+        $today = DocumentExpiry::today();
+        $until = $today->addDays((int) ($validated['within_days'] ?? 30));
+
+        $rows = DriverDocument::query()
+            ->where('status', 'approved')
+            ->whereNotNull('expires_on')
+            ->where('expires_on', '<=', $until->toDateString())
+            ->with('driver.user')
+            ->orderBy('expires_on')
+            ->limit(500)
+            ->get()
+            ->map(function (DriverDocument $d) use ($today): array {
+                $date = CarbonImmutable::parse($d->getAttribute('expires_on')->format('Y-m-d'), 'Africa/Kinshasa');
+                $driver = $d->getRelationValue('driver');
+
+                return [
+                    'document_id' => $d->public_id,
+                    'type' => $d->type,
+                    'expires_on' => $date->toDateString(),
+                    'days_left' => (int) $today->diffInDays($date, false),
+                    'expired' => $date->lt($today),
+                    'required' => in_array($d->type, DocumentExpiry::requiredExpiring(), true),
+                    'renewal_pending' => DriverDocument::query()->where('driver_id', $d->driver_id)
+                        ->where('type', $d->type)->where('status', 'pending')->exists(),
+                    'driver' => $driver instanceof Driver ? [
+                        'id' => $driver->public_id,
+                        'name' => $driver->user?->getAttribute('name'),
+                        'availability' => $driver->availability,
+                    ] : null,
+                ];
+            })->values()->all();
+
+        return ApiResponse::data($rows, meta: [
+            'within_days' => (int) ($validated['within_days'] ?? 30),
+            'expired' => collect($rows)->where('expired', true)->count(),
+        ]);
     }
 }

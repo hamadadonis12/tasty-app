@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Notifications;
 
+use App\Application\Devices\PushResultHandler;
 use App\Application\Orders\OrderStateMachine;
 use App\Domain\Orders\OrderStatus;
+use App\Domain\Providers\PushGateway;
 use App\Domain\Providers\PushSender;
+use App\Infrastructure\Push\DirectPushGateway;
 use App\Infrastructure\Push\FcmPushSender;
 use App\Infrastructure\Push\LoggingPushSender;
 use App\Jobs\SendPushNotification;
@@ -151,10 +154,12 @@ final class PushNotificationTest extends TestCase
     #[Test]
     public function each_install_gets_its_own_language_and_dead_tokens_are_forgotten(): void
     {
+        // Without Kafka the API sends Firebase pushes itself (DirectPushGateway).
         $user = User::factory()->create();
         DeviceToken::create(['user_id' => $user->id, 'token' => 'french', 'platform' => 'android', 'app' => 'customer', 'locale' => 'fr', 'last_seen_at' => now()]);
         DeviceToken::create(['user_id' => $user->id, 'token' => 'english', 'platform' => 'ios', 'app' => 'customer', 'locale' => 'en', 'last_seen_at' => now()]);
         DeviceToken::create(['user_id' => $user->id, 'token' => 'uninstalled', 'platform' => 'ios', 'app' => 'customer', 'locale' => 'en', 'last_seen_at' => now()]);
+        DeviceToken::create(['user_id' => $user->id, 'token' => 'reinstalled', 'install_id' => 'install-kept-1', 'platform' => 'android', 'app' => 'customer', 'locale' => 'en', 'last_seen_at' => now()]);
 
         $sender = new class implements PushSender
         {
@@ -163,8 +168,9 @@ final class PushNotificationTest extends TestCase
             public function send(string $token, string $title, string $body, array $data = []): array
             {
                 $this->sent[$token] = $body;
+                $dead = in_array($token, ['uninstalled', 'reinstalled'], true);
 
-                return ['delivered' => $token !== 'uninstalled', 'simulated' => false, 'unregistered' => $token === 'uninstalled', 'provider' => 'fake', 'reference' => null];
+                return ['delivered' => ! $dead, 'simulated' => false, 'unregistered' => $dead, 'provider' => 'fake', 'reference' => null];
             }
 
             public function isConfigured(): bool
@@ -179,12 +185,14 @@ final class PushNotificationTest extends TestCase
         };
 
         (new SendPushNotification($user->id, 'customer', 'Order cancelled', 'Order :reference was cancelled.', ['reference' => 'TL-1234']))
-            ->handle($sender);
+            ->handle(new DirectPushGateway($sender, new PushResultHandler));
 
         $this->assertSame('La commande TL-1234 a été annulée.', $sender->sent['french']);
         $this->assertSame('Order TL-1234 was cancelled.', $sender->sent['english']);
         $this->assertDatabaseMissing('device_tokens', ['token' => 'uninstalled']);
         $this->assertDatabaseHas('device_tokens', ['token' => 'french']);
+        // A phone with an install id stays on record without its dead token.
+        $this->assertDatabaseHas('device_tokens', ['install_id' => 'install-kept-1', 'token' => null]);
     }
 
     #[Test]
@@ -228,6 +236,88 @@ final class PushNotificationTest extends TestCase
             && $request->hasHeader('Authorization', 'Bearer google-token')
             && $request['message']['token'] === 'device-token'
             && $request['message']['data'] === ['order_id' => 'abc']);
+    }
+
+    #[Test]
+    public function fcm_sends_a_delivery_offer_so_the_driver_cannot_miss_it(): void
+    {
+        // RM-47: Android gets data it builds a ringing, full-screen
+        // notification from; iPhones get a time-sensitive alert. Both expire
+        // with the offer.
+        config(['dispatch.offer_ttl_seconds' => 45]);
+        $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
+        openssl_pkey_export($key, $pem);
+
+        Http::fake([
+            'oauth2.googleapis.com/token' => Http::response(['access_token' => 'google-token', 'expires_in' => 3600]),
+            'fcm.googleapis.com/*' => Http::response(['name' => 'projects/tastylife/messages/0:124']),
+        ]);
+
+        $fcm = new FcmPushSender(['project_id' => 'tastylife', 'client_email' => 'push@tastylife.iam', 'private_key' => $pem]);
+        $fcm->send('driver-token', 'New delivery offer', 'A delivery from Burger Lab is waiting for you.', ['type' => 'offer.created', 'delivery_id' => 'd-1']);
+
+        Http::assertSent(function (Request $request): bool {
+            if (! str_contains($request->url(), 'fcm.googleapis.com')) {
+                return false;
+            }
+
+            $message = $request['message'];
+
+            return ! isset($message['notification'])
+                && ! isset($message['android']['notification'])
+                && $message['android'] === ['priority' => 'high', 'ttl' => '45s']
+                && $message['data'] === [
+                    'type' => 'offer.created',
+                    'delivery_id' => 'd-1',
+                    'title' => 'New delivery offer',
+                    'body' => 'A delivery from Burger Lab is waiting for you.',
+                    'ttl_seconds' => '45',
+                ]
+                && $message['apns']['payload']['aps']['interruption-level'] === 'time-sensitive'
+                && $message['apns']['payload']['aps']['sound'] === 'default'
+                && $message['apns']['payload']['aps']['alert']['title'] === 'New delivery offer'
+                && $message['apns']['headers']['apns-push-type'] === 'alert';
+        });
+    }
+
+    #[Test]
+    public function a_delivery_offer_push_expires_with_the_offer(): void
+    {
+        $user = User::factory()->create();
+        DeviceToken::create(['user_id' => $user->id, 'token' => 'driver-phone', 'platform' => 'android', 'app' => 'driver', 'locale' => 'fr', 'last_seen_at' => now()]);
+
+        $gateway = new class implements PushGateway
+        {
+            /** @var list<array<string, mixed>> */
+            public array $published = [];
+
+            public function publish(string $key, array $notification): void
+            {
+                $this->published[] = $notification;
+            }
+
+            public function name(): string
+            {
+                return 'capture';
+            }
+        };
+
+        $deadline = now()->addSeconds(45)->startOfSecond();
+        $offer = fn (string $expiresAt) => new SendPushNotification(
+            $user->id, 'driver', 'New delivery offer', 'A delivery from :restaurant is waiting for you. Answer before it expires.',
+            ['restaurant' => 'Burger Lab'], ['type' => 'offer.created', 'delivery_id' => 'd-1'], null, $expiresAt,
+        );
+
+        $offer($deadline->toIso8601String())->handle($gateway);
+
+        $this->assertCount(1, $gateway->published);
+        $this->assertSame($deadline->utc()->toIso8601ZuluString(), $gateway->published[0]['expires_at']);
+        $this->assertSame('Nouvelle offre de livraison', $gateway->published[0]['deliveries'][0]['title']);
+
+        // Still in the queue when the offer ran out: nobody is woken for it.
+        $offer(now()->subSecond()->toIso8601String())->handle($gateway);
+
+        $this->assertCount(1, $gateway->published);
     }
 
     #[Test]

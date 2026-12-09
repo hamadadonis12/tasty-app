@@ -12,6 +12,7 @@ class AppConfig {
     required this.showSimulatedOtp,
     required this.developmentTools,
     this.googleMapsConfigured = false,
+    this.simulateLocation = false,
   });
 
   /// Built from the environment.
@@ -19,7 +20,7 @@ class AppConfig {
   ///   iOS Simulator     --dart-define=API_BASE_URL=http://127.0.0.1:8000/api/v1
   ///   Android Emulator  --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1
   ///   Physical phone    --dart-define=API_BASE_URL=http://`your-lan-ip`:8000/api/v1
-  ///   Staging           --dart-define=API_BASE_URL=https://staging.example/api/v1
+  ///   Staging           --dart-define=API_BASE_URL=https://api.staging.2-25-17-109.sslip.io/api/v1 --dart-define=APP_ENVIRONMENT=staging
   ///
   /// 10.0.2.2 is not a typo: the Android emulator maps it to the host's
   /// loopback, and `localhost` inside the emulator is the emulator itself.
@@ -32,6 +33,7 @@ class AppConfig {
       showSimulatedOtp: bool.fromEnvironment('CUSTOMER_SHOW_SIMULATED_OTP'),
       developmentTools: bool.fromEnvironment('CUSTOMER_DEV_TOOLS'),
       googleMapsConfigured: bool.fromEnvironment('GOOGLE_MAPS_CONFIGURED'),
+      simulateLocation: bool.fromEnvironment('CUSTOMER_SIMULATE_LOCATION'),
     );
   }
 
@@ -63,6 +65,18 @@ class AppConfig {
   /// Passed at build time:
   ///   --dart-define=GOOGLE_MAPS_CONFIGURED=true
   final bool googleMapsConfigured;
+
+  /// Whether this build stands in a fixed test point (Gombe, Kinshasa) for
+  /// the phone's location, and starts there.
+  ///
+  /// For test builds only: a tester outside Kinshasa would otherwise see no
+  /// restaurant that delivers to them. A build-time flag, like the Driver
+  /// app's DRIVER_SIMULATE_LOCATION, so no setting can switch it on in a
+  /// store build; and the delivery point says it is a test location.
+  ///
+  /// Passed at build time:
+  ///   --dart-define=CUSTOMER_SIMULATE_LOCATION=true
+  final bool simulateLocation;
 
   /// Why this build must not run, or null (audits CA-12, DA-02): a store
   /// build that talks to its server over plain http, or to this machine,

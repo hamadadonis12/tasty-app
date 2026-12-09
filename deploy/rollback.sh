@@ -1,37 +1,82 @@
 #!/usr/bin/env bash
 #
-# Go back to the previous release in one command (audit NF-065).
+# Go back to an earlier release, with the same health-gated rolling
+# replacement as a release (audits NF-065, G-63).
 #
-#   cd /opt/tastylife && deploy/rollback.sh            # the release before this one
-#   cd /opt/tastylife && deploy/rollback.sh <tag>      # a named earlier release
+#   deploy/rollback.sh            the release before this one
+#   deploy/rollback.sh <name>     a named earlier release
+#   TASTYLIFE_ENV=staging deploy/rollback.sh
 #
-# Only the code goes back. Database changes stay: a release whose migrations
-# the old code cannot read needs a fix forward, not a rollback - migrations
-# that would delete data refuse to roll back on their own (audit NF-049).
+# deploy/release.sh calls this by itself when a release turns out unhealthy.
+#
+# Only the code goes back. Database changes stay: this is why migrations must
+# be backward compatible (expand/contract, docs/ops/deploys.md) - the old code
+# keeps working on the new schema. Migrations that would delete data refuse to
+# roll back on their own (audit NF-049).
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
+# shellcheck source=deploy/lib.sh
+source "$(dirname "$0")/lib.sh"
+cd "$TL_ROOT"
 
-target="${1:-$(cat deploy/.release-previous 2>/dev/null || true)}"
+locked=0
+if [ "${1:-}" = "--locked" ]; then
+    # Called by release.sh, which already holds the lock.
+    locked=1
+    shift
+fi
+
+target="${1:-$(tl_previous_release)}"
 
 if [ -z "$target" ]; then
-    echo "No previous release recorded. Name one: deploy/rollback.sh <tag>" >&2
-    docker images --format '{{.Repository}}:{{.Tag}}' | grep '^tastylife-api:' >&2 || true
+    echo "No previous release recorded. Name one: deploy/rollback.sh <name>" >&2
+    docker images --format '{{.Repository}}:{{.Tag}}' | grep -E '(^|/)tastylife-api:' >&2 || true
     exit 1
 fi
 
-if ! docker image inspect "tastylife-api:$target" > /dev/null 2>&1; then
-    echo "Release $target is not on this server (no image tastylife-api:$target)." >&2
-    exit 1
+if (( ! locked )); then
+    mkdir -p "$TL_STATE_DIR"
+    exec 9>"$TL_STATE_DIR/lock"
+    flock -n 9 || tl_die "Another release or rollback is running."
 fi
 
-compose=(docker compose -f deploy/compose.yml --env-file deploy/.env)
+tl_compose_init
+prefix="$(tl_setting IMAGE_PREFIX)"
+export IMAGE_TAG="$target"
 
-echo "Rolling back to $target"
-# --no-build: run the images that already exist for that release.
-IMAGE_TAG="$target" "${compose[@]}" up -d --no-build --remove-orphans
+if ! docker image inspect "${prefix}tastylife-api:$target" > /dev/null 2>&1; then
+    if [ -n "$prefix" ]; then
+        tl_log "Pulling release $target"
+        "${TL_COMPOSE[@]}" pull --quiet migrate app web owner admin push-notifications caddy \
+            || tl_die "Release $target is neither on this server nor in the registry."
+    else
+        tl_die "Release $target is not on this server (no image tastylife-api:$target)."
+    fi
+fi
 
-cp deploy/.release-current deploy/.release-previous 2>/dev/null || true
-echo "$target" > deploy/.release-current
+tl_log "Rolling back to $target"
+failed=0
+for svc in "${TL_ROLLING_SERVICES[@]}"; do
+    tl_roll_service "$svc" || { failed=1; echo "WARNING: $svc did not come back healthy on $target." >&2; }
+done
+for svc in "${TL_SINGLETON_SERVICES[@]}"; do
+    tl_recreate_service "$svc" || { failed=1; echo "WARNING: $svc did not come back healthy on $target." >&2; }
+done
+"${TL_COMPOSE[@]}" up -d --no-deps --no-build caddy
+
+bad="$(tl_current_release)"
+tl_record_release "$target" "rollback${ROLLBACK_REASON:+: }${ROLLBACK_REASON:-}"
+
+# After an automatic rollback the failed release must not become the one a
+# plain `deploy/rollback.sh` goes "back" to.
+if [[ "${ROLLBACK_REASON:-}" == automatic* ]] && [ "$bad" != "$target" ]; then
+    rm -f "$TL_STATE_DIR/previous"
+    echo "$(date -u +%FT%TZ) $bad marked-failed" >> "$TL_STATE_DIR/history"
+fi
+
+if (( failed )) || ! tl_verify_release; then
+    echo "Release $target is running but not everything is healthy. Check: deploy/tl ps" >&2
+    exit 1
+fi
 
 echo "Release $target is live."

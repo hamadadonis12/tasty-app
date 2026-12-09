@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Customers;
 
+use App\Application\Cities\CityDirectory;
 use App\Application\Promotions\ExploreRanking;
 use App\Application\Restaurants\BranchSchedule;
 use App\Domain\Promotions\PromotionPlacement;
@@ -50,6 +51,9 @@ final class ServiceabilityService
     {
         $cell = $this->cellFor($lat, $lng);
 
+        // Discovery is scoped to the city the point is in (audit G-117).
+        $cityId = (int) app(CityDirectory::class)->forCell($cell)->getKey();
+
         /*
          * Covering branches, found by the cell rather than by distance.
          *
@@ -59,6 +63,7 @@ final class ServiceabilityService
          */
         $covering = Branch::query()
             ->where('status', 'active')
+            ->where('city_id', $cityId)
             ->whereHas('restaurant', fn ($q) => $q->where('status', RestaurantStatus::Active))
             ->whereHas('deliveryZone', fn ($q) => $q->where('active', true)
                 ->whereHas('cells', fn ($c) => $c->where('h3_cell', $cell)))
@@ -74,6 +79,7 @@ final class ServiceabilityService
          */
         $unzoned = Branch::query()
             ->where('status', 'active')
+            ->where('city_id', $cityId)
             ->whereNull('delivery_zone_id')
             ->whereHas('restaurant', fn ($q) => $q->where('status', RestaurantStatus::Active))
             ->with(['restaurant', 'deliveryZone'])
@@ -113,7 +119,7 @@ final class ServiceabilityService
                 // active - all three, decided here rather than in three places.
                 'orderable' => $isOpen && $row['orderable'],
                 'eta' => [
-                    'minutes' => $estimate['minutes'] + $branch->preparation_minutes,
+                    'minutes' => $estimate['minutes'] + $branch->effectivePreparationMinutes(),
                     'estimator' => $estimate['estimator'],
                     // Never presented as a road-routing time.
                     'simulated' => $estimate['simulated'],

@@ -8,6 +8,7 @@ use App\Application\Realtime\RealtimeAudiences;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\RealtimeEvent;
+use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -84,8 +85,24 @@ final class EventController extends Controller
          */
         $rows = $query->orderBy('id')->limit(($limit * 2) + 1)->get();
 
+        /*
+         * The cursor only passes rows old enough to be settled (audit G-140).
+         *
+         * Ids are handed out when a row is written, not when its transaction
+         * commits. A row written by a slower transaction can therefore appear
+         * after a higher id has already been read; a cursor moved straight to
+         * the highest id read skipped it for good. Recent rows are still
+         * delivered at once, but the cursor stays before the first of them,
+         * so the next poll reads them again together with anything that
+         * committed late in between. The app drops the repeats by event_id.
+         * A transaction that writes events is far shorter than the window.
+         */
+        $settledBefore = now()->subSeconds(max(0, (int) config('realtime.poll_settle_seconds', 30)));
+
         $events = collect();
         $lastConsumedId = $since;
+        $settledCursor = $since;
+        $holdingBack = false;
         $hasMore = false;
 
         foreach ($rows as $row) {
@@ -96,11 +113,24 @@ final class EventController extends Controller
 
             $lastConsumedId = $row->id;
 
+            $createdAt = $row->getAttribute('created_at');
+
+            if (! $holdingBack && $createdAt instanceof CarbonInterface && $createdAt->lte($settledBefore)) {
+                $settledCursor = $row->id;
+            } else {
+                $holdingBack = true;
+            }
+
             if ($events->contains(fn (RealtimeEvent $e): bool => $e->event_id === $row->event_id)) {
                 continue;
             }
 
             $events->push($row);
+        }
+
+        // Asking again at once would only return the same recent rows.
+        if ($holdingBack) {
+            $hasMore = false;
         }
 
         return ApiResponse::data([
@@ -115,9 +145,10 @@ final class EventController extends Controller
                 'created_at' => $e->created_at->toIso8601String(),
             ])->values()->all(),
 
-            // The last row consumed, not the last event returned: duplicate
-            // rows that were skipped must not be re-delivered next poll.
-            'cursor' => $lastConsumedId,
+            // The last settled row consumed, not the last event returned:
+            // duplicate rows that were skipped must not be re-delivered next
+            // poll, and recent rows are read again until settled (G-140).
+            'cursor' => $settledCursor,
             'has_more' => $hasMore,
 
             // Told by the server rather than hard-coded in three clients.
@@ -132,6 +163,36 @@ final class EventController extends Controller
             'channels' => config('realtime.transport') === 'reverb'
                 ? array_map(fn (array $a): string => "private-{$a[0]}.{$a[1]}", $audiences)
                 : [],
+
+            /*
+             * Where to open the socket (audit G-20): nothing listened before,
+             * because no client was told where the live-update server was.
+             * Reverb speaks the Pusher protocol behind Caddy's /app/* route
+             * on the API's own host, so a client joins its API address with
+             * this path - or uses the full url when one is configured. The
+             * socket only says "something changed, read the feed now"; the
+             * feed above stays the source of truth and the fallback.
+             */
+            'socket' => self::socket(),
         ]);
+    }
+
+    /** @return array{key: string, path: string, url: ?string, protocol: int}|null */
+    private static function socket(): ?array
+    {
+        $key = (string) config('broadcasting.connections.reverb.key');
+
+        if (config('realtime.transport') !== 'reverb' || $key === '') {
+            return null;
+        }
+
+        $url = trim((string) config('realtime.public_socket_url'));
+
+        return [
+            'key' => $key,
+            'path' => '/app/'.$key,
+            'url' => $url === '' ? null : rtrim($url, '/').'/app/'.$key,
+            'protocol' => 7,
+        ];
     }
 }

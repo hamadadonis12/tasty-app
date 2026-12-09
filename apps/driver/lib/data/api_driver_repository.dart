@@ -1,3 +1,5 @@
+import 'package:tastylife_push/tastylife_push.dart';
+
 import '../core/api_error.dart';
 import '../core/result.dart';
 import '../domain/models/delivery_models.dart';
@@ -13,12 +15,27 @@ import '../app/locale_controller.dart';
 /// "what the driver is probably doing" and no method that invents a stage:
 /// each call asks the server and returns what it said.
 class ApiDriverRepository implements DriverRepository {
-  ApiDriverRepository({required ApiClient client, required TokenStore tokenStore})
+  ApiDriverRepository({required ApiClient client, required TokenStore tokenStore, DeviceRegistrar? devices})
     : _client = client,
-      _tokenStore = tokenStore;
+      _tokenStore = tokenStore,
+      _devices = devices;
 
   final ApiClient _client;
   final TokenStore _tokenStore;
+
+  /// Records this phone with every sign-up and sign-in (system, model,
+  /// versions, push token) and lets go of it at sign-out. Optional so tests
+  /// can leave it out.
+  final DeviceRegistrar? _devices;
+
+  /// The phone this sign-in comes from; left out if it cannot be read.
+  Future<Map<String, dynamic>?> _deviceBlock() async {
+    try {
+      return await _devices?.deviceBlock();
+    } catch (_) {
+      return null;
+    }
+  }
 
   @override
   Future<Result<DriverProfile>> login({
@@ -26,6 +43,7 @@ class ApiDriverRepository implements DriverRepository {
     required String password,
     required String deviceName,
   }) async {
+    final device = await _deviceBlock();
     final result = await _client.post(
       '/auth/login',
       body: {
@@ -34,6 +52,7 @@ class ApiDriverRepository implements DriverRepository {
         // Sending this is what makes the backend issue a bearer token rather
         // than a browser session, which a phone cannot hold.
         'device_name': deviceName,
+        'device': ?device,
       },
     );
 
@@ -41,8 +60,45 @@ class ApiDriverRepository implements DriverRepository {
     if (failure != null) return Failure<DriverProfile>(failure);
 
     final data = result.valueOrNull?['data'] as Map<String, dynamic>? ?? const {};
-    final token = data['token'] as String?;
 
+    /*
+     * Two-step sign-in is on for this account (audit DA-18). Any signed-in
+     * account may turn it on, drivers included, and the app used to treat
+     * the challenge as a sign-in with no session. The challenge goes back to
+     * the session, which asks for the code.
+     */
+    final challenge = data['challenge'] as String?;
+    if (data['two_factor_required'] == true && challenge != null && challenge.isNotEmpty) {
+      return Failure<DriverProfile>(
+        ApiFailure(
+          code: ApiErrorCode.twoFactorRequired,
+          message: LocaleController.strings().twoStepCodeNeeded,
+          details: {'challenge': challenge},
+        ),
+      );
+    }
+
+    return _signedInWith(data['token'] as String?);
+  }
+
+  @override
+  Future<Result<DriverProfile>> answerTwoFactor({required String challenge, required String code}) async {
+    // The phone is recorded when the token is issued, at this second step.
+    final device = await _deviceBlock();
+    final result = await _client.post(
+      '/auth/login/two-factor',
+      body: {'challenge': challenge, 'code': code, 'device': ?device},
+    );
+
+    final failure = result.failureOrNull;
+    if (failure != null) return Failure<DriverProfile>(failure);
+
+    final data = result.valueOrNull?['data'] as Map<String, dynamic>? ?? const {};
+    return _signedInWith(data['token'] as String?);
+  }
+
+  /// Keep the token and load the driver record it belongs to.
+  Future<Result<DriverProfile>> _signedInWith(String? token) async {
     if (token == null) {
       return Failure<DriverProfile>(
         ApiFailure(
@@ -73,6 +129,9 @@ class ApiDriverRepository implements DriverRepository {
 
   @override
   Future<Result<void>> logout() async {
+    // While the token still works: this phone stops receiving the driver's
+    // notifications (offers, cancellations).
+    await _devices?.deactivate();
     final result = await _client.post('/auth/logout');
 
     /*
@@ -89,6 +148,18 @@ class ApiDriverRepository implements DriverRepository {
 
   @override
   Future<Result<DriverProfile>> profile() async {
+    /*
+     * Nothing stored: signed out, and the server need not be asked. This is
+     * also what lets the session tell "no signal" from "no sign-in" at
+     * launch (RM-49): a network failure here always means a stored sign-in
+     * that could not be checked yet, which is kept.
+     */
+    if (await _tokenStore.read() == null) {
+      return Failure(
+        ApiFailure(code: ApiErrorCode.unauthenticated, message: LocaleController.strings().signInAgain),
+      );
+    }
+
     final result = await _client.get('/driver/profile');
 
     // A token the server no longer accepts is removed, not resent on every
@@ -245,9 +316,16 @@ class ApiDriverRepository implements DriverRepository {
     required String code,
     required String applicationId,
   }) async {
+    final device = await _deviceBlock();
     final result = await _client.post(
       '/driver/signup/verify',
-      body: {'phone': phone, 'code': code, 'device_name': 'tastylife-driver', 'application_id': applicationId},
+      body: {
+        'phone': phone,
+        'code': code,
+        'device_name': 'tastylife-driver',
+        'application_id': applicationId,
+        'device': ?device,
+      },
     );
 
     final failure = result.failureOrNull;
@@ -296,10 +374,11 @@ class ApiDriverRepository implements DriverRepository {
   }
 
   @override
-  Future<Result<String>> requestHelp(String deliveryId, {String? reason}) async {
+  Future<Result<String>> requestHelp(String deliveryId, {String? reason, String? idempotencyKey}) async {
     final result = await _client.post(
       '/driver/delivery/${Uri.encodeComponent(deliveryId)}/help',
       body: {'reason': ?reason},
+      idempotencyKey: idempotencyKey,
     );
 
     return result.fold(
@@ -309,23 +388,89 @@ class ApiDriverRepository implements DriverRepository {
   }
 
   @override
-  Future<Result<ActiveDelivery>> verifyHandover(String deliveryId, {required String code}) async {
+  Future<Result<FailedDeliveryReport>> reportFailedDelivery(
+    String deliveryId, {
+    required String reason,
+    String? note,
+    List<int>? photo,
+    String? photoName,
+  }) async {
+    final path = '/driver/delivery/${Uri.encodeComponent(deliveryId)}/failed';
+    final trimmed = note?.trim();
+
+    // A photo goes as a form; without one (an unsafe street) as JSON.
+    final result = photo == null
+        ? await _client.post(path, body: {
+            'reason': reason,
+            if (trimmed != null && trimmed.isNotEmpty) 'note': trimmed,
+          })
+        : await _client.upload(
+            path,
+            fields: {
+              'reason': reason,
+              if (trimmed != null && trimmed.isNotEmpty) 'note': trimmed,
+            },
+            fileField: 'photo',
+            bytes: photo,
+            filename: photoName ?? 'photo.jpg',
+          );
+
+    return result.fold(
+      (json) => Success(FailedDeliveryReport.fromJson((json['data'] as Map?)?.cast<String, dynamic>() ?? const {})),
+      (failure) => Failure(failure),
+    );
+  }
+
+  @override
+  Future<Result<ActiveDelivery>> verifyHandover(
+    String deliveryId, {
+    required String code,
+    String? idempotencyKey,
+  }) async {
     /*
-     * Deliberately not idempotency-wrapped.
-     *
-     * A replayed *failed* verification would not count against the attempt
-     * limit, which would turn that limit into a formality for anyone guessing.
-     * The backend is already idempotent on success, which is the case that
-     * needs to be safe.
+     * The session gives each typed code a key (audit DA-17): a code whose
+     * answer was lost, kept and sent again when the signal returns, cannot
+     * complete the delivery twice. The server replays only a success, so a
+     * wrong code sent again still counts against the attempt limit.
      */
     final result = await _client.post(
       '/driver/delivery/$deliveryId/handover',
       body: {'code': code},
+      idempotencyKey: idempotencyKey,
     );
 
     return result.fold((json) {
       final data = json['data'] as Map<String, dynamic>? ?? const {};
       return Success(ActiveDelivery.fromJson(data['delivery'] as Map<String, dynamic>));
+    }, (failure) => Failure(failure));
+  }
+
+  @override
+  Future<Result<ActiveDelivery>> uploadProofPhoto(String deliveryId, List<int> bytes, String filename) async {
+    final result = await _client.upload(
+      '/driver/delivery/${Uri.encodeComponent(deliveryId)}/proof-photo',
+      fields: const {},
+      fileField: 'photo',
+      bytes: bytes,
+      filename: filename,
+    );
+
+    return result.fold(
+      (json) => Success(ActiveDelivery.fromJson(json['data'] as Map<String, dynamic>? ?? const {})),
+      (failure) => Failure(failure),
+    );
+  }
+
+  @override
+  Future<Result<ActiveDelivery>> leaveAtDoor(String deliveryId, {required String idempotencyKey}) async {
+    final result = await _client.post(
+      '/driver/delivery/${Uri.encodeComponent(deliveryId)}/left-at-door',
+      idempotencyKey: idempotencyKey,
+    );
+
+    return result.fold((json) {
+      final data = json['data'] as Map<String, dynamic>? ?? const {};
+      return Success(ActiveDelivery.fromJson(data['delivery'] as Map<String, dynamic>? ?? const {}));
     }, (failure) => Failure(failure));
   }
 

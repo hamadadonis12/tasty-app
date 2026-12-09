@@ -30,6 +30,11 @@ return [
             'description' => 'Order and offer updates are pushed to phones.',
             'rollout_percent' => (int) env('FEATURE_PUSH_NOTIFICATIONS_PERCENT', 100),
         ],
+        // Off until switched on for a city from the console (tracker G-124).
+        'grouped-deliveries' => [
+            'description' => 'Dispatch may offer a driver a second order from the same branch, going the same way.',
+            'rollout_percent' => (int) env('FEATURE_GROUPED_DELIVERIES_PERCENT', 0),
+        ],
     ],
 
 ];

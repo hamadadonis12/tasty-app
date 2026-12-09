@@ -2,6 +2,8 @@ import Link from "next/link";
 
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
+import { ExportForm } from "@/components/export-form";
+import { currentUser } from "@/lib/session";
 import { Pager, pageParam } from "@/components/pager";
 import { ApiError, apiPage, money, shortDateTime } from "@/lib/api";
 import type { AdminOrderRow } from "@/lib/types";
@@ -9,7 +11,7 @@ import { getLocale, getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
-const STATUSES = ["placed", "accepted", "preparing", "ready", "dispatched", "picked_up", "delivered", "cancelled"];
+const STATUSES = ["scheduled", "placed", "accepted", "preparing", "ready", "dispatched", "picked_up", "delivered", "cancelled"];
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
@@ -94,6 +96,9 @@ export default async function OrdersPage({
             {t("orders.find")}
           </button>
         </form>
+        <div className="mt-3">
+          <ExportForm kind="orders" filters={kept} permissions={(await currentUser())?.permissions ?? null} />
+        </div>
       </Card>
 
       <Card>
@@ -130,7 +135,14 @@ export default async function OrdersPage({
                   {order.branch && <span className="block text-xs text-black/65">{order.branch}</span>}
                 </td>
                 <td className="py-2 pr-3 tabular-nums">{money(order.total_centimes, order.currency)}</td>
-                <td className="py-2 pr-3 text-black/60">{shortDateTime(order.placed_at, locale)}</td>
+                <td className="py-2 pr-3 text-black/60">
+                  {shortDateTime(order.placed_at, locale)}
+                  {order.scheduled_for && (
+                    <span className="block text-xs text-black/70">
+                      {t("orders.scheduledFor")} {shortDateTime(order.scheduled_for, locale)}
+                    </span>
+                  )}
+                </td>
               </tr>
             ))}
           </Table>

@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import '../../widgets/dish_details.dart';
 import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
@@ -23,16 +24,15 @@ import '../../l10n/tr.dart';
 /// Driven by a passed-in [Restaurant] so every search / category / home
 /// tap shows the actual restaurant the customer picked.
 class RestaurantDetailScreen extends StatefulWidget {
-  const RestaurantDetailScreen({super.key, this.restaurant});
-  final Restaurant? restaurant;
+  const RestaurantDetailScreen({super.key, required this.restaurant});
+  final Restaurant restaurant;
   @override
   State<RestaurantDetailScreen> createState() => _RestaurantDetailScreenState();
 }
 
 class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
     with SingleTickerProviderStateMixin {
-  late Restaurant _r =
-      widget.restaurant ?? RestaurantCatalog.byId('maison-kinshasa');
+  late Restaurant _r = widget.restaurant;
   late final TabController _tabs = TabController(length: 3, vsync: this);
 
   /// Whether the branch's menu is still on its way.
@@ -47,8 +47,8 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
   Future<void> _loadMenu() async {
     final branchId = _r.branchId;
 
-    // A storefront with no branch did not come from the backend - the
-    // developer gallery passes one of the bundled restaurants directly.
+    // A storefront with no branch did not come from the backend, so there is
+    // no menu to ask for.
     if (branchId == null || _r.menu.isNotEmpty) return;
 
     setState(() => _loadingMenu = true);
@@ -613,6 +613,15 @@ class _MenuListState extends State<_MenuList> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                  // Meal deals at their bundle price (audit G-125).
+                  if (widget.restaurant.combos.isNotEmpty) ...[
+                    CombosSection(
+                      combos: widget.restaurant.combos,
+                      currency: widget.restaurant.currency,
+                      restaurant: widget.restaurant,
+                    ),
+                    const SizedBox(height: TastySpacing.sectionGap),
+                  ],
                   for (var s = 0; s < _order.length; s++) ...[
                     if (s > 0) const SizedBox(height: TastySpacing.sectionGap),
                     Padding(

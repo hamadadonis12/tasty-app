@@ -63,7 +63,8 @@ import 'app_localizations_ln.dart';
 /// be consistent with the languages listed in the AppLocalizations.supportedLocales
 /// property.
 abstract class AppLocalizations {
-  AppLocalizations(String locale) : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+  AppLocalizations(String locale)
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -71,7 +72,8 @@ abstract class AppLocalizations {
     return Localizations.of<AppLocalizations>(context, AppLocalizations)!;
   }
 
-  static const LocalizationsDelegate<AppLocalizations> delegate = _AppLocalizationsDelegate();
+  static const LocalizationsDelegate<AppLocalizations> delegate =
+      _AppLocalizationsDelegate();
 
   /// A list of this localizations delegate along with the default localizations
   /// delegates.
@@ -92,7 +94,11 @@ abstract class AppLocalizations {
       ];
 
   /// A list of this localizations delegate's supported locales.
-  static const List<Locale> supportedLocales = <Locale>[Locale('en'), Locale('fr'), Locale('ln')];
+  static const List<Locale> supportedLocales = <Locale>[
+    Locale('en'),
+    Locale('fr'),
+    Locale('ln'),
+  ];
 
   /// TastyLife Driver
   ///
@@ -1041,9 +1047,406 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your password is set. Sign in with it now.'**
   String get passwordResetDone;
+
+  /// Enter the code from your authenticator app.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the code from your authenticator app.'**
+  String get twoStepCodeNeeded;
+
+  /// Two-step sign-in
+  ///
+  /// In en, this message translates to:
+  /// **'Two-step sign-in'**
+  String get twoStepTitle;
+
+  /// Code from the app, or a recovery code
+  ///
+  /// In en, this message translates to:
+  /// **'Code from the app, or a recovery code'**
+  String get twoStepCodeLabel;
+
+  /// Enter the code
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the code'**
+  String get twoStepEnterCode;
+
+  /// Confirm
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get twoStepConfirm;
+
+  /// Back to phone and password
+  ///
+  /// In en, this message translates to:
+  /// **'Back to phone and password'**
+  String get twoStepStartAgain;
+
+  /// Not sent: {message}
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent: {message}'**
+  String pendingActionRefused(String message);
+
+  /// Waiting for signal
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for signal'**
+  String get pendingTitle;
+
+  /// Saved on this phone. Sent automatically, in this order, as soon as there is signal. The delivery is not updated until then.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved on this phone. Sent automatically, in this order, as soon as there is signal. The delivery is not updated until then.'**
+  String get pendingExplain;
+
+  /// Sending…
+  ///
+  /// In en, this message translates to:
+  /// **'Sending…'**
+  String get pendingSending;
+
+  /// Try now
+  ///
+  /// In en, this message translates to:
+  /// **'Try now'**
+  String get pendingSendNow;
+
+  /// Customer’s code
+  ///
+  /// In en, this message translates to:
+  /// **'Customer’s code'**
+  String get pendingHandover;
+
+  /// Request for help
+  ///
+  /// In en, this message translates to:
+  /// **'Request for help'**
+  String get pendingHelp;
+
+  /// Next step
+  ///
+  /// In en, this message translates to:
+  /// **'Next step'**
+  String get pendingStage;
+
+  /// No signal. The code is saved and will be sent as soon as there is signal. The delivery is not confirmed yet.
+  ///
+  /// In en, this message translates to:
+  /// **'No signal. The code is saved and will be sent as soon as there is signal. The delivery is not confirmed yet.'**
+  String get handoverCodeSaved;
+
+  /// I can't hand this order over
+  ///
+  /// In en, this message translates to:
+  /// **'I can\'t hand this order over'**
+  String get cannotDeliver;
+
+  /// What went wrong?
+  ///
+  /// In en, this message translates to:
+  /// **'What went wrong?'**
+  String get failedTitle;
+
+  /// TastyLife support will contact the customer. You will be told what to do with the food.
+  ///
+  /// In en, this message translates to:
+  /// **'TastyLife support will contact the customer. You will be told what to do with the food.'**
+  String get failedIntro;
+
+  /// The customer cannot be reached
+  ///
+  /// In en, this message translates to:
+  /// **'The customer cannot be reached'**
+  String get failedReasonUnreachable;
+
+  /// The address is wrong
+  ///
+  /// In en, this message translates to:
+  /// **'The address is wrong'**
+  String get failedReasonWrongAddress;
+
+  /// The customer refused the order
+  ///
+  /// In en, this message translates to:
+  /// **'The customer refused the order'**
+  String get failedReasonRefused;
+
+  /// It is not safe to deliver here
+  ///
+  /// In en, this message translates to:
+  /// **'It is not safe to deliver here'**
+  String get failedReasonUnsafe;
+
+  /// Something else
+  ///
+  /// In en, this message translates to:
+  /// **'Something else'**
+  String get failedReasonOther;
+
+  /// Keep trying to reach the customer until {time}.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep trying to reach the customer until {time}.'**
+  String failedWaitUntil(String time);
+
+  /// What happened (optional)
+  ///
+  /// In en, this message translates to:
+  /// **'What happened (optional)'**
+  String get failedNote;
+
+  /// Take a photo of where you are
+  ///
+  /// In en, this message translates to:
+  /// **'Take a photo of where you are'**
+  String get failedPhoto;
+
+  /// Photo added
+  ///
+  /// In en, this message translates to:
+  /// **'Photo added'**
+  String get failedPhotoAdded;
+
+  /// A photo is needed for this reason.
+  ///
+  /// In en, this message translates to:
+  /// **'A photo is needed for this reason.'**
+  String get failedPhotoNeeded;
+
+  /// Report and finish
+  ///
+  /// In en, this message translates to:
+  /// **'Report and finish'**
+  String get failedSubmit;
+
+  /// Expires {date}
+  ///
+  /// In en, this message translates to:
+  /// **'Expires {date}'**
+  String documentExpires(String date);
+
+  /// Renew my documents
+  ///
+  /// In en, this message translates to:
+  /// **'Renew my documents'**
+  String get documentsRenew;
+
+  /// A required document has expired. Send the renewed one to go online again.
+  ///
+  /// In en, this message translates to:
+  /// **'A required document has expired. Send the renewed one to go online again.'**
+  String get documentsExpiredBanner;
+
+  /// A document expires soon. Send the renewed one in time to keep receiving orders.
+  ///
+  /// In en, this message translates to:
+  /// **'A document expires soon. Send the renewed one in time to keep receiving orders.'**
+  String get documentsExpiringBanner;
+
+  /// Notifications are off for this app, so new offers cannot ring while it is closed. Turn them on to keep receiving orders.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are off for this app, so new offers cannot ring while it is closed. Turn them on to keep receiving orders.'**
+  String get offerAlertsOff;
+
+  /// Let new offers light up your screen: allow full-screen notifications, so an offer shows even when your phone is locked.
+  ///
+  /// In en, this message translates to:
+  /// **'Let new offers light up your screen: allow full-screen notifications, so an offer shows even when your phone is locked.'**
+  String get offerAlertsNotFullScreen;
+
+  /// Allow full screen
+  ///
+  /// In en, this message translates to:
+  /// **'Allow full screen'**
+  String get offerAlertsAllow;
+
+  /// No connection
+  ///
+  /// In en, this message translates to:
+  /// **'No connection'**
+  String get waitingForSignalTitle;
+
+  /// You are still signed in. Your account opens as soon as the signal returns.
+  ///
+  /// In en, this message translates to:
+  /// **'You are still signed in. Your account opens as soon as the signal returns.'**
+  String get waitingForSignalBody;
+
+  /// Try again
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get tryAgain;
+
+  /// In this period
+  ///
+  /// In en, this message translates to:
+  /// **'In this period'**
+  String get earningsInPeriod;
+
+  /// Nothing earned in this period yet
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing earned in this period yet'**
+  String get earningsNothingInPeriod;
+
+  /// Each delivery you complete appears here with its fee.
+  ///
+  /// In en, this message translates to:
+  /// **'Each delivery you complete appears here with its fee.'**
+  String get earningsNothingInPeriodBody;
+
+  /// From deliveries: {amount}
+  ///
+  /// In en, this message translates to:
+  /// **'From deliveries: {amount}'**
+  String earningsFromDeliveries(String amount);
+
+  /// Adjustments: {amount}
+  ///
+  /// In en, this message translates to:
+  /// **'Adjustments: {amount}'**
+  String earningsFromAdjustments(String amount);
+
+  /// Also earned: {amount}
+  ///
+  /// In en, this message translates to:
+  /// **'Also earned: {amount}'**
+  String earningsAlsoEarned(String amount);
+
+  /// Base fee {amount}
+  ///
+  /// In en, this message translates to:
+  /// **'Base fee {amount}'**
+  String earningsBaseFee(String amount);
+
+  /// Distance {amount}
+  ///
+  /// In en, this message translates to:
+  /// **'Distance {amount}'**
+  String earningsDistanceFee(String amount);
+
+  /// Adjustments
+  ///
+  /// In en, this message translates to:
+  /// **'Adjustments'**
+  String get earningsAdjustmentsTitle;
+
+  /// Your past deliveries could not be loaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Your past deliveries could not be loaded.'**
+  String get historyLoadFailed;
+
+  /// Cash you hold for TastyLife: {amount}
+  ///
+  /// In en, this message translates to:
+  /// **'Cash you hold for TastyLife: {amount}'**
+  String earningsCashYouHold(String amount);
+
+  /// Hand it in at the office, or it is taken off your next payment.
+  ///
+  /// In en, this message translates to:
+  /// **'Hand it in at the office, or it is taken off your next payment.'**
+  String get earningsCashYouHoldBody;
+
+  /// Photo of the hand-over (optional)
+  ///
+  /// In en, this message translates to:
+  /// **'Photo of the hand-over (optional)'**
+  String get proofPhotoOptional;
+
+  /// Take a photo of the hand-over
+  ///
+  /// In en, this message translates to:
+  /// **'Take a photo of the hand-over'**
+  String get proofPhotoRequired;
+
+  /// Photo taken. Tap to take another.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo taken. Tap to take another.'**
+  String get proofPhotoTaken;
+
+  /// Take the photo first: a photo is needed with every delivery here.
+  ///
+  /// In en, this message translates to:
+  /// **'Take the photo first: a photo is needed with every delivery here.'**
+  String get proofPhotoNeededFirst;
+
+  /// Only TastyLife support sees it, and the customer if you leave the order at the door. Your location is removed from it.
+  ///
+  /// In en, this message translates to:
+  /// **'Only TastyLife support sees it, and the customer if you leave the order at the door. Your location is removed from it.'**
+  String get proofPhotoPrivate;
+
+  /// Leave at the door
+  ///
+  /// In en, this message translates to:
+  /// **'Leave at the door'**
+  String get leaveAtDoor;
+
+  /// The customer asked for it to be left at the door. Take a photo of it there; no code is needed.
+  ///
+  /// In en, this message translates to:
+  /// **'The customer asked for it to be left at the door. Take a photo of it there; no code is needed.'**
+  String get leaveAtDoorHint;
+
+  /// Left at the door. The customer can see your photo.
+  ///
+  /// In en, this message translates to:
+  /// **'Left at the door. The customer can see your photo.'**
+  String get leftAtDoorDone;
+
+  /// Tip from the customer (yours)
+  ///
+  /// In en, this message translates to:
+  /// **'Tip from the customer (yours)'**
+  String get tipFromCustomer;
+
+  /// Includes the tip of {amount}
+  ///
+  /// In en, this message translates to:
+  /// **'Includes the tip of {amount}'**
+  String tipInCashToCollect(String amount);
+
+  /// Tips
+  ///
+  /// In en, this message translates to:
+  /// **'Tips'**
+  String get earningsTips;
+
+  /// + {amount} tip
+  ///
+  /// In en, this message translates to:
+  /// **'+ {amount} tip'**
+  String earningsTipEntry(String amount);
+
+  /// Also on this trip
+  ///
+  /// In en, this message translates to:
+  /// **'Also on this trip'**
+  String get alsoOnThisTrip;
+
+  /// A second order on your way: it joins {reference}. That customer waits about {minutes} min more.
+  ///
+  /// In en, this message translates to:
+  /// **'A second order on your way: it joins {reference}. That customer waits about {minutes} min more.'**
+  String groupedOffer(String reference, int minutes);
+
+  /// A second order on your way: it joins {reference}.
+  ///
+  /// In en, this message translates to:
+  /// **'A second order on your way: it joins {reference}.'**
+  String groupedOfferPlain(String reference);
 }
 
-class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
+class _AppLocalizationsDelegate
+    extends LocalizationsDelegate<AppLocalizations> {
   const _AppLocalizationsDelegate();
 
   @override
@@ -1052,7 +1455,8 @@ class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> 
   }
 
   @override
-  bool isSupported(Locale locale) => <String>['en', 'fr', 'ln'].contains(locale.languageCode);
+  bool isSupported(Locale locale) =>
+      <String>['en', 'fr', 'ln'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Driver;
 
+use App\Application\Drivers\DocumentExpiry;
 use App\Domain\Providers\H3Index;
 use App\Domain\Shared\ErrorCode;
 use App\Http\Api\V1\Resources\DriverResource;
@@ -45,6 +46,18 @@ final class DriverProfileController extends Controller
             );
         }
 
+        // A required document has expired (audit G-121): said plainly, rather
+        // than letting them sit online and never be offered anything.
+        $expired = $validated['online'] ? app(DocumentExpiry::class)->expiredRequired($driver) : [];
+
+        if ($expired !== []) {
+            return ApiResponse::error(
+                ErrorCode::Forbidden,
+                ['hint' => 'document_expired', 'expired' => $expired],
+                __('A required document has expired. Upload the renewed one; you can go online again once it is approved.'),
+            );
+        }
+
         $driver->forceFill([
             'availability' => $validated['online'] ? 'online' : 'offline',
             'last_online_at' => $validated['online'] ? now() : $driver->last_online_at,
@@ -65,15 +78,24 @@ final class DriverProfileController extends Controller
             'lng' => ['required', 'numeric', 'between:-180,180'],
             'accuracy_m' => ['nullable', 'integer', 'min:0', 'max:65535'],
             'recorded_at' => ['nullable', 'date'],
+            // The phone's own flag for a position made up by a mock-location
+            // app (Android's isMock). Optional; older apps do not send it.
+            'is_mocked' => ['sometimes', 'boolean'],
         ]);
 
         $driver = $this->driver($request);
 
         $recordedAt = isset($validated['recorded_at']) ? now()->parse($validated['recorded_at']) : now();
 
-        // A fix cannot be dated into the future. Accepting one would let a
-        // device keep itself permanently "fresh" and stay dispatchable while
-        // its real position went stale.
+        /*
+         * A fix cannot be dated into the future. Accepting one would let a
+         * device keep itself permanently "fresh" and stay dispatchable while
+         * its real position went stale. A clock a little fast is pulled back
+         * to now; one far ahead is refused outright and not kept (audit
+         * G-151), since nothing it says about time can be trusted.
+         */
+        $fromTheFuture = $recordedAt->gt(now()->addSeconds((int) config('dispatch.location_future_tolerance_seconds', 120)));
+
         if ($recordedAt->isFuture()) {
             $recordedAt = now();
         }
@@ -102,7 +124,20 @@ final class DriverProfileController extends Controller
          */
         $tooOld = $recordedAt->lt(now()->subMinutes(30));
 
-        $location = DB::transaction(function () use ($driver, $attributes, $recordedAt, $tooOld, &$rejected): ?DriverLocation {
+        /*
+         * Checks that need no earlier position (audit G-151): a fix made up
+         * by a mock-location app, the 0,0 "no position" some phones send, or
+         * one too vague to dispatch on. Kept as history, never the driver's
+         * position - including their first one of the day.
+         */
+        $unusable = match (true) {
+            (bool) ($validated['is_mocked'] ?? false) => 'mocked_location',
+            abs((float) $validated['lat']) < 0.0001 && abs((float) $validated['lng']) < 0.0001 => 'no_position',
+            $attributes['accuracy_m'] !== null && $attributes['accuracy_m'] > (int) config('dispatch.location_max_accuracy_m', 300) => 'too_inaccurate',
+            default => null,
+        };
+
+        $location = DB::transaction(function () use ($driver, $attributes, $recordedAt, $tooOld, $fromTheFuture, $unusable, &$rejected): ?DriverLocation {
             /*
              * The driver row is locked first (audit NF-060): two first reports
              * arriving together each saw no current position and each created
@@ -113,8 +148,8 @@ final class DriverProfileController extends Controller
             $current = DriverLocation::whereKey($locked->current_location_id)->lockForUpdate()->first()
                 ?? DriverLocation::where('driver_id', $driver->id)->lockForUpdate()->first();
 
-            if ($tooOld) {
-                $rejected = 'too_old';
+            if ($tooOld || $fromTheFuture) {
+                $rejected = $tooOld ? 'too_old' : 'from_the_future';
 
                 return $current;
             }
@@ -124,6 +159,12 @@ final class DriverProfileController extends Controller
                 'driver_id' => $driver->id,
                 'created_at' => now(),
             ]);
+
+            if ($unusable !== null) {
+                $rejected = $unusable;
+
+                return $current;
+            }
 
             if ($current === null) {
                 $current = DriverLocation::create($attributes + ['driver_id' => $driver->id]);
@@ -176,11 +217,6 @@ final class DriverProfileController extends Controller
      */
     private static function implausible(array $fix, DriverLocation $current, CarbonInterface $at): ?string
     {
-        $accuracy = $fix['accuracy_m'];
-        if ($accuracy !== null && $accuracy > (int) config('dispatch.location_max_accuracy_m', 300)) {
-            return 'too_inaccurate';
-        }
-
         $km = self::kilometres(
             (float) $current->lat, (float) $current->lng,
             (float) $fix['lat'], (float) $fix['lng'],

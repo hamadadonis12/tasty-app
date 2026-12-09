@@ -25,9 +25,9 @@ void main() {
     );
   });
 
-  tearDown(() async {
+  tearDown(() {
     teardownFakeBackend();
-    await CartController.instance.resetDemo();
+    CartController.instance.clear();
   });
 
   Future<void> pumpHeader(
@@ -170,7 +170,9 @@ void main() {
 
   testWidgets('the cart badge shows the item count without covering the '
       'trolley', (tester) async {
-    CartController.instance.seedIfEmpty();
+    CartController.instance.add(
+      const CartItem(id: 'wrap', name: 'Poulet Mayo Wrap', price: 8.5, image: '', quantity: 3),
+    );
     await pumpHeader(tester);
 
     final count = CartController.instance.itemCount;

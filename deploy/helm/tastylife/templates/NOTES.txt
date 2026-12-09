@@ -1,0 +1,11 @@
+TastyLife {{ .Values.image.tag }} is installed as {{ include "tastylife.fullname" . }}.
+
+  API:               https://{{ .Values.hosts.api }}
+  Restaurant portal: https://{{ .Values.hosts.restaurant }}
+  Admin console:     https://{{ .Values.hosts.admin }}
+
+The admin API (/api/v1/admin) and the metrics (/api/v1/system/metrics) must
+not be reachable from the internet: block them at your ingress or WAF, as
+deploy/Caddyfile does on the single server (docs/ops/kubernetes.md).
+
+Check:  kubectl get pods -l app.kubernetes.io/instance={{ .Release.Name }}

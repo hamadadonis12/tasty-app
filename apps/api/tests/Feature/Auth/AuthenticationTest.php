@@ -46,7 +46,25 @@ final class AuthenticationTest extends TestCase
     }
 
     #[Test]
-    public function a_portal_user_signs_in_by_email_without_a_token(): void
+    public function a_browser_cannot_sign_in_to_a_cookie_session(): void
+    {
+        // Review M2: a cookie session outlived "sign out everywhere", which
+        // deletes tokens only. No client used it; it is gone.
+        User::factory()->owner()->create(['email' => 'owner@burgerlab.test']);
+
+        $this->withHeaders($this->portalHeaders())
+            ->postJson('/api/v1/auth/login', [
+                'identifier' => 'owner@burgerlab.test',
+                'password' => 'password',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('device_name', 'error.details');
+
+        $this->assertGuest('web');
+    }
+
+    #[Test]
+    public function a_portal_sign_in_gets_a_token_and_no_session_cookie(): void
     {
         User::factory()->owner()->create(['email' => 'owner@burgerlab.test']);
 
@@ -54,14 +72,13 @@ final class AuthenticationTest extends TestCase
             ->postJson('/api/v1/auth/login', [
                 'identifier' => 'owner@burgerlab.test',
                 'password' => 'password',
+                'device_name' => 'owner-portal:abc',
             ]);
 
         $response->assertOk()->assertJsonPath('data.user.role', Role::RestaurantOwner->value);
-
-        // Portals use a session cookie. Issuing a bearer token to a browser
-        // would put a long-lived credential in reach of any XSS.
-        $this->assertNull($response->json('data.token'));
-        $this->assertAuthenticated('web');
+        $this->assertNotEmpty($response->json('data.token'));
+        $response->assertCookieMissing((string) config('session.cookie'));
+        $this->assertGuest('web');
     }
 
     #[Test]
@@ -70,11 +87,11 @@ final class AuthenticationTest extends TestCase
         User::factory()->driver()->create(['phone' => '+243900000002']);
 
         $wrongPassword = $this->postJson('/api/v1/auth/login', [
-            'identifier' => '+243900000002', 'password' => 'not-the-password',
+            'identifier' => '+243900000002', 'password' => 'not-the-password', 'device_name' => 'x',
         ]);
 
         $unknownAccount = $this->postJson('/api/v1/auth/login', [
-            'identifier' => '+243999999999', 'password' => 'not-the-password',
+            'identifier' => '+243999999999', 'password' => 'not-the-password', 'device_name' => 'x',
         ]);
 
         // Identical status and body, so the endpoint cannot be used to find out
@@ -90,7 +107,7 @@ final class AuthenticationTest extends TestCase
         User::factory()->driver()->suspended('Failed KYC review')->create(['phone' => '+243900000003']);
 
         $this->postJson('/api/v1/auth/login', [
-            'identifier' => '+243900000003', 'password' => 'password',
+            'identifier' => '+243900000003', 'password' => 'password', 'device_name' => 'x',
         ])->assertStatus(401)->assertJsonPath('error.code', 'ACCOUNT_SUSPENDED');
     }
 
@@ -141,13 +158,77 @@ final class AuthenticationTest extends TestCase
 
         for ($i = 0; $i < 5; $i++) {
             $this->postJson('/api/v1/auth/login', [
-                'identifier' => '+243900000004', 'password' => 'wrong',
+                'identifier' => '+243900000004', 'password' => 'wrong', 'device_name' => 'x',
             ])->assertStatus(401);
         }
 
         $this->postJson('/api/v1/auth/login', [
-            'identifier' => '+243900000004', 'password' => 'wrong',
+            'identifier' => '+243900000004', 'password' => 'wrong', 'device_name' => 'x',
         ])->assertStatus(429)->assertJsonPath('error.code', 'RATE_LIMITED');
+    }
+
+    #[Test]
+    public function writing_a_phone_number_differently_does_not_reset_the_login_limit(): void
+    {
+        // Audit M1: each spelling used to get its own counter.
+        User::factory()->driver()->create(['phone' => '+243891234567']);
+
+        foreach (['0891234567', '089 123 4567', '+243-891234567', '00243891234567', '0891234567a'] as $spelling) {
+            $this->postJson('/api/v1/auth/login', [
+                'identifier' => $spelling, 'password' => 'wrong', 'device_name' => 'x',
+            ])->assertStatus(401);
+        }
+
+        $this->postJson('/api/v1/auth/login', [
+            'identifier' => '0x8x9x1x2x3x4x5x6x7', 'password' => 'wrong', 'device_name' => 'x',
+        ])->assertStatus(429)->assertJsonPath('error.code', 'RATE_LIMITED');
+    }
+
+    #[Test]
+    public function an_email_in_capitals_shares_the_lower_case_limit(): void
+    {
+        User::factory()->owner()->create(['email' => 'limit@burgerlab.test']);
+
+        foreach (['limit@burgerlab.test', 'LIMIT@burgerlab.test', ' Limit@BurgerLab.test ', 'limit@BURGERLAB.test', 'liMit@burgerlab.test'] as $spelling) {
+            $this->postJson('/api/v1/auth/login', [
+                'identifier' => $spelling, 'password' => 'wrong', 'device_name' => 'x',
+            ])->assertStatus(401);
+        }
+
+        $this->postJson('/api/v1/auth/login', [
+            'identifier' => 'LiMiT@burgerlab.test', 'password' => 'wrong', 'device_name' => 'x',
+        ])->assertStatus(429);
+    }
+
+    #[Test]
+    public function guessing_from_many_networks_slows_down_but_never_locks_the_owner_out(): void
+    {
+        // Review L3: 50 wrong passwords an hour, from anyone, locked the
+        // account for its owner too.
+        User::factory()->driver()->create(['phone' => '+243891234567']);
+        $try = fn (string $ip, string $password) => $this->withServerVariables(['REMOTE_ADDR' => $ip])
+            ->postJson('/api/v1/auth/login', ['identifier' => '0891234567', 'password' => $password, 'device_name' => 'x']);
+
+        // The owner signed in from home last week.
+        $try('198.51.100.7', 'password')->assertOk();
+
+        foreach (range(1, 20) as $n) {
+            $try("10.0.{$n}.1", 'guess')->assertStatus(401);
+        }
+
+        // Past the free allowance a stranger must wait, briefly.
+        $wait = $try('10.0.99.1', 'guess')->assertStatus(429)->json('error.details.retry_after_seconds');
+        $this->assertGreaterThan(0, $wait);
+        $this->assertLessThanOrEqual(60, $wait);
+
+        // The owner on their usual network is not held up at all...
+        $this->forgetAuthenticatedUser();
+        $try('198.51.100.7', 'password')->assertOk();
+
+        // ...and even on a new network waits at most a minute.
+        $this->travel(61)->seconds();
+        $this->forgetAuthenticatedUser();
+        $try('192.0.2.50', 'password')->assertOk();
     }
 
     #[Test]
@@ -226,7 +307,7 @@ final class AuthenticationTest extends TestCase
     {
         $user = User::factory()->owner()->create(['email' => 'owner@burgerlab.test']);
 
-        $this->postJson('/api/v1/auth/login', ['identifier' => 'owner@burgerlab.test', 'password' => 'not-it-123'])
+        $this->postJson('/api/v1/auth/login', ['identifier' => 'owner@burgerlab.test', 'password' => 'not-it-123', 'device_name' => 'x'])
             ->assertStatus(401);
 
         $log = AuditLog::where('action', 'auth.login.failed')->sole();
@@ -284,6 +365,26 @@ final class AuthenticationTest extends TestCase
         $this->travel(13)->hours();
         $this->forgetAuthenticatedUser();
         $this->withToken($plain)->getJson('/api/v1/auth/me')->assertStatus(401);
+    }
+
+    #[Test]
+    public function the_role_not_the_device_name_decides_how_long_a_token_lives(): void
+    {
+        // Review L1: any device name but the portals' used to get 30 days.
+        $admin = User::factory()->admin()->create(['email' => 'ops@tastylife.test']);
+        $owner = User::factory()->owner()->create(['email' => 'boss@burgerlab.test']);
+        $driver = User::factory()->driver()->create(['phone' => '+243891234500']);
+
+        foreach (['ops@tastylife.test', 'boss@burgerlab.test', '+243891234500'] as $identifier) {
+            $this->postJson('/api/v1/auth/login', [
+                'identifier' => $identifier, 'password' => 'password', 'device_name' => 'x',
+            ])->assertOk();
+        }
+
+        $this->assertEqualsWithDelta(now()->addHours(4)->getTimestamp(), $admin->tokens()->sole()->expires_at->getTimestamp(), 5);
+        $this->assertEqualsWithDelta(now()->addHours(12)->getTimestamp(), $owner->tokens()->sole()->expires_at->getTimestamp(), 5);
+        // The driver app keeps the long-lived default.
+        $this->assertNull($driver->tokens()->sole()->expires_at);
     }
 
     #[Test]

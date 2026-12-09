@@ -33,17 +33,22 @@ final class TwoFactor
     /** @return array{secret: string, otpauth_uri: string} */
     public function begin(User $user, string $password): array
     {
+        /*
+         * "Already on" is answered before the password is looked at, so the
+         * answer never tells the caller whether the password was right
+         * (review L2).
+         */
+        if ($user->hasTwoFactor()) {
+            throw DomainException::of(ErrorCode::ValidationFailed, [
+                'two_factor' => [__('Two-factor sign-in is already on. Turn it off first to set it up again.')],
+            ]);
+        }
+
         if (! Hash::check($password, (string) $user->getAuthPassword())) {
             $this->audit->record('auth.two_factor.setup_refused', $user, $user);
 
             throw DomainException::of(ErrorCode::ValidationFailed, [
                 'password' => [__('That password is not correct.')],
-            ]);
-        }
-
-        if ($user->hasTwoFactor()) {
-            throw DomainException::of(ErrorCode::ValidationFailed, [
-                'two_factor' => [__('Two-factor sign-in is already on. Turn it off first to set it up again.')],
             ]);
         }
 

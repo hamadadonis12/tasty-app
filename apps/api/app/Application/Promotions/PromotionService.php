@@ -186,7 +186,7 @@ final class PromotionService
             $promotion->forceFill(['state' => PromotionState::Active])->save();
             $this->audit->record('promotion.started_on_schedule', subject: $promotion,
                 before: ['state' => PromotionState::Scheduled->value], after: ['state' => PromotionState::Active->value],
-                reason: 'Start time reached');
+                reason: 'promotion_start_reached');
             $activated++;
         }
 
@@ -203,7 +203,7 @@ final class PromotionService
             $this->audit->record('promotion.ended_on_schedule', subject: $promotion,
                 before: ['state' => $before instanceof \BackedEnum ? $before->value : (string) $before],
                 after: ['state' => PromotionState::Expired->value],
-                reason: 'End time reached');
+                reason: 'promotion_end_reached');
             $expired++;
         }
 

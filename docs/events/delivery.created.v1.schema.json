@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.tastylife.cd/events/delivery.created.v1.schema.json",
+  "title": "delivery.created, version 1",
+  "description": "A delivery was opened for an order (first dispatch, or a reassignment). Topic tastylife.deliveries, keyed by the order id (driver events: the driver id).",
+  "allOf": [
+    {
+      "$ref": "envelope.v1.schema.json"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "delivery.created.v1"
+        },
+        "type": {
+          "const": "delivery.created"
+        },
+        "version": {
+          "const": 1
+        },
+        "aggregate": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "delivery"
+            }
+          }
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "delivery_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "order_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "stage": {
+              "type": "string",
+              "enum": [
+                "offerPending",
+                "assigned",
+                "toRestaurant",
+                "atRestaurant",
+                "pickedUp",
+                "toCustomer",
+                "arrived",
+                "handover",
+                "delivered",
+                "cancelled",
+                "reassigned"
+              ]
+            },
+            "payout_centimes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "payout_currency": {
+              "description": "The currency payout_centimes is in: the order's, or CDF when no exchange rate was entered. Optional: messages written before it was added do not carry it, and mean CDF.",
+              "type": "string",
+              "enum": [
+                "CDF",
+                "USD"
+              ]
+            }
+          },
+          "required": [
+            "delivery_id",
+            "order_id",
+            "stage",
+            "payout_centimes"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,275 @@
+/** @jsxRuntime automatic @jsxImportSource react */
+import assert from "node:assert/strict";
+import { afterEach, before, beforeEach, describe, it, mock } from "node:test";
+
+import { click, render, settle, submit, type, type Rendered } from "./support/dom.tsx";
+import type { MenuItem, StaffMember } from "../src/lib/types.ts";
+
+/**
+ * The menu editor, the options editor and the staff manager, rendered and
+ * used the way an owner uses them (tracker OP-19). The server actions are
+ * stood in for: these tests check what each screen asks for and what it
+ * shows back, and test/server-actions.test.ts checks what the actions send.
+ */
+type Result = { ok: boolean; message: string | null };
+
+const calls: { name: string; args: unknown[] }[] = [];
+let nextResult: Result = { ok: true, message: null };
+
+function action(name: string) {
+  return async (...args: unknown[]): Promise<Result> => {
+    calls.push({ name, args });
+    return nextResult;
+  };
+}
+
+mock.module(new URL("../src/lib/actions.ts", import.meta.url).href, {
+  namedExports: Object.fromEntries(
+    [
+      "createCategory",
+      "createItem",
+      "uploadItemPhoto",
+      "createOption",
+      "createOptionGroup",
+      "deleteItem",
+      "deleteOption",
+      "deleteOptionGroup",
+      "updateOption",
+      "addStaff",
+      "removeStaff",
+      "setStaffBranches",
+    ].map((name) => [name, action(name)]),
+  ),
+});
+
+let menu: typeof import("../src/components/menu-editor.tsx");
+let options: typeof import("../src/components/options-editor.tsx");
+let staff: typeof import("../src/components/staff-manager.tsx");
+
+before(async () => {
+  menu = await import("../src/components/menu-editor.tsx");
+  options = await import("../src/components/options-editor.tsx");
+  staff = await import("../src/components/staff-manager.tsx");
+});
+
+let view: Rendered | null = null;
+
+beforeEach(() => {
+  calls.length = 0;
+  nextResult = { ok: true, message: null };
+});
+
+afterEach(async () => {
+  await view?.unmount();
+  view = null;
+});
+
+const button = (label: string) => view!.byText(label, "button");
+
+describe("adding to the menu (NF-126)", () => {
+  it("adds a category with the name trimmed, then empties the box", async () => {
+    view = await render(<menu.AddCategoryForm branchId="b-1" />);
+    const box = view.get("#new-category") as HTMLInputElement;
+
+    assert.equal((button("Add category") as HTMLButtonElement).disabled, true, "nothing to add yet");
+
+    await type(box, "  Desserts ");
+    await submit(view.get("form"));
+    await settle();
+
+    assert.deepEqual(calls, [{ name: "createCategory", args: ["b-1", "Desserts"] }]);
+    assert.equal(box.value, "");
+  });
+
+  it("shows the API's reason when a category is refused, and keeps what was typed", async () => {
+    nextResult = { ok: false, message: "That name is already used." };
+    view = await render(<menu.AddCategoryForm branchId="b-1" />);
+    const box = view.get("#new-category") as HTMLInputElement;
+
+    await type(box, "Desserts");
+    await submit(view.get("form"));
+    await settle();
+
+    assert.match(view.text(), /That name is already used\./);
+    assert.equal(box.value, "Desserts");
+  });
+
+  it("adds a dish with its price in francs sent as centimes", async () => {
+    view = await render(<menu.AddItemForm branchId="b-1" categoryId="c-1" />);
+    await click(button("Add a dish"));
+
+    await type(view.get('input[aria-label="Dish name"]'), "Lab Classic");
+    await type(view.get('input[inputmode="decimal"]'), "12 500");
+    await submit(view.get("form"));
+    await settle();
+
+    assert.deepEqual(calls, [
+      { name: "createItem", args: ["b-1", { category_id: "c-1", name: "Lab Classic", price_centimes: 1_250_000 }] },
+    ]);
+    // Closed again once added.
+    assert.equal(view.container.querySelector("form"), null);
+  });
+
+  it("will not add a dish without a usable price", async () => {
+    view = await render(<menu.AddItemForm branchId="b-1" categoryId="c-1" />);
+    await click(button("Add a dish"));
+
+    await type(view.get('input[aria-label="Dish name"]'), "Lab Classic");
+    await submit(view.get("form"));
+    await settle();
+
+    assert.equal(calls.length, 0);
+  });
+});
+
+const item: MenuItem = {
+  id: "i-1",
+  name: "Lab Classic",
+  description: null,
+  price_centimes: 1_250_000,
+  image_url: null,
+  position: 1,
+  availability: "available",
+  availability_label: "Available",
+  out_of_stock_until: null,
+  is_orderable: true,
+  stock_count: null,
+  low_stock_threshold: null,
+  is_low_stock: false,
+  modifier_groups: [
+    {
+      id: "g-1",
+      name: "Sauce",
+      required: true,
+      min_select: 1,
+      max_select: 1,
+      modifiers: [{ id: "o-1", name: "Pili-pili", price_delta_centimes: 50_000 }],
+    },
+  ],
+};
+
+describe("a dish's choices (NF-027)", () => {
+  it("shows staff the choices read-only, with no controls", async () => {
+    view = await render(<options.OptionsEditor branchId="b-1" item={item} canEdit={false} />);
+
+    assert.match(view.text(), /Pili-pili/);
+    assert.equal(view.container.querySelectorAll("button").length, 0);
+    assert.equal(view.container.querySelectorAll("input").length, 0);
+  });
+
+  it("changes an option's extra price, enabled only once it has changed", async () => {
+    view = await render(<options.OptionsEditor branchId="b-1" item={item} canEdit />);
+    const save = button("Save") as HTMLButtonElement;
+    const price = view.container.querySelector<HTMLInputElement>('li li input[inputmode="decimal"]')!;
+
+    assert.equal(price.value, "500");
+    assert.equal(save.disabled, true);
+
+    await type(price, "750");
+    assert.equal(save.disabled, false);
+    await click(save);
+    await settle();
+
+    assert.deepEqual(calls, [{ name: "updateOption", args: ["b-1", "o-1", { price_delta_centimes: 75_000 }] }]);
+  });
+
+  it("adds a required group with a minimum of one", async () => {
+    view = await render(<options.OptionsEditor branchId="b-1" item={item} canEdit />);
+
+    await type(view.get('input[aria-label="Group name (e.g. Size, Sauce)"]'), " Drink ");
+    await click(view.get('input[type="checkbox"]'));
+    await type(view.get('input[inputmode="numeric"]'), "2");
+    await submit(view.get('input[aria-label="Group name (e.g. Size, Sauce)"]').closest("form")!);
+    await settle();
+
+    assert.deepEqual(calls, [
+      { name: "createOptionGroup", args: ["b-1", "i-1", { name: "Drink", required: true, min_select: 1, max_select: 2 }] },
+    ]);
+  });
+
+  it("asks before removing a dish", async () => {
+    view = await render(<options.OptionsEditor branchId="b-1" item={item} canEdit />);
+
+    await click(button("Remove this dish"));
+    assert.equal(calls.length, 0, "the first click only asks");
+
+    await click(view.byText("Yes, remove Lab Classic from every branch", "button"));
+    await settle();
+
+    assert.deepEqual(calls, [{ name: "deleteItem", args: ["b-1", "i-1"] }]);
+  });
+});
+
+const branches = [
+  { id: "b-1", name: "Gombe" },
+  { id: "b-2", name: "Limete" },
+];
+
+const members: StaffMember[] = [
+  {
+    id: "u-1",
+    name: "Didier",
+    email: "didier@example.cd",
+    role: "owner",
+    suspended: false,
+    branches: [],
+    covers_every_branch: true,
+  },
+  {
+    id: "u-2",
+    name: "Grace",
+    email: "grace@example.cd",
+    role: "staff",
+    suspended: false,
+    branches: [{ id: "b-1", name: "Gombe" }],
+    covers_every_branch: false,
+  },
+];
+
+describe("staff (NF-125)", () => {
+  it("cannot change or remove the owner", async () => {
+    view = await render(<staff.StaffManager restaurantId="r-1" branches={branches} members={[members[0]]} />);
+
+    assert.equal(view.container.querySelector("li button"), null);
+  });
+
+  it("saves a member's branches only after a change", async () => {
+    view = await render(<staff.StaffManager restaurantId="r-1" branches={branches} members={members} />);
+    const save = view.byText("Save", "button") as HTMLButtonElement;
+
+    assert.equal(save.disabled, true);
+    await click(view.get("#m-u-2-b-2"));
+    assert.equal(save.disabled, false);
+    await click(save);
+    await settle();
+
+    assert.deepEqual(calls, [{ name: "setStaffBranches", args: ["r-1", "u-2", ["b-1", "b-2"]] }]);
+  });
+
+  it("invites a new member as staff, for the branches ticked", async () => {
+    view = await render(<staff.StaffManager restaurantId="r-1" branches={branches} members={members} />);
+    const form = view.get('input[type="email"]').closest("form")!;
+
+    await type(view.get('input[aria-label="Full name"]'), " Aimée ");
+    await type(view.get('input[type="email"]'), "aimee@example.cd");
+    await click(view.get("#new-r-1-b-2"));
+    await submit(form);
+    await settle();
+
+    assert.deepEqual(calls, [
+      { name: "addStaff", args: ["r-1", { name: "Aimée", email: "aimee@example.cd", branch_ids: ["b-2"] }] },
+    ]);
+    assert.match(view.text(), /aimee@example\.cd/);
+  });
+
+  it("will not invite without a real email address", async () => {
+    view = await render(<staff.StaffManager restaurantId="r-1" branches={branches} members={members} />);
+
+    await type(view.get('input[aria-label="Full name"]'), "Aimée");
+    await type(view.get('input[type="email"]'), "aimee");
+    await submit(view.get('input[type="email"]').closest("form")!);
+    await settle();
+
+    assert.equal(calls.length, 0);
+  });
+});

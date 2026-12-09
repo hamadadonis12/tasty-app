@@ -6,13 +6,18 @@ use App\Http\Api\V1\Admin\AccountController as AdminAccountController;
 use App\Http\Api\V1\Admin\AuditController as AdminAuditController;
 use App\Http\Api\V1\Admin\DashboardController as AdminDashboardController;
 use App\Http\Api\V1\Admin\DeliveryController as AdminDeliveryController;
+use App\Http\Api\V1\Admin\DeliveryFailureController as AdminDeliveryFailureController;
 use App\Http\Api\V1\Admin\DemoController as AdminDemoController;
 use App\Http\Api\V1\Admin\DriverController as AdminDriverController;
 use App\Http\Api\V1\Admin\DriverLocationController as AdminDriverLocationController;
 use App\Http\Api\V1\Admin\FeatureController as AdminFeatureController;
 use App\Http\Api\V1\Admin\OrderController as AdminOrderController;
+use App\Http\Api\V1\Admin\PartnerController as AdminPartnerController;
+use App\Http\Api\V1\Admin\PricingController as AdminPricingController;
 use App\Http\Api\V1\Admin\PromotionController as AdminPromotionController;
+use App\Http\Api\V1\Admin\RestaurantApplicationController as AdminRestaurantApplicationController;
 use App\Http\Api\V1\Admin\RestaurantController as AdminRestaurantController;
+use App\Http\Api\V1\Admin\RiskController as AdminRiskController;
 use App\Http\Api\V1\Auth\LoginController;
 use App\Http\Api\V1\Auth\PasswordController;
 use App\Http\Api\V1\Auth\TwoFactorController;
@@ -35,11 +40,16 @@ use App\Http\Api\V1\Driver\DriverProfileController;
 use App\Http\Api\V1\Driver\DriverSignupController;
 use App\Http\Api\V1\Owner\BranchController as OwnerBranchController;
 use App\Http\Api\V1\Owner\MenuController as OwnerMenuController;
+use App\Http\Api\V1\Owner\OnboardingController as OwnerOnboardingController;
 use App\Http\Api\V1\Owner\OrderController as OwnerOrderController;
 use App\Http\Api\V1\Owner\ReportController as OwnerReportController;
 use App\Http\Api\V1\Owner\RestaurantController as OwnerRestaurantController;
 use App\Http\Api\V1\Owner\StaffController as OwnerStaffController;
+use App\Http\Api\V1\Partner\PartnerMenuController;
+use App\Http\Api\V1\Partner\PartnerOrderController;
 use App\Http\Api\V1\Payments\PaymentWebhookController;
+use App\Http\Api\V1\Public\DeliveryProofPhotoController;
+use App\Http\Api\V1\Public\RestaurantApplicationController;
 use App\Http\Api\V1\Realtime\EventController;
 use App\Http\Api\V1\System\AppVersionController;
 use App\Http\Api\V1\System\HealthController;
@@ -93,6 +103,19 @@ Route::post('auth/password/reset', [PasswordController::class, 'reset'])
     ->middleware('throttle:password')->name('auth.password.reset');
 
 /*
+ * A proof-of-delivery photo (feature #41), by a short-lived signed link only.
+ * The link is the permission: it is handed out by an authenticated endpoint
+ * (the admin console, or the customer's own order left at the door) and
+ * stops working after config('handover.proof_photo.link_minutes').
+ */
+Route::get('files/delivery-proofs/{delivery}', DeliveryProofPhotoController::class)
+    ->whereUuid('delivery')->middleware(['signed:relative', 'throttle:discovery'])->name('files.delivery-proof');
+
+// A restaurant asking to join (audit G-120). Creates only an application.
+Route::post('restaurant-applications', [RestaurantApplicationController::class, 'store'])
+    ->middleware('throttle:password')->name('restaurant-applications.store');
+
+/*
  * Customer, unauthenticated.
  *
  * Browsing is open by design: a guest must be able to reach Home, choose a
@@ -127,12 +150,20 @@ Route::prefix('customer')->name('customer.')->group(function (): void {
      * returned - it prices public menu rows against a coordinate the caller
      * already knows - and it writes nothing.
      */
+    // The ways to pay, and whether payments are simulated (tracker CA-14).
+    Route::get('payment-options', [CustomerPaymentController::class, 'options'])
+        ->middleware(['throttle:discovery', 'optional-customer'])->name('payment-options');
+
     Route::post('cart/validate', [CustomerOrderController::class, 'validateCart'])
         // Open to guests, and better for a customer who has signed in: with a
         // token it can price against one of their saved addresses. Without
         // `optional-customer` the guard is never resolved on a public route,
         // so a perfectly good token looked like no token at all.
         ->middleware(['throttle:cart', 'optional-customer'])->name('cart.validate');
+
+    // Times to order for later at a branch (G-124). Open to guests, like the cart.
+    Route::get('branches/{branch}/slots', [CustomerOrderController::class, 'slots'])
+        ->whereUuid('branch')->middleware(['throttle:cart', 'optional-customer'])->name('branches.slots');
 });
 
 /*
@@ -143,6 +174,22 @@ Route::post('driver/password/forgot', [DriverPasswordController::class, 'forgot'
     ->middleware('throttle:otp-request')->name('driver.password.forgot');
 Route::post('driver/password/reset', [DriverPasswordController::class, 'reset'])
     ->middleware('throttle:otp-verify')->name('driver.password.reset');
+
+/*
+ * Partner API (tracker G-126, docs/api/partner.md).
+ *
+ * Read-only, authenticated by a partner API key rather than a person's
+ * token, limited per key, and scoped: each route names the scope the key's
+ * app must hold, and every answer is limited to the app's restaurants.
+ */
+Route::prefix('partner')->name('partner.')->middleware('throttle:partner')->group(function (): void {
+    Route::get('orders', [PartnerOrderController::class, 'index'])->middleware('partner:orders:read')->name('orders.index');
+    Route::get('orders/{order}', [PartnerOrderController::class, 'show'])
+        ->whereUuid('order')->middleware('partner:orders:read')->name('orders.show');
+    Route::get('restaurants', [PartnerMenuController::class, 'restaurants'])->middleware('partner:menu:read')->name('restaurants.index');
+    Route::get('restaurants/{restaurant}/menu', [PartnerMenuController::class, 'menu'])
+        ->whereUuid('restaurant')->middleware('partner:menu:read')->name('restaurants.menu');
+});
 
 /*
  * Applying to deliver.
@@ -169,11 +216,13 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
     Route::post('auth/logout', [LoginController::class, 'destroy'])->name('auth.logout');
     Route::get('auth/me', [LoginController::class, 'me'])->name('auth.me');
 
-    Route::post('auth/two-factor', [TwoFactorController::class, 'store'])->name('auth.two-factor.store');
+    // Each checks the account's password, so each has a tight limit (review L2).
+    Route::post('auth/two-factor', [TwoFactorController::class, 'store'])
+        ->middleware('throttle:password-check')->name('auth.two-factor.store');
     Route::post('auth/two-factor/confirm', [TwoFactorController::class, 'confirm'])
         ->middleware('throttle:account-actions')->name('auth.two-factor.confirm');
     Route::delete('auth/two-factor', [TwoFactorController::class, 'destroy'])
-        ->middleware('throttle:account-actions')->name('auth.two-factor.destroy');
+        ->middleware(['throttle:account-actions', 'throttle:password-check'])->name('auth.two-factor.destroy');
 
     /*
      * The realtime polling fallback.
@@ -237,18 +286,34 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->whereUuid('delivery')->middleware('idempotency')->name('delivery.advance');
 
         /*
-         * Handover verification is deliberately not idempotency-wrapped.
+         * Handover verification takes an idempotency key (audit DA-17).
          *
-         * A replayed successful response would be harmless, but a replayed
-         * *failed* one would not count against the attempt limit - which would
-         * turn the limit into a formality for anyone guessing codes. The
-         * domain service is already idempotent on success.
+         * The Driver app keeps a code typed with no signal and sends it when
+         * the signal returns, with the key it was given when typed; a code
+         * sent twice that way must not complete the delivery twice. Only a
+         * successful answer is ever replayed - EnforcesIdempotency stores
+         * nothing for a refusal - so every wrong code still counts against
+         * the attempt limit, which is what kept this route unwrapped before.
          */
         Route::post('delivery/{delivery}/handover', [DriverDeliveryController::class, 'handover'])
-            ->whereUuid('delivery')->middleware('throttle:handover')->name('delivery.handover');
-        // Stuck at the door: ask operations for help (audit NF-102).
+            ->whereUuid('delivery')->middleware(['throttle:handover', 'idempotency'])->name('delivery.handover');
+        // Stuck at the door: ask operations for help (audit NF-102). A request
+        // sent again after a lost answer alerts operations once (DA-17).
         Route::post('delivery/{delivery}/help', [DriverDeliveryController::class, 'help'])
-            ->whereUuid('delivery')->middleware('throttle:account-actions')->name('delivery.help');
+            ->whereUuid('delivery')->middleware(['throttle:account-actions', 'idempotency'])->name('delivery.help');
+        // Proof of delivery (feature #41): a photo of the hand-over, and
+        // leaving the order at the door when the customer asked for that.
+        Route::post('delivery/{delivery}/proof-photo', [DriverDeliveryController::class, 'proofPhoto'])
+            ->whereUuid('delivery')->middleware('throttle:account-actions')->name('delivery.proof-photo');
+        Route::post('delivery/{delivery}/left-at-door', [DriverDeliveryController::class, 'leftAtDoor'])
+            ->whereUuid('delivery')->middleware(['throttle:handover', 'idempotency'])->name('delivery.left-at-door');
+        // The handover failed: report it with a photo (audit G-131).
+        Route::post('delivery/{delivery}/failed', [DriverDeliveryController::class, 'failed'])
+            ->whereUuid('delivery')->middleware('throttle:account-actions')->name('delivery.failed');
+
+        // The driver's inbox: document reminders and the like (audit G-121).
+        Route::get('notifications', [CustomerNotificationController::class, 'index'])->name('notifications.index');
+        Route::post('notifications/read-all', [CustomerNotificationController::class, 'readAll'])->name('notifications.read-all');
 
         Route::get('documents', [DriverDocumentController::class, 'index'])->name('documents.index');
         Route::post('documents', [DriverDocumentController::class, 'store'])
@@ -268,8 +333,12 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
      */
     Route::prefix('customer')->name('customer.')->group(function (): void {
         Route::get('me', [CustomerAuthController::class, 'me'])->name('me');
-        Route::patch('me', [CustomerAuthController::class, 'update'])->name('me.update');
+        Route::patch('me', [CustomerAuthController::class, 'update'])
+            ->middleware('throttle:account-actions')->name('me.update');
         Route::post('logout', [CustomerAuthController::class, 'logout'])->name('logout');
+        // Stay signed in: a new token before the thirty days run out.
+        Route::post('auth/refresh', [CustomerAuthController::class, 'refresh'])
+            ->middleware('throttle:account-actions')->name('auth.refresh');
         Route::post('account/deletion-code', [CustomerAuthController::class, 'deletionCode'])
             ->middleware('throttle:account-actions')->name('account.deletion-code');
         Route::delete('account', [CustomerAuthController::class, 'destroy'])
@@ -339,6 +408,10 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::post('orders/{order}/payments', [CustomerPaymentController::class, 'store'])
             ->whereUuid('order')->middleware(['feature:mobile-money-payments', 'idempotency:required'])
             ->name('orders.payments.store');
+        // A tip for the driver after delivery, paid by mobile money (#54).
+        Route::post('orders/{order}/tip', [CustomerPaymentController::class, 'tip'])
+            ->whereUuid('order')->middleware(['feature:mobile-money-payments', 'idempotency:required'])
+            ->name('orders.tip.store');
         Route::get('payments/{payment}', [CustomerPaymentController::class, 'show'])
             ->whereUuid('payment')->name('payments.show');
 
@@ -364,11 +437,11 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         $branchScope = 'branch';
         $scopePattern = '[0-9a-fA-F-]{36}|all';
 
-        Route::get('branches/{branch}/dashboard', [OwnerBranchController::class, 'dashboard'])
+        Route::get('branches/{branch}/dashboard', [OwnerBranchController::class, 'dashboard'])->middleware('read-replica')
             ->where($branchScope, $scopePattern)->name('branches.dashboard');
         Route::get('branches/{branch}/orders', [OwnerOrderController::class, 'index'])
             ->where($branchScope, $scopePattern)->name('branches.orders');
-        Route::get('branches/{branch}/reports', OwnerReportController::class)
+        Route::get('branches/{branch}/reports', OwnerReportController::class)->middleware('read-replica')
             ->where($branchScope, $scopePattern)->name('branches.reports');
 
         Route::get('branches/{branch}/hours', [OwnerBranchController::class, 'hours'])
@@ -379,11 +452,29 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->where($branchScope, $scopePattern)->middleware('idempotency')->name('branches.closures.store');
         Route::post('branches/{branch}/closures/{closure}/end', [OwnerBranchController::class, 'endClosure'])
             ->where($branchScope, $scopePattern)->whereUuid('closure')->middleware('idempotency')->name('branches.closures.end');
+        // Busy mode: extra preparation minutes for a while (audit G-131).
+        Route::put('branches/{branch}/busy', [OwnerBranchController::class, 'busy'])
+            ->where($branchScope, $scopePattern)->name('branches.busy');
+        Route::delete('branches/{branch}/busy', [OwnerBranchController::class, 'endBusy'])
+            ->where($branchScope, $scopePattern)->name('branches.busy.end');
 
         Route::get('orders/{order}', [OwnerOrderController::class, 'show'])
             ->whereUuid('order')->name('orders.show');
         Route::post('orders/{order}/stage', [OwnerOrderController::class, 'stage'])
             ->whereUuid('order')->middleware('idempotency')->name('orders.stage');
+        // Take an item off after it ran out (audit G-131).
+        Route::post('orders/{order}/adjustments', [OwnerOrderController::class, 'adjust'])
+            ->whereUuid('order')->middleware('idempotency')->name('orders.adjustments.store');
+
+        // Joining TastyLife: the setup checklist (audit G-120).
+        Route::get('restaurants/{restaurant}/setup', [OwnerOnboardingController::class, 'setup'])
+            ->whereUuid('restaurant')->name('restaurants.setup');
+        Route::patch('restaurants/{restaurant}/profile', [OwnerOnboardingController::class, 'updateProfile'])
+            ->whereUuid('restaurant')->name('restaurants.profile');
+        Route::post('restaurants/{restaurant}/branches', [OwnerOnboardingController::class, 'storeBranch'])
+            ->whereUuid('restaurant')->middleware('idempotency')->name('restaurants.branches.store');
+        Route::post('restaurants/{restaurant}/setup/submit', [OwnerOnboardingController::class, 'submit'])
+            ->whereUuid('restaurant')->name('restaurants.setup.submit');
 
         Route::get('branches/{branch}/menu', [OwnerMenuController::class, 'index'])
             ->whereUuid('branch')->name('menu.index');
@@ -442,17 +533,41 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
      * refused by the first check they reach.
      */
     Route::prefix('admin')->name('admin.')->middleware('admin-two-factor')->group(function (): void {
-        Route::get('dashboard', AdminDashboardController::class)->name('dashboard');
+        Route::get('dashboard', AdminDashboardController::class)->middleware('read-replica')->name('dashboard');
 
-        Route::get('restaurants', [AdminRestaurantController::class, 'index'])->name('restaurants.index');
+        Route::get('restaurants', [AdminRestaurantController::class, 'index'])->middleware('read-replica')->name('restaurants.index');
         Route::get('restaurants/{restaurant}', [AdminRestaurantController::class, 'show'])
             ->whereUuid('restaurant')->name('restaurants.show');
         Route::post('restaurants/{restaurant}/status', [AdminRestaurantController::class, 'changeStatus'])
             ->whereUuid('restaurant')->middleware('idempotency')->name('restaurants.status');
         Route::post('owners', [AdminRestaurantController::class, 'storeOwner'])->middleware('idempotency')->name('owners.store');
 
+        // Restaurant applications (audit G-120).
+        Route::get('restaurant-applications', [AdminRestaurantApplicationController::class, 'index'])->name('restaurant-applications.index');
+        Route::post('restaurant-applications/{application}/approve', [AdminRestaurantApplicationController::class, 'approve'])
+            ->whereUuid('application')->middleware('idempotency')->name('restaurant-applications.approve');
+        Route::post('restaurant-applications/{application}/reject', [AdminRestaurantApplicationController::class, 'reject'])
+            ->whereUuid('application')->middleware('idempotency')->name('restaurant-applications.reject');
+
+        // Delivery fees and tax (audit G-115).
+        Route::get('pricing', [AdminPricingController::class, 'index'])->name('pricing.index');
+        Route::post('pricing/fee-rules', [AdminPricingController::class, 'storeRule'])->middleware('idempotency')->name('pricing.fee-rules.store');
+        Route::patch('pricing/fee-rules/{rule}', [AdminPricingController::class, 'updateRule'])->whereUuid('rule')->name('pricing.fee-rules.update');
+        Route::post('pricing/tax-rates', [AdminPricingController::class, 'storeRate'])->middleware('idempotency')->name('pricing.tax-rates.store');
+        Route::patch('pricing/tax-rates/{rate}', [AdminPricingController::class, 'updateRate'])->whereUuid('rate')->name('pricing.tax-rates.update');
+        // Busy-time delivery fee (tracker G-124, #59).
+        Route::post('pricing/busy-fee-rules', [AdminPricingController::class, 'storeBusyRule'])->middleware('idempotency')->name('pricing.busy-fee-rules.store');
+        Route::post('pricing/busy-fee-rules/preview', [AdminPricingController::class, 'previewBusyRule'])->name('pricing.busy-fee-rules.preview');
+        Route::patch('pricing/busy-fee-rules/{rule}', [AdminPricingController::class, 'updateBusyRule'])->whereUuid('rule')->name('pricing.busy-fee-rules.update');
+
+        // Fraud and risk (audit G-118).
+        Route::get('risk/flags', [AdminRiskController::class, 'flags'])->name('risk.flags.index');
+        Route::post('risk/flags/{flag}/resolve', [AdminRiskController::class, 'resolve'])->whereUuid('flag')->name('risk.flags.resolve');
+        Route::get('risk/settings', [AdminRiskController::class, 'settings'])->name('risk.settings.show');
+        Route::put('risk/settings', [AdminRiskController::class, 'updateSettings'])->name('risk.settings.update');
+
         // Stopping an account and managing administrators (audit NF-006).
-        Route::get('accounts', [AdminAccountController::class, 'index'])->name('accounts.index');
+        Route::get('accounts', [AdminAccountController::class, 'index'])->middleware('read-replica')->name('accounts.index');
         Route::middleware('throttle:account-actions')->group(function (): void {
             Route::post('accounts/{user}/suspend', [AdminAccountController::class, 'suspend'])
                 ->whereUuid('user')->name('accounts.suspend');
@@ -468,11 +583,15 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
                 ->whereUuid('user')->name('administrators.destroy');
         });
 
-        Route::get('drivers', [AdminDriverController::class, 'index'])->name('drivers.index');
+        Route::get('drivers', [AdminDriverController::class, 'index'])->middleware('read-replica')->name('drivers.index');
+        // Documents expiring soon or expired (audit G-121). Before drivers/{driver}.
+        Route::get('drivers/documents/expiring', [AdminDriverController::class, 'expiringDocuments'])->name('drivers.documents.expiring');
         Route::get('drivers/{driver}', [AdminDriverController::class, 'show'])
             ->whereUuid('driver')->name('drivers.show');
         Route::get('drivers/{driver}/documents/{document}', [AdminDriverController::class, 'document'])
             ->whereUuid('driver')->whereUuid('document')->name('drivers.documents.show');
+        Route::post('drivers/{driver}/documents/{document}/review', [AdminDriverController::class, 'reviewDocument'])
+            ->whereUuid('driver')->whereUuid('document')->middleware('idempotency')->name('drivers.documents.review');
         Route::post('drivers/{driver}/kyc', [AdminDriverController::class, 'decide'])
             ->whereUuid('driver')->middleware('idempotency')->name('drivers.kyc');
 
@@ -498,13 +617,22 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::get('orders/awaiting-dispatch', [AdminOrderController::class, 'awaitingDispatch'])
             ->name('orders.awaiting-dispatch');
         // Any order, by reference, customer name or phone (audit NF-135).
-        Route::get('orders', [AdminOrderController::class, 'index'])->name('orders.index');
+        Route::get('orders', [AdminOrderController::class, 'index'])->middleware('read-replica')->name('orders.index');
         Route::get('orders/{order}', [AdminOrderController::class, 'show'])
             ->whereUuid('order')->name('orders.show');
         Route::post('orders/{order}/dispatch', [AdminOrderController::class, 'dispatchOrder'])
             ->whereUuid('order')->middleware('idempotency')->name('orders.dispatch');
+        Route::post('orders/{order}/release-hold', [AdminRiskController::class, 'releaseHold'])
+            ->whereUuid('order')->middleware('idempotency')->name('orders.release-hold');
 
-        Route::get('deliveries', [AdminDeliveryController::class, 'index'])->name('deliveries.index');
+        // Failed deliveries (audit G-131).
+        Route::get('delivery-failures', [AdminDeliveryFailureController::class, 'index'])->name('delivery-failures.index');
+        Route::post('delivery-failures/{failure}/resolve', [AdminDeliveryFailureController::class, 'resolve'])
+            ->whereUuid('failure')->middleware('idempotency')->name('delivery-failures.resolve');
+        Route::get('delivery-failures/{failure}/evidence', [AdminDeliveryFailureController::class, 'evidence'])
+            ->whereUuid('failure')->name('delivery-failures.evidence');
+
+        Route::get('deliveries', [AdminDeliveryController::class, 'index'])->middleware('read-replica')->name('deliveries.index');
         Route::get('deliveries/{delivery}', [AdminDeliveryController::class, 'show'])
             ->whereUuid('delivery')->name('deliveries.show');
         Route::post('deliveries/{delivery}/cancel', [AdminDeliveryController::class, 'cancel'])
@@ -516,7 +644,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
 
         Route::get('dispatch/offers', [AdminDeliveryController::class, 'offers'])->name('dispatch.offers');
 
-        Route::get('promotions', [AdminPromotionController::class, 'index'])->name('promotions.index');
+        Route::get('promotions', [AdminPromotionController::class, 'index'])->middleware('read-replica')->name('promotions.index');
         Route::post('promotions', [AdminPromotionController::class, 'store'])
             ->middleware('idempotency')->name('promotions.store');
         Route::get('promotions/preview', [AdminPromotionController::class, 'preview'])->name('promotions.preview');
@@ -525,11 +653,35 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::post('promotions/{promotion}/state', [AdminPromotionController::class, 'changeState'])
             ->whereUuid('promotion')->middleware('idempotency')->name('promotions.state');
 
-        Route::get('audit-logs', AdminAuditController::class)->name('audit-logs');
+        Route::get('audit-logs', AdminAuditController::class)->middleware('read-replica')->name('audit-logs');
+
+        // Partner apps, API keys and webhooks (tracker G-126).
+        Route::get('partners', [AdminPartnerController::class, 'index'])->name('partners.index');
+        Route::post('partners', [AdminPartnerController::class, 'store'])->middleware('idempotency')->name('partners.store');
+        Route::patch('partners/{app}', [AdminPartnerController::class, 'update'])->whereUuid('app')->name('partners.update');
+        Route::post('partners/{app}/keys', [AdminPartnerController::class, 'issueKey'])->whereUuid('app')->name('partners.keys.store');
+        Route::post('partners/{app}/keys/{key}/rotate', [AdminPartnerController::class, 'rotateKey'])
+            ->whereUuid('app')->whereUuid('key')->name('partners.keys.rotate');
+        Route::post('partners/{app}/keys/{key}/revoke', [AdminPartnerController::class, 'revokeKey'])
+            ->whereUuid('app')->whereUuid('key')->name('partners.keys.revoke');
+        Route::post('partners/{app}/webhooks', [AdminPartnerController::class, 'addEndpoint'])->whereUuid('app')->name('partners.webhooks.store');
+        Route::patch('partners/{app}/webhooks/{endpoint}', [AdminPartnerController::class, 'updateEndpoint'])
+            ->whereUuid('app')->whereUuid('endpoint')->name('partners.webhooks.update');
+        Route::post('partners/{app}/webhooks/{endpoint}/rotate-secret', [AdminPartnerController::class, 'rotateSecret'])
+            ->whereUuid('app')->whereUuid('endpoint')->name('partners.webhooks.rotate-secret');
+        Route::delete('partners/{app}/webhooks/{endpoint}', [AdminPartnerController::class, 'removeEndpoint'])
+            ->whereUuid('app')->whereUuid('endpoint')->name('partners.webhooks.destroy');
+        Route::get('partners/{app}/webhooks/{endpoint}/deliveries', [AdminPartnerController::class, 'deliveries'])
+            ->whereUuid('app')->whereUuid('endpoint')->name('partners.webhooks.deliveries');
+        Route::post('partner-webhook-deliveries/{delivery}/redeliver', [AdminPartnerController::class, 'redeliver'])
+            ->whereUuid('delivery')->name('partners.deliveries.redeliver');
 
         Route::get('features', [AdminFeatureController::class, 'index'])->name('features.index');
         Route::put('features/{feature}', [AdminFeatureController::class, 'update'])
             ->where('feature', '[a-z0-9-]+')->name('features.update');
+        // One city's switch (tracker G-124).
+        Route::put('features/{feature}/cities/{city}', [AdminFeatureController::class, 'updateCity'])
+            ->where('feature', '[a-z0-9-]+')->whereUuid('city')->name('features.cities.update');
 
         /*
          * Demo affordances, registered only in local and testing.
@@ -561,3 +713,6 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         }
     });
 });
+
+// Catalogue, growth, money and support (audit G-111, G-117, G-110, G-123, G-127, G-129).
+require __DIR__.'/api_catalogue_growth.php';

@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Application\Dispatch;
 
+use App\Application\Drivers\DocumentExpiry;
+use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Drivers\VehicleType;
 use App\Models\Branch;
+use App\Models\Delivery;
 use App\Models\Driver;
 use App\Models\Order;
 
@@ -25,6 +28,8 @@ final class DriverEligibility
 
     public const KYC = 'kyc_not_approved';
 
+    public const DOCUMENT_EXPIRED = 'document_expired';
+
     public const OFFLINE = 'offline';
 
     public const STALE_LOCATION = 'location_stale';
@@ -37,13 +42,27 @@ final class DriverEligibility
 
     public const NO_VEHICLE = 'no_active_vehicle';
 
+    public const CITY = 'other_city';
+
+    /** Offered as a second order, but the first is collected, grouped already, or gone (G-124). */
+    public const GROUP = 'group_not_possible';
+
     /**
+     * With $joining, the driver is asked to add this order to that delivery
+     * of theirs (grouped deliveries, tracker G-124): holding it is then not
+     * "busy", as long as it is their only one and not yet collected.
+     *
      * @return string|null the rejection reason, or null when eligible
      */
-    public function reject(Driver $driver, Order $order, Branch $branch): ?string
+    public function reject(Driver $driver, Order $order, Branch $branch, ?Delivery $joining = null): ?string
     {
         if (! $driver->isTastyManaged()) {
             return self::MANAGED;
+        }
+
+        // Drivers work in their own city (audit G-117).
+        if ((int) $driver->getAttribute('city_id') !== (int) $branch->getAttribute('city_id')) {
+            return self::CITY;
         }
 
         // Checked here as well as in middleware: dispatch runs from a queue
@@ -56,6 +75,14 @@ final class DriverEligibility
             return self::KYC;
         }
 
+        // A required document has run out (audit G-121). Checked here, at
+        // the moment of dispatch, as well as by the daily pass that takes
+        // the driver offline - so a document expiring at midnight stops
+        // offers at midnight, not when the job next runs.
+        if (app(DocumentExpiry::class)->expiredRequired($driver) !== []) {
+            return self::DOCUMENT_EXPIRED;
+        }
+
         if (! $driver->isOnline()) {
             return self::OFFLINE;
         }
@@ -64,7 +91,13 @@ final class DriverEligibility
             return self::STALE_LOCATION;
         }
 
-        if ($driver->hasActiveDelivery()) {
+        if ($joining !== null) {
+            $reason = $this->groupReason($driver, $joining);
+
+            if ($reason !== null) {
+                return $reason;
+            }
+        } elseif ($driver->hasActiveDelivery()) {
             return self::BUSY;
         }
 
@@ -85,9 +118,48 @@ final class DriverEligibility
         return null;
     }
 
+    /**
+     * The same rules for a delivery's order and branch (grouped deliveries,
+     * G-124), for callers that hold only the delivery.
+     */
+    public function rejectFor(Driver $driver, Delivery $delivery, ?Delivery $joining = null): ?string
+    {
+        $order = $delivery->getRelationValue('order');
+        $branch = $order instanceof Order ? $order->getRelationValue('branch') : null;
+
+        if (! $order instanceof Order || ! $branch instanceof Branch) {
+            return self::GROUP;
+        }
+
+        return $this->reject($driver, $order, $branch, $joining);
+    }
+
     public function isEligible(Driver $driver, Order $order, Branch $branch): bool
     {
         return $this->reject($driver, $order, $branch) === null;
+    }
+
+    /**
+     * Whether $joining is still a delivery another order can be added to:
+     * this driver's only live one, not collected yet, not grouped already.
+     */
+    private function groupReason(Driver $driver, Delivery $joining): ?string
+    {
+        $live = $driver->liveDeliveries()->get(['id', 'stage', 'group_id']);
+
+        if ($live->count() !== 1 || (int) $live->first()?->getKey() !== (int) $joining->getKey()) {
+            return self::GROUP;
+        }
+
+        $current = $live->first();
+        /** @var DeliveryStage $stage */
+        $stage = $current->getAttribute('stage');
+
+        if (! in_array($stage->value, Delivery::BEFORE_PICKUP, true) || $current->getAttribute('group_id') !== null) {
+            return self::GROUP;
+        }
+
+        return null;
     }
 
     private function vehicleIsEligible(VehicleType $type, Order $order): bool

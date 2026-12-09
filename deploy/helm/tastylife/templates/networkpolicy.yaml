@@ -1,0 +1,107 @@
+{{- /*
+Who may talk to which pod (security review M2). Everything of this release
+refuses incoming traffic except:
+  - the ingress controller to the API's web server, Reverb and the portals;
+  - the portals to the API's web server (they call it inside the cluster);
+  - any pod of this release to Reverb (the API and workers broadcast to it);
+  - the monitoring namespace to the API's web server (metrics, still behind
+    METRICS_TOKEN).
+Outgoing traffic is left open: the database, Redis, Kafka and the outside
+services live outside the chart.
+*/ -}}
+{{- if .Values.networkPolicy.enabled }}
+{{- $full := include "tastylife.fullname" . -}}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $full }}-default-deny
+  labels:
+    {{- include "tastylife.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: tastylife
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes: [Ingress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $full }}-api
+  labels:
+    {{- include "tastylife.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "tastylife.selector" (dict "root" . "component" "api") | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              {{- toYaml .Values.networkPolicy.ingressControllerNamespace | nindent 14 }}
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/component
+                operator: In
+                values: [owner, admin]
+            matchLabels:
+              app.kubernetes.io/instance: {{ .Release.Name }}
+        {{- with .Values.networkPolicy.monitoringNamespace }}
+        - namespaceSelector:
+            matchLabels:
+              {{- toYaml . | nindent 14 }}
+        {{- end }}
+      ports:
+        - port: 8080
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $full }}-reverb
+  labels:
+    {{- include "tastylife.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "tastylife.selector" (dict "root" . "component" "reverb") | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              {{- toYaml .Values.networkPolicy.ingressControllerNamespace | nindent 14 }}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: tastylife
+              app.kubernetes.io/instance: {{ .Release.Name }}
+      ports:
+        - port: 8085
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $full }}-portals
+  labels:
+    {{- include "tastylife.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/component
+        operator: In
+        values: [owner, admin]
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              {{- toYaml .Values.networkPolicy.ingressControllerNamespace | nindent 14 }}
+      ports:
+        - port: 3000
+          protocol: TCP
+{{- end }}

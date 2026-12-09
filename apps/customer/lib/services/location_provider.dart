@@ -25,11 +25,22 @@ enum LocationProblem {
 }
 
 class LocationFix {
-  const LocationFix({required this.lat, required this.lng, this.accuracyMetres});
+  const LocationFix({
+    required this.lat,
+    required this.lng,
+    this.accuracyMetres,
+    this.isSimulated = false,
+  });
 
   final double lat;
   final double lng;
   final double? accuracyMetres;
+
+  /// A fixed test point rather than anything the phone reported.
+  ///
+  /// Carried on the fix so the screen can say so: nobody should be shown
+  /// restaurants "near you" for a place they are not, without being told.
+  final bool isSimulated;
 
   /// A fix good enough to decide which restaurants can reach a doorstep.
   ///
@@ -116,6 +127,27 @@ class GeolocatorLocationProvider implements LocationProvider {
       return const LocationResult.problem(LocationProblem.unavailable);
     }
   }
+}
+
+/// A test build's stand-in for the phone: always Gombe, Kinshasa.
+///
+/// Only used when a build passes CUSTOMER_SIMULATE_LOCATION=true (see
+/// AppConfig.simulateLocation): a tester outside the delivery area would
+/// otherwise see no restaurants at all. Every fix says it is simulated, and
+/// the delivery point is labelled as a test location.
+class SimulatedLocationProvider implements LocationProvider {
+  const SimulatedLocationProvider();
+
+  static const LocationFix gombe = LocationFix(
+    lat: -4.3175,
+    lng: 15.3008,
+    accuracyMetres: 10,
+    isSimulated: true,
+  );
+
+  @override
+  Future<LocationResult> current({Duration timeout = const Duration(seconds: 10)}) async =>
+      const LocationResult.found(gombe);
 }
 
 /// For tests and for the widget previews.

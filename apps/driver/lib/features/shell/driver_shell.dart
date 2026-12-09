@@ -27,7 +27,7 @@ class DriverShell extends StatelessWidget {
     if (session.updateRequired) return const _UpdateRequired();
 
     return switch (session.authState) {
-      AuthState.unknown => const _Splash(),
+      AuthState.unknown => session.waitingForSignal ? const _WaitingForSignal() : const _Splash(),
       AuthState.signedOut => const DriverLoginScreen(),
       AuthState.sessionExpired => const _SessionExpired(),
       AuthState.signedIn => _signedIn(session),
@@ -36,14 +36,19 @@ class DriverShell extends StatelessWidget {
 
   Widget _signedIn(DriverSession session) {
     final delivery = session.delivery;
+    final offer = session.pendingOffer;
+
+    // A second order for the trip (grouped deliveries, G-124) is the one
+    // offer shown over a delivery: it lasts seconds and is about this trip.
+    if (delivery != null && !delivery.stage.isTerminal && offer != null && offer.isGrouped) {
+      return OfferScreen(offer: offer);
+    }
 
     // An active delivery outranks everything. A driver holding someone's
     // dinner should not be looking at an availability toggle.
     if (delivery != null && !delivery.stage.isTerminal) {
-      return DeliveryScreen(delivery: delivery);
+      return DeliveryScreen(delivery: delivery, alsoCarrying: session.activity?.alsoCarrying ?? const []);
     }
-
-    final offer = session.pendingOffer;
 
     if (offer != null && session.stage != DeliveryStage.offline) {
       return OfferScreen(offer: offer);
@@ -95,6 +100,51 @@ class _Splash extends StatelessWidget {
     return const Scaffold(
       backgroundColor: TastyColors.paper,
       body: Center(child: CircularProgressIndicator()),
+    );
+  }
+}
+
+/// Opened with no signal and a stored sign-in (RM-49): the driver is still
+/// signed in, and the app says so rather than showing the sign-in screen.
+/// The session tries again by itself; the button is for the impatient.
+class _WaitingForSignal extends StatefulWidget {
+  const _WaitingForSignal();
+
+  @override
+  State<_WaitingForSignal> createState() => _WaitingForSignalState();
+}
+
+class _WaitingForSignalState extends State<_WaitingForSignal> {
+  bool _trying = false;
+
+  Future<void> _tryAgain() async {
+    setState(() => _trying = true);
+    await context.read<DriverSession>().retryStoredSignIn();
+    if (mounted) setState(() => _trying = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+
+    return Scaffold(
+      backgroundColor: TastyColors.paper,
+      body: SafeArea(
+        child: DriverPlaceholder(
+          key: const Key('waiting-for-signal'),
+          icon: Icons.signal_cellular_connected_no_internet_4_bar,
+          title: l.waitingForSignalTitle,
+          body: l.waitingForSignalBody,
+          action: SizedBox(
+            width: 220,
+            child: DriverPrimaryAction(
+              key: const Key('waiting-for-signal-retry'),
+              label: l.tryAgain,
+              onPressed: _trying ? null : _tryAgain,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

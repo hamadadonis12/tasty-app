@@ -21,10 +21,18 @@ class ServiceableRestaurant {
     this.address,
     this.etaMinutes,
     this.nextOpeningAt,
+    this.cuisines = const [],
+    this.tags = const [],
+    this.district,
+    this.ratingAverage,
+    this.ratingCount = 0,
+    this.currency = 'CDF',
   });
 
   factory ServiceableRestaurant.fromJson(Map<String, dynamic> json) {
     final eta = json['eta'];
+    final rating = (json['rating'] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{};
+    final district = (json['district'] as Map?)?.cast<String, dynamic>();
 
     return ServiceableRestaurant(
       id: json['id'] as String,
@@ -39,7 +47,20 @@ class ServiceableRestaurant {
       promoted: json['promoted'] as bool? ?? false,
       etaMinutes: eta is num ? eta.round() : (eta is Map ? (eta['minutes'] as num?)?.round() : null),
       nextOpeningAt: json['next_opening_at'] as String?,
+      cuisines: _entries(json['cuisines']),
+      tags: _entries(json['tags']),
+      district: district?['name'] as String?,
+      ratingAverage: (rating['average'] as num?)?.toDouble(),
+      ratingCount: (rating['count'] as num?)?.toInt() ?? 0,
+      currency: json['currency'] as String? ?? 'CDF',
     );
+  }
+
+  static List<CatalogueEntry> _entries(Object? raw) {
+    return ((raw as List?) ?? const [])
+        .whereType<Map>()
+        .map((e) => CatalogueEntry.fromJson(e.cast<String, dynamic>()))
+        .toList(growable: false);
   }
 
   final String id;
@@ -60,6 +81,79 @@ class ServiceableRestaurant {
   final bool promoted;
   final int? etaMinutes;
   final String? nextOpeningAt;
+
+  /// Cuisines and tags the restaurant chose from TastyLife's lists, already
+  /// named in the customer's language (audit G-111).
+  final List<CatalogueEntry> cuisines;
+  final List<CatalogueEntry> tags;
+
+  /// The branch's district (commune), when the restaurant set one.
+  final String? district;
+
+  /// The average of customers' ratings, or null when nobody has rated yet.
+  final double? ratingAverage;
+  final int ratingCount;
+
+  /// The currency every price from this branch is in (audit G-40).
+  final String currency;
+}
+
+/// A cuisine or tag: a stable code to match on and a name to show.
+@immutable
+class CatalogueEntry {
+  const CatalogueEntry({required this.code, required this.name});
+
+  factory CatalogueEntry.fromJson(Map<String, dynamic> json) =>
+      CatalogueEntry(code: json['code'] as String? ?? '', name: json['name'] as String? ?? '');
+
+  final String code;
+  final String name;
+}
+
+/// When a dish or category is served, in the branch's local time.
+/// Monday is 0 (audit G-125).
+@immutable
+class ServingTime {
+  const ServingTime({required this.weekday, required this.startsAt, required this.endsAt});
+
+  factory ServingTime.fromJson(Map<String, dynamic> json) => ServingTime(
+        weekday: (json['weekday'] as num?)?.toInt() ?? 0,
+        startsAt: json['starts_at'] as String? ?? '',
+        endsAt: json['ends_at'] as String? ?? '',
+      );
+
+  final int weekday;
+  final String startsAt;
+  final String endsAt;
+}
+
+/// A meal deal sold at one bundle price (audit G-125).
+@immutable
+class ComboDto {
+  const ComboDto({required this.id, required this.name, required this.priceCentimes, required this.items, this.description});
+
+  factory ComboDto.fromJson(Map<String, dynamic> json) => ComboDto(
+        id: json['id'] as String? ?? '',
+        name: json['name'] as String? ?? '',
+        description: json['description'] as String?,
+        priceCentimes: (json['price_centimes'] as num?)?.toInt() ?? 0,
+        items: ((json['items'] as List?) ?? const [])
+            .whereType<Map>()
+            .map((e) {
+              final quantity = (e['quantity'] as num?)?.toInt() ?? 1;
+              final name = e['name'] as String? ?? '';
+              return quantity > 1 ? '$quantity × $name' : name;
+            })
+            .toList(growable: false),
+      );
+
+  final String id;
+  final String name;
+  final String? description;
+  final int priceCentimes;
+
+  /// What is in it, ready to show ("2 × Fries").
+  final List<String> items;
 }
 
 @immutable
@@ -73,6 +167,8 @@ class BranchMenu {
     this.description,
     this.address,
     this.preparationMinutes,
+    this.combos = const [],
+    this.currency = 'CDF',
   });
 
   factory BranchMenu.fromJson(Map<String, dynamic> json) {
@@ -87,6 +183,11 @@ class BranchMenu {
       branchName: branch['name'] as String? ?? '',
       address: branch['address'] as String?,
       preparationMinutes: branch['preparation_minutes'] as int?,
+      currency: branch['currency'] as String? ?? 'CDF',
+      combos: ((json['combos'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => ComboDto.fromJson(e.cast<String, dynamic>()))
+          .toList(growable: false),
       categories: ((json['categories'] as List?) ?? const [])
           .whereType<Map>()
           .map((e) => MenuCategoryDto.fromJson(e.cast<String, dynamic>()))
@@ -102,12 +203,22 @@ class BranchMenu {
   final String? address;
   final int? preparationMinutes;
   final List<MenuCategoryDto> categories;
+  final List<ComboDto> combos;
+  final String currency;
 
   Iterable<MenuItemDto> get allItems => categories.expand((c) => c.items);
 
   MenuItemDto? itemById(String id) {
     for (final item in allItems) {
       if (item.id == id) return item;
+    }
+    return null;
+  }
+
+  /// The meal deal with this id, if the branch still sells it (audit G-125).
+  ComboDto? comboById(String id) {
+    for (final combo in combos) {
+      if (combo.id == id) return combo;
     }
     return null;
   }
@@ -146,6 +257,10 @@ class MenuItemDto {
     this.imageUrl,
     this.availability,
     this.outOfStockUntil,
+    this.allergens = const [],
+    this.dietary = const [],
+    this.photoUrls = const [],
+    this.servingTimes = const [],
   });
 
   factory MenuItemDto.fromJson(Map<String, dynamic> json) {
@@ -159,6 +274,18 @@ class MenuItemDto {
       available: json['available'] as bool? ?? true,
       availability: json['availability'] as String?,
       outOfStockUntil: json['out_of_stock_until'] as String?,
+      allergens: _labels(json['allergens']),
+      dietary: _labels(json['dietary']),
+      photoUrls: ((json['photos'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => e['url'])
+          .whereType<String>()
+          .where((url) => url.startsWith('https://'))
+          .toList(growable: false),
+      servingTimes: ((json['serving_times'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => ServingTime.fromJson(e.cast<String, dynamic>()))
+          .toList(growable: false),
       modifierGroups: ((json['modifier_groups'] as List?) ?? const [])
           .whereType<Map>()
           .map((e) => ModifierGroupDto.fromJson(e.cast<String, dynamic>()))
@@ -188,6 +315,25 @@ class MenuItemDto {
   final String? availability;
   final String? outOfStockUntil;
   final List<ModifierGroupDto> modifierGroups;
+
+  /// Allergens and dietary marks, already worded in the customer's language
+  /// by the backend (audit G-125).
+  final List<String> allergens;
+  final List<String> dietary;
+
+  /// Photos beyond the cover.
+  final List<String> photoUrls;
+
+  /// When it is served; empty means whenever the branch is open.
+  final List<ServingTime> servingTimes;
+
+  static List<String> _labels(Object? raw) {
+    return ((raw as List?) ?? const [])
+        .whereType<Map>()
+        .map((e) => e['label'])
+        .whereType<String>()
+        .toList(growable: false);
+  }
 }
 
 @immutable

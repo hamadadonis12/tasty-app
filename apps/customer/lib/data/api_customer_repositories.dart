@@ -1,8 +1,11 @@
+import 'package:tastylife_push/tastylife_push.dart';
+
 import '../api/api_client.dart';
 import '../api/api_error.dart';
 import '../api/result.dart';
 import '../domain/models/notification_models.dart';
 import '../domain/models/catalogue_models.dart';
+import '../domain/models/checkout_models.dart';
 import '../domain/models/customer_models.dart';
 import '../domain/models/order_models.dart';
 import '../domain/repositories/customer_repositories.dart';
@@ -50,12 +53,28 @@ mixin _Envelope {
 }
 
 class ApiAuthRepository with _Envelope implements AuthRepository {
-  ApiAuthRepository({required ApiClient client, required TokenStore tokens})
+  ApiAuthRepository({required ApiClient client, required TokenStore tokens, DeviceRegistrar? devices})
       : _client = client,
-        _tokens = tokens;
+        _tokens = tokens,
+        _devices = devices;
 
   final ApiClient _client;
   final TokenStore _tokens;
+
+  /// Records this phone with every sign-up and sign-in, and lets go of it at
+  /// sign-out. Optional so tests and previews can leave it out.
+  final DeviceRegistrar? _devices;
+
+  /// The phone this sign-up or sign-in comes from: system (iOS, Android,
+  /// Huawei), model, versions and push token. Left out if it cannot be read;
+  /// never holds up the sign-in.
+  Future<Map<String, dynamic>?> _deviceBlock() async {
+    try {
+      return await _devices?.deviceBlock();
+    } catch (_) {
+      return null;
+    }
+  }
 
   @override
   Future<Result<OtpChallenge>> requestLoginCode(String phone) async {
@@ -71,9 +90,15 @@ class ApiAuthRepository with _Envelope implements AuthRepository {
     required String code,
     required String deviceName,
   }) async {
+    final device = await _deviceBlock();
     final result = await _client.post(
       '/customer/auth/login/verify',
-      body: {'phone': phone, 'code': code, 'device_name': await _installName(deviceName)},
+      body: {
+        'phone': phone,
+        'code': code,
+        'device_name': await _installName(deviceName),
+        'device': ?device,
+      },
     );
 
     return _session(result);
@@ -94,6 +119,7 @@ class ApiAuthRepository with _Envelope implements AuthRepository {
     required String deviceName,
     String? registrationId,
   }) async {
+    final device = await _deviceBlock();
     final result = await _client.post(
       '/customer/auth/signup/verify',
       body: {
@@ -101,6 +127,7 @@ class ApiAuthRepository with _Envelope implements AuthRepository {
         'code': code,
         'device_name': await _installName(deviceName),
         'registration_id': ?registrationId,
+        'device': ?device,
       },
     );
 
@@ -180,8 +207,44 @@ class ApiAuthRepository with _Envelope implements AuthRepository {
     });
   }
 
+  /// How old a token may get before the app asks for a new one (RM-41).
+  ///
+  /// Tokens end thirty days after they are issued. A week leaves room for a
+  /// phone that is only opened now and then, without a request on every
+  /// launch.
+  static const refreshTokenAfter = Duration(days: 7);
+
+  @override
+  Future<Result<bool>> refreshTokenIfDue({DateTime? now}) async {
+    final token = await _tokens.read();
+    if (token == null || token.isEmpty) return const Success(false);
+
+    // A token kept by an older version has no date and is refreshed now; so
+    // is one dated in the future, which means the phone's clock moved.
+    final written = await _tokens.writtenAt();
+    final at = now ?? DateTime.now();
+    if (written != null && !written.isAfter(at) && at.difference(written) < refreshTokenAfter) {
+      return const Success(false);
+    }
+
+    final result = await _client.post('/customer/auth/refresh');
+
+    return result.fold(
+      (json) async {
+        final fresh = (json['data'] as Map?)?['token'];
+        if (fresh is! String || fresh.isEmpty) return const Success(false);
+        await _tokens.write(fresh);
+        return const Success(true);
+      },
+      (failure) async => Failure<bool>(failure),
+    );
+  }
+
   @override
   Future<Result<void>> logout() async {
+    // While the token still works: this phone stops receiving the account's
+    // notifications.
+    await _devices?.deactivate();
     final result = await _client.post('/customer/logout');
 
     /*
@@ -378,11 +441,16 @@ class ApiDiscoveryRepository with _Envelope implements DiscoveryRepository {
   final ApiClient _client;
 
   @override
-  Future<Result<bool>> updateRequired(String version) async {
+  Future<Result<AppUpdate>> versionCheck(String version) async {
     final result = await _client.get('/app/version', query: {'app': 'customer', 'version': version});
 
     return result.fold(
-      (json) => Success(((json['data'] as Map?)?['update_required'] as bool?) ?? false),
+      (json) {
+        final data = json['data'] as Map?;
+        if (data?['update_required'] == true) return const Success(AppUpdate.required);
+        if (data?['update_available'] == true) return const Success(AppUpdate.available);
+        return const Success(AppUpdate.none);
+      },
       (failure) => Failure(failure),
     );
   }
@@ -462,18 +530,97 @@ class ApiOrderingRepository with _Envelope implements OrderingRepository {
     double? lng,
     String? addressId,
     int? clientSubtotalCentimes,
+    String fulfilment = 'delivery',
+    int loyaltyPoints = 0,
+    String? discountCode,
+    String? scheduledFor,
+    int tipCentimes = 0,
   }) async {
+    final pickup = fulfilment == 'pickup';
+    final code = discountCode?.trim();
+
     return map(
       await _client.post('/customer/cart/validate', body: {
+        'scheduled_for': ?scheduledFor,
+        if (tipCentimes > 0) 'tip_centimes': tipCentimes,
         'branch_id': branchId,
         'lines': lines.map((l) => l.toJson()).toList(),
-        'address_id': ?addressId,
-        if (addressId == null && lat != null) 'lat': lat,
-        if (addressId == null && lng != null) 'lng': lng,
+        if (pickup) 'fulfilment': 'pickup',
+        if (!pickup && addressId != null) 'address_id': addressId,
+        if (!pickup && addressId == null && lat != null) 'lat': lat,
+        if (!pickup && addressId == null && lng != null) 'lng': lng,
         'client_subtotal_centimes': ?clientSubtotalCentimes,
+        if (loyaltyPoints > 0) 'loyalty_points': loyaltyPoints,
+        if (code != null && code.isNotEmpty) 'discount_code': code,
       }),
       CartValidation.fromJson,
     );
+  }
+
+  @override
+  Future<Result<DeliverySlots>> deliverySlots({
+    required String branchId,
+    String fulfilment = 'delivery',
+    String? addressId,
+    double? lat,
+    double? lng,
+  }) async {
+    final pickup = fulfilment == 'pickup';
+
+    return map(
+      await _client.get('/customer/branches/$branchId/slots', query: {
+        if (pickup) 'fulfilment': 'pickup',
+        if (!pickup && addressId != null) 'address_id': addressId,
+        if (!pickup && addressId == null && lat != null) 'lat': lat.toString(),
+        if (!pickup && addressId == null && lng != null) 'lng': lng.toString(),
+      }),
+      DeliverySlots.fromJson,
+    );
+  }
+
+  @override
+  Future<Result<PaymentAttempt>> tipAfterDelivery(
+    String orderId, {
+    required int amountCentimes,
+    required String method,
+    required String phone,
+    required String idempotencyKey,
+  }) async {
+    return map(
+      await _client.post(
+        '/customer/orders/$orderId/tip',
+        idempotencyKey: idempotencyKey,
+        body: {'amount_centimes': amountCentimes, 'method': method, 'phone': phone.trim()},
+      ),
+      PaymentAttempt.fromJson,
+    );
+  }
+
+  @override
+  Future<Result<PaymentOptions>> paymentOptions() async {
+    return map(await _client.get('/customer/payment-options'), PaymentOptions.fromJson);
+  }
+
+  @override
+  Future<Result<PaymentAttempt>> startPayment(
+    String orderId, {
+    required String phone,
+    required String idempotencyKey,
+  }) async {
+    return map(
+      await _client.post(
+        '/customer/orders/$orderId/payments',
+        idempotencyKey: idempotencyKey,
+        // The network is the one chosen at checkout; only the number is sent.
+        body: {'phone': phone.trim()},
+      ),
+      PaymentAttempt.fromJson,
+    );
+  }
+
+  @override
+  Future<Result<PaymentAttempt>> payment(String paymentId) async {
+    return map(await _client.get('/customer/payments/$paymentId'), PaymentAttempt.fromJson);
   }
 
   @override
@@ -486,14 +633,27 @@ class ApiOrderingRepository with _Envelope implements OrderingRepository {
     String? deliveryInstructions,
     int? clientSubtotalCentimes,
     int? clientTotalCentimes,
+    String? quoteId,
+    String fulfilment = 'delivery',
+    String paymentMethod = 'cash',
+    String? discountCode,
+    int? clientPayableCentimes,
+    String? scheduledFor,
+    int tipCentimes = 0,
+    bool leaveAtDoor = false,
   }) async {
+    final pickup = fulfilment == 'pickup';
+    final code = discountCode?.trim();
+
     return map(
       await _client.post(
         '/customer/orders',
         idempotencyKey: idempotencyKey,
         body: {
           'branch_id': branchId,
-          'address_id': addressId,
+          if (pickup) 'fulfilment': 'pickup',
+          if (!pickup) 'address_id': addressId,
+          'quote_id': ?quoteId,
           'lines': lines.map((l) => l.toJson()).toList(),
           if (loyaltyPoints > 0) 'loyalty_points': loyaltyPoints,
           if (deliveryInstructions != null && deliveryInstructions.trim().isNotEmpty)
@@ -501,6 +661,14 @@ class ApiOrderingRepository with _Envelope implements OrderingRepository {
           'client_subtotal_centimes': ?clientSubtotalCentimes,
           // The full bill the customer confirmed (audit G-155).
           'client_total_centimes': ?clientTotalCentimes,
+          // And what they pay after their code and points (tracker RM-22).
+          'client_payable_centimes': ?clientPayableCentimes,
+          'payment_method': paymentMethod,
+          if (code != null && code.isNotEmpty) 'discount_code': code,
+          // For later (G-124), the driver's tip (#54), left at the door (#41).
+          'scheduled_for': ?scheduledFor,
+          if (tipCentimes > 0) 'tip_centimes': tipCentimes,
+          if (leaveAtDoor && !pickup) 'leave_at_door': true,
         },
       ),
       CustomerOrder.fromJson,

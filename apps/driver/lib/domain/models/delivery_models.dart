@@ -80,7 +80,26 @@ class ActiveDelivery {
     this.dropoffArea,
     this.orderReference,
     this.cashToCollectCentimes = 0,
+    this.canReportFailure = false,
+    this.unreachableAfter,
+    this.tipCentimes = 0,
+    this.proof = ProofState.none,
   });
+
+  /// The customer's tip, all of it the driver's (tracker #54). Part of
+  /// [cashToCollectCentimes] when it is collected at the door.
+  final int tipCentimes;
+
+  /// The photo of the hand-over (feature #41), as the server sees it.
+  final ProofState proof;
+
+  /// Whether the server accepts a failed-delivery report now - once the food
+  /// is collected (audit G-131). Off unless the server says so.
+  final bool canReportFailure;
+
+  /// "Customer not reachable" is accepted from this time: after the wait at
+  /// the door. Null before the driver has arrived.
+  final DateTime? unreachableAfter;
 
   final String id;
   final DeliveryStage stage;
@@ -116,6 +135,7 @@ class ActiveDelivery {
     final pickup = json['pickup'] as Map<String, dynamic>? ?? const {};
     final dropoff = json['dropoff'] as Map<String, dynamic>? ?? const {};
     final order = json['order'] as Map<String, dynamic>? ?? const {};
+    final failure = json['failure'] as Map<String, dynamic>? ?? const {};
     final stage = DeliveryStage.fromWire(json['stage'] as String?);
 
     // The dropoff block changes shape with the stage: an area before pickup,
@@ -160,8 +180,48 @@ class ActiveDelivery {
           .toList(),
       orderReference: order['reference'] as String?,
       cashToCollectCentimes: (order['cash_to_collect_centimes'] as num?)?.toInt() ?? 0,
+      canReportFailure: failure['can_report'] as bool? ?? false,
+      unreachableAfter: DateTime.tryParse(failure['unreachable_after'] as String? ?? ''),
+      tipCentimes: (order['tip_centimes'] as num?)?.toInt() ?? 0,
+      proof: json['proof'] is Map<String, dynamic>
+          ? ProofState.fromJson(json['proof'] as Map<String, dynamic>)
+          : ProofState.none,
     );
   }
+}
+
+/// A photo of the hand-over (feature #41), as the server reports it.
+///
+/// The server decides whether one is needed - by city, or everywhere - and
+/// whether the customer asked for the order to be left at the door, which
+/// the driver may then do with a photo instead of the code.
+class ProofState {
+  const ProofState({
+    required this.photoRequired,
+    required this.photoTaken,
+    required this.leaveAtDoor,
+    required this.canLeaveAtDoor,
+  });
+
+  static const none = ProofState(photoRequired: false, photoTaken: false, leaveAtDoor: false, canLeaveAtDoor: false);
+
+  /// A photo is needed before the customer's code is accepted.
+  final bool photoRequired;
+  final bool photoTaken;
+
+  /// The customer asked for it to be left at the door.
+  final bool leaveAtDoor;
+
+  /// The server would accept it being left at the door now (nothing to
+  /// collect in cash).
+  final bool canLeaveAtDoor;
+
+  factory ProofState.fromJson(Map<String, dynamic> json) => ProofState(
+    photoRequired: json['photo_required'] as bool? ?? false,
+    photoTaken: json['photo_taken'] as bool? ?? false,
+    leaveAtDoor: json['leave_at_door'] as bool? ?? false,
+    canLeaveAtDoor: json['can_leave_at_door'] as bool? ?? false,
+  );
 }
 
 /// What the driver is doing right now, straight from the server.
@@ -170,7 +230,14 @@ class ActiveDelivery {
 /// a server-supplied state to render and never has to decide for itself
 /// whether "no delivery" means offline or idle.
 class DriverActivity {
-  const DriverActivity({required this.stage, required this.stageLabel, this.delivery, this.ended});
+  const DriverActivity({
+    required this.stage,
+    required this.stageLabel,
+    this.delivery,
+    this.ended,
+    this.alsoCarrying = const [],
+    this.groupedOffersPossible = false,
+  });
 
   final DeliveryStage stage;
   final String stageLabel;
@@ -178,6 +245,14 @@ class DriverActivity {
 
   /// A delivery taken away in the last few minutes, and why (audit DA-08).
   final EndedDelivery? ended;
+
+  /// The other orders carried on this trip (grouped deliveries, G-124).
+  /// [delivery] is always the one to act on now.
+  final List<CarriedDelivery> alsoCarrying;
+
+  /// The server may still offer a second order during [delivery], so the
+  /// app keeps asking for offers.
+  final bool groupedOffersPossible;
 
   factory DriverActivity.fromJson(Map<String, dynamic> json) => DriverActivity(
     stage: DeliveryStage.fromWire(json['stage'] as String?),
@@ -188,6 +263,38 @@ class DriverActivity {
     ended: json['ended'] is Map<String, dynamic>
         ? EndedDelivery.fromJson(json['ended'] as Map<String, dynamic>)
         : null,
+    alsoCarrying: (json['also_carrying'] as List<dynamic>? ?? const [])
+        .whereType<Map>()
+        .map((e) => CarriedDelivery.fromJson(e.cast<String, dynamic>()))
+        .toList(),
+    groupedOffersPossible: json['grouped_offers_possible'] as bool? ?? false,
+  );
+}
+
+/// Another order on the same trip (grouped deliveries, tracker G-124). It
+/// keeps its own hand-over code; it becomes the delivery on screen when its
+/// turn comes.
+class CarriedDelivery {
+  const CarriedDelivery({
+    required this.id,
+    required this.stageLabel,
+    this.orderReference,
+    this.restaurant,
+    this.dropoffArea,
+  });
+
+  final String id;
+  final String stageLabel;
+  final String? orderReference;
+  final String? restaurant;
+  final String? dropoffArea;
+
+  factory CarriedDelivery.fromJson(Map<String, dynamic> json) => CarriedDelivery(
+    id: json['id'] as String? ?? '',
+    stageLabel: json['stage_label'] as String? ?? '',
+    orderReference: json['order_reference'] as String?,
+    restaurant: json['restaurant'] as String?,
+    dropoffArea: json['dropoff_area'] as String?,
   );
 }
 
@@ -220,17 +327,122 @@ class EndedDelivery {
   );
 }
 
+/// One delivery's earning, as the ledger recorded it.
+///
+/// [baseCentimes] and [distanceCentimes] are the fee as dispatch priced it.
+/// The customer's tip (tracker #54) is apart, in [tipCentimes], all of it the
+/// driver's; [tipInCash] when it was collected at the door.
 class EarningEntry {
-  const EarningEntry({required this.id, required this.amountCentimes, required this.earnedAt});
+  const EarningEntry({
+    required this.id,
+    required this.amountCentimes,
+    required this.earnedAt,
+    this.currency = 'CDF',
+    this.deliveryId,
+    this.reference,
+    this.restaurant,
+    this.baseCentimes,
+    this.distanceCentimes,
+    this.tipCentimes = 0,
+    this.tipCurrency,
+    this.tipInCash = false,
+  });
+
+  final int tipCentimes;
+
+  /// The tip's currency, the order's; null when there is no tip.
+  final String? tipCurrency;
+  final bool tipInCash;
 
   final String id;
   final int amountCentimes;
   final DateTime? earnedAt;
+  final String currency;
+  final String? deliveryId;
+  final String? reference;
+  final String? restaurant;
+  final int? baseCentimes;
+  final int? distanceCentimes;
 
-  factory EarningEntry.fromJson(Map<String, dynamic> json) => EarningEntry(
+  factory EarningEntry.fromJson(Map<String, dynamic> json) {
+    final breakdown = json['breakdown'] is Map<String, dynamic> ? json['breakdown'] as Map<String, dynamic> : const {};
+
+    return EarningEntry(
+      id: json['id'] as String? ?? '',
+      amountCentimes: json['amount_centimes'] as int? ?? 0,
+      earnedAt: DateTime.tryParse(json['earned_at'] as String? ?? ''),
+      currency: json['currency'] as String? ?? 'CDF',
+      deliveryId: json['delivery_id'] as String?,
+      reference: json['reference'] as String?,
+      restaurant: json['restaurant'] as String?,
+      baseCentimes: breakdown['base_centimes'] as int?,
+      distanceCentimes: breakdown['distance_centimes'] as int?,
+      tipCentimes: json['tip_centimes'] as int? ?? 0,
+      tipCurrency: json['tip_currency'] as String?,
+      tipInCash: json['tip_in_cash'] as bool? ?? false,
+    );
+  }
+}
+
+/// A bonus, penalty or correction finance recorded for the driver: positive
+/// is owed to them, negative is taken back. [label] is in the language the
+/// request asked for.
+class EarningAdjustment {
+  const EarningAdjustment({
+    required this.id,
+    required this.amountCentimes,
+    required this.currency,
+    required this.label,
+    this.createdAt,
+  });
+
+  final String id;
+  final int amountCentimes;
+  final String currency;
+  final String label;
+  final DateTime? createdAt;
+
+  factory EarningAdjustment.fromJson(Map<String, dynamic> json) => EarningAdjustment(
     id: json['id'] as String? ?? '',
     amountCentimes: json['amount_centimes'] as int? ?? 0,
-    earnedAt: DateTime.tryParse(json['earned_at'] as String? ?? ''),
+    currency: json['currency'] as String? ?? 'CDF',
+    label: json['reason_label'] as String? ?? '',
+    createdAt: DateTime.tryParse(json['created_at'] as String? ?? ''),
+  );
+}
+
+/// What a period came to in one currency. Francs and dollars are never added
+/// together.
+class EarningsTotal {
+  const EarningsTotal({
+    required this.currency,
+    required this.totalCentimes,
+    this.earnedCentimes,
+    this.adjustmentsCentimes = 0,
+    this.deliveryCount = 0,
+    this.tipsCentimes = 0,
+  });
+
+  final String currency;
+  final int totalCentimes;
+
+  /// Customers' tips in the period (tracker #54), part of [totalCentimes].
+  final int tipsCentimes;
+
+  /// From deliveries alone. Defaults to [totalCentimes] less adjustments.
+  final int? earnedCentimes;
+  final int adjustmentsCentimes;
+  final int deliveryCount;
+
+  int get fromDeliveries => earnedCentimes ?? totalCentimes - adjustmentsCentimes - tipsCentimes;
+
+  factory EarningsTotal.fromJson(Map<String, dynamic> json) => EarningsTotal(
+    currency: json['currency'] as String? ?? 'CDF',
+    totalCentimes: json['total_centimes'] as int? ?? 0,
+    earnedCentimes: json['earned_centimes'] as int?,
+    adjustmentsCentimes: json['adjustments_centimes'] as int? ?? 0,
+    deliveryCount: json['delivery_count'] as int? ?? 0,
+    tipsCentimes: json['tips_centimes'] as int? ?? 0,
   );
 }
 
@@ -240,21 +452,74 @@ class EarningsSummary {
     required this.totalCentimes,
     required this.deliveryCount,
     required this.entries,
-  });
+    this.currency = 'CDF',
+    List<EarningsTotal>? totals,
+    this.adjustments = const [],
+    this.cashHeld = const {},
+  }) : _totals = totals;
 
   final String period;
+
+  /// The headline figure, in [currency].
   final int totalCentimes;
   final int deliveryCount;
   final List<EarningEntry> entries;
+  final String currency;
+  final List<EarningAdjustment> adjustments;
+  final List<EarningsTotal>? _totals;
 
-  factory EarningsSummary.fromJson(Map<String, dynamic> json) => EarningsSummary(
-    period: json['period'] as String? ?? 'today',
-    totalCentimes: json['total_centimes'] as int? ?? 0,
-    deliveryCount: json['delivery_count'] as int? ?? 0,
-    entries: (json['entries'] as List<dynamic>? ?? const [])
-        .map((e) => EarningEntry.fromJson(e as Map<String, dynamic>))
-        .toList(),
-  );
+  /// Cash taken from customers that the driver still holds for TastyLife,
+  /// currency => centimes (review F4). Not tied to the period: it is what
+  /// they hold now, until handed in or taken off their next statement.
+  final Map<String, int> cashHeld;
+
+  /// One line per currency, the headline's first. An API from before RM-49
+  /// sent only the headline, so that is the one line.
+  List<EarningsTotal> get totals =>
+      _totals ??
+      [EarningsTotal(currency: currency, totalCentimes: totalCentimes, deliveryCount: deliveryCount)];
+
+  /// The headline line: what [totalCentimes] is made of.
+  EarningsTotal get headline => totals.firstWhere((t) => t.currency == currency, orElse: () => totals.first);
+
+  /// The other currencies the period has money in.
+  List<EarningsTotal> get otherTotals => totals.where((t) => t.currency != headline.currency).toList();
+
+  bool get isEmpty => entries.isEmpty && adjustments.isEmpty;
+
+  factory EarningsSummary.fromJson(Map<String, dynamic> json) {
+    final totals = json['totals'] as List<dynamic>?;
+
+    return EarningsSummary(
+      period: json['period'] as String? ?? 'today',
+      totalCentimes: json['total_centimes'] as int? ?? 0,
+      deliveryCount: json['delivery_count'] as int? ?? 0,
+      currency: json['currency'] as String? ?? 'CDF',
+      totals: totals == null || totals.isEmpty
+          ? null
+          : totals.map((t) => EarningsTotal.fromJson(t as Map<String, dynamic>)).toList(),
+      entries: (json['entries'] as List<dynamic>? ?? const [])
+          .map((e) => EarningEntry.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      adjustments: (json['adjustments'] as List<dynamic>? ?? const [])
+          .map((e) => EarningAdjustment.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      cashHeld: _cashHeld(json),
+    );
+  }
+
+  static Map<String, int> _cashHeld(Map<String, dynamic> json) {
+    final held = <String, int>{};
+    for (final row in json['cash_held'] as List<dynamic>? ?? const []) {
+      final map = row as Map<String, dynamic>;
+      final amount = (map['held_centimes'] as num?)?.toInt() ?? 0;
+      if (amount > 0) held[map['currency'] as String? ?? 'CDF'] = amount;
+    }
+    // An answer with only the headline figure.
+    final headline = (json['cash_held_centimes'] as num?)?.toInt() ?? 0;
+    if (held.isEmpty && headline > 0) held[json['currency'] as String? ?? 'CDF'] = headline;
+    return held;
+  }
 }
 
 class DeliveryHistoryEntry {
@@ -267,6 +532,7 @@ class DeliveryHistoryEntry {
     this.reference,
     this.deliveredAt,
     this.payoutCentimes,
+    this.payoutCurrency = 'CDF',
   });
 
   final String id;
@@ -277,6 +543,7 @@ class DeliveryHistoryEntry {
   final String? reference;
   final DateTime? deliveredAt;
   final int? payoutCentimes;
+  final String payoutCurrency;
 
   factory DeliveryHistoryEntry.fromJson(Map<String, dynamic> json) => DeliveryHistoryEntry(
     id: json['id'] as String? ?? '',
@@ -287,6 +554,7 @@ class DeliveryHistoryEntry {
     reference: json['reference'] as String?,
     deliveredAt: DateTime.tryParse(json['delivered_at'] as String? ?? ''),
     payoutCentimes: json['payout_centimes'] as int?,
+    payoutCurrency: json['payout_currency'] as String? ?? 'CDF',
   );
 }
 

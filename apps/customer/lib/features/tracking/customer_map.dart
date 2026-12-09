@@ -231,7 +231,7 @@ class _CustomerMapState extends State<CustomerMap> {
           container: true,
           label: widget.markers.isEmpty
               ? tr('Map with no locations to show yet')
-              : 'Map showing ${widget.markers.map((m) => m.kind.role).join(', ')}',
+              : tr('Map showing {places}', {'places': widget.markers.map((m) => m.kind.role).join(', ')}),
           child: Stack(
             children: [
               Listener(

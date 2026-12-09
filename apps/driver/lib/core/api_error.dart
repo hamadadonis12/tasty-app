@@ -20,6 +20,9 @@ enum ApiErrorCode {
   locationStale('LOCATION_STALE'),
   handoverCodeInvalid('HANDOVER_CODE_INVALID'),
   handoverLocked('HANDOVER_LOCKED'),
+
+  /// A photo of the hand-over is needed before it can be finished (#41).
+  proofPhotoRequired('PROOF_PHOTO_REQUIRED'),
   rateLimited('RATE_LIMITED'),
   dispatchUnavailable('DISPATCH_H3_UNAVAILABLE'),
   providerNotConfigured('PROVIDER_NOT_CONFIGURED'),
@@ -28,6 +31,12 @@ enum ApiErrorCode {
   /// No connection, a timeout, or a body we could not parse. Not a code the
   /// backend sends - it is what the client calls "I never got an answer".
   network('NETWORK_UNAVAILABLE'),
+
+  /// The password was right and the account has two-step sign-in on (audit
+  /// DA-18): a code from the authenticator app is needed. Not a code the
+  /// backend sends - it answers the password with a challenge, which the
+  /// repository reports this way, the challenge in `details['challenge']`.
+  twoFactorRequired('TWO_FACTOR_REQUIRED'),
 
   /// A code this build does not know. Treated as retryable rather than fatal,
   /// so a backend that adds a code does not brick an older app.

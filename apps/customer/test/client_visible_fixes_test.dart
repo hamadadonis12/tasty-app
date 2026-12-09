@@ -1,3 +1,4 @@
+import 'package:customer/domain/models/checkout_models.dart';
 import 'package:customer/domain/models/order_models.dart';
 import 'package:customer/features/checkout/checkout_controller.dart';
 import 'package:customer/features/tracking/live_tracking_screen.dart';
@@ -29,9 +30,9 @@ void main() {
     backend = FakeBackend();
   });
 
-  tearDown(() async {
+  tearDown(() {
     teardownFakeBackend();
-    await CartController.instance.resetDemo();
+    CartController.instance.clear();
   });
 
   void addBurger() {
@@ -176,7 +177,7 @@ void main() {
         (tester) async {
       await guestBrowsingSession(backend);
 
-      await pump(tester, const ImmersiveHomeScreen(hideBottomNav: true));
+      await pump(tester, const ImmersiveHomeScreen());
 
       expect(find.textContaining('Merveille'), findsNothing);
       expect(find.byKey(const Key('home-loyalty-card')), findsNothing);
@@ -192,7 +193,7 @@ void main() {
       final session = await signedInSession(backend);
       await session.refreshLoyalty();
 
-      await pump(tester, const ImmersiveHomeScreen(hideBottomNav: true));
+      await pump(tester, const ImmersiveHomeScreen());
 
       expect(find.textContaining(', Jérôme'), findsOneWidget);
       expect(find.textContaining('Merveille'), findsNothing);
@@ -281,7 +282,6 @@ void main() {
       expect(backend.lastDeliveryInstructions, 'Gate is blue');
 
       // Stop tracking's polling before the test ends.
-      CartController.instance.markActiveOrderReceived();
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 10));
     });
@@ -341,7 +341,7 @@ void main() {
       final burgerLab = await CustomerServices.instance.catalogue
           .loadMenu('branch-burger');
 
-      await pump(tester, RestaurantDetailScreen(restaurant: burgerLab));
+      await pump(tester, RestaurantDetailScreen(restaurant: burgerLab!));
 
       expect(find.textContaining('fee'), findsNothing);
       expect(find.textContaining('Free delivery over'), findsNothing);
@@ -366,7 +366,7 @@ void main() {
         (tester) async {
       await guestBrowsingSession(backend);
 
-      await pump(tester, const ImmersiveHomeScreen(hideBottomNav: true));
+      await pump(tester, const ImmersiveHomeScreen());
 
       expect(find.byKey(const Key('home-active-order-pill')), findsNothing);
       expect(find.text('15 min'), findsNothing);
@@ -378,7 +378,7 @@ void main() {
         (tester) async {
       await guestBrowsingSession(backend);
 
-      await pump(tester, const ImmersiveHomeScreen(hideBottomNav: true));
+      await pump(tester, const ImmersiveHomeScreen());
 
       expect(find.textContaining('Luxe'), findsNothing);
       expect(find.textContaining('days free'), findsNothing);
@@ -409,12 +409,12 @@ void main() {
       final burgerLab = await CustomerServices.instance.catalogue
           .loadMenu('branch-burger');
 
-      await pump(tester, RestaurantDetailScreen(restaurant: burgerLab));
+      await pump(tester, RestaurantDetailScreen(restaurant: burgerLab!));
 
       expect(find.byIcon(Icons.star_rounded), findsNothing);
     });
 
-    testWidgets('checkout is ASAP only, with the branch\'s own estimate',
+    testWidgets('checkout is ASAP, with the branch\'s own estimate, when the API offers no time for later',
         (tester) async {
       await signedInSession(backend);
       addBurger();
@@ -425,7 +425,55 @@ void main() {
       expect(find.text('About 25 min'), findsOneWidget);
       expect(find.text('15–25 min'), findsNothing);
       expect(find.text('Schedule'), findsNothing);
+      expect(find.byKey(const Key('checkout-schedule')), findsNothing);
       expect(find.text('Contactless delivery'), findsNothing);
+      // Cash: nothing to leave at the door without handing it over.
+      expect(find.byKey(const Key('checkout-leave-at-door')), findsNothing);
+    });
+
+    testWidgets('checkout offers a time for later and a tip when the API does (G-124, #54)',
+        (tester) async {
+      backend.slots = DeliverySlots.fromJson(const {
+        'enabled': true,
+        'days': [
+          {
+            'date': '2026-12-03',
+            'slots': [
+              {'starts_at': '2026-12-03T17:00:00+00:00', 'local_time': '18:00'},
+            ],
+          },
+        ],
+      });
+      backend.tipOptions = const TipOptions(enabled: true, currency: 'CDF', presets: [50000, 100000], maxCentimes: 5000000);
+      await signedInSession(backend);
+      addBurger();
+
+      await pump(tester, const CheckoutPaymentScreen());
+
+      expect(find.byKey(const Key('checkout-asap')), findsOneWidget);
+      expect(find.text('Schedule for later'), findsOneWidget);
+      expect(find.byKey(const Key('tip-none')), findsOneWidget);
+      expect(find.text('1 000 FC'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('tip-100000')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+
+      // The tip is in the amount to pay, as the API priced it.
+      expect(find.byKey(const Key('checkout-tip')), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('checkout-total'))).data,
+        '11 000 FC',
+      );
+
+      await tester.tap(find.byKey(const Key('checkout-schedule')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.tap(find.byKey(const Key('slot-2026-12-03T17:00:00+00:00')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+
+      expect(backend.lastQuotedScheduledFor, '2026-12-03T17:00:00+00:00');
     });
 
     testWidgets('help: no live chat, no invented promises, real contact',
@@ -467,7 +515,6 @@ void main() {
 
       await pump(tester, const NotificationsScreen());
 
-      expect(CartController.instance.notifications, isEmpty);
       expect(find.byKey(const Key('notifications-empty')), findsOneWidget);
       expect(find.textContaining('N’ice Cream'), findsNothing);
       expect(find.textContaining('app update'), findsNothing);

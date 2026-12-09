@@ -211,7 +211,7 @@ class _CategoryRow extends StatelessWidget {
                       children: [
                         Flexible(
                           child: Text(
-                            item.name,
+                            tr(item.name),
                             style: text.titleSmall,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -320,7 +320,7 @@ class _CategoryItem extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      name,
+                      tr(name),
                       style: text.titleMedium?.copyWith(color: Colors.white),
                     ),
                     Text(

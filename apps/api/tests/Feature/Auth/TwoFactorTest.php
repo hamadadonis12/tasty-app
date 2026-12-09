@@ -135,6 +135,34 @@ final class TwoFactorTest extends TestCase
     }
 
     #[Test]
+    public function a_stolen_token_cannot_keep_testing_passwords(): void
+    {
+        // Review L2: only the general 120-a-minute limit applied.
+        $user = $this->admin();
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->actingAs($user)->postJson('/api/v1/auth/two-factor', ['password' => "guess-{$i}"])->assertStatus(422);
+        }
+
+        $this->actingAs($user)->postJson('/api/v1/auth/two-factor', ['password' => 'correct-horse-battery'])
+            ->assertStatus(429)->assertJsonPath('error.code', 'RATE_LIMITED');
+        $this->assertNull($user->fresh()->two_factor_secret);
+    }
+
+    #[Test]
+    public function with_it_on_the_answer_does_not_say_whether_the_password_was_right(): void
+    {
+        $user = $this->admin();
+        $this->enable($user);
+        $user = $user->fresh();
+
+        $right = $this->actingAs($user)->postJson('/api/v1/auth/two-factor', ['password' => 'correct-horse-battery'])->assertStatus(422);
+        $wrong = $this->actingAs($user)->postJson('/api/v1/auth/two-factor', ['password' => 'guess'])->assertStatus(422);
+
+        $this->assertSame($right->json('error.details'), $wrong->json('error.details'));
+    }
+
+    #[Test]
     public function four_wrong_codes_still_leave_a_fifth_try(): void
     {
         [$secret] = $this->enable($this->admin());

@@ -2,10 +2,14 @@ import Link from "next/link";
 import { codeLabel } from "@/lib/labels";
 
 import { KycDecision } from "@/components/kyc-decision";
+import { DecisionForm } from "@/components/decision-form";
+import { reviewDocument } from "@/lib/decision-actions";
 import { Card, Pill, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
 import { ApiError, ago, api, shortDateTime } from "@/lib/api";
 import type { Driver } from "@/lib/types";
+import type { DriverCash } from "@/lib/operations-types";
+import { DriverCashCard } from "@/components/driver-cash";
 import { getLocale, getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +32,17 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
     );
   }
 
+  const documents = driver.documents;
+
+  // The cash the driver holds (review F4). Only administrators who manage
+  // finance may see it; for anyone else the card is left out.
+  let cash: DriverCash | null = null;
+  try {
+    cash = await api<DriverCash>(`/admin/drivers/${id}/cash`);
+  } catch {
+    cash = null;
+  }
+
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -37,6 +52,12 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
           </Link>
           <h1 className="text-xl font-semibold">{driver.name}</h1>
           <p className="text-sm text-black/60">{driver.phone ?? t("src_drivers_driver_page.no_phone_on_file")}</p>
+          {driver.contact_email && (
+            // Given when applying and never verified (review L6): contact details, not a sign-in.
+            <p className="text-sm text-black/60">
+              {driver.contact_email} ({t("drivers.contact_email_unverified")})
+            </p>
+          )}
         </div>
         <Pill tone={driver.kyc_status === "approved" ? "good" : "warn"}>{codeLabel(t, "kyc", driver.kyc_status)}</Pill>
       </div>
@@ -84,17 +105,87 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
         </Card>
       </div>
 
+      {cash && <DriverCashCard cash={cash} t={t} locale={locale} />}
+
+      <Card title={t("drivers.phones")}>
+        {(driver.devices ?? []).length === 0 ? (
+          <p className="text-sm text-black/60">{t("drivers.phones_none")}</p>
+        ) : (
+          <ul className="space-y-2 text-sm">
+            {(driver.devices ?? []).map((device, index) => (
+              <li key={`${device.platform}-${device.model ?? ""}-${index}`} className="flex flex-wrap items-center justify-between gap-3">
+                <span>
+                  {t(`drivers.platform.${device.platform}`)}
+                  {device.model && <span className="text-black/65"> · {device.model}</span>}
+                  {device.os_version && <span className="text-black/65"> · {device.os_version}</span>}
+                  {device.app_version && <span className="text-black/65"> · v{device.app_version}</span>}
+                  {device.last_seen_at && (
+                    <span className="text-black/60">
+                      {" "}
+                      · {t("drivers.phone_last_seen")} {ago(device.last_seen_at, locale)}
+                    </span>
+                  )}
+                </span>
+                <span className="flex gap-2">
+                  {device.signed_up_on && <Pill tone="neutral">{t("drivers.phone_signed_up_on")}</Pill>}
+                  <Pill tone={device.push ? "good" : "warn"}>
+                    {device.push ? t("drivers.phone_push_on") : t("drivers.phone_push_off")}
+                  </Pill>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
       {/* The documents come first, so a decision is made after looking at them (audit AP-02). */}
       <Card title={t("kyc.documents")}>
-        {driver.documents.length === 0 ? (
+        {/*
+         * Left out by the API for an administrator who may not review
+         * identity papers; the page used to crash for them (NF-128).
+         */}
+        {documents === undefined ? (
+          <p className="text-sm text-black/60">{t("kyc.documentsHidden")}</p>
+        ) : documents.length === 0 ? (
           <p className="text-sm text-black/60">{t("kyc.noDocuments")}</p>
         ) : (
           <ul className="space-y-2 text-sm">
-            {driver.documents.map((doc) => (
+            {documents.map((doc) => (
               <li key={doc.id} className="flex flex-wrap items-center justify-between gap-3">
                 <span>
-                  {doc.kind} <span className="text-black/60">· {shortDateTime(doc.uploaded_at, locale)}</span>
+                  {codeLabel(t, "documentType", doc.type)}{" "}
+                  <span className="text-black/60">
+                    · {codeLabel(t, "documentStatus", doc.status)}
+                    {doc.reviewed_at ? ` · ${shortDateTime(doc.reviewed_at, locale)}` : ""}
+                    {/* When it runs out (audit G-121). */}
+                    {doc.expires_on ? ` · ${t("documents.expiresOn", { date: doc.expires_on })}` : ""}
+                  </span>
                 </span>
+                {/* A renewal sent by a driver who is already working (G-121). */}
+                {doc.status === "pending" && driver.kyc_status === "approved" && (
+                  <div className="flex w-full flex-wrap gap-3">
+                    <DecisionForm action={reviewDocument} label={t("documents.approve")} confirm className="flex flex-wrap items-end gap-2">
+                      <input type="hidden" name="driver" value={driver.id} />
+                      <input type="hidden" name="document" value={doc.id} />
+                      <input type="hidden" name="decision" value="approved" />
+                      <label className="text-xs">
+                        {t("documents.expires")}
+                        <input
+                          type="date"
+                          name="expires_on"
+                          defaultValue={doc.expires_on ?? ""}
+                          className="mt-1 block rounded-xl border border-black/15 bg-white px-2 py-1 text-sm"
+                        />
+                      </label>
+                    </DecisionForm>
+                    <DecisionForm action={reviewDocument} label={t("documents.reject")} confirm danger className="flex flex-wrap items-end gap-2">
+                      <input type="hidden" name="driver" value={driver.id} />
+                      <input type="hidden" name="document" value={doc.id} />
+                      <input type="hidden" name="decision" value="rejected" />
+                      <input name="note" required placeholder={t("documents.rejectReason")} className="rounded-xl border border-black/15 bg-white px-2 py-1 text-sm" />
+                    </DecisionForm>
+                  </div>
+                )}
                 <a
                   href={`/documents/${driver.id}/${doc.id}`}
                   target="_blank"
@@ -109,7 +200,7 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
         )}
       </Card>
 
-      <KycDecision driverId={driver.id} current={driver.kyc_status} hasDocuments={driver.documents.length > 0} />
+      <KycDecision driverId={driver.id} current={driver.kyc_status} hasDocuments={(documents?.length ?? 0) > 0} />
 
       <Card title={t("src_drivers_driver_page.verification_history")}>
         {driver.kyc_history.length === 0 ? (
@@ -121,19 +212,20 @@ export default async function DriverPage({ params }: { params: Promise<{ driver:
             head={
               <tr>
                 <th className="py-2 pr-3">{t("src_audit_page.when")}</th>
+                <th className="py-2 pr-3">{t("kyc.previously")}</th>
                 <th className="py-2 pr-3">{t("src_c_kyc_decision.decision")}</th>
-                <th className="py-2 pr-3">{t("src_deliveries_delivery_page.by")}</th>
                 <th className="py-2 pr-3">{t("src_c_delivery_controls.reason")}</th>
               </tr>
             }
           >
+            {/* The API sends from/to/occurred_at; who decided is in the audit log (NF-128). */}
             {driver.kyc_history.map((entry, index) => (
-              <tr key={`${entry.decided_at}-${index}`}>
+              <tr key={`${entry.occurred_at}-${index}`}>
                 <td className="py-2 pr-3 whitespace-nowrap text-black/60">
-                  {shortDateTime(entry.decided_at, locale)}
+                  {shortDateTime(entry.occurred_at, locale)}
                 </td>
-                <td className="py-2 pr-3 font-medium">{codeLabel(t, "kyc", entry.status)}</td>
-                <td className="py-2 pr-3">{entry.decided_by ?? "—"}</td>
+                <td className="py-2 pr-3 text-black/60">{codeLabel(t, "kyc", entry.from)}</td>
+                <td className="py-2 pr-3 font-medium">{codeLabel(t, "kyc", entry.to)}</td>
                 <td className="py-2 pr-3 text-black/70">{entry.reason ?? "—"}</td>
               </tr>
             ))}

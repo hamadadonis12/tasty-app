@@ -1,0 +1,311 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Partners;
+
+use App\Application\Events\DomainEvents;
+use App\Application\Partners\PartnerApps;
+use App\Application\Partners\WebhookFanout;
+use App\Application\Partners\WebhookSender;
+use App\Application\Partners\WebhookUrlGuard;
+use App\Domain\Providers\HostResolver;
+use App\Models\Branch;
+use App\Models\Order;
+use App\Models\OutboxMessage;
+use App\Models\PartnerApp;
+use App\Models\PartnerWebhookDelivery;
+use App\Models\PartnerWebhookEndpoint;
+use App\Models\Restaurant;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
+
+/**
+ * Partner webhooks (tracker G-126): from the domain-event outbox, only to
+ * partners of the event's restaurant, signed, retried with growing waits,
+ * switched off after repeated failures, and never sent to a private address.
+ */
+final class PartnerWebhooksTest extends TestCase
+{
+    use RefreshDatabase;
+
+    /** What host names resolve to in these tests. */
+    private array $dns = ['hooks.partner.example' => ['93.184.216.34']];
+
+    private User $admin;
+
+    private Restaurant $mine;
+
+    private Order $myOrder;
+
+    private Order $theirOrder;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seedRoles();
+        config([
+            'events.outbox.enabled' => true,
+            'partners.webhooks.enabled' => true,
+            'services.kafka.brokers' => [],
+        ]);
+
+        $test = $this;
+        $this->app->instance(HostResolver::class, new class($test) implements HostResolver
+        {
+            public function __construct(private readonly PartnerWebhooksTest $test) {}
+
+            public function resolve(string $host): array
+            {
+                return $this->test->lookup($host);
+            }
+        });
+
+        $this->admin = User::factory()->admin()->create();
+        $this->mine = Restaurant::factory()->create();
+        $theirs = Restaurant::factory()->create();
+        $this->myOrder = Order::factory()->create(['branch_id' => Branch::factory()->create(['restaurant_id' => $this->mine->id])->id]);
+        $this->theirOrder = Order::factory()->create(['branch_id' => Branch::factory()->create(['restaurant_id' => $theirs->id])->id]);
+    }
+
+    /** @return list<string> */
+    public function lookup(string $host): array
+    {
+        return $this->dns[$host] ?? [];
+    }
+
+    /** @return array{0: PartnerApp, 1: PartnerWebhookEndpoint, 2: string} */
+    private function endpoint(array $types = ['order.placed', 'order.status_changed']): array
+    {
+        $app = app(PartnerApps::class)->create([
+            'name' => 'Kitchen POS', 'scopes' => ['orders:read'], 'restaurant_ids' => [$this->mine->public_id],
+        ], $this->admin);
+        $added = app(PartnerApps::class)->addEndpoint($app, 'https://hooks.partner.example/tastylife', $types, $this->admin);
+
+        return [$app, $added['model'], $added['secret']];
+    }
+
+    private function placed(Order $order): void
+    {
+        DB::transaction(fn () => app(DomainEvents::class)->orderPlaced($order));
+    }
+
+    #[Test]
+    public function an_event_is_sent_signed_only_to_partners_of_its_restaurant(): void
+    {
+        [, $endpoint, $secret] = $this->endpoint();
+        $this->placed($this->myOrder);
+        $this->placed($this->theirOrder);
+        Http::fake(['*' => Http::response('', 204)]);
+
+        app(WebhookFanout::class)->run();
+        $result = app(WebhookSender::class)->sendDue();
+
+        $this->assertSame(['sent' => 1, 'failed' => 0], $result);
+        $delivery = PartnerWebhookDelivery::query()->sole();
+        $this->assertSame(PartnerWebhookDelivery::SUCCEEDED, $delivery->status);
+        $this->assertSame($this->myOrder->public_id, $delivery->payload['data']['order_id']);
+
+        Http::assertSentCount(1);
+        Http::assertSent(function (HttpRequest $request) use ($secret, $delivery): bool {
+            $header = $request->header(WebhookSender::SIGNATURE_HEADER)[0] ?? '';
+            preg_match('/^t=(\d+),v1=([0-9a-f]{64})$/', $header, $m);
+
+            return $request->url() === 'https://hooks.partner.example/tastylife'
+                && $request->method() === 'POST'
+                && $m !== []
+                && hash_equals(hash_hmac('sha256', $m[1].'.'.$request->body(), $secret), $m[2])
+                && $request->header('TastyLife-Event-Type')[0] === 'order.placed'
+                && $request->header('TastyLife-Event-Id')[0] === $delivery->event_id
+                && json_decode($request->body(), true)['type'] === 'order.placed';
+        });
+
+        // Read once; with no Kafka, the webhook worker is the outbox's only reader.
+        $this->assertSame(0, OutboxMessage::query()->whereNull('webhooks_at')->count());
+        $this->assertSame(0, OutboxMessage::query()->where('status', OutboxMessage::PENDING)->count());
+        $this->assertSame(0, app(WebhookFanout::class)->run());
+        $this->assertSame(1, PartnerWebhookDelivery::query()->count());
+        $this->assertSame(0, $endpoint->fresh()->consecutive_failures);
+    }
+
+    #[Test]
+    public function an_endpoint_gets_only_the_event_types_it_chose(): void
+    {
+        $this->endpoint(['order.status_changed']);
+        $this->placed($this->myOrder);
+
+        app(WebhookFanout::class)->run();
+
+        $this->assertSame(0, PartnerWebhookDelivery::query()->count());
+    }
+
+    #[Test]
+    public function a_failure_is_retried_later_and_repeated_failures_switch_the_endpoint_off(): void
+    {
+        config(['partners.webhooks.disable_after_failures' => 2, 'partners.webhooks.max_attempts' => 3]);
+        [, $endpoint] = $this->endpoint();
+        Http::fake(['*' => Http::response('nope', 500)]);
+
+        $this->placed($this->myOrder);
+        app(WebhookFanout::class)->run();
+        app(WebhookSender::class)->sendDue();
+
+        $delivery = PartnerWebhookDelivery::query()->sole();
+        $this->assertSame(PartnerWebhookDelivery::FAILED, $delivery->status);
+        $this->assertSame(1, $delivery->attempts);
+        $this->assertSame(500, $delivery->last_status_code);
+        $this->assertEqualsWithDelta(now()->addSeconds(30)->getTimestamp(), $delivery->next_attempt_at->getTimestamp(), 2);
+
+        // Not due yet: nothing sent.
+        $this->assertSame(['sent' => 0, 'failed' => 0], app(WebhookSender::class)->sendDue());
+
+        // Later, it fails again: the second in a row switches the endpoint off.
+        $this->travel(31)->seconds();
+        app(WebhookSender::class)->sendDue();
+
+        $endpoint->refresh();
+        $this->assertNotNull($endpoint->disabled_at);
+        $this->assertStringContainsString('2', (string) $endpoint->disabled_reason);
+        $this->assertSame(PartnerWebhookDelivery::FAILED, $delivery->fresh()->status);
+
+        // Switched off: nothing more is sent, until an administrator switches it back on.
+        $this->travel(10)->minutes();
+        $this->assertSame(['sent' => 0, 'failed' => 0], app(WebhookSender::class)->sendDue());
+
+        app(PartnerApps::class)->updateEndpoint($endpoint, ['active' => true], $this->admin);
+        $this->assertSame(0, $endpoint->fresh()->consecutive_failures);
+        app(WebhookSender::class)->sendDue();
+
+        // The third try was the last.
+        $this->assertSame(PartnerWebhookDelivery::DEAD, $delivery->fresh()->status);
+        $this->assertNull($delivery->fresh()->next_attempt_at);
+    }
+
+    #[Test]
+    public function a_name_that_now_points_inside_is_refused_without_a_request(): void
+    {
+        $this->endpoint();
+        Http::fake();
+        $this->placed($this->myOrder);
+        app(WebhookFanout::class)->run();
+
+        // DNS rebinding: the name resolved publicly when saved, privately now.
+        $this->dns['hooks.partner.example'] = ['169.254.169.254'];
+        app(WebhookSender::class)->sendDue();
+
+        Http::assertNothingSent();
+        $delivery = PartnerWebhookDelivery::query()->sole();
+        $this->assertSame(PartnerWebhookDelivery::FAILED, $delivery->status);
+        $this->assertSame(__('A webhook address must be on the public internet.'), $delivery->last_error);
+    }
+
+    /** @return array<string, array{0: string}> */
+    public static function privateAddresses(): array
+    {
+        return [
+            'loopback' => ['127.0.0.1'],
+            'private 10' => ['10.1.2.3'],
+            'private 172' => ['172.20.0.5'],
+            'private 192' => ['192.168.1.10'],
+            'metadata' => ['169.254.169.254'],
+            'carrier NAT' => ['100.64.0.1'],
+            'unspecified' => ['0.0.0.0'],
+            'IPv6 loopback' => ['::1'],
+            'IPv6 unique local' => ['fd00:ec2::254'],
+            'IPv6 link local' => ['fe80::1'],
+            'IPv4 inside IPv6' => ['::ffff:127.0.0.1'],
+            'multicast' => ['224.0.0.1'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('privateAddresses')]
+    public function no_private_address_is_accepted(string $ip): void
+    {
+        $this->assertFalse(WebhookUrlGuard::isPublic($ip));
+    }
+
+    #[Test]
+    public function public_addresses_are_accepted(): void
+    {
+        $this->assertTrue(WebhookUrlGuard::isPublic('93.184.216.34'));
+        $this->assertTrue(WebhookUrlGuard::isPublic('2606:2800:220:1:248:1893:25c8:1946'));
+    }
+
+    #[Test]
+    public function administrators_set_endpoints_https_and_public_only_and_see_the_log(): void
+    {
+        $app = app(PartnerApps::class)->create([
+            'name' => 'Kitchen POS', 'scopes' => ['orders:read'], 'restaurant_ids' => [$this->mine->public_id],
+        ], $this->admin);
+        $base = "/api/v1/admin/partners/{$app->public_id}/webhooks";
+        $this->dns['internal.partner.example'] = ['10.0.0.5'];
+
+        $this->actingAs($this->admin)->postJson($base, ['url' => 'http://hooks.partner.example/x', 'event_types' => ['order.placed']])
+            ->assertStatus(422);
+        $this->actingAs($this->admin)->postJson($base, ['url' => 'https://internal.partner.example/x', 'event_types' => ['order.placed']])
+            ->assertStatus(422)->assertJsonPath('error.details.url.0', 'A webhook address must be on the public internet.');
+        $this->actingAs($this->admin)->postJson($base, ['url' => 'https://localhost/x', 'event_types' => ['order.placed']])
+            ->assertStatus(422);
+        $this->actingAs($this->admin)->postJson($base, ['url' => 'https://hooks.partner.example/x', 'event_types' => ['driver.kyc_status_changed']])
+            ->assertStatus(422);
+
+        $created = $this->actingAs($this->admin)->postJson($base, ['url' => 'https://hooks.partner.example/x', 'event_types' => ['order.placed']])
+            ->assertCreated()->json('data');
+        $this->assertStringStartsWith('whsec_', $created['secret']);
+
+        // Stored encrypted, never shown again.
+        $raw = DB::table('partner_webhook_endpoints')->value('secret');
+        $this->assertNotSame($created['secret'], $raw);
+        $this->assertArrayNotHasKey('secret', $this->actingAs($this->admin)->getJson('/api/v1/admin/partners')->json('data.apps.0.webhooks.0'));
+
+        $rotated = $this->actingAs($this->admin)->postJson("{$base}/{$created['id']}/rotate-secret")->assertOk()->json('data.secret');
+        $this->assertNotSame($created['secret'], $rotated);
+
+        Http::fake(['*' => Http::response('', 500)]);
+        $this->placed($this->myOrder);
+        app(WebhookFanout::class)->run();
+        app(WebhookSender::class)->sendDue();
+
+        $log = $this->actingAs($this->admin)->getJson("{$base}/{$created['id']}/deliveries")
+            ->assertOk()->assertJsonPath('data.0.status', 'failed')->assertJsonPath('data.0.last_status_code', 500)->json('data.0');
+
+        $this->actingAs($this->admin)->postJson("/api/v1/admin/partner-webhook-deliveries/{$log['id']}/redeliver")
+            ->assertOk()->assertJsonPath('data.status', 'pending')->assertJsonPath('data.attempts', 0);
+
+        $this->actingAs($this->admin)->deleteJson("{$base}/{$created['id']}")->assertOk();
+        $this->assertSame(0, PartnerWebhookEndpoint::query()->count());
+        unset($rotated);
+    }
+
+    #[Test]
+    public function the_worker_does_nothing_while_webhooks_are_off(): void
+    {
+        config(['partners.webhooks.enabled' => false]);
+        $this->artisan('partners:webhooks', ['--once' => true])->assertSuccessful();
+
+        // As a service it waits, idle, instead of exiting (Docker would start
+        // it again and again); here until its time is up.
+        $started = microtime(true);
+        $this->artisan('partners:webhooks', ['--max-time' => 1])->assertSuccessful();
+        $this->assertGreaterThanOrEqual(0.9, microtime(true) - $started);
+        $this->assertSame(0, PartnerWebhookDelivery::query()->count());
+
+        config(['partners.webhooks.enabled' => true]);
+        $this->endpoint();
+        $this->placed($this->myOrder);
+        Http::fake(['*' => Http::response('', 200)]);
+
+        $this->artisan('partners:webhooks', ['--once' => true])->assertSuccessful();
+
+        $this->assertSame(PartnerWebhookDelivery::SUCCEEDED, PartnerWebhookDelivery::query()->sole()->status);
+        $this->assertTrue(Str::isUuid(PartnerWebhookDelivery::query()->sole()->event_id));
+    }
+}

@@ -2,15 +2,37 @@ import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
 import '../../features/session/customer_services.dart';
-import '../../state/cart_controller.dart';
 import '../../l10n/tr.dart';
 
 /// `notifications_updates` — live log of every notification the user has
 /// received, grouped by date (Today / This Week / Earlier).
 ///
-/// Reads from [CartController.notifications]. There is no notifications
-/// API, and nothing is seeded, so for a real customer this is normally empty
-/// - and says so - while their order's progress lives on the Orders tab.
+/// Reads the account's inbox from the server. A guest has no inbox, so the
+/// screen says so rather than showing anything made up on the phone.
+/// One row in the list: a server notification, in the shape the rows draw.
+@immutable
+class NotificationEvent {
+  const NotificationEvent({
+    required this.id,
+    required this.title,
+    required this.subtitle,
+    required this.iconCodePoint,
+    required this.iconFontFamily,
+    required this.timestamp,
+    this.isOrderEvent = false,
+  });
+
+  final String id;
+  final String title;
+  final String subtitle;
+  final int iconCodePoint;
+  final String? iconFontFamily;
+  final DateTime timestamp;
+
+  /// Pinned to Today whatever its date.
+  final bool isOrderEvent;
+}
+
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
 
@@ -55,7 +77,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     });
   }
 
-  List<NotificationEvent> get _all => _remote ?? CartController.instance.notifications;
+  List<NotificationEvent> get _all => _remote ?? const [];
 
   void _markRead(String id) {
     setState(() => _readIds.add(id));
@@ -93,9 +115,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
-          ListenableBuilder(
-            listenable: CartController.instance,
-            builder: (ctx, _) {
+          Builder(
+            builder: (ctx) {
               if (_all.isEmpty) {
                 return const SizedBox.shrink();
               }
@@ -124,9 +145,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           ),
         ],
       ),
-      body: ListenableBuilder(
-        listenable: CartController.instance,
-        builder: (context, _) {
+      body: Builder(
+        builder: (context) {
           final all = _all;
           if (all.isEmpty) {
             return ListView(
@@ -171,7 +191,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               horizontal: TastySpacing.marginPage,
             ),
             children: [
-              _SectionLabel('TODAY'),
+              _SectionLabel(tr('TODAY')),
               if (todayItems.isEmpty)
                 _EmptyNote(text: tr('No new notifications today.'))
               else
@@ -197,7 +217,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   ),
               ],
               if (earlierItems.isNotEmpty) ...[
-                _SectionLabel('EARLIER'),
+                _SectionLabel(tr('EARLIER')),
                 for (final n in earlierItems)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
@@ -279,15 +299,29 @@ class _Item extends StatelessWidget {
   final bool unread;
   final VoidCallback onTap;
 
+  /// Every icon an event is given (see `_load` above), as constants.
+  ///
+  /// Building `IconData(event.iconCodePoint, ...)` at run time stops a release
+  /// build: icon tree shaking needs every icon known at compile time, and
+  /// `flutter build ios`/`apk` refuses a non-constant IconData outright. The
+  /// event's icon is looked up here instead; one not listed gets the bell.
+  static const List<IconData> _knownIcons = [Icons.receipt_long];
+
+  static IconData _iconFor(NotificationEvent event) {
+    for (final icon in _knownIcons) {
+      if (icon.codePoint == event.iconCodePoint &&
+          icon.fontFamily == event.iconFontFamily) {
+        return icon;
+      }
+    }
+    return Icons.notifications_none;
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    // Not const, and cannot be: the code point and the font family are
-    // whatever the event carried. The analyzer suggests a constant because it
-    // sees only the shape of the call.
-    // ignore: non_const_argument_for_const_parameter
-    final icon = IconData(event.iconCodePoint, fontFamily: event.iconFontFamily);
+    final icon = _iconFor(event);
     final isOrder = event.isOrderEvent;
     return Container(
       decoration: BoxDecoration(

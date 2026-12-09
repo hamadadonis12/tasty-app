@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Resources;
 
+use App\Models\Delivery;
 use App\Models\DispatchOffer;
 
 final class OfferResource
@@ -31,6 +32,10 @@ final class OfferResource
             'seconds_remaining' => $offer->secondsRemaining(),
 
             'payout_centimes' => $delivery->payout_centimes,
+            // What the payout is in: the order's currency (audit NF-050).
+            'payout_currency' => (string) ($delivery->getAttribute('payout_currency') ?? 'CDF'),
+            // The busy-time part of the payout, already included above (tracker G-124).
+            'busy_bonus_centimes' => (int) ($delivery->getAttribute('busy_bonus_centimes') ?? 0),
 
             'pickup' => [
                 'restaurant' => $branch->restaurant->name,
@@ -38,7 +43,7 @@ final class OfferResource
                 'address' => $branch->address,
                 'lat' => $branch->lat,
                 'lng' => $branch->lng,
-                'preparation_minutes' => $branch->preparation_minutes,
+                'preparation_minutes' => $branch->effectivePreparationMinutes(),
             ],
 
             /*
@@ -60,6 +65,29 @@ final class OfferResource
                 'reference' => $order->reference,
                 'item_count' => $order->items()->sum('quantity'),
             ],
+
+            /*
+             * A second order for a driver already on their way (grouped
+             * deliveries, tracker G-124): which of their orders it joins and
+             * how much longer that customer waits. Null for an ordinary offer.
+             */
+            'grouped_with' => self::groupedWith($offer),
+        ];
+    }
+
+    /** @return array{delivery_id: string, order_reference: ?string, extra_minutes: ?int}|null */
+    private static function groupedWith(DispatchOffer $offer): ?array
+    {
+        $host = $offer->getAttribute('grouped_with_delivery_id') === null ? null : $offer->getRelationValue('groupedWith');
+
+        if (! $host instanceof Delivery) {
+            return null;
+        }
+
+        return [
+            'delivery_id' => (string) $host->getAttribute('public_id'),
+            'order_reference' => $host->orderReference(),
+            'extra_minutes' => $offer->getAttribute('group_extra_minutes'),
         ];
     }
 }

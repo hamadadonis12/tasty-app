@@ -4,22 +4,24 @@ declare(strict_types=1);
 
 namespace App\Jobs;
 
-use App\Domain\Providers\PushSender;
+use App\Domain\Providers\PushGateway;
 use App\Models\DeviceToken;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 
 /**
- * One notification to every app install a person has registered.
+ * One notification to every phone a person has with a push token.
  *
- * The title and body are translation keys, rendered per install in the
- * language that install registered with. Dead tokens are deleted as they are
- * found. A failure on one install does not stop the others; the job retries
- * only when every send failed.
+ * The title and body are translation keys, rendered here per phone in the
+ * language that phone uses. The API does not talk to Firebase or Huawei: the
+ * rendered notification goes to the push gateway - Kafka in production, read
+ * by the Push Notification Service - which sends it and reports back dead
+ * tokens. Handing it over is what this job retries.
  */
 final class SendPushNotification implements ShouldQueue
 {
@@ -41,37 +43,69 @@ final class SendPushNotification implements ShouldQueue
         public readonly string $body,
         public readonly array $replace = [],
         public readonly array $data = [],
-    ) {}
+        public ?string $notificationId = null,
+        // When the news is stale (an offer's deadline); the configured
+        // default after now without it. ISO 8601.
+        public readonly ?string $expiresAt = null,
+    ) {
+        // Fixed once, so a retry is recognisably the same notification.
+        $this->notificationId ??= (string) Str::uuid();
+    }
 
-    public function handle(PushSender $push): void
+    public function handle(PushGateway $gateway): void
     {
-        $devices = DeviceToken::where('user_id', $this->userId)->where('app', $this->app)->get();
-        $failures = 0;
+        $now = now()->utc();
 
-        foreach ($devices as $device) {
-            try {
-                $result = $push->send(
-                    $device->token,
-                    __($this->title, $this->replace, $device->locale),
-                    __($this->body, $this->replace, $device->locale),
-                    $this->data,
-                );
-
-                if ($result['unregistered']) {
-                    $device->delete();
-                }
-            } catch (\Throwable $e) {
-                $failures++;
-                Log::warning('Push notification failed for one device.', [
-                    'provider' => $push->name(),
-                    'device' => $device->id,
-                    'error' => $e->getMessage(),
-                ]);
-            }
+        // A delivery offer that ran out while this waited in the queue is not
+        // worth waking anyone for (RM-47).
+        if ($this->expiresAt !== null && Carbon::parse($this->expiresAt)->lessThanOrEqualTo($now)) {
+            return;
         }
 
-        if ($devices->isNotEmpty() && $failures === $devices->count()) {
-            $this->release($this->backoff[$this->attempts() - 1] ?? 60);
+        $deliveries = DeviceToken::where('user_id', $this->userId)
+            ->where('app', $this->app)
+            ->whereNotNull('token')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (DeviceToken $device): array => [
+                'device_id' => (int) $device->getKey(),
+                'service' => $this->serviceFor($device),
+                'platform' => (string) $device->getAttribute('platform'),
+                'token' => (string) $device->getAttribute('token'),
+                'title' => (string) __($this->title, $this->replace, $device->getAttribute('locale')),
+                'body' => (string) __($this->body, $this->replace, $device->getAttribute('locale')),
+            ])
+            ->values()
+            ->all();
+
+        if ($deliveries === []) {
+            return;
         }
+
+        $gateway->publish("user:{$this->userId}", [
+            'schema' => 1,
+            'id' => (string) $this->notificationId,
+            'app' => $this->app,
+            'created_at' => $now->toIso8601ZuluString(),
+            // A notification still undelivered after this is stale (a driver
+            // "on the way" an hour later), and the service drops it.
+            'expires_at' => ($this->expiresAt !== null
+                ? Carbon::parse($this->expiresAt)->utc()
+                : $now->copy()->addMinutes((int) config('services.push.ttl_minutes', 60)))->toIso8601ZuluString(),
+            'data' => array_map('strval', $this->data),
+            'deliveries' => $deliveries,
+        ]);
+    }
+
+    /** @return 'fcm'|'hms' */
+    private function serviceFor(DeviceToken $device): string
+    {
+        $service = $device->getAttribute('push_service');
+
+        if ($service === 'fcm' || $service === 'hms') {
+            return $service;
+        }
+
+        return $device->getAttribute('platform') === 'huawei' ? 'hms' : 'fcm';
     }
 }

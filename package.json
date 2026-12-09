@@ -1,1 +1,6 @@
-{"name": "tastylife-monorepo", "private": true, "workspaces": ["apps/*", "packages/*"], "packageManager": "pnpm@11.1.3"}
+{
+  "name": "tastylife-monorepo",
+  "private": true,
+  "packageManager": "pnpm@11.1.3",
+  "engines": { "node": ">=24 <25" }
+}

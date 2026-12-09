@@ -4,20 +4,34 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Customer;
 
+use App\Application\Cities\CityDirectory;
 use App\Application\Customers\CartValidator;
+use App\Application\Customers\LoyaltyLedger;
 use App\Application\Customers\OrderPlacement;
+use App\Application\Customers\QuoteBook;
+use App\Application\Growth\DiscountCodes;
+use App\Application\Orders\OrderScheduling;
 use App\Application\Orders\OrderStateMachine;
+use App\Application\Orders\OrderTips;
 use App\Domain\Orders\CancellationReason;
+use App\Domain\Orders\OrderPaymentMethod;
 use App\Domain\Orders\OrderStatus;
+use App\Domain\Orders\PaymentMethodAvailability;
+use App\Domain\Providers\H3Index;
+use App\Domain\Shared\Currency;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
+use App\Domain\Shared\Money;
 use App\Http\Api\V1\Resources\CustomerOrderResource;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
+use App\Models\Customer;
 use App\Models\Order;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
  * Ordering, from cart to doorstep.
@@ -54,14 +68,29 @@ final class OrderController extends Controller
     {
         $validated = $request->validate([
             'branch_id' => ['required', 'uuid'],
+            // "pickup": the customer collects it, so no address (G-131).
+            'fulfilment' => ['nullable', Rule::in([CartValidator::DELIVERY, CartValidator::PICKUP])],
             'address_id' => ['nullable', 'uuid'],
-            'lat' => ['required_without:address_id', 'numeric', 'between:-90,90'],
-            'lng' => ['required_without:address_id', 'numeric', 'between:-180,180'],
+            'lat' => ['exclude_if:fulfilment,pickup', 'required_without:address_id', 'numeric', 'between:-90,90'],
+            'lng' => ['exclude_if:fulfilment,pickup', 'required_without:address_id', 'numeric', 'between:-180,180'],
             'client_subtotal_centimes' => ['nullable', 'integer', 'min:0'],
+            'discount_code' => ['nullable', 'string', 'max:32'],
+            // Points the customer wants to spend, shown with what they take
+            // off before the order is placed (tracker CA-14).
+            'loyalty_points' => ['nullable', 'integer', 'min:0', 'max:1000000'],
+            // A slot for later (G-124): the cart is checked for the moment
+            // the kitchen would get it. Placement checks the slot again.
+            'scheduled_for' => ['nullable', 'date'],
+            // The driver's tip (#54), shown in the amount to pay.
+            'tip_centimes' => ['nullable', 'integer', 'min:0', 'max:100000000'],
         ] + $this->lineRules());
 
+        $fulfilment = $validated['fulfilment'] ?? CartValidator::DELIVERY;
         $branch = $this->branch($validated['branch_id']);
-        [$lat, $lng] = $this->coordinates($request, $validated);
+        [$lat, $lng] = $fulfilment === CartValidator::PICKUP ? [null, null] : $this->coordinates($request, $validated);
+        $schedule = isset($validated['scheduled_for'])
+            ? $this->slotCheck($branch, CarbonImmutable::parse((string) $validated['scheduled_for']), $lat, $lng, $fulfilment === CartValidator::PICKUP)
+            : null;
 
         $result = $this->cart->validate(
             $branch,
@@ -69,12 +98,31 @@ final class OrderController extends Controller
             $lat,
             $lng,
             isset($validated['client_subtotal_centimes']) ? (int) $validated['client_subtotal_centimes'] : null,
+            fulfilment: $fulfilment,
+            kitchenAt: $schedule['kitchen_at'] ?? null,
         );
+        $tip = (int) ($validated['tip_centimes'] ?? 0);
+
+        /*
+         * A locked quote (audit G-119): placing the order with this id within
+         * its time charges exactly these amounts. Bound to the customer when
+         * signed in; a guest's quote is claimed by whoever places it.
+         */
+        $user = $request->user();
+        $customer = $user === null ? null : Customer::query()->where('user_id', $user->id)->first();
+        $quote = app(QuoteBook::class)->issue($customer, $branch, $validated['lines'], $result);
+        $discount = $this->discountPreview($request, $validated['discount_code'] ?? null, $branch, $result);
+        $loyalty = $this->loyaltyPreview($customer, (int) ($validated['loyalty_points'] ?? 0), $result, $discount);
 
         return ApiResponse::data([
             'branch_id' => $branch->public_id,
+            'currency' => $result['currency'],
+            'discount' => $discount,
+            'loyalty' => $loyalty,
             'lines' => array_map(fn (array $line): array => [
                 'item_id' => $line['item_id'],
+                'combo_id' => $line['combo_id'] ?? null,
+                'components' => $line['components'] ?? null,
                 'name' => $line['name'],
                 'quantity' => $line['quantity'],
                 'unit_price_centimes' => $line['unit_price_centimes'],
@@ -85,9 +133,53 @@ final class OrderController extends Controller
             'subtotal_centimes' => $result['subtotal_centimes'],
             'delivery_fee_centimes' => $result['delivery_fee_centimes'],
             'delivery_fee_basis' => $result['delivery_fee_basis'],
+            // Fee rules and tax (audit G-115). Zero when none are configured.
+            'small_order_fee_centimes' => $result['small_order_fee_centimes'],
+            // The busy-time delivery fee (tracker G-124): its own line at
+            // checkout, 0 outside busy times. Part of total_centimes.
+            'busy_fee_centimes' => $result['busy_fee_centimes'],
+            'busy_fee' => $result['busy_fee_centimes'] > 0 ? [
+                'label' => __('Busy-time delivery fee'),
+                // "schedule": a set peak period; "demand": few drivers for the orders waiting.
+                'reason' => $result['busy_fee_reason'],
+            ] : null,
+            // Every fee on the bill as a labelled line, so an app can list
+            // them without knowing each one by name.
+            'fee_lines' => self::feeLines($result),
+            'minimum_order_centimes' => $result['minimum_order_centimes'],
+            'tax' => $result['tax'],
             'total_centimes' => $result['total_centimes'],
+            // What the customer pays after a valid code and the points
+            // applied above. Placing the order with these same choices
+            // charges exactly this (tracker RM-22); send it back as
+            // client_payable_centimes.
+            // A tip chosen at checkout is added on top (tracker #54): it is
+            // paid with the order and is all the driver's.
+            'payable_total_centimes' => (int) max(0, (int) $result['total_centimes']
+                - (int) (($discount['valid'] ?? false) ? $discount['amount_minor'] : 0)
+                - (int) ($loyalty['discount_centimes'] ?? 0)) + $tip,
+            'tip_centimes' => $tip,
+            // What the tip choice offers in this order's currency.
+            'tips' => OrderTips::options((string) $result['currency']) + [
+                'allowed' => $fulfilment !== CartValidator::PICKUP,
+            ],
+            // The slot asked for, when one was (G-124): null when it is
+            // fine, otherwise why not, so checkout can ask for another.
+            'schedule' => $schedule === null ? null : [
+                'scheduled_for' => $schedule['scheduled_for'],
+                'bookable' => $schedule['bookable'],
+                'reason' => $schedule['reason'],
+                'message' => $schedule['message'],
+            ],
+            'fulfilment' => $result['fulfilment'],
             'changes' => $result['changes'],
             'orderable' => $result['orderable'],
+            // Null when the cart cannot be ordered as it stands.
+            'quote' => $quote === null ? null : [
+                'id' => $quote->public_id,
+                'expires_at' => $quote->expires_at->toIso8601String(),
+                'locked_minutes' => QuoteBook::lockMinutes(),
+            ],
         ], meta: [
             // Stated in the response, not only in the documentation.
             'advisory' => true,
@@ -106,7 +198,12 @@ final class OrderController extends Controller
     {
         $validated = $request->validate([
             'branch_id' => ['required', 'uuid'],
-            'address_id' => ['required', 'uuid'],
+            'fulfilment' => ['nullable', Rule::in([CartValidator::DELIVERY, CartValidator::PICKUP])],
+            // Not needed for a pickup (G-131).
+            'address_id' => ['required_unless:fulfilment,pickup', 'nullable', 'uuid'],
+            // The quote from cart/validate (G-119). Optional, so older app
+            // versions keep working; with it, the quoted amounts are charged.
+            'quote_id' => ['nullable', 'uuid'],
             'loyalty_points' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'delivery_instructions' => ['nullable', 'string', 'max:500'],
             // Only ever used to detect disagreement; never what the customer
@@ -116,10 +213,35 @@ final class OrderController extends Controller
             // confirmed. Required: an order is never placed at a total nobody
             // was shown (audit G-155).
             'client_total_centimes' => ['required', 'integer', 'min:0'],
+            // What the customer was shown to pay after their code and
+            // points (payable_total_centimes from cart/validate). Optional;
+            // when sent, any other amount is refused (tracker RM-22).
+            'client_payable_centimes' => ['nullable', 'integer', 'min:0'],
+            'discount_code' => ['nullable', 'string', 'max:32'],
+            // How the customer pays (tracker CA-14): cash, the default, or a
+            // mobile-money network paid before the restaurant sees the order.
+            'payment_method' => ['nullable', Rule::enum(OrderPaymentMethod::class)],
+            // Deliver (or collect) at a chosen slot instead of now (G-124):
+            // one of the starts_at values from the slots endpoint.
+            'scheduled_for' => ['nullable', 'date'],
+            // The driver's tip, in the order's minor unit (tracker #54).
+            'tip_centimes' => ['nullable', 'integer', 'min:0', 'max:100000000'],
+            // Leave it at the door (feature #41); only for an order paid online.
+            'leave_at_door' => ['nullable', 'boolean'],
         ] + $this->lineRules());
 
         $customer = $this->customer($request);
-        $address = $this->ownAddress($request, $validated['address_id']);
+        $paymentMethod = OrderPaymentMethod::from($validated['payment_method'] ?? OrderPaymentMethod::Cash->value);
+
+        // A way to pay nobody can take is refused before anything is
+        // written, rather than placing an order that can never be paid.
+        if (! app(PaymentMethodAvailability::class)->isAvailable($paymentMethod, $request->user())) {
+            throw DomainException::of(ErrorCode::PaymentMethodUnavailable, ['payment_method' => $paymentMethod->value]);
+        }
+        $fulfilment = $validated['fulfilment'] ?? CartValidator::DELIVERY;
+        $address = $fulfilment === CartValidator::PICKUP || ! isset($validated['address_id'])
+            ? null
+            : $this->ownAddress($request, $validated['address_id']);
 
         $order = $this->orders->place(
             $customer,
@@ -133,9 +255,68 @@ final class OrderController extends Controller
                 ? (int) $validated['client_subtotal_centimes']
                 : null,
             clientTotalCentimes: (int) $validated['client_total_centimes'],
+            fulfilment: $fulfilment,
+            quoteId: $validated['quote_id'] ?? null,
+            discountCode: $validated['discount_code'] ?? null,
+            paymentMethod: $paymentMethod,
+            clientPayableCentimes: isset($validated['client_payable_centimes'])
+                ? (int) $validated['client_payable_centimes']
+                : null,
+            scheduledFor: isset($validated['scheduled_for']) ? CarbonImmutable::parse((string) $validated['scheduled_for']) : null,
+            tipCentimes: (int) ($validated['tip_centimes'] ?? 0),
+            leaveAtDoor: (bool) ($validated['leave_at_door'] ?? false),
         );
 
         return ApiResponse::data(CustomerOrderResource::make($order), status: 201);
+    }
+
+    /**
+     * The times a customer may order for later at this branch (G-124).
+     *
+     * Built from the branch's opening hours and closures, its preparation
+     * time (busy mode included) and, for a delivery, the travel estimate to
+     * the address. Advisory like the cart: placement checks the slot again.
+     * Open to guests, like the cart.
+     */
+    public function slots(Request $request, string $branch): JsonResponse
+    {
+        $validated = $request->validate([
+            'fulfilment' => ['nullable', Rule::in([CartValidator::DELIVERY, CartValidator::PICKUP])],
+            'address_id' => ['nullable', 'uuid'],
+            'lat' => ['exclude_if:fulfilment,pickup', 'required_without:address_id', 'numeric', 'between:-90,90'],
+            'lng' => ['exclude_if:fulfilment,pickup', 'required_without:address_id', 'numeric', 'between:-180,180'],
+        ]);
+
+        $model = $this->branch($branch);
+        $pickup = ($validated['fulfilment'] ?? CartValidator::DELIVERY) === CartValidator::PICKUP;
+        [$lat, $lng] = $pickup ? [null, null] : $this->coordinates($request, $validated);
+        $scheduling = app(OrderScheduling::class);
+        $travel = $scheduling->travelMinutes($model, $this->cellFor($lat, $lng), $pickup);
+        $enabled = OrderScheduling::enabled() && $model->status === 'active';
+        $timezone = (string) ($model->getAttribute('timezone') ?: app(CityDirectory::class)->timezone((int) $model->getAttribute('city_id')));
+
+        $days = [];
+        foreach ($enabled ? $scheduling->slots($model, $travel) : [] as $slot) {
+            $date = $slot['starts_at']->setTimezone($timezone)->format('Y-m-d');
+            $days[$date][] = [
+                'starts_at' => $slot['starts_at']->toIso8601String(),
+                'ends_at' => $slot['ends_at']->toIso8601String(),
+                // The branch's own clock, so the app shows the restaurant's time.
+                'local_time' => $slot['starts_at']->setTimezone($timezone)->format('H:i'),
+            ];
+        }
+
+        return ApiResponse::data([
+            'branch_id' => $model->public_id,
+            'enabled' => $enabled,
+            'fulfilment' => $pickup ? CartValidator::PICKUP : CartValidator::DELIVERY,
+            'timezone' => $timezone,
+            'slot_minutes' => OrderScheduling::slotMinutes(),
+            'max_days_ahead' => (int) config('orders.scheduling.max_days_ahead', 3),
+            // Preparation (busy mode included) plus travel: the least notice.
+            'lead_minutes' => $model->effectivePreparationMinutes() + $travel,
+            'days' => array_map(fn (string $date, array $slots): array => ['date' => $date, 'slots' => $slots], array_keys($days), array_values($days)),
+        ], meta: ['advisory' => true]);
     }
 
     /** The customer's own order history, newest first. */
@@ -161,8 +342,10 @@ final class OrderController extends Controller
     /** The one order still on its way, if there is one. */
     public function active(Request $request): JsonResponse
     {
+        // An order for later is not on its way until it is released (G-124);
+        // it is in the history with its time.
         $order = Order::where('customer_id', $this->customer($request)->id)
-            ->whereNotIn('status', ['delivered', 'cancelled'])
+            ->whereNotIn('status', ['delivered', 'cancelled', OrderStatus::Scheduled->value])
             ->with(['items.modifiers', 'branch.restaurant'])
             ->orderByDesc('placed_at')
             ->first();
@@ -192,20 +375,32 @@ final class OrderController extends Controller
 
         $model = $this->ownOrder($request, $order);
 
-        if ($model->status !== OrderStatus::Placed) {
-            throw DomainException::of(ErrorCode::InvalidStageTransition, [
-                'from' => $model->status->value,
-                'to' => OrderStatus::Cancelled->value,
-                'hint' => 'restaurant_already_accepted',
-            ], __('The restaurant has already accepted this order. Contact TastyLife support to cancel it.'));
-        }
+        // An order for later is free to cancel until it is released (G-124).
+        $stillPlaced = function (Order $current): bool {
+            if (! in_array($current->status, [OrderStatus::Scheduled, OrderStatus::Placed], true)) {
+                throw DomainException::of(ErrorCode::InvalidStageTransition, [
+                    'from' => $current->status->value,
+                    'to' => OrderStatus::Cancelled->value,
+                    'hint' => 'restaurant_already_accepted',
+                ], __('The restaurant has already accepted this order. Contact TastyLife support to cancel it.'));
+            }
+
+            return true;
+        };
+
+        $stillPlaced($model);
 
         $this->stateMachine->transition(
             $model,
             OrderStatus::Cancelled,
             $request->user(),
-            trim((string) ($validated['reason'] ?? '')) ?: 'Cancelled by the customer',
+            // The customer's own words if they gave any, otherwise a code
+            // (audit NF-054).
+            trim((string) ($validated['reason'] ?? '')) ?: 'cancelled_by_customer',
             CancellationReason::CustomerCancelled,
+            // Checked again on the locked order: the restaurant may accept
+            // between the read above and the lock (review F3).
+            $stillPlaced,
         );
 
         return ApiResponse::data(CustomerOrderResource::make($this->ownOrder($request, $order)));
@@ -254,6 +449,137 @@ final class OrderController extends Controller
     }
 
     /**
+     * What a discount code would take off, shown before the order is placed
+     * (audit G-127). A refused code comes back with its reason rather than
+     * failing the whole quote; placement checks it again.
+     *
+     * @param  array<string, mixed>  $result
+     * @return array<string, mixed>|null
+     */
+    private function discountPreview(Request $request, ?string $code, Branch $branch, array $result): ?array
+    {
+        if ($code === null || trim($code) === '') {
+            return null;
+        }
+
+        $user = $request->user();
+        $customer = $user === null ? null : Customer::where('user_id', $user->getKey())->first();
+
+        if ($customer === null) {
+            return ['code' => DiscountCodes::normalise($code), 'valid' => false, 'reason' => 'sign_in_required',
+                'message' => __('Sign in to use a discount code.'), 'amount_minor' => 0];
+        }
+
+        try {
+            $quote = app(DiscountCodes::class)->quote($code, $customer, $branch,
+                Money::of((int) $result['subtotal_centimes'], (string) $result['currency']));
+
+            return ['code' => $quote['code'], 'valid' => true, 'reason' => null, 'message' => null, 'amount_minor' => $quote['amount_minor']];
+        } catch (DomainException $e) {
+            return ['code' => DiscountCodes::normalise($code), 'valid' => false,
+                'reason' => $e->details['reason'] ?? $e->errorCode->value, 'message' => $e->getMessage(), 'amount_minor' => 0];
+        }
+    }
+
+    /**
+     * What the points the customer chose would take off (tracker CA-14).
+     *
+     * Worked out with the same rule placement charges by
+     * (LoyaltyLedger::discountFor), after any valid discount code. More
+     * points than the customer holds are reported, not quietly reduced:
+     * placement refuses them, so the app must not show a total built on them.
+     *
+     * @param  array<string, mixed>  $result
+     * @param  array<string, mixed>|null  $discount
+     * @return array{balance: int, value_centimes: int, requested_points: int, points_applied: int, discount_centimes: int, valid: bool, reason: string|null, message: string|null}|null
+     */
+    private function loyaltyPreview(?Customer $customer, int $requested, array $result, ?array $discount): ?array
+    {
+        if ($customer === null) {
+            return $requested > 0
+                ? $this->loyaltyAnswer(0, 0, $requested, 0, 0, 'sign_in_required', __('Sign in to use your points.'))
+                : null;
+        }
+
+        $ledger = app(LoyaltyLedger::class);
+        $balance = $ledger->balanceFor($customer);
+        $value = $ledger->centimesFor($balance);
+
+        if ($requested > $balance) {
+            return $this->loyaltyAnswer($balance, $value, $requested, 0, 0, 'insufficient_points',
+                trans_choice('You have :count point available.|You have :count points available.', $balance));
+        }
+
+        $codeDiscount = (int) (($discount['valid'] ?? false) ? $discount['amount_minor'] : 0);
+
+        try {
+            $applied = $ledger->discountFor($requested, (int) $result['subtotal_centimes'] - $codeDiscount, Currency::from((string) $result['currency']));
+        } catch (DomainException $e) {
+            // No exchange rate for a non-franc order: say so, take nothing off.
+            return $this->loyaltyAnswer($balance, $value, $requested, 0, 0, $e->errorCode->value, $e->getMessage());
+        }
+
+        return $this->loyaltyAnswer($balance, $value, $requested, $applied['points'], $applied['discount_minor'], null, null);
+    }
+
+    /**
+     * One shape for every answer about points, so the app reads the same
+     * fields whatever happened.
+     *
+     * @return array{balance: int, value_centimes: int, requested_points: int, points_applied: int, discount_centimes: int, valid: bool, reason: string|null, message: string|null}
+     */
+    private function loyaltyAnswer(int $balance, int $valueCentimes, int $requested, int $applied, int $discountCentimes, ?string $reason, ?string $message): array
+    {
+        return [
+            // The customer's points, and what they are worth in centimes.
+            'balance' => $balance,
+            'value_centimes' => $valueCentimes,
+            'requested_points' => $requested,
+            'points_applied' => $applied,
+            'discount_centimes' => $discountCentimes,
+            // False with a reason (sign_in_required, insufficient_points or
+            // an error code) and a message in the request's language.
+            'valid' => $reason === null,
+            'reason' => $reason,
+            'message' => $message,
+        ];
+    }
+
+    /**
+     * Whether a slot can be booked, for the cart's answer (G-124).
+     *
+     * @return array{scheduled_for: string, bookable: bool, reason: ?string, message: ?string, kitchen_at: ?CarbonImmutable}
+     */
+    private function slotCheck(Branch $branch, CarbonImmutable $slot, ?float $lat, ?float $lng, bool $pickup): array
+    {
+        $scheduling = app(OrderScheduling::class);
+        $travel = $scheduling->travelMinutes($branch, $this->cellFor($lat, $lng), $pickup);
+
+        try {
+            $at = $scheduling->assertBookable($branch, $slot, $travel);
+
+            return ['scheduled_for' => $at->toIso8601String(), 'bookable' => true, 'reason' => null, 'message' => null,
+                'kitchen_at' => $at->subMinutes($branch->effectivePreparationMinutes() + $travel)];
+        } catch (DomainException $e) {
+            return ['scheduled_for' => $slot->utc()->toIso8601String(), 'bookable' => false,
+                'reason' => (string) ($e->details['reason'] ?? 'unavailable'), 'message' => $e->getMessage(), 'kitchen_at' => null];
+        }
+    }
+
+    private function cellFor(?float $lat, ?float $lng): ?string
+    {
+        if ($lat === null || $lng === null) {
+            return null;
+        }
+
+        try {
+            return app(H3Index::class)->latLngToCell($lat, $lng, (int) config('dispatch.h3.resolution'));
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /**
      * @return array<int, float>
      */
     private function coordinates(Request $request, array $validated): array
@@ -280,11 +606,38 @@ final class OrderController extends Controller
     {
         return [
             'lines' => ['required', 'array', 'min:1', 'max:50'],
-            'lines.*.item_id' => ['required', 'uuid'],
+            // A dish, or a combo sold at its bundle price (audit G-125).
+            'lines.*.item_id' => ['required_without:lines.*.combo_id', 'nullable', 'uuid'],
+            'lines.*.combo_id' => ['nullable', 'uuid'],
             'lines.*.quantity' => ['required', 'integer', 'min:1', 'max:50'],
             'lines.*.modifier_ids' => ['nullable', 'array', 'max:20'],
             'lines.*.modifier_ids.*' => ['uuid'],
             'lines.*.notes' => ['nullable', 'string', 'max:255'],
         ];
+    }
+
+    /**
+     * The fees on a priced cart, each with its label (tracker G-124).
+     *
+     * @param  array<string, mixed>  $result
+     * @return list<array{code: string, label: string, amount_centimes: int}>
+     */
+    private static function feeLines(array $result): array
+    {
+        $lines = [];
+
+        foreach ([
+            'delivery' => ['delivery_fee_centimes', __('Delivery fee')],
+            'busy_time' => ['busy_fee_centimes', __('Busy-time delivery fee')],
+            'small_order' => ['small_order_fee_centimes', __('Small order fee')],
+        ] as $code => [$key, $label]) {
+            $amount = (int) ($result[$key] ?? 0);
+
+            if ($amount > 0) {
+                $lines[] = ['code' => $code, 'label' => (string) $label, 'amount_centimes' => $amount];
+            }
+        }
+
+        return $lines;
     }
 }

@@ -43,12 +43,33 @@ enum ErrorCode: string
     case StockChanged = 'STOCK_CHANGED';
     case InsufficientLoyaltyPoints = 'INSUFFICIENT_LOYALTY_POINTS';
     case OrderAlreadyActive = 'ORDER_ALREADY_ACTIVE';
+    // A locked price ran out or was used (audit G-119).
+    case QuoteExpired = 'QUOTE_EXPIRED';
+    // The restaurant changed a price or option after the customer was quoted.
+    case MenuChanged = 'MENU_CHANGED';
     case PaymentAlreadyMade = 'PAYMENT_ALREADY_MADE';
     case PaymentNotPossible = 'PAYMENT_NOT_POSSIBLE';
+    // The way to pay chosen at checkout cannot be used now (tracker CA-14).
+    case PaymentMethodUnavailable = 'PAYMENT_METHOD_UNAVAILABLE';
     case RestaurantSuspended = 'RESTAURANT_SUSPENDED';
     case DispatchH3Unavailable = 'DISPATCH_H3_UNAVAILABLE';
     case ProviderNotConfigured = 'PROVIDER_NOT_CONFIGURED';
     case RateLimited = 'RATE_LIMITED';
+
+    // Money, growth and support (audit G-122, G-127, G-111, G-123).
+    case CurrencyMismatch = 'CURRENCY_MISMATCH';
+    case ExchangeRateMissing = 'EXCHANGE_RATE_MISSING';
+    // Orders are taken in francs only until currency rules exist (RM-22).
+    case CurrencyNotAccepted = 'CURRENCY_NOT_ACCEPTED';
+    case DiscountCodeInvalid = 'DISCOUNT_CODE_INVALID';
+    case ReferralNotAllowed = 'REFERRAL_NOT_ALLOWED';
+    case RatingNotAllowed = 'RATING_NOT_ALLOWED';
+    case DisputeNotAllowed = 'DISPUTE_NOT_ALLOWED';
+    case StatementAlreadyPaid = 'STATEMENT_ALREADY_PAID';
+    // Orders for later (G-124), tips (#54), proof of delivery (#41).
+    case SlotUnavailable = 'SLOT_UNAVAILABLE';
+    case TipNotAllowed = 'TIP_NOT_ALLOWED';
+    case ProofPhotoRequired = 'PROOF_PHOTO_REQUIRED';
 
     // --- Transport-level refusals that used to surface as 500 ---------------
     case CsrfTokenMismatch = 'CSRF_TOKEN_MISMATCH';
@@ -67,7 +88,9 @@ enum ErrorCode: string
             self::ValidationFailed,
             self::HandoverCodeInvalid,
             self::InsufficientLoyaltyPoints,
-            self::ModifierSelectionInvalid => 422,
+            self::ModifierSelectionInvalid,
+            self::DiscountCodeInvalid,
+            self::ReferralNotAllowed => 422,
             self::IdempotencyKeyReused,
             self::RequestInProgress,
             self::OfferExpired,
@@ -83,8 +106,20 @@ enum ErrorCode: string
             self::PriceChanged,
             self::StockChanged,
             self::OrderAlreadyActive,
+            self::QuoteExpired,
+            self::MenuChanged,
             self::PaymentAlreadyMade,
-            self::PaymentNotPossible => 409,
+            self::PaymentNotPossible,
+            self::PaymentMethodUnavailable,
+            self::CurrencyMismatch,
+            self::CurrencyNotAccepted,
+            self::ExchangeRateMissing,
+            self::RatingNotAllowed,
+            self::DisputeNotAllowed,
+            self::StatementAlreadyPaid,
+            self::SlotUnavailable,
+            self::TipNotAllowed,
+            self::ProofPhotoRequired => 409,
             self::HandoverLocked => 423,
             self::RateLimited => 429,
             self::CsrfTokenMismatch => 419,
@@ -130,12 +165,26 @@ enum ErrorCode: string
             self::StockChanged => __('Orders have changed this stock since you looked. Check the new number and save again.'),
             self::InsufficientLoyaltyPoints => __('You do not have enough points for that.'),
             self::OrderAlreadyActive => __('You already have an order on the way.'),
+            self::QuoteExpired => __('This price has expired. Check the new total before confirming.'),
+            self::MenuChanged => __('The restaurant changed its menu since you were shown this price. Check the new total before confirming.'),
             self::PaymentAlreadyMade => __('This order has already been paid.'),
             self::PaymentNotPossible => __('This order can no longer be paid for.'),
+            self::PaymentMethodUnavailable => __('This way to pay is not available right now. Choose another.'),
             self::RestaurantSuspended => __('This restaurant is suspended.'),
             self::DispatchH3Unavailable => __('Dispatch is temporarily unavailable.'),
             self::ProviderNotConfigured => __('This service is not available right now.'),
             self::RateLimited => __('Too many attempts. Please wait and try again.'),
+            self::CurrencyMismatch => __('Amounts in different currencies cannot be added together.'),
+            self::ExchangeRateMissing => __('No exchange rate has been entered for these currencies.'),
+            self::CurrencyNotAccepted => __('TastyLife takes orders in Congolese francs only for now.'),
+            self::DiscountCodeInvalid => __('That discount code cannot be used on this order.'),
+            self::ReferralNotAllowed => __('That referral code cannot be used on this account.'),
+            self::RatingNotAllowed => __('This order cannot be rated.'),
+            self::DisputeNotAllowed => __('A dispute cannot be opened on this order.'),
+            self::StatementAlreadyPaid => __('This statement has already been marked as paid.'),
+            self::SlotUnavailable => __('That time is not available. Choose another time.'),
+            self::TipNotAllowed => __('A tip cannot be added to this order.'),
+            self::ProofPhotoRequired => __('Take a photo of the delivery before finishing it.'),
             self::CsrfTokenMismatch => __('This page has expired. Reload it and try again.'),
             self::PayloadTooLarge => __('That file is too large.'),
             self::Maintenance => __('TastyLife is being updated. Please try again in a few minutes.'),

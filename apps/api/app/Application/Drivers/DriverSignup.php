@@ -115,17 +115,17 @@ final class DriverSignup
                 ]);
             }
 
-            if ($application['email'] !== null && User::where('email', $application['email'])->exists()) {
-                throw DomainException::of(ErrorCode::ValidationFailed, [
-                    'email' => [__('This email is already in use.')],
-                ]);
-            }
-
             $user = User::forceCreate([
                 'name' => $application['name'],
-                // users.email is required; a driver who gave none signs in by
-                // phone and gets an address nobody can receive mail at.
-                'email' => $application['email'] ?? 'driver-'.Str::uuid().'@drivers.tastylife.invalid',
+                /*
+                 * Never the address the applicant typed (review L6): nothing
+                 * verified it, and users.email is unique, so claiming it here
+                 * blocked its real holder from being invited as an owner or
+                 * administrator. Drivers sign in by phone; the sign-in account
+                 * gets an address nobody can receive mail at, and the one
+                 * given is kept on the driver as contact details.
+                 */
+                'email' => 'driver-'.Str::uuid().'@drivers.tastylife.invalid',
                 'phone' => $phone->e164,
                 'password' => $application['password_hash'],
             ]);
@@ -136,6 +136,7 @@ final class DriverSignup
                 'managed_by' => 'tastylife',
                 'kyc_status' => KycStatus::Pending,
                 'availability' => 'offline',
+                'contact_email' => $application['email'],
             ]);
 
             $driver->vehicles()->create([

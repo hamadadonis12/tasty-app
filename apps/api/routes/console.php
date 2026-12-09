@@ -17,6 +17,14 @@ use Illuminate\Support\Facades\Schedule;
  */
 Schedule::command('dispatch:sweep')->everyMinute()->withoutOverlapping(5);
 
+// Orders waiting against drivers online, per city, for the busy-time
+// delivery fee (tracker G-124). A stopped scheduler lets the reading expire.
+Schedule::command('dispatch:measure-demand')->everyMinute()->withoutOverlapping(5);
+
+// Partner webhooks (tracker G-126): the partner-webhooks container sends them
+// within a second; this is the safety net where it does not run.
+Schedule::command('partners:webhooks --once')->everyMinute()->withoutOverlapping(5);
+
 // Drivers whose app went quiet stop showing as online (audit NF-044).
 Schedule::command('drivers:offline-when-silent')->everyFiveMinutes()->withoutOverlapping(10);
 
@@ -34,8 +42,10 @@ Schedule::command('sanctum:prune-expired --hours=24')->daily()->withoutOverlappi
 
 /*
  * Automatic clean-up of the tables that otherwise grow forever: realtime
- * events, idempotency keys, one-time codes, abandoned signups and position
- * history. Each model states its own retention in prunable().
+ * events, idempotency keys, one-time codes, abandoned signups, position
+ * history, and for finished deliveries driver offers, dispatch runs and
+ * handover attempts (audit NF-058, periods in config/retention.php). Each
+ * model states its own retention in prunable().
  */
 Schedule::command('model:prune')->daily()->withoutOverlapping(60);
 
@@ -59,12 +69,15 @@ Schedule::command('audit:archive')->dailyAt('00:30')->timezone('UTC')->withoutOv
 // Every archived day still carries a good signature (audit G-70).
 Schedule::command('audit:verify')->dailyAt('01:00')->timezone('UTC')->withoutOverlapping(60);
 Schedule::command('audit:prune')->monthlyOn(1, '02:00')->timezone('UTC')->withoutOverlapping(60);
+// The entry stays; its IP address and personal details go after 90 days
+// (audit NF-051, config/audit.php personal_data_days).
+Schedule::command('audit:anonymise')->dailyAt('01:30')->timezone('UTC')->withoutOverlapping(60);
 
 /*
  * Failed jobs are kept for a week for investigation, then removed, so the
  * table does not grow for ever.
  */
-Schedule::command('queue:prune-failed --hours=168')->daily()->withoutOverlapping(60);
+Schedule::command('queue:prune-failed', ['--hours' => (int) config('retention.failed_jobs_hours', 168)])->daily()->withoutOverlapping(60);
 
 /*
  * Orders no restaurant accepted in time are cancelled, so the customer can
@@ -72,11 +85,42 @@ Schedule::command('queue:prune-failed --hours=168')->daily()->withoutOverlapping
  */
 Schedule::command('orders:cancel-unaccepted')->everyMinute()->withoutOverlapping(5);
 
+// Orders for later go to their restaurant at slot minus preparation and
+// travel time (tracker G-124).
+Schedule::command('orders:release-scheduled')->everyMinute()->withoutOverlapping(5);
+
 // A payment the provider never answers for stops blocking the customer
 // (audit NF-021).
 Schedule::command('payments:expire-stuck')->everyFiveMinutes()->withoutOverlapping(10);
 
+// Orders paid by mobile money whose payment never came are cancelled, and
+// their stock, points and discount code released (tracker RM-24).
+Schedule::command('orders:expire-unpaid')->everyMinute()->withoutOverlapping(5);
+
+// Driver document reminders and expiry (audit G-121). Hourly, so a document
+// that runs out at midnight in Kinshasa stops the driver within the hour;
+// each reminder is sent once.
+Schedule::command('drivers:document-expiry')->hourly()->withoutOverlapping(30);
+
+// Proof-of-delivery photos past their retention period (feature #41).
+Schedule::command('deliveries:prune-proof-photos')->dailyAt('03:30')->timezone('UTC')->withoutOverlapping(60);
+
+// Unused checkout quotes (audit G-119).
+Schedule::command('orders:prune-quotes')->dailyAt('03:15')->timezone('UTC')->withoutOverlapping(60);
+/*
+ * Money and support (audit G-110, G-123, G-129): weekly settlement
+ * statements on Monday morning, yesterday's reconciliation each night, and
+ * support cases that missed their targets flagged every few minutes.
+ */
+Schedule::command('settlements:generate')->weeklyOn(1, '03:00')->timezone('Africa/Kinshasa')->withoutOverlapping(60);
+Schedule::command('reconciliation:daily')->dailyAt('04:00')->timezone('Africa/Kinshasa')->withoutOverlapping(60);
+Schedule::command('support:flag-breaches')->everyFiveMinutes()->withoutOverlapping(10);
+
 // Heartbeats for the scheduler and worker health checks (audit NF-069).
 Schedule::call(fn () => Cache::put('ops:heartbeat:scheduler', now()->getTimestamp(), now()->addHour()))
     ->name('ops:heartbeat')->everyMinute()->withoutOverlapping(5);
-Schedule::job(new WorkerHeartbeat)->name('ops:worker-heartbeat')->everyMinute();
+// One per named queue, so each worker's check proves its own queues are
+// moving (audit NF-070).
+foreach ((array) config('queue.names', ['default']) as $queue) {
+    Schedule::job(new WorkerHeartbeat((string) $queue))->name("ops:worker-heartbeat:{$queue}")->everyMinute();
+}

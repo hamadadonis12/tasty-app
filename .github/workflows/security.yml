@@ -1,0 +1,227 @@
+name: Security
+
+# Code and dependency scanning (audits G-60, G-77, G-165).
+#
+# On every pull request (fast, a minute or two):
+#   - dependency review: lock files the pull request changes are checked for
+#     known vulnerabilities (osv-scanner; GitHub's own review as well once
+#     the repository has GitHub Advanced Security);
+#   - Trivy on the files: committed secrets and Dockerfile / Kubernetes
+#     misconfigurations.
+# Nightly, on main, and by hand (the slower scans, to keep Actions minutes
+# down):
+#   - CodeQL for the TypeScript and JavaScript code and the workflows;
+#   - Semgrep's PHP, JavaScript/TypeScript and Dockerfile security rules;
+#   - Trivy on every dependency lock file and on the built images.
+#
+# Every scan fails on CRITICAL findings (Semgrep: ERROR). Accepted risks are
+# listed, with their reasons, in .trivyignore.yaml, .semgrepignore and
+# docs/ops/security-scanning.md.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '41 2 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - name: Lock files this pull request changes
+        id: locks
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          files="$(git diff --name-only "$BASE"...HEAD -- '*composer.lock' '*pnpm-lock.yaml' '*pubspec.lock' '*package-lock.json' | tr '\n' ' ')"
+          echo "files=$files" >> "$GITHUB_OUTPUT"
+          echo "Changed lock files: ${files:-none}"
+      - name: Known vulnerabilities in them (osv-scanner)
+        if: steps.locks.outputs.files != ''
+        env:
+          FILES: ${{ steps.locks.outputs.files }}
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/osv-scanner https://github.com/google/osv-scanner/releases/download/v1.9.2/osv-scanner_linux_amd64
+          chmod +x /tmp/osv-scanner
+          args=()
+          for f in $FILES; do args+=(--lockfile "$f"); done
+          /tmp/osv-scanner --config osv-scanner.toml "${args[@]}"
+      # GitHub's own dependency review needs the dependency graph, which on a
+      # private repository comes with GitHub Advanced Security. Turned on by
+      # the repository variable GHAS_ENABLED=true.
+      - uses: actions/dependency-review-action@2031cfc080254a8a887f58cffee85186f0e49e48 # v4.9.0
+        if: vars.GHAS_ENABLED == 'true'
+        with:
+          fail-on-severity: high
+
+  trivy-files:
+    name: Trivy - secrets and misconfiguration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: secret,misconfig
+          severity: CRITICAL,HIGH
+          exit-code: '1'
+          trivyignores: .trivyignore.yaml
+          skip-dirs: node_modules,apps/api/vendor
+
+  trivy-dependencies:
+    name: Trivy - dependency vulnerabilities
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          trivyignores: .trivyignore.yaml
+          skip-dirs: node_modules,apps/api/vendor
+
+  trivy-images:
+    name: Trivy - image ${{ matrix.image }}
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: api
+            context: apps/api
+            file: apps/api/Dockerfile
+            target: app
+          - image: api-web
+            context: apps/api
+            file: apps/api/Dockerfile
+            target: web
+          - image: push
+            context: .
+            file: deploy/push.Dockerfile
+            target: ''
+          - image: owner
+            context: .
+            file: deploy/portal.Dockerfile
+            target: ''
+            build-args: APP=owner
+          - image: caddy
+            context: deploy
+            file: deploy/caddy.Dockerfile
+            target: ''
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          target: ${{ matrix.target }}
+          build-args: ${{ matrix.build-args }}
+          load: true
+          tags: scan/${{ matrix.image }}:${{ github.sha }}
+          cache-from: type=gha,scope=scan-${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=scan-${{ matrix.image }}
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: scan/${{ matrix.image }}:${{ github.sha }}
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          trivyignores: .trivyignore.yaml
+
+  codeql:
+    name: CodeQL (${{ matrix.language }})
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        # PHP and Dart are not CodeQL languages (Semgrep covers PHP); the
+        # Kotlin in the apps is a few platform bridges.
+        language: [javascript-typescript, actions]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: github/codeql-action/init@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3
+        with:
+          languages: ${{ matrix.language }}
+          queries: security-extended
+          config: |
+            paths-ignore:
+              - '**/node_modules'
+              - '**/.next'
+              - 'packages/types/src/generated'
+              - 'apps/api/vendor'
+      - uses: github/codeql-action/analyze@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3
+        id: analyze
+        with:
+          category: /language:${{ matrix.language }}
+          # Results go to the Security tab only once GitHub Advanced Security
+          # is on (repository variable GHAS_ENABLED=true); until then they
+          # are checked here and kept as an artifact.
+          upload: ${{ vars.GHAS_ENABLED == 'true' && 'always' || 'never' }}
+          output: codeql-results
+      - name: Fail on errors
+        run: |
+          set -euo pipefail
+          count="$(jq '[.runs[].results[] | select(.level == "error")] | length' codeql-results/*.sarif)"
+          jq -r '.runs[].results[] | select(.level == "error") | "\(.ruleId): \(.locations[0].physicalLocation.artifactLocation.uri):\(.locations[0].physicalLocation.region.startLine) \(.message.text)"' codeql-results/*.sarif
+          echo "CodeQL errors: $count"
+          test "$count" -eq 0
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: codeql-${{ matrix.language }}
+          path: codeql-results
+          if-no-files-found: ignore
+
+  semgrep:
+    name: Semgrep (PHP, JS/TS, Dockerfiles)
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet semgrep==1.180.0
+      - name: Scan
+        run: |
+          semgrep scan --metrics=off --error --severity ERROR \
+            --config p/php --config p/javascript --config p/typescript \
+            --config p/nodejs --config p/react --config p/dockerfile --config p/secrets \
+            --sarif --output semgrep.sarif .
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: semgrep
+          path: semgrep.sarif
+          if-no-files-found: ignore

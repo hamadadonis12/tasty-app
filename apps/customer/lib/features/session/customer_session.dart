@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:math' show min;
 
 import 'package:flutter/foundation.dart';
 
@@ -11,6 +13,8 @@ import '../../domain/models/notification_models.dart';
 import '../../domain/models/order_models.dart';
 import '../../domain/repositories/customer_repositories.dart';
 import '../../services/location_provider.dart';
+import '../../state/local_store.dart';
+import '../../l10n/tr.dart';
 
 /// Whether the app is still working it out, browsing as a guest, or signed in.
 enum SessionStatus { starting, guest, authenticated }
@@ -59,6 +63,34 @@ class DeliveryPoint {
   final String? instructions;
 
   bool get isSaved => addressId != null;
+
+  /// What is kept on the phone so the choice survives Android closing the
+  /// app (audit CA-20). Coordinates and the words the customer chose; no
+  /// name, no phone number.
+  Map<String, dynamic> toJson() => {
+        'lat': lat,
+        'lng': lng,
+        'label': label,
+        'line': line,
+        'address_id': addressId,
+        'instructions': instructions,
+      };
+
+  static DeliveryPoint? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final lat = json['lat'];
+    final lng = json['lng'];
+    final label = json['label'];
+    if (lat is! num || lng is! num || label is! String) return null;
+    return DeliveryPoint(
+      lat: lat.toDouble(),
+      lng: lng.toDouble(),
+      label: label,
+      line: json['line'] as String? ?? '',
+      addressId: json['address_id'] as String?,
+      instructions: json['instructions'] as String?,
+    );
+  }
 }
 
 /// Who the customer is, where they are, and what the backend says is nearby.
@@ -75,11 +107,20 @@ class CustomerSession extends ChangeNotifier {
     required OrderingRepository ordering,
     required LocationProvider location,
     this.deviceName = 'customer-app',
+    LocalStore? memory,
+    this.chooseLocationOnStart = false,
+    this.restoreRetryDelays = const [
+      Duration(seconds: 10),
+      Duration(seconds: 30),
+      Duration(minutes: 1),
+      Duration(minutes: 2),
+    ],
   })  : _auth = auth,
         _discovery = discovery,
         _loyalty = loyalty,
         _ordering = ordering,
-        _location = location;
+        _location = location,
+        _memory = memory;
 
   final AuthRepository _auth;
   final DiscoveryRepository _discovery;
@@ -87,6 +128,18 @@ class CustomerSession extends ChangeNotifier {
   final OrderingRepository _ordering;
   final LocationProvider _location;
   final String deviceName;
+
+  /// Start from the location provider's point when nothing was chosen yet.
+  ///
+  /// Only a test build that simulates its location turns this on, so the
+  /// restaurants appear without a tester having to pick a place first.
+  final bool chooseLocationOnStart;
+
+  /// Where the chosen delivery point is kept between launches (audit CA-20).
+  /// Null in tests that do not care, and then nothing is kept.
+  final LocalStore? _memory;
+
+  static const _pointKey = 'tastylife.delivery_point';
 
   AuthRepository get auth => _auth;
   DiscoveryRepository get discovery => _discovery;
@@ -144,17 +197,27 @@ class CustomerSession extends ChangeNotifier {
   /// Always resolves to something browsable. A failed restore is a guest, not
   /// an error screen: somebody opening a food app on a bad connection should
   /// still reach the menu.
-  bool _updateRequired = false;
+  AppUpdate _update = AppUpdate.none;
+  bool _updatePromptDismissed = false;
 
   /// The server no longer serves this version (audit G-116).
-  bool get updateRequired => _updateRequired;
+  bool get updateRequired => _update == AppUpdate.required;
+
+  /// A newer version is recommended and the customer has not said "later"
+  /// on this launch (RM-42).
+  bool get updateSuggested => _update == AppUpdate.available && !_updatePromptDismissed;
+
+  /// "Later": the suggestion comes back on the next launch.
+  void dismissUpdatePrompt() {
+    if (_updatePromptDismissed) return;
+    _updatePromptDismissed = true;
+    notifyListeners();
+  }
 
   Future<void> bootstrap() async {
     // Asked first; no answer (no signal) lets the customer carry on.
     try {
-      if ((await _discovery.updateRequired(appVersion)).valueOrNull == true) {
-        _updateRequired = true;
-      }
+      _update = (await _discovery.versionCheck(appVersion)).valueOrNull ?? AppUpdate.none;
     } catch (_) {
       // Never a reason to keep a customer out.
     }
@@ -195,14 +258,26 @@ class CustomerSession extends ChangeNotifier {
         _profile = session.customer;
         _addresses = session.addresses;
         _status = SessionStatus.authenticated;
-        _point = _defaultPointFor(session.addresses);
       },
-      (_) {
+      (failure) {
         _status = SessionStatus.guest;
+
+        // Still no answer after the retries above. The token is kept, and the
+        // session comes back by itself as soon as the server answers, rather
+        // than only at the next launch (RM-41).
+        _restorePending = failure.code.isRetryable;
       },
     );
 
+    // Where the customer chose last time, if Android closed the app since
+    // (audit CA-20); otherwise their default address.
+    _point = await _rememberedPoint() ?? (isAuthenticated ? _defaultPointFor(_addresses) : _point);
+
     notifyListeners();
+
+    if (_status == SessionStatus.guest && _point != null) {
+      unawaited(refreshDiscovery());
+    }
 
     if (_status == SessionStatus.authenticated) {
       // Not awaited as part of becoming signed-in: Home should render from the
@@ -210,58 +285,258 @@ class CustomerSession extends ChangeNotifier {
       unawaited(refreshLoyalty());
       unawaited(refreshActiveOrder());
       unawaited(refreshDiscovery());
+      unawaited(keepSignedIn());
     }
+
+    if (_restorePending) _scheduleRestoreRetry();
+
+    if (chooseLocationOnStart && _point == null) {
+      unawaited(useCurrentLocation());
+    }
+  }
+
+  // --- Staying signed in (RM-41) ---------------------------------------------
+
+  /// How long to wait between tries at restoring a sign-in the server could
+  /// not be asked about at launch. The last wait repeats.
+  final List<Duration> restoreRetryDelays;
+
+  bool _restorePending = false;
+  bool _restoring = false;
+  int _restoreTries = 0;
+  Timer? _restoreTimer;
+
+  /// A sign-in kept on the phone that the server could not confirm at launch:
+  /// no signal, a timeout, the server down. The customer browses as a guest
+  /// meanwhile, and the session comes back by itself once the server answers.
+  bool get restorePending => _restorePending;
+
+  void _scheduleRestoreRetry() {
+    _restoreTimer?.cancel();
+    if (!_restorePending || restoreRetryDelays.isEmpty) return;
+
+    final wait = restoreRetryDelays[min(_restoreTries, restoreRetryDelays.length - 1)];
+    _restoreTimer = Timer(wait, () => unawaited(retryRestore()));
+  }
+
+  void _cancelRestore() {
+    _restorePending = false;
+    _restoreTries = 0;
+    _restoreTimer?.cancel();
+    _restoreTimer = null;
+  }
+
+  /// Ask the server again about the sign-in kept on the phone.
+  ///
+  /// Called on a timer while it is pending, and when the app comes back to
+  /// the foreground. Does nothing once the customer is signed in, or once the
+  /// server has said the token is no longer good.
+  Future<void> retryRestore() async {
+    if (!_restorePending || _restoring || isAuthenticated) return;
+    _restoring = true;
+    _restoreTimer?.cancel();
+
+    Result<RestoredSession>? restored;
+    try {
+      restored = await _auth.restore();
+    } catch (_) {
+      // Secure storage or a platform channel failed: nothing to retry.
+      restored = null;
+    } finally {
+      _restoring = false;
+    }
+
+    // Signed in or out some other way while this was on its way.
+    if (!_restorePending || isAuthenticated) return;
+
+    final failure = restored?.failureOrNull;
+    if (restored != null && failure != null && failure.code.isRetryable) {
+      _restoreTries++;
+      _scheduleRestoreRetry();
+      return;
+    }
+
+    _cancelRestore();
+
+    final session = restored?.valueOrNull;
+    if (session == null) {
+      // The server refused the token (the repository removed it): a guest,
+      // which is what the customer already sees.
+      notifyListeners();
+      return;
+    }
+
+    _profile = session.customer;
+    _addresses = session.addresses;
+    _status = SessionStatus.authenticated;
+
+    // Somebody who chose where they are while this was pending keeps it.
+    final hadPoint = _point != null;
+    _point ??= _defaultPointFor(_addresses);
+
+    notifyListeners();
+
+    unawaited(refreshLoyalty());
+    unawaited(refreshActiveOrder());
+    if (!hadPoint && _point != null) unawaited(refreshDiscovery());
+    unawaited(keepSignedIn());
+  }
+
+  /// Swap the token for a new one when it is due (RM-41), so a customer who
+  /// keeps using the app is never signed out because thirty days passed.
+  ///
+  /// Never fails the app: a failed swap leaves the old token, still working,
+  /// and is tried again next time.
+  Future<void> keepSignedIn() async {
+    if (!isAuthenticated) return;
+
+    try {
+      await _auth.refreshTokenIfDue();
+    } catch (_) {
+      // Tried again at the next launch or return to the app.
+    }
+  }
+
+  /// The app came back to the foreground: a sign-in that could not be
+  /// confirmed is tried again at once, and a signed-in token is kept fresh.
+  Future<void> onAppResumed() async {
+    if (_restorePending) {
+      _restoreTries = 0;
+      await retryRestore();
+      return;
+    }
+
+    await keepSignedIn();
+  }
+
+  @override
+  void dispose() {
+    _restoreTimer?.cancel();
+    super.dispose();
   }
 
   DeliveryPoint? _defaultPointFor(List<CustomerAddress> addresses) {
     if (addresses.isEmpty) return null;
 
+    // The address flagged default comes first: it is what the server says
+    // after the customer changes it, while the profile copy is from sign-in.
     final preferred = addresses.firstWhere(
-      (a) => a.id == _profile?.defaultAddressId,
-      orElse: () => addresses.firstWhere((a) => a.isDefault, orElse: () => addresses.first),
+      (a) => a.isDefault,
+      orElse: () => addresses.firstWhere(
+        (a) => a.id == _profile?.defaultAddressId,
+        orElse: () => addresses.first,
+      ),
     );
 
     return DeliveryPoint.fromAddress(preferred);
   }
 
+  /// The point kept from the last launch, still valid for who is signed in.
+  ///
+  /// A saved address is taken fresh from the account, so an edit made on
+  /// another phone wins, and one that has since been deleted is dropped. A
+  /// saved address is never restored for a guest: it belonged to an account.
+  Future<DeliveryPoint?> _rememberedPoint() async {
+    final memory = _memory;
+    if (memory == null) return null;
+
+    DeliveryPoint? kept;
+    try {
+      final raw = await memory.getString(_pointKey);
+      kept = raw == null ? null : DeliveryPoint.fromJson(jsonDecode(raw));
+    } catch (_) {
+      return null;
+    }
+
+    if (kept == null) return null;
+    _savedPoint = kept;
+
+    final addressId = kept.addressId;
+    if (addressId == null) return kept;
+    if (!isAuthenticated) return null;
+
+    for (final address in _addresses) {
+      if (address.id == addressId) return DeliveryPoint.fromAddress(address);
+    }
+
+    return null;
+  }
+
+  /// The last point written, so a notification that changed something else
+  /// does not write again.
+  DeliveryPoint? _savedPoint;
+
+  @override
+  void notifyListeners() {
+    super.notifyListeners();
+    _keepPoint();
+  }
+
+  void _keepPoint() {
+    final memory = _memory;
+    final point = _point;
+    if (memory == null || _status == SessionStatus.starting || identical(point, _savedPoint)) return;
+
+    _savedPoint = point;
+    unawaited(() async {
+      try {
+        if (point == null) {
+          await memory.remove(_pointKey);
+        } else {
+          await memory.setString(_pointKey, jsonEncode(point.toJson()));
+        }
+      } catch (_) {
+        // Not kept; the customer chooses again after a restart.
+      }
+    }());
+  }
+
   // --- Location and discovery ------------------------------------------------
 
-  /// Browse from wherever the phone is, without saving anything.
-  Future<LocationProblem?> useCurrentLocation() async {
+  /// Where the phone is, if it can say precisely enough to deliver to.
+  ///
+  /// Changes nothing: the address screen uses it to move the pin, and the
+  /// customer still confirms (audit CA-01).
+  Future<LocationResult> locateDevice() async {
     _locating = true;
     _locationProblem = null;
     notifyListeners();
 
     final result = await _location.current();
-
     _locating = false;
 
-    if (!result.isFound) {
-      _locationProblem = result.problem;
-      notifyListeners();
-      return result.problem;
-    }
-
-    final fix = result.fix!;
-
-    if (!fix.isPreciseEnough) {
+    final fix = result.fix;
+    if (fix != null && !fix.isPreciseEnough) {
       /*
        * A position accurate to kilometres is not a delivery address.
        *
        * Accepting it would mean showing restaurants that cannot reach the
        * customer, and eventually sending a driver to the middle of a
-       * neighbourhood. Better to say so and offer manual entry.
+       * neighbourhood. Better to say so and offer the map instead.
        */
       _locationProblem = LocationProblem.unavailable;
       notifyListeners();
-      return _locationProblem;
+      return const LocationResult.problem(LocationProblem.unavailable);
     }
+
+    _locationProblem = result.problem;
+    notifyListeners();
+    return result;
+  }
+
+  /// Browse from wherever the phone is, without saving anything.
+  Future<LocationProblem?> useCurrentLocation() async {
+    final result = await locateDevice();
+    final fix = result.fix;
+    if (fix == null) return result.problem;
 
     _point = DeliveryPoint(
       lat: fix.lat,
       lng: fix.lng,
-      label: 'Current location',
-      line: 'Using your phone’s location',
+      label: fix.isSimulated ? tr('Test location (Gombe, Kinshasa)') : tr('Current location'),
+      line: fix.isSimulated
+          ? tr('Simulated for testing, not your phone’s location')
+          : tr('Using your phone’s location'),
     );
 
     notifyListeners();
@@ -269,15 +544,23 @@ class CustomerSession extends ChangeNotifier {
     return null;
   }
 
-  /// Use a point the customer typed or dropped on a map. Still not saved.
+  /// Use a point the customer dropped on the map or found with the phone's
+  /// location (audit CA-01). Not saved to any account.
   Future<void> useTemporaryPoint({
     required double lat,
     required double lng,
     required String label,
     String line = '',
+    String? instructions,
   }) async {
     _locationProblem = null;
-    _point = DeliveryPoint(lat: lat, lng: lng, label: label, line: line);
+    _point = DeliveryPoint(
+      lat: lat,
+      lng: lng,
+      label: label,
+      line: line,
+      instructions: instructions == null || instructions.trim().isEmpty ? null : instructions.trim(),
+    );
     notifyListeners();
     await refreshDiscovery();
   }
@@ -379,6 +662,7 @@ class CustomerSession extends ChangeNotifier {
   Future<Result<CustomerProfile>> _adopt(Result<AuthSession> result) async {
     return result.fold(
       (session) async {
+        _cancelRestore();
         _profile = session.customer;
         _status = SessionStatus.authenticated;
 
@@ -470,6 +754,42 @@ class CustomerSession extends ChangeNotifier {
       _addresses = list;
       notifyListeners();
     }
+  }
+
+  /// Make one saved address the account's default (audit CA-28): the one
+  /// chosen on every phone the customer signs in on.
+  Future<ApiFailure?> makeDefaultAddress(String addressId) async {
+    if (!isAuthenticated) return null;
+
+    final result = await _auth.makeDefault(addressId);
+    final failure = result.failureOrNull;
+    if (failure != null) return failure;
+
+    // The server moves the flag off the old default; the list is read back
+    // rather than guessed.
+    await refreshAddresses();
+    return null;
+  }
+
+  /// Delete a saved address (audit CA-28). When it was where the order was
+  /// going, the order goes to the account's default instead.
+  Future<ApiFailure?> deleteAddress(String addressId) async {
+    if (!isAuthenticated) return null;
+
+    final result = await _auth.deleteAddress(addressId);
+    final failure = result.failureOrNull;
+    if (failure != null) return failure;
+
+    _addresses = [for (final a in _addresses) if (a.id != addressId) a];
+    await refreshAddresses();
+
+    if (_point?.addressId == addressId) {
+      _point = _defaultPointFor(_addresses);
+      notifyListeners();
+      unawaited(refreshDiscovery());
+    }
+
+    return null;
   }
 
   Future<void> refreshLoyalty() async {
@@ -585,6 +905,7 @@ class CustomerSession extends ChangeNotifier {
   }
 
   void _becomeGuest() {
+    _cancelRestore();
     // A signed-out phone keeps no handover codes (audit NF-087).
     HandoverCodeKeeper.clear();
     _profile = null;

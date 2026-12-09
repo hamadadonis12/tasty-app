@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Api\V1\Resources;
 
+use App\Application\Orders\OrderAdjustments;
+use App\Application\Orders\OrderScheduling;
 use App\Domain\Accounts\Permission;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Orders\CancellationReason;
@@ -11,7 +13,10 @@ use App\Domain\Orders\OrderStatus;
 use App\Domain\Providers\PhoneMasker;
 use App\Models\Delivery;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\User;
+use App\Support\SystemText;
+use Illuminate\Database\Eloquent\Model;
 
 /**
  * An order as the restaurant sees it.
@@ -32,11 +37,19 @@ final class OwnerOrderResource
             'status' => $order->status->value,
             'status_label' => $order->status->label(),
             'placed_at' => $order->placed_at?->toIso8601String(),
+            // When the kitchen took it: the printed ticket shows it, and
+            // automatic printing prints only orders accepted after it was
+            // switched on.
+            'accepted_at' => $order->getAttribute('accepted_at') instanceof \DateTimeInterface
+                ? $order->getAttribute('accepted_at')->format(\DateTimeInterface::ATOM)
+                : null,
             'ready_at' => $order->ready_at?->toIso8601String(),
             'delivered_at' => $order->delivered_at?->toIso8601String(),
             'total_centimes' => $order->total_centimes,
             // Paid, waiting, cash to collect, or owed back (audit NF-023).
             'payment_state' => $order->paymentState(),
+            // Cash to the driver, or a mobile-money network paid up front (CA-14).
+            'payment_method' => $order->paymentMethod()->value,
 
             'currency' => $order->currency ?? 'CDF',
             'item_count' => $order->items->sum('quantity'),
@@ -49,11 +62,36 @@ final class OwnerOrderResource
             'available_stages' => array_values(array_map(
                 fn ($s): string => $s->value,
                 array_filter(
-                    $order->status->allowedNext(),
+                    $order->status->allowedNextFor($order->isPickup()),
                     fn ($s): bool => $s->isKitchenOwned()
+                        // A pickup order is closed out at the counter (G-131).
+                        || ($s === OrderStatus::Delivered && $order->isPickup())
                         || ($s === OrderStatus::Cancelled && $order->status !== OrderStatus::PickedUp && self::mayCancel()),
                 ),
             )),
+
+            // Collected by the customer, or delivered by a driver (G-131).
+            'fulfilment' => $order->getAttribute('fulfilment') ?? 'delivery',
+
+            /*
+             * Ordered for later (G-124): the time the customer wants it, and
+             * about when the kitchen gets it. Nothing to start before then;
+             * it arrives as a new order at release.
+             */
+            'scheduled_for' => $order->getAttribute('scheduled_for')?->toIso8601String(),
+            'releases_at' => $order->isScheduled() ? app(OrderScheduling::class)->releaseAt($order)?->toIso8601String() : null,
+            'released_at' => $order->getAttribute('released_at')?->toIso8601String(),
+
+            /*
+             * The customer's tip for the driver (tracker #54). Shown so the
+             * restaurant is not surprised by it, and never counted as theirs:
+             * total_centimes above, the reports and the statements leave it out.
+             */
+            'driver_tip_centimes' => (int) ($order->getAttribute('tip_centimes') ?? 0),
+
+            // Busy mode, adjustments and failed deliveries, at a glance.
+            'adjusted_centimes' => (int) ($order->getAttribute('adjusted_centimes') ?? 0),
+            'delivery_failed' => $order->getAttribute('delivery_failed_at') !== null,
 
             'driver' => self::driver($order->delivery ?? $order->deliveries->last()),
         ];
@@ -69,15 +107,35 @@ final class OwnerOrderResource
                 'unit_price_centimes' => $item->unit_price_centimes,
                 'line_total_centimes' => $item->line_total_centimes,
                 'notes' => $item->notes,
+                // A combo's dishes, as they were when ordered (audit G-125).
+                'components' => array_map(fn (array $c): array => [
+                    'item_id' => $c['item_id'] ?? null, 'name' => $c['name'] ?? '', 'quantity' => (int) ($c['quantity'] ?? 1),
+                ], is_array($item->getAttribute('components')) ? $item->getAttribute('components') : []),
                 'modifiers' => $item->modifiers->map(fn ($m): array => [
                     'name' => $m->name,
                     'price_delta_centimes' => $m->price_delta_centimes,
                 ])->values()->all(),
             ])->values()->all(),
 
+            // For the printed kitchen ticket: which kitchen.
+            'restaurant_name' => (string) ($order->getAttribute('restaurant_name') ?? self::branchName($order, restaurant: true)),
+            'branch_name' => (string) ($order->getAttribute('branch_name') ?? self::branchName($order, restaurant: false)),
+
             'subtotal_centimes' => $order->subtotal_centimes,
             'delivery_fee_centimes' => $order->delivery_fee_centimes,
-            'cancellation_reason' => $order->cancellation_reason,
+            'small_order_fee_centimes' => (int) ($order->getAttribute('small_order_fee_centimes') ?? 0),
+            // The busy-time delivery fee the customer paid (tracker G-124).
+            'busy_fee_centimes' => (int) ($order->getAttribute('busy_fee_centimes') ?? 0),
+            'tax' => OrderMoney::tax($order),
+
+            // Items taken off after the order was placed (G-131).
+            'adjustments' => OrderMoney::adjustments($order),
+            // Which lines can still be reduced, and by how much.
+            'adjustable' => in_array($order->status, OrderAdjustments::ADJUSTABLE, true),
+            'item_lines' => self::itemLines($order),
+
+            // A stored code is worded here; a typed note is shown as typed.
+            'cancellation_reason' => SystemText::render($order->cancellation_reason),
             'cancellation_code' => $order->cancellation_code,
             // In the reader's language (audit NF-130).
             'cancellation_message' => $order->cancellation_code === null
@@ -93,6 +151,39 @@ final class OwnerOrderResource
     /**
      * Exactly five facts, and only once a driver is assigned.
      */
+    /**
+     * The lines, by id, for taking something off (audit G-131).
+     *
+     * @return array<int, array{id: string, name: string, quantity: int}>
+     */
+    private static function itemLines(Order $order): array
+    {
+        $lines = [];
+
+        foreach (OrderItem::query()->where('order_id', $order->getKey())->orderBy('id')->get() as $item) {
+            $lines[] = [
+                'id' => (string) $item->getAttribute('public_id'),
+                'name' => (string) $item->getAttribute('name'),
+                'quantity' => (int) $item->getAttribute('quantity'),
+            ];
+        }
+
+        return $lines;
+    }
+
+    /** The kitchen's names from the branch, for orders older than their snapshot. */
+    private static function branchName(Order $order, bool $restaurant): string
+    {
+        $branch = $order->getRelationValue('branch');
+        if (! $branch instanceof Model) {
+            return '';
+        }
+
+        $owner = $restaurant ? $branch->getRelationValue('restaurant') : $branch;
+
+        return $owner instanceof Model ? (string) $owner->getAttribute('name') : '';
+    }
+
     private static function driver(?Delivery $delivery): ?array
     {
         if ($delivery === null || $delivery->driver_id === null) {

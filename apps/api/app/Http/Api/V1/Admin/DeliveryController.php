@@ -5,22 +5,23 @@ declare(strict_types=1);
 namespace App\Http\Api\V1\Admin;
 
 use App\Application\Audit\AuditLogger;
+use App\Application\Deliveries\AdminDeliverySearch;
 use App\Application\Deliveries\DeliveryStateMachine;
 use App\Application\Dispatch\DispatchService;
 use App\Application\Handover\HandoverService;
 use App\Domain\Accounts\Permission;
-use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Http\Api\V1\Concerns\RequiresPermission;
+use App\Http\Api\V1\Resources\DeliveryProofPresenter;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\Delivery;
 use App\Models\DispatchAttempt;
 use App\Models\DispatchOffer;
+use App\Support\SystemText;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 
 final class DeliveryController extends Controller
 {
@@ -37,28 +38,12 @@ final class DeliveryController extends Controller
     {
         $this->requirePermission($request, Permission::AdminDeliveryView);
 
-        $validated = $request->validate([
-            'stage' => ['nullable', Rule::in(array_map(fn ($s) => $s->value, DeliveryStage::cases()))],
-            'stuck' => ['nullable', 'boolean'],
-            'needs_help' => ['nullable', 'boolean'],
+        $validated = $request->validate(AdminDeliverySearch::rules() + [
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
-        $deliveries = Delivery::query()
-            ->when(isset($validated['stage']), fn ($q) => $q->where('stage', $validated['stage']))
-            /*
-             * "Stuck" is a live delivery that has not moved for fifteen
-             * minutes. It is the queue an operator actually works from - a
-             * plain list of everything in flight buries the three that need a
-             * person among the forty that are fine.
-             */
-            ->when($request->boolean('stuck'), fn ($q) => $q
-                ->whereNotIn('stage', ['delivered', 'cancelled', 'reassigned'])
-                ->where('updated_at', '<', now()->subMinutes(15)))
-            // Drivers who asked for help and are still waiting (NF-102).
-            ->when($request->boolean('needs_help'), fn ($q) => $q
-                ->whereNotNull('help_requested_at')
-                ->whereNotIn('stage', ['delivered', 'cancelled', 'reassigned']))
+        // Shared with the deliveries download (G-129).
+        $deliveries = app(AdminDeliverySearch::class)->query($validated)
             ->with(['order.branch.restaurant', 'driver.user', 'driver.activeVehicle'])
             ->orderByDesc('id')
             ->paginate(min((int) ($validated['per_page'] ?? 25), 100));
@@ -79,7 +64,8 @@ final class DeliveryController extends Controller
                 'from' => $e->from_stage,
                 'to' => $e->to_stage,
                 'actor_type' => $e->actor_type,
-                'reason' => $e->reason,
+                // Codes worded for the reader; typed text as written (NF-063).
+                'reason' => SystemText::render($e->reason),
                 'occurred_at' => $e->occurred_at->toIso8601String(),
             ])->values()->all(),
 
@@ -118,7 +104,23 @@ final class DeliveryController extends Controller
                 'locked' => (bool) $model->handoverCode?->isLocked(),
                 'attempts_remaining' => $model->handoverCode?->attemptsRemaining(),
             ],
+
+            // The driver's photo of the hand-over (feature #41), by a link
+            // that works for a few minutes. Looking is on the record.
+            'proof' => $this->proof($request, $model),
         ]);
+    }
+
+    /** @return array<string, mixed>|null */
+    private function proof(Request $request, Delivery $model): ?array
+    {
+        $proof = DeliveryProofPresenter::make($model);
+
+        if ($proof !== null && $proof['photo_url'] !== null) {
+            app(AuditLogger::class)->record('delivery.proof_photo_viewed', $model, $request->user());
+        }
+
+        return $proof;
     }
 
     public function cancel(Request $request, string $delivery): JsonResponse
@@ -185,7 +187,7 @@ final class DeliveryController extends Controller
         $request->validate(['per_page' => ['nullable', 'integer', 'min:1', 'max:100']]);
 
         $offers = DispatchOffer::query()
-            ->with(['driver.user', 'delivery.order'])
+            ->with(['driver.user', 'delivery.order', 'groupedWith.order'])
             ->orderByDesc('id')
             ->paginate(min((int) $request->integer('per_page', 25), 100));
 
@@ -199,9 +201,20 @@ final class DeliveryController extends Controller
             'offered_at' => $o->offered_at->toIso8601String(),
             'expires_at' => $o->expires_at->toIso8601String(),
             'responded_at' => $o->responded_at?->toIso8601String(),
+            // Offered as a second order to a driver already on their way (G-124).
+            'grouped_with_reference' => self::groupedWithReference($o),
+            'group_extra_minutes' => $o->getAttribute('group_extra_minutes'),
         ]));
 
         return ApiResponse::paginated($offers);
+    }
+
+    /** The order a second-order offer joins (G-124). */
+    private static function groupedWithReference(DispatchOffer $offer): ?string
+    {
+        $host = $offer->getAttribute('grouped_with_delivery_id') === null ? null : $offer->getRelationValue('groupedWith');
+
+        return $host instanceof Delivery ? $host->orderReference() : null;
     }
 
     private function find(string $publicId): Delivery
@@ -233,12 +246,40 @@ final class DeliveryController extends Controller
             'pickup_eta_at' => $delivery->pickup_eta_at?->toIso8601String(),
             'dropoff_eta_at' => $delivery->dropoff_eta_at?->toIso8601String(),
             'payout_centimes' => $delivery->payout_centimes,
+            'payout_currency' => (string) ($delivery->getAttribute('payout_currency') ?? 'CDF'),
             'assigned_at' => $delivery->assigned_at?->toIso8601String(),
             'delivered_at' => $delivery->delivered_at?->toIso8601String(),
-            'cancellation_reason' => $delivery->cancellation_reason,
+            'cancellation_reason' => SystemText::render($delivery->cancellation_reason),
             'help_requested_at' => $delivery->getAttribute('help_requested_at')?->toIso8601String(),
             'help_reason' => $delivery->getAttribute('help_reason'),
             'updated_at' => $delivery->updated_at->toIso8601String(),
+            // Carried together with other orders by the same driver (G-124).
+            'group' => $this->group($delivery),
+        ];
+    }
+
+    /**
+     * The other deliveries in this one's group, if it has one (G-124).
+     *
+     * @return array{id: string, deliveries: list<array{id: string, order_reference: ?string, stage: string}>}|null
+     */
+    private function group(Delivery $delivery): ?array
+    {
+        $group = $delivery->getAttribute('group_id');
+
+        if ($group === null) {
+            return null;
+        }
+
+        return [
+            'id' => (string) $group,
+            'deliveries' => Delivery::query()->where('group_id', $group)->whereKeyNot($delivery->getKey())
+                ->with('order:id,reference')->orderBy('id')->get()
+                ->map(fn (Delivery $other): array => [
+                    'id' => (string) $other->getAttribute('public_id'),
+                    'order_reference' => $other->orderReference(),
+                    'stage' => $other->stageValue()->value,
+                ])->values()->all(),
         ];
     }
 }

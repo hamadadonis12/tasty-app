@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../api/api_error.dart';
 import '../../domain/models/catalogue_models.dart';
+import '../../domain/models/checkout_models.dart';
 import '../../domain/models/order_models.dart';
 import '../../features/session/customer_session.dart';
 import '../../state/cart_controller.dart';
@@ -64,6 +65,129 @@ class CheckoutController extends ChangeNotifier {
 
   int _loyaltyPoints = 0;
 
+  /// 'delivery', or 'pickup' when the customer collects the order at the
+  /// restaurant: no driver, no delivery fee (audit G-131).
+  String _fulfilment = 'delivery';
+
+  String get fulfilment => _fulfilment;
+  bool get isPickup => _fulfilment == 'pickup';
+
+  /// Switch between delivery and collecting it, and price the cart again:
+  /// the total changes (no delivery fee), so the old price no longer holds.
+  Future<void> setFulfilment(String value) {
+    final next = value == 'pickup' ? 'pickup' : 'delivery';
+    if (next == _fulfilment) return Future.value();
+    _fulfilment = next;
+    _quote = null;
+    _quotedAt = null;
+    // The times differ (no travel for a pickup), and a pickup has no driver
+    // to tip or door to leave it at.
+    _slots = DeliverySlots.none;
+    _scheduledFor = null;
+    if (next == 'pickup') {
+      _tipCentimes = 0;
+      _leaveAtDoor = false;
+    }
+    notifyListeners();
+    return prepare();
+  }
+
+  // --- Now or later (tracker G-124) -----------------------------------------
+
+  DeliverySlots _slots = DeliverySlots.none;
+  String? _scheduledFor;
+
+  /// The times the API offers for later. None until asked, and when it
+  /// offers none.
+  DeliverySlots get slots => _slots;
+
+  /// The time chosen for later, as the API sent it; null for "now".
+  String? get scheduledFor => _scheduledFor;
+
+  bool get isScheduled => _scheduledFor != null;
+
+  /// The slot chosen, while it is still offered.
+  DeliverySlot? get scheduledSlot => _scheduledFor == null ? null : _slots.byStart(_scheduledFor!);
+
+  /// Ask the API which times this branch can take an order for later.
+  Future<void> loadSlots() async {
+    final branchId = _cart.branchId;
+    final point = _session.deliveryPoint;
+    if (branchId == null) return;
+
+    final result = await _session.ordering.deliverySlots(
+      branchId: branchId,
+      fulfilment: _fulfilment,
+      addressId: isPickup ? null : point?.addressId,
+      lat: isPickup || point?.addressId != null ? null : point?.lat,
+      lng: isPickup || point?.addressId != null ? null : point?.lng,
+    );
+
+    _slots = result.valueOrNull ?? DeliverySlots.none;
+
+    // A time no longer offered is dropped rather than sent and refused.
+    if (_scheduledFor != null && _slots.byStart(_scheduledFor!) == null) {
+      _scheduledFor = null;
+      notifyListeners();
+      await _reprice();
+      return;
+    }
+
+    notifyListeners();
+  }
+
+  /// Deliver now (null), or at one of the times from [slots]. The cart is
+  /// priced again: what can be ordered depends on when the kitchen gets it.
+  Future<void> scheduleFor(String? startsAt) {
+    if (_stage == CheckoutStage.placing || _order != null) return Future.value();
+    final next = startsAt == null || _slots.byStart(startsAt) == null ? null : startsAt;
+    if (next == _scheduledFor) return Future.value();
+    _scheduledFor = next;
+    return _reprice();
+  }
+
+  // --- The driver's tip (tracker #54) ---------------------------------------
+
+  int _tipCentimes = 0;
+
+  /// The tip chosen, in centimes; 0 for none.
+  int get tipCentimes => _tipCentimes;
+
+  /// What a tip may be, as the API said with the last price.
+  TipOptions? get tipOptions => _quote?.tips ?? _lastTipOptions;
+  TipOptions? _lastTipOptions;
+
+  /// Whether a tip can be chosen for this order.
+  bool get tipsOffered => !isPickup && (tipOptions?.offered ?? false);
+
+  /// Choose a tip, capped at what the API allows, and price again: the tip
+  /// is part of the amount to pay.
+  Future<void> setTip(int centimes) {
+    if (_stage == CheckoutStage.placing || _order != null) return Future.value();
+    final max = tipOptions?.maxCentimes ?? 0;
+    final next = centimes <= 0 ? 0 : (max > 0 && centimes > max ? max : centimes);
+    if (next == _tipCentimes) return Future.value();
+    _tipCentimes = next;
+    return _reprice();
+  }
+
+  // --- Left at the door (feature #41) ---------------------------------------
+
+  bool _leaveAtDoor = false;
+
+  /// Asked to have the order left at the door. Only an order paid online can
+  /// be: cash has to be handed over.
+  bool get leaveAtDoor => _leaveAtDoor && canLeaveAtDoor;
+
+  bool get canLeaveAtDoor => !isPickup && paysUpFront;
+
+  void setLeaveAtDoor(bool value) {
+    if (_stage == CheckoutStage.placing || _order != null) return;
+    if (value == _leaveAtDoor) return;
+    _leaveAtDoor = value;
+    notifyListeners();
+  }
+
   CheckoutStage get stage => _stage;
   CartValidation? get quote => _quote;
   ApiFailure? get failure => _failure;
@@ -93,7 +217,18 @@ class CheckoutController extends ChangeNotifier {
   bool get isBusy => _stage == CheckoutStage.preparing || _stage == CheckoutStage.placing;
 
   /// Only true once the server has said so. The app never decides this.
-  bool get canPlace => _stage == CheckoutStage.ready && _quote?.orderable == true;
+  bool get canPlace =>
+      _stage == CheckoutStage.ready &&
+      _quote?.orderable == true &&
+      selectedPaymentMethod?.available == true;
+
+  /// What the customer pays: the server's total after a valid code and
+  /// points.
+  int? get payableCentimes => _quote?.payableCentimes;
+
+  /// Placed with mobile money and something to pay: the restaurant sees the
+  /// order once it is paid (tracker RM-21), which OrderPayment does.
+  bool get needsPayment => _order != null && paysUpFront && _order!.amountDue > 0;
 
   /// Exposed for the test that proves a retry reuses it.
   @visibleForTesting
@@ -103,6 +238,102 @@ class CheckoutController extends ChangeNotifier {
     if (points == _loyaltyPoints) return;
     _loyaltyPoints = points < 0 ? 0 : points;
     notifyListeners();
+  }
+
+  // --- How the customer pays (tracker CA-14) --------------------------------
+
+  PaymentOptions _paymentOptions = PaymentOptions.cashOnly;
+  String _paymentMethod = 'cash';
+
+  /// The ways to pay the API offers. Cash only until it has answered, and
+  /// when it cannot be asked: cash always works.
+  PaymentOptions get paymentOptions => _paymentOptions;
+
+  /// cash, mpesa, orange_money or airtel_money - sent with the order.
+  String get paymentMethod => _paymentMethod;
+
+  PaymentMethodOption? get selectedPaymentMethod => _paymentOptions.byId(_paymentMethod);
+
+  /// Paid by mobile money before the restaurant starts.
+  bool get paysUpFront => selectedPaymentMethod?.prepaid == true;
+
+  /// "Nothing is charged" is said only when the API says its payments are
+  /// simulated, and only beside a way to pay that would charge. A build that
+  /// takes real money never shows it.
+  bool get showsSimulatedPaymentNotice => _paymentOptions.simulated && paysUpFront;
+
+  Future<void> loadPaymentOptions() async {
+    final result = await _session.ordering.paymentOptions();
+    _paymentOptions = result.valueOrNull ?? PaymentOptions.cashOnly;
+
+    if (_paymentOptions.byId(_paymentMethod)?.available != true) {
+      final preferred = _paymentOptions.byId(_paymentOptions.defaultMethod);
+      _paymentMethod = preferred?.available == true ? preferred!.id : 'cash';
+    }
+
+    notifyListeners();
+  }
+
+  void selectPaymentMethod(String id) {
+    if (_stage == CheckoutStage.placing || _order != null) return;
+    final option = _paymentOptions.byId(id);
+    if (option == null || !option.available || id == _paymentMethod) return;
+    _paymentMethod = id;
+    notifyListeners();
+  }
+
+  // --- Points and a discount code (tracker CA-14, audit G-127) --------------
+
+  String? _discountCode;
+
+  /// The code the customer entered, accepted or not. The API's answer is
+  /// [discount].
+  String? get discountCode => _discountCode;
+
+  DiscountPreview? get discount => _quote?.discount;
+
+  LoyaltyPreview? get loyalty => _quote?.loyalty;
+
+  /// The customer's points, as the API last counted them.
+  int get pointsBalance => _quote?.loyalty?.balance ?? _session.loyaltyBalance?.points ?? 0;
+
+  bool get usesPoints => _loyaltyPoints > 0;
+
+  /// Spend points on this order, or stop. All of them are asked for; the
+  /// API uses only what the food needs, and says how many.
+  Future<void> setUsePoints(bool use) {
+    final next = use ? pointsBalance : 0;
+    if (next == _loyaltyPoints) return Future.value();
+    _loyaltyPoints = next;
+    return _reprice();
+  }
+
+  /// Ask the API whether [code] takes anything off this order. Its answer,
+  /// with the reason when the code is refused, is [discount].
+  Future<void> applyDiscountCode(String code) {
+    final next = code.trim();
+    if (next.isEmpty) return removeDiscountCode();
+    if (next == _discountCode && _quote?.discount != null) return Future.value();
+    _discountCode = next;
+    return _reprice();
+  }
+
+  Future<void> removeDiscountCode() {
+    if (_discountCode == null) return Future.value();
+    _discountCode = null;
+    return _reprice();
+  }
+
+  /// Price again after the points or the code changed. A pricing already
+  /// running was asked without the change, so it is waited for and then
+  /// asked again.
+  Future<void> _reprice() async {
+    final running = _preparing;
+    if (running != null) await running;
+    _quote = null;
+    _quotedAt = null;
+    notifyListeners();
+    await prepare();
   }
 
   /// Resolve the cart, then ask the server what it would cost.
@@ -125,11 +356,16 @@ class CheckoutController extends ChangeNotifier {
     final point = _session.deliveryPoint;
     return [
       _cart.branchId,
+      _fulfilment,
       _cart.items.length,
       _cart.subtotal.toStringAsFixed(2),
       point?.addressId,
       point?.lat,
       point?.lng,
+      _loyaltyPoints,
+      _discountCode,
+      _scheduledFor,
+      _tipCentimes,
     ].join('|');
   }
 
@@ -197,7 +433,7 @@ class CheckoutController extends ChangeNotifier {
           code: ApiErrorCode.outsideDeliveryArea,
           message: tr('{restaurant} does not deliver to {place}.', {
             'restaurant': _cart.restaurantName ?? tr('This restaurant'),
-            'place': point.label,
+            'place': point.isSaved ? addressLabelText(point.label) : point.label,
           }),
         ),
       );
@@ -234,11 +470,32 @@ class CheckoutController extends ChangeNotifier {
       addressId: point.addressId,
       lat: point.addressId == null ? point.lat : null,
       lng: point.addressId == null ? point.lng : null,
+      fulfilment: _fulfilment,
+      loyaltyPoints: _loyaltyPoints,
+      discountCode: _discountCode,
+      scheduledFor: _scheduledFor,
+      tipCentimes: isPickup ? 0 : _tipCentimes,
     );
 
     result.fold(
       (quote) {
         _quote = quote;
+        if (quote.tips != null) _lastTipOptions = quote.tips;
+        // A time that can no longer be booked is a review: the customer
+        // chooses another, or now.
+        final schedule = quote.schedule;
+        if (schedule != null && !schedule.bookable) {
+          _quotedAt = DateTime.now();
+          _quotedFor = _basketFingerprint();
+          _failure = ApiFailure(
+            code: ApiErrorCode.slotUnavailable,
+            message: schedule.message ?? tr('That time is not available. Choose another time.'),
+            details: {'reason': schedule.reason},
+          );
+          _stage = CheckoutStage.needsReview;
+          notifyListeners();
+          return;
+        }
         _quotedAt = DateTime.now();
         _quotedFor = _basketFingerprint();
         _stage = quote.orderable ? CheckoutStage.ready : CheckoutStage.needsReview;
@@ -282,7 +539,11 @@ class CheckoutController extends ChangeNotifier {
 
     if (!canPlace) return false;
 
-    if (point!.addressId == null) {
+    // Always set by now (prepare refuses without one); this also promotes it.
+    final savedAddressId = point!.addressId;
+
+    // A pickup goes nowhere, so it needs no saved address (audit G-131).
+    if (!isPickup && savedAddressId == null) {
       return _failAndReturn(
         ApiFailure(
           code: ApiErrorCode.validationFailed,
@@ -307,20 +568,35 @@ class CheckoutController extends ChangeNotifier {
     notifyListeners();
 
     final key = _keyFor_(branch!.branchId, lines, point);
+    final quote = _quote;
 
     final result = await _session.ordering.placeOrder(
       branchId: branch.branchId,
-      addressId: point.addressId!,
+      addressId: point.addressId ?? '',
+      fulfilment: _fulfilment,
+      // The price the customer was shown, held by the server for a few
+      // minutes (audit G-119).
+      quoteId: _quote?.quoteId,
       lines: lines,
       idempotencyKey: key,
-      loyaltyPoints: _loyaltyPoints,
+      // Only what the API accepted when it priced the cart: points it
+      // refused, or a code it turned down, would have the order refused.
+      loyaltyPoints: quote?.loyalty?.valid == true ? _loyaltyPoints : 0,
+      discountCode: quote?.discount?.valid == true ? _discountCode : null,
+      paymentMethod: _paymentMethod,
       // The note the driver is actually given: the address's saved
       // instructions, or an override typed at checkout.
       deliveryInstructions: _normalisedInstructions(point),
       // What the customer was shown. The server refuses to place the order
       // at any other total and asks them to review (audit G-155).
-      clientSubtotalCentimes: _quote?.subtotalCentimes,
-      clientTotalCentimes: _quote?.totalCentimes,
+      clientSubtotalCentimes: quote?.subtotalCentimes,
+      clientTotalCentimes: quote?.totalCentimes,
+      // And what they pay after the code and points (tracker RM-22), the
+      // tip included (tracker #54).
+      clientPayableCentimes: quote?.payableTotalCentimes,
+      scheduledFor: _scheduledFor,
+      tipCentimes: isPickup ? 0 : (quote?.tipCentimes ?? 0),
+      leaveAtDoor: leaveAtDoor,
     );
 
     return result.fold(
@@ -335,7 +611,9 @@ class CheckoutController extends ChangeNotifier {
          * retry - is how somebody loses a basket to a failed request.
          */
         _cart.clear();
-        _session.adoptPlacedOrder(order);
+        // An order for later is not on its way yet (G-124): it is in the
+        // history with its time, not the order being tracked.
+        if (!order.isScheduled) _session.adoptPlacedOrder(order);
 
         // The key has done its job; the next order is a new intention.
         _key = null;
@@ -422,6 +700,18 @@ class CheckoutController extends ChangeNotifier {
     final lines = <CartLineRequest>[];
 
     for (final line in _cart.items) {
+      // A meal deal goes as one combo line at its bundle price (audit G-125),
+      // if the branch still sells it; the server checks the dishes in it.
+      final comboId = line.comboId;
+      if (line.isCombo && comboId != null) {
+        if (menu.comboById(comboId) == null) {
+          _unresolved = line.name;
+          return null;
+        }
+        lines.add(CartLineRequest.combo(comboId: comboId, quantity: line.quantity));
+        continue;
+      }
+
       final itemId = line.menuItemId;
 
       if (itemId == null || itemId.isEmpty) {
@@ -493,16 +783,25 @@ class CheckoutController extends ChangeNotifier {
   /// different street is not the order the first key stood for.
   String _fingerprint(String branchId, List<CartLineRequest> lines, DeliveryPoint point) {
     final parts = lines
-        .map((l) => '${l.itemId}x${l.quantity}:${(l.modifierIds.toList()..sort()).join('+')}')
+        .map((l) => '${l.identity}x${l.quantity}:${(l.modifierIds.toList()..sort()).join('+')}')
         .toList()
       ..sort();
 
     return [
       branchId,
+      // Collecting it is a different order from having it delivered.
+      _fulfilment,
       point.addressId ?? 'unsaved',
       parts.join('|'),
       _loyaltyPoints.toString(),
       _normalisedInstructions(point) ?? '',
+      // Paying another way, or with another code, is another order.
+      _paymentMethod,
+      _discountCode ?? '',
+      // So is another time, another tip or another drop-off.
+      _scheduledFor ?? 'now',
+      _tipCentimes.toString(),
+      leaveAtDoor ? 'door' : 'hand',
     ].join('~');
   }
 

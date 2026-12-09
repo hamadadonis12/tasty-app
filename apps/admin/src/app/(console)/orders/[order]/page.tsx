@@ -2,6 +2,9 @@ import Link from "next/link";
 import { codeLabel } from "@/lib/labels";
 
 import { Card, Pill, Table } from "@/components/ui";
+import { DecisionForm } from "@/components/decision-form";
+import { DeliveryProof } from "@/components/delivery-proof";
+import { releaseHold } from "@/lib/decision-actions";
 import { LoadFailure } from "@/components/load-failure";
 import { ApiError, api, money, shortDateTime } from "@/lib/api";
 import type { AdminOrderDetail } from "@/lib/types";
@@ -52,7 +55,13 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
             <Row label={t("orders.area")} value={order.delivery_area || "—"} />
             <Row label={t("orders.payment")} value={t(`payment.${order.payment_state}` as Parameters<typeof t>[0])} />
             <Row label={t("orders.placed")} value={shortDateTime(order.placed_at, locale)} />
+            {order.scheduled_for && <Row label={t("orders.scheduledFor")} value={shortDateTime(order.scheduled_for, locale)} />}
+            {order.released_at && <Row label={t("orders.releasedAt")} value={shortDateTime(order.released_at, locale)} />}
+            {order.leave_at_door && <Row label={t("orders.leaveAtDoor")} value="✓" />}
             <Row label={t("src_deliveries_delivery_page.delivered")} value={shortDateTime(order.delivered_at, locale)} />
+            {order.cash_collected_centimes !== null && (
+              <Row label={t("orders.cashCollected")} value={money(order.cash_collected_centimes, cur)} />
+            )}
             {order.cancelled_at && (
               <>
                 <Row label={t("orders.cancelled")} value={shortDateTime(order.cancelled_at, locale)} />
@@ -83,10 +92,84 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
           <dl className="mt-3 space-y-1 border-t border-black/10 pt-3 text-sm">
             <Row label={t("orders.subtotal")} value={money(order.subtotal_centimes, cur)} />
             <Row label={t("orders.deliveryFee")} value={money(order.delivery_fee_centimes, cur)} />
+            {(order.busy_fee_centimes ?? 0) > 0 && (
+              <Row
+                label={t("ops.busyFee", { share: money(order.busy_fee_driver_share_centimes ?? 0, cur) })}
+                value={money(order.busy_fee_centimes ?? 0, cur)}
+              />
+            )}
+            {order.small_order_fee_centimes > 0 && (
+              <Row label={t("ops.smallOrderFee")} value={money(order.small_order_fee_centimes, cur)} />
+            )}
+            {order.tax.tax_centimes > 0 && (
+              <Row
+                label={order.tax.inclusive ? t("ops.taxIncluded", { label: order.tax.label ?? t("ops.tax") }) : (order.tax.label ?? t("ops.tax"))}
+                value={money(order.tax.tax_centimes, cur)}
+              />
+            )}
+            {order.adjustments.map((a) => (
+              <Row
+                key={a.id}
+                label={`${t("ops.takenOff", { quantity: a.quantity, item: a.item })}${a.refund_status === "due" ? ` · ${t("ops.refundDue")}` : ""}`}
+                value={`−${money(a.amount_centimes, cur)}`}
+              />
+            ))}
             <Row label={t("src_deliveries_page.total")} value={money(order.total_centimes, cur)} />
+            {(order.tip_centimes ?? 0) > 0 && (
+              // All the driver's; never in the total or the restaurant's figures (#54).
+              <Row
+                label={`${t("orders.driverTip")}${order.tip_source ? ` · ${t(`orders.tipSource.${order.tip_source}`)}` : ""}`}
+                value={money(order.tip_centimes ?? 0, cur)}
+              />
+            )}
           </dl>
         </Card>
       </div>
+
+      {order.fulfilment === "pickup" && <p className="text-sm text-black/70">{t("ops.pickupOrder")}</p>}
+
+      {/* Waiting for a risk review before dispatch (audit G-118). */}
+      {(order.on_risk_hold || order.risk_flags.length > 0) && (
+        <Card title={t("risk.title")}>
+          <ul className="space-y-1 text-sm">
+            {order.risk_flags.map((flag) => (
+              <li key={flag.id}>
+                <Pill tone="warn">{codeLabel(t, "risk.rule", flag.rule)}</Pill>
+              </li>
+            ))}
+          </ul>
+          {order.on_risk_hold && (
+            <div className="mt-3">
+              <p className="mb-2 text-sm">{t("risk.heldExplain")}</p>
+              <DecisionForm action={releaseHold} label={t("risk.release")} confirm className="flex flex-wrap items-end gap-2">
+                <input type="hidden" name="order" value={order.id} />
+                <input name="note" placeholder={t("risk.note")} className="rounded-xl border border-black/15 bg-white px-3 py-2 text-sm" />
+              </DecisionForm>
+            </div>
+          )}
+          <Link href="/risk" className="mt-2 block text-sm underline">
+            {t("risk.allFlags")}
+          </Link>
+        </Card>
+      )}
+
+      {/* A delivery the driver could not hand over (audit G-131). */}
+      {order.delivery_failures.length > 0 && (
+        <Card title={t("failures.title")}>
+          <ul className="space-y-2 text-sm">
+            {order.delivery_failures.map((f) => (
+              <li key={f.id}>
+                <Pill tone={f.status === "open" ? "warn" : "neutral"}>{codeLabel(t, "failures.reason", f.reason)}</Pill>{" "}
+                {f.driver ?? "—"} · {shortDateTime(f.reported_at, locale)} · {codeLabel(t, "failures.status", f.status)}
+                {f.note && <span className="block italic text-black/70">“{f.note}”</span>}
+              </li>
+            ))}
+          </ul>
+          <Link href="/delivery-failures" className="mt-2 block text-sm underline">
+            {t("failures.all")}
+          </Link>
+        </Card>
+      )}
 
       <Card title={t("orders.history")}>
         <Table
@@ -117,11 +200,14 @@ export default async function OrderPage({ params }: { params: Promise<{ order: s
         <Card title={t("src_layout.deliveries")}>
           <ul className="space-y-2 text-sm">
             {order.deliveries.map((d) => (
-              <li key={d.id} className="flex items-center justify-between gap-3">
-                <Link href={`/deliveries/${d.id}`} className="underline">
-                  {d.driver ?? t("src_deliveries_page.not_assigned")}
-                </Link>
-                <Pill>{d.stage_label}</Pill>
+              <li key={d.id} className="space-y-2">
+                <div className="flex items-center justify-between gap-3">
+                  <Link href={`/deliveries/${d.id}`} className="underline">
+                    {d.driver ?? t("src_deliveries_page.not_assigned")}
+                  </Link>
+                  <Pill>{d.stage_label}</Pill>
+                </div>
+                {d.proof && <DeliveryProof proof={d.proof} t={t} locale={locale} />}
               </li>
             ))}
           </ul>

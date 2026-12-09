@@ -3,6 +3,8 @@ import { codeLabel } from "@/lib/labels";
 
 import { Card, Empty, Pill, Table } from "@/components/ui";
 import { LoadFailure } from "@/components/load-failure";
+import { ExportForm } from "@/components/export-form";
+import { currentUser } from "@/lib/session";
 import { Pager, pageParam } from "@/components/pager";
 import { ApiError, apiPage } from "@/lib/api";
 import type { RestaurantRow, RestaurantStatus } from "@/lib/types";
@@ -75,6 +77,13 @@ export default async function RestaurantsPage({
               </Link>
             );
           })}
+        </div>
+        <div className="mt-3">
+          <ExportForm
+            kind="restaurants"
+            filters={{ status: filters.status && filters.status !== "all" ? filters.status : undefined, search }}
+            permissions={(await currentUser())?.permissions ?? null}
+          />
         </div>
       </Card>
 

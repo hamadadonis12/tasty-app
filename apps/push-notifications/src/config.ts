@@ -1,0 +1,79 @@
+import { readFileSync } from 'node:fs';
+import { FcmSender, type ServiceAccount } from './senders/fcm.ts';
+import { HmsSender } from './senders/hms.ts';
+import { LogSender } from './senders/log.ts';
+import type { Sender } from './senders/types.ts';
+import type { PushService } from './contract.ts';
+import type { Logger } from './log.ts';
+
+export interface Config {
+  brokers: string[];
+  clientId: string;
+  groupId: string;
+  notificationsTopic: string;
+  resultsTopic: string;
+  deadLetterTopic: string;
+  partitions: number;
+  replicationFactor: number;
+  healthPort: number;
+  fcmCredentialsPath: string;
+  hms: { appId: string; clientId: string; clientSecret: string };
+  /** Error reports; off when empty. */
+  sentry: { dsn: string; release: string; environment: string };
+}
+
+const required = (env: NodeJS.ProcessEnv, name: string): string => {
+  const v = env[name]?.trim();
+  if (!v) throw new Error(`${name} is required.`);
+  return v;
+};
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  return {
+    brokers: required(env, 'KAFKA_BROKERS').split(',').map((b) => b.trim()).filter(Boolean),
+    clientId: env.KAFKA_CLIENT_ID?.trim() || 'push-notifications',
+    groupId: env.KAFKA_GROUP_ID?.trim() || 'push-notifications',
+    notificationsTopic: env.PUSH_TOPIC?.trim() || 'push.notifications',
+    resultsTopic: env.PUSH_RESULTS_TOPIC?.trim() || 'push.results',
+    deadLetterTopic: env.PUSH_DEAD_LETTER_TOPIC?.trim() || 'push.notifications.dead',
+    partitions: Number(env.KAFKA_PARTITIONS || 3),
+    replicationFactor: Number(env.KAFKA_REPLICATION_FACTOR || 1),
+    healthPort: Number(env.HEALTH_PORT || 8090),
+    fcmCredentialsPath: env.FCM_CREDENTIALS?.trim() || '',
+    hms: {
+      appId: env.HMS_APP_ID?.trim() || '',
+      clientId: env.HMS_CLIENT_ID?.trim() || '',
+      clientSecret: env.HMS_CLIENT_SECRET?.trim() || '',
+    },
+    sentry: {
+      dsn: env.SENTRY_DSN?.trim() || '',
+      release: env.SENTRY_RELEASE?.trim() || env.APP_VERSION?.trim() || 'unknown',
+      environment: env.SENTRY_ENVIRONMENT?.trim() || 'production',
+    },
+  };
+}
+
+/**
+ * The real provider where its keys are set; otherwise a stand-in that logs,
+ * and a warning at start-up saying which one is missing.
+ */
+export function buildSenders(config: Config, log: Logger): Record<PushService, Sender> {
+  let fcm: Sender = new LogSender('fcm', log);
+  if (config.fcmCredentialsPath) {
+    const account: unknown = JSON.parse(readFileSync(config.fcmCredentialsPath, 'utf8'));
+    if (!FcmSender.isServiceAccount(account)) throw new Error('FCM_CREDENTIALS is not a Firebase service-account file.');
+    fcm = new FcmSender(account as ServiceAccount);
+  } else {
+    log.warn('FCM_CREDENTIALS not set: iPhone and Android notifications are logged, not sent.');
+  }
+
+  let hms: Sender = new LogSender('hms', log);
+  const { appId, clientId, clientSecret } = config.hms;
+  if (appId && clientId && clientSecret) {
+    hms = new HmsSender({ appId, clientId, clientSecret });
+  } else {
+    log.warn('HMS_APP_ID / HMS_CLIENT_ID / HMS_CLIENT_SECRET not set: Huawei notifications are logged, not sent.');
+  }
+
+  return { fcm, hms };
+}

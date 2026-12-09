@@ -306,16 +306,6 @@ export async function uploadItemPhoto(branchId: string, itemId: string, form: Fo
   }
 }
 
-export type StaffMember = {
-  id: string;
-  name: string;
-  email: string;
-  role: string;
-  suspended: boolean;
-  branches: { id: string; name: string }[];
-  covers_every_branch: boolean;
-};
-
 /**
  * Staff management (audit NF-125): the API supported it, the portal had no
  * screen, so owners could not give a cashier their own sign-in.
@@ -412,5 +402,132 @@ export async function deleteOption(branchId: string, optionId: string): Promise<
 
 export async function deleteItem(branchId: string, itemId: string): Promise<ActionResult> {
   return menuWrite(`/owner/branches/${branchId}/menu/items/${itemId}`, "DELETE");
+}
+
+/**
+ * Busy mode (audit G-131): add minutes to the preparation time for a while.
+ * Customers see the longer wait before they order; it ends by itself.
+ */
+export async function setBusy(branchId: string, extraMinutes: number, forMinutes: number): Promise<ActionResult> {
+  try {
+    await api(`/owner/branches/${branchId}/busy`, {
+      method: "PUT",
+      body: { extra_minutes: extraMinutes, for_minutes: forMinutes },
+    });
+    revalidatePath("/hours");
+    revalidatePath("/");
+    return OK;
+  } catch (error) {
+    return await failure(error);
+  }
+}
+
+export async function endBusy(branchId: string): Promise<ActionResult> {
+  try {
+    await api(`/owner/branches/${branchId}/busy`, { method: "DELETE" });
+    revalidatePath("/hours");
+    revalidatePath("/");
+    return OK;
+  } catch (error) {
+    return await failure(error);
+  }
+}
+
+/**
+ * Take an item off an order after it ran out (audit G-131). The API
+ * recomputes the totals, records any refund owed and tells the customer.
+ */
+export async function adjustOrder(
+  orderId: string,
+  orderItemId: string,
+  quantity: number,
+  reason: string,
+  note: string,
+  key: string = randomUUID(),
+): Promise<ActionResult> {
+  try {
+    await api(`/owner/orders/${orderId}/adjustments`, {
+      method: "POST",
+      body: { order_item_id: orderItemId, quantity, reason, ...(note.trim() ? { note: note.trim() } : {}) },
+      idempotencyKey: key,
+    });
+    revalidatePath(`/orders/${orderId}`);
+    revalidatePath("/orders");
+    return OK;
+  } catch (error) {
+    return await failure(error);
+  }
+}
+
+/** The restaurant's description and cuisine (audit G-120). */
+export async function saveProfile(restaurantId: string, description: string, cuisine: string): Promise<ActionResult> {
+  try {
+    await api(`/owner/restaurants/${restaurantId}/profile`, {
+      method: "PATCH",
+      body: { description: description.trim() || null, cuisine: cuisine.trim() || null },
+    });
+    revalidatePath("/setup");
+    return OK;
+  } catch (error) {
+    return await failure(error);
+  }
+}
+
+export type NewBranch = {
+  name: string;
+  address: string;
+  city: string;
+  lat: number;
+  lng: number;
+  contact_phone?: string;
+  preparation_minutes?: number;
+};
+
+/** A new branch, placed on the map by its position (audit G-120). */
+export async function addBranch(restaurantId: string, branch: NewBranch, key: string = randomUUID()): Promise<ActionResult> {
+  try {
+    await api(`/owner/restaurants/${restaurantId}/branches`, { method: "POST", body: branch, idempotencyKey: key });
+    revalidatePath("/", "layout");
+    return OK;
+  } catch (error) {
+    return await failure(error);
+  }
+}
+
+/** The checklist is done: ask TastyLife to switch the restaurant on. */
+export async function submitSetup(restaurantId: string): Promise<ActionResult> {
+  try {
+    await api(`/owner/restaurants/${restaurantId}/setup/submit`, { method: "POST" });
+    revalidatePath("/setup");
+    return OK;
+  } catch (error) {
+    return await failure(error);
+  }
+}
+
+export type ApplicationForm = {
+  restaurant_name: string;
+  contact_name: string;
+  email: string;
+  phone: string;
+  city: string;
+  address: string;
+  cuisine?: string;
+  branch_count?: number;
+  message?: string;
+};
+
+/**
+ * The public "join TastyLife" form (audit G-120). Sent without a session (an
+ * empty token): it creates an application for an administrator to review,
+ * nothing more.
+ */
+export async function applyToJoin(form: ApplicationForm): Promise<ActionResult> {
+  try {
+    await api(`/restaurant-applications`, { method: "POST", body: form, token: "" });
+    return OK;
+  } catch (error) {
+    return await failure(error);
+  }
 }
 

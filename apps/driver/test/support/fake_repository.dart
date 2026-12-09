@@ -28,6 +28,20 @@ class FakeDriverRepository implements DriverRepository {
   Result<DriverProfile>? loginResult;
   Result<DriverLocationStatus>? locationResult;
 
+  /// The second sign-in step (DA-18), and the challenge/code it was given.
+  Result<DriverProfile>? twoFactorResult;
+  final List<String> twoFactorAnswers = [];
+
+  /// Answers handed out one per call before falling back to [advanceResult],
+  /// so a test can script "no signal, then signal" (DA-17).
+  final List<Result<ActiveDelivery>> advanceResults = [];
+  final List<Result<ActiveDelivery>> handoverResults = [];
+  Result<String>? helpResult;
+
+  /// The keys sent with handover codes and help requests (DA-17).
+  final List<String?> handoverKeys = [];
+  final List<String?> helpKeys = [];
+
   /// Every call, in order, so a test can assert what the app actually did -
   /// including the calls it should *not* have made.
   final List<String> calls = [];
@@ -59,6 +73,13 @@ class FakeDriverRepository implements DriverRepository {
   }) async {
     calls.add('login');
     return loginResult ?? profileResult ?? _noProfile();
+  }
+
+  @override
+  Future<Result<DriverProfile>> answerTwoFactor({required String challenge, required String code}) async {
+    calls.add('twoFactor');
+    twoFactorAnswers.add('$challenge:$code');
+    return twoFactorResult ?? profileResult ?? _noProfile();
   }
 
   @override
@@ -135,6 +156,7 @@ class FakeDriverRepository implements DriverRepository {
   }) async {
     calls.add('advance:${toStage.wireValue}');
     idempotencyKeys.add(idempotencyKey);
+    if (advanceResults.isNotEmpty) return advanceResults.removeAt(0);
     return advanceResult ?? _noDelivery();
   }
 
@@ -187,15 +209,65 @@ class FakeDriverRepository implements DriverRepository {
   }
 
   @override
-  Future<Result<String>> requestHelp(String deliveryId, {String? reason}) async {
+  Future<Result<String>> requestHelp(String deliveryId, {String? reason, String? idempotencyKey}) async {
     calls.add('help:$deliveryId');
-    return const Success('Operations have been told and will contact you.');
+    helpKeys.add(idempotencyKey);
+    return helpResult ?? const Success('Operations have been told and will contact you.');
+  }
+
+  /// What the next failed-delivery report answers (audit G-131).
+  Result<FailedDeliveryReport>? failedResult;
+  String? lastFailedReason;
+  bool lastFailedHadPhoto = false;
+
+  @override
+  Future<Result<FailedDeliveryReport>> reportFailedDelivery(
+    String deliveryId, {
+    required String reason,
+    String? note,
+    List<int>? photo,
+    String? photoName,
+  }) async {
+    calls.add('failed:$deliveryId');
+    lastFailedReason = reason;
+    lastFailedHadPhoto = photo != null;
+    return failedResult ??
+        const Success(FailedDeliveryReport(
+          foodInstruction: 'return',
+          message: 'Thank you. Take the food back to the restaurant. You are free for the next order.',
+        ));
+  }
+
+  /// Proof of delivery (feature #41): what came in, and what to answer.
+  final List<String> proofPhotoNames = [];
+  Result<ActiveDelivery>? proofPhotoResult;
+  Result<ActiveDelivery>? leaveAtDoorResult;
+  final List<String> leaveAtDoorKeys = [];
+
+  @override
+  Future<Result<ActiveDelivery>> uploadProofPhoto(String deliveryId, List<int> bytes, String filename) async {
+    calls.add('proof-photo:$deliveryId');
+    proofPhotoNames.add(filename);
+    return proofPhotoResult ?? _noDelivery();
   }
 
   @override
-  Future<Result<ActiveDelivery>> verifyHandover(String deliveryId, {required String code}) async {
+  Future<Result<ActiveDelivery>> leaveAtDoor(String deliveryId, {required String idempotencyKey}) async {
+    calls.add('left-at-door:$deliveryId');
+    leaveAtDoorKeys.add(idempotencyKey);
+    return leaveAtDoorResult ?? _noDelivery();
+  }
+
+  @override
+  Future<Result<ActiveDelivery>> verifyHandover(
+    String deliveryId, {
+    required String code,
+    String? idempotencyKey,
+  }) async {
     calls.add('handover');
     submittedCodes.add(code);
+    handoverKeys.add(idempotencyKey);
+    if (handoverResults.isNotEmpty) return handoverResults.removeAt(0);
     return handoverResult ?? _noDelivery();
   }
 

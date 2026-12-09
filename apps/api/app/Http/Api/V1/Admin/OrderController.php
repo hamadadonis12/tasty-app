@@ -6,26 +6,30 @@ namespace App\Http\Api\V1\Admin;
 
 use App\Application\Audit\AuditLogger;
 use App\Application\Dispatch\DispatchService;
+use App\Application\Orders\AdminOrderSearch;
 use App\Domain\Accounts\Permission;
-use App\Domain\Customers\PhoneNumber;
 use App\Domain\Deliveries\DeliveryStage;
 use App\Domain\Orders\CancellationReason;
 use App\Domain\Orders\OrderStatus;
 use App\Domain\Shared\ErrorCode;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Http\Api\V1\Concerns\RequiresPermission;
+use App\Http\Api\V1\Resources\DeliveryProofPresenter;
+use App\Http\Api\V1\Resources\OrderMoney;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Jobs\DispatchReadyOrder;
 use App\Models\Delivery;
+use App\Models\DeliveryFailure;
 use App\Models\Order;
 use App\Models\OrderEvent;
 use App\Models\OrderItem;
+use App\Models\RiskFlag;
 use App\Models\User;
+use App\Support\SystemText;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 
 /**
  * Orders, from the operator's side.
@@ -58,44 +62,12 @@ final class OrderController extends Controller
     {
         $this->requirePermission($request, Permission::AdminOrderView);
 
-        $filters = $request->validate([
-            'q' => ['nullable', 'string', 'max:100'],
-            'status' => ['nullable', 'string', 'in:'.implode(',', array_map(fn (OrderStatus $s) => $s->value, OrderStatus::cases()))],
-            'from' => ['nullable', 'date_format:Y-m-d'],
-            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+        $filters = $request->validate(AdminOrderSearch::rules() + [
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
-        $query = Order::query()->with(['branch.restaurant', 'customer'])->withCount('items');
-
-        $term = trim((string) ($filters['q'] ?? ''));
-        if ($term !== '') {
-            $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term).'%';
-            $phone = null;
-            try {
-                $phone = PhoneNumber::parse($term)->e164;
-            } catch (\Throwable) {
-                // Not a phone number; the other matches still apply.
-            }
-
-            $query->where(fn ($q) => $q
-                ->where('reference', 'ilike', $like)
-                ->orWhereHas('customer', fn ($c) => $c
-                    ->where('name', 'ilike', $like)
-                    ->when($phone !== null, fn ($c) => $c->orWhere('phone', $phone))));
-        }
-
-        if (isset($filters['status'])) {
-            $query->where('status', $filters['status']);
-        }
-
-        // Days in Kinshasa time, like every other "today" in TastyLife.
-        if (isset($filters['from'])) {
-            $query->where('created_at', '>=', Carbon::parse($filters['from'], 'Africa/Kinshasa')->startOfDay()->utc());
-        }
-        if (isset($filters['to'])) {
-            $query->where('created_at', '<', Carbon::parse($filters['to'], 'Africa/Kinshasa')->addDay()->startOfDay()->utc());
-        }
+        // Shared with the orders download (G-129): the file holds what the page shows.
+        $query = app(AdminOrderSearch::class)->query($filters)->with(['branch.restaurant', 'customer'])->withCount('items');
 
         $orders = $query->orderByDesc('id')->paginate(min((int) $request->integer('per_page', 25), 100));
 
@@ -132,8 +104,8 @@ final class OrderController extends Controller
 
         $actorIds = [];
         foreach ($events as $e) {
-            if ($e->getAttribute('actor_type') === 'user' && $e->getAttribute('actor_id') !== null) {
-                $actorIds[] = (int) $e->getAttribute('actor_id');
+            if ($e->getAttribute('actor_type') === 'user' && self::actingLogin($e) !== null) {
+                $actorIds[] = self::actingLogin($e);
             }
         }
         $userNames = User::query()->whereIn('id', array_unique($actorIds))->pluck('name', 'id')->all();
@@ -167,8 +139,8 @@ final class OrderController extends Controller
                 'from' => $e->getAttribute('from_status'),
                 'to' => $e->getAttribute('to_status'),
                 'by' => $by,
-                'by_name' => $by === 'user' ? ($userNames[(int) $e->getAttribute('actor_id')] ?? null) : null,
-                'reason' => $e->getAttribute('reason'),
+                'by_name' => $by === 'user' ? ($userNames[(int) self::actingLogin($e)] ?? null) : null,
+                'reason' => SystemText::render($e->getAttribute('reason')),
                 'occurred_at' => self::iso($e->getAttribute('occurred_at')),
             ];
         }
@@ -183,6 +155,8 @@ final class OrderController extends Controller
                 'stage' => $stage->value,
                 'stage_label' => $stage->label(),
                 'driver' => $driver instanceof Model ? $driver->getRelationValue('user')?->getAttribute('name') : null,
+                // The hand-over photo, by a short-lived link (feature #41).
+                'proof' => DeliveryProofPresenter::make($d),
             ];
         }
 
@@ -196,13 +170,44 @@ final class OrderController extends Controller
             ],
             'delivery_area' => $model->dropoffArea(),
             'payment_state' => $model->paymentState(),
+            // Chosen at checkout (CA-14); a mobile-money order waits for its
+            // payment until payment_due_at (RM-21).
+            'payment_method' => $model->paymentMethod()->value,
+            'payment_due_at' => $model->getAttribute('payment_due_at')?->toIso8601String(),
+            'paid_at' => $model->getAttribute('paid_at')?->toIso8601String(),
             'subtotal_centimes' => $model->getAttribute('subtotal_centimes'),
             'delivery_fee_centimes' => $model->getAttribute('delivery_fee_centimes'),
+            'small_order_fee_centimes' => (int) $model->getAttribute('small_order_fee_centimes'),
+            // The busy-time delivery fee and the driver's part of it (tracker G-124).
+            'busy_fee_centimes' => (int) $model->getAttribute('busy_fee_centimes'),
+            'busy_fee_driver_share_centimes' => (int) $model->getAttribute('busy_fee_driver_share_centimes'),
+            'busy_fee_rule_id' => $model->getAttribute('busy_fee_rule_id'),
+            'tax' => OrderMoney::tax($model),
+            'fulfilment' => $model->getAttribute('fulfilment') ?? 'delivery',
+            // Items taken off after ordering, and refunds they owe (G-131).
+            'adjustments' => OrderMoney::adjustments($model),
+            'delivery_failures' => DeliveryFailure::query()->where('order_id', $model->getKey())
+                ->with(['order.branch.restaurant', 'order.customer', 'driver.user', 'resolver'])->orderBy('id')->get()
+                ->map(fn (DeliveryFailure $f): array => DeliveryFailureController::present($f))->values()->all(),
+            // Risk review (G-118).
+            'on_risk_hold' => $model->isOnRiskHold(),
+            'risk_flags' => RiskFlag::query()->where('status', 'open')
+                ->where(fn ($q) => $q->where('order_id', $model->getKey())->orWhere('customer_id', $model->getAttribute('customer_id')))
+                ->get(['public_id', 'rule', 'details'])
+                ->map(fn (RiskFlag $f): array => ['id' => $f->public_id, 'rule' => $f->rule, 'details' => $f->details])
+                ->values()->all(),
             'delivered_at' => self::iso($model->getAttribute('delivered_at')),
             'cancelled_at' => self::iso($model->getAttribute('cancelled_at')),
+            // The driver's tip (tracker #54): not part of the total, all the
+            // driver's; collected in cash with a checkout tip on a cash order.
+            'tip_centimes' => (int) $model->getAttribute('tip_centimes'),
+            'tip_source' => $model->getAttribute('tip_source'),
+            'tip_added_at' => self::iso($model->getAttribute('tip_added_at')),
+            'leave_at_door' => (bool) $model->getAttribute('leave_at_door'),
+            'released_at' => self::iso($model->getAttribute('released_at')),
             'cash_collected_centimes' => $model->getAttribute('cash_collected_centimes'),
             'cash_collected_at' => self::iso($model->getAttribute('cash_collected_at')),
-            'cancellation_reason' => $model->getAttribute('cancellation_reason'),
+            'cancellation_reason' => SystemText::render($model->getAttribute('cancellation_reason')),
             'cancellation_code' => $code,
             'cancellation_message' => $code === null
                 ? null
@@ -234,6 +239,8 @@ final class OrderController extends Controller
             'total_centimes' => $order->getAttribute('total_centimes'),
             'currency' => $order->getAttribute('currency') ?? 'CDF',
             'placed_at' => self::iso($order->getAttribute('created_at')),
+            // Ordered for later (G-124): the time the customer chose.
+            'scheduled_for' => self::iso($order->getAttribute('scheduled_for')),
         ];
     }
 
@@ -259,6 +266,10 @@ final class OrderController extends Controller
              * exactly the ones an operator had just touched.
              */
             ->whereIn('status', [OrderStatus::Ready->value, OrderStatus::Dispatched->value, OrderStatus::PickedUp->value])
+            // A pickup waits for its customer, not for a driver (G-131).
+            ->where('fulfilment', 'delivery')
+            // A failed delivery is worked from its own queue (G-131).
+            ->whereNull('delivery_failed_at')
             /*
              * Waiting means one of two things: no delivery yet, or a delivery
              * nobody is being asked to take. The second used to be invisible
@@ -292,6 +303,8 @@ final class OrderController extends Controller
             'ready_for_seconds' => ($since = $order->ready_at ?? $order->updated_at) === null
                 ? null
                 : (int) $since->diffInSeconds(now()),
+            // Waiting for a risk review rather than for a driver (G-118).
+            'on_risk_hold' => $order->isOnRiskHold(),
         ]));
 
         return ApiResponse::paginated($orders);
@@ -333,6 +346,20 @@ final class OrderController extends Controller
             ]);
         }
 
+        // The customer collects it (G-131).
+        if ($model->isPickup()) {
+            throw DomainException::of(ErrorCode::InvalidStageTransition, [
+                'hint' => __('The customer collects this order. No driver is needed.'),
+            ]);
+        }
+
+        // Held for a risk review (G-118): released on purpose, not around.
+        if ($model->isOnRiskHold()) {
+            throw DomainException::of(ErrorCode::InvalidStageTransition, [
+                'hint' => __('This order is on hold for a risk review. Release the hold first.'),
+            ]);
+        }
+
         // A starved delivery is offered again rather than duplicated: one
         // order, one live delivery.
         if ($current !== null) {
@@ -369,5 +396,17 @@ final class OrderController extends Controller
                 ? __('A driver is being asked to take this order.')
                 : __('No driver is available right now. The order keeps being offered automatically.'),
         ], status: $live > 0 ? 201 : 202);
+    }
+
+    /**
+     * The login that moved the order (audit NF-056). A row written by the
+     * previous release during a deploy has only actor_id, which for a "user"
+     * row is that same login.
+     */
+    private static function actingLogin(Model $event): ?int
+    {
+        $id = $event->getAttribute('actor_user_id') ?? ($event->getAttribute('actor_type') === 'user' ? $event->getAttribute('actor_id') : null);
+
+        return $id === null ? null : (int) $id;
     }
 }

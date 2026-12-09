@@ -1,0 +1,103 @@
+# Staging: the same stack as production, with its own settings file
+# (deploy/.env.staging), its own host names and demo data (audit G-62).
+#
+#   TASTYLIFE_ENV=staging deploy/release.sh <name>
+#   deploy/tl --staging ps
+#
+# deploy/lib.sh adds this file on top of compose.yml when TASTYLIFE_ENV is
+# staging. Settings that differ (APP_ENV=staging, the host names, smaller
+# memory) come from deploy/.env.staging; see deploy/.env.staging.example and
+# docs/ops/staging.md.
+
+services:
+  # Demo accounts and orders, so the apps and portals can be tried end to end.
+  # Runs after every staging release (the seeder updates rather than
+  # duplicates); STAGING_RESEED=fresh wipes the database first.
+  #
+  # Never in production: compose.yml has no such service, the seeder refuses
+  # an https:// server unless DEMO_SEED_ON_THIS_SERVER is set, and that is set
+  # only here.
+  demo-seed:
+    image: ${IMAGE_PREFIX:-}tastylife-api:${IMAGE_TAG:-prod}
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    environment:
+      APP_NAME: TastyLife
+      # The seeder runs only in "local"; this one-off container is the only
+      # thing on staging that says so.
+      APP_ENV: local
+      APP_DEBUG: "false"
+      APP_KEY: ${APP_KEY:?Set APP_KEY}
+      APP_URL: https://${API_HOST}
+      OWNER_PORTAL_URL: https://${RESTAURANT_HOST}
+      ADMIN_PORTAL_URL: https://${ADMIN_HOST}
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_DATABASE: tastylife
+      DB_USERNAME: tastylife
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      REDIS_CLIENT: phpredis
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+      CACHE_STORE: redis
+      QUEUE_CONNECTION: sync
+      H3_LIBRARY_PATH: /usr/local/lib/libh3.so
+      DEMO_SEED_ON_THIS_SERVER: "true"
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?Set DEMO_PASSWORD (12+ characters) in deploy/.env.staging}
+      STAGING_RESEED: ${STAGING_RESEED:-}
+      SKIP_DISPATCH_CHECK: "true"
+    volumes:
+      - api-storage:/app/storage/app
+    command:
+      - sh
+      - -c
+      - |
+        if [ "$$STAGING_RESEED" = "fresh" ]; then
+          php artisan demo:seed --fresh && php artisan db:seed --force && php artisan db:app-role
+        else
+          php artisan demo:seed
+        fi
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      # The tables come from the migrate job. Seeding as soon as Postgres was
+      # up failed with 'relation "permissions" does not exist'.
+      migrate:
+        condition: service_completed_successfully
+
+  # Settings only staging's API receives; not in compose.yml, so production
+  # never gets them.
+  #  - Staging sends no SMS. When deploy/.env.staging says so, sign-in answers
+  #    carry the code, so a test build can show it (production would ignore
+  #    the setting anyway).
+  #  - Test builds of the Driver app report a fixed position in Gombe
+  #    (DRIVER_SIMULATE_LOCATION), so "the driver must be at the restaurant"
+  #    can be switched off here. On unless deploy/.env.staging says false.
+  app:
+    environment:
+      OTP_EXPOSE_IN_RESPONSES: ${OTP_EXPOSE_IN_RESPONSES:-false}
+      DISPATCH_STAGE_LOCATION_CHECK: ${DISPATCH_STAGE_LOCATION_CHECK:-true}
+
+  # Smaller than production: staging carries a handful of testers.
+  postgres:
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - pg_stat_statements.track=top
+      - -c
+      - log_min_duration_statement=${PG_SLOW_QUERY_MS:-500}
+      - -c
+      - shared_buffers=${PG_SHARED_BUFFERS:-128MB}
+      - -c
+      - effective_cache_size=${PG_EFFECTIVE_CACHE_SIZE:-384MB}
+      - -c
+      - work_mem=${PG_WORK_MEM:-4MB}

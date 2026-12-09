@@ -1,61 +1,215 @@
 #!/usr/bin/env bash
 #
-# Deploy the current commit as a named release, keeping the previous one to
-# roll back to (audits NF-065, NF-072).
+# Deploy a named release without downtime, and undo it by itself if it turns
+# out unhealthy (audits NF-065, NF-072, G-63).
 #
 #   deploy/release.sh <name>     e.g. deploy/release.sh 2026-12-02-pr4
 #   deploy/release.sh            on a git checkout: the commit id is the name
+#   TASTYLIFE_ENV=staging deploy/release.sh <name>     the staging stack
+#
+# What happens, in order (docs/ops/deploys.md):
+#   1. The images for the release are built here, or pulled from the
+#      registry when IMAGE_PREFIX is set (audit G-94).
+#   2. PostgreSQL, Redis and Kafka are started if they are not running. They
+#      are never restarted by a release.
+#   3. Migrations run with the NEW code while the OLD code is still serving.
+#      This is why every migration must be backward compatible (the
+#      expand/contract rules in docs/ops/deploys.md). A failed migration
+#      stops the release here; nothing else has changed.
+#   4. Each stateless service is replaced one at a time: the new container
+#      starts beside the old one, must pass its health check, and only then
+#      is the old one stopped gracefully. A service whose new container is
+#      not healthy keeps its old one, and the release stops.
+#   5. The scheduler (which must never run twice) is replaced last.
+#   6. The whole stack is watched for a minute. If anything is unhealthy -
+#      in step 4 or here - the previous release is put back the same way,
+#      automatically.
 #
 # Every image is tagged with the release name, so `docker images` and the
-# API's /health "version" say exactly which code is live. On a git checkout,
-# uncommitted changes refuse to deploy: they could not be identified or
-# rolled back to.
+# API's /health "version" say exactly which code is live.
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
+# shellcheck source=deploy/lib.sh
+source "$(dirname "$0")/lib.sh"
+cd "$TL_ROOT"
 
 if [ -n "${1:-}" ]; then
     tag="$1"
 elif [ -d .git ]; then
     if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
-        echo "Refusing to deploy: there are uncommitted changes. Commit or stash them first." >&2
-        exit 1
+        tl_die "There are uncommitted changes. Commit or stash them first: they could not be identified or rolled back to."
     fi
     tag="$(git rev-parse --short=12 HEAD)"
 else
-    echo "Name this release: deploy/release.sh <name> (for example the date and PR number)." >&2
-    exit 1
+    tl_die "Name this release: deploy/release.sh <name> (for example the date and PR number)."
 fi
 
 if ! [[ "$tag" =~ ^[A-Za-z0-9._-]{1,64}$ ]]; then
-    echo "Release names use letters, digits, dot, dash and underscore only." >&2
-    exit 1
+    tl_die "Release names use letters, digits, dot, dash and underscore only."
 fi
-compose=(docker compose -f deploy/compose.yml --env-file deploy/.env)
+
+# One release at a time on this server.
+mkdir -p "$TL_STATE_DIR"
+exec 9>"$TL_STATE_DIR/lock"
+flock -n 9 || tl_die "Another release or rollback is running."
+
+tl_resolve_env_file
+tl_compose_init
+
+# --- Settings checks ---------------------------------------------------------
+
+# Provider key files (Firebase service account) live here, outside git, and are
+# mounted read-only into the push service (docs/ops/secrets.md).
+mkdir -p deploy/secrets && chmod 700 deploy/secrets
+find deploy/secrets -type f ! -perm 600 -exec chmod 600 {} +
 
 # The admin console should only open from known addresses (audit NF-140).
-if ! grep -qE '^ADMIN_ALLOWED_IPS=.+' deploy/.env; then
-    echo "WARNING: ADMIN_ALLOWED_IPS is not set in deploy/.env - the admin console is open to the whole internet."
+# Production refuses to release without a decision (security review M1): set
+# the office/VPN ranges, or "0.0.0.0/0 ::/0" to open it on purpose.
+if [ -z "$(tl_setting ADMIN_ALLOWED_IPS)" ]; then
+    if [ "$TL_ENV" = production ]; then
+        echo "ADMIN_ALLOWED_IPS is not set. Set the addresses allowed to open the admin console" >&2
+        echo "(e.g. \"41.243.12.0/24 10.8.0.0/16\"), or \"0.0.0.0/0 ::/0\" to leave it open on purpose." >&2
+        exit 1
+    fi
+    echo "WARNING: ADMIN_ALLOWED_IPS is not set - the admin console is open to the whole internet."
+elif [[ " $(tl_setting ADMIN_ALLOWED_IPS) " == *" 0.0.0.0/0 "* ]]; then
+    echo "WARNING: ADMIN_ALLOWED_IPS lets every address open the admin console."
 fi
 
-# The app's own limited database account (audits G-70, N-02): a password is
-# made once and kept in deploy/.env, so nobody has to remember to add it.
-if ! grep -q '^APP_DB_PASSWORD=' deploy/.env; then
-    echo "APP_DB_PASSWORD=$(openssl rand -hex 24)" >> deploy/.env
-    echo "Created APP_DB_PASSWORD in deploy/.env for the app's limited database account."
+# Generated once and kept in the plain settings file, so nobody has to
+# remember them: the app's limited database account (audits G-70, N-02) and
+# the monitoring accounts. With SOPS, add them to the encrypted file instead.
+for generated in APP_DB_PASSWORD MONITOR_DB_PASSWORD GRAFANA_ADMIN_PASSWORD; do
+    if [ -z "$(tl_setting "$generated")" ]; then
+        if [ "$TL_ENV_FILE" = "$TL_ENV_BASE" ]; then
+            echo "$generated=$(openssl rand -hex 24)" >> "$TL_ENV_BASE"
+            echo "Created $generated in $TL_ENV_BASE."
+        else
+            tl_die "$generated is missing from the encrypted settings. Add it: sops $TL_ENV_BASE.sops"
+        fi
+    fi
+done
+
+if tl_profile_enabled monitoring && [ -z "$(tl_setting METRICS_TOKEN)" ]; then
+    tl_die "Monitoring is on (COMPOSE_PROFILES) but METRICS_TOKEN is empty; Prometheus could not read the API's metrics."
 fi
 
-current="$(cat deploy/.release-current 2>/dev/null || true)"
+previous="$(tl_current_release)"
+export IMAGE_TAG="$tag"
 
-echo "Building release $tag"
-IMAGE_TAG="$tag" "${compose[@]}" build
+# --- 1. Images -----------------------------------------------------------------
 
-echo "Starting release $tag"
-IMAGE_TAG="$tag" "${compose[@]}" up -d --remove-orphans
-
-if [ -n "$current" ] && [ "$current" != "$tag" ]; then
-    echo "$current" > deploy/.release-previous
+if [ -n "$(tl_setting IMAGE_PREFIX)" ]; then
+    tl_log "Pulling release $tag from $(tl_setting IMAGE_PREFIX)"
+    "${TL_COMPOSE[@]}" pull --quiet migrate app web owner admin push-notifications caddy
+else
+    tl_log "Building release $tag"
+    "${TL_COMPOSE[@]}" build
 fi
-echo "$tag" > deploy/.release-current
 
-echo "Release $tag is live. Roll back with: deploy/rollback.sh"
+# Put the previous release back the same careful way.
+auto_rollback() {
+    local why="$1"
+    echo
+    echo "RELEASE $tag FAILED: $why"
+    if [ -z "$previous" ] || [ "$previous" = "$tag" ]; then
+        echo "No earlier release is recorded to go back to. Fix forward, or run deploy/rollback.sh <name>."
+        exit 1
+    fi
+    echo "Rolling back to $previous automatically."
+    if ROLLBACK_REASON="automatic: $why" "$TL_ROOT/deploy/rollback.sh" --locked "$previous"; then
+        echo "Release $previous is live again. Release $tag is NOT live; its images are kept for investigation."
+    else
+        echo "The automatic rollback did not complete either. See docs/ops/incident-response.md (deploy failures)."
+    fi
+    exit 1
+}
+
+# --- 2. Databases and Kafka: started if absent, never restarted ---------------
+
+tl_log "Making sure PostgreSQL, Redis and Kafka are up"
+"${TL_COMPOSE[@]}" up -d --no-recreate --no-build "${TL_INFRA_SERVICES[@]}"
+for svc in "${TL_INFRA_SERVICES[@]}"; do
+    mapfile -t ids < <(tl_service_ids "$svc")
+    tl_wait_healthy 180 "${ids[@]}" || tl_die "$svc is not healthy; nothing was changed."
+done
+
+# --- 3. Migrations, with the new code, while the old code serves --------------
+
+tl_log "Running migrations for $tag (the current release keeps serving)"
+if ! "${TL_COMPOSE[@]}" run --rm --no-deps migrate; then
+    tl_die "Migrations failed. The running release was not touched. Fix the migration and release again."
+fi
+
+# Staging only: demo accounts and orders (audit G-62).
+if [ "$TL_ENV" = "staging" ]; then
+    tl_log "Seeding staging demo data"
+    "${TL_COMPOSE[@]}" run --rm --no-deps demo-seed || echo "WARNING: the demo data could not be seeded; the release continues."
+fi
+
+if tl_profile_enabled monitoring; then
+    tl_log "Monitoring database account"
+    "$TL_ROOT/deploy/monitoring/postgres-monitor-role.sh"
+fi
+
+# --- 4. Stateless services, one at a time --------------------------------------
+
+first_release=0
+if [ -z "$(tl_service_ids app)" ]; then
+    first_release=1
+fi
+
+if (( first_release )); then
+    tl_log "First start on this server: starting everything"
+    "${TL_COMPOSE[@]}" up -d --no-build --remove-orphans
+else
+    for svc in "${TL_ROLLING_SERVICES[@]}"; do
+        tl_roll_service "$svc" || auto_rollback "$svc did not become healthy"
+    done
+
+    # --- 5. Services that run once ----------------------------------------
+    for svc in "${TL_SINGLETON_SERVICES[@]}"; do
+        tl_recreate_service "$svc" || auto_rollback "$svc did not become healthy"
+    done
+
+    # Caddy: a configuration change is reloaded in place (no dropped
+    # connections); a new Caddy image means a restart of a second or two.
+    caddy_id="$(tl_service_ids caddy | head -1)"
+    new_caddy_image="$(docker image inspect -f '{{.Id}}' "$(tl_setting IMAGE_PREFIX)tastylife-caddy:$tag" 2>/dev/null || true)"
+    if [ -n "$caddy_id" ] && [ "$(docker inspect -f '{{.Image}}' "$caddy_id")" = "$new_caddy_image" ]; then
+        tl_log "caddy: reloading its configuration"
+        "${TL_COMPOSE[@]}" exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+    else
+        tl_log "caddy: new image, restarting"
+        "${TL_COMPOSE[@]}" up -d --no-deps --no-build caddy
+    fi
+
+    # Monitoring is not on the customers' path: replaced plainly.
+    if tl_profile_enabled monitoring; then
+        "${TL_COMPOSE[@]}" up -d --no-build --remove-orphans prometheus alertmanager grafana node-exporter \
+            postgres-exporter redis-exporter kafka-exporter loki alloy
+    fi
+fi
+
+tl_record_release "$tag" "release${ROLLBACK_REASON:+ }${ROLLBACK_REASON:-}"
+
+# --- 6. Watch it -----------------------------------------------------------------
+
+tl_log "Release $tag is live; watching it for ${RELEASE_WATCH_SECONDS:-60} seconds"
+if ! tl_watch_release "${RELEASE_WATCH_SECONDS:-60}"; then
+    auto_rollback "unhealthy after going live"
+fi
+
+# Images older than the last five releases go, so the disk does not fill.
+mapfile -t keep < <(tail -n 5 "$TL_STATE_DIR/history" | awk '{print $2}' | sort -u)
+for repo in tastylife-api tastylife-api-web tastylife-push tastylife-restaurant-portal tastylife-admin tastylife-caddy; do
+    docker images --format '{{.Repository}}:{{.Tag}}' | grep -E "(^|/)$repo:" | while read -r image; do
+        image_tag="${image##*:}"
+        if ! printf '%s\n' "${keep[@]}" "$tag" "prod" | grep -qxF "$image_tag"; then
+            docker rmi "$image" >/dev/null 2>&1 || true
+        fi
+    done
+done
+
+echo "Release $tag is live and healthy. Roll back with: deploy/rollback.sh"

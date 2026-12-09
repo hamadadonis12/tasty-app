@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Infrastructure\Push;
 
 use App\Domain\Providers\PushSender;
+use App\Support\Resilience\Resilience;
+use App\Support\Resilience\ServiceUnavailable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -38,20 +40,25 @@ final class FcmPushSender implements PushSender
         return new self(is_array($json) ? $json : []);
     }
 
+    /**
+     * Behind the "fcm" circuit breaker, with short timeouts (audit G-96).
+     */
     public function send(string $token, string $title, string $body, array $data = []): array
     {
-        $response = Http::withToken($this->accessToken())
+        return app(Resilience::class)->guard('fcm', fn (): array => $this->post($token, $title, $body, $data), Resilience::outage(...));
+    }
+
+    /**
+     * @param  array<string, string>  $data
+     * @return array{delivered: bool, simulated: bool, unregistered: bool, provider: string, reference: ?string}
+     */
+    private function post(string $token, string $title, string $body, array $data): array
+    {
+        $response = app(Resilience::class)->http()
+            ->withToken($this->accessToken())
             ->acceptJson()
-            ->timeout(10)
             ->post("https://fcm.googleapis.com/v1/projects/{$this->credentials['project_id']}/messages:send", [
-                'message' => [
-                    'token' => $token,
-                    'notification' => ['title' => $title, 'body' => $body],
-                    // FCM data values must be strings.
-                    'data' => array_map('strval', $data),
-                    'android' => ['priority' => 'high'],
-                    'apns' => ['headers' => ['apns-priority' => '10']],
-                ],
+                'message' => $this->message($token, $title, $body, $data),
             ]);
 
         if ($response->successful()) {
@@ -64,8 +71,14 @@ final class FcmPushSender implements PushSender
             ];
         }
 
-        $errorCode = (string) collect($response->json('error.details') ?? [])
-            ->firstWhere('@type', 'type.googleapis.com/google.firebase.fcm.v1.FcmError')['errorCode'] ?? '';
+        if (ServiceUnavailable::isOutage($response)) {
+            throw new ServiceUnavailable("FCM is failing (HTTP {$response->status()}).");
+        }
+
+        // An error without FCM's own details used to crash here, reading a
+        // field of nothing.
+        $errorCode = (string) (collect($response->json('error.details') ?? [])
+            ->firstWhere('@type', 'type.googleapis.com/google.firebase.fcm.v1.FcmError')['errorCode'] ?? '');
 
         if ($response->status() === 404 || $errorCode === 'UNREGISTERED') {
             return [
@@ -78,6 +91,56 @@ final class FcmPushSender implements PushSender
         }
 
         throw new RuntimeException("FCM refused the notification (HTTP {$response->status()} {$errorCode}).");
+    }
+
+    /**
+     * The FCM message, shaped as the Push Notification Service shapes it
+     * (apps/push-notifications/src/senders/fcm.ts), so a server without that
+     * service behaves the same.
+     *
+     * A delivery offer (RM-47) reaches Android as data only, with its title
+     * and body, so the Driver app can build a notification that rings until
+     * answered and opens full screen; iPhones get a time-sensitive alert.
+     * Both expire with the offer.
+     *
+     * @param  array<string, string>  $data
+     * @return array<string, mixed>
+     */
+    private function message(string $token, string $title, string $body, array $data): array
+    {
+        // FCM data values must be strings.
+        $data = array_map('strval', $data);
+
+        if (($data['type'] ?? null) !== 'offer.created') {
+            return [
+                'token' => $token,
+                'notification' => ['title' => $title, 'body' => $body],
+                'data' => $data,
+                'android' => ['priority' => 'high', 'notification' => ['sound' => 'default']],
+                'apns' => ['headers' => ['apns-priority' => '10'], 'payload' => ['aps' => ['sound' => 'default']]],
+            ];
+        }
+
+        // Sent the moment the offer is made, so the offer's whole lifetime.
+        $ttl = max(1, (int) config('dispatch.offer_ttl_seconds'));
+
+        return [
+            'token' => $token,
+            'data' => $data + ['title' => $title, 'body' => $body, 'ttl_seconds' => (string) $ttl],
+            'android' => ['priority' => 'high', 'ttl' => "{$ttl}s"],
+            'apns' => [
+                'headers' => [
+                    'apns-priority' => '10',
+                    'apns-push-type' => 'alert',
+                    'apns-expiration' => (string) (time() + $ttl),
+                ],
+                'payload' => ['aps' => [
+                    'alert' => ['title' => $title, 'body' => $body],
+                    'sound' => 'default',
+                    'interruption-level' => 'time-sensitive',
+                ]],
+            ],
+        ];
     }
 
     public function isConfigured(): bool
@@ -95,10 +158,14 @@ final class FcmPushSender implements PushSender
         return Cache::remember('fcm.access_token.'.md5($this->credentials['client_email']), 3000, function (): string {
             $tokenUri = $this->credentials['token_uri'] ?? 'https://oauth2.googleapis.com/token';
 
-            $response = Http::asForm()->timeout(10)->post($tokenUri, [
+            $response = app(Resilience::class)->http()->asForm()->post($tokenUri, [
                 'grant_type' => 'urn:ietf:params:oauth:grant-type:jwt-bearer',
                 'assertion' => $this->signedAssertion($tokenUri),
             ]);
+
+            if (ServiceUnavailable::isOutage($response)) {
+                throw new ServiceUnavailable("Google's token service is failing (HTTP {$response->status()}).");
+            }
 
             if (! $response->successful() || ! is_string($response->json('access_token'))) {
                 throw new RuntimeException("Google refused the FCM service account (HTTP {$response->status()}).");
