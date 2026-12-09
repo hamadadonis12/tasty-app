@@ -125,6 +125,10 @@ final class MessageContractTest extends TestCase
         $device = DeviceToken::create(['user_id' => $user->id, 'app' => 'customer', 'install_id' => 'i-9', 'platform' => 'android', 'token' => $result['token'], 'push_service' => 'fcm', 'locale' => 'fr', 'last_seen_at' => now()]);
 
         app(PushResultHandler::class)->handle(['device_id' => $device->id] + $result);
+        // The same send reached another phone, so the sender works and the
+        // token is dead (NF-154: with nothing delivered it would be kept).
+        $reached = DeviceToken::create(['user_id' => $user->id, 'app' => 'customer', 'install_id' => 'i-10', 'platform' => 'android', 'token' => 'fcm-token-42', 'push_service' => 'fcm', 'locale' => 'fr', 'last_seen_at' => now()]);
+        app(PushResultHandler::class)->handle(['device_id' => $reached->id, 'token' => 'fcm-token-42', 'status' => 'delivered'] + $result);
 
         // Marked, then forgotten when its window is judged (PR #50 review 2).
         $this->assertNotNull($device->fresh()->getAttribute('unregistered_at'));
