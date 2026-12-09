@@ -15,6 +15,9 @@ use App\Models\Customer;
 use App\Models\CustomerAddress;
 use App\Models\PendingRegistration;
 use App\Models\User;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -345,6 +348,40 @@ final class CustomerAuthService
         $user->tokens()->whereNotIn('id', $keep)->delete();
     }
 
+    /**
+     * The successor a swapped token was given, kept encrypted until the
+     * retry window closes, so a repeat inside it gets the same one.
+     */
+    private static function keepSuccessor(PersonalAccessToken $old, int $id, string $plain, \DateTimeInterface|string $rotatedAt): void
+    {
+        $until = Carbon::parse($rotatedAt)->addSeconds(self::RETRY_WINDOW_SECONDS);
+
+        if ($until->isFuture()) {
+            Cache::put(self::successorKey($old), Crypt::encryptString(json_encode(['id' => $id, 'token' => $plain], JSON_THROW_ON_ERROR)), $until);
+        }
+    }
+
+    /** @return array{id: int, token: string}|null */
+    private static function keptSuccessor(PersonalAccessToken $old): ?array
+    {
+        $kept = Cache::get(self::successorKey($old));
+
+        try {
+            $value = is_string($kept) ? json_decode(Crypt::decryptString($kept), true, flags: JSON_THROW_ON_ERROR) : null;
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return is_array($value) && is_int($value['id'] ?? null) && is_string($value['token'] ?? null)
+            ? ['id' => $value['id'], 'token' => $value['token']]
+            : null;
+    }
+
+    private static function successorKey(PersonalAccessToken $old): string
+    {
+        return 'token-successor:'.$old->getKey();
+    }
+
     /** How long a replaced token keeps working (see refreshToken). */
     public const REFRESH_GRACE_MINUTES = 5;
 
@@ -376,13 +413,23 @@ final class CustomerAuthService
          * (PR #53 review, finding 4):
          *  - the app asked twice at once (two screens, a quick switch back
          *    to the app): within RETRY_WINDOW_SECONDS of the first swap,
-         *    another successor is issued and the earlier ones are kept, even
-         *    if one is already in use - whichever reply the app stores works;
+         *    the same successor is handed out again, so whichever reply the
+         *    app stores works;
          *  - the reply was lost: later on, if no successor has been used, the
          *    unused ones are replaced by a new one.
          * After the window, a swap of a token whose successor has been used
          * means two holders, one of them not the customer: every sign-in of
          * that device ends and is audited.
+         *
+         * Inside the window nothing new is minted (PR #60 review, finding 4).
+         * Each repeat used to issue another 30-day token, as many as anyone
+         * holding the old token asked for, and the newest-ten trim then
+         * pushed the customer's other phones out, unrecorded. Now a repeat
+         * gets the successor already issued - kept, encrypted, for the
+         * window - and is recorded. Should that copy be gone (a cache
+         * restart), one more successor at most is issued; past that the
+         * repeat is refused without ending anything. A swap never trims the
+         * customer's other sign-ins: it does not add a device.
          */
         $outcome = DB::transaction(function () use ($user, $current): array {
             /** @var PersonalAccessToken|null $locked */
@@ -397,11 +444,29 @@ final class CustomerAuthService
             $successors = $user->tokens()->where('name', $name)->where('id', '>', $locked->getKey());
             $rotatedAt = $locked->getAttribute('rotated_at');
 
-            if ($rotatedAt === null) {
+            $repeat = $rotatedAt !== null && now()->subSeconds(self::RETRY_WINDOW_SECONDS)->lt($rotatedAt);
+
+            if ($repeat) {
+                // Asked again within the window: the same successor. One
+                // signed out meanwhile is not brought back.
+                $kept = self::keptSuccessor($locked);
+
+                if ($kept !== null) {
+                    return (clone $successors)->whereKey($kept['id'])->exists()
+                        ? ['outcome' => 'repeated', 'token' => $kept['token']]
+                        : ['outcome' => 'revoked'];
+                }
+
+                // Its copy is gone: one more successor at most, beside a
+                // live one.
+                $live = (clone $successors)->count();
+
+                if ($live !== 1) {
+                    return ['outcome' => $live === 0 ? 'revoked' : 'refused'];
+                }
+            } elseif ($rotatedAt === null) {
                 // Any other token of this device is an older branch: it goes.
                 $user->tokens()->where('name', $name)->whereKeyNot($locked->getKey())->delete();
-            } elseif (now()->subSeconds(self::RETRY_WINDOW_SECONDS)->lt($rotatedAt)) {
-                // Asked twice at once: keep every successor.
             } elseif ((clone $successors)->whereNotNull('last_used_at')->exists()) {
                 $user->tokens()->where('name', $name)->delete();
 
@@ -423,16 +488,21 @@ final class CustomerAuthService
                 'replaced_by_id' => $new->accessToken->getKey(),
             ])->save();
 
-            self::keepNewestTokens($user);
+            self::keepSuccessor($locked, (int) $new->accessToken->getKey(), $new->plainTextToken, $rotatedAt ?? now());
 
-            return ['outcome' => 'issued', 'token' => $new->plainTextToken];
+            return ['outcome' => $repeat ? 'repeated' : 'issued', 'token' => $new->plainTextToken];
         });
+
+        if (in_array($outcome['outcome'], ['repeated', 'refused', 'revoked'], true)) {
+            // Usually the app asking twice; recorded so a replay is visible.
+            app(AuditLogger::class)->record('customer.token_refresh_repeated', $user, $user, 'refresh_token_'.$outcome['outcome']);
+        }
 
         if ($outcome['outcome'] === 'reused') {
             app(AuditLogger::class)->record('customer.token_reuse_detected', $user, $user, 'refresh_token_reused');
         }
 
-        if ($outcome['outcome'] !== 'issued') {
+        if (! in_array($outcome['outcome'], ['issued', 'repeated'], true)) {
             throw DomainException::of(ErrorCode::Unauthenticated, message: __('Your session has ended. Please sign in again.'));
         }
 
