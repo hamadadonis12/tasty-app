@@ -7,17 +7,22 @@ namespace Tests\Feature\Partners;
 use App\Application\Dispatch\DispatchService;
 use App\Application\Events\DomainEvents;
 use App\Application\Partners\PartnerApps;
+use App\Application\Partners\PartnerScopes;
 use App\Application\Partners\WebhookFanout;
 use App\Application\Partners\WebhookSender;
 use App\Application\Partners\WebhookUrlGuard;
 use App\Domain\Providers\HostResolver;
 use App\Domain\Shared\Exceptions\DomainException;
 use App\Models\Branch;
+use App\Models\Delivery;
+use App\Models\Driver;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\OutboxMessage;
 use App\Models\PartnerApp;
 use App\Models\PartnerWebhookDelivery;
 use App\Models\PartnerWebhookEndpoint;
+use App\Models\Payment;
 use App\Models\Restaurant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -27,6 +32,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Support\JsonSchema;
 use Tests\TestCase;
 
 /**
@@ -155,6 +161,82 @@ final class PartnerWebhooksTest extends TestCase
         $this->assertSame($this->myOrder->public_id, $placed['data']['order_id']);
         $this->assertArrayNotHasKey('payout_centimes', $created['data']);
         $this->assertArrayNotHasKey('payout_currency', $created['data']);
+    }
+
+    #[Test]
+    public function partners_receive_what_the_partner_schemas_describe_and_no_driver_id(): void
+    {
+        // Review of PR #60: partner bodies said "order.placed.v1" and the
+        // like, whose schemas require the very fields partners do not get;
+        // and the driver's id, the same across restaurants, was still sent.
+        $app = app(PartnerApps::class)->create(['name' => 'Platform', 'scopes' => ['orders:read'], 'platform_wide' => true], $this->admin);
+        app(PartnerApps::class)->addEndpoint($app, 'https://hooks.partner.example/all', PartnerScopes::EVENT_TYPES, $this->admin);
+
+        $order = $this->myOrder;
+        OrderItem::create([
+            'order_id' => $order->id, 'menu_item_id' => null, 'name' => 'Lab Classic',
+            'unit_price_centimes' => 850000, 'quantity' => 2, 'line_total_centimes' => 1700000,
+        ]);
+        $driver = Driver::factory()->create();
+        $delivery = (new Delivery)->forceFill([
+            'public_id' => (string) Str::uuid(), 'order_id' => $order->id, 'driver_id' => $driver->id,
+            'stage' => 'assigned', 'payout_centimes' => 150000, 'payout_currency' => 'CDF',
+        ]);
+        $payment = (new Payment)->forceFill([
+            'public_id' => (string) Str::uuid(), 'order_id' => $order->id, 'provider' => 'orange',
+            'method' => 'orange_money', 'amount_centimes' => 1950000, 'currency' => 'CDF', 'purpose' => 'order',
+        ]);
+        DB::transaction(function () use ($order, $delivery, $payment): void {
+            $events = app(DomainEvents::class);
+            $events->orderPlaced($order);
+            $events->orderStatusChanged($order, 'placed', 'accepted', $this->admin);
+            $events->deliveryCreated($delivery);
+            $events->deliveryAssigned($delivery);
+            $events->deliveryStageChanged($delivery, 'assigned', 'toRestaurant', 'driver');
+            $events->paymentStatusChanged($payment, null, 'pending');
+        });
+
+        app(WebhookFanout::class)->run();
+
+        $schemas = JsonSchema::partnerEvents();
+        $deliveries = PartnerWebhookDelivery::query()->orderBy('id')->get();
+        $this->assertSame(PartnerScopes::EVENT_TYPES, $deliveries->pluck('event_type')->all());
+
+        foreach ($deliveries as $sent) {
+            $body = $sent->payload;
+            $this->assertSame("partner.{$sent->event_type}.v1", $body['schema']);
+            $this->assertSame([], $schemas->errors($body['schema'].'.schema.json', $body), $sent->event_type);
+            $this->assertEqualsCanonicalizing(['schema', 'envelope', 'id', 'type', 'version', 'occurred_at', 'aggregate', 'data'], array_keys($body));
+            $this->assertEqualsCanonicalizing(PartnerScopes::PARTNER_FIELDS[$sent->event_type], array_keys($body['data']));
+
+            $flat = json_encode($body, JSON_THROW_ON_ERROR);
+            foreach ([$driver->public_id, $this->admin->public_id, (string) $order->customer?->public_id] as $person) {
+                $this->assertStringNotContainsString($person, $flat, $sent->event_type);
+            }
+            $this->assertArrayNotHasKey('driver_id', $body['data']);
+        }
+
+        $this->assertSame(['type' => 'user'], $deliveries->firstWhere('event_type', 'order.status_changed')->payload['data']['actor']);
+        $this->assertEqualsCanonicalizing(['delivery_id', 'order_id'], array_keys($deliveries->firstWhere('event_type', 'delivery.assigned')->payload['data']));
+    }
+
+    #[Test]
+    public function the_fields_sent_to_partners_are_the_ones_their_schemas_list(): void
+    {
+        // One schema per event type partners may subscribe to, and the envelope.
+        $schemas = JsonSchema::partnerEvents();
+        $expected = array_map(fn (string $type): string => "partner.{$type}.v1.schema.json", PartnerScopes::EVENT_TYPES);
+        $expected[] = 'partner.envelope.v1.schema.json';
+        sort($expected);
+        $this->assertSame($expected, $schemas->names());
+
+        foreach (PartnerScopes::EVENT_TYPES as $type) {
+            $schema = $schemas->load("partner.{$type}.v1.schema.json");
+            $listed = array_keys($schema['allOf'][1]['properties']['data']['properties']);
+            $this->assertSame(PartnerScopes::PARTNER_FIELDS[$type], $listed, $type);
+        }
+
+        $this->assertArrayNotHasKey('request_id', $schemas->load('partner.envelope.v1.schema.json')['properties']);
     }
 
     #[Test]

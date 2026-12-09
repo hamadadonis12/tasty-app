@@ -39,27 +39,66 @@ final class PartnerScopes
     }
 
     /**
-     * What a partner receives of a domain event: the same envelope and
-     * fields, less what identifies people or is internal - the customer's id,
-     * the driver's pay, the acting staff member and the request id
-     * (docs/api/partner.md).
+     * The fields of each event's `data` a partner receives (review of PR #60).
+     *
+     * A list of what is sent, not of what is held back, so a field added to
+     * an internal event later is not sent to partners until it is added here
+     * and to its partner schema (docs/api/partner-events, which a test checks
+     * against this list). Left out: the customer's id, the driver's id (the
+     * same driver across restaurants would let partners follow one person),
+     * the driver's pay, and which staff member acted.
+     */
+    public const PARTNER_FIELDS = [
+        'order.placed' => [
+            'order_id', 'reference', 'branch_id', 'restaurant_id', 'currency', 'subtotal_centimes', 'delivery_fee_centimes',
+            'busy_fee_centimes', 'small_order_fee_centimes', 'tax_centimes', 'tax_inclusive', 'discount_centimes', 'total_centimes',
+            'tip_centimes', 'items', 'placed_at', 'scheduled_for',
+        ],
+        'order.status_changed' => ['order_id', 'reference', 'branch_id', 'from', 'to', 'cancellation_code', 'actor'],
+        'delivery.created' => ['delivery_id', 'order_id', 'stage'],
+        'delivery.assigned' => ['delivery_id', 'order_id'],
+        'delivery.stage_changed' => ['delivery_id', 'order_id', 'from', 'to', 'actor'],
+        'payment.status_changed' => ['payment_id', 'order_id', 'from', 'to', 'provider', 'method', 'amount_centimes', 'currency', 'purpose'],
+    ];
+
+    /** The version of the partner event formats (docs/api/partner-events). */
+    public const PARTNER_VERSION = 1;
+
+    /** The partner schema an event type is sent in: "partner.order.placed.v1". */
+    public static function partnerSchema(string $type): string
+    {
+        return 'partner.'.$type.'.v'.self::PARTNER_VERSION;
+    }
+
+    /**
+     * What a partner receives of a domain event: the envelope, less the
+     * request id, with its own schema name, and of `data` only the fields
+     * in PARTNER_FIELDS; an actor says only what kind it was. Described by
+     * the schemas in docs/api/partner-events (docs/api/partner.md).
      *
      * @param  array<string, mixed>  $event
      * @return array<string, mixed>
      */
     public static function partnerView(array $event): array
     {
-        unset($event['request_id']);
+        $type = (string) ($event['type'] ?? '');
         $data = is_array($event['data'] ?? null) ? $event['data'] : [];
-        unset($data['customer_id'], $data['payout_centimes'], $data['payout_currency']);
+        $data = array_intersect_key($data, array_flip(self::PARTNER_FIELDS[$type] ?? []));
 
         if (isset($data['actor']) && is_array($data['actor'])) {
             $data['actor'] = ['type' => (string) ($data['actor']['type'] ?? 'system')];
         }
 
-        $event['data'] = $data;
-
-        return $event;
+        return [
+            'schema' => self::partnerSchema($type),
+            'envelope' => $event['envelope'] ?? 1,
+            'id' => $event['id'] ?? null,
+            'type' => $type,
+            'version' => self::PARTNER_VERSION,
+            'occurred_at' => $event['occurred_at'] ?? null,
+            'aggregate' => $event['aggregate'] ?? null,
+            'data' => $data,
+        ];
     }
 
     /** Domain events a webhook endpoint may receive (docs/events). */

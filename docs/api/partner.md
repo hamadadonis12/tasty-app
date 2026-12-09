@@ -133,41 +133,51 @@ The restaurants your key may read: `id`, `name`, `currency`.
 
 ### What is sent
 
-The domain events TastyLife publishes internally, in the same envelope and
-format as the JSON Schemas in [`docs/events`](../events), less what
-identifies people or is internal: no `customer_id`, no driver pay
-(`payout_centimes`, `payout_currency`), `actor` gives only its `type`, and
-there is no `request_id`. All of them are about orders, so an endpoint can
-only subscribe to them when its app has the `orders:read` scope (an app that
-loses the scope stops receiving them):
+A partner's view of the events TastyLife records about orders. Each body is
+described by a JSON Schema in [`docs/api/partner-events`](partner-events),
+named by its `schema` field: `partner.order.placed.v1` is
+`partner-events/partner.order.placed.v1.schema.json`, and
+`partner.envelope.v1.schema.json` describes what every body shares.
 
-| Event type | When |
-|---|---|
-| `order.placed` | A customer placed an order |
-| `order.status_changed` | Accepted, preparing, ready, dispatched, picked up, delivered or cancelled |
-| `delivery.created` | A delivery was opened (first dispatch or a reassignment) |
-| `delivery.assigned` | A driver took the delivery |
-| `delivery.stage_changed` | Every delivery stage, including cancelled and reassigned |
-| `payment.status_changed` | A payment started or changed status |
+Partners get less than TastyLife's internal events (`docs/events`, which are
+not a partner contract): no `request_id`, nothing that identifies a person -
+no customer id, no driver id, and of the `actor` who made a change only its
+`type` (`user`, `system`, `driver`, `admin`), never who - and nothing about
+the driver's pay. Only the fields the partner schemas list are sent.
+
+All of them are about orders, so an endpoint can only subscribe to them when
+its app has the `orders:read` scope (an app that loses the scope stops
+receiving them, including what was already queued):
+
+| Event type | `schema` | When | `data` |
+|---|---|---|---|
+| `order.placed` | `partner.order.placed.v1` | A customer placed an order | `order_id`, `reference`, `branch_id`, `restaurant_id`, `currency`, the amounts (`subtotal_centimes`, `delivery_fee_centimes`, `busy_fee_centimes`, `small_order_fee_centimes`, `tax_centimes`, `tax_inclusive`, `discount_centimes`, `total_centimes`, `tip_centimes`), `items`, `placed_at`, `scheduled_for` |
+| `order.status_changed` | `partner.order.status_changed.v1` | Accepted, preparing, ready, dispatched, picked up, delivered or cancelled | `order_id`, `reference`, `branch_id`, `from`, `to`, `cancellation_code`, `actor.type` |
+| `delivery.created` | `partner.delivery.created.v1` | A delivery was opened (first dispatch or a reassignment) | `delivery_id`, `order_id`, `stage` |
+| `delivery.assigned` | `partner.delivery.assigned.v1` | A driver took the delivery (which driver is not sent) | `delivery_id`, `order_id` |
+| `delivery.stage_changed` | `partner.delivery.stage_changed.v1` | Every delivery stage, including cancelled and reassigned | `delivery_id`, `order_id`, `from`, `to`, `actor.type` |
+| `payment.status_changed` | `partner.payment.status_changed.v1` | A payment started or changed status | `payment_id`, `order_id`, `from`, `to`, `provider`, `method`, `amount_centimes`, `currency`, `purpose` |
 
 Each is a `POST` to your address with a JSON body:
 
 ```json
 {
-  "schema": "order.status_changed.v1",
+  "schema": "partner.order.status_changed.v1",
   "envelope": 1,
   "id": "a6f0...",
   "type": "order.status_changed",
   "version": 1,
   "occurred_at": "2026-12-08T11:09:44.120Z",
   "aggregate": {"type": "order", "id": "0b9c..."},
-  "data": {"order_id": "0b9c...", "from": "accepted", "to": "preparing"}
+  "data": {"order_id": "0b9c...", "reference": "TL-7K2Q9D", "branch_id": "a81d...",
+           "from": "accepted", "to": "preparing", "cancellation_code": null,
+           "actor": {"type": "user"}}
 }
 ```
 
 Read `schema` first and ignore schemas you do not know: new event types and
-new optional fields in `data` can appear without notice; anything else is a
-new version (`...v2`).
+new optional fields in `data` can appear without notice (they are added to
+the schemas first); anything else is a new version (`...v2`).
 
 ### Headers
 

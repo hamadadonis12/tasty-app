@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.tastylife.cd/partner-events/partner.envelope.v1.schema.json",
+  "title": "Partner webhook envelope, version 1",
+  "description": "What every partner webhook body shares (docs/api/partner.md). The event itself is in data; its own schema (named by the schema field) says what data holds. Partners get less than TastyLife's internal events (docs/events): no request id, and nothing that identifies a customer, a driver or a staff member.",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "type": "string",
+      "pattern": "^partner\\.[a-z_]+\\.[a-z_]+\\.v[0-9]+$",
+      "description": "The schema file this body follows, without .schema.json: \"partner.order.placed.v1\". Read it first and ignore schemas you do not know."
+    },
+    "envelope": {
+      "const": 1,
+      "description": "Version of this envelope."
+    },
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique per event. A repeat delivery carries the same id: use it to ignore duplicates."
+    },
+    "type": {
+      "type": "string",
+      "pattern": "^[a-z_]+\\.[a-z_]+$"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Version of this partner event format; the same number as the schema name's."
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the change was committed (UTC)."
+    },
+    "aggregate": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "order",
+            "delivery",
+            "driver",
+            "payment"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "type",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "data": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "schema",
+    "envelope",
+    "id",
+    "type",
+    "version",
+    "occurred_at",
+    "aggregate",
+    "data"
+  ],
+  "additionalProperties": false
+}

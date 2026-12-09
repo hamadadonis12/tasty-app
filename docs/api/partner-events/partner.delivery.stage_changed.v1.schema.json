@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.tastylife.cd/partner-events/partner.delivery.stage_changed.v1.schema.json",
+  "title": "delivery.stage_changed for partners, version 1",
+  "description": "A delivery moved to another stage, including cancelled and reassigned. Which driver is not sent to partners. Sent to partner webhook endpoints subscribed to delivery.stage_changed (docs/api/partner.md).",
+  "allOf": [
+    {
+      "$ref": "partner.envelope.v1.schema.json"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": "partner.delivery.stage_changed.v1"
+        },
+        "type": {
+          "const": "delivery.stage_changed"
+        },
+        "version": {
+          "const": 1
+        },
+        "aggregate": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "delivery"
+            }
+          }
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "delivery_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "order_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "from": {
+              "type": "string",
+              "enum": [
+                "offerPending",
+                "assigned",
+                "toRestaurant",
+                "atRestaurant",
+                "pickedUp",
+                "toCustomer",
+                "arrived",
+                "handover",
+                "delivered",
+                "cancelled",
+                "reassigned"
+              ]
+            },
+            "to": {
+              "type": "string",
+              "enum": [
+                "offerPending",
+                "assigned",
+                "toRestaurant",
+                "atRestaurant",
+                "pickedUp",
+                "toCustomer",
+                "arrived",
+                "handover",
+                "delivered",
+                "cancelled",
+                "reassigned"
+              ]
+            },
+            "actor": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "driver",
+                    "admin",
+                    "system"
+                  ]
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "additionalProperties": false,
+              "description": "Who made the change: a kind of actor only, never which person."
+            }
+          },
+          "required": [
+            "delivery_id",
+            "order_id",
+            "from",
+            "to",
+            "actor"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  ]
+}

@@ -8,7 +8,8 @@ use InvalidArgumentException;
 use RuntimeException;
 
 /**
- * Checks a message against the JSON Schemas in docs/events (audit G-95).
+ * Checks a message against the JSON Schemas in docs/events (audit G-95),
+ * or a partner webhook body against docs/api/partner-events.
  *
  * A deliberately small validator for the part of JSON Schema 2020-12 those
  * files use. It refuses any keyword it does not implement, rather than
@@ -36,6 +37,12 @@ final class JsonSchema
     public static function events(): self
     {
         return new self(dirname(__DIR__, 4).'/docs/events');
+    }
+
+    /** What partner webhooks send (docs/api/partner-events, review of PR #60). */
+    public static function partnerEvents(): self
+    {
+        return new self(dirname(__DIR__, 4).'/docs/api/partner-events');
     }
 
     /**
