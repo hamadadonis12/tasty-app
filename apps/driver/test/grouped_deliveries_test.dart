@@ -1,4 +1,5 @@
 import 'package:driver/core/result.dart';
+import 'package:driver/domain/models/delivery_models.dart';
 import 'package:driver/domain/models/driver_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
