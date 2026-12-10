@@ -178,7 +178,7 @@ final class TranslationTest extends TestCase
         $restaurant = Restaurant::factory()->create();
         $branch = Branch::factory()->create(['restaurant_id' => $restaurant->id]);
         $owner = User::factory()->owner()->create();
-        RestaurantUser::create(['restaurant_id' => $restaurant->id, 'user_id' => $owner->id, 'role' => 'owner']);
+        RestaurantUser::factory()->owner()->create(['restaurant_id' => $restaurant->id, 'user_id' => $owner->id]);
 
         Order::factory()->create(['branch_id' => $branch->id, 'status' => 'placed', 'placed_at' => now()->subMinutes(30)]);
 

@@ -118,7 +118,7 @@ final class EarningsAndAdminDetailsTest extends TestCase
     {
         $restaurant = Restaurant::factory()->create();
         $owner = User::factory()->owner()->create();
-        RestaurantUser::create(['restaurant_id' => $restaurant->id, 'user_id' => $owner->id, 'role' => 'owner']);
+        RestaurantUser::factory()->owner()->create(['restaurant_id' => $restaurant->id, 'user_id' => $owner->id]);
 
         foreach ([Branch::factory()->create(['restaurant_id' => $restaurant->id, 'name' => 'Gombe']),
             Branch::factory()->create(['restaurant_id' => $restaurant->id, 'name' => 'Gombe'])] as $branch) {
@@ -137,9 +137,9 @@ final class EarningsAndAdminDetailsTest extends TestCase
     {
         $restaurant = Restaurant::factory()->create();
         $owner = User::factory()->owner()->create();
-        RestaurantUser::create(['restaurant_id' => $restaurant->id, 'user_id' => $owner->id, 'role' => 'owner']);
+        RestaurantUser::factory()->owner()->create(['restaurant_id' => $restaurant->id, 'user_id' => $owner->id]);
         $staff = User::factory()->staff()->create();
-        RestaurantUser::create(['restaurant_id' => $restaurant->id, 'user_id' => $staff->id, 'role' => 'staff']);
+        RestaurantUser::factory()->staff()->create(['restaurant_id' => $restaurant->id, 'user_id' => $staff->id]);
         $staff->createToken('owner-portal:test');
 
         $this->actingAs($owner)->deleteJson("/api/v1/owner/restaurants/{$restaurant->public_id}/staff/{$staff->public_id}")

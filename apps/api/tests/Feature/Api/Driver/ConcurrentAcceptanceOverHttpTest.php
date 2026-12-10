@@ -12,6 +12,7 @@ use App\Models\Order;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Support\FreePort;
 use Tests\TestCase;
 
 /**
@@ -41,7 +42,8 @@ final class ConcurrentAcceptanceOverHttpTest extends TestCase
         $this->restoreAuditTruncationGuard();
     }
 
-    private const PORT = 8129;
+    /** Picked when the server starts: a fixed one could be taken (G-165). */
+    private int $port = 0;
 
     /** @var resource|null */
     private $server = null;
@@ -61,7 +63,7 @@ final class ConcurrentAcceptanceOverHttpTest extends TestCase
 
     private function baseUrl(): string
     {
-        return 'http://127.0.0.1:'.self::PORT;
+        return 'http://127.0.0.1:'.$this->port;
     }
 
     /**
@@ -102,10 +104,12 @@ final class ConcurrentAcceptanceOverHttpTest extends TestCase
          * child that does not inherit -d flags, so the setting has to go on
          * the process that actually serves.
          */
+        $this->port = FreePort::pick();
+
         $this->server = proc_open(
             [
                 'php', '-d', 'ffi.enable=1',
-                '-S', '127.0.0.1:'.self::PORT,
+                '-S', '127.0.0.1:'.$this->port,
                 '-t', base_path('public'),
                 base_path('public/index.php'),
             ],
@@ -116,7 +120,9 @@ final class ConcurrentAcceptanceOverHttpTest extends TestCase
         );
 
         if (! is_resource($this->server)) {
-            $this->markTestSkipped('Could not start a local server for the concurrency test.');
+            // Failed, not skipped (G-165): a skipped race test looks green
+            // while proving nothing.
+            $this->fail('Could not start a local PHP server for the concurrency test (php -S on 127.0.0.1).');
         }
 
         // Wait for it to answer rather than guessing at a sleep duration.
@@ -130,8 +136,13 @@ final class ConcurrentAcceptanceOverHttpTest extends TestCase
             usleep(100_000);
         }
 
+        $errors = '';
+        if (is_resource($this->pipes[2] ?? null)) {
+            stream_set_blocking($this->pipes[2], false);
+            $errors = (string) stream_get_contents($this->pipes[2], 4000);
+        }
         $this->stopServer();
-        $this->markTestSkipped('The local server did not become ready in time.');
+        $this->fail("The local PHP server on port {$this->port} did not answer /up within 10 seconds. Its error output:\n{$errors}");
     }
 
     private function stopServer(): void
@@ -150,7 +161,7 @@ final class ConcurrentAcceptanceOverHttpTest extends TestCase
             if ($status['running'] ?? false) {
                 // artisan serve runs the real server as a child, so the group
                 // has to go, not just the wrapper.
-                @exec('pkill -f "127.0.0.1:'.self::PORT.'"');
+                @exec('pkill -f "127.0.0.1:'.$this->port.'"');
             }
 
             proc_terminate($this->server);
@@ -221,25 +232,18 @@ final class ConcurrentAcceptanceOverHttpTest extends TestCase
         $first = Driver::factory()->readyInGombe()->create();
         $second = Driver::factory()->readyInGombe()->create();
 
-        $delivery = Delivery::create([
+        $delivery = Delivery::factory()->create([
             'order_id' => $order->id,
-            'stage' => 'offerPending',
-            'branch_h3' => $branch->h3_cell,
-            'customer_h3' => $order->address->h3_cell,
-            'payout_centimes' => 250000,
         ]);
 
         $offers = [];
         $tokens = [];
 
         foreach ([$first, $second] as $rank => $driver) {
-            $offers[$rank] = DispatchOffer::create([
+            $offers[$rank] = DispatchOffer::factory()->create([
                 'delivery_id' => $delivery->id,
                 'driver_id' => $driver->id,
-                'status' => 'offered',
                 'rank' => $rank + 1,
-                'expires_at' => now()->addSeconds(45),
-                'offered_at' => now(),
             ]);
             $tokens[$rank] = $driver->user->createToken('race-'.$rank)->plainTextToken;
         }
@@ -279,21 +283,13 @@ final class ConcurrentAcceptanceOverHttpTest extends TestCase
         $order = Order::factory()->ready()->create(['branch_id' => $branch->id]);
         $driver = Driver::factory()->readyInGombe()->create();
 
-        $delivery = Delivery::create([
+        $delivery = Delivery::factory()->create([
             'order_id' => $order->id,
-            'stage' => 'offerPending',
-            'branch_h3' => $branch->h3_cell,
-            'customer_h3' => $order->address->h3_cell,
-            'payout_centimes' => 250000,
         ]);
 
-        $offer = DispatchOffer::create([
+        $offer = DispatchOffer::factory()->create([
             'delivery_id' => $delivery->id,
             'driver_id' => $driver->id,
-            'status' => 'offered',
-            'rank' => 1,
-            'expires_at' => now()->addSeconds(45),
-            'offered_at' => now(),
         ]);
 
         $token = $driver->user->createToken('retry')->plainTextToken;

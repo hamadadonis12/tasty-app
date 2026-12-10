@@ -331,9 +331,11 @@ final class OfferSweeperTest extends TestCase
 
         $this->expectException(UniqueConstraintViolationException::class);
 
-        DispatchOffer::create([
-            'delivery_id' => $other->id, 'driver_id' => $driver->id, 'status' => 'offered',
-            'rank' => 1, 'score' => 0, 'expires_at' => now()->addMinute(), 'offered_at' => now(),
+        DispatchOffer::factory()->create([
+            'delivery_id' => $other->id,
+            'driver_id' => $driver->id,
+            'score' => 0,
+            'expires_at' => now()->addMinute(),
         ]);
         $this->assertNotNull($delivery);
     }

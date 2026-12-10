@@ -218,7 +218,7 @@ final class GrowthTest extends TestCase
         $this->assertSame('bronze', $tiers->tierFor($this->customer)['code']);
         $this->assertSame(500, $tiers->nextTierFor($this->customer)['points_needed']);
 
-        LoyaltyEntry::create(['customer_id' => $this->customer->id, 'reason' => 'earned', 'points' => 600, 'occurred_at' => now()->subMonth()]);
+        LoyaltyEntry::factory()->create(['customer_id' => $this->customer->id, 'reason' => 'earned', 'points' => 600, 'occurred_at' => now()->subMonth()]);
         $this->assertSame('silver', $tiers->tierFor($this->customer)['code']);
 
         // 10,000 FC of food (the 2,000 FC delivery fee earns nothing, G-174):

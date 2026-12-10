@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Domain\Customers\OtpPurpose;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
 
@@ -18,6 +19,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 class OtpCode extends Model
 {
+    use HasFactory;
     use MassPrunable;
 
     protected $guarded = [];

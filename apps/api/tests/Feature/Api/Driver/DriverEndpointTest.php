@@ -897,13 +897,11 @@ final class DriverEndpointTest extends TestCase
     private function deliveredFor(int $payout, string $currency = 'CDF'): Delivery
     {
         $order = Order::factory()->ready()->create(['branch_id' => $this->branch->id]);
-        $delivery = Delivery::create([
+        $delivery = Delivery::factory()->create([
             'order_id' => $order->id,
             'driver_id' => $this->driver->id,
             'stage' => 'delivered',
             'delivered_at' => now(),
-            'branch_h3' => $this->branch->h3_cell,
-            'customer_h3' => $order->address->h3_cell,
             'payout_centimes' => $payout,
             'payout_currency' => $currency,
         ]);

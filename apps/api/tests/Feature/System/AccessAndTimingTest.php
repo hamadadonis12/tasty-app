@@ -41,10 +41,10 @@ final class AccessAndTimingTest extends TestCase
         Branch::factory()->create(['restaurant_id' => $restaurant->id]);
 
         $owner = User::factory()->owner()->create();
-        RestaurantUser::create(['restaurant_id' => $restaurant->id, 'user_id' => $owner->id, 'role' => 'owner']);
+        RestaurantUser::factory()->owner()->create(['restaurant_id' => $restaurant->id, 'user_id' => $owner->id]);
 
         $cashier = User::factory()->staff()->create();
-        $membership = RestaurantUser::create(['restaurant_id' => $restaurant->id, 'user_id' => $cashier->id, 'role' => 'staff']);
+        $membership = RestaurantUser::factory()->staff()->create(['restaurant_id' => $restaurant->id, 'user_id' => $cashier->id]);
         $membership->branches()->attach($gombe->id);
 
         $audiences = app(RealtimeAudiences::class);

@@ -59,7 +59,7 @@ final class DriverEmailMoveTest extends TestCase
         $owner = $this->driver('boss@burgerlab.cd');
         $owner->assignRole('restaurant_owner');
         $member = $this->driver('cook@burgerlab.cd');
-        RestaurantUser::create(['restaurant_id' => Restaurant::factory()->create()->id, 'user_id' => $member->id, 'role' => 'staff']);
+        RestaurantUser::factory()->staff()->create(['restaurant_id' => Restaurant::factory()->create()->id, 'user_id' => $member->id]);
         $placeholder = $this->driver('driver-abc@drivers.tastylife.invalid');
 
         $this->migration()->up();

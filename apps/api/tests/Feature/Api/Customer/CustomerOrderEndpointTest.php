@@ -430,9 +430,9 @@ final class CustomerOrderEndpointTest extends TestCase
     #[Test]
     public function a_retry_does_not_write_a_second_history_event_or_spend_points_twice(): void
     {
-        LoyaltyEntry::create([
-            'customer_id' => $this->customer->id, 'reason' => 'bonus',
-            'points' => 1000, 'occurred_at' => now(),
+        LoyaltyEntry::factory()->create([
+            'customer_id' => $this->customer->id,
+            'points' => 1000,
         ]);
 
         BranchMenuItem::create([
@@ -648,13 +648,10 @@ final class CustomerOrderEndpointTest extends TestCase
         $driver = Driver::factory()->readyInGombe()->create();
         $driver->user->forceFill(['name' => 'Papy Ndala'])->save();
 
-        $delivery = Delivery::create([
+        $delivery = Delivery::factory()->create([
             'order_id' => $order->id,
             'driver_id' => $driver->id,
             'stage' => 'toCustomer',
-            'branch_h3' => $this->branch->h3_cell,
-            'customer_h3' => $order->address->h3_cell,
-            'payout_centimes' => 250000,
         ]);
 
         $during = $this->getJson('/api/v1/customer/orders/'.$placed->json('data.id').'/tracking', $this->headers())
@@ -683,13 +680,10 @@ final class CustomerOrderEndpointTest extends TestCase
         $order = Order::sole();
         $driver = Driver::factory()->readyInGombe()->create();
 
-        Delivery::create([
+        Delivery::factory()->create([
             'order_id' => $order->id,
             'driver_id' => $driver->id,
             'stage' => 'toCustomer',
-            'branch_h3' => $this->branch->h3_cell,
-            'customer_h3' => $order->address->h3_cell,
-            'payout_centimes' => 250000,
         ]);
 
         $body = $this->getJson('/api/v1/customer/orders/'.$placed->json('data.id').'/tracking', $this->headers())
@@ -758,15 +752,16 @@ final class CustomerOrderEndpointTest extends TestCase
     #[Test]
     public function the_ledger_explains_the_balance_and_shows_nobody_elses(): void
     {
-        LoyaltyEntry::create([
-            'customer_id' => $this->customer->id, 'reason' => 'bonus',
-            'points' => 500, 'note' => 'Welcome', 'occurred_at' => now(),
+        LoyaltyEntry::factory()->create([
+            'customer_id' => $this->customer->id,
+            'points' => 500,
+            'note' => 'Welcome',
         ]);
 
         [$other] = $this->register('+243850000002', 'b@example.test');
-        LoyaltyEntry::create([
-            'customer_id' => $other->id, 'reason' => 'bonus',
-            'points' => 9999, 'occurred_at' => now(),
+        LoyaltyEntry::factory()->create([
+            'customer_id' => $other->id,
+            'points' => 9999,
         ]);
 
         $response = $this->getJson('/api/v1/customer/loyalty/ledger', $this->headers())->assertOk();

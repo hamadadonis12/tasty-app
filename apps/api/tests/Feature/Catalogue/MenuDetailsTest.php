@@ -118,7 +118,7 @@ final class MenuDetailsTest extends TestCase
         ])->assertStatus(422);
 
         $staff = User::factory()->staff()->create();
-        RestaurantUser::create(['restaurant_id' => $this->restaurant->id, 'user_id' => $staff->id, 'role' => 'staff']);
+        RestaurantUser::factory()->staff()->create(['restaurant_id' => $this->restaurant->id, 'user_id' => $staff->id]);
         $this->actingAs($staff)->putJson("/api/v1/owner/branches/{$this->branch->public_id}/menu/categories/{$this->category->public_id}/serving-times", ['windows' => []])
             ->assertForbidden();
     }

@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Domain\Payments\PaymentMethod;
 use App\Domain\Payments\PaymentStatus;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -21,6 +22,8 @@ use Illuminate\Support\Str;
  */
 final class Payment extends Model
 {
+    use HasFactory;
+
     protected $guarded = [];
 
     /** Paying for the order (and a tip chosen at checkout). */

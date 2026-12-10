@@ -118,9 +118,14 @@ final class OperationalRetentionTest extends TestCase
 
     private function offer(Delivery $delivery, string $status, \DateTimeInterface $at): DispatchOffer
     {
-        return DispatchOffer::create([
-            'delivery_id' => $delivery->id, 'driver_id' => $this->driver->id, 'status' => $status,
-            'rank' => 1, 'score' => 1.0, 'offered_at' => $at, 'expires_at' => $at, 'responded_at' => $at,
+        return DispatchOffer::factory()->create([
+            'delivery_id' => $delivery->id,
+            'driver_id' => $this->driver->id,
+            'status' => $status,
+            'score' => 1.0,
+            'offered_at' => $at,
+            'expires_at' => $at,
+            'responded_at' => $at,
         ]);
     }
 

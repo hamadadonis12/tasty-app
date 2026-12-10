@@ -562,9 +562,9 @@ final class CartAndOrderTest extends TestCase
     #[Test]
     public function points_are_never_spent_unless_the_customer_asks(): void
     {
-        LoyaltyEntry::create([
-            'customer_id' => $this->customer->id, 'reason' => 'bonus',
-            'points' => 500, 'occurred_at' => now(),
+        LoyaltyEntry::factory()->create([
+            'customer_id' => $this->customer->id,
+            'points' => 500,
         ]);
 
         $order = $this->orders->place($this->customer, $this->branch, $this->address, [$this->line()], 'k');
@@ -577,9 +577,9 @@ final class CartAndOrderTest extends TestCase
     #[Test]
     public function chosen_points_are_redeemed_with_the_order(): void
     {
-        LoyaltyEntry::create([
-            'customer_id' => $this->customer->id, 'reason' => 'bonus',
-            'points' => 1000, 'occurred_at' => now(),
+        LoyaltyEntry::factory()->create([
+            'customer_id' => $this->customer->id,
+            'points' => 1000,
         ]);
 
         $order = $this->orders->place(
@@ -599,9 +599,9 @@ final class CartAndOrderTest extends TestCase
     #[Test]
     public function only_the_points_the_capped_discount_uses_are_spent(): void
     {
-        LoyaltyEntry::create([
-            'customer_id' => $this->customer->id, 'reason' => 'bonus',
-            'points' => 100000, 'occurred_at' => now(),
+        LoyaltyEntry::factory()->create([
+            'customer_id' => $this->customer->id,
+            'points' => 100000,
         ]);
 
         $order = $this->orders->place(
@@ -618,9 +618,9 @@ final class CartAndOrderTest extends TestCase
     #[Test]
     public function cancelling_an_order_gives_the_spent_points_back(): void
     {
-        LoyaltyEntry::create([
-            'customer_id' => $this->customer->id, 'reason' => 'bonus',
-            'points' => 1000, 'occurred_at' => now(),
+        LoyaltyEntry::factory()->create([
+            'customer_id' => $this->customer->id,
+            'points' => 1000,
         ]);
 
         $order = $this->orders->place(
@@ -638,9 +638,9 @@ final class CartAndOrderTest extends TestCase
     #[Test]
     public function spending_more_points_than_you_have_creates_no_order(): void
     {
-        LoyaltyEntry::create([
-            'customer_id' => $this->customer->id, 'reason' => 'bonus',
-            'points' => 50, 'occurred_at' => now(),
+        LoyaltyEntry::factory()->create([
+            'customer_id' => $this->customer->id,
+            'points' => 50,
         ]);
 
         try {
@@ -661,9 +661,9 @@ final class CartAndOrderTest extends TestCase
     #[Test]
     public function the_ledger_cannot_be_rewritten(): void
     {
-        $entry = LoyaltyEntry::create([
-            'customer_id' => $this->customer->id, 'reason' => 'bonus',
-            'points' => 100, 'occurred_at' => now(),
+        $entry = LoyaltyEntry::factory()->create([
+            'customer_id' => $this->customer->id,
+            'points' => 100,
         ]);
 
         $this->expectException(\LogicException::class);
@@ -673,9 +673,9 @@ final class CartAndOrderTest extends TestCase
     #[Test]
     public function a_reversal_returns_points_spent_on_an_order(): void
     {
-        LoyaltyEntry::create([
-            'customer_id' => $this->customer->id, 'reason' => 'bonus',
-            'points' => 1000, 'occurred_at' => now(),
+        LoyaltyEntry::factory()->create([
+            'customer_id' => $this->customer->id,
+            'points' => 1000,
         ]);
 
         $order = $this->orders->place(

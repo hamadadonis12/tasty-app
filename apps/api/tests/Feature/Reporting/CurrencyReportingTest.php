@@ -125,10 +125,13 @@ final class CurrencyReportingTest extends TestCase
 
         foreach ([['CDF', 300000], ['CDF', 200000], ['USD', 150]] as [$currency, $amount]) {
             $order = Order::factory()->status(OrderStatus::Delivered)->create(['currency' => $currency]);
-            $delivery = Delivery::create([
-                'order_id' => $order->id, 'driver_id' => $driver->id, 'stage' => 'delivered',
+            $delivery = Delivery::factory()->create([
+                'order_id' => $order->id,
+                'driver_id' => $driver->id,
+                'stage' => 'delivered',
                 'branch_h3' => '8a2a1072b59ffff', 'customer_h3' => '8a2a1072b59ffff',
-                'payout_centimes' => $amount, 'payout_currency' => $currency,
+                'payout_centimes' => $amount,
+                'payout_currency' => $currency,
             ]);
             DriverEarning::create([
                 'driver_id' => $driver->id, 'delivery_id' => $delivery->id, 'amount_centimes' => $amount,
@@ -154,7 +157,7 @@ final class CurrencyReportingTest extends TestCase
     {
         $branch = $this->dollarBranch();
         $owner = User::factory()->owner()->create();
-        RestaurantUser::create(['restaurant_id' => $branch->restaurant_id, 'user_id' => $owner->id, 'role' => 'owner']);
+        RestaurantUser::factory()->owner()->create(['restaurant_id' => $branch->restaurant_id, 'user_id' => $owner->id]);
 
         foreach ([['USD', 2000], ['USD', 3000], ['CDF', 900000]] as [$currency, $total]) {
             Order::factory()->status(OrderStatus::Delivered)->create([
