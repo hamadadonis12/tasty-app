@@ -20,6 +20,17 @@ class DriverMetrics {
   static const double minTouchTarget = 48;
 
   static const double pagePadding = 20;
+
+  /// The main buttons over the map: easy to hit one-handed, on the move.
+  static const double largeTouchTarget = 64;
+}
+
+/// Colours the shared tokens do not have.
+class DriverColors {
+  DriverColors._();
+
+  /// "Online": a dark green that stays readable in full sun, with white text.
+  static const Color online = Color(0xFF17703A);
 }
 
 /// Amounts arrive as integer centimes and are formatted once, here.
@@ -66,6 +77,7 @@ class DriverPrimaryAction extends StatelessWidget {
     required this.onPressed,
     this.busy = false,
     this.icon,
+    this.large = false,
   });
 
   final String label;
@@ -77,6 +89,10 @@ class DriverPrimaryAction extends StatelessWidget {
   final bool busy;
   final IconData? icon;
 
+  /// Taller, with bigger words: the main button over the map (accepting an
+  /// offer, the next delivery step), where it has to be hit in a hurry.
+  final bool large;
+
   @override
   Widget build(BuildContext context) {
     return Semantics(
@@ -86,7 +102,7 @@ class DriverPrimaryAction extends StatelessWidget {
       child: SizedBox(
         width: double.infinity,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: DriverMetrics.minTouchTarget),
+          constraints: BoxConstraints(minHeight: large ? DriverMetrics.largeTouchTarget : DriverMetrics.minTouchTarget),
           child: FilledButton(
             onPressed: busy ? null : onPressed,
             style: FilledButton.styleFrom(
@@ -112,7 +128,7 @@ class DriverPrimaryAction extends StatelessWidget {
                         child: Text(
                           label,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: large ? 19 : 16),
                         ),
                       ),
                     ],
@@ -231,10 +247,14 @@ enum BannerTone { info, warning, error }
 /// that could extend an offer - the widget does not even hold a mutable copy
 /// of the expiry.
 class OfferCountdown extends StatefulWidget {
-  const OfferCountdown({super.key, required this.expiresAt, required this.onExpired, this.clock});
+  const OfferCountdown({super.key, required this.expiresAt, required this.onExpired, this.clock, this.ring = false});
 
   final DateTime expiresAt;
   final VoidCallback onExpired;
+
+  /// Drawn as a ring that empties as time runs out (the offer card over the
+  /// map), rather than a small pill. Same clock, same deadline.
+  final bool ring;
 
   /// Injectable so tests can be exact rather than sleeping.
   final DateTime Function()? clock;
@@ -247,11 +267,15 @@ class _OfferCountdownState extends State<OfferCountdown> {
   Timer? _timer;
   bool _notified = false;
 
+  /// The time there was when this offer first showed: the full ring.
+  late Duration _total;
+
   DateTime get _now => (widget.clock ?? DateTime.now)();
 
   @override
   void initState() {
     super.initState();
+    _total = _remaining;
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() {});
       _notifyIfExpired();
@@ -270,6 +294,7 @@ class _OfferCountdownState extends State<OfferCountdown> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.expiresAt != widget.expiresAt) {
       _notified = false;
+      _total = _remaining;
       _notifyIfExpired();
     }
   }
@@ -299,6 +324,46 @@ class _OfferCountdownState extends State<OfferCountdown> {
   Widget build(BuildContext context) {
     final seconds = _remaining.inSeconds;
     final urgent = seconds <= 10;
+
+    if (widget.ring) {
+      final total = _total.inMilliseconds;
+      final left = total <= 0 ? 0.0 : (_remaining.inMilliseconds / total).clamp(0.0, 1.0);
+
+      return Semantics(
+        liveRegion: true,
+        label: AppLocalizations.of(context).secondsToRespond(seconds),
+        excludeSemantics: true,
+        child: SizedBox(
+          width: 72,
+          height: 72,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // A fixed value, redrawn once a second by the timer: no
+              // animation runs between ticks.
+              CircularProgressIndicator(
+                value: left,
+                strokeWidth: 7,
+                backgroundColor: TastyColors.surfaceContainerHigh,
+                color: urgent ? TastyColors.error : TastyColors.brandInk,
+              ),
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: FittedBox(
+                  child: Text(
+                    '${seconds}s',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      color: urgent ? TastyColors.error : TastyColors.brandInk,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     return Semantics(
       liveRegion: true,
