@@ -6,6 +6,8 @@ import '../../api/api_error.dart';
 import '../../domain/models/order_models.dart';
 import '../session/customer_session.dart';
 import '../../l10n/tr.dart';
+import '../../services/customer_live_updates.dart';
+import '../../services/live_order_card.dart';
 
 /// Following a real order.
 ///
@@ -16,21 +18,41 @@ import '../../l10n/tr.dart';
 /// than one that says it does not know yet.
 ///
 /// Polling follows the interval the server asks for, pauses while the app is
-/// in the background, and stops for good once the order is finished.
+/// in the background, and stops for good once the order is finished. With
+/// the live-update socket connected (G-20) it checks at once when the order
+/// moves, and on its timer only every [liveSeconds] seconds as a safety net.
+///
+/// Every answer also updates the lock-screen card (CA-10), and a finished
+/// order removes it.
 class TrackingController extends ChangeNotifier with WidgetsBindingObserver {
   TrackingController({
     required CustomerSession session,
     bool observeLifecycle = true,
     this.onDelivered,
     this.onCancelled,
+    CustomerLiveUpdates? live,
+    LiveOrderCard? card,
   })  : _session = session,
-        _observeLifecycle = observeLifecycle {
+        _observeLifecycle = observeLifecycle,
+        _live = live,
+        _card = card {
     if (_observeLifecycle) WidgetsBinding.instance.addObserver(this);
     _session.addListener(_onSessionChanged);
+    _liveChanges = live?.orderChanges.listen(_onLiveChange);
   }
 
   final CustomerSession _session;
   final bool _observeLifecycle;
+
+  /// The live-update socket, when the app has one (G-20).
+  final CustomerLiveUpdates? _live;
+  StreamSubscription<String?>? _liveChanges;
+
+  /// The lock-screen card (CA-10), when this screen drives one.
+  final LiveOrderCard? _card;
+
+  /// How often the timer still checks while the live socket is connected.
+  static const liveSeconds = 20;
 
   /// Called once the backend confirms the order was delivered.
   ///
@@ -124,17 +146,19 @@ class TrackingController extends ChangeNotifier with WidgetsBindingObserver {
   /// The backend's estimate, when it gave one. No local arithmetic.
   DateTime? get arrivingAt => _tracking?.dropoffEtaAt;
 
-  String get statusLabel {
-    final t = _tracking;
+  String get statusLabel => orderStatusLabel(_order, _tracking);
 
+  /// The order's state in words, from what the backend said. Shared with the
+  /// lock-screen card (CA-10), so the two never word the same stage apart.
+  static String orderStatusLabel(CustomerOrder? order, OrderTracking? t) {
     // A finished order says so (audit NF-088): a cancelled order whose
     // delivery was still moving used to keep showing "Heading to you".
-    final known = [t?.status, _order?.status];
+    final known = [t?.status, order?.status];
     final orderStatus = known.contains('cancelled')
         ? 'cancelled'
         : known.contains('delivered')
             ? 'delivered'
-            : _order?.status ?? t?.status;
+            : order?.status ?? t?.status;
     final finished = orderStatus == 'delivered' || orderStatus == 'cancelled';
 
     // Otherwise the delivery's own label when there is a delivery, the
@@ -228,6 +252,10 @@ class TrackingController extends ChangeNotifier with WidgetsBindingObserver {
           _stopPolling();
           await _settle();
         }
+
+        // The lock-screen card says what this screen says (CA-10); a
+        // finished order takes it away.
+        await _card?.show(_order, tracking);
       },
       (failure) async {
         /*
@@ -265,7 +293,10 @@ class TrackingController extends ChangeNotifier with WidgetsBindingObserver {
 
     if (_disposed || _paused || isFinished || _settled || _order == null) return;
 
-    final seconds = _tracking?.pollAfterSeconds ?? 5;
+    var seconds = _tracking?.pollAfterSeconds ?? 5;
+
+    // The live socket says when the order moves; the timer is the safety net.
+    if ((_live?.connected ?? false) && seconds < liveSeconds) seconds = liveSeconds;
 
     // The server decides the cadence; three clients inventing their own is how
     // one of them ends up hammering it.
@@ -280,12 +311,23 @@ class TrackingController extends ChangeNotifier with WidgetsBindingObserver {
     _timer = null;
   }
 
+  /// The live-update server says an order moved (G-20): check now rather
+  /// than at the next interval. An event naming another order is ignored.
+  void _onLiveChange(String? orderId) {
+    final order = _order;
+    if (order == null || _disposed || _paused || isFinished || _settled) return;
+    if (orderId != null && orderId != order.id) return;
+
+    refresh().then((_) => _schedule());
+  }
+
   /// The customer signed out, or their token stopped working.
   void _onSessionChanged() {
     if (!_session.isAuthenticated && _order != null) {
       _stopPolling();
       _order = null;
       _tracking = null;
+      unawaited(_card?.clear());
       notifyListeners();
     }
   }
@@ -323,6 +365,7 @@ class TrackingController extends ChangeNotifier with WidgetsBindingObserver {
   void dispose() {
     _disposed = true;
     _stopPolling();
+    unawaited(_liveChanges?.cancel());
     _session.removeListener(_onSessionChanged);
     if (_observeLifecycle) WidgetsBinding.instance.removeObserver(this);
     super.dispose();

@@ -12,6 +12,7 @@ import 'api/app_version.dart';
 import 'features/session/customer_services.dart';
 import 'features/session/customer_session.dart';
 import 'services/crash_reporting.dart';
+import 'services/live_order_card.dart';
 import 'services/live_order_notification.dart';
 import 'services/order_link.dart';
 import 'services/store_link.dart';
@@ -56,6 +57,9 @@ void main() async {
   await BasketStore().attach(CartController.instance);
   // Lock-screen live order card. Tapping it (or its "Track order" action)
   // opens the tracker. Permission is requested later, at order placement.
+  // Kept in step with the real order by the tracking screen and live
+  // updates (CA-10), and removed when it ends.
+  LiveOrderCard.useSurface(LiveOrderNotification.instance);
   await LiveOrderNotification.instance.init(
     onTap: (payload) {
       if (payload != LiveOrderNotification.trackPayload) return;

@@ -13,6 +13,7 @@ class AppConfig {
     required this.developmentTools,
     this.googleMapsConfigured = false,
     this.simulateLocation = false,
+    this.liveUpdates = true,
   });
 
   /// Built from the environment.
@@ -34,10 +35,18 @@ class AppConfig {
       developmentTools: bool.fromEnvironment('CUSTOMER_DEV_TOOLS'),
       googleMapsConfigured: bool.fromEnvironment('GOOGLE_MAPS_CONFIGURED'),
       simulateLocation: bool.fromEnvironment('CUSTOMER_SIMULATE_LOCATION'),
+      liveUpdates: bool.fromEnvironment('LIVE_UPDATES', defaultValue: true),
     );
   }
 
   final String apiBaseUrl;
+
+  /// Whether the app opens the live-update socket the server offers (G-20).
+  ///
+  /// On by default; nothing else to set - the server says where the socket
+  /// is, and a server that offers none leaves the app checking on its own as
+  /// before. --dart-define=LIVE_UPDATES=false turns it off.
+  final bool liveUpdates;
 
   /// Whether this build may display a one-time code the backend echoed back.
   ///
