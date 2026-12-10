@@ -16,7 +16,7 @@ trap 'rm -rf "$work"' EXIT
 
 fill() {
     sed -e 's/^APP_KEY=$/APP_KEY=base64:dGVzdA==/' \
-        -e 's/^\(DB_PASSWORD\|APP_DB_PASSWORD\|REDIS_PASSWORD\|REVERB_APP_KEY\|REVERB_APP_SECRET\|DEMO_PASSWORD\|METRICS_TOKEN\|GRAFANA_ADMIN_PASSWORD\)=$/\1=test-value/' \
+        -e 's/^\(DB_PASSWORD\|APP_DB_PASSWORD\|BLIND_INDEX_KEY\|REDIS_PASSWORD\|REVERB_APP_KEY\|REVERB_APP_SECRET\|DEMO_PASSWORD\|METRICS_TOKEN\|GRAFANA_ADMIN_PASSWORD\)=$/\1=test-value/' \
         "$1" > "$2"
 }
 fill "$root/.env.example" "$work/production.env"
@@ -64,9 +64,42 @@ if production["app"]["environment"].get("APP_ENV") != "production":
 if staging["owner"]["environment"].get("TASTYLIFE_ENVIRONMENT") != "staging":
     failures.append("the staging portal would not show its STAGING band")
 
+# Encrypted connections and point-in-time recovery (trackers G-71, G-68).
+pg = production["postgres"]
+for where, services in (("production", production), ("staging", staging)):
+    command = " ".join(services["postgres"].get("command") or [])
+    for setting in ("ssl=on", "archive_mode=on", "archive_command=tl-wal-archive %p", "ssl_min_protocol_version=TLSv1.2"):
+        if setting not in command:
+            failures.append(f"{where} postgres is not started with {setting}")
+if pg.get("build", {}).get("dockerfile") != "postgres.Dockerfile":
+    failures.append("postgres is not the image with WAL-G and the certificate")
+if not any(v.get("target") == "/var/lib/postgresql/tls" for v in pg.get("volumes", [])):
+    failures.append("the database certificate is not kept in a volume")
+if pg["environment"].get("PITR_ENABLED") != "false":
+    failures.append("point-in-time recovery is not off by default")
+for name in ("app", "worker", "scheduler", "migrate"):
+    env = production[name]["environment"]
+    if env.get("DB_SSLMODE") != "require":
+        failures.append(f"{name} does not require encrypted database connections")
+    if env.get("SESSION_ENCRYPT") != "true":
+        failures.append(f"{name} does not encrypt sessions")
+exporter = production["postgres-exporter"]["environment"].get("DATA_SOURCE_URI", "")
+if "sslmode=require" not in exporter:
+    failures.append("the postgres exporter connects without encryption")
+for name in ("app", "push-notifications"):
+    if production[name]["environment"].get("SENTRY_TRACES_SAMPLE_RATE") != "0.1":
+        failures.append(f"{name} has no tracing sample rate (G-73)")
+
 for f in failures:
     print("FAIL:", f)
 if failures:
     sys.exit(1)
 print(f"{len(production)} production services, {len(staging)} staging services: ok")
 PY
+
+echo "==> production refuses to start without a Redis password"
+sed -e 's/^REDIS_PASSWORD=.*/REDIS_PASSWORD=/' "$work/production.env" > "$work/no-redis.env"
+if docker compose -p tastylife -f "$root/compose.yml" --env-file "$work/no-redis.env" config -q 2>/dev/null; then
+    echo "FAIL: the stack starts with no Redis password" >&2
+    exit 1
+fi

@@ -56,6 +56,42 @@
       TASTYLIFE_ENV={{ tastylife_env }} {{ tastylife_root }}/deploy/backup.sh
       >> /var/log/tastylife-backup.log 2>&1
 
+# Point-in-time recovery (tracker G-68; docs/ops/disaster-recovery.md). Each
+# job does nothing but say so until PITR_ENABLED=true and the bucket and key
+# are in the settings.
+- name: Point-in-time recovery - nightly base backup
+  ansible.builtin.cron:
+    name: tastylife pitr base backup
+    cron_file: tastylife-pitr
+    user: root
+    hour: "{{ (tastylife_backup_hour | int + 1) % 24 }}"
+    minute: "{{ tastylife_backup_minute }}"
+    job: >-
+      TASTYLIFE_ENV={{ tastylife_env }} {{ tastylife_root }}/deploy/pitr.sh base-backup
+      >> /var/log/tastylife-backup.log 2>&1
+
+- name: Point-in-time recovery - hourly check that archiving keeps up
+  ansible.builtin.cron:
+    name: tastylife pitr check
+    cron_file: tastylife-pitr
+    user: root
+    minute: "17"
+    job: >-
+      TASTYLIFE_ENV={{ tastylife_env }} {{ tastylife_root }}/deploy/pitr.sh check
+      >> /var/log/tastylife-backup.log 2>&1
+
+- name: Point-in-time recovery - monthly restore drill
+  ansible.builtin.cron:
+    name: tastylife pitr drill
+    cron_file: tastylife-pitr
+    user: root
+    day: "3"
+    hour: "4"
+    minute: "40"
+    job: >-
+      TASTYLIFE_ENV={{ tastylife_env }} {{ tastylife_root }}/deploy/pitr.sh drill
+      >> /var/log/tastylife-backup.log 2>&1
+
 - name: Rotation of the backup log
   ansible.builtin.template:
     src: logrotate.j2
