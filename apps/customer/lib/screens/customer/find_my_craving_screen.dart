@@ -228,6 +228,7 @@ class _RecCard extends StatelessWidget {
                   height: 72,
                   child: TastyFoodImage(path: 
                     rec.restaurant.heroImage,
+                    logoAsset: rec.restaurant.logoAsset,
                     fit: BoxFit.cover,
                     errorBuilder: (_, _, _) =>
                         Container(color: scheme.surfaceContainer),

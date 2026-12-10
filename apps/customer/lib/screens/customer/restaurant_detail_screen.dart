@@ -156,6 +156,7 @@ class _RestaurantDetailScreenState extends State<RestaurantDetailScreen>
                     children: [
                       TastyFoodImage(
                         path: _r.heroImage,
+                        logoAsset: _r.logoAsset,
                         fit: BoxFit.cover,
                         errorBuilder: (_, _, _) =>
                             Container(color: scheme.surfaceContainer),
@@ -1089,6 +1090,7 @@ class _MenuItemTile extends StatelessWidget {
                         height: 130,
                         child: TastyFoodImage(
                           path: item.image,
+                          logoAsset: restaurant.logoAsset,
                           fit: BoxFit.cover,
                           errorBuilder: (_, _, _) =>
                               Container(color: scheme.surfaceContainer),

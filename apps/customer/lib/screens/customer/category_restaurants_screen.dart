@@ -152,6 +152,7 @@ class _RestaurantTile extends StatelessWidget {
                     children: [
                       TastyFoodImage(path: 
                         restaurant.heroImage,
+                        logoAsset: restaurant.logoAsset,
                         fit: BoxFit.cover,
                         errorBuilder: (_, _, _) =>
                             Container(color: scheme.surfaceContainer),

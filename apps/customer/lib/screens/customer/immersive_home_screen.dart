@@ -771,6 +771,7 @@ class _RestaurantWideCard extends StatelessWidget {
                   children: [
                     TastyFoodImage(
                       path: restaurant.heroImage,
+                      logoAsset: restaurant.logoAsset,
                       fit: BoxFit.cover,
                       errorBuilder: _imageFallback,
                     ),
@@ -1217,6 +1218,7 @@ class _RestaurantCard extends StatelessWidget {
                 children: [
                   TastyFoodImage(
                     path: image,
+                    logoAsset: restaurant.logoAsset,
                     fit: BoxFit.cover,
                     errorBuilder: _imageFallback,
                   ),

@@ -68,8 +68,10 @@ void main() {
       expect(loaded!.menu, isNotEmpty);
       expect(loaded.menu.first.id, 'item-burger');
       expect(loaded.menu.first.assetKey, 'bl-cheese-burger-ek');
-      // The photograph came from the bundle, found by that key.
-      expect(loaded.menu.first.image, contains('cheese-burger-ek'));
+      // No photo of its own, so none at all: the screen shows the
+      // restaurant's logo on the brand colour, never a bundled photo (RM-39).
+      expect(loaded.menu.first.image, isEmpty);
+      expect(loaded.heroImage, isEmpty);
     });
 
     test('asking for a menu from initState does not notify mid-build',
