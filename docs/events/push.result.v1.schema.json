@@ -25,7 +25,8 @@
       "type": "string",
       "enum": [
         "fcm",
-        "hms"
+        "hms",
+        "apns"
       ]
     },
     "status": {

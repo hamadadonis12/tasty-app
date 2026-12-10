@@ -29,7 +29,7 @@ data lines and the controllers to these rules: see
 | **Payments** | `Payments`, `Settlements` | `payments`, `payment_events`, `commission_rules`, `settlement_statements`, `settlement_lines`, `settlement_adjustments`, `reconciliation_reports`, `reconciliation_mismatches`, `driver_cash_entries` |
 | **Fulfilment** | `Deliveries`, `Dispatch`, `Handover`, `Earnings` | `deliveries`, `delivery_events`, `dispatch_offers`, `dispatch_attempts`, `dispatch_attempt_rejections`, `handover_codes`, `handover_attempts`, `driver_earnings`, `delivery_failures` |
 | **Drivers** | `Drivers` | `drivers`, `driver_vehicles`, `driver_documents`, `driver_kyc_events`, `driver_locations`, `driver_location_history`, `driver_document_notices` |
-| **Notifications** | `Notifications`, `Devices` | `device_tokens`, `device_accounts`, `user_notifications`, `broadcasts` |
+| **Notifications** | `Notifications`, `Devices` | `device_tokens`, `device_accounts`, `user_notifications`, `broadcasts`, `live_activity_tokens` |
 | **Support** | `Support`, `Disputes` | `support_teams`, `support_team_members`, `support_sla_targets`, `support_cases`, `support_case_events`, `help_articles`, `disputes`, `dispute_events` |
 | **Risk** | `Risk` | `risk_flags` |
 | **Reporting** | `Reporting` | none: reads, from the replica where there is one |
@@ -183,7 +183,8 @@ replace it, published in the same transaction as the change.
 2. **Notifications first out** (lowest risk, already half out:
    `apps/push-notifications`). It consumes `order.status_changed`,
    `delivery.assigned`, `delivery.stage_changed` and decides what to push.
-   Owns `device_tokens`, `user_notifications`.
+   Owns `device_tokens`, `user_notifications`, `live_activity_tokens` (iPhone
+   Live Activity cards, updated on each order and delivery change).
 3. **Payments.** Consumes `order.placed` (amount due), `order.status_changed`
    (cancelled: stop or refund) and `delivery.stage_changed` (delivered: cash
    collected). Publishes `payment.status_changed`, which Ordering already

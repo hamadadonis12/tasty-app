@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.tastylife.cd/events/push.notification.v1.schema.json",
   "title": "Push notification, version 1",
-  "description": "Topic push.notifications, written by the API (SendPushNotification), read by apps/push-notifications. One notification for one person, already rendered per phone in the language that phone uses. Keyed \"user:<id>\".",
+  "description": "Topic push.notifications, written by the API (SendPushNotification), read by apps/push-notifications. One notification for one person, already rendered per phone in the language that phone uses. Keyed \"user:<id>\". Also iPhone Live Activity updates (SendLiveActivityUpdate): deliveries with service \"apns\" carry a Live Activity push token, and data has type \"live_activity\", event (\"update\" or \"end\"), timestamp (seconds), content_state (a JSON object as a string) and, for end, dismissal_date (seconds); keyed \"order:<id>\".",
   "type": "object",
   "properties": {
     "schema": {
@@ -44,13 +44,14 @@
           "device_id": {
             "type": "integer",
             "minimum": 1,
-            "description": "The API's id for this phone."
+            "description": "The API's id for this phone; for service apns, the id of the Live Activity token."
           },
           "service": {
             "type": "string",
             "enum": [
               "fcm",
-              "hms"
+              "hms",
+              "apns"
             ]
           },
           "platform": {

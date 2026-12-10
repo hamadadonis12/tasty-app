@@ -26,6 +26,7 @@ use App\Http\Api\V1\Customer\AuthController as CustomerAuthController;
 use App\Http\Api\V1\Customer\DiscoveryController as CustomerDiscoveryController;
 use App\Http\Api\V1\Customer\FavouriteController as CustomerFavouriteController;
 use App\Http\Api\V1\Customer\HandoverCodeController as CustomerHandoverCodeController;
+use App\Http\Api\V1\Customer\LiveActivityController as CustomerLiveActivityController;
 use App\Http\Api\V1\Customer\LoyaltyController as CustomerLoyaltyController;
 use App\Http\Api\V1\Customer\NotificationController as CustomerNotificationController;
 use App\Http\Api\V1\Customer\OrderController as CustomerOrderController;
@@ -391,6 +392,13 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->whereUuid('order')->name('orders.tracking');
         Route::post('orders/{order}/cancel', [CustomerOrderController::class, 'cancel'])
             ->whereUuid('order')->middleware('idempotency')->name('orders.cancel');
+
+        // The order card on an iPhone's lock screen: its push token, so it
+        // stays up to date while the app is closed.
+        Route::put('orders/{order}/live-activity', [CustomerLiveActivityController::class, 'store'])
+            ->whereUuid('order')->middleware('throttle:cart')->name('orders.live-activity.store');
+        Route::delete('orders/{order}/live-activity', [CustomerLiveActivityController::class, 'destroy'])
+            ->whereUuid('order')->name('orders.live-activity.destroy');
 
         /*
          * The handover code, for the customer's own live delivery.

@@ -207,6 +207,9 @@ final class EventBus
             'delivery_id' => $delivery->public_id,
             'order_reference' => $delivery->order->reference,
         ], $this->deliveryAudiences($delivery));
+
+        // The driver's name on the customer's lock-screen card.
+        $this->liveActivity($delivery);
     }
 
     public function deliveryStageChanged(Delivery $delivery, string $from, string $to): void
@@ -216,6 +219,18 @@ final class EventBus
             'from' => $from,
             'to' => $to,
         ], $this->deliveryAudiences($delivery));
+
+        // "On its way", "Your driver has arrived" on the lock-screen card.
+        $this->liveActivity($delivery);
+    }
+
+    private function liveActivity(Delivery $delivery): void
+    {
+        $order = $delivery->getRelationValue('order');
+
+        if ($order instanceof Order) {
+            $this->push->liveActivity($order);
+        }
     }
 
     public function orderChanged(Order $order, ?string $from, string $to): void

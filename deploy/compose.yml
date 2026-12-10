@@ -377,6 +377,13 @@ services:
       HMS_APP_ID: ${HMS_APP_ID:-}
       HMS_CLIENT_ID: ${HMS_CLIENT_ID:-}
       HMS_CLIENT_SECRET: ${HMS_CLIENT_SECRET:-}
+      # iPhone Live Activities straight to Apple (docs/ops/ios-live-activity.md).
+      # Off while APNS_KEY_PATH is empty.
+      APNS_KEY_PATH: ${APNS_KEY_PATH:-}
+      APNS_KEY_ID: ${APNS_KEY_ID:-}
+      APNS_TEAM_ID: ${APNS_TEAM_ID:-}
+      APNS_BUNDLE_ID: ${APNS_BUNDLE_ID:-com.tastylife.customer}
+      APNS_ENVIRONMENT: ${APNS_ENVIRONMENT:-production}
       # Error reports (audit G-23); off while empty.
       SENTRY_DSN: ${SENTRY_DSN:-}
       SENTRY_ENVIRONMENT: production

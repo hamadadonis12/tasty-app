@@ -20,8 +20,13 @@ test('malformed messages are refused with a reason', () => {
   bad({ ...notification(), schema: 2 });
   bad({ ...notification(), app: 'owner' });
   bad({ ...notification(), expires_at: 'soon' });
-  bad({ ...notification(), deliveries: [{ ...notification().deliveries[0], service: 'apns' }] });
+  bad({ ...notification(), deliveries: [{ ...notification().deliveries[0], service: 'webpush' }] });
   bad({ ...notification(), deliveries: [{ ...notification().deliveries[0], token: '' }] });
   bad({ ...notification(), deliveries: [{ ...notification().deliveries[0], token: 'x'.repeat(513) }] });
   bad({ ...notification(), deliveries: [{ ...notification().deliveries[0], device_id: '1' }] });
+});
+
+test('an iPhone Live Activity delivery (service apns) is read', () => {
+  const n = notification({ deliveries: [{ ...notification().deliveries[0]!, service: 'apns' }] });
+  assert.equal(parseNotification(JSON.stringify(n)).deliveries[0]!.service, 'apns');
 });

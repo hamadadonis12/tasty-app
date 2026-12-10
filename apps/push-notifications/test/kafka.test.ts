@@ -28,6 +28,7 @@ test('notifications in, one result per phone out, bad messages set aside', { ski
     healthPort: 0,
     fcmCredentialsPath: '',
     hms: { appId: '', clientId: '', clientSecret: '' },
+    apns: { keyPath: '', keyId: '', teamId: '', bundleId: 'com.tastylife.customer', production: true },
     sentry: { dsn: '', release: 'test', environment: 'test' },
   };
 
