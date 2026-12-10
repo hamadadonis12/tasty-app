@@ -8,6 +8,7 @@ use App\Application\Realtime\RealtimeAudiences;
 use App\Http\Api\V1\Support\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\RealtimeEvent;
+use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -161,7 +162,7 @@ final class EventController extends Controller
              * authorised again when the socket subscribes.
              */
             'channels' => config('realtime.transport') === 'reverb'
-                ? array_map(fn (array $a): string => "private-{$a[0]}.{$a[1]}", $audiences)
+                ? $this->channels($user, $audiences)
                 : [],
 
             /*
@@ -175,6 +176,22 @@ final class EventController extends Controller
              */
             'socket' => self::socket(),
         ]);
+    }
+
+    /**
+     * @param  array<int, array{0: string, 1: int}>  $audiences
+     * @return list<string>
+     */
+    private function channels(User $user, array $audiences): array
+    {
+        $channels = array_map(fn (array $a): string => "private-{$a[0]}.{$a[1]}", $audiences);
+
+        // An administrator's console also hears that operations moved (G-20).
+        if ($this->audiences->hearsOperations($user)) {
+            $channels[] = 'private-'.RealtimeAudiences::OPERATIONS_CHANNEL;
+        }
+
+        return array_values($channels);
     }
 
     /** @return array{key: string, path: string, url: ?string, protocol: int}|null */

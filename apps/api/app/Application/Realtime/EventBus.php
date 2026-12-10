@@ -118,26 +118,56 @@ final class EventBus
              * something that never happened. afterCommit runs at once when
              * there is no transaction, and not at all when it rolls back.
              */
-            DB::afterCommit(function () use ($audienceType, $audienceId, $type, $payload, $eventId): void {
-                try {
-                    /*
-                     * Behind the "realtime" circuit breaker (audit G-96). With
-                     * Reverb down, every push used to wait out its timeout -
-                     * once per audience, inside the request. Once the breaker
-                     * opens they are skipped at once; clients poll meanwhile.
-                     */
-                    $this->resilience->guard('realtime', fn () => $this->transport->publish("{$audienceType}.{$audienceId}", $type, $payload + ['event_id' => $eventId]));
-                } catch (CircuitOpenException) {
-                    // Already reported when it opened; not once per event.
-                } catch (Throwable $e) {
-                    Log::warning('Realtime push failed; the event is still durable and pollable.', [
-                        'type' => $type,
-                        'transport' => $this->transport->name(),
-                        'error' => $e->getMessage(),
-                    ]);
-                }
-            });
+            $this->pushAfterCommit("{$audienceType}.{$audienceId}", $type, $payload + ['event_id' => $eventId]);
         }
+
+        /*
+         * The operations console hears that something moved (G-20).
+         *
+         * Administrators are nobody's audience above, so their pages used to
+         * reload every ten seconds whether or not anything had changed. This
+         * says only "an order or a delivery changed" - the event's type and
+         * id, no order, no customer, no driver - so the console knows to
+         * read its pages again. Pushed only: there is no durable row, because
+         * the console's own reload is its fallback.
+         */
+        if (in_array($type, self::OPERATIONS_EVENTS, true)) {
+            $this->pushAfterCommit(RealtimeAudiences::OPERATIONS_CHANNEL, $type, ['event_id' => $eventId]);
+        }
+    }
+
+    /** What the operations console is told about. */
+    private const OPERATIONS_EVENTS = [
+        self::ORDER_CHANGED,
+        self::DELIVERY_ASSIGNED,
+        self::DELIVERY_STAGE_CHANGED,
+        self::RESTAURANT_AVAILABILITY_CHANGED,
+    ];
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function pushAfterCommit(string $channel, string $type, array $payload): void
+    {
+        DB::afterCommit(function () use ($channel, $type, $payload): void {
+            try {
+                /*
+                 * Behind the "realtime" circuit breaker (audit G-96). With
+                 * Reverb down, every push used to wait out its timeout -
+                 * once per audience, inside the request. Once the breaker
+                 * opens they are skipped at once; clients poll meanwhile.
+                 */
+                $this->resilience->guard('realtime', fn () => $this->transport->publish($channel, $type, $payload));
+            } catch (CircuitOpenException) {
+                // Already reported when it opened; not once per event.
+            } catch (Throwable $e) {
+                Log::warning('Realtime push failed; the event is still durable and pollable.', [
+                    'type' => $type,
+                    'transport' => $this->transport->name(),
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        });
     }
 
     public function offerCreated(Driver $driver, Delivery $delivery): void
