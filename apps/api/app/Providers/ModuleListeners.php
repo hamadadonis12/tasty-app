@@ -14,6 +14,7 @@ use App\Events\DeliveryCancelledByOperations;
 use App\Events\DeliveryDelivered;
 use App\Events\DeliveryFoundNoDriver;
 use App\Events\DeliveryPickedUp;
+use App\Events\DeliveryShown;
 use App\Events\DriverLostApproval;
 use App\Events\DriverRemovedFromDispatch;
 use App\Events\FailedDeliveryResolved;
@@ -70,6 +71,7 @@ final class ModuleListeners
         PushRequested::class => [[PushNotifier::class, 'onPushRequested']],
         OfferMade::class => [[PushNotifier::class, 'onOfferMade']],
         OrderStatusShown::class => [[PushNotifier::class, 'onOrderStatusShown']],
+        DeliveryShown::class => [[PushNotifier::class, 'onDeliveryShown']],
     ];
 
     public static function register(): void

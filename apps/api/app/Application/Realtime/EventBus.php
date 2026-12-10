@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Realtime;
 
 use App\Domain\Providers\RealtimeTransport;
+use App\Events\DeliveryShown;
 use App\Events\OfferMade;
 use App\Events\OrderStatusShown;
 use App\Events\PushRequested;
@@ -232,7 +233,8 @@ final class EventBus
         $order = $delivery->getRelationValue('order');
 
         if ($order instanceof Order) {
-            $this->push->liveActivity($order);
+            // Notifications updates the lock-screen card (G-181).
+            event(new DeliveryShown((int) $order->id));
         }
     }
 

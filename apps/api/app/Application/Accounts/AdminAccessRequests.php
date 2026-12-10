@@ -329,7 +329,7 @@ final class AdminAccessRequests
             ->when($except !== null, fn ($q) => $q->whereKeyNot($except?->getKey()))
             ->whereHas('roles', fn ($r) => $r->where('name', Role::TastyLifeAdmin->value))
             ->get()
-            ->filter(fn (User $u): bool => $u->email !== null && $u->email !== '')
+            ->filter(fn (User $u): bool => $u->email !== '')
             ->values();
     }
 

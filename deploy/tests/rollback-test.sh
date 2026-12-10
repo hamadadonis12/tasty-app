@@ -80,6 +80,15 @@ if [ "$1" = compose ]; then
         run) exit 0 ;;   # migrations
         ps) ids_of "${!#}" ;;
         exec)
+            # The database, as release.sh asks it (G-71, G-68): encrypted
+            # connections and change archiving already on, recovery off.
+            if [ "$2" = postgres ]; then
+                case "$*" in
+                    *printenv*) echo false ;;
+                    *) echo on ;;
+                esac
+                exit 0
+            fi
             # The API's readiness check, from inside the web container.
             if [ "$2" = web ]; then
                 n=$(( $(cat "$FAKE/live-checks" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$FAKE/live-checks"

@@ -6,6 +6,7 @@ namespace App\Application\Notifications;
 
 use App\Application\Features\FeatureFlags;
 use App\Domain\Orders\OrderStatus;
+use App\Events\DeliveryShown;
 use App\Events\OfferMade;
 use App\Events\OrderStatusShown;
 use App\Events\PushRequested;
@@ -66,6 +67,15 @@ final class PushNotifier
 
         if ($driver !== null && $delivery !== null) {
             $this->offerCreated($driver, $delivery);
+        }
+    }
+
+    public function onDeliveryShown(DeliveryShown $event): void
+    {
+        $order = Order::query()->find($event->orderId);
+
+        if ($order !== null) {
+            $this->liveActivity($order);
         }
     }
 

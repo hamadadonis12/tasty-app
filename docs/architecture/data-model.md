@@ -109,6 +109,55 @@ It is not a language preference of the person (tracker N-10, rule in
 | `token` | character varying(255) |  |  |
 | `created_at` | timestamp(0) with time zone | yes |  |
 
+### `admin_access_requests`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `public_id` | uuid |  |  |
+| `user_id` | bigint |  |  |
+| `ip_address` | character varying(45) |  |  |
+| `user_agent` | character varying(255) | yes |  |
+| `token_hash` | character(64) | yes |  |
+| `token_expires_at` | timestamp(0) with time zone | yes |  |
+| `status` | character varying(12) |  | `'unconfirmed'::character varying` |
+| `confirmed_at` | timestamp(0) with time zone | yes |  |
+| `decided_by` | bigint | yes |  |
+| `decided_at` | timestamp(0) with time zone | yes |  |
+| `decision_reason` | character varying(500) | yes |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Rule: `CHECK (((status)::text = ANY ((ARRAY['unconfirmed'::character varying, 'waiting'::character varying, 'approved'::character varying, 'denied'::character varying, 'expired'::character varying])::text[])))`
+- Link: `FOREIGN KEY (decided_by) REFERENCES users(id) ON DELETE SET NULL`
+- Link: `FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE`
+- Unique: `UNIQUE (public_id)`
+- Unique: `UNIQUE (token_hash)`
+
+### `admin_network_allowances`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `public_id` | uuid |  |  |
+| `cidr` | character varying(49) |  |  |
+| `label` | character varying(160) |  |  |
+| `source` | character varying(8) |  | `'manual'::character varying` |
+| `added_by` | bigint | yes |  |
+| `access_request_id` | bigint | yes |  |
+| `expires_at` | timestamp(0) with time zone | yes |  |
+| `revoked_at` | timestamp(0) with time zone | yes |  |
+| `revoked_by` | bigint | yes |  |
+| `revoke_reason` | character varying(500) | yes |  |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Rule: `CHECK (((source)::text = ANY ((ARRAY['manual'::character varying, 'vpn'::character varying, 'request'::character varying])::text[])))`
+- Link: `FOREIGN KEY (access_request_id) REFERENCES admin_access_requests(id) ON DELETE SET NULL`
+- Link: `FOREIGN KEY (added_by) REFERENCES users(id) ON DELETE SET NULL`
+- Link: `FOREIGN KEY (revoked_by) REFERENCES users(id) ON DELETE SET NULL`
+- Unique: `UNIQUE (public_id)`
+
 ### `audit_logs`
 
 | Column | Type | Null | Default |
@@ -353,8 +402,8 @@ It is not a language preference of the person (tracker N-10, rule in
 | `public_id` | uuid |  |  |
 | `customer_id` | bigint |  |  |
 | `label` | character varying(255) | yes |  |
-| `address` | character varying(255) |  |  |
-| `instructions` | character varying(255) | yes |  |
+| `address` | text |  |  |
+| `instructions` | text | yes |  |
 | `lat` | numeric(9,6) |  |  |
 | `lng` | numeric(9,6) |  |  |
 | `h3_cell` | character(15) |  |  |
@@ -362,10 +411,10 @@ It is not a language preference of the person (tracker N-10, rule in
 | `updated_at` | timestamp(0) with time zone | yes |  |
 | `commune` | character varying(255) | yes |  |
 | `neighbourhood` | character varying(255) | yes |  |
-| `building` | character varying(255) | yes |  |
-| `unit` | character varying(255) | yes |  |
-| `floor` | character varying(255) | yes |  |
-| `landmark` | character varying(255) | yes |  |
+| `building` | text | yes |  |
+| `unit` | text | yes |  |
+| `floor` | text | yes |  |
+| `landmark` | text | yes |  |
 | `is_default` | boolean |  | `false` |
 
 - Rule: `CHECK ((((lat >= ('-90'::integer)::numeric) AND (lat <= (90)::numeric)) AND ((lng >= ('-180'::integer)::numeric) AND (lng <= (180)::numeric)))) NOT VALID`
@@ -394,7 +443,7 @@ It is not a language preference of the person (tracker N-10, rule in
 | `public_id` | uuid |  |  |
 | `user_id` | bigint | yes |  |
 | `name` | character varying(255) |  |  |
-| `phone` | character varying(255) | yes |  |
+| `phone` | text | yes |  |
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
 | `first_name` | character varying(255) | yes |  |
@@ -406,11 +455,13 @@ It is not a language preference of the person (tracker N-10, rule in
 | `terms_accepted_at` | timestamp(0) with time zone | yes |  |
 | `notify_order_updates` | boolean |  | `true` |
 | `notify_offers` | boolean |  | `false` |
+| `phone_hash` | character(64) | yes |  |
 
 - Link: `FOREIGN KEY (default_address_id) REFERENCES customer_addresses(id) ON DELETE SET NULL`
 - Link: `FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL`
 - Unique: `UNIQUE (phone)`
 - Unique: `UNIQUE (public_id)`
+- Unique: `(phone_hash)`
 - Unique: `(user_id)`
 
 ### `deliveries`
@@ -874,7 +925,7 @@ It is not a language preference of the person (tracker N-10, rule in
 | `public_id` | uuid |  |  |
 | `driver_id` | bigint |  |  |
 | `type` | character varying(255) |  |  |
-| `file_path` | text |  |  |
+| `file_path` | text | yes |  |
 | `status` | character varying(255) |  | `'pending'::character varying` |
 | `reviewed_by` | bigint | yes |  |
 | `reviewed_at` | timestamp(0) with time zone | yes |  |
@@ -882,6 +933,7 @@ It is not a language preference of the person (tracker N-10, rule in
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
 | `expires_on` | date | yes |  |
+| `file_removed_at` | timestamp(0) with time zone | yes |  |
 
 - Rule: `CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'approved'::character varying, 'rejected'::character varying, 'superseded'::character varying])::text[]))) NOT VALID`
 - Rule: `CHECK (((type)::text = ANY ((ARRAY['id_card'::character varying, 'licence'::character varying, 'insurance'::character varying, 'photo'::character varying])::text[]))) NOT VALID`
@@ -1167,6 +1219,21 @@ Partitioned by day; one partition per day plus a catch-all.
 
 - Link: `FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE`
 - Unique: `UNIQUE (key, user_id)`
+
+### `live_activity_tokens`
+
+| Column | Type | Null | Default |
+|---|---|---|---|
+| `id` | bigint |  | `sequence` |
+| `order_id` | bigint |  |  |
+| `user_id` | bigint |  |  |
+| `install_id` | character varying(64) | yes |  |
+| `token` | character varying(512) |  |  |
+| `locale` | character varying(8) |  | `'fr'::character varying` |
+| `created_at` | timestamp(0) with time zone | yes |  |
+| `updated_at` | timestamp(0) with time zone | yes |  |
+
+- Unique: `UNIQUE (order_id, token)`
 
 ### `loyalty_entries`
 
@@ -1606,7 +1673,7 @@ Partitioned by day; one partition per day plus a catch-all.
 | Column | Type | Null | Default |
 |---|---|---|---|
 | `id` | bigint |  | `sequence` |
-| `phone` | character varying(20) |  |  |
+| `phone` | text |  |  |
 | `purpose` | character varying(20) |  |  |
 | `code_hash` | character varying(255) |  |  |
 | `expires_at` | timestamp(0) with time zone |  |  |
@@ -1617,6 +1684,7 @@ Partitioned by day; one partition per day plus a catch-all.
 | `ip_address` | character varying(45) | yes |  |
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
+| `phone_hash` | character(64) | yes |  |
 
 - Link: `FOREIGN KEY (pending_registration_id) REFERENCES pending_registrations(id) ON DELETE SET NULL`
 
@@ -1806,7 +1874,7 @@ Partitioned by day; one partition per day plus a catch-all.
 | `first_name` | character varying(255) |  |  |
 | `last_name` | character varying(255) |  |  |
 | `email` | character varying(255) |  |  |
-| `phone` | character varying(20) |  |  |
+| `phone` | text |  |  |
 | `address` | jsonb | yes |  |
 | `expires_at` | timestamp(0) with time zone |  |  |
 | `completed_at` | timestamp(0) with time zone | yes |  |
@@ -1814,6 +1882,7 @@ Partitioned by day; one partition per day plus a catch-all.
 | `updated_at` | timestamp(0) with time zone | yes |  |
 | `terms_version` | character varying(20) | yes |  |
 | `terms_accepted_at` | timestamp(0) with time zone | yes |  |
+| `phone_hash` | character(64) | yes |  |
 
 - Unique: `UNIQUE (public_id)`
 
@@ -2423,7 +2492,7 @@ Partitioned by day; one partition per day plus a catch-all.
 | `created_at` | timestamp(0) with time zone | yes |  |
 | `updated_at` | timestamp(0) with time zone | yes |  |
 | `public_id` | uuid | yes |  |
-| `phone` | character varying(255) | yes |  |
+| `phone` | text | yes |  |
 | `suspended_at` | timestamp(0) with time zone | yes |  |
 | `suspended_reason` | character varying(255) | yes |  |
 | `suspended_by` | bigint | yes |  |
@@ -2433,10 +2502,12 @@ Partitioned by day; one partition per day plus a catch-all.
 | `two_factor_confirmed_at` | timestamp(0) with time zone | yes |  |
 | `two_factor_last_step` | bigint | yes |  |
 | `account_deleted_at` | timestamp(0) with time zone | yes |  |
+| `phone_hash` | character(64) | yes |  |
 
 - Link: `FOREIGN KEY (suspended_by) REFERENCES users(id) ON DELETE SET NULL`
 - Unique: `UNIQUE (phone)`
 - Unique: `UNIQUE (public_id)`
 - Unique: `(lower((email)::text))`
+- Unique: `(phone_hash)`
 
 <!-- schema:end -->
