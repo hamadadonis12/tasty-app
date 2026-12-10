@@ -3,11 +3,13 @@ import Link from "next/link";
 import { AccountActions } from "@/components/account-actions";
 import { GoodwillForm } from "@/components/goodwill-form";
 import { LoadFailure } from "@/components/load-failure";
+import { RevealPhone } from "@/components/reveal-phone";
 import { Pager, pageParam } from "@/components/pager";
 import { Card, Empty, Pill, Stat, StatRow, Table } from "@/components/ui";
 import { ApiError, api, apiPage, money, shortDateTime } from "@/lib/api";
 import { getLocale, getT } from "@/lib/i18n/server";
 import type { MessageKey } from "@/lib/i18n/translate";
+import { mayRevealPhone } from "@/lib/contact";
 import { currentUser } from "@/lib/session";
 import { statusTone, type CustomerProfile, type LedgerEntry } from "@/lib/support-types";
 import type { AdminOrderRow } from "@/lib/types";
@@ -83,7 +85,8 @@ export default async function CustomerPage({
           <div>
             <dt className="text-black/60">{t("customers.phone")}</dt>
             <dd className="tabular-nums">
-              {customer.phone ?? "—"} {customer.phone_verified ? `· ${t("customers.phoneConfirmed")}` : ""}
+              <RevealPhone masked={customer.phone} target="customer" id={customer.id} allowed={mayRevealPhone(permissions)} />{" "}
+              {customer.phone_verified ? `· ${t("customers.phoneConfirmed")}` : ""}
             </dd>
           </div>
           <div>

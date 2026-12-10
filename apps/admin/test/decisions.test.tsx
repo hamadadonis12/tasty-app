@@ -221,7 +221,7 @@ describe("failed deliveries (G-131)", () => {
     assert.ok(view.get('a[href="/delivery-failures/11111111-1111-1111-1111-111111111111"]'));
   });
 
-  it("shows the customer's full number on the failure's own page, saying it is audited (NF-169)", async () => {
+  it("shows the customer's number masked on the failure's own page, with \"Show number\" for the order", async () => {
     const id = "11111111-1111-1111-1111-111111111111";
     apiAnswers(() => ({
       body: {
@@ -229,7 +229,7 @@ describe("failed deliveries (G-131)", () => {
           id, reason: "customer_unreachable", customer_message: "Your driver waited at your address but could not reach you.", note: null,
           has_photo: false, lat: null, lng: null, food_instruction: "return", reported_at: "2026-12-03T09:00:00+00:00",
           status: "open", resolution_note: null, refund_due: false, resolved_at: null, resolved_by: null, driver: "Patrick",
-          order: { id: "o-1", reference: "TL-XYZ", status: "picked_up", restaurant: "Burger Lab", customer_name: "Grace", customer_phone: "+243850000001", total_centimes: 1100000, payment_state: "cash_on_delivery" },
+          order: { id: "o-1", reference: "TL-XYZ", status: "picked_up", restaurant: "Burger Lab", customer_name: "Grace", customer_phone: "••••••••0001", total_centimes: 1100000, payment_state: "cash_on_delivery" },
         },
       },
     }));
@@ -237,7 +237,12 @@ describe("failed deliveries (G-131)", () => {
     view = await render(await FailurePage({ params: Promise.resolve({ failure: id }) }));
 
     assert.equal(apiCalls[0]?.path, `/admin/delivery-failures/${id}`);
-    assert.ok(view.get('a[href="tel:+243850000001"]'));
+    assert.match(view.text(), /••••••••0001/);
+    assert.equal(view.container.querySelector('a[href^="tel:"]'), null);
+    // The button asks for the order's customer (audited by the API).
+    assert.ok(view.get('input[name="target"][value="order"]'));
+    assert.ok(view.get('input[name="id"][value="o-1"]'));
+    assert.match(view.text(), /Show number/);
     assert.match(view.text(), /recorded in the audit trail/);
     assert.match(view.text(), /Close: food returned/);
   });

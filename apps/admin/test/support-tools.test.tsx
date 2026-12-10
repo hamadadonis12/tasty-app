@@ -54,7 +54,7 @@ function profile(overrides: Record<string, unknown> = {}) {
   return {
     id: CUSTOMER,
     name: "Didier Mbuyi",
-    phone: "+243891234567",
+    phone: "••••••••4567",
     email: "didier@example.cd",
     status: "active",
     joined_at: "2026-10-01T09:00:00+00:00",
@@ -96,8 +96,10 @@ describe("a customer's page (G-129)", () => {
 
     assert.ok(apiCalls.some((c) => c.path.startsWith(`/admin/orders?customer_id=${CUSTOMER}`)));
     assert.match(view.text(), /Didier Mbuyi/);
-    // In full on their own page, saying that it is recorded (NF-169).
-    assert.match(view.text(), /\+243891234567/);
+    // The number masked, with no "Show number" for an administrator not
+    // allowed to see it in full; saying that looking is recorded (NF-169).
+    assert.match(view.text(), /••••••••4567/);
+    assert.doesNotMatch(view.text(), /Show number/);
     assert.match(view.text(), /recorded in the audit trail/);
     assert.match(view.text(), /Points they can spend/);
     assert.match(view.text(), /310/);
@@ -183,7 +185,7 @@ describe("a customer's page (G-129)", () => {
     assert.match(view.text(), /Suspended/);
     // The API shortens contact details in lists (NF-169); the page says where the full ones are.
     assert.match(view.text(), /••••••••4567/);
-    assert.match(view.text(), /Open a customer to see them in full/);
+    assert.match(view.text(), /shows the email in full and the phone number with "Show number"/);
     const download = view.get('form[action="/exports/customers"]');
     assert.ok(download.querySelector('input[name="q"][value="089 123 4567"]'));
     // Contact details in the file are offered only to those allowed.

@@ -334,7 +334,7 @@ export type DeliveryFailure = {
     status: string;
     restaurant: string | null;
     customer_name: string | null;
-    /** Masked in the list ("••••••••4567", NF-169); in full on the failure's own page. */
+    /** Always masked ("••••••••4567", NF-169); "Show number" asks for it in full. */
     customer_phone: string | null;
     total_centimes: number;
     payment_state: string;
@@ -480,6 +480,7 @@ export type AdminOrderDetail = {
   branch: string | null;
   customer_name: string | null;
   item_count: number;
+  /** `phone` is masked ("••••••••4567"); "Show number" asks for it in full. */
   customer: { name: string; phone: string | null } | null;
   delivery_area: string;
   payment_state: string;
